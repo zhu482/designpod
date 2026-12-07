@@ -1,13 +1,25 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+i18n.load("en", {});
+i18n.activate("en");
+
 // The macro compiles away in the app build; tests run the source, so expand the
 // plural by hand to assert the singular vs plural English forms.
 vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({
+    t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
+    i18n: {
+      locale: "en",
+      _: (d: { message?: string; id?: string } | string) =>
+        typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+    },
+  }),
   Trans: ({ children }: { children: unknown }) => children,
   Plural: ({ value, one, other }: { value: number; one: string; other: string }) =>
     (value === 1 ? one : other).replace("#", String(value)),
@@ -150,9 +162,10 @@ describe("ToolSteps", () => {
     expect(html).toContain("+3 earlier steps");
     for (const hidden of ["step-0<", "step-1<", "step-2<"]) expect(html).not.toContain(hidden);
     for (let i = 3; i < steps.length; i++) expect(html).toContain(`step-${i}<`);
-    // The pulsing marker stays on the latest step after the window shifts the indexes.
-    expect(html).toMatch(/◷<\/span><span[^>]*>step-8</);
-    expect(html.match(/◷/g)).toHaveLength(1);
+    // The running indicator stays on the latest step after the window shifts the indexes.
+    expect(html).toContain('data-step-status="running"');
+    expect(html.match(/data-step-status="running"/g)).toHaveLength(1);
+    expect(html).toMatch(/data-step-status="running"[^>]*>[\s\S]*step-8</);
   });
 
   it("uses the singular for one hidden step", () => {
@@ -187,8 +200,47 @@ describe("ToolSteps", () => {
         ]}
       />,
     );
-    expect(visibleText(html)).toBe("✓ Read calendar The meeting is with Anna . ✓ Save event");
+    expect(visibleText(html)).toBe("Read calendar The meeting is with Anna . Save event");
     expect(html).toContain("<strong>Anna</strong>");
+  });
+
+  it("distinguishes succeeded, failed, stopped, and running steps with category pills", () => {
+    const html = renderToStaticMarkup(
+      <ToolSteps
+        steps={[
+          { label: "Skill read", count: 1, category: "skill", source: "Loom Workflow Creator", outcomes: { succeeded: 1 } },
+          { label: "Feishu read", count: 1, category: "mcp", source: "飞书", outcomes: { failed: 1 } },
+          { label: "Web fetch", count: 1, category: "web", outcomes: { stopped: 1 } },
+          { label: "Canvas write", count: 1, category: "canvas" },
+        ]}
+        currentIndex={3}
+      />,
+    );
+    expect(html).toContain('data-step-status="succeeded"');
+    expect(html).toContain('data-step-status="failed"');
+    expect(html).toContain('data-step-status="stopped"');
+    expect(html).toContain('data-step-status="running"');
+    expect(html).toContain("MCP · 飞书");
+    expect(html).toContain("Failed");
+    expect(html).toContain("Stopped");
+    expect(html).toContain("Running");
+  });
+
+  it("renders a failed-step badge in the disclosure header and omits empty step blocks", () => {
+    const withFailure = renderToStaticMarkup(
+      <ToolActivityDisclosure live={false} stepCount={3} failedCount={1} durationMs={4200}>
+        <ToolSteps steps={[{ label: "Run", count: 3, outcomes: { failed: 1, succeeded: 2 } }]} />
+      </ToolActivityDisclosure>,
+    );
+    expect(withFailure).toContain('data-testid="tool-activity-failed-badge"');
+    expect(withFailure).toContain("1 failed");
+
+    const empty = renderToStaticMarkup(
+      <ToolActivityDisclosure live={false} stepCount={0}>
+        <ToolSteps steps={[]} />
+      </ToolActivityDisclosure>,
+    );
+    expect(empty).toBe("");
   });
 });
 

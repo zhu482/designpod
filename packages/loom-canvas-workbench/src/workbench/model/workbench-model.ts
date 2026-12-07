@@ -177,6 +177,7 @@ export type NativeMediaTask = {
   canvasDeliveryOwned?: boolean;
   canvasDelivery?: { status: string; error?: string | null };
   taskId: string;
+  clientRequestId?: string;
   status: 'queued' | 'running' | 'done' | 'failed' | 'interrupted';
   surface?: string;
   model?: string;
@@ -185,6 +186,15 @@ export type NativeMediaTask = {
   file?: { name?: string; mime?: string; size?: number; stub?: boolean; intentionalStub?: boolean; usedStubFallback?: boolean };
   error?: { message?: string } | string | null;
 };
+
+export function matchesNativeMediaTask(
+  task: Pick<NativeMediaTask, 'taskId' | 'clientRequestId'>,
+  trackedTaskId: string,
+): boolean {
+  if (task.taskId === trackedTaskId) return true;
+  if (task.clientRequestId && `canvas-${task.clientRequestId}` === trackedTaskId) return true;
+  return false;
+}
 
 export function nativeMediaErrorMessage(error: NativeMediaTask['error']): string {
   const raw = typeof error === 'string' ? error : error?.message || '';

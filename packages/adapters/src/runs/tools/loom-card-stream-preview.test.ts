@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultGeneratingStatusText,
   extractStreamableLoomCardPreview,
   extractStreamingLoomCardDelta,
   isJsonStringPropClosed,
@@ -229,5 +230,119 @@ describe("extractStreamableLoomCardPreview", () => {
       '{"text":"{\\"shots\\":[{\\"title\\":\\"镜头一\\"}]}',
     );
     expect(earlyJson).toBeNull();
+  });
+
+  it("returns localized English status texts, fallback titles, and streaming deltas when locale is 'en'", () => {
+    expect(defaultGeneratingStatusText("webpage", "en")).toBe("Designing webpage…");
+    expect(defaultGeneratingStatusText("presentation", "en")).toBe("Building presentation…");
+    expect(defaultGeneratingStatusText("image", "en")).toBe("Generating image…");
+    expect(defaultGeneratingStatusText("video", "en")).toBe("Generating video…");
+    expect(defaultGeneratingStatusText("storyboard", "en")).toBe("Planning storyboard…");
+    expect(defaultGeneratingStatusText("reasoning", "en")).toBe("Drawing whiteboard…");
+    expect(defaultGeneratingStatusText("table", "en")).toBe("Organizing table…");
+    expect(defaultGeneratingStatusText("audio", "en")).toBe("Preparing audio…");
+    expect(defaultGeneratingStatusText("clip", "en")).toBe("Preparing video timeline…");
+    expect(defaultGeneratingStatusText("document", "en")).toBe("Writing document…");
+    expect(defaultGeneratingStatusText("note", "en")).toBe("Writing document…");
+    expect(defaultGeneratingStatusText("webpage")).toBe("正在设计网页…");
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_write_file",
+        { path: "outputs/pages/pricing.html", card_title: "Pricing", text: "<!doc" },
+        '{"path":"outputs/pages/pricing.html","card_title":"Pricing","text":"<!doc',
+        "en",
+      ),
+    ).toEqual({
+      kind: "webpage",
+      title: "Pricing",
+      filePath: "outputs/pages/pricing.html",
+      statusText: "Designing webpage…",
+    });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_edit_canvas",
+        { action: "add_storyboard", shots: [] },
+        '{"action":"add_storyboard","shots":[',
+        "en",
+      ),
+    ).toEqual({
+      kind: "storyboard",
+      title: "Storyboard",
+      statusText: "Planning storyboard…",
+    });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_generate_artifact",
+        { format: "webpage", prompt: "" },
+        '{"format":"webpage","prompt":"',
+        "en",
+      ),
+    ).toMatchObject({
+      kind: "webpage",
+      title: "Webpage Artifact",
+      statusText: "Designing webpage…",
+    });
+
+    expect(
+      extractStreamableLoomCardPreview(
+        "loom_generate_media",
+        { kind: "image", prompt: "" },
+        '{"kind":"image","prompt":"',
+        "en",
+      ),
+    ).toMatchObject({
+      kind: "image",
+      title: "Generated Image",
+      statusText: "Generating image…",
+    });
+
+    const htmlDeltaEn = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "outputs/pages/landing.html",
+        text: "<!doctype html><html><head><style>body{margin:0}</style></head><body><header>Hero</header><section>Features</section><section>Pricing</section>",
+      },
+      "",
+      "en",
+    );
+    expect(htmlDeltaEn?.statusText).toContain("Building section 3");
+
+    const pptDeltaEn = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "outputs/presentations/q4.html",
+        text: '<section class="loom-slide" data-loom-slide="1" data-slide-title="Cover"><h1>Cover</h1></section><section class="loom-slide" data-loom-slide="2" data-slide-title="Growth"><h2>Growth</h2></section>',
+      },
+      "",
+      "en",
+    );
+    expect(pptDeltaEn?.statusText).toBe("Building slide 2: Growth…");
+
+    const docDeltaEn = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "sources/text/prd.md",
+        text: "# Product Architecture\n\nSection one introduces background and user pain points.",
+      },
+      "",
+      "en",
+    );
+    expect(docDeltaEn?.statusText).toContain("Writing document · ");
+    expect(docDeltaEn?.statusText).toContain("chars");
+
+    const tableDeltaEn = extractStreamingLoomCardDelta(
+      "loom_write_file",
+      {
+        path: "outputs/tables/metrics.csv",
+        text: "Channel,Impressions,\nFeed,120000,4.2%\nSearch,85000,6.1%\nSocial,42",
+      },
+      "",
+      "en",
+    );
+    expect(tableDeltaEn?.statusText).toBe("Organizing table · 2 rows…");
+    expect(tableDeltaEn?.partialTableData?.columns).toEqual(["Channel", "Impressions", "Column 3"]);
   });
 });

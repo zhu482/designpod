@@ -24,15 +24,17 @@
   stroke-width: 1.85;
 }
 .canvas-workbench .xy-flow-host .react-flow__edge.is-lineage-upstream .react-flow__edge-path {
-  stroke: color-mix(in srgb, var(--openbot-accent-text) 78%, var(--text-strong, #202020));
-  stroke-width: 1.95;
+  stroke: color-mix(in srgb, var(--openbot-accent-text) 82%, var(--text-strong, #141518));
+  stroke-width: 2.15;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--openbot-accent-text) 34%, transparent));
 }
 .canvas-workbench .xy-flow-host .react-flow__edge.is-lineage-downstream .react-flow__edge-path {
-  stroke: color-mix(in srgb, var(--openbot-text-primary) 88%, var(--openbot-accent-text));
-  stroke-width: 1.95;
+  stroke: color-mix(in srgb, var(--openbot-text-primary, #141518) 92%, var(--openbot-accent-text));
+  stroke-width: 2.15;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--openbot-text-primary, #141518) 22%, transparent));
 }
 .canvas-workbench .xy-flow-host .react-flow__edge { transition: opacity 160ms ease; }
-.canvas-workbench .xy-flow-host .react-flow__edge.is-muted { opacity: .14; }
+.canvas-workbench .xy-flow-host .react-flow__edge.is-muted { opacity: .12; }
 .canvas-workbench .xy-flow-host .react-flow__edge.is-muted:hover { opacity: 1; }
 .canvas-workbench .xy-flow-host .react-flow__node.is-lineage-node:not(.selected) {
   outline: 1.5px solid color-mix(in srgb, var(--openbot-accent) 34%, transparent);
@@ -58,19 +60,32 @@
   pointer-events: none;
 }
 
-/* Smart alignment guide lines while dragging */
+/* Smart alignment guide lines while dragging — lightweight compositor hairlines
+   instead of an overflow:visible SVG covering the entire canvas coordinate space. */
 .canvas-workbench .canvas-smart-guides-layer {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
   overflow: visible;
   pointer-events: none;
   z-index: var(--canvas-z-modal);
 }
 .canvas-workbench .canvas-smart-guide-line {
-  stroke: var(--openbot-accent-text);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-  vector-effect: non-scaling-stroke;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.canvas-workbench .canvas-smart-guide-line.is-vertical {
+  width: 0;
+  border-left: 1.5px dashed var(--openbot-accent-text);
+}
+.canvas-workbench .canvas-smart-guide-line.is-horizontal {
+  height: 0;
+  border-top: 1.5px dashed var(--openbot-accent-text);
 }
 
 /* Multi-select alignment popover & danger action */
@@ -85,7 +100,9 @@
   top: calc(100% + 8px);
   transform: translateX(-50%);
   z-index: var(--canvas-z-popover);
-  min-width: 136px;
+  min-width: 144px;
+  max-height: 280px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -97,10 +114,15 @@
   backdrop-filter: var(--canvas-glass-blur);
   -webkit-backdrop-filter: var(--canvas-glass-blur);
 }
-.canvas-workbench .selection-align-option {
+.canvas-workbench .selection-align-popover .selection-align-option {
   width: 100%;
   height: 30px;
+  min-height: 30px;
   padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -110,12 +132,91 @@
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
 }
-.canvas-workbench .selection-align-option:hover {
+.canvas-workbench .selection-align-popover .selection-align-option svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--text-secondary, #6b7280);
+}
+.canvas-workbench .selection-align-popover .selection-align-option:hover {
   background: var(--bg-hover, rgba(0, 0, 0, 0.06));
+}
+.canvas-workbench .selection-align-popover .selection-align-option:hover svg {
+  color: var(--text-strong, #18181b);
+}
+.canvas-workbench .selection-align-popover .selection-align-option.is-danger {
+  color: var(--danger, #dc2626);
+}
+.canvas-workbench .selection-align-popover .selection-align-option.is-danger svg {
+  color: var(--danger, #dc2626);
+}
+.canvas-workbench .selection-align-popover .selection-align-option.is-danger:hover {
+  background: rgba(220, 38, 38, 0.08);
+}
+.canvas-workbench .selection-align-divider {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--border-default, rgba(20, 21, 24, 0.08));
 }
 .canvas-workbench .selection-group-danger:hover {
   color: var(--danger, #dc2626);
+}
+
+/* Non-destructive tidy layout confirmation capsule (Ethereal Mist & Obsidian) */
+.canvas-workbench .canvas-tidy-review-bar {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  z-index: var(--canvas-z-hud);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 4px 6px 4px 16px;
+  border: 1px solid var(--canvas-glass-border, rgba(20, 21, 24, 0.1));
+  border-radius: var(--openbot-radius-pill, 9999px);
+  background: var(--canvas-glass-bg, rgba(255, 255, 255, 0.94));
+  box-shadow: var(--canvas-glass-shadow, 0 14px 36px rgba(20, 21, 24, 0.08));
+  backdrop-filter: var(--canvas-glass-blur, blur(16px));
+  -webkit-backdrop-filter: var(--canvas-glass-blur, blur(16px));
+  color: var(--text-primary, #141518);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.canvas-workbench .canvas-tidy-review-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.canvas-workbench .canvas-tidy-review-btn {
+  height: 30px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: var(--openbot-radius-pill, 9999px);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.canvas-workbench .canvas-tidy-review-btn.is-secondary {
+  background: transparent;
+  border-color: var(--border-default, rgba(20, 21, 24, 0.12));
+  color: var(--text-secondary, #4b5563);
+}
+.canvas-workbench .canvas-tidy-review-btn.is-secondary:hover {
+  background: var(--bg-hover, rgba(20, 21, 24, 0.06));
+  color: var(--text-primary, #141518);
+}
+.canvas-workbench .canvas-tidy-review-btn.is-primary {
+  background: var(--text-primary, #141518);
+  color: var(--openbot-text-on-accent, #ffffff);
+}
+.canvas-workbench .canvas-tidy-review-btn.is-primary:hover {
+  opacity: 0.9;
 }
 
 /* Bottom-left interactive MiniMap */
@@ -213,7 +314,12 @@
 .canvas-workbench.canvas-context-menu {
   position: fixed;
   z-index: var(--canvas-z-context-menu);
+  width: max-content;
   min-width: 196px;
+  max-width: min(260px, calc(100vw - 24px));
+  height: auto;
+  max-height: min(72vh, calc(100vh - 24px));
+  overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--canvas-glass-border);
   border-radius: var(--openbot-radius-lg);
@@ -265,8 +371,16 @@
   background: var(--border-subtle, #ececef);
 }
 .canvas-workbench .xy-flow-host .react-flow__edge.is-paused .react-flow__edge-path {
+  stroke-dasharray: 6 4;
+  opacity: .62;
+}
+.canvas-workbench .xy-flow-host .react-flow__edge.is-provenance .react-flow__edge-path {
   stroke-dasharray: 5 4;
-  opacity: .55;
+  opacity: .72;
+}
+.canvas-workbench .xy-flow-host .react-flow__edge.is-structural .react-flow__edge-path {
+  stroke-dasharray: 2 3.5;
+  opacity: .68;
 }
 .canvas-workbench .canvas-edge-payload-pill {
   position: absolute;
@@ -283,8 +397,14 @@
 }
 .canvas-workbench .canvas-edge-payload-pill.is-paused {
   border-style: dashed;
-  color: var(--text-muted, #888);
-  background: var(--bg-subtle, #f7f7f7);
+  border-color: color-mix(in srgb, var(--openbot-warning, #d97706) 44%, transparent);
+  color: var(--openbot-warning-text, #92400e);
+  background: color-mix(in srgb, var(--openbot-warning, #f59e0b) 14%, var(--bg-panel, #fff));
+  font-weight: 500;
+}
+.canvas-workbench .canvas-edge-payload-pill.is-provenance {
+  border-style: dashed;
+  color: var(--text-muted, #71717a);
 }
 .canvas-workbench .canvas-edge-actions .is-resume {
   color: var(--text-primary, #17181c);

@@ -1,6 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { onLoomCanvasEvent } from "@loom/canvas-workbench";
-import type { Bot, Connection, ConnectionCatalogItem, Group, Routine } from "@opendesignbot/contracts";
+import type {
+  Bot,
+  Connection,
+  ConnectionCatalogItem,
+  Group,
+  Routine,
+} from "@opendesignbot/contracts";
 import {
   buildComposerMentionOptions,
   connectedAppMarks,
@@ -16,6 +22,7 @@ import {
   loomProjectsApi,
   loomWorkflowsApi,
 } from "../../../lib/loom/loom-api-client";
+import { LOOM_QUERY_KEYS } from "../../../lib/loom/loom-query-keys";
 import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
@@ -127,7 +134,7 @@ export function useComposerMentions({
   }, [bots.length, composerConnections.data]);
   const resolvedProjectId = activeLoomProjectId ?? undefined;
   const loomCanvasQuery = useQuery({
-    queryKey: ["loom-canvas-state", loomAgentId ?? "", resolvedProjectId ?? "active"],
+    queryKey: LOOM_QUERY_KEYS.canvasState(loomAgentId ?? "", resolvedProjectId ?? "active"),
     queryFn: () =>
       loomProjectsApi.getCanvasState(loomAgentId!, resolvedProjectId).catch(() => null),
     enabled: Boolean(loomAgentId),
@@ -135,13 +142,29 @@ export function useComposerMentions({
   });
   useEffect(() => {
     if (!loomAgentId) return;
-    return onLoomCanvasEvent("loom:canvas-refresh-now", () => {
-      void queryClient.invalidateQueries({ queryKey: ["loom-canvas-state", loomAgentId] });
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = onLoomCanvasEvent("loom:canvas-refresh-now", (_detail, event) => {
+      const phase =
+        event instanceof CustomEvent && event.detail && typeof event.detail === "object"
+          ? (event.detail as { phase?: unknown }).phase
+          : undefined;
+      if (phase === "streaming") return;
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void queryClient.invalidateQueries({
+          queryKey: LOOM_QUERY_KEYS.canvasStateForAgent(loomAgentId),
+        });
+      }, 600);
     });
+    return () => {
+      off();
+      if (timer !== null) clearTimeout(timer);
+    };
   }, [loomAgentId]);
 
   const loomAssetsQuery = useQuery({
-    queryKey: ["loom-personal-assets-mentions"],
+    queryKey: LOOM_QUERY_KEYS.personalAssetsMentions,
     queryFn: () => loomPersonalAssetsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
     staleTime: 2 * 60_000,
@@ -150,7 +173,7 @@ export function useComposerMentions({
   });
 
   const loomWorkflowsQuery = useQuery({
-    queryKey: ["loom-workflows-mentions"],
+    queryKey: LOOM_QUERY_KEYS.workflowsMentions,
     queryFn: () => loomWorkflowsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
     staleTime: 2 * 60_000,
@@ -159,7 +182,7 @@ export function useComposerMentions({
   });
 
   const loomDesignSystemsQuery = useQuery({
-    queryKey: ["loom-design-systems-mentions"],
+    queryKey: LOOM_QUERY_KEYS.designSystemsMentions,
     queryFn: () => loomDesignSystemsApi.list().catch(() => null),
     enabled: Boolean(loomAgentId),
     staleTime: 5 * 60_000,

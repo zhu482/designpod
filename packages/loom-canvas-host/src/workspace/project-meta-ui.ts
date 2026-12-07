@@ -4,6 +4,7 @@ import type {
   LoomProjectDeliverableKind,
   LoomProjectSummary,
 } from "@loom/contracts/ipc";
+import { isZhLocale } from "../locale-utils";
 
 export const DELIVERABLE_KIND_LABELS: Readonly<Record<LoomProjectDeliverableKind, string>> = {
   doc: "文档",
@@ -17,6 +18,24 @@ export const DELIVERABLE_KIND_LABELS: Readonly<Record<LoomProjectDeliverableKind
   other: "其他",
 };
 
+export const DELIVERABLE_KIND_LABELS_EN: Readonly<Record<LoomProjectDeliverableKind, string>> = {
+  doc: "Doc",
+  page: "Webpage",
+  presentation: "Deck",
+  image: "Visual",
+  video: "Video",
+  storyboard: "Storyboard",
+  sketch: "Whiteboard",
+  clip: "Clip",
+  other: "Other",
+};
+
+export function getDeliverableKindLabels(
+  locale?: string | null,
+): Readonly<Record<LoomProjectDeliverableKind, string>> {
+  return isZhLocale(locale) ? DELIVERABLE_KIND_LABELS : DELIVERABLE_KIND_LABELS_EN;
+}
+
 export const DECISION_SOURCE_LABELS: Readonly<Record<LoomProjectDecisionSource, string>> = {
   canvas: "定稿对比",
   conversation: "对话拍板",
@@ -24,6 +43,20 @@ export const DECISION_SOURCE_LABELS: Readonly<Record<LoomProjectDecisionSource, 
   feedback: "外部反馈",
   manual: "手动记录",
 };
+
+export const DECISION_SOURCE_LABELS_EN: Readonly<Record<LoomProjectDecisionSource, string>> = {
+  canvas: "Final Comparison",
+  conversation: "Chat Decision",
+  doc: "Doc Summary",
+  feedback: "External Feedback",
+  manual: "Manual Note",
+};
+
+export function getDecisionSourceLabels(
+  locale?: string | null,
+): Readonly<Record<LoomProjectDecisionSource, string>> {
+  return isZhLocale(locale) ? DECISION_SOURCE_LABELS : DECISION_SOURCE_LABELS_EN;
+}
 
 export interface BotProjectDashboardStats {
   readonly totalProjects: number;
@@ -182,19 +215,36 @@ export function aggregateBotProjectStats(
   };
 }
 
-export function formatBreakdownSummary(breakdown?: LoomProjectDeliverableBreakdown, maxParts = 4): string {
+export function formatBreakdownSummary(
+  breakdown?: LoomProjectDeliverableBreakdown,
+  maxParts = 4,
+  locale?: string | null,
+): string {
   if (!breakdown || breakdown.total === 0) return "";
-  const entries: Array<[string, number]> = [
-    ["图", breakdown.image],
-    ["网页", breakdown.page],
-    ["PPT", breakdown.presentation],
-    ["文档", breakdown.doc],
-    ["视频", breakdown.video],
-    ["分镜", breakdown.storyboard],
-    ["白板", breakdown.sketch ?? 0],
-    ["剪辑", breakdown.clip ?? 0],
-    ["其他", breakdown.other],
-  ];
+  const zh = isZhLocale(locale);
+  const entries: Array<[string, number]> = zh
+    ? [
+        ["图", breakdown.image],
+        ["网页", breakdown.page],
+        ["PPT", breakdown.presentation],
+        ["文档", breakdown.doc],
+        ["视频", breakdown.video],
+        ["分镜", breakdown.storyboard],
+        ["白板", breakdown.sketch ?? 0],
+        ["剪辑", breakdown.clip ?? 0],
+        ["其他", breakdown.other],
+      ]
+    : [
+        ["Images", breakdown.image],
+        ["Pages", breakdown.page],
+        ["Decks", breakdown.presentation],
+        ["Docs", breakdown.doc],
+        ["Videos", breakdown.video],
+        ["Boards", breakdown.storyboard],
+        ["Whiteboards", breakdown.sketch ?? 0],
+        ["Clips", breakdown.clip ?? 0],
+        ["Other", breakdown.other],
+      ];
   return entries
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1])
@@ -203,6 +253,9 @@ export function formatBreakdownSummary(breakdown?: LoomProjectDeliverableBreakdo
     .join(" · ");
 }
 
-export function formatDeliverableBreakdownSummary(breakdown?: LoomProjectDeliverableBreakdown): string {
-  return formatBreakdownSummary(breakdown, 5);
+export function formatDeliverableBreakdownSummary(
+  breakdown?: LoomProjectDeliverableBreakdown,
+  locale?: string | null,
+): string {
+  return formatBreakdownSummary(breakdown, 5, locale);
 }

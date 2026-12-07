@@ -5,6 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { LoomMediaCliStatus } from "@loom/contracts/ipc";
+import {
+  readCliConfigMtimeMs,
+  readDisabledCliProvidersFromDisk,
+} from "../workspace-settings-reader.js";
 import type {
   LoomMediaCliAdapter,
   LoomMediaCliRenderInput,
@@ -39,6 +43,7 @@ export interface LocalCliMediaAdapterDeps {
 }
 
 export interface LocalCliMediaAdapterOptions {
+  readonly dataDir?: string;
   readonly resolveProviderEnv?: (
     providerId: "codex" | "grok-cli",
   ) => Promise<Record<string, string>> | Record<string, string>;
@@ -49,6 +54,12 @@ interface CodexAdapterState {
   readonly rejectedModels: Set<string>;
   cachedWorkingModel: string | null;
 }
+
+interface GrokAdapterState {
+  readonly rejectedModels: Set<string>;
+}
+
+const DEFAULT_GROK_FAST_MODEL = "grok-4.7-build-fast";
 
 function augmentedEnv(baseEnv: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
   const extraPaths = [path.join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"];
@@ -303,13 +314,13 @@ function buildGrokImagePrompt(input: LoomMediaCliRenderInput): string {
 
   if (input.operation === "cutout") {
     return [
-      "Generate a clean foreground cutout from the attached reference image.",
-      "Keep only the primary subject and output a PNG with a true transparent alpha background.",
+      "Use the built-in image_edit tool directly. Do not inspect unrelated files or retry in loops.",
+      "Read the reference image first with read_file if needed, then call image_edit once to produce a clean foreground cutout with a true transparent alpha background.",
       prompt,
       aspectLine,
       resolutionLine,
       refsLine,
-      "Save exactly one final image file into the current working directory.",
+      "Produce exactly one final cutout image and finish immediately.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -317,13 +328,12 @@ function buildGrokImagePrompt(input: LoomMediaCliRenderInput): string {
 
   return [
     refPaths.length > 0
-      ? "Generate an edited or composed image following the reference image(s) and request below:"
-      : "Generate a single high-quality image matching the request below:",
+      ? "Use read_file to inspect the reference image(s) (including any drawn annotations, boxes, arrows, or labels), then call image_edit ONCE with the absolute reference path(s) to produce the edited image and finish immediately. Do not search other directories or iterate in loops."
+      : "Call image_gen ONCE to generate a single high-quality image matching the request below, and finish immediately.",
     prompt,
     aspectLine,
     resolutionLine,
     refsLine,
-    "Save exactly one final image file (.png, .jpg, or .webp) into the current working directory.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -343,14 +353,13 @@ function buildGrokVideoPrompt(input: LoomMediaCliVideoRenderInput): string {
     refPaths.length > 0 ? `Reference frame / media file(s):\n${refPaths.join("\n")}` : "";
 
   return [
-    "Generate a single video matching the specifications below:",
+    "Use the built-in video generation tool (reference_to_video / image_to_video) directly and finish immediately once one final video is produced.",
     prompt,
     modeLine,
     aspectLine,
     resolutionLine,
     lengthLine,
     refsLine,
-    "Save exactly one final video file (.mp4, .webm, or .mov) into the current working directory.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -463,7 +472,7 @@ async function resolveCodexCandidateModels(
 
   const codexHome = resolveCodexHome(env, home);
   const configured = await readConfiguredCodexModel(codexHome);
-  push(configured);
+  const visibleSlugs: string[] = [];
 
   try {
     const raw = await readFile(path.join(codexHome, "models_cache.json"), "utf8");
@@ -481,10 +490,26 @@ async function resolveCodexCandidateModels(
         return pa - pb;
       });
     for (const item of visible) {
-      if (typeof item.slug === "string") push(item.slug);
+      if (typeof item.slug === "string" && item.slug.trim()) {
+        visibleSlugs.push(item.slug.trim());
+      }
     }
   } catch {
     // Ignore missing/unreadable models_cache.json
+  }
+
+  // Only prioritize config.toml's model ahead of cached account models when the
+  // account catalog actually lists it (or no cache exists). Otherwise an
+  // unsupported config model wastes a full CLI startup + failure round-trip on
+  // every cold start.
+  if (configured && (visibleSlugs.length === 0 || visibleSlugs.includes(configured))) {
+    push(configured);
+  }
+  for (const slug of visibleSlugs) {
+    push(slug);
+  }
+  if (configured) {
+    push(configured);
   }
 
   return candidates.length > 0 ? candidates.slice(0, 5) : [undefined];
@@ -492,15 +517,38 @@ async function resolveCodexCandidateModels(
 
 function summarizeCliOutput(stdout: string): string {
   const texts: string[] = [];
+  let streamText = "";
+  const flushStream = () => {
+    if (streamText.trim()) texts.push(streamText.trim());
+    streamText = "";
+  };
   for (const line of stdout.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {
       const parsed = JSON.parse(trimmed) as {
+        type?: unknown;
+        data?: unknown;
         item?: { text?: unknown };
         text?: unknown;
         message?: unknown;
       };
+      if (parsed.type === "text" && typeof parsed.data === "string") {
+        streamText += parsed.data;
+        continue;
+      }
+      if (
+        parsed.type === "available_commands" ||
+        parsed.type === "thought" ||
+        parsed.type === "usage" ||
+        parsed.type === "tool_call" ||
+        parsed.type === "tool_call_update" ||
+        parsed.type === "end"
+      ) {
+        flushStream();
+        continue;
+      }
+      flushStream();
       const msg =
         (typeof parsed.item?.text === "string" && parsed.item.text.trim()) ||
         (typeof parsed.text === "string" && parsed.text.trim()) ||
@@ -508,10 +556,151 @@ function summarizeCliOutput(stdout: string): string {
         "";
       if (msg) texts.push(msg);
     } catch {
+      flushStream();
       texts.push(trimmed);
     }
   }
+  flushStream();
   return truncateText(texts.join("\n"), 480);
+}
+
+interface GrokStreamMediaHints {
+  readonly paths: string[];
+  readonly sessionId: string | null;
+  readonly sessionCwd: string | null;
+}
+
+function parseGrokStreamMediaHints(
+  stdout: string,
+  filePattern: RegExp,
+  excludedPaths: ReadonlySet<string>,
+): GrokStreamMediaHints {
+  const paths: string[] = [];
+  let sessionId: string | null = null;
+  let sessionCwd: string | null = null;
+
+  const collectPath = (raw: unknown) => {
+    if (typeof raw !== "string") return;
+    const candidate = raw.trim();
+    if (!candidate || !filePattern.test(candidate)) return;
+    if (excludedPaths.has(path.resolve(candidate))) return;
+    if (!paths.includes(candidate)) paths.push(candidate);
+  };
+
+  const inspectJsonPayload = (text: string) => {
+    try {
+      const inner = JSON.parse(text) as {
+        path?: unknown;
+        file?: unknown;
+        output_path?: unknown;
+        files?: Array<{ path?: unknown }>;
+      };
+      collectPath(inner.path);
+      collectPath(inner.file);
+      collectPath(inner.output_path);
+      if (Array.isArray(inner.files)) {
+        for (const item of inner.files) collectPath(item?.path);
+      }
+    } catch {
+      // Plain text tool output
+    }
+  };
+
+  for (const line of stdout.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        type?: unknown;
+        status?: unknown;
+        sessionId?: unknown;
+        cwd?: unknown;
+        content?: Array<{
+          content?: { type?: unknown; text?: unknown };
+          text?: unknown;
+        }>;
+      };
+      if (parsed.type === "end") {
+        if (typeof parsed.sessionId === "string" && parsed.sessionId.trim()) {
+          sessionId = parsed.sessionId.trim();
+        }
+        if (typeof parsed.cwd === "string" && parsed.cwd.trim()) {
+          sessionCwd = parsed.cwd.trim();
+        }
+      }
+      if (parsed.type === "tool_call_update" && parsed.status === "completed") {
+        if (Array.isArray(parsed.content)) {
+          for (const entry of parsed.content) {
+            const innerText =
+              typeof entry?.content?.text === "string"
+                ? entry.content.text
+                : typeof entry?.text === "string"
+                  ? entry.text
+                  : "";
+            if (innerText) inspectJsonPayload(innerText);
+          }
+        }
+      }
+    } catch {
+      // Ignore non-JSON lines
+    }
+  }
+
+  return { paths, sessionId, sessionCwd };
+}
+
+async function resolveGrokMediaOutputPath(
+  workDir: string,
+  stdout: string,
+  filePattern: RegExp,
+  preferPattern: RegExp | undefined,
+  referencePaths: readonly string[] | undefined,
+  env: NodeJS.ProcessEnv,
+  home: string,
+): Promise<string | null> {
+  const excludedPaths = new Set(
+    (referencePaths ?? []).map((item) => item.trim()).filter(Boolean).map((item) => path.resolve(item)),
+  );
+  // 1. Prefer outputs written directly into workDir (preserves compatibility with custom scripts/tests).
+  const direct = await findNewestMediaInDir(workDir, filePattern, preferPattern);
+  if (direct && !excludedPaths.has(path.resolve(direct))) return direct;
+
+  // 2. Check explicit file paths returned by Grok's built-in image_gen/image_edit/video tools in streaming-json.
+  const hints = parseGrokStreamMediaHints(stdout, filePattern, excludedPaths);
+  const existingPaths: string[] = [];
+  for (const candidate of hints.paths) {
+    try {
+      const info = await stat(candidate);
+      if (info.isFile() && info.size > 0) existingPaths.push(candidate);
+    } catch {
+      // Skip non-existent paths
+    }
+  }
+  if (existingPaths.length > 0) {
+    const preferred = preferPattern
+      ? existingPaths.filter((item) => preferPattern.test(path.basename(item)))
+      : [];
+    const list = preferred.length > 0 ? preferred : existingPaths;
+    return list.at(-1) ?? null;
+  }
+
+  // 3. Fallback: inspect the Grok session directory for this run if end event reported a sessionId.
+  if (hints.sessionId) {
+    const grokHome = resolveGrokHome(env, home);
+    const cwdCandidates = [...new Set([hints.sessionCwd, workDir].filter(Boolean) as string[])];
+    for (const cwdCandidate of cwdCandidates) {
+      const sessionDir = path.join(
+        grokHome,
+        "sessions",
+        encodeURIComponent(cwdCandidate),
+        hints.sessionId,
+      );
+      const fromSession = await findNewestMediaInDir(sessionDir, filePattern, preferPattern);
+      if (fromSession) return fromSession;
+    }
+  }
+
+  return null;
 }
 
 async function findNewestMediaInDir(
@@ -581,6 +770,16 @@ async function runCodexImageGeneration(
       "--skip-git-repo-check",
       "-c",
       "model_reasoning_effort=low",
+      "-c",
+      "mcp_servers={}",
+      "--disable",
+      "plugins",
+      "--disable",
+      "apps",
+      "--disable",
+      "browser_use",
+      "--disable",
+      "computer_use",
       "--sandbox",
       "workspace-write",
       "-c",
@@ -713,11 +912,18 @@ async function runCodexImageGeneration(
   }
 }
 
+function isGrokModelRejectedError(text: string): boolean {
+  return /unknown\s+model|model.*not\s+found|invalid\s+model|unsupported\s+model|not\s+available/i.test(
+    text,
+  );
+}
+
 async function runGrokMediaGeneration(
   kind: "image" | "video",
   input: LoomMediaCliRenderInput | LoomMediaCliVideoRenderInput,
   env: NodeJS.ProcessEnv,
   deps: LocalCliMediaAdapterDeps,
+  grokState: GrokAdapterState,
 ): Promise<LoomMediaCliRenderResult> {
   if (isGrokCliDisabled(env)) {
     throw new Error(
@@ -746,57 +952,120 @@ async function runGrokMediaGeneration(
 
     videoInput?.onProgress?.("正在调用 Grok CLI 生成视频…");
 
-    const stdout = await new Promise<string>((resolvePromise, rejectPromise) => {
-      const child = deps.spawnImpl(grokBin, ["-p", promptText], {
-        cwd: workDir,
-        env,
-        shell: false,
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      const outChunks: Buffer[] = [];
-      const errChunks: Buffer[] = [];
-      const timer = setTimeout(() => {
-        child.kill("SIGTERM");
-        rejectPromise(
-          new Error(
-            `Grok CLI ${kind === "video" ? "视频" : "生图"}超时（超过 ${Math.round(timeoutMs / 1000)} 秒）`,
-          ),
-        );
-      }, timeoutMs);
+    const hasRefs = Boolean(input.referencePaths?.some((item) => item.trim()));
+    const grokTools =
+      kind === "video"
+        ? "read_file,image_gen,image_edit,image_to_video,reference_to_video"
+        : hasRefs
+          ? "read_file,image_edit"
+          : "image_gen";
+    const maxTurns = kind === "video" ? "6" : hasRefs ? "4" : "3";
+    const reasoningEffort = env.LOOM_GROK_MEDIA_EFFORT?.trim() || "low";
+    const preferredModel = env.LOOM_GROK_MEDIA_MODEL?.trim() || DEFAULT_GROK_FAST_MODEL;
+    const modelCandidates: Array<string | undefined> =
+      preferredModel && !grokState.rejectedModels.has(preferredModel)
+        ? [preferredModel, undefined]
+        : [undefined];
 
-      child.stdout?.on("data", (chunk: Buffer | string) =>
-        outChunks.push(Buffer.isBuffer(chunk) ? Buffer.from(chunk) : Buffer.from(String(chunk))),
-      );
-      child.stderr?.on("data", (chunk: Buffer | string) =>
-        errChunks.push(Buffer.isBuffer(chunk) ? Buffer.from(chunk) : Buffer.from(String(chunk))),
-      );
-      child.on("error", (err) => {
-        clearTimeout(timer);
-        rejectPromise(err);
-      });
-      child.on("close", (code) => {
-        clearTimeout(timer);
-        const outText = Buffer.concat(outChunks).toString("utf8");
-        const errText = Buffer.concat(errChunks).toString("utf8");
-        if (code !== 0) {
-          rejectPromise(
-            new Error(
-              `Grok CLI ${kind === "video" ? "视频生成" : "生图"}退出码 ${code}: ${truncateText(errText || outText, 600)}`,
+    let stdout = "";
+    let lastError: Error | null = null;
+    for (const candidateModel of modelCandidates) {
+      const grokArgs = [
+        ...(candidateModel ? ["-m", candidateModel] : []),
+        "--reasoning-effort",
+        reasoningEffort,
+        "--tools",
+        grokTools,
+        "--max-turns",
+        maxTurns,
+        "--no-plan",
+        "--no-subagents",
+        "--disable-web-search",
+        "--always-approve",
+        "--output-format",
+        "streaming-json",
+        "-p",
+        promptText,
+      ];
+      try {
+        stdout = await new Promise<string>((resolvePromise, rejectPromise) => {
+          const child = deps.spawnImpl(grokBin, grokArgs, {
+            cwd: workDir,
+            env,
+            shell: false,
+            stdio: ["pipe", "pipe", "pipe"],
+          });
+          const outChunks: Buffer[] = [];
+          const errChunks: Buffer[] = [];
+          const timer = setTimeout(() => {
+            child.kill("SIGTERM");
+            rejectPromise(
+              new Error(
+                `Grok CLI ${kind === "video" ? "视频" : "生图"}超时（超过 ${Math.round(timeoutMs / 1000)} 秒）`,
+              ),
+            );
+          }, timeoutMs);
+
+          child.stdout?.on("data", (chunk: Buffer | string) =>
+            outChunks.push(
+              Buffer.isBuffer(chunk) ? Buffer.from(chunk) : Buffer.from(String(chunk)),
             ),
           );
-          return;
+          child.stderr?.on("data", (chunk: Buffer | string) =>
+            errChunks.push(
+              Buffer.isBuffer(chunk) ? Buffer.from(chunk) : Buffer.from(String(chunk)),
+            ),
+          );
+          child.on("error", (err) => {
+            clearTimeout(timer);
+            rejectPromise(err);
+          });
+          child.on("close", (code) => {
+            clearTimeout(timer);
+            const outText = Buffer.concat(outChunks).toString("utf8");
+            const errText = Buffer.concat(errChunks).toString("utf8");
+            if (code !== 0) {
+              rejectPromise(
+                new Error(
+                  `Grok CLI ${kind === "video" ? "视频生成" : "生图"}退出码 ${code}: ${truncateText(errText || outText, 600)}`,
+                ),
+              );
+              return;
+            }
+            resolvePromise(outText);
+          });
+          child.stdin?.end();
+        });
+        lastError = null;
+        break;
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        lastError = error;
+        if (candidateModel && isGrokModelRejectedError(error.message)) {
+          grokState.rejectedModels.add(candidateModel);
+          continue;
         }
-        resolvePromise(outText);
-      });
-      child.stdin?.end();
-    });
+        throw error;
+      }
+    }
+    if (lastError) {
+      throw lastError;
+    }
 
     videoInput?.onProgress?.("Grok CLI 生成完成，正在校验视频输出…");
 
     const filePattern = kind === "video" ? /\.(?:mp4|webm|mov)$/i : /\.(?:png|jpe?g|webp)$/i;
     const preferPattern =
       imageInput?.operation === "cutout" ? /(?:transparent|cutout|alpha)/i : undefined;
-    const outputPath = await findNewestMediaInDir(workDir, filePattern, preferPattern);
+    const outputPath = await resolveGrokMediaOutputPath(
+      workDir,
+      stdout,
+      filePattern,
+      preferPattern,
+      input.referencePaths,
+      env,
+      deps.homedir(),
+    );
     if (!outputPath) {
       const summary = summarizeCliOutput(stdout);
       throw new Error(
@@ -856,12 +1125,22 @@ export function createLocalCliMediaAdapter(
     rejectedModels: new Set<string>(),
     cachedWorkingModel: null,
   };
+  const grokState: GrokAdapterState = {
+    rejectedModels: new Set<string>(),
+  };
 
   let cached: {
     at: number;
+    configMtimeMs: number | null;
     result: { codex: LoomMediaCliStatus; grok: LoomMediaCliStatus };
   } | null = null;
   let inFlightProbe: Promise<{ codex: LoomMediaCliStatus; grok: LoomMediaCliStatus }> | null = null;
+
+  const isDisabledInSettings = (providerId: "codex" | "grok-cli"): boolean => {
+    const disabled = readDisabledCliProvidersFromDisk(options.dataDir);
+    if (providerId === "codex") return disabled.has("codex");
+    return disabled.has("grok") || disabled.has("grok-cli");
+  };
 
   const buildProviderEnv = async (providerId: "codex" | "grok-cli"): Promise<NodeJS.ProcessEnv> => {
     const extra = options.resolveProviderEnv ? await options.resolveProviderEnv(providerId) : {};
@@ -871,7 +1150,13 @@ export function createLocalCliMediaAdapter(
   return {
     probe: async (force = false) => {
       const now = Date.now();
-      if (!force && cached && now - cached.at < PROBE_CACHE_TTL_MS) {
+      const currentMtime = readCliConfigMtimeMs(options.dataDir);
+      if (
+        !force &&
+        cached &&
+        cached.configMtimeMs === currentMtime &&
+        now - cached.at < PROBE_CACHE_TTL_MS
+      ) {
         return cached.result;
       }
       if (!force && inFlightProbe) {
@@ -882,12 +1167,16 @@ export function createLocalCliMediaAdapter(
           buildProviderEnv("codex"),
           buildProviderEnv("grok-cli"),
         ]);
-        const [codex, grok] = await Promise.all([
-          probeCodexCli(codexEnv, deps),
-          probeGrokCli(grokEnv, deps),
+        const [rawCodex, rawGrok] = await Promise.all([
+          isDisabledInSettings("codex")
+            ? Promise.resolve<LoomMediaCliStatus>({ available: false, message: "已在设置中停用" })
+            : probeCodexCli(codexEnv, deps),
+          isDisabledInSettings("grok-cli")
+            ? Promise.resolve<LoomMediaCliStatus>({ available: false, message: "已在设置中停用" })
+            : probeGrokCli(grokEnv, deps),
         ]);
-        const result = { codex, grok };
-        cached = { at: Date.now(), result };
+        const result = { codex: rawCodex, grok: rawGrok };
+        cached = { at: Date.now(), configMtimeMs: currentMtime, result };
         return result;
       })();
       if (!force) {
@@ -901,11 +1190,23 @@ export function createLocalCliMediaAdapter(
         }
       }
     },
-    renderCodexImage: async (input) =>
-      runCodexImageGeneration(input, await buildProviderEnv("codex"), deps, codexState),
-    renderGrokImage: async (input) =>
-      runGrokMediaGeneration("image", input, await buildProviderEnv("grok-cli"), deps),
-    renderGrokVideo: async (input) =>
-      runGrokMediaGeneration("video", input, await buildProviderEnv("grok-cli"), deps),
+    renderCodexImage: async (input) => {
+      if (isDisabledInSettings("codex")) {
+        throw new Error("Codex CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
+      }
+      return runCodexImageGeneration(input, await buildProviderEnv("codex"), deps, codexState);
+    },
+    renderGrokImage: async (input) => {
+      if (isDisabledInSettings("grok-cli")) {
+        throw new Error("Grok CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
+      }
+      return runGrokMediaGeneration("image", input, await buildProviderEnv("grok-cli"), deps, grokState);
+    },
+    renderGrokVideo: async (input) => {
+      if (isDisabledInSettings("grok-cli")) {
+        throw new Error("Grok CLI 已在设置中停用，请重新启用或切换其他媒体引擎。");
+      }
+      return runGrokMediaGeneration("video", input, await buildProviderEnv("grok-cli"), deps, grokState);
+    },
   };
 }

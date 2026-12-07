@@ -1,7 +1,9 @@
+import { t } from "@lingui/core/macro";
 import {
   computeCreationZonePlacement,
   computeMoodboardPlacement,
   estimateCanvasImageDisplaySize,
+  extractCanvasViewportHint,
   MODALITY_LANE_GAP_X,
   MOODBOARD_BUFFER_TO_CREATION,
   MOODBOARD_COL_GAP,
@@ -15,8 +17,10 @@ import {
   type CanvasArtifactGroup,
   type CanvasLayoutBox,
   type CanvasPlacementZone,
+  type CanvasViewportHint,
   type CreationPlacementOptions,
   type ExistingCanvasBasicNodeLike,
+  type ExistingCanvasGroupLike,
   type ExistingCanvasImageLike,
 } from "@loom/contracts/canvas-layout";
 import type { ThreadMessage } from "@opendesignbot/contracts";
@@ -36,6 +40,7 @@ export type SyncableChatItem = {
 };
 
 export {
+  extractCanvasViewportHint,
   MODALITY_LANE_GAP_X,
   MOODBOARD_BUFFER_TO_CREATION,
   MOODBOARD_COL_GAP,
@@ -48,8 +53,10 @@ export {
   MOODBOARD_STRIDE_X,
   type CanvasArtifactGroup,
   type CanvasLayoutBox,
+  type CanvasViewportHint,
   type CreationPlacementOptions,
   type ExistingCanvasBasicNodeLike,
+  type ExistingCanvasGroupLike,
   type ExistingCanvasImageLike,
 };
 
@@ -118,9 +125,22 @@ export function computeCreationZonePosition(
   existingBasicNodes: readonly ExistingCanvasBasicNodeLike[],
   size: { width: number; height: number },
   options?: CreationPlacementOptions,
+  existingInstances?: readonly ExistingCanvasBasicNodeLike[],
+  extraGroups?: {
+    organizationGroups?: readonly ExistingCanvasGroupLike[];
+    imageGroups?: readonly ExistingCanvasGroupLike[];
+  },
 ): { x: number; y: number } {
   return computeCreationZonePlacement(
-    { images: existingImages, basicNodes: existingBasicNodes },
+    {
+      images: existingImages,
+      basicNodes: existingBasicNodes,
+      ...(existingInstances ? { instances: existingInstances } : {}),
+      ...(extraGroups?.organizationGroups
+        ? { organizationGroups: extraGroups.organizationGroups }
+        : {}),
+      ...(extraGroups?.imageGroups ? { imageGroups: extraGroups.imageGroups } : {}),
+    },
     size,
     options,
   );
@@ -147,20 +167,20 @@ export function classifyChatFileSyncKind(
 function defaultChatSyncName(kind: ChatCanvasSyncKind): string {
   switch (kind) {
     case "image":
-      return "图片";
+      return t`Image`;
     case "video":
-      return "视频";
+      return t`Video`;
     case "page":
-      return "网页";
+      return t`Webpage`;
     case "table":
-      return "表格";
+      return t`Table`;
     case "chart":
-      return "图表";
+      return t`Chart`;
     case "audio":
-      return "音频";
+      return t`Audio`;
     case "text":
     default:
-      return "文档";
+      return t`Document`;
   }
 }
 
@@ -184,7 +204,7 @@ export function collectSyncableChatItems(
           cardId,
           artifactId: block.artifactId,
           kind: "image",
-          name: block.name || "图片",
+          name: block.name || defaultChatSyncName("image"),
           mimeType: block.mimeType,
           zone: isUser ? "moodboard" : "creation",
           messageId: message.id,

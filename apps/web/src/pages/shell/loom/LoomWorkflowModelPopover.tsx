@@ -1,14 +1,14 @@
+import type { ChatModelChoice, ConnectedModelChoice, ModelMark } from "@opendesignbot/core";
 import {
-  type ChatModelChoice,
-  type ConnectedModelChoice,
-  type ModelMark,
   chatModelChoices,
   collapseOlderModels,
   groupModelChoices,
   modelChoiceSearchText,
   modelMark,
 } from "@opendesignbot/core";
+import { ListSearchInput } from "@opendesignbot/ui-web";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";
 
@@ -56,22 +56,18 @@ export function LoomWorkflowModelPopover({
   connectedModels,
   value,
   onSelect,
-  ariaLabel = "选择模型",
+  ariaLabel,
   className = "",
 }: LoomWorkflowModelPopoverProps) {
+  const { t } = useLingui();
+  const resolvedAriaLabel = ariaLabel ?? t`Select model`;
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [activeProviderKey, setActiveProviderKey] = useState<string>("__auto__");
 
-  const allChoices = useMemo(
-    () => chatModelChoices(connectedModels, ""),
-    [connectedModels],
-  );
+  const allChoices = useMemo(() => chatModelChoices(connectedModels, ""), [connectedModels]);
 
-  const allProviderSections = useMemo(
-    () => groupModelChoices(allChoices, ""),
-    [allChoices],
-  );
+  const allProviderSections = useMemo(() => groupModelChoices(allChoices, ""), [allChoices]);
 
   const visibleChoices = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -110,22 +106,25 @@ export function LoomWorkflowModelPopover({
   };
 
   const trimmedQuery = query.trim();
+  const defaultModelLabel = t`Default chat model`;
   const showDefaultRow =
-    !trimmedQuery || "默认对话模型".includes(trimmedQuery.toLowerCase());
+    !trimmedQuery ||
+    defaultModelLabel.toLowerCase().includes(trimmedQuery.toLowerCase()) ||
+    "默认对话模型".includes(trimmedQuery.toLowerCase());
 
   return (
     <div
       role="menu"
-      aria-label={ariaLabel}
+      aria-label={resolvedAriaLabel}
       onMouseDown={stopCanvasInteraction}
-      className={`nodrag nowheel flex w-[min(328px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[20px] border border-black/[0.08] bg-white shadow-[0_18px_48px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] ${className}`}
+      className={`nodrag nowheel flex w-[min(328px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[16px] border border-border bg-popover shadow-[0_18px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] ${className}`}
     >
       {/* Platform Tabs + Search Header (Matches ChatModelPicker compact) */}
       <div className="flex flex-col gap-2 border-b border-black/[0.06] px-2.5 py-2">
         {allProviderSections.length > 0 && (
           <div
             role="tablist"
-            aria-label="模型平台"
+            aria-label={t`Model providers`}
             className="inline-flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {allProviderSections.map((sec) => {
@@ -140,10 +139,10 @@ export function LoomWorkflowModelPopover({
                   aria-selected={isActive}
                   title={fullHeading}
                   onClick={() => setActiveProviderKey(sec.key)}
-                  className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors ${
                     isActive
-                      ? "bg-[#141518] text-white shadow-[0_1px_4px_rgba(20,21,24,0.14)]"
-                      : "bg-[#F5F5F7] text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                      ? "bg-primary text-primary-foreground shadow-[0_1px_4px_rgba(20,21,24,0.14)]"
+                      : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   {providerMark ? (
@@ -156,29 +155,27 @@ export function LoomWorkflowModelPopover({
           </div>
         )}
 
-        <div className="flex items-center gap-2 rounded-xl bg-[#F5F5F7]/85 px-2.5 py-1.5">
-          <Search className="size-3.5 shrink-0 text-[#5B5E66]" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && trimmedQuery) {
-                e.preventDefault();
-                onSelect(trimmedQuery);
-              }
-            }}
-            aria-label="搜索模型"
-            placeholder="搜索模型..."
-            className="w-full border-0 bg-transparent p-0 text-[12px] text-[#141518] placeholder:text-[#5B5E66]/75 focus:outline-none focus:ring-0"
-          />
-        </div>
+        <ListSearchInput
+          query={query}
+          setQuery={setQuery}
+          label={t`Search models`}
+          placeholder={t`Search models...`}
+          shape="default"
+          size="sm"
+          surface="muted"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && trimmedQuery) {
+              e.preventDefault();
+              onSelect(trimmedQuery);
+            }
+          }}
+        />
       </div>
 
       {/* Model Listbox */}
       <div
         role="listbox"
-        aria-label="可用模型列表"
+        aria-label={t`Available models`}
         className="flex max-h-[300px] min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {showDefaultRow && (
@@ -188,26 +185,24 @@ export function LoomWorkflowModelPopover({
             aria-selected={value === ""}
             onClick={() => onSelect("")}
             className={`flex h-9 w-full cursor-pointer items-center justify-between gap-2.5 rounded-[10px] px-2.5 text-left transition-colors ${
-              value === ""
-                ? "bg-[#F4F2F7] text-[#141518]"
-                : "text-[#141518] hover:bg-[#F5F5F7]"
+              value === "" ? "bg-muted text-foreground" : "text-foreground hover:bg-background"
             }`}
           >
             <div className="flex min-w-0 items-center gap-2">
               <span
-                className={`truncate text-[13px] leading-5 ${
+                className={`truncate text-body-sm leading-5 ${
                   value === "" ? "font-semibold" : "font-medium"
                 }`}
               >
-                默认对话模型
+                {defaultModelLabel}
               </span>
-              <span className="shrink-0 rounded-full bg-[#EFEFF2] px-1.5 py-0.5 text-[10.5px] font-medium text-[#5B5E66]">
-                跟随工作区
+              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
+                {t`Follow workspace`}
               </span>
             </div>
             <span
               className={`flex size-4 shrink-0 items-center justify-center rounded-full transition-colors ${
-                value === "" ? "bg-[#141518] text-white" : "text-transparent"
+                value === "" ? "bg-primary text-primary-foreground" : "text-transparent"
               }`}
             >
               <Check className="size-2.5" />
@@ -216,20 +211,23 @@ export function LoomWorkflowModelPopover({
         )}
 
         {allProviderSections.length === 0 ? (
-          <div className="py-5 text-center text-[12px] text-[#5B5E66]">
-            暂未连接模型，请先在设置中配置
+          <div className="py-5 text-center text-label text-muted-foreground">
+            {t`No models connected yet. Please configure one in Settings.`}
           </div>
         ) : displayedSections.length === 0 ? (
-          <div className="py-5 text-center text-[12px] text-[#5B5E66]">
-            无匹配模型，回车可按输入名指定
+          <div className="py-5 text-center text-label text-muted-foreground">
+            {t`No matching models. Press Enter to use typed name.`}
           </div>
         ) : (
           displayedSections.map((section) => (
             <div key={section.key} className="flex flex-col gap-0.5">
               {!resolvedProviderKey && section.heading ? (
-                <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-[#5B5E66]">
+                <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-caption font-medium text-muted-foreground">
                   {sectionMark(section.data) ? (
-                    <ModelMarkIcon mark={sectionMark(section.data)} className="size-3.5 opacity-75" />
+                    <ModelMarkIcon
+                      mark={sectionMark(section.data)}
+                      className="size-3.5 opacity-75"
+                    />
                   ) : null}
                   <span className="truncate">{section.heading}</span>
                 </div>
@@ -245,28 +243,26 @@ export function LoomWorkflowModelPopover({
                     aria-label={choice.label}
                     onClick={() => onSelect(choice.key)}
                     className={`flex h-9 w-full cursor-pointer items-center justify-between gap-2.5 rounded-[10px] px-2.5 text-left transition-colors ${
-                      isChecked
-                        ? "bg-[#F4F2F7] text-[#141518]"
-                        : "text-[#141518] hover:bg-[#F5F5F7]"
+                      isChecked ? "bg-muted text-foreground" : "text-foreground hover:bg-background"
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       <span
-                        className={`truncate text-[13px] leading-5 ${
+                        className={`truncate text-body-sm leading-5 ${
                           isChecked ? "font-semibold" : "font-medium"
                         }`}
                       >
                         {choice.title ?? choice.label}
                       </span>
                       {choice.images === false ? (
-                        <span className="shrink-0 rounded-full bg-[#EFEFF2] px-1.5 py-0.5 text-[10.5px] font-medium text-[#5B5E66]">
-                          仅文本
+                        <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
+                          {t`Text only`}
                         </span>
                       ) : null}
                     </div>
                     <span
                       className={`flex size-4 shrink-0 items-center justify-center rounded-full transition-colors ${
-                        isChecked ? "bg-[#141518] text-white" : "text-transparent"
+                        isChecked ? "bg-primary text-primary-foreground" : "text-transparent"
                       }`}
                     >
                       <Check className="size-2.5" />
@@ -279,9 +275,9 @@ export function LoomWorkflowModelPopover({
                   <button
                     type="button"
                     onClick={() => setExpanded((prev) => new Set(prev).add(section.key))}
-                    className="flex h-8 w-full items-center justify-between rounded-xl px-2.5 text-left text-[12px] font-medium text-[#5B5E66] transition-colors hover:bg-[#F5F5F7] hover:text-[#141518]"
+                    className="flex h-8 w-full items-center justify-between rounded-xl px-2.5 text-left text-label font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                   >
-                    <span>展开更多模型</span>
+                    <span>{t`Show more models`}</span>
                     <ChevronDown className="size-3.5" />
                   </button>
                 </div>

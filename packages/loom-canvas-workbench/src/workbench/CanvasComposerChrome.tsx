@@ -7,7 +7,42 @@ import { cr } from '../locales/canvas-remainder';
 import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 
-const CanvasComposerFocusContext = React.createContext<string | null | undefined>(undefined);
+type ComposerFocusStore = {
+  activeOwnerId: string | null;
+  listeners: Map<string, Set<() => void>>;
+  subscribe: (ownerId: string, listener: () => void) => () => void;
+  notify: (prevId: string | null, nextId: string | null) => void;
+};
+
+function createComposerFocusStore(initialOwnerId: string | null): ComposerFocusStore {
+  const listeners = new Map<string, Set<() => void>>();
+  return {
+    activeOwnerId: initialOwnerId,
+    listeners,
+    subscribe(ownerId, listener) {
+      let set = listeners.get(ownerId);
+      if (!set) {
+        set = new Set();
+        listeners.set(ownerId, set);
+      }
+      set.add(listener);
+      return () => {
+        set!.delete(listener);
+        if (set!.size === 0) listeners.delete(ownerId);
+      };
+    },
+    notify(prevId, nextId) {
+      if (prevId && prevId !== nextId) {
+        listeners.get(prevId)?.forEach((fn) => fn());
+      }
+      if (nextId && nextId !== prevId) {
+        listeners.get(nextId)?.forEach((fn) => fn());
+      }
+    },
+  };
+}
+
+const CanvasComposerFocusContext = React.createContext<ComposerFocusStore | null>(null);
 
 export function CanvasComposerFocusProvider({
   activeOwnerId,
@@ -16,8 +51,17 @@ export function CanvasComposerFocusProvider({
   activeOwnerId: string | null;
   children: React.ReactNode;
 }) {
+  const store = React.useMemo(() => createComposerFocusStore(activeOwnerId), []);
+  const notifiedOwnerRef = React.useRef<string | null>(activeOwnerId);
+  store.activeOwnerId = activeOwnerId;
+  React.useLayoutEffect(() => {
+    const prevId = notifiedOwnerRef.current;
+    if (prevId === activeOwnerId) return;
+    notifiedOwnerRef.current = activeOwnerId;
+    store.notify(prevId, activeOwnerId);
+  }, [activeOwnerId, store]);
   return (
-    <CanvasComposerFocusContext.Provider value={activeOwnerId}>
+    <CanvasComposerFocusContext.Provider value={store}>
       {children}
     </CanvasComposerFocusContext.Provider>
   );
@@ -46,10 +90,19 @@ export function CanvasComposerShell({
   onSubmit,
   ...props
 }: CanvasComposerShellProps) {
-  const activeOwnerId = React.useContext(CanvasComposerFocusContext);
+  const focusStore = React.useContext(CanvasComposerFocusContext);
+  const subscribeOwner = React.useCallback(
+    (notify: () => void) => (focusStore ? focusStore.subscribe(ownerId, notify) : () => {}),
+    [focusStore, ownerId],
+  );
+  const isOwnerActive = React.useSyncExternalStore(
+    subscribeOwner,
+    () => !focusStore || focusStore.activeOwnerId === ownerId,
+    () => true,
+  );
   // The composer belongs to the node's canvas coordinates. CSS anchors it
   // below its owner; viewport clamping would move it over the card at edges.
-  if (activeOwnerId !== undefined && activeOwnerId !== ownerId) return null;
+  if (!isOwnerActive) return null;
 
   return (
     <form

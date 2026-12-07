@@ -96,8 +96,8 @@ describe("desktop preload bridge", () => {
     expect(invoke).toHaveBeenCalledWith("desktop.appBehavior.set", { launchAtLogin: true });
 
     await bridge.appIcon!.get();
-    await bridge.appIcon!.set("cap");
-    expect(invoke).toHaveBeenCalledWith("desktop.appIcon.set", "cap");
+    await bridge.appIcon!.set("default");
+    expect(invoke).toHaveBeenCalledWith("desktop.appIcon.set", "default");
 
     expect(Object.keys(bridge.badge!)).toEqual(["set"]);
     await bridge.badge!.set(7);

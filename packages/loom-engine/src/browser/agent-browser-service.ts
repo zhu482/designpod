@@ -1,9 +1,16 @@
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { type LoomLocale, pickLoomText, resolveLoomLocale } from "../locale-utils.js";
+import {
+  assertOutboundHttpUrl,
+  fetchPublicResource,
+  shouldAllowPrivateOutboundUrls,
+} from "../inspiration/public-fetch.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -193,8 +200,62 @@ function augmentedEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessE
   };
 }
 
-function resolveAgentBrowserBin(env: NodeJS.ProcessEnv): string {
-  return env.AGENT_BROWSER_BIN?.trim() || "agent-browser";
+const moduleRequire = createRequire(import.meta.url);
+let cachedBundledAgentBrowserBin: string | null | undefined;
+
+/**
+ * Resolves the bundled `agent-browser` native binary (installed via `@loom/engine` dependencies)
+ * so fresh users get working browser automation without installing `agent-browser` globally.
+ */
+export function resolveBundledAgentBrowserBin(): string | null {
+  if (cachedBundledAgentBrowserBin !== undefined) return cachedBundledAgentBrowserBin;
+  const plat = process.platform;
+  const arch = process.arch;
+  const ext = plat === "win32" ? ".exe" : "";
+  const platformPkgs =
+    plat === "linux"
+      ? [`@agent-browser/cli-linux-${arch}-gnu`, `@agent-browser/cli-linux-${arch}-musl`]
+      : [`@agent-browser/cli-${plat}-${arch}`];
+  const candidateFiles = [`agent-browser-${plat}-${arch}${ext}`, `agent-browser${ext}`];
+  for (const pkgName of platformPkgs) {
+    try {
+      const pkgJsonPath = moduleRequire.resolve(`${pkgName}/package.json`);
+      const pkgDir = path.dirname(pkgJsonPath);
+      for (const rel of [...candidateFiles.map((f) => path.join("bin", f)), ...candidateFiles]) {
+        const candidate = path.join(pkgDir, rel);
+        if (existsSync(candidate)) {
+          cachedBundledAgentBrowserBin = candidate;
+          return candidate;
+        }
+      }
+    } catch {
+      // Optional platform package not installed for this target; try JS launcher below.
+    }
+  }
+  try {
+    const pkgJsonPath = moduleRequire.resolve("agent-browser/package.json");
+    const pkgDir = path.dirname(pkgJsonPath);
+    for (const rel of [
+      path.join("bin", `agent-browser-${plat}-${arch}${ext}`),
+      path.join("bin", "agent-browser.js"),
+    ]) {
+      const candidate = path.join(pkgDir, rel);
+      if (existsSync(candidate)) {
+        cachedBundledAgentBrowserBin = candidate;
+        return candidate;
+      }
+    }
+  } catch {
+    // Package not bundled; fall back to PATH lookup.
+  }
+  cachedBundledAgentBrowserBin = null;
+  return null;
+}
+
+export function resolveAgentBrowserBin(env: NodeJS.ProcessEnv = process.env): string {
+  const explicit = env.AGENT_BROWSER_BIN?.trim();
+  if (explicit) return explicit;
+  return resolveBundledAgentBrowserBin() ?? "agent-browser";
 }
 
 export function sanitizeBrowserSessionId(raw: string): string {
@@ -217,15 +278,17 @@ function normalizeUrlInput(raw: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
 }
 
-function assertSafeHttpUrl(url: string): string {
+function assertSafeHttpUrl(url: string, locale?: string | null): string {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    throw new Error(`无效网址：${url}`);
+    throw new Error(pickLoomText(locale, `无效网址：${url}`, `Invalid URL: ${url}`));
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("仅支持 http / https 网页地址");
+    throw new Error(
+      pickLoomText(locale, "仅支持 http / https 网页地址", "Only http / https URLs are supported"),
+    );
   }
   return parsed.toString();
 }
@@ -291,6 +354,7 @@ interface InternalSession {
   readonly cliSessionName: string;
   readonly profileDir: string;
   spaceId: string;
+  locale: LoomLocale;
   appliedPolicy: LoomBrowserProfilePolicy | null;
   state: LoomBrowserSessionState;
   history: string[];
@@ -311,7 +375,9 @@ interface InternalSession {
   persistQueue: Promise<unknown>;
 }
 
-const EXTRACT_PAGE_SCRIPT = `(() => {
+function buildExtractPageScript(locale?: string | null): string {
+  const isZh = resolveLoomLocale(locale) === "zh-CN";
+  return `((isZh) => {
   const seen = new Set();
   const images = [];
   const addImg = (src, alt, w, h) => {
@@ -464,14 +530,24 @@ const EXTRACT_PAGE_SCRIPT = `(() => {
   const hasH1 = Boolean(pickFirstVisible(["h1"]));
   const sectionCount = document.querySelectorAll("section, article").length;
   const cues = [];
-  if (hasHeader) cues.push("顶部导航结构");
-  if (hasH1) cues.push("Hero 主视觉标题");
-  if (gridCount > 0) cues.push(gridCount + " 处网格/弹性布局");
-  if (cardCount > 0) cues.push(Math.min(cardCount, 48) + " 个卡片/圆角模块");
-  else if (sectionCount > 0) cues.push(sectionCount + " 个内容区块");
+  if (hasHeader) cues.push(isZh ? "顶部导航结构" : "top navigation");
+  if (hasH1) cues.push(isZh ? "Hero 主视觉标题" : "hero headline");
+  if (gridCount > 0) {
+    cues.push(isZh ? (gridCount + " 处网格/弹性布局") : (gridCount + " grid/flex layouts"));
+  }
+  if (cardCount > 0) {
+    const clampedCards = Math.min(cardCount, 48);
+    cues.push(isZh ? (clampedCards + " 个卡片/圆角模块") : (clampedCards + " cards/rounded modules"));
+  } else if (sectionCount > 0) {
+    cues.push(isZh ? (sectionCount + " 个内容区块") : (sectionCount + " content sections"));
+  }
   const layoutSummary = cues.length > 0
-    ? "识别为含" + cues.join("、") + "，检测到 " + images.length + " 项页面媒体资源，可直接提炼设计规范或采回画布。"
-    : "已完成当前页面渲染规范扫描，检测到 " + pickedColors.length + " 组代表配色与 " + images.length + " 项媒体资源。";
+    ? (isZh
+        ? ("识别为含" + cues.join("、") + "，检测到 " + images.length + " 项页面媒体资源，可直接提炼设计规范或采回画布。")
+        : ("Detected " + cues.join(", ") + " and " + images.length + " media assets, ready for design-system extraction or canvas import."))
+    : (isZh
+        ? ("已完成当前页面渲染规范扫描，检测到 " + pickedColors.length + " 组代表配色与 " + images.length + " 项媒体资源。")
+        : ("Completed page rendering scan with " + pickedColors.length + " palette colors and " + images.length + " media assets."));
 
   const metaDesc = document.querySelector("meta[name='description']")?.getAttribute("content")
     || document.querySelector("meta[property='og:description']")?.getAttribute("content")
@@ -491,7 +567,8 @@ const EXTRACT_PAGE_SCRIPT = `(() => {
       viewportHeight: window.innerHeight || 0,
     },
   });
-})()`;
+})(${isZh ? "true" : "false"})`;
+}
 
 export class LoomAgentBrowserService {
   readonly #profilesRoot: string;
@@ -499,7 +576,8 @@ export class LoomAgentBrowserService {
   #policyResolver: ((spaceId: string) => LoomBrowserProfilePolicy) | null = null;
   #probeCache: {
     at: number;
-    result: { available: boolean; version?: string; message: string };
+    available: boolean;
+    version?: string;
   } | null = null;
 
   constructor(dataRoot: string) {
@@ -526,10 +604,38 @@ export class LoomAgentBrowserService {
     return scriptPath;
   }
 
-  async probe(force = false): Promise<{ available: boolean; version?: string; message: string }> {
+  #formatProbeResult(
+    entry: { available: boolean; version?: string },
+    locale?: string | null,
+  ): { available: boolean; version?: string; message: string } {
+    if (entry.available) {
+      return {
+        available: true,
+        ...(entry.version ? { version: entry.version } : {}),
+        message: pickLoomText(
+          locale,
+          `内置浏览器引擎已就绪（${entry.version || "agent-browser"}）`,
+          `Built-in browser engine ready (${entry.version || "agent-browser"})`,
+        ),
+      };
+    }
+    return {
+      available: false,
+      message: pickLoomText(
+        locale,
+        "未检测到 agent-browser，请先运行 brew install agent-browser 或 npm i -g agent-browser。",
+        "agent-browser not found. Install it first via brew install agent-browser or npm i -g agent-browser.",
+      ),
+    };
+  }
+
+  async probe(
+    force = false,
+    locale?: string | null,
+  ): Promise<{ available: boolean; version?: string; message: string }> {
     const now = Date.now();
     if (!force && this.#probeCache && now - this.#probeCache.at < 15_000) {
-      return this.#probeCache.result;
+      return this.#formatProbeResult(this.#probeCache, locale);
     }
     const env = augmentedEnv();
     const bin = resolveAgentBrowserBin(env);
@@ -539,21 +645,18 @@ export class LoomAgentBrowserService {
         .split(/\r?\n/)
         .map((line) => line.trim())
         .find(Boolean);
-      const result = {
+      this.#probeCache = {
+        at: now,
         available: true,
         ...(version ? { version } : {}),
-        message: `内置浏览器引擎已就绪（${version || "agent-browser"}）`,
       };
-      this.#probeCache = { at: now, result };
-      return result;
+      return this.#formatProbeResult(this.#probeCache, locale);
     } catch {
-      const result = {
+      this.#probeCache = {
+        at: now,
         available: false,
-        message:
-          "未检测到 agent-browser，请先运行 brew install agent-browser 或 npm i -g agent-browser。",
       };
-      this.#probeCache = { at: now, result };
-      return result;
+      return this.#formatProbeResult(this.#probeCache, locale);
     }
   }
 
@@ -561,12 +664,16 @@ export class LoomAgentBrowserService {
     rawSessionId: string,
     defaultMode: LoomBrowserViewportMode = "desktop",
     spaceId?: string,
+    locale?: string | null,
   ): InternalSession {
     const sessionId = sanitizeBrowserSessionId(rawSessionId);
     const existing = this.#sessions.get(sessionId);
     if (existing) {
-      if (spaceId?.trim() && existing.spaceId === "default") {
+      if (spaceId?.trim() && existing.spaceId !== spaceId.trim()) {
         existing.spaceId = spaceId.trim();
+      }
+      if (typeof locale === "string" && locale.trim()) {
+        existing.locale = resolveLoomLocale(locale);
       }
       return existing;
     }
@@ -579,6 +686,7 @@ export class LoomAgentBrowserService {
       cliSessionName: `loom-${sessionId}`,
       profileDir: path.join(this.#profilesRoot, sessionId),
       spaceId: inferredSpace,
+      locale: resolveLoomLocale(locale),
       appliedPolicy: null,
       state: {
         sessionId,
@@ -745,7 +853,13 @@ export class LoomAgentBrowserService {
   async #assertAiMayControl(session: InternalSession): Promise<void> {
     await this.#syncFromDiskControl(session, false);
     if (session.state.controlMode === "user") {
-      throw new Error("用户已接管当前浏览器，请暂停操作并等待用户点击「交回 AI」后再继续。");
+      throw new Error(
+        pickLoomText(
+          session.locale,
+          "用户已接管当前浏览器，请暂停操作并等待用户点击「交回 AI」后再继续。",
+          "The user has taken control of the browser. Pause and wait for them to hand control back to AI.",
+        ),
+      );
     }
   }
 
@@ -934,7 +1048,11 @@ export class LoomAgentBrowserService {
       if (parsed && typeof parsed.error === "string" && parsed.error.trim()) {
         throw new Error(parsed.error.trim());
       }
-      throw new Error(stderr.trim() || execErr.message || "浏览器命令执行失败");
+      throw new Error(
+        stderr.trim() ||
+          execErr.message ||
+          pickLoomText(session.locale, "浏览器命令执行失败", "Browser command failed"),
+      );
     }
 
     const parsed = this.#tryParseJson(stdout);
@@ -945,7 +1063,7 @@ export class LoomAgentBrowserService {
       throw new Error(
         typeof parsed.error === "string" && parsed.error.trim()
           ? parsed.error.trim()
-          : "浏览器操作失败",
+          : pickLoomText(session.locale, "浏览器操作失败", "Browser action failed"),
       );
     }
     return (parsed.data ?? {}) as T;
@@ -1159,8 +1277,9 @@ export class LoomAgentBrowserService {
     rawSessionId: string,
     defaultMode: LoomBrowserViewportMode = "desktop",
     spaceId?: string,
+    locale?: string | null,
   ): LoomBrowserSessionState {
-    const session = this.#getOrCreateSession(rawSessionId, defaultMode, spaceId);
+    const session = this.#getOrCreateSession(rawSessionId, defaultMode, spaceId, locale);
     this.#syncFromDiskControlSync(session);
     return session.state;
   }
@@ -1172,8 +1291,9 @@ export class LoomAgentBrowserService {
   async setControlMode(
     rawSessionId: string,
     mode: LoomBrowserControlMode,
+    locale?: string | null,
   ): Promise<LoomBrowserSessionState> {
-    const session = this.#getOrCreateSession(rawSessionId);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, locale);
     if (session.aiIdleTimer) {
       clearTimeout(session.aiIdleTimer);
       session.aiIdleTimer = null;
@@ -1183,7 +1303,7 @@ export class LoomAgentBrowserService {
         ? {
             active: false,
             actionKind: "idle",
-            label: "已由你接管操作",
+            label: pickLoomText(session.locale, "已由你接管操作", "Controlled by you"),
             updatedAt: Date.now(),
           }
         : null;
@@ -1200,8 +1320,9 @@ export class LoomAgentBrowserService {
     listener: (msg: LoomBrowserStreamMessage) => void,
     defaultMode: LoomBrowserViewportMode = "desktop",
     spaceId?: string,
+    locale?: string | null,
   ): () => void {
-    const session = this.#getOrCreateSession(rawSessionId, defaultMode, spaceId);
+    const session = this.#getOrCreateSession(rawSessionId, defaultMode, spaceId, locale);
     session.listeners.add(listener);
     if (session.wsDisconnectTimer) {
       clearTimeout(session.wsDisconnectTimer);
@@ -1292,9 +1413,14 @@ export class LoomAgentBrowserService {
     },
     defaultMode: LoomBrowserViewportMode = "desktop",
     spaceId?: string,
-    options?: { readonly actor?: "ai" | "user" },
+    options?: { readonly actor?: "ai" | "user"; readonly locale?: string | null },
   ): Promise<LoomBrowserSessionState> {
-    const session = this.#getOrCreateSession(rawSessionId, defaultMode, spaceId);
+    const session = this.#getOrCreateSession(
+      rawSessionId,
+      defaultMode,
+      spaceId,
+      options?.locale,
+    );
     const dynamicSize = this.#clampViewportSize(input.width, input.height);
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
@@ -1303,7 +1429,13 @@ export class LoomAgentBrowserService {
       } else if (input.action !== "resize") {
         await this.#syncFromDiskControl(session, false);
         if (session.state.controlMode === "ai") {
-          throw new Error("AI 正在操作浏览器，请先点击「接管」再手动操作。");
+          throw new Error(
+            pickLoomText(
+              session.locale,
+              "AI 正在操作浏览器，请先点击「接管」再手动操作。",
+              "AI is controlling the browser. Click Take Over before acting manually.",
+            ),
+          );
         }
       }
 
@@ -1374,7 +1506,9 @@ export class LoomAgentBrowserService {
       if (input.action === "load") {
         const normalized = normalizeUrlInput(input.url ?? "");
         if (!normalized) return session.state;
-        const safeUrl = assertSafeHttpUrl(normalized);
+        const safeUrl = (
+          await assertOutboundHttpUrl(assertSafeHttpUrl(normalized, session.locale))
+        ).toString();
         const loadTargetSize =
           session.state.viewportMode === "desktop" && dynamicSize
             ? dynamicSize
@@ -1392,7 +1526,7 @@ export class LoomAgentBrowserService {
         if (isAi) {
           await this.#beginAiActivity(session, {
             actionKind: "open",
-            label: "AI 正在打开网页…",
+            label: pickLoomText(session.locale, "AI 正在打开网页…", "AI is opening webpage…"),
             cursor: {
               x: Math.round(loadTargetSize.width * 0.5),
               y: Math.round(loadTargetSize.height * 0.16),
@@ -1443,7 +1577,11 @@ export class LoomAgentBrowserService {
             if (session.state.controlMode !== "user") {
               await this.#beginAiActivity(session, {
                 actionKind: "open",
-                label: "页面已打开，AI 正在查看…",
+                label: pickLoomText(
+                  session.locale,
+                  "页面已打开，AI 正在查看…",
+                  "Page loaded, AI is inspecting…",
+                ),
                 cursor: {
                   x: Math.round(loadTargetSize.width * 0.5),
                   y: Math.round(loadTargetSize.height * 0.25),
@@ -1457,7 +1595,10 @@ export class LoomAgentBrowserService {
           void this.#ensureUpstreamSocket(session);
           return isAi ? session.state : nextState;
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "页面加载失败";
+          const msg =
+            err instanceof Error
+              ? err.message
+              : pickLoomText(session.locale, "页面加载失败", "Failed to load page");
           const errState = this.#updateState(session, {
             loading: false,
             loadError: msg,
@@ -1495,7 +1636,10 @@ export class LoomAgentBrowserService {
       } catch (err) {
         const errState = this.#updateState(session, {
           loading: false,
-          loadError: err instanceof Error ? err.message : "导航失败",
+          loadError:
+            err instanceof Error
+              ? err.message
+              : pickLoomText(session.locale, "导航失败", "Navigation failed"),
         });
         await this.#persistControlState(session);
         return errState;
@@ -1525,23 +1669,35 @@ export class LoomAgentBrowserService {
 
   async captureScreenshot(
     rawSessionId: string,
-    options?: { readonly fullPage?: boolean; readonly actor?: "ai" | "user" },
+    options?: {
+      readonly fullPage?: boolean;
+      readonly actor?: "ai" | "user";
+      readonly locale?: string | null;
+    },
   ): Promise<{ bytes: Buffer; mime: "image/png"; url: string; title: string }> {
-    const session = this.#getOrCreateSession(rawSessionId);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
       if (isAi) {
         await this.#assertAiMayControl(session);
+      } else {
+        await this.#syncFromDiskControl(session, false);
       }
       if (!session.state.active || !session.state.url) {
-        throw new Error("当前浏览器还没有打开任何网页");
+        throw new Error(
+          pickLoomText(
+            session.locale,
+            "当前浏览器还没有打开任何网页",
+            "No webpage is currently open in the browser",
+          ),
+        );
       }
       if (isAi) {
         const vw = session.state.viewportWidth || 1280;
         const vh = session.state.viewportHeight || 800;
         await this.#beginAiActivity(session, {
           actionKind: "collect",
-          label: "正在截取页面画面…",
+          label: pickLoomText(session.locale, "正在截取页面画面…", "Capturing page screenshot…"),
           cursor: {
             x: Math.round(vw * 0.56),
             y: Math.round(vh * 0.36),
@@ -1571,23 +1727,31 @@ export class LoomAgentBrowserService {
 
   async extractPageContent(
     rawSessionId: string,
-    options?: { readonly actor?: "ai" | "user" },
+    options?: { readonly actor?: "ai" | "user"; readonly locale?: string | null },
   ): Promise<LoomBrowserPageContent> {
-    const session = this.#getOrCreateSession(rawSessionId);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
       if (isAi) {
         await this.#assertAiMayControl(session);
+      } else {
+        await this.#syncFromDiskControl(session, false);
       }
       if (!session.state.active || !session.state.url) {
-        throw new Error("当前浏览器还没有打开任何网页");
+        throw new Error(
+          pickLoomText(
+            session.locale,
+            "当前浏览器还没有打开任何网页",
+            "No webpage is currently open in the browser",
+          ),
+        );
       }
       if (isAi) {
         const vw = session.state.viewportWidth || 1280;
         const vh = session.state.viewportHeight || 800;
         await this.#beginAiActivity(session, {
           actionKind: "collect",
-          label: "正在采集页面内容…",
+          label: pickLoomText(session.locale, "正在采集页面内容…", "Collecting page content…"),
           cursor: {
             x: Math.round(vw * 0.52),
             y: Math.round(vh * 0.44),
@@ -1597,7 +1761,7 @@ export class LoomAgentBrowserService {
       }
       const data = await this.#execCliJson<{ result?: string }>(
         session,
-        ["eval", EXTRACT_PAGE_SCRIPT],
+        ["eval", buildExtractPageScript(session.locale)],
         {
           includeProfile: false,
           timeoutMs: 15_000,
@@ -1623,12 +1787,15 @@ export class LoomAgentBrowserService {
   async fetchImageBytes(
     rawSessionId: string,
     imageUrl: string,
+    locale?: string | null,
   ): Promise<{ bytes: Buffer; mime: string; ext: string }> {
-    const session = this.#getOrCreateSession(rawSessionId);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, locale);
     const trimmed = imageUrl.trim();
     if (trimmed.startsWith("data:image/")) {
       const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(trimmed);
-      if (!match?.[1] || !match[2]) throw new Error("无效的图片数据");
+      if (!match?.[1] || !match[2]) {
+        throw new Error(pickLoomText(session.locale, "无效的图片数据", "Invalid image data"));
+      }
       const mime = match[1].toLowerCase();
       return {
         bytes: Buffer.from(match[2], "base64"),
@@ -1642,7 +1809,9 @@ export class LoomAgentBrowserService {
       };
     }
 
-    const safeUrl = assertSafeHttpUrl(trimmed);
+    const safeUrl = (
+      await assertOutboundHttpUrl(assertSafeHttpUrl(trimmed, session.locale))
+    ).toString();
     const headers: Record<string, string> = {
       "user-agent":
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
@@ -1651,17 +1820,57 @@ export class LoomAgentBrowserService {
       headers.referer = session.state.url;
     }
 
-    const resp = await fetch(safeUrl, { headers, redirect: "follow" });
-    if (!resp.ok) {
-      throw new Error(`抓取图片失败（HTTP ${resp.status}）`);
+    let bytes: Buffer;
+    let contentType: string;
+    if (!shouldAllowPrivateOutboundUrls()) {
+      const fetched = await fetchPublicResource(safeUrl, {
+        maxBytes: 25 * 1024 * 1024,
+        timeoutMs: 15_000,
+        headers,
+      });
+      bytes = fetched.body;
+      contentType = fetched.contentType;
+    } else {
+      const resp = await fetch(safeUrl, {
+        headers,
+        redirect: "follow",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!resp.ok) {
+        throw new Error(
+          pickLoomText(
+            session.locale,
+            `抓取图片失败（HTTP ${resp.status}）`,
+            `Failed to fetch image (HTTP ${resp.status})`,
+          ),
+        );
+      }
+      contentType = (resp.headers.get("content-type") || "").split(";")[0]!.trim().toLowerCase();
+      if (contentType && !contentType.startsWith("image/")) {
+        throw new Error(
+          pickLoomText(
+            session.locale,
+            `目标资源不是图片（${contentType}）`,
+            `Target resource is not an image (${contentType})`,
+          ),
+        );
+      }
+      const contentLen = Number(resp.headers.get("content-length") || "0");
+      if (Number.isFinite(contentLen) && contentLen > 25 * 1024 * 1024) {
+        throw new Error(
+          pickLoomText(session.locale, "图片超过 25 MB 限制", "Image exceeds 25 MB limit"),
+        );
+      }
+      bytes = Buffer.from(await resp.arrayBuffer());
     }
-    const contentType = (resp.headers.get("content-type") || "image/png")
-      .split(";")[0]!
-      .trim()
-      .toLowerCase();
-    const bytes = Buffer.from(await resp.arrayBuffer());
-    if (bytes.length === 0) throw new Error("抓取到的图片为空");
-    if (bytes.length > 25 * 1024 * 1024) throw new Error("图片超过 25 MB 限制");
+    if (bytes.length === 0) {
+      throw new Error(pickLoomText(session.locale, "抓取到的图片为空", "Fetched image is empty"));
+    }
+    if (bytes.length > 25 * 1024 * 1024) {
+      throw new Error(
+        pickLoomText(session.locale, "图片超过 25 MB 限制", "Image exceeds 25 MB limit"),
+      );
+    }
 
     const ext =
       contentType.includes("jpeg") || contentType.includes("jpg")
@@ -1676,23 +1885,35 @@ export class LoomAgentBrowserService {
 
   async snapshot(
     rawSessionId: string,
-    options?: { readonly interactive?: boolean; readonly actor?: "ai" | "user" },
+    options?: {
+      readonly interactive?: boolean;
+      readonly actor?: "ai" | "user";
+      readonly locale?: string | null;
+    },
   ): Promise<LoomBrowserSnapshotResult> {
-    const session = this.#getOrCreateSession(rawSessionId);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
     const isAi = options?.actor === "ai";
     return this.#enqueue(session, async () => {
       if (isAi) {
         await this.#assertAiMayControl(session);
+      } else {
+        await this.#syncFromDiskControl(session, false);
       }
       if (!session.state.active || !session.state.url) {
-        throw new Error("当前浏览器还没有打开任何网页");
+        throw new Error(
+          pickLoomText(
+            session.locale,
+            "当前浏览器还没有打开任何网页",
+            "No webpage is currently open in the browser",
+          ),
+        );
       }
       if (isAi) {
         const vw = session.state.viewportWidth || 1280;
         const vh = session.state.viewportHeight || 800;
         await this.#beginAiActivity(session, {
           actionKind: "snapshot",
-          label: "正在识别页面元素…",
+          label: pickLoomText(session.locale, "正在识别页面元素…", "Inspecting page elements…"),
           cursor: {
             x: Math.round(vw * 0.44),
             y: Math.round(vh * 0.28),
@@ -1727,17 +1948,24 @@ export class LoomAgentBrowserService {
   async evaluateReadOnly<T = unknown>(
     rawSessionId: string,
     expression: string,
+    locale?: string | null,
   ): Promise<{ sessionId: string; url: string; title: string; result: T }> {
-    const session = this.#getOrCreateSession(rawSessionId);
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, locale);
     return this.#enqueue(session, async () => {
+      await this.#syncFromDiskControl(session, false);
       if (!session.state.active || !session.state.url) {
-        throw new Error("当前浏览器还没有打开任何网页");
+        throw new Error(
+          pickLoomText(
+            session.locale,
+            "当前浏览器还没有打开任何网页",
+            "No webpage is currently open in the browser",
+          ),
+        );
       }
-      const data = await this.#execCliJson<{ result?: unknown }>(
-        session,
-        ["eval", expression],
-        { includeProfile: false, timeoutMs: 20_000 },
-      );
+      const data = await this.#execCliJson<{ result?: unknown }>(session, ["eval", expression], {
+        includeProfile: false,
+        timeoutMs: 20_000,
+      });
       const raw = data && typeof data === "object" && "result" in data ? data.result : data;
       const parsed =
         typeof raw === "string" && (raw.startsWith("{") || raw.startsWith("["))
@@ -1752,12 +1980,22 @@ export class LoomAgentBrowserService {
     });
   }
 
-  async act(rawSessionId: string, action: LoomBrowserAiAction): Promise<LoomBrowserSessionState> {
-    const session = this.#getOrCreateSession(rawSessionId);
+  async act(
+    rawSessionId: string,
+    action: LoomBrowserAiAction,
+    options?: { readonly locale?: string | null },
+  ): Promise<LoomBrowserSessionState> {
+    const session = this.#getOrCreateSession(rawSessionId, "desktop", undefined, options?.locale);
     return this.#enqueue(session, async () => {
       await this.#assertAiMayControl(session);
       if (!session.state.active || !session.state.url) {
-        throw new Error("当前浏览器还没有打开任何网页");
+        throw new Error(
+          pickLoomText(
+            session.locale,
+            "当前浏览器还没有打开任何网页",
+            "No webpage is currently open in the browser",
+          ),
+        );
       }
       const formatTarget = (raw: string) => {
         const clean = raw.trim();
@@ -1780,7 +2018,9 @@ export class LoomAgentBrowserService {
         }
         await this.#beginAiActivity(session, {
           actionKind: "click",
-          label: name ? `正在点击「${name}」` : "正在点击元素",
+          label: name
+            ? pickLoomText(session.locale, `正在点击「${name}」`, `Clicking "${name}"`)
+            : pickLoomText(session.locale, "正在点击元素", "Clicking element"),
           cursor: {
             x: cursorX,
             y: cursorY,
@@ -1802,7 +2042,9 @@ export class LoomAgentBrowserService {
         }
         await this.#beginAiActivity(session, {
           actionKind: action.kind,
-          label: name ? `正在输入「${name}」` : "正在输入内容",
+          label: name
+            ? pickLoomText(session.locale, `正在输入「${name}」`, `Typing into "${name}"`)
+            : pickLoomText(session.locale, "正在输入内容", "Typing text"),
           cursor: {
             x: cursorX,
             y: cursorY,
@@ -1817,7 +2059,7 @@ export class LoomAgentBrowserService {
       } else if (action.kind === "press") {
         await this.#beginAiActivity(session, {
           actionKind: "press",
-          label: `正在按键 ${action.key}`,
+          label: pickLoomText(session.locale, `正在按键 ${action.key}`, `Pressing ${action.key}`),
           cursor: {
             x: cursorX,
             y: cursorY,
@@ -1833,10 +2075,10 @@ export class LoomAgentBrowserService {
         );
         const scrollLabel =
           action.direction === "up"
-            ? "正在向上浏览页面"
+            ? pickLoomText(session.locale, "正在向上浏览页面", "Scrolling up")
             : action.direction === "down"
-              ? "正在向下浏览页面"
-              : "正在滑动页面";
+              ? pickLoomText(session.locale, "正在向下浏览页面", "Scrolling down")
+              : pickLoomText(session.locale, "正在滑动页面", "Scrolling page");
         await this.#beginAiActivity(session, {
           actionKind: "scroll",
           label: scrollLabel,
@@ -1852,7 +2094,7 @@ export class LoomAgentBrowserService {
       } else if (action.kind === "wait") {
         await this.#beginAiActivity(session, {
           actionKind: "wait",
-          label: "正在等待页面加载…",
+          label: pickLoomText(session.locale, "正在等待页面加载…", "Waiting for page…"),
           cursor: {
             x: cursorX,
             y: cursorY,
@@ -1878,7 +2120,7 @@ export class LoomAgentBrowserService {
       if (session.state.controlMode !== "user") {
         await this.#beginAiActivity(session, {
           actionKind: action.kind,
-          label: "AI 正在查看下一步…",
+          label: pickLoomText(session.locale, "AI 正在查看下一步…", "AI is inspecting next step…"),
           cursor: {
             x: cursorX,
             y: cursorY,
@@ -1896,32 +2138,34 @@ export class LoomAgentBrowserService {
   async closeSession(rawSessionId: string): Promise<void> {
     const sessionId = sanitizeBrowserSessionId(rawSessionId);
     const session = this.#sessions.get(sessionId);
-    if (!session) return;
-    if (session.controlPollTimer) {
-      clearInterval(session.controlPollTimer);
-      session.controlPollTimer = null;
-    }
-    if (session.aiIdleTimer) {
-      clearTimeout(session.aiIdleTimer);
-      session.aiIdleTimer = null;
-    }
-    if (session.wsDisconnectTimer) {
-      clearTimeout(session.wsDisconnectTimer);
-      session.wsDisconnectTimer = null;
-    }
-    if (session.ws) {
-      try {
-        session.ws.close();
-      } catch {
-        // Ignore
+    const cliSessionName = session?.cliSessionName ?? `loom-${sessionId}`;
+    if (session) {
+      if (session.controlPollTimer) {
+        clearInterval(session.controlPollTimer);
+        session.controlPollTimer = null;
       }
-      session.ws = null;
+      if (session.aiIdleTimer) {
+        clearTimeout(session.aiIdleTimer);
+        session.aiIdleTimer = null;
+      }
+      if (session.wsDisconnectTimer) {
+        clearTimeout(session.wsDisconnectTimer);
+        session.wsDisconnectTimer = null;
+      }
+      if (session.ws) {
+        try {
+          session.ws.close();
+        } catch {
+          // Ignore
+        }
+        session.ws = null;
+      }
+      this.#sessions.delete(sessionId);
     }
-    this.#sessions.delete(sessionId);
     await rm(this.#controlFilePath(sessionId), { force: true }).catch(() => undefined);
     const env = augmentedEnv();
     const bin = resolveAgentBrowserBin(env);
-    await execFileAsync(bin, ["--session", session.cliSessionName, "close"], {
+    await execFileAsync(bin, ["--session", cliSessionName, "close"], {
       env,
       timeout: 5_000,
     }).catch(() => undefined);

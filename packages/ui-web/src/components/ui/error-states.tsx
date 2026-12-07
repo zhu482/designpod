@@ -27,52 +27,63 @@ function extractRawErrorMessage(raw: unknown): string {
   return "";
 }
 
+function isUiWebZh(): boolean {
+  if (typeof document === "undefined") return false;
+  return (document.documentElement.lang || "").trim().toLowerCase().startsWith("zh");
+}
+
+function uiWebText(zh: string, en: string): string {
+  return isUiWebZh() ? zh : en;
+}
+
 /**
- * Turns raw technical or gateway errors into calm, human-readable Chinese copy
+ * Turns raw technical or gateway errors into calm, human-readable copy
  * so L1-L4 error UIs never expose noisy stack traces or HTTP codes directly.
  */
-export function humanizeUiError(raw: unknown, fallback = "操作未能完成，请重试"): string {
+export function humanizeUiError(raw: unknown, fallback?: string): string {
+  const resolvedFallback = fallback ?? uiWebText("操作未能完成，请重试", "Could not complete this action. Please try again.");
   const cleaned = extractRawErrorMessage(raw).trim().replace(/^Error:\s*/i, "");
-  if (!cleaned) return fallback;
+  if (!cleaned) return resolvedFallback;
 
   if (
     /502|503|504|bad gateway|econnreset|econnrefused|failed to fetch|networkerror|load failed|服务连接暂时中断/i.test(
       cleaned,
     )
   ) {
-    return "服务连接暂时中断，请重试";
+    return uiWebText("服务连接暂时中断，请重试", "Connection interrupted. Please try again.");
   }
   if (/timeout|timed out|超时|aborted|abort/i.test(cleaned)) {
-    return "服务响应超时，请稍后重试";
+    return uiWebText("服务响应超时，请稍后重试", "Request timed out. Please try again shortly.");
   }
   if (/429|rate limit|too many requests|quota|频率|额度/i.test(cleaned)) {
-    return "请求频率受限或额度不足，请稍后再试";
+    return uiWebText("请求频率受限或额度不足，请稍后再试", "Rate limit or quota reached. Please try again later.");
   }
   if (/401|403|unauthorized|api key|未登录|未配置|连接可用/i.test(cleaned)) {
-    return "凭证未就绪或已失效，请检查设置";
+    return uiWebText("凭证未就绪或已失效，请检查设置", "Credentials missing or expired. Check Settings.");
   }
 
   const firstLine = (cleaned.split(/\r?\n/)[0] ?? "").replace(/\s+/g, " ").trim();
-  if (!firstLine) return fallback;
+  if (!firstLine) return resolvedFallback;
   return firstLine.length > 64 ? `${firstLine.slice(0, 61)}...` : firstLine;
 }
 
 /** L1: Global top-center transient error notification. */
-export function notifyErrorToast(raw: unknown, fallback = "操作未能完成，请重试"): void {
+export function notifyErrorToast(raw: unknown, fallback?: string): void {
   toast.error(humanizeUiError(raw, fallback));
 }
 
-function CopyDetailsButton({ rawError, label = "复制诊断信息" }: { rawError: string; label?: string }) {
+function CopyDetailsButton({ rawError, label }: { rawError: string; label?: string }) {
   const [copied, setCopied] = React.useState(false);
+  const resolvedLabel = label ?? uiWebText("复制诊断信息", "Copy details");
 
   const handleCopy = () => {
     void writeClipboard(rawError).then((ok) => {
       if (ok) {
         setCopied(true);
-        toast.success("已复制诊断信息");
+        toast.success(uiWebText("已复制诊断信息", "Diagnostic details copied"));
         window.setTimeout(() => setCopied(false), 1800);
       } else {
-        toast.error("复制失败，请手动重试");
+        toast.error(uiWebText("复制失败，请手动重试", "Copy failed. Please try again."));
       }
     });
   };
@@ -85,7 +96,7 @@ function CopyDetailsButton({ rawError, label = "复制诊断信息" }: { rawErro
       className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {copied ? <Check className="size-3" aria-hidden="true" /> : <Copy className="size-3" aria-hidden="true" />}
-      <span>{copied ? "已复制" : label}</span>
+      <span>{copied ? uiWebText("已复制", "Copied") : resolvedLabel}</span>
     </button>
   );
 }
@@ -165,13 +176,14 @@ export const FailureStateCard = React.forwardRef<
     primaryAction,
     secondaryAction,
     onDismiss,
-    dismissLabel = "关闭提示",
+    dismissLabel,
     children,
     className,
     testId,
   },
   ref,
 ) {
+  const resolvedDismissLabel = dismissLabel ?? uiWebText("关闭提示", "Dismiss");
   const resolvedReason =
     reason ?? (error !== undefined && error !== null ? humanizeUiError(error) : undefined);
   const resolvedRaw =
@@ -240,11 +252,11 @@ export const FailureStateCard = React.forwardRef<
               {secondaryAction.label}
             </button>
           ) : null}
-          {resolvedRaw ? <CopyDetailsButton rawError={resolvedRaw} label="复制详情" /> : null}
+          {resolvedRaw ? <CopyDetailsButton rawError={resolvedRaw} label={uiWebText("复制详情", "Copy details")} /> : null}
           {onDismiss ? (
             <button
               type="button"
-              aria-label={dismissLabel}
+              aria-label={resolvedDismissLabel}
               data-testid={testId ? `${testId}-dismiss` : undefined}
               onClick={onDismiss}
               className="grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -313,7 +325,7 @@ export const FailureStateCard = React.forwardRef<
               {secondaryAction.label}
             </Button>
           ) : null}
-          {resolvedRaw ? <CopyDetailsButton rawError={resolvedRaw} label="复制详情" /> : null}
+          {resolvedRaw ? <CopyDetailsButton rawError={resolvedRaw} label={uiWebText("复制详情", "Copy details")} /> : null}
         </div>
       ) : null}
     </div>
@@ -322,10 +334,10 @@ export const FailureStateCard = React.forwardRef<
 
 /** L4: Full-page or module crash recovery surface. */
 export function PageCrashFallback({
-  title = "页面遇到了一点小状况",
-  description = "请重新加载，你的已有内容不会丢失。",
+  title,
+  description,
   error,
-  primaryLabel = "重新加载",
+  primaryLabel,
   onPrimary,
   secondaryLabel,
   onSecondary,
@@ -342,6 +354,10 @@ export function PageCrashFallback({
   className?: string;
   testId?: string;
 }) {
+  const resolvedTitle = title ?? uiWebText("页面遇到了一点小状况", "Something went wrong");
+  const resolvedDescription =
+    description ?? uiWebText("请重新加载，你的已有内容不会丢失。", "Please reload the page. Your work is safe.");
+  const resolvedPrimaryLabel = primaryLabel ?? uiWebText("重新加载", "Reload");
   const rawError = extractRawErrorMessage(error).trim();
   const handlePrimary = onPrimary ?? (() => window.location.reload());
 
@@ -363,9 +379,9 @@ export function PageCrashFallback({
           <CircleAlert className="size-5" strokeWidth={1.75} />
         </span>
         <h2 className="mt-3.5 text-[15px] font-semibold tracking-[-0.01em] text-foreground">
-          {title}
+          {resolvedTitle}
         </h2>
-        <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">{description}</p>
+        <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">{resolvedDescription}</p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <Button
             type="button"
@@ -374,7 +390,7 @@ export function PageCrashFallback({
             className="h-8 gap-1.5 rounded-full px-4 text-[12.5px]"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
-            <span>{primaryLabel}</span>
+            <span>{resolvedPrimaryLabel}</span>
           </Button>
           {secondaryLabel && onSecondary ? (
             <Button

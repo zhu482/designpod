@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import type { Actor, Bot } from "@opendesignbot/contracts";
 import { signupSurveyAsksTeamSize } from "@opendesignbot/contracts";
+import { bestEffort } from "@opendesignbot/logging";
 import { ensureFirstBot } from "../account/first-bot.js";
 import {
   chooseFocus,
@@ -9,6 +10,7 @@ import {
   promptFocus,
   startOnboarding,
 } from "../account/onboarding.js";
+import { ensurePreinstalledFigmaMcp } from "../integrations/figma-mcp-preinstall.js";
 import { enqueueBotIntroRun } from "./bots.js";
 import type { RouterContext } from "./context.js";
 
@@ -47,9 +49,14 @@ export function onboardingRoutes(ctx: RouterContext) {
         );
         return { ok: true as const };
       }),
-      firstBot: authed.onboarding.firstBot.handler(async ({ context }) =>
-        ensureFirstBot(firstBotDeps, context.actor),
-      ),
+      firstBot: authed.onboarding.firstBot.handler(async ({ context }) => {
+        const result = await ensureFirstBot(firstBotDeps, context.actor, context.locale);
+        await bestEffort(
+          "preinstall figma mcp",
+          ensurePreinstalledFigmaMcp(deps.prisma, context.actor, context.locale),
+        );
+        return result;
+      }),
       start: authed.onboarding.start.handler(async ({ context, input }) => {
         await startOnboarding(onboardingDeps, context.actor, input.botId);
         return { ok: true as const };

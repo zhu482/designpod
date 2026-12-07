@@ -12,18 +12,20 @@ export function configPath(env: NodeJS.ProcessEnv = process.env): string {
 /** The server and key to use: environment first, then what `odb login` saved. */
 export async function loadConfig(env: NodeJS.ProcessEnv = process.env): Promise<CliConfig | null> {
   const fromEnv = (url: string, key: string) => ({ url: url.replace(/\/+$/, ""), key });
+  const envUrl = env.LOOM_URL || env.ODB_URL;
+  const envKey = env.LOOM_API_KEY || env.ODB_API_KEY;
   // The environment alone is enough; a broken saved file must not stand in its way.
-  if (env.ODB_URL && env.ODB_API_KEY) return fromEnv(env.ODB_URL, env.ODB_API_KEY);
+  if (envUrl && envKey) return fromEnv(envUrl, envKey);
   let saved: Partial<CliConfig> = {};
   try {
     saved = JSON.parse(await readFile(configPath(env), "utf8")) as Partial<CliConfig>;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  const url = env.ODB_URL || saved.url;
+  const url = envUrl || saved.url;
   // A saved key goes only to the server it was saved for, never to one the environment names.
-  const sameServer = !env.ODB_URL || env.ODB_URL.replace(/\/+$/, "") === saved.url;
-  const key = env.ODB_API_KEY || (sameServer ? saved.key : undefined);
+  const sameServer = !envUrl || envUrl.replace(/\/+$/, "") === saved.url;
+  const key = envKey || (sameServer ? saved.key : undefined);
   return url && key ? { url: url.replace(/\/+$/, ""), key } : null;
 }
 

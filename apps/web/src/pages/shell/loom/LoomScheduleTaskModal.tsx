@@ -1,4 +1,7 @@
-import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { LoomNotificationChannel, LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
 import type {
   Bot,
   Group,
@@ -18,12 +21,14 @@ import {
 import { thinkingLevelLabel } from "@opendesignbot/i18n/thinking-level";
 import {
   BotAvatar,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogTitle,
   humanizeUiError,
   InlineFieldError,
   Input,
+  OptionSelect,
   Switch,
   Textarea,
 } from "@opendesignbot/ui-web";
@@ -51,7 +56,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useIdentityConfirmation } from "../../../components/account/ConfirmIdentityDialog";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
-import { loomWorkflowsApi } from "../../../lib/loom/loom-api-client";
+import { loomNotificationChannelsApi, loomWorkflowsApi } from "../../../lib/loom/loom-api-client";
 import { connectedModelOptions, parseModelOptionKey } from "../../../lib/models/model-catalog";
 import { useSpaceQueries } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
@@ -85,7 +90,7 @@ import {
   QUICK_SCHEDULE_TIMES,
   resolveViewerTimeZone,
   toDateKey,
-  WEEKDAY_CHIP_OPTIONS,
+  WEEKDAY_CHIP_DESCRIPTORS,
 } from "../../../lib/routines/schedule-calendar";
 import {
   EmailTriggerCard,
@@ -95,20 +100,23 @@ import {
 } from "../../routines/routine-editor/trigger-cards";
 import type { ScheduleTaskSubmitInput } from "./use-loom-schedule";
 
-const MODE_OPTIONS: ReadonlyArray<{ id: ScheduleBuilderMode; label: string }> = [
-  { id: "daily", label: "每天" },
-  { id: "weekdays", label: "工作日" },
-  { id: "weekly", label: "每周" },
-  { id: "monthly", label: "每月" },
-  { id: "once", label: "单次" },
-  { id: "interval", label: "间隔" },
-  { id: "custom", label: "高级 Cron" },
+const MODE_OPTIONS: ReadonlyArray<{ id: ScheduleBuilderMode; label: MessageDescriptor }> = [
+  { id: "daily", label: msg`Daily` },
+  { id: "weekdays", label: msg`Weekdays` },
+  { id: "weekly", label: msg`Weekly` },
+  { id: "monthly", label: msg`Monthly` },
+  { id: "once", label: msg`Once` },
+  { id: "interval", label: msg`Interval` },
+  { id: "custom", label: msg`Custom Cron` },
 ];
 
-const INTERVAL_UNIT_OPTIONS: ReadonlyArray<{ id: ScheduleIntervalUnit; label: string }> = [
-  { id: "minutes", label: "分钟" },
-  { id: "hours", label: "小时" },
-  { id: "days", label: "天" },
+const INTERVAL_UNIT_OPTIONS: ReadonlyArray<{
+  id: ScheduleIntervalUnit;
+  label: MessageDescriptor;
+}> = [
+  { id: "minutes", label: msg`min` },
+  { id: "hours", label: msg`hr` },
+  { id: "days", label: msg`day` },
 ];
 
 const COMMON_TIMEZONES = [
@@ -161,6 +169,7 @@ export function LoomScheduleTaskModal({
   onSubmit: (input: ScheduleTaskSubmitInput, editing: Routine | null) => Promise<void>;
   onDelete?: (routine: Routine) => Promise<void>;
 }) {
+  const { t, i18n } = useLingui();
   const fieldId = useId();
   const viewerZone = resolveViewerTimeZone(defaultTimezone);
   const queries = useSpaceQueries();
@@ -202,10 +211,15 @@ export function LoomScheduleTaskModal({
   const [useComputer, setUseComputer] = useState(false);
   const [missedPolicy, setMissedPolicy] = useState<RoutineMissedPolicy>("run-once");
   const [limitPolicy, setLimitPolicy] = useState<RoutineLimitPolicy>("wait");
-  const [deliveryMode, setDeliveryMode] = useState<"none" | "webhook" | "group">("none");
+  const [deliveryMode, setDeliveryMode] = useState<
+    "none" | "notification_channel" | "webhook" | "group"
+  >("none");
+  const [deliveryChannelId, setDeliveryChannelId] = useState("");
   const [deliveryUrl, setDeliveryUrl] = useState("");
   const [deliveryLabel, setDeliveryLabel] = useState("");
   const [deliveryGroupId, setDeliveryGroupId] = useState("");
+  const [notificationChannels, setNotificationChannels] = useState<LoomNotificationChannel[]>([]);
+  const [channelsLoaded, setChannelsLoaded] = useState(false);
   const [handoffMode, setHandoffMode] = useState<"none" | "bot" | "workflow">("none");
   const [handoffBotId, setHandoffBotId] = useState("");
   const [handoffWorkflowId, setHandoffWorkflowId] = useState("");
@@ -297,18 +311,27 @@ export function LoomScheduleTaskModal({
       setUseComputer(draftState.useComputer);
       setMissedPolicy(cfg?.missedPolicy ?? "run-once");
       setLimitPolicy(cfg?.limitPolicy ?? "wait");
-      if (cfg?.deliveryTarget?.kind === "webhook") {
+      if (cfg?.deliveryTarget?.kind === "notification_channel") {
+        setDeliveryMode("notification_channel");
+        setDeliveryChannelId(cfg.deliveryTarget.channelId);
+        setDeliveryUrl("");
+        setDeliveryLabel(cfg.deliveryTarget.label ?? "");
+        setDeliveryGroupId(activeGroups[0]?.id ?? "");
+      } else if (cfg?.deliveryTarget?.kind === "webhook") {
         setDeliveryMode("webhook");
+        setDeliveryChannelId("");
         setDeliveryUrl(cfg.deliveryTarget.url);
         setDeliveryLabel(cfg.deliveryTarget.label ?? "");
         setDeliveryGroupId(activeGroups[0]?.id ?? "");
       } else if (cfg?.deliveryTarget?.kind === "group") {
         setDeliveryMode("group");
+        setDeliveryChannelId("");
         setDeliveryGroupId(cfg.deliveryTarget.groupId);
         setDeliveryUrl("");
         setDeliveryLabel("");
       } else {
         setDeliveryMode("none");
+        setDeliveryChannelId("");
         setDeliveryUrl("");
         setDeliveryLabel("");
         setDeliveryGroupId(activeGroups[0]?.id ?? "");
@@ -365,6 +388,7 @@ export function LoomScheduleTaskModal({
     setDeliveryMode("none");
     setDeliveryUrl("");
     setDeliveryLabel("");
+    setDeliveryChannelId("");
     setDeliveryGroupId(activeGroups[0]?.id ?? "");
     setHandoffMode("none");
     setHandoffBotId("");
@@ -393,7 +417,11 @@ export function LoomScheduleTaskModal({
     setLimitPolicy(cfg.limitPolicy ?? "wait");
     setWebhookFilterEventType(cfg.webhookFilter?.eventType ?? "");
     setWebhookFilterRules(cfg.webhookFilter?.filters ?? []);
-    if (cfg.deliveryTarget?.kind === "webhook") {
+    if (cfg.deliveryTarget?.kind === "notification_channel") {
+      setDeliveryMode("notification_channel");
+      setDeliveryChannelId(cfg.deliveryTarget.channelId);
+      setDeliveryLabel(cfg.deliveryTarget.label ?? "");
+    } else if (cfg.deliveryTarget?.kind === "webhook") {
       setDeliveryMode("webhook");
       setDeliveryUrl(cfg.deliveryTarget.url);
       setDeliveryLabel(cfg.deliveryTarget.label ?? "");
@@ -429,6 +457,13 @@ export function LoomScheduleTaskModal({
   }, [advancedOpen, modelsLoaded, open, rpc.models]);
 
   useEffect(() => {
+    if (!open) {
+      setWorkflowsLoaded(false);
+      setChannelsLoaded(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
     if (!open || !advancedOpen || workflowsLoaded) return;
     let cancelled = false;
     void loomWorkflowsApi
@@ -443,6 +478,26 @@ export function LoomScheduleTaskModal({
       cancelled = true;
     };
   }, [advancedOpen, open, workflowsLoaded]);
+
+  useEffect(() => {
+    if (!open || !advancedOpen || channelsLoaded) return;
+    let cancelled = false;
+    void loomNotificationChannelsApi
+      .list()
+      .then((list) => {
+        if (cancelled) return;
+        const enabled = list.filter((c) => c.enabled);
+        setNotificationChannels(enabled);
+        setChannelsLoaded(true);
+        if (!deliveryChannelId && enabled[0]) {
+          setDeliveryChannelId(enabled[0].id);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [advancedOpen, channelsLoaded, deliveryChannelId, open]);
 
   const selectedBot = activeBots.find((b) => b.id === botId);
   const emailQuery = useQuery({
@@ -484,7 +539,7 @@ export function LoomScheduleTaskModal({
       return { valid: true, dates: [] as Date[] };
     }
     return previewNextCronRuns(computedCron, timezone, 3);
-  }, [computedCron, hasSchedule, schedule.mode, timezone, watch]);
+  }, [computedCron, hasSchedule, i18n.locale, schedule.mode, timezone, watch]);
 
   const timezoneOptions = useMemo(() => {
     const set = new Set<string>([viewerZone, timezone, ...COMMON_TIMEZONES]);
@@ -513,6 +568,14 @@ export function LoomScheduleTaskModal({
   }, [webhookEnabled, webhookFilterEventType, webhookFilterRules]);
 
   const builtDeliveryTarget: RoutineDeliveryTarget | null = useMemo(() => {
+    if (deliveryMode === "notification_channel" && deliveryChannelId) {
+      const ch = notificationChannels.find((c) => c.id === deliveryChannelId);
+      return {
+        kind: "notification_channel",
+        channelId: deliveryChannelId,
+        ...(ch ? { label: ch.name } : deliveryLabel.trim() ? { label: deliveryLabel.trim() } : {}),
+      };
+    }
     if (deliveryMode === "webhook") {
       const url = deliveryUrl.trim();
       if (!url) return null;
@@ -531,7 +594,15 @@ export function LoomScheduleTaskModal({
       };
     }
     return null;
-  }, [activeGroups, deliveryGroupId, deliveryLabel, deliveryMode, deliveryUrl]);
+  }, [
+    activeGroups,
+    deliveryChannelId,
+    deliveryGroupId,
+    deliveryLabel,
+    deliveryMode,
+    deliveryUrl,
+    notificationChannels,
+  ]);
 
   const builtHandoff: RoutineHandoffConfig | null = useMemo(() => {
     if (handoffMode === "bot" && handoffBotId && handoffBotId !== botId) {
@@ -576,7 +647,7 @@ export function LoomScheduleTaskModal({
       if (res.secret) setRevealedWebhookSecret(res.secret);
       onBotUpdated?.(botId, { webhookConfigured: true });
     } catch (err) {
-      setError(errorText(err, "创建 Webhook 密钥失败"));
+      setError(errorText(err, t`Failed to create webhook secret`));
     }
   }
 
@@ -587,7 +658,7 @@ export function LoomScheduleTaskModal({
       if (res.secret) setRevealedWebhookSecret(res.secret);
       onBotUpdated?.(botId, { webhookConfigured: true });
     } catch (err) {
-      setError(errorText(err, "重置 Webhook 密钥失败"));
+      setError(errorText(err, t`Failed to reset webhook secret`));
     }
   }
 
@@ -600,7 +671,7 @@ export function LoomScheduleTaskModal({
       });
     } catch (err) {
       if (!isIdentityConfirmationRequired(err)) {
-        setError(errorText(err, "读取 Webhook 密钥失败"));
+        setError(errorText(err, t`Failed to read webhook secret`));
       }
     }
   }
@@ -611,12 +682,12 @@ export function LoomScheduleTaskModal({
     try {
       const parsed: unknown = JSON.parse(webhookTestJson.trim() || "{}");
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        setError("测试载荷必须是合法的 JSON 对象");
+        setError(t`Test payload must be a valid JSON object`);
         return;
       }
       payloadObj = parsed as Record<string, unknown>;
     } catch {
-      setError("测试载荷 JSON 格式有误，请检查后重试");
+      setError(t`Invalid test payload JSON format`);
       return;
     }
     setWebhookTesting(true);
@@ -632,7 +703,7 @@ export function LoomScheduleTaskModal({
       });
       setWebhookTestResult(res);
     } catch (err) {
-      setError(errorText(err, "发送测试事件失败"));
+      setError(errorText(err, t`Failed to send test event`));
     } finally {
       setWebhookTesting(false);
     }
@@ -642,19 +713,23 @@ export function LoomScheduleTaskModal({
     event.preventDefault();
     if (readOnly || saving || deleting) return;
     if (!botId) {
-      setError("请先选择一个执行助手");
+      setError(t`Please select an assistant`);
       return;
     }
     if (!hasAnyTrigger) {
-      setError("请至少开启定时周期或添加一个事件触发器");
+      setError(t`Enable a recurring schedule or add at least one event trigger`);
       return;
     }
     if (hasSchedule && !watch && schedule.mode !== "once" && !cronPreview.valid) {
-      setError(cronPreview.error ?? "Cron 表达式无效");
+      setError(cronPreview.error ?? t`Invalid cron expression`);
+      return;
+    }
+    if (deliveryMode === "notification_channel" && !deliveryChannelId) {
+      setError(t`Please select a configured notification channel`);
       return;
     }
     if (deliveryMode === "webhook" && !deliveryUrl.trim()) {
-      setError("开启外部 Webhook 投递时，请填写目标 URL");
+      setError(t`Please enter a target URL for external webhook delivery`);
       return;
     }
     setSaving(true);
@@ -692,7 +767,7 @@ export function LoomScheduleTaskModal({
       );
       onOpenChange(false);
     } catch (err) {
-      setError(errorText(err, "保存日程失败，请重试"));
+      setError(errorText(err, t`Failed to save schedule, please try again`));
     } finally {
       setSaving(false);
     }
@@ -707,7 +782,7 @@ export function LoomScheduleTaskModal({
       setDeleteConfirmOpen(false);
       onOpenChange(false);
     } catch (err) {
-      setError(errorText(err, "删除日程失败"));
+      setError(errorText(err, t`Failed to delete schedule`));
     } finally {
       setDeleting(false);
     }
@@ -725,7 +800,7 @@ export function LoomScheduleTaskModal({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           showCloseButton={false}
-          className="flex max-h-[calc(100%-2rem)] w-[660px] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-2xl border border-border/50 bg-card p-0 shadow-[0_24px_64px_rgba(20,21,24,0.16)] sm:max-w-[660px]"
+          className="flex max-h-[calc(100%-2rem)] w-[660px] max-w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-[16px] border border-border/80 bg-dialog p-0 shadow-[0_18px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] sm:max-w-[660px]"
         >
           <form onSubmit={(e) => void handleSubmit(e)} className="flex min-h-0 flex-1 flex-col">
             <div className="rk-scroll flex-1 space-y-5 overflow-y-auto p-6">
@@ -737,19 +812,22 @@ export function LoomScheduleTaskModal({
                   </div>
                   <div className="min-w-0">
                     <DialogTitle className="text-[18px] font-semibold tracking-tight text-foreground">
-                      {editingRoutine ? "编辑自动化日程" : "新建自动化日程"}
+                      {editingRoutine ? t`Edit Scheduled Automation` : t`New Scheduled Automation`}
                     </DialogTitle>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    <p className="mt-0.5 text-label text-muted-foreground">
                       {editingRoutine
-                        ? `由 ${selectedBot?.name ?? "助手"} 按计划自动执行`
-                        : "设定触发节奏与任务指令，到点自动执行并回传结果"}
+                        ? (() => {
+                            const botLabel = selectedBot?.name ?? t`Assistant`;
+                            return t`Automatically executed on schedule by ${botLabel}`;
+                          })()
+                        : t`Configure trigger cadence and instructions to run automatically and report back`}
                     </p>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  aria-label="关闭弹窗"
+                  aria-label={t`Close dialog`}
                   onClick={() => onOpenChange(false)}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
@@ -758,18 +836,18 @@ export function LoomScheduleTaskModal({
               </div>
 
               {readOnly ? (
-                <div className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-[12px] text-foreground">
-                  此日程由空间内其他成员创建，你仅可启停、立即运行或删除，无法修改指令与排期。
+                <div className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-label text-foreground">
+                  {t`Created by another workspace member. You can toggle, run now, or delete it, but cannot edit instructions or schedule.`}
                 </div>
               ) : null}
 
-              {/* 1. 执行助手 */}
+              {/* 1. Assistant */}
               <div className="space-y-2">
-                <span className="block text-[12px] font-medium text-muted-foreground">
-                  执行助手
+                <span className="block text-label font-medium text-muted-foreground">
+                  {t`Assistant`}
                 </span>
                 {editingRoutine ? (
-                  <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-3 py-1.5 text-[13px] font-medium text-foreground shadow-xs">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-3 py-1.5 text-body-sm font-medium text-foreground shadow-xs">
                     {selectedBot ? (
                       <BotAvatar
                         avatarSet={selectedBot.avatarSet}
@@ -779,7 +857,7 @@ export function LoomScheduleTaskModal({
                         size={20}
                       />
                     ) : null}
-                    <span>{selectedBot?.name ?? "默认助手"}</span>
+                    <span>{selectedBot?.name ?? t`Default Assistant`}</span>
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
@@ -800,7 +878,7 @@ export function LoomScheduleTaskModal({
                               }
                             }
                           }}
-                          className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-medium transition-all ${
+                          className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-label font-medium transition-all ${
                             selected
                               ? "bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.14)]"
                               : "border border-border/60 bg-card text-foreground hover:bg-muted/60"
@@ -822,8 +900,8 @@ export function LoomScheduleTaskModal({
 
                 {activeGroups.length > 0 ? (
                   <div className="space-y-1.5 pt-1">
-                    <span className="block text-[11px] font-medium text-muted-foreground">
-                      投放对话位置
+                    <span className="block text-caption font-medium text-muted-foreground">
+                      {t`Post output to`}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
@@ -831,13 +909,13 @@ export function LoomScheduleTaskModal({
                         disabled={readOnly}
                         aria-pressed={groupId === null}
                         onClick={() => setGroupId(null)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium transition-colors ${
                           groupId === null
                             ? "bg-primary text-primary-foreground shadow-xs"
                             : "border border-border/55 bg-card text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        <span>助手私聊</span>
+                        <span>{t`Direct chat`}</span>
                       </button>
                       {activeGroups.map((group) => {
                         const botInGroup = group.members.some((m) => m.botId === botId);
@@ -861,7 +939,7 @@ export function LoomScheduleTaskModal({
                                 }
                               }
                             }}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium transition-colors disabled:opacity-45 ${
+                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium transition-colors disabled:opacity-45 ${
                               selected
                                 ? "bg-primary text-primary-foreground shadow-xs"
                                 : "border border-border/55 bg-card text-muted-foreground hover:text-foreground"
@@ -877,50 +955,52 @@ export function LoomScheduleTaskModal({
                 ) : null}
               </div>
 
-              {/* 2. 任务名称 */}
+              {/* 2. Task Name */}
               <div className="space-y-1.5">
                 <label
                   htmlFor={`${fieldId}-name`}
-                  className="block text-[12px] font-medium text-muted-foreground"
+                  className="block text-label font-medium text-muted-foreground"
                 >
-                  任务名称
+                  {t`Task Name`}
                 </label>
                 <Input
                   id={`${fieldId}-name`}
                   value={name}
                   maxLength={ROUTINE_NAME_MAX_LENGTH}
                   disabled={readOnly}
-                  placeholder="例如：每日设计灵感汇总 / 工作日发布检查"
+                  placeholder={t`e.g. Daily Design Digest / Weekday Release Check`}
                   onChange={(e) => setName(e.target.value)}
-                  className="h-10 rounded-xl border-border/60 bg-card px-3.5 text-[13px]"
+                  className="h-10 rounded-xl border-border/60 bg-card px-3.5 text-body-sm"
                 />
               </div>
 
-              {/* 3. 执行指令 */}
+              {/* 3. Prompt */}
               <div className="space-y-1.5">
                 <label
                   htmlFor={`${fieldId}-prompt`}
-                  className="block text-[12px] font-medium text-muted-foreground"
+                  className="block text-label font-medium text-muted-foreground"
                 >
-                  执行指令
+                  {t`Instructions`}
                 </label>
                 <Textarea
                   id={`${fieldId}-prompt`}
                   value={prompt}
                   rows={3}
                   disabled={readOnly}
-                  placeholder="告诉助手每次到点时具体要做什么、整理成什么格式、输出到哪里…"
+                  placeholder={t`Tell the assistant what to do on each run, how to format it, and where to save or deliver the result…`}
                   onChange={(e) => setPrompt(e.target.value)}
-                  className="resize-none rounded-xl border-border/60 bg-card px-3.5 py-2.5 text-[13px]"
+                  className="resize-none rounded-xl border-border/60 bg-card px-3.5 py-2.5 text-body-sm"
                 />
               </div>
 
-              {/* 4. 执行周期 (Soft Recessed Card) */}
+              {/* 4. Cadence (Soft Recessed Card) */}
               {watch ? (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/45 bg-muted/45 px-4 py-3 text-[12px] text-muted-foreground">
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/45 bg-muted/45 px-4 py-3 text-label text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <Eye className="size-4 shrink-0" aria-hidden="true" />
-                    <span>已启用条件变化监听，将按监听频率自动检查，无需叠加定时周期</span>
+                    <span>
+                      {t`Condition watcher enabled — checks run automatically on the watch interval without an extra schedule`}
+                    </span>
                   </div>
                 </div>
               ) : (
@@ -928,38 +1008,34 @@ export function LoomScheduleTaskModal({
                   {/* Top Row: Title + Optional toggle + Timezone */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                      <span className="inline-flex items-center gap-1.5 text-body-sm font-medium text-foreground">
                         <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
-                        <span>执行周期</span>
+                        <span>{t`Schedule`}</span>
                       </span>
                       {eventTriggered ? (
                         <button
                           type="button"
                           disabled={readOnly}
                           onClick={() => setHasSchedule((prev) => !prev)}
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                          className={`rounded-full px-2.5 py-0.5 text-caption font-medium transition-colors ${
                             hasSchedule
                               ? "bg-primary text-primary-foreground"
                               : "border border-border/60 bg-card text-muted-foreground hover:text-foreground"
                           }`}
                         >
-                          {hasSchedule ? "已开启定时" : "仅事件触发（点击加定时）"}
+                          {hasSchedule ? t`Schedule on` : t`Event-only (click to add schedule)`}
                         </button>
                       ) : null}
                     </div>
-                    <select
-                      aria-label="时区"
+                    <OptionSelect
+                      aria-label={t`Timezone`}
+                      size="sm"
                       disabled={readOnly || !hasSchedule}
                       value={timezone}
-                      onChange={(e) => setTimezone(e.target.value)}
-                      className="rounded-full border border-border/55 bg-card px-3 py-1 font-mono text-[11px] text-muted-foreground outline-none transition-colors hover:bg-muted/40 focus:ring-2 focus:ring-ring disabled:opacity-50"
-                    >
-                      {timezoneOptions.map((tz) => (
-                        <option key={tz} value={tz}>
-                          {tz}
-                        </option>
-                      ))}
-                    </select>
+                      options={timezoneOptions.map((tzOpt) => ({ value: tzOpt, label: tzOpt }))}
+                      onValueChange={setTimezone}
+                      className="w-auto max-w-[200px] font-mono text-caption"
+                    />
                   </div>
 
                   {hasSchedule ? (
@@ -967,8 +1043,8 @@ export function LoomScheduleTaskModal({
                       {/* Cadence Segmented Pill Bar */}
                       <div
                         role="tablist"
-                        aria-label="重复周期"
-                        className="flex flex-wrap items-center gap-1 rounded-full border border-border/45 bg-card p-1"
+                        aria-label={t`Repeat cadence`}
+                        className="flex flex-wrap items-center gap-0.5 rounded-full bg-muted p-0.5"
                       >
                         {MODE_OPTIONS.map((opt) => {
                           const selected = schedule.mode === opt.id;
@@ -980,13 +1056,13 @@ export function LoomScheduleTaskModal({
                               aria-selected={selected}
                               disabled={readOnly}
                               onClick={() => setSchedule((prev) => ({ ...prev, mode: opt.id }))}
-                              className={`rounded-full px-3 py-1 text-[12px] font-medium whitespace-nowrap transition-all ${
+                              className={`rounded-full px-3 py-1 text-label font-medium whitespace-nowrap transition-all ${
                                 selected
                                   ? "bg-primary text-primary-foreground shadow-[0_2px_6px_rgba(20,21,24,0.14)]"
                                   : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                               }`}
                             >
-                              {opt.label}
+                              {i18n._(opt.label)}
                             </button>
                           );
                         })}
@@ -998,9 +1074,9 @@ export function LoomScheduleTaskModal({
                           <div className="space-y-1">
                             <label
                               htmlFor={`${fieldId}-once-date`}
-                              className="block text-[11px] text-muted-foreground"
+                              className="block text-caption text-muted-foreground"
                             >
-                              执行日期
+                              {t`Run date`}
                             </label>
                             <input
                               id={`${fieldId}-once-date`}
@@ -1011,15 +1087,15 @@ export function LoomScheduleTaskModal({
                               onChange={(e) =>
                                 setSchedule((prev) => ({ ...prev, onceDate: e.target.value }))
                               }
-                              className="h-9 w-full rounded-full border border-border/55 bg-card px-3.5 font-mono text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
+                              className="h-9 w-full rounded-full border border-border/55 bg-card px-3.5 font-mono text-label text-foreground outline-none focus:ring-2 focus:ring-ring"
                             />
                           </div>
                           <div className="space-y-1">
                             <label
                               htmlFor={`${fieldId}-once-time`}
-                              className="block text-[11px] text-muted-foreground"
+                              className="block text-caption text-muted-foreground"
                             >
-                              执行时间
+                              {t`Run time`}
                             </label>
                             <input
                               id={`${fieldId}-once-time`}
@@ -1029,7 +1105,7 @@ export function LoomScheduleTaskModal({
                               onChange={(e) =>
                                 setSchedule((prev) => ({ ...prev, time: e.target.value }))
                               }
-                              className="h-9 w-full rounded-full border border-border/55 bg-card px-3.5 font-mono text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
+                              className="h-9 w-full rounded-full border border-border/55 bg-card px-3.5 font-mono text-label text-foreground outline-none focus:ring-2 focus:ring-ring"
                             />
                           </div>
                         </div>
@@ -1037,9 +1113,11 @@ export function LoomScheduleTaskModal({
 
                       {schedule.mode === "weekly" ? (
                         <div className="space-y-1.5">
-                          <span className="block text-[11px] text-muted-foreground">重复星期</span>
+                          <span className="block text-caption text-muted-foreground">
+                            {t`Days of week`}
+                          </span>
                           <div className="flex flex-wrap gap-1.5">
-                            {WEEKDAY_CHIP_OPTIONS.map((day) => {
+                            {WEEKDAY_CHIP_DESCRIPTORS.map((day) => {
                               const activeDay = schedule.weekdays.includes(day.value);
                               return (
                                 <button
@@ -1047,13 +1125,13 @@ export function LoomScheduleTaskModal({
                                   type="button"
                                   disabled={readOnly}
                                   onClick={() => toggleWeekday(day.value)}
-                                  className={`flex size-8 items-center justify-center rounded-full border text-[12px] font-medium transition-colors ${
+                                  className={`flex size-8 items-center justify-center rounded-full border text-label font-medium transition-colors ${
                                     activeDay
                                       ? "border-primary bg-primary text-primary-foreground shadow-xs"
                                       : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
                                   }`}
                                 >
-                                  {day.label}
+                                  {i18n._(day.label)}
                                 </button>
                               );
                             })}
@@ -1065,9 +1143,9 @@ export function LoomScheduleTaskModal({
                         <div className="flex items-center gap-2.5">
                           <label
                             htmlFor={`${fieldId}-month-day`}
-                            className="text-[12px] text-muted-foreground"
+                            className="text-label text-muted-foreground"
                           >
-                            每月第
+                            {t`On day`}
                           </label>
                           <input
                             id={`${fieldId}-month-day`}
@@ -1082,9 +1160,9 @@ export function LoomScheduleTaskModal({
                                 monthDay: Math.min(31, Math.max(1, Number(e.target.value) || 1)),
                               }))
                             }
-                            className="h-8 w-20 rounded-full border border-border/55 bg-card px-3 text-center font-mono text-[12px] text-foreground tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                            className="h-8 w-20 rounded-full border border-border/55 bg-card px-3 text-center font-mono text-label text-foreground tabular-nums outline-none focus:ring-2 focus:ring-ring"
                           />
-                          <span className="text-[12px] text-muted-foreground">日触发</span>
+                          <span className="text-label text-muted-foreground">{t`of each month`}</span>
                         </div>
                       ) : null}
 
@@ -1093,9 +1171,9 @@ export function LoomScheduleTaskModal({
                           <div className="flex flex-wrap items-center gap-3">
                             <label
                               htmlFor={`${fieldId}-time`}
-                              className="shrink-0 text-[12px] text-muted-foreground"
+                              className="shrink-0 text-label text-muted-foreground"
                             >
-                              执行时间
+                              {t`Run time`}
                             </label>
                             <input
                               id={`${fieldId}-time`}
@@ -1105,7 +1183,7 @@ export function LoomScheduleTaskModal({
                               onChange={(e) =>
                                 setSchedule((prev) => ({ ...prev, time: e.target.value }))
                               }
-                              className="rounded-full border border-border/55 bg-card px-3.5 py-1 font-mono text-[12px] text-foreground tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                              className="rounded-full border border-border/55 bg-card px-3.5 py-1 font-mono text-label text-foreground tabular-nums outline-none focus:ring-2 focus:ring-ring"
                             />
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -1117,7 +1195,7 @@ export function LoomScheduleTaskModal({
                                   type="button"
                                   disabled={readOnly}
                                   onClick={() => setSchedule((prev) => ({ ...prev, time: preset }))}
-                                  className={`rounded-full px-2.5 py-1 font-mono text-[11px] tabular-nums transition-all ${
+                                  className={`rounded-full px-2.5 py-1 font-mono text-caption tabular-nums transition-all ${
                                     activeChip
                                       ? "bg-primary text-primary-foreground shadow-[0_2px_6px_rgba(20,21,24,0.14)]"
                                       : "border border-border/45 bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -1135,9 +1213,9 @@ export function LoomScheduleTaskModal({
                         <div className="flex flex-wrap items-center gap-2.5">
                           <label
                             htmlFor={`${fieldId}-interval`}
-                            className="text-[12px] text-muted-foreground"
+                            className="text-label text-muted-foreground"
                           >
-                            每隔
+                            {t`Every`}
                           </label>
                           <input
                             id={`${fieldId}-interval`}
@@ -1158,7 +1236,7 @@ export function LoomScheduleTaskModal({
                                 intervalValue: Math.max(1, Number(e.target.value) || 1),
                               }))
                             }
-                            className="h-8 w-20 rounded-full border border-border/55 bg-card px-3 text-center font-mono text-[12px] text-foreground tabular-nums outline-none focus:ring-2 focus:ring-ring"
+                            className="h-8 w-20 rounded-full border border-border/55 bg-card px-3 text-center font-mono text-label text-foreground tabular-nums outline-none focus:ring-2 focus:ring-ring"
                           />
                           <div className="inline-flex rounded-full border border-border/45 bg-card p-0.5">
                             {INTERVAL_UNIT_OPTIONS.map((unit) => (
@@ -1169,17 +1247,16 @@ export function LoomScheduleTaskModal({
                                 onClick={() =>
                                   setSchedule((prev) => ({ ...prev, intervalUnit: unit.id }))
                                 }
-                                className={`rounded-full px-2.5 py-1 text-[12px] transition-colors ${
+                                className={`rounded-full px-2.5 py-1 text-label transition-colors ${
                                   schedule.intervalUnit === unit.id
                                     ? "bg-primary font-medium text-primary-foreground shadow-xs"
                                     : "text-muted-foreground hover:text-foreground"
                                 }`}
                               >
-                                {unit.label}
+                                {i18n._(unit.label)}
                               </button>
                             ))}
                           </div>
-                          <span className="text-[12px] text-muted-foreground">运行一次</span>
                         </div>
                       ) : null}
 
@@ -1187,9 +1264,9 @@ export function LoomScheduleTaskModal({
                         <div className="space-y-1.5">
                           <label
                             htmlFor={`${fieldId}-custom-cron`}
-                            className="block text-[11px] text-muted-foreground"
+                            className="block text-caption text-muted-foreground"
                           >
-                            标准 5 段 Cron（分 时 日 月 周）
+                            {t`Standard 5-field Cron (min hour day month weekday)`}
                           </label>
                           <Input
                             id={`${fieldId}-custom-cron`}
@@ -1199,32 +1276,34 @@ export function LoomScheduleTaskModal({
                             onChange={(e) =>
                               setSchedule((prev) => ({ ...prev, customCron: e.target.value }))
                             }
-                            className="rounded-xl border-border/60 bg-card font-mono text-[13px]"
+                            className="rounded-xl border-border/60 bg-card font-mono text-body-sm"
                           />
                         </div>
                       ) : null}
 
                       {/* Next Runs Preview + End Date */}
                       {schedule.mode !== "once" ? (
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-3 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/40 pt-3 text-caption">
                           <div className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground tabular-nums">
                             <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
                             {cronPreview.valid ? (
                               <span className="truncate">
-                                接下来运行：
-                                {cronPreview.dates
-                                  .map(
-                                    (d) =>
-                                      `${formatDayMonthLabel(toDateKey(d, timezone))} ${formatClockHHMM(d, timezone)}`,
-                                  )
-                                  .join("、")}
+                                {(() => {
+                                  const nextRunsStr = cronPreview.dates
+                                    .map(
+                                      (d) =>
+                                        `${formatDayMonthLabel(toDateKey(d, timezone))} ${formatClockHHMM(d, timezone)}`,
+                                    )
+                                    .join(", ");
+                                  return t`Next runs: ${nextRunsStr}`;
+                                })()}
                               </span>
                             ) : (
                               <span className="text-destructive">{cronPreview.error}</span>
                             )}
                           </div>
                           <div className="flex shrink-0 items-center gap-2 text-muted-foreground">
-                            <label htmlFor={`${fieldId}-ends-on`}>截止日期</label>
+                            <label htmlFor={`${fieldId}-ends-on`}>{t`End date`}</label>
                             <input
                               id={`${fieldId}-ends-on`}
                               type="date"
@@ -1232,7 +1311,7 @@ export function LoomScheduleTaskModal({
                               min={todayKey}
                               value={endsOn}
                               onChange={(e) => setEndsOn(e.target.value)}
-                              className="rounded-full border border-border/55 bg-card px-3 py-1 font-mono text-[11px] text-foreground outline-none transition-colors hover:bg-muted/40 focus:ring-2 focus:ring-ring"
+                              className="rounded-full border border-border/55 bg-card px-3 py-1 font-mono text-caption text-foreground outline-none transition-colors hover:bg-muted/40 focus:ring-2 focus:ring-ring"
                             />
                           </div>
                         </div>
@@ -1246,8 +1325,12 @@ export function LoomScheduleTaskModal({
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/45 bg-muted/40 px-3.5 py-3 transition-colors hover:bg-muted/65">
                   <label htmlFor={`${fieldId}-active`} className="min-w-0 flex-1 cursor-pointer">
-                    <span className="block text-[12px] font-medium text-foreground">立即启用</span>
-                    <span className="block text-[11px] text-muted-foreground">保存后按时触发</span>
+                    <span className="block text-label font-medium text-foreground">
+                      {t`Enable immediately`}
+                    </span>
+                    <span className="block text-caption text-muted-foreground">
+                      {t`Trigger automatically after saving`}
+                    </span>
                   </label>
                   <Switch
                     id={`${fieldId}-active`}
@@ -1262,8 +1345,12 @@ export function LoomScheduleTaskModal({
                     htmlFor={`${fieldId}-in-chat`}
                     className={`min-w-0 flex-1 ${watch ? "opacity-50" : "cursor-pointer"}`}
                   >
-                    <span className="block text-[12px] font-medium text-foreground">入对话流</span>
-                    <span className="block text-[11px] text-muted-foreground">直接延续主对话</span>
+                    <span className="block text-label font-medium text-foreground">
+                      {t`Post in main chat`}
+                    </span>
+                    <span className="block text-caption text-muted-foreground">
+                      {t`Continue directly in main conversation`}
+                    </span>
                   </label>
                   <Switch
                     id={`${fieldId}-in-chat`}
@@ -1278,8 +1365,12 @@ export function LoomScheduleTaskModal({
 
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/45 bg-muted/40 px-3.5 py-3 transition-colors hover:bg-muted/65">
                   <label htmlFor={`${fieldId}-notify`} className="min-w-0 flex-1 cursor-pointer">
-                    <span className="block text-[12px] font-medium text-foreground">结果通知</span>
-                    <span className="block text-[11px] text-muted-foreground">运行完提醒我</span>
+                    <span className="block text-label font-medium text-foreground">
+                      {t`Notify on finish`}
+                    </span>
+                    <span className="block text-caption text-muted-foreground">
+                      {t`Alert me when a run completes`}
+                    </span>
                   </label>
                   <Switch
                     id={`${fieldId}-notify`}
@@ -1291,11 +1382,11 @@ export function LoomScheduleTaskModal({
 
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/45 bg-muted/40 px-3.5 py-3 transition-colors hover:bg-muted/65">
                   <label htmlFor={`${fieldId}-quiet`} className="min-w-0 flex-1 cursor-pointer">
-                    <span className="block text-[12px] font-medium text-foreground">
-                      无更新静默
+                    <span className="block text-label font-medium text-foreground">
+                      {t`Quiet if unchanged`}
                     </span>
-                    <span className="block text-[11px] text-muted-foreground">
-                      没新变化时不发消息
+                    <span className="block text-caption text-muted-foreground">
+                      {t`Skip message when there are no updates`}
                     </span>
                   </label>
                   <Switch
@@ -1313,17 +1404,17 @@ export function LoomScheduleTaskModal({
                   type="button"
                   aria-expanded={advancedOpen}
                   onClick={() => setAdvancedOpen((prev) => !prev)}
-                  className="flex w-full items-center justify-between gap-2 px-4 py-3 text-start text-[12px] font-medium text-foreground transition-colors hover:bg-muted/40"
+                  className="flex w-full items-center justify-between gap-2 px-4 py-3 text-start text-label font-medium text-foreground transition-colors hover:bg-muted/40"
                 >
                   <span className="inline-flex items-center gap-2">
                     <SlidersHorizontal
                       className="size-3.5 text-muted-foreground"
                       aria-hidden="true"
                     />
-                    <span>高级触发与模型设置</span>
+                    <span>{t`Advanced Triggers & Model`}</span>
                     {advancedCount > 0 ? (
-                      <span className="rounded-full bg-primary px-2 py-0.5 font-mono text-[10px] text-primary-foreground tabular-nums">
-                        已配置 {advancedCount}
+                      <span className="rounded-full bg-primary px-2 py-0.5 font-mono text-caption text-primary-foreground tabular-nums">
+                        {t`${advancedCount} configured`}
                       </span>
                     ) : null}
                   </span>
@@ -1339,8 +1430,8 @@ export function LoomScheduleTaskModal({
                   <div className="space-y-4 border-t border-border/40 px-4 py-4">
                     {/* Event Triggers Picker Chips */}
                     <div className="space-y-2.5">
-                      <span className="block text-[11px] font-medium text-muted-foreground">
-                        事件触发器（可与定时组合或单独使用）
+                      <span className="block text-caption font-medium text-muted-foreground">
+                        {t`Event triggers (can be combined with schedule or used standalone)`}
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         <button
@@ -1354,7 +1445,7 @@ export function LoomScheduleTaskModal({
                               void ensureWebhookSecret();
                             }
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                             webhookEnabled
                               ? "bg-primary text-primary-foreground shadow-xs"
                               : "border border-border/55 bg-card text-muted-foreground hover:text-foreground"
@@ -1375,14 +1466,14 @@ export function LoomScheduleTaskModal({
                               void ensureWebhookSecret();
                             }
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                             githubEnabled
                               ? "bg-primary text-primary-foreground shadow-xs"
                               : "border border-border/55 bg-card text-muted-foreground hover:text-foreground"
                           }`}
                         >
                           <GitBranch className="size-3.5" aria-hidden="true" />
-                          <span>GitHub 事件</span>
+                          <span>{t`GitHub Events`}</span>
                         </button>
 
                         <button
@@ -1398,14 +1489,14 @@ export function LoomScheduleTaskModal({
                               setUseComputer(false);
                             }
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                             watch
                               ? "bg-primary text-primary-foreground shadow-xs"
                               : "border border-border/55 bg-card text-muted-foreground hover:text-foreground"
                           }`}
                         >
                           <Eye className="size-3.5" aria-hidden="true" />
-                          <span>条件变化监听</span>
+                          <span>{t`Condition Watch`}</span>
                         </button>
 
                         {emailConfig ? (
@@ -1416,14 +1507,14 @@ export function LoomScheduleTaskModal({
                               setEmailSenders((prev) => (prev ? null : "owner"));
                               setUseComputer(false);
                             }}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                               emailSenders
                                 ? "bg-primary text-primary-foreground shadow-xs"
                                 : "border border-border/55 bg-card text-muted-foreground hover:text-foreground"
                             }`}
                           >
                             <Mail className="size-3.5" aria-hidden="true" />
-                            <span>邮件触发</span>
+                            <span>{t`Email Trigger`}</span>
                           </button>
                         ) : null}
 
@@ -1435,14 +1526,14 @@ export function LoomScheduleTaskModal({
                               setMessageProvider((prev) => (prev === "slack" ? null : "slack"));
                               setUseComputer(false);
                             }}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                               messageProvider === "slack"
                                 ? "bg-primary text-primary-foreground shadow-xs"
                                 : "border border-border/55 bg-card text-muted-foreground hover:text-foreground"
                             }`}
                           >
                             <MessageSquare className="size-3.5" aria-hidden="true" />
-                            <span>Slack 消息</span>
+                            <span>{t`Slack Message`}</span>
                           </button>
                         ) : null}
                       </div>
@@ -1466,36 +1557,36 @@ export function LoomScheduleTaskModal({
                             />
                             <div className="space-y-3 rounded-xl border border-border/50 bg-card/80 p-3">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                                <span className="inline-flex items-center gap-1.5 text-caption font-medium text-foreground">
                                   <Filter
                                     className="size-3.5 text-muted-foreground"
                                     aria-hidden="true"
                                   />
-                                  <span>Webhook 事件过滤</span>
+                                  <span>{t`Webhook Event Filters`}</span>
                                 </span>
-                                <span className="text-[11px] text-muted-foreground">
-                                  留空则全部接收
+                                <span className="text-caption text-muted-foreground">
+                                  {t`Leave blank to accept all`}
                                 </span>
                               </div>
                               <div className="space-y-1.5">
                                 <label
                                   htmlFor={`${fieldId}-wh-event`}
-                                  className="block text-[11px] text-muted-foreground"
+                                  className="block text-caption text-muted-foreground"
                                 >
-                                  事件类型（匹配 type / event / x-event-type）
+                                  {t`Event type (matches type / event / x-event-type)`}
                                 </label>
                                 <Input
                                   id={`${fieldId}-wh-event`}
                                   value={webhookFilterEventType}
-                                  placeholder="例如：order.created"
+                                  placeholder={t`e.g. order.created`}
                                   onChange={(e) => setWebhookFilterEventType(e.target.value)}
-                                  className="h-8 rounded-lg border-border/55 bg-background font-mono text-[12px]"
+                                  className="h-8 rounded-lg border-border/55 bg-background font-mono text-label"
                                 />
                               </div>
                               <div className="space-y-1.5">
                                 <div className="flex items-center justify-between">
-                                  <span className="text-[11px] text-muted-foreground">
-                                    字段条件（JSON 路径 = 期望值）
+                                  <span className="text-caption text-muted-foreground">
+                                    {t`Field conditions (JSON pointer = expected value)`}
                                   </span>
                                   <button
                                     type="button"
@@ -1505,16 +1596,16 @@ export function LoomScheduleTaskModal({
                                         { pointer: "/data/status", value: "" },
                                       ])
                                     }
-                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-muted"
+                                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium text-primary hover:bg-muted"
                                   >
                                     <Plus className="size-3" aria-hidden="true" />
-                                    <span>添加条件</span>
+                                    <span>{t`Add condition`}</span>
                                   </button>
                                 </div>
                                 {webhookFilterRules.map((rule, idx) => (
                                   <div key={idx} className="flex items-center gap-1.5">
                                     <Input
-                                      aria-label={`字段路径 ${idx + 1}`}
+                                      aria-label={t`Field path ${idx + 1}`}
                                       value={rule.pointer}
                                       placeholder="/data/status"
                                       onChange={(e) =>
@@ -1524,11 +1615,11 @@ export function LoomScheduleTaskModal({
                                           ),
                                         )
                                       }
-                                      className="h-8 flex-1 rounded-lg border-border/55 bg-background font-mono text-[11px]"
+                                      className="h-8 flex-1 rounded-lg border-border/55 bg-background font-mono text-caption"
                                     />
-                                    <span className="text-[11px] text-muted-foreground">=</span>
+                                    <span className="text-caption text-muted-foreground">=</span>
                                     <Input
-                                      aria-label={`期望值 ${idx + 1}`}
+                                      aria-label={t`Expected value ${idx + 1}`}
                                       value={rule.value}
                                       placeholder="paid"
                                       onChange={(e) =>
@@ -1538,11 +1629,11 @@ export function LoomScheduleTaskModal({
                                           ),
                                         )
                                       }
-                                      className="h-8 flex-1 rounded-lg border-border/55 bg-background font-mono text-[11px]"
+                                      className="h-8 flex-1 rounded-lg border-border/55 bg-background font-mono text-caption"
                                     />
                                     <button
                                       type="button"
-                                      aria-label="删除过滤条件"
+                                      aria-label={t`Remove filter rule`}
                                       onClick={() =>
                                         setWebhookFilterRules((prev) =>
                                           prev.filter((_, i) => i !== idx),
@@ -1559,44 +1650,44 @@ export function LoomScheduleTaskModal({
                               {editingRoutine && onTestWebhook ? (
                                 <div className="space-y-2 border-t border-border/40 pt-2.5">
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                                    <span className="inline-flex items-center gap-1.5 text-caption font-medium text-foreground">
                                       <FlaskConical
                                         className="size-3.5 text-muted-foreground"
                                         aria-hidden="true"
                                       />
-                                      <span>一键模拟测试 Webhook</span>
+                                      <span>{t`Test Webhook`}</span>
                                     </span>
-                                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground">
-                                      <input
-                                        type="checkbox"
+                                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption text-muted-foreground">
+                                      <Checkbox
                                         checked={webhookTestTriggerRun}
-                                        onChange={(e) => setWebhookTestTriggerRun(e.target.checked)}
-                                        className="size-3.5 accent-primary"
+                                        onCheckedChange={(checked) =>
+                                          setWebhookTestTriggerRun(Boolean(checked))
+                                        }
                                       />
-                                      <span>命中后实际跑一次任务</span>
+                                      <span>{t`Run task if matched`}</span>
                                     </label>
                                   </div>
                                   <div className="flex items-start gap-2">
                                     <Textarea
-                                      aria-label="Webhook 测试 JSON 载荷"
+                                      aria-label={t`Webhook test JSON payload`}
                                       rows={2}
                                       value={webhookTestJson}
                                       onChange={(e) => setWebhookTestJson(e.target.value)}
-                                      className="min-h-0 flex-1 resize-none rounded-lg border-border/55 bg-background px-2.5 py-1.5 font-mono text-[11px]"
+                                      className="min-h-0 flex-1 resize-none rounded-lg border-border/55 bg-background px-2.5 py-1.5 font-mono text-caption"
                                     />
                                     <button
                                       type="button"
                                       disabled={webhookTesting}
                                       onClick={() => void handleTestWebhookClick()}
-                                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-caption font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                                     >
                                       <Send className="size-3" aria-hidden="true" />
-                                      <span>{webhookTesting ? "测试中…" : "发送测试"}</span>
+                                      <span>{webhookTesting ? t`Testing…` : t`Send Test`}</span>
                                     </button>
                                   </div>
                                   {webhookTestResult ? (
                                     <div
-                                      className={`rounded-lg px-2.5 py-1.5 text-[11px] ${
+                                      className={`rounded-lg px-2.5 py-1.5 text-caption ${
                                         webhookTestResult.matched
                                           ? "bg-success/10 text-success"
                                           : "bg-warning/15 text-foreground"
@@ -1604,9 +1695,13 @@ export function LoomScheduleTaskModal({
                                     >
                                       {webhookTestResult.matched
                                         ? webhookTestResult.runId
-                                          ? `过滤命中并已派发运行 (${webhookTestResult.runId})`
-                                          : "过滤命中，格式与规则校验通过"
-                                        : `未命中：${webhookTestResult.detail || webhookTestResult.reason}`}
+                                          ? t`Filter matched and run dispatched (${webhookTestResult.runId})`
+                                          : t`Filter matched — payload and rules validated`
+                                        : (() => {
+                                            const missReason =
+                                              webhookTestResult.detail || webhookTestResult.reason;
+                                            return t`Not matched: ${missReason}`;
+                                          })()}
                                     </div>
                                   ) : null}
                                 </div>
@@ -1672,58 +1767,67 @@ export function LoomScheduleTaskModal({
                       <div className="space-y-1.5">
                         <label
                           htmlFor={`${fieldId}-missed-policy`}
-                          className="block text-[11px] font-medium text-muted-foreground"
+                          className="block text-caption font-medium text-muted-foreground"
                         >
-                          离线错过策略
+                          {t`Missed Run Policy`}
                         </label>
-                        <select
+                        <OptionSelect
                           id={`${fieldId}-missed-policy`}
+                          aria-label={t`Missed Run Policy`}
                           disabled={readOnly}
                           value={missedPolicy}
-                          onChange={(e) => setMissedPolicy(e.target.value as RoutineMissedPolicy)}
-                          className="h-9 w-full rounded-xl border border-border/60 bg-card px-3 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
-                        >
-                          <option value="run-once">恢复后补跑最近一次</option>
-                          <option value="skip">直接跳过并记录</option>
-                        </select>
+                          options={[
+                            { value: "run-once", label: t`Catch up most recent missed run` },
+                            { value: "skip", label: t`Skip and log` },
+                          ]}
+                          onValueChange={(next) => setMissedPolicy(next as RoutineMissedPolicy)}
+                        />
                       </div>
 
                       <div className="space-y-1.5">
                         <label
                           htmlFor={`${fieldId}-limit-policy`}
-                          className="block text-[11px] font-medium text-muted-foreground"
+                          className="block text-caption font-medium text-muted-foreground"
                         >
-                          额度用尽策略
+                          {t`Quota Limit Policy`}
                         </label>
-                        <select
+                        <OptionSelect
                           id={`${fieldId}-limit-policy`}
+                          aria-label={t`Quota Limit Policy`}
                           disabled={readOnly}
                           value={limitPolicy}
-                          onChange={(e) => setLimitPolicy(e.target.value as RoutineLimitPolicy)}
-                          className="h-9 w-full rounded-xl border border-border/60 bg-card px-3 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
-                        >
-                          <option value="wait">排队等待恢复</option>
-                          <option value="skip">跳过本次并记录</option>
-                        </select>
+                          options={[
+                            { value: "wait", label: t`Queue and wait for recovery` },
+                            { value: "skip", label: t`Skip this run and log` },
+                          ]}
+                          onValueChange={(next) => setLimitPolicy(next as RoutineLimitPolicy)}
+                        />
                       </div>
                     </div>
 
                     {/* External Result Delivery */}
                     <div className="space-y-2.5 border-t border-border/40 pt-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
                           <Send className="size-3.5" aria-hidden="true" />
-                          <span>结果自动投递</span>
+                          <span>{t`Auto-Deliver Results`}</span>
                         </span>
-                        <div className="inline-flex rounded-full border border-border/50 bg-card p-0.5 text-[11px]">
+                        <div className="inline-flex rounded-full border border-border/50 bg-card p-0.5 text-caption">
                           {(
                             [
-                              { id: "none" as const, label: "不额外投递" },
-                              { id: "webhook" as const, label: "外部 Webhook" },
-                              ...(activeGroups.length > 0
-                                ? [{ id: "group" as const, label: "转发到群组" }]
+                              { id: "none" as const, label: t`None` },
+                              ...(notificationChannels.length > 0 ||
+                              deliveryMode === "notification_channel"
+                                ? [{ id: "notification_channel" as const, label: t`Channel` }]
                                 : []),
-                            ] satisfies Array<{ id: "none" | "webhook" | "group"; label: string }>
+                              { id: "webhook" as const, label: t`External Webhook` },
+                              ...(activeGroups.length > 0
+                                ? [{ id: "group" as const, label: t`Forward to Group` }]
+                                : []),
+                            ] satisfies Array<{
+                              id: "none" | "notification_channel" | "webhook" | "group";
+                              label: string;
+                            }>
                           ).map((opt) => (
                             <button
                               key={opt.id}
@@ -1742,60 +1846,73 @@ export function LoomScheduleTaskModal({
                         </div>
                       </div>
 
+                      {deliveryMode === "notification_channel" ? (
+                        notificationChannels.length > 0 ? (
+                          <OptionSelect
+                            aria-label={t`Select configured notification channel`}
+                            disabled={readOnly}
+                            value={deliveryChannelId || null}
+                            options={notificationChannels.map((ch) => ({
+                              value: ch.id,
+                              label: `${ch.name} (${ch.provider})`,
+                            }))}
+                            onValueChange={setDeliveryChannelId}
+                          />
+                        ) : (
+                          <p className="text-caption text-muted-foreground">
+                            {t`No enabled notification channels yet. Add Feishu, DingTalk, WeCom, Slack, or Telegram in Settings → Notification Channels first.`}
+                          </p>
+                        )
+                      ) : null}
+
                       {deliveryMode === "webhook" ? (
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                           <Input
-                            aria-label="外部投递 Webhook 地址"
+                            aria-label={t`External delivery webhook URL`}
                             disabled={readOnly}
                             value={deliveryUrl}
                             placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..."
                             onChange={(e) => setDeliveryUrl(e.target.value)}
-                            className="h-8 rounded-xl border-border/55 bg-card text-[12px] sm:col-span-2"
+                            className="h-8 rounded-xl border-border/55 bg-card text-label sm:col-span-2"
                           />
                           <Input
-                            aria-label="投递目标名称"
+                            aria-label={t`Delivery target label`}
                             disabled={readOnly}
                             value={deliveryLabel}
-                            placeholder="名称备注（如：设计大群）"
+                            placeholder={t`Label (e.g. Design Team)`}
                             onChange={(e) => setDeliveryLabel(e.target.value)}
-                            className="h-8 rounded-xl border-border/55 bg-card text-[12px]"
+                            className="h-8 rounded-xl border-border/55 bg-card text-label"
                           />
                         </div>
                       ) : null}
 
                       {deliveryMode === "group" && activeGroups.length > 0 ? (
-                        <select
-                          aria-label="选择结果投递群组"
+                        <OptionSelect
+                          aria-label={t`Select target group`}
                           disabled={readOnly}
-                          value={deliveryGroupId}
-                          onChange={(e) => setDeliveryGroupId(e.target.value)}
-                          className="h-9 w-full rounded-xl border border-border/60 bg-card px-3 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
-                        >
-                          {activeGroups.map((g) => (
-                            <option key={g.id} value={g.id}>
-                              {g.name}
-                            </option>
-                          ))}
-                        </select>
+                          value={deliveryGroupId || null}
+                          options={activeGroups.map((g) => ({ value: g.id, label: g.name }))}
+                          onValueChange={setDeliveryGroupId}
+                        />
                       ) : null}
                     </div>
 
                     {/* Multi-Agent Handoff / Workflow Trigger */}
                     <div className="space-y-2.5 border-t border-border/40 pt-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
                           <Waypoints className="size-3.5" aria-hidden="true" />
-                          <span>完成后自动接力</span>
+                          <span>{t`Handoff on Finish`}</span>
                         </span>
-                        <div className="inline-flex rounded-full border border-border/50 bg-card p-0.5 text-[11px]">
+                        <div className="inline-flex rounded-full border border-border/50 bg-card p-0.5 text-caption">
                           {(
                             [
-                              { id: "none" as const, label: "不接力" },
+                              { id: "none" as const, label: t`None` },
                               ...(activeBots.some((b) => b.id !== botId)
-                                ? [{ id: "bot" as const, label: "接力给助手" }]
+                                ? [{ id: "bot" as const, label: t`Handoff to Assistant` }]
                                 : []),
                               ...(workflows.length > 0
-                                ? [{ id: "workflow" as const, label: "触发工作流" }]
+                                ? [{ id: "workflow" as const, label: t`Trigger Workflow` }]
                                 : []),
                             ] satisfies Array<{ id: "none" | "bot" | "workflow"; label: string }>
                           ).map((opt) => (
@@ -1827,56 +1944,47 @@ export function LoomScheduleTaskModal({
 
                       {handoffMode === "bot" ? (
                         <div className="space-y-2">
-                          <select
-                            aria-label="选择接力助手"
+                          <OptionSelect
+                            aria-label={t`Select handoff assistant`}
                             disabled={readOnly}
-                            value={handoffBotId}
-                            onChange={(e) => setHandoffBotId(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-border/60 bg-card px-3 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
-                          >
-                            {activeBots
+                            value={handoffBotId || null}
+                            options={activeBots
                               .filter((b) => b.id !== botId)
-                              .map((b) => (
-                                <option key={b.id} value={b.id}>
-                                  {b.name}
-                                </option>
-                              ))}
-                          </select>
+                              .map((b) => ({ value: b.id, label: b.name }))}
+                            onValueChange={setHandoffBotId}
+                          />
                           <Textarea
-                            aria-label="接力任务指令"
+                            aria-label={t`Handoff instructions`}
                             rows={2}
                             disabled={readOnly}
                             value={handoffInstruction}
-                            placeholder="告诉下一位助手拿到结果后要继续做什么…"
+                            placeholder={t`Tell the next assistant what to do with the result…`}
                             onChange={(e) => setHandoffInstruction(e.target.value)}
-                            className="resize-none rounded-xl border-border/60 bg-card px-3 py-2 text-[12px]"
+                            className="resize-none rounded-xl border-border/60 bg-card px-3 py-2 text-label"
                           />
                         </div>
                       ) : null}
 
                       {handoffMode === "workflow" ? (
                         <div className="space-y-2">
-                          <select
-                            aria-label="选择要触发的工作流"
+                          <OptionSelect
+                            aria-label={t`Select workflow to trigger`}
                             disabled={readOnly}
-                            value={handoffWorkflowId}
-                            onChange={(e) => setHandoffWorkflowId(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-border/60 bg-card px-3 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
-                          >
-                            {workflows.map((wf) => (
-                              <option key={wf.workflow.id} value={wf.workflow.id}>
-                                {wf.workflow.name}
-                              </option>
-                            ))}
-                          </select>
+                            value={handoffWorkflowId || null}
+                            options={workflows.map((wf) => ({
+                              value: wf.workflow.id,
+                              label: wf.workflow.name,
+                            }))}
+                            onValueChange={setHandoffWorkflowId}
+                          />
                           <Textarea
-                            aria-label="传给工作流的指令"
+                            aria-label={t`Instructions for workflow`}
                             rows={2}
                             disabled={readOnly}
                             value={handoffInstruction}
-                            placeholder="可选：附加传给工作流启动节点的处理说明…"
+                            placeholder={t`Optional: extra instructions passed to the workflow start node…`}
                             onChange={(e) => setHandoffInstruction(e.target.value)}
-                            className="resize-none rounded-xl border-border/60 bg-card px-3 py-2 text-[12px]"
+                            className="resize-none rounded-xl border-border/60 bg-card px-3 py-2 text-label"
                           />
                         </div>
                       ) : null}
@@ -1887,56 +1995,62 @@ export function LoomScheduleTaskModal({
                       <div className="space-y-1.5">
                         <label
                           htmlFor={`${fieldId}-model`}
-                          className="block text-[11px] font-medium text-muted-foreground"
+                          className="block text-caption font-medium text-muted-foreground"
                         >
-                          指定模型
+                          {t`Model Override`}
                         </label>
-                        <select
+                        <OptionSelect
                           id={`${fieldId}-model`}
+                          aria-label={t`Model Override`}
                           disabled={readOnly}
-                          value={modelKey}
-                          onChange={(e) => {
-                            setModelKey(e.target.value);
+                          value={modelKey || "__default__"}
+                          options={[
+                            { value: "__default__", label: t`Follow assistant default` },
+                            ...(modelKey && !modelOptions.some((o) => o.key === modelKey)
+                              ? [{ value: modelKey, label: parsedModel?.modelId ?? modelKey }]
+                              : []),
+                            ...modelOptions.map((option) => ({
+                              value: option.key,
+                              label: option.label,
+                            })),
+                          ]}
+                          onValueChange={(next) => {
+                            setModelKey(next === "__default__" ? "" : next);
                             setThinkingLevel("");
                           }}
-                          className="h-9 w-full rounded-xl border border-border/60 bg-card px-3 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
-                        >
-                          <option value="">跟随助手默认模型</option>
-                          {modelKey && !modelOptions.some((o) => o.key === modelKey) ? (
-                            <option value={modelKey}>{parsedModel?.modelId ?? modelKey}</option>
-                          ) : null}
-                          {modelOptions.map((option) => (
-                            <option key={option.key} value={option.key}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
 
                       {thinkingOptions.length > 0 ? (
                         <div className="space-y-1.5">
                           <label
                             htmlFor={`${fieldId}-thinking`}
-                            className="block text-[11px] font-medium text-muted-foreground"
+                            className="block text-caption font-medium text-muted-foreground"
                           >
-                            思考深度
+                            {t`Thinking Level`}
                           </label>
-                          <select
+                          <OptionSelect
                             id={`${fieldId}-thinking`}
+                            aria-label={t`Thinking Level`}
                             disabled={readOnly}
-                            value={thinkingLevel}
-                            onChange={(e) => setThinkingLevel(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-border/60 bg-card px-3 text-[12px] text-foreground outline-none focus:ring-2 focus:ring-ring"
-                          >
-                            <option value="">
-                              默认（{thinkingLevelLabel(defaultThinkingLevel)}）
-                            </option>
-                            {thinkingOptions.map((level) => (
-                              <option key={level} value={level}>
-                                {thinkingLevelLabel(level)}
-                              </option>
-                            ))}
-                          </select>
+                            value={thinkingLevel || "__default__"}
+                            options={[
+                              {
+                                value: "__default__",
+                                label: (() => {
+                                  const lvl = thinkingLevelLabel(defaultThinkingLevel);
+                                  return t`Default (${lvl})`;
+                                })(),
+                              },
+                              ...thinkingOptions.map((level) => ({
+                                value: level,
+                                label: thinkingLevelLabel(level),
+                              })),
+                            ]}
+                            onValueChange={(next) =>
+                              setThinkingLevel(next === "__default__" ? "" : next)
+                            }
+                          />
                         </div>
                       ) : null}
                     </div>
@@ -1945,9 +2059,9 @@ export function LoomScheduleTaskModal({
                       <div className="flex items-center justify-between gap-3 rounded-xl border border-border/45 bg-card px-3.5 py-2.5">
                         <label
                           htmlFor={`${fieldId}-computer`}
-                          className="cursor-pointer text-[12px] text-foreground"
+                          className="cursor-pointer text-label text-foreground"
                         >
-                          允许执行时调用我的电脑
+                          {t`Allow using my computer during execution`}
                         </label>
                         <Switch
                           id={`${fieldId}-computer`}
@@ -1971,10 +2085,10 @@ export function LoomScheduleTaskModal({
                       type="button"
                       disabled={saving || deleting}
                       onClick={() => setDeleteConfirmOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-45"
+                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-label font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-45"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
-                      <span>删除日程</span>
+                      <span>{t`Delete Schedule`}</span>
                     </button>
                   ) : null}
                 </div>
@@ -1982,17 +2096,21 @@ export function LoomScheduleTaskModal({
                   <button
                     type="button"
                     onClick={() => onOpenChange(false)}
-                    className="rounded-full px-4 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    className="rounded-full px-4 py-2 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   >
-                    取消
+                    {t`Cancel`}
                   </button>
                   {!readOnly ? (
                     <button
                       type="submit"
                       disabled={saving || deleting || !botId}
-                      className="rounded-full bg-primary px-5 py-2 text-[13px] font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.16)] transition-opacity hover:opacity-90 disabled:opacity-45"
+                      className="rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.16)] transition-opacity hover:opacity-90 disabled:opacity-45"
                     >
-                      {saving ? "保存中…" : editingRoutine ? "保存修改" : "创建日程"}
+                      {saving
+                        ? t`Saving…`
+                        : editingRoutine
+                          ? t`Save Changes`
+                          : t`Create Schedule`}
                     </button>
                   ) : null}
                 </div>
@@ -2007,9 +2125,12 @@ export function LoomScheduleTaskModal({
       <ConfirmDialog
         open={deleteConfirmOpen}
         onCancel={() => setDeleteConfirmOpen(false)}
-        title={`确认删除「${editingRoutine?.name ?? ""}」？`}
-        description="删除后该定时任务将立即停止调度，且无法恢复。"
-        confirmLabel={deleting ? "删除中…" : "确认删除"}
+        title={(() => {
+          const routineName = editingRoutine?.name ?? "";
+          return t`Confirm deleting "${routineName}"?`;
+        })()}
+        description={t`This scheduled task will stop running immediately and cannot be recovered.`}
+        confirmLabel={deleting ? t`Deleting…` : t`Confirm Delete`}
         busy={deleting}
         onConfirm={() => void handleConfirmDelete()}
       />

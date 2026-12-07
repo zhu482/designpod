@@ -1,3 +1,4 @@
+import { pickLoomText } from "@loom/engine";
 import type { LoomMediaGenerateInput, LoomMediaVideoMode } from "@loom/contracts/ipc";
 import type { SearchableLibraryAssetKind } from "@loom/engine/agent-tools/library-assets";
 import {
@@ -13,19 +14,34 @@ import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { loomArtifactToolHandlers } from "./run-tools-loom-artifact.js";
 import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
+import { loomClipToolHandlers } from "./run-tools-loom-clip.js";
+import { loomCollabToolHandlers } from "./run-tools-loom-collab.js";
 import { loomEditToolHandlers } from "./run-tools-loom-edit.js";
+import { loomExportToolHandlers } from "./run-tools-loom-export.js";
 import { loomDesignSystemToolHandlers } from "./run-tools-loom-design-systems.js";
+import { loomFigmaToolHandlers } from "./run-tools-loom-figma.js";
+import { loomInspirationToolHandlers } from "./run-tools-loom-inspiration.js";
 import { loomLibraryToolHandlers } from "./run-tools-loom-library.js";
+import { loomSkillsToolHandlers } from "./run-tools-loom-skills.js";
 import { loomWebDesignToolHandlers } from "./run-tools-loom-web-design.js";
+import {
+  readWorkspaceBotDefaults,
+  readWorkspaceBrowserProfiles,
+  readWorkspaceMediaOverrides,
+} from "@loom/engine/workspace-settings-reader";
+import { LoomNotificationChannelStore } from "@loom/engine/notification-channels";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
 import {
   applyCanvasOpOnProject,
   claimPrecreatedCanvasCard,
+  createAesSecretCipher,
   defaultGeneratingStatusText,
   getLoomServices,
   inferArtifactKind,
   type LoomCanvasDeltaPayload,
   notifyLoomCanvasUpdated,
   resolveLoomWorkspacePathForRun,
+  resolveRunLocale,
   resolveSmartCardTitle,
   resolveTargetProjectId,
   scopedKeyForRun,
@@ -79,9 +95,7 @@ async function loomReadCanvas(ctx: RunContext, call: ToolCall) {
       state: snapshot.state,
       meta,
       files: files.slice(0, 100),
-      ...(activeCardIds.size > 0
-        ? { activeTurnPrecreatedCardIds: [...activeCardIds] }
-        : {}),
+      ...(activeCardIds.size > 0 ? { activeTurnPrecreatedCardIds: [...activeCardIds] } : {}),
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -132,11 +146,13 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
       ? call.args.card_id.trim()
       : pre?.cardId;
   const kind = inferArtifactKind(relPath, text);
+  const locale = await resolveRunLocale(ctx);
   const cardTitle = resolveSmartCardTitle({
     explicitTitle: typeof call.args.card_title === "string" ? call.args.card_title : undefined,
     filePath: relPath,
     content: text,
     kind,
+    locale,
   });
 
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
@@ -263,11 +279,13 @@ async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
       : filePath
         ? inferArtifactKind(filePath, content)
         : (pre?.kind ?? "note");
+  const locale = await resolveRunLocale(ctx);
   const title = resolveSmartCardTitle({
     explicitTitle: rawTitle || undefined,
     filePath,
     content,
     kind,
+    locale,
   });
   const projectId =
     typeof call.args.project_id === "string" && call.args.project_id.trim()
@@ -286,9 +304,16 @@ async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
     typeof call.args.status_text === "string" && call.args.status_text.trim()
       ? call.args.status_text.trim()
       : status === "generating"
-        ? defaultGeneratingStatusText(kind)
+        ? defaultGeneratingStatusText(kind, locale)
         : undefined;
-  const phase = status === "generating" ? "creating" : status === "failed" ? "failed" : pre ? "updated" : "creating";
+  const phase =
+    status === "generating"
+      ? "creating"
+      : status === "failed"
+        ? "failed"
+        : pre
+          ? "updated"
+          : "creating";
 
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
   try {
@@ -350,7 +375,9 @@ async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
   }
   const surface =
-    call.args.surface === "image" || call.args.surface === "video" ? call.args.surface : "all";
+    call.args.surface === "image" || call.args.surface === "video" || call.args.surface === "music"
+      ? call.args.surface
+      : "all";
   const { mediaService, mediaReady } = getLoomServices(ctx.deps.dataDir);
   await mediaReady;
 
@@ -370,17 +397,103 @@ async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
     };
 
     const availableImageModels =
-      surface === "video" ? [] : catalog.image.filter((model) => isProviderReady(model.provider));
+      surface === "image" || surface === "all"
+        ? catalog.image.filter((model) => isProviderReady(model.provider))
+        : [];
     const availableVideoModels =
-      surface === "image" ? [] : catalog.video.filter((model) => isProviderReady(model.provider));
+      surface === "video" || surface === "all"
+        ? catalog.video.filter((model) => isProviderReady(model.provider))
+        : [];
+    const availableMusicModels =
+      surface === "music" || surface === "all"
+        ? (catalog.music ?? []).filter((model) => isProviderReady(model.provider))
+        : [];
     const configuredProviders = Object.entries(config.providers)
       .filter(([, view]) => view.configured)
       .map(([id]) => id);
+    const includeDiagnostics = call.args.include_diagnostics !== false;
+
+    let workspaceDiagnostics: Record<string, unknown> | undefined;
+    if (includeDiagnostics) {
+      const services = getLoomServices(ctx.deps.dataDir);
+      const spaceId = ctx.run.spaceId;
+      const spaceKey = scopedKeyForRun(ctx)?.spaceKey ?? "default";
+      const cipher = createAesSecretCipher(resolveEncryptionKey(process.env));
+      const channelStore = new LoomNotificationChannelStore(services.engineDataRoot, cipher);
+      const mediaOverrides = readWorkspaceMediaOverrides(ctx.deps.dataDir, spaceId);
+      const browserPolicy = readWorkspaceBrowserProfiles(ctx.deps.dataDir, spaceId);
+      const botDefaults = readWorkspaceBotDefaults(ctx.deps.dataDir, spaceId);
+
+      const imageCatalogModels = catalog.image.filter((model) => isProviderReady(model.provider));
+      const videoCatalogModels = catalog.video.filter((model) => isProviderReady(model.provider));
+      const musicCatalogModels = (catalog.music ?? []).filter((model) =>
+        isProviderReady(model.provider),
+      );
+
+      workspaceDiagnostics = {
+        surfaceReadiness: {
+          image: {
+            ready: imageCatalogModels.length > 0,
+            modelCount: imageCatalogModels.length,
+            defaultModel: config.defaultImageModel ?? null,
+          },
+          video: {
+            ready: videoCatalogModels.length > 0,
+            modelCount: videoCatalogModels.length,
+            defaultModel: config.defaultVideoModel ?? null,
+          },
+          music: {
+            ready: musicCatalogModels.length > 0,
+            modelCount: musicCatalogModels.length,
+            defaultModel: config.defaultMusicModel ?? null,
+          },
+        },
+        cliProviders: {
+          codex: {
+            available: Boolean(config.cliStatus.codex.available),
+            ...(config.cliStatus.codex.version ? { version: config.cliStatus.codex.version } : {}),
+            ...(config.cliStatus.codex.message ? { message: config.cliStatus.codex.message } : {}),
+          },
+          grok: {
+            available: Boolean(config.cliStatus.grok.available),
+            ...(config.cliStatus.grok.version ? { version: config.cliStatus.grok.version } : {}),
+            ...(config.cliStatus.grok.message ? { message: config.cliStatus.grok.message } : {}),
+          },
+        },
+        mediaOverrides,
+        browserPolicy: {
+          defaultBrowser: browserPolicy.defaultBrowser,
+          isolationMode: browserPolicy.isolationMode,
+          persistCookies: browserPolicy.persistCookies,
+          blockPopups: browserPolicy.blockPopups,
+          hasUserChromeCdp: Boolean(browserPolicy.userChromeCdp),
+        },
+        botDefaults: {
+          replyMode: botDefaults.replyMode,
+          computerMode: botDefaults.computerMode,
+          notifyOnFinish: botDefaults.notifyOnFinish,
+          dailyCheckIns: botDefaults.dailyCheckIns,
+        },
+        counts: {
+          notificationChannels: channelStore.list(spaceKey).length,
+          workflows: services.getWorkflowStore(spaceKey).list().length,
+          designSystems: services.getDesignSystemStore(spaceKey).list().assets.length,
+          personalAssets: services
+            .getPersonalAssetStore(spaceKey)
+            .list()
+            .filter((item) => !item.deletedAt && item.kind !== "folder").length,
+        },
+      };
+    }
 
     return call.finish({
       ok: true,
       defaultImageModel: config.defaultImageModel ?? null,
+      fallbackImageModels: config.fallbackImageModels ?? [],
       defaultVideoModel: config.defaultVideoModel ?? null,
+      fallbackVideoModels: config.fallbackVideoModels ?? [],
+      defaultMusicModel: config.defaultMusicModel ?? null,
+      fallbackMusicModels: config.fallbackMusicModels ?? [],
       availableImageModels: availableImageModels.map((m) => ({
         id: m.id,
         label: m.label,
@@ -394,14 +507,27 @@ async function loomListMediaModels(ctx: RunContext, call: ToolCall) {
         provider: m.provider,
         caps: m.caps,
       })),
+      availableMusicModels: availableMusicModels.map((m) => ({
+        id: m.id,
+        label: m.label,
+        provider: m.provider,
+        caps: m.caps,
+      })),
       aspects: catalog.aspects,
       resolutions: catalog.resolutions,
       videoLengthsSec: catalog.videoLengthsSec ?? [3, 5, 8, 10, 15],
+      musicLengthsSec: catalog.musicLengthsSec ?? [15, 30, 60, 120, 180],
       configuredProviders,
-      ...(availableImageModels.length === 0 && availableVideoModels.length === 0
+      ...(workspaceDiagnostics ? { workspaceDiagnostics } : {}),
+      ...(availableImageModels.length === 0 &&
+      availableVideoModels.length === 0 &&
+      availableMusicModels.length === 0
         ? {
-            setupHint:
-              "未检测到可用的图像/视频生成引擎，请引导用户前往「设置 → 模型设置 → 图像与视频创作」添加 API Key 或登录 CLI。",
+            setupHint: pickLoomText(
+              await resolveRunLocale(ctx),
+              "未检测到可用的生图/视频/音乐生成引擎，请引导用户前往「设置 → 默认模型配置」或「设置 → 服务商」添加 API Key 或登录 CLI。",
+              "No image/video/music generation engine is configured. Ask the user to add an API key or sign in to a CLI under Settings → Default Models or Settings → Providers.",
+            ),
           }
         : {}),
     });
@@ -414,7 +540,7 @@ async function placeMediaResultOnCanvas(
   canvasStore: LoomCanvasStore,
   key: string,
   projectId: string,
-  kind: "image" | "video",
+  kind: "image" | "video" | "audio",
   filePath: string,
   title: string,
   options?: {
@@ -449,7 +575,10 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
   }
   const pre = await claimPrecreatedCanvasCard(ctx, call.executionId);
-  const kind: "image" | "video" = call.args.kind === "video" ? "video" : "image";
+  const mediaKind: "image" | "video" | "music" =
+    call.args.kind === "music" ? "music" : call.args.kind === "video" ? "video" : "image";
+  const kind: "image" | "video" | "audio" =
+    mediaKind === "video" ? "video" : mediaKind === "music" ? "audio" : "image";
   const prompt = typeof call.args.prompt === "string" ? call.args.prompt.trim() : "";
   if (!prompt) {
     if (pre && !pre.existedBefore) {
@@ -476,17 +605,19 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     typeof call.args.project_id === "string" && call.args.project_id.trim()
       ? call.args.project_id.trim()
       : pre?.projectId;
+  const locale = await resolveRunLocale(ctx);
   const cardTitle = resolveSmartCardTitle({
     explicitTitle: typeof call.args.title === "string" ? call.args.title : undefined,
     prompt,
     kind,
+    locale,
   });
   const explicitAspectRatio =
     typeof call.args.aspect_ratio === "string" && call.args.aspect_ratio.trim()
       ? call.args.aspect_ratio.trim()
       : undefined;
   const habitDefaults =
-    kind === "image" && !explicitAspectRatio
+    mediaKind === "image" && !explicitAspectRatio
       ? readConfirmedLoomBotHabitDefaults(ctx.deps.dataDir, ctx.run.spaceId, ctx.bot.id)
       : null;
   const aspectRatio = explicitAspectRatio ?? habitDefaults?.imageRatio ?? undefined;
@@ -561,7 +692,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
 
     const input: LoomMediaGenerateInput = {
       agentId: scoped.key,
-      surface: kind,
+      surface: mediaKind,
       prompt,
       ...(aspectRatio ? { aspect: aspectRatio } : {}),
       ...(typeof call.args.resolution === "string" && call.args.resolution.trim()
@@ -589,7 +720,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
         title: cardTitle,
         kind,
         status: "generating",
-        statusText: defaultGeneratingStatusText(kind),
+        statusText: defaultGeneratingStatusText(kind, locale),
         aspectRatio,
         prompt,
         taskId: task.taskId,
@@ -682,14 +813,21 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
             }
             return;
           }
-          await markMediaCardFailed(err instanceof Error ? err.message : "生成超时，请重试");
+          await markMediaCardFailed(
+            err instanceof Error
+              ? err.message
+              : pickLoomText(locale, "生成超时，请重试", "Generation timed out, please retry"),
+          );
         });
     };
 
     if (shouldWait) {
       let finalTask;
       try {
-        finalTask = await mediaService.waitForTask(task.taskId, CHAT_MEDIA_GRACE_WAIT_MS);
+        finalTask = await mediaService.waitForTask(
+          task.taskId,
+          mediaKind === "music" ? BACKGROUND_IMAGE_FINALIZE_TIMEOUT_MS : CHAT_MEDIA_GRACE_WAIT_MS,
+        );
       } catch (waitErr) {
         const liveTask = mediaService.getTaskSnapshot(task.taskId);
         if (liveTask && (liveTask.status === "queued" || liveTask.status === "running")) {
@@ -701,7 +839,17 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
             ...(placeholderCardId && resolvedProjectId
               ? { canvasCard: { nodeId: placeholderCardId, projectId: resolvedProjectId } }
               : {}),
-            note: "已在画布上创建卡片并在后台继续生成，完成后会自动填入这张卡片。请直接告知用户卡片正在画布生成中并附上卡片链接，不要重复调用生成工具，也不要等待。",
+            note: placeOnCanvas
+              ? pickLoomText(
+                  locale,
+                  "已在画布上创建卡片并在后台继续生成，完成后会自动填入这张卡片。请直接告知用户卡片正在画布生成中并附上卡片链接，不要重复调用生成工具，也不要等待。",
+                  "A card has been created on the canvas and is generating in the background; it will update automatically once complete. Inform the user that the card is generating and share its link—do not re-call the tool or wait.",
+                )
+              : pickLoomText(
+                  locale,
+                  "后台仍在生成中，稍后可通过任务状态查看生成结果。",
+                  "Still generating in the background; check task status later for the result.",
+                ),
           });
         }
         throw waitErr;
@@ -762,7 +910,11 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ...(placeholderCardId && resolvedProjectId
         ? { canvasCard: { nodeId: placeholderCardId, projectId: resolvedProjectId } }
         : {}),
-      note: "状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立生成媒体，完成后会自动填入这张卡片。重要：严禁在回复中声称「已生成完成」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成中，稍后会自动呈现」，然后同步写出配套说明和卡片链接，不要等待也不要重复调用。",
+      note: pickLoomText(
+        locale,
+        "状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立生成媒体，完成后会自动填入这张卡片。重要：严禁在回复中声称「已生成完成」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成中，稍后会自动呈现」，然后同步写出配套说明和卡片链接，不要等待也不要重复调用。",
+        "Status is pending (generating in background): a loading card is now on the canvas and will populate automatically when media generation finishes. Important: do NOT claim generation is complete; tell the user the card is generating in the background and share its link without waiting or calling the tool again.",
+      ),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -788,6 +940,8 @@ async function loomSearchLibraryAssets(ctx: RunContext, call: ToolCall) {
         .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
         .map((t) => t.trim())
     : undefined;
+  const folderId = typeof call.args.folder_id === "string" ? call.args.folder_id.trim() : "";
+  const spaceId = typeof call.args.space_id === "string" ? call.args.space_id.trim() : "";
   try {
     const result = await searchLibraryAssets(
       scoped.agentId,
@@ -797,6 +951,8 @@ async function loomSearchLibraryAssets(ctx: RunContext, call: ToolCall) {
           : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),
         ...(kind ? { kind } : {}),
+        ...(folderId ? { folder_id: folderId } : {}),
+        ...(spaceId ? { space_id: spaceId } : {}),
         only_current_agent: call.args.only_current_agent === true,
         ...(typeof call.args.limit === "number" ? { limit: call.args.limit } : {}),
       },
@@ -931,6 +1087,96 @@ async function loomSaveLibraryAsset(ctx: RunContext, call: ToolCall) {
   }
 }
 
+async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) {
+    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
+  }
+  const { mediaService, mediaReady } = getLoomServices(ctx.deps.dataDir);
+  await mediaReady;
+
+  const taskId = typeof call.args.task_id === "string" ? call.args.task_id.trim() : "";
+  const action =
+    call.args.action === "get" || (!call.args.action && taskId) ? "get" : "list";
+
+  try {
+    if (action === "get") {
+      if (!taskId) {
+        return call.finish({ error: "task_id is required for action='get'." });
+      }
+      const listed = await mediaService.listTasks({
+        agentId: scoped.key,
+        taskIds: [taskId],
+        includeDone: true,
+      });
+      const snap = mediaService.getTaskSnapshot(taskId);
+      const task =
+        listed.tasks[0] ?? (snap && snap.agentId === scoped.key ? snap : undefined);
+      if (!task) {
+        return call.finish({ error: `Media task "${taskId}" not found.` });
+      }
+      return call.finish({ ok: true, action, task });
+    }
+
+    const surface =
+      call.args.surface === "image" ||
+      call.args.surface === "video" ||
+      call.args.surface === "music"
+        ? call.args.surface
+        : "all";
+    const statusFilter =
+      call.args.status === "running" ||
+      call.args.status === "done" ||
+      call.args.status === "failed"
+        ? call.args.status
+        : "all";
+    const includeDone = call.args.include_done !== false && statusFilter !== "running";
+    const limit =
+      typeof call.args.limit === "number" && Number.isFinite(call.args.limit)
+        ? Math.max(1, Math.min(50, Math.round(call.args.limit)))
+        : 20;
+
+    const { tasks } = await mediaService.listTasks({
+      agentId: scoped.key,
+      includeDone,
+    });
+    const filtered = tasks
+      .filter((t) => {
+        if (surface !== "all" && t.surface !== surface) return false;
+        if (statusFilter === "running") return t.status === "queued" || t.status === "running";
+        if (statusFilter === "done") return t.status === "done";
+        if (statusFilter === "failed") return t.status === "failed" || t.status === "interrupted";
+        return true;
+      })
+      .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt));
+
+    const runningCount = tasks.filter(
+      (t) => t.status === "queued" || t.status === "running",
+    ).length;
+
+    return call.finish({
+      ok: true,
+      action: "list",
+      total: filtered.length,
+      runningCount,
+      tasks: filtered.slice(0, limit).map((t) => ({
+        taskId: t.taskId,
+        surface: t.surface,
+        status: t.status,
+        model: t.model,
+        provider: t.provider,
+        ...(t.prompt ? { prompt: t.prompt } : {}),
+        ...(t.file?.name ? { filePath: t.file.name } : {}),
+        ...(t.error ? { error: t.error } : {}),
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+      })),
+    });
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 export const loomToolHandlers: ToolHandlers = {
   loom_list_projects: loomListProjects,
   loom_read_canvas: loomReadCanvas,
@@ -938,15 +1184,22 @@ export const loomToolHandlers: ToolHandlers = {
   loom_write_file: loomWriteFile,
   loom_upsert_canvas_card: loomUpsertCanvasCard,
   loom_list_media_models: loomListMediaModels,
+  loom_media_tasks: loomMediaTasks,
   loom_generate_media: loomGenerateMedia,
   loom_search_library_assets: loomSearchLibraryAssets,
   loom_use_library_asset: loomUseLibraryAsset,
   loom_save_library_asset: loomSaveLibraryAsset,
   ...loomArtifactToolHandlers,
   ...loomBrowserToolHandlers,
+  ...loomClipToolHandlers,
+  ...loomCollabToolHandlers,
   ...loomEditToolHandlers,
+  ...loomExportToolHandlers,
+  ...loomFigmaToolHandlers,
   ...loomLibraryToolHandlers,
   ...loomDesignSystemToolHandlers,
+  ...loomInspirationToolHandlers,
+  ...loomSkillsToolHandlers,
   ...loomWebDesignToolHandlers,
   ...loomWorkflowToolHandlers,
 };

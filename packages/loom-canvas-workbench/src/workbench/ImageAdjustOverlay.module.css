@@ -63,7 +63,7 @@
 .slider:disabled { opacity: .45; cursor: not-allowed;}
 .lutRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; margin-bottom: 16px;}
 .lutRow > * { min-width: 0;}
-.lutRow select { width: 100%; font-size: 12px;}
+.lutRow select, .lutRow [data-loom-select] { width: 100%; font-size: 12px;}
 .importButton { gap: 5px;}
 .importButton svg { width: 14px; height: 14px;}
 .deleteLut { margin: -4px 0 12px; font-size: 12px;}

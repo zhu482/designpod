@@ -27,10 +27,10 @@ import { OnboardingSplitCard } from "../onboarding/OnboardingSplitCard";
 type AuthMode = "in" | "up" | "forgot";
 
 const fieldClass =
-  "h-11 w-full rounded-[12px] border border-border bg-card pl-10 pr-4 text-[14px] leading-[21px] text-foreground placeholder:text-faint-foreground transition-colors focus:border-primary focus:bg-card focus:ring-0";
+  "h-11 w-full rounded-[12px] border border-border bg-card pl-10 pr-4 text-body leading-[21px] text-foreground placeholder:text-faint-foreground transition-colors focus:border-primary focus:bg-card focus:ring-0";
 const CODE_LENGTH = 6;
 export const submitClass =
-  "h-11 w-full rounded-full bg-primary text-[14px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90";
+  "h-11 w-full rounded-full bg-primary text-body font-semibold text-primary-foreground transition-colors hover:bg-primary/90";
 
 export function AuthPage({
   mode,
@@ -93,21 +93,21 @@ export function AuthPage({
     sent || codeStep ? (
       <Trans>Check your email</Trans>
     ) : mode === "in" ? (
-      "欢迎回来"
+      t`Welcome back`
     ) : mode === "up" ? (
-      "欢迎来到 Open DesignBot"
+      t`Welcome to Open DesignBot`
     ) : (
-      "重置密码"
+      t`Reset password`
     );
 
   const subtitle =
     sent || codeStep
-      ? "请输入邮件收到的验证码继续"
+      ? t`Enter the verification code sent to your email to continue`
       : mode === "in"
-        ? "登录你的本地 Open DesignBot 账号继续创作"
+        ? t`Sign in to your local Open DesignBot account to continue creating`
         : mode === "up"
-          ? "创建本地账号以管理你的本机工作区，所有资产与密钥留在 Mac"
-          : "输入你注册时使用的邮箱以重置密码";
+          ? t`Create a local account to manage your workspace on this Mac, with all assets and keys kept locally`
+          : t`Enter the email address you used to register to reset your password`;
 
   useEffect(() => {
     setReset(null);
@@ -421,9 +421,9 @@ export function AuthPage({
                 <div className="flex w-full flex-col gap-1">
                   <Label
                     htmlFor="name"
-                    className="text-[12px] leading-[16px] font-medium text-muted-foreground"
+                    className="text-label leading-[16px] font-medium text-muted-foreground"
                   >
-                    你的称呼
+                    {t`Your name`}
                   </Label>
                   <div className="relative flex items-center">
                     <User
@@ -436,7 +436,7 @@ export function AuthPage({
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="输入称呼"
+                      placeholder={t`Enter your name`}
                       size="xl"
                       className={fieldClass}
                     />
@@ -471,9 +471,9 @@ export function AuthPage({
                 <div className="flex w-full flex-col gap-1">
                   <Label
                     htmlFor="email"
-                    className="text-[12px] leading-[16px] font-medium text-muted-foreground"
+                    className="text-label leading-[16px] font-medium text-muted-foreground"
                   >
-                    邮箱
+                    {t`Email`}
                   </Label>
                   <div className="relative flex items-center">
                     <Mail
@@ -518,9 +518,9 @@ export function AuthPage({
                 <div className="flex w-full flex-col gap-1">
                   <Label
                     htmlFor={passwordFieldId}
-                    className="text-[12px] leading-[16px] font-medium text-muted-foreground"
+                    className="text-label leading-[16px] font-medium text-muted-foreground"
                   >
-                    密码
+                    {t`Password`}
                   </Label>
                   <div className="relative flex items-center">
                     <Lock
@@ -533,7 +533,7 @@ export function AuthPage({
                       autoComplete={mode === "in" ? "current-password" : "new-password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={mode === "up" ? "至少 8 位" : "输入密码"}
+                      placeholder={mode === "up" ? t`At least 8 characters` : t`Enter password`}
                       type="password"
                       required={!useCode}
                       minLength={mode === "up" ? MIN_PASSWORD_LENGTH : undefined}
@@ -567,14 +567,14 @@ export function AuthPage({
                   className={submitClass}
                 >
                   {pending
-                    ? "处理中…"
+                    ? t`Working…`
                     : codeMode
-                      ? "继续"
+                      ? t`Continue`
                       : mode === "in"
-                        ? "登录并进入"
+                        ? t`Sign in`
                         : mode === "forgot"
-                          ? "发送重置链接"
-                          : "下一步"}
+                          ? t`Send reset link`
+                          : t`Next`}
                 </Button>
                 {mode === "in" && !codeStep ? (
                   <PasskeySignIn
@@ -615,25 +615,25 @@ export function AuthPage({
                       to={`/sign-up${presented ? "/email" : ""}${nextQuery}`}
                       replace={presented}
                       state={location.state}
-                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-secondary"
+                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-body font-semibold text-foreground transition-colors hover:bg-secondary"
                     >
-                      还没有账号？创建本地账号
+                      {t`No account yet? Create a local account`}
                     </Link>
                   ) : mode === "up" ? (
                     <Link
                       to={`/sign-in${presented ? "/email" : ""}${nextQuery}`}
                       replace={presented}
                       state={location.state}
-                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-secondary"
+                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-body font-semibold text-foreground transition-colors hover:bg-secondary"
                     >
-                      已有本地账号？去登录
+                      {t`Already have a local account? Sign in`}
                     </Link>
                   ) : (
                     <Link
                       to={`/sign-in${nextQuery}`}
-                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-[14px] font-semibold text-foreground transition-colors hover:bg-secondary"
+                      className="inline-flex h-11 w-full items-center justify-center rounded-full border border-border bg-card text-body font-semibold text-foreground transition-colors hover:bg-secondary"
                     >
-                      返回登录
+                      {t`Back to sign in`}
                     </Link>
                   )
                 ) : null}
@@ -759,7 +759,7 @@ export function AuthFrame({
             {title}
           </h1>
           {subtitle ? (
-            <p className="text-[12px] leading-[18px] text-muted-foreground">{subtitle}</p>
+            <p className="text-label leading-[18px] text-muted-foreground">{subtitle}</p>
           ) : null}
         </div>
         {children}

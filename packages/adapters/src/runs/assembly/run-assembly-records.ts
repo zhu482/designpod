@@ -1,8 +1,11 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readLoomBotDisabledSkillsSync } from "@loom/engine/lifecycle-cleanup";
 import type { SemanticMemoryProvider } from "@opendesignbot/adapter-kit";
 import { hasLab, resolveLabs } from "@opendesignbot/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isMessagingChannelRun, messagingChannelId } from "@opendesignbot/core";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  isMessagingChannelRun,
+  messagingChannelId,
+} from "@opendesignbot/core";
 import {
   connectionIn,
   effectiveMemoryScope,
@@ -65,21 +68,8 @@ async function readLoomBotDisabledSkills(
   dataDir: string | undefined,
   spaceId: string,
   botId: string,
-): Promise<Set<string>> {
-  if (!dataDir) return new Set();
-  try {
-    const raw = await readFile(join(dataDir, "loom", "bot-skills.json"), "utf8");
-    const parsed = JSON.parse(raw) as {
-      spaces?: Record<string, Record<string, unknown>>;
-    };
-    const list = parsed?.spaces?.[spaceId]?.[botId] ?? parsed?.spaces?.default?.[botId];
-    if (!Array.isArray(list)) return new Set();
-    return new Set(
-      list.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0),
-    );
-  } catch {
-    return new Set();
-  }
+): Promise<ReadonlySet<string>> {
+  return readLoomBotDisabledSkillsSync(dataDir, spaceId, botId);
 }
 
 export async function loadSavedTurn(services: RunExecutorServices, hold: RunHold) {

@@ -1,7 +1,14 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@opendesignbot/chat-ui/hooks";
 import type { ConnectionModel } from "@opendesignbot/core";
-import { Button, cn, ListSearchInput, SectionHeading, Spinner, Switch } from "@opendesignbot/ui-web";
+import {
+  Button,
+  cn,
+  ListSearchInput,
+  SectionHeading,
+  Spinner,
+  Switch,
+} from "@opendesignbot/ui-web";
 import { CircleAlert as AlertCircle, Check, Plus, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
@@ -155,7 +162,9 @@ export function ProviderPage({
           className="mb-5 rounded-2xl border border-border/60 bg-card/95 p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-body-sm font-semibold text-foreground">连接状态诊断</span>
+            <span className="text-body-sm font-semibold text-foreground">
+              {t`Connection diagnostics`}
+            </span>
             <Button
               type="button"
               data-testid="provider-test-connection-button"
@@ -170,7 +179,7 @@ export function ProviderPage({
               ) : (
                 <Zap className="size-3.5" />
               )}
-              <span>{connectionDiagnostic.busy ? "检测中…" : "检测连通性"}</span>
+              <span>{connectionDiagnostic.busy ? t`Testing…` : t`Test connection`}</span>
             </Button>
           </div>
           {connectionDiagnostic.result ? (
@@ -204,9 +213,9 @@ export function ProviderPage({
         <section className="mt-8" data-testid="provider-model-visibility">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-2">
-              <SectionHeading className="mb-0">可用模型开关</SectionHeading>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                {`已启用 ${enabledCount} / ${visibilityList.length}`}
+              <SectionHeading className="mb-0">{t`Enabled models`}</SectionHeading>
+              <span className="rounded-full bg-muted px-2 py-0.5 text-caption font-medium text-muted-foreground">
+                {t`${enabledCount} / ${visibilityList.length} enabled`}
               </span>
             </div>
             {enabledCount < visibilityList.length ? (
@@ -218,7 +227,7 @@ export function ProviderPage({
                 onClick={() => onToggleModelVisibility([], "__all__")}
                 className="rounded-full"
               >
-                全部开启
+                {t`Enable all`}
               </Button>
             ) : null}
           </div>
@@ -227,8 +236,8 @@ export function ProviderPage({
               <ListSearchInput
                 query={visibilityQuery}
                 setQuery={setVisibilityQuery}
-                label="搜索可启用模型"
-                placeholder="搜索模型名称或 ID"
+                label={t`Search available models`}
+                placeholder={t`Search model name or ID`}
               />
             </div>
           ) : null}
@@ -244,13 +253,13 @@ export function ProviderPage({
                         {item.label}
                       </span>
                       {item.isDefault ? (
-                        <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground">
-                          默认
+                        <span className="rounded-full bg-primary px-2 py-0.5 text-caption font-medium text-primary-foreground">
+                          {t`Default`}
                         </span>
                       ) : null}
                     </div>
                     {item.id !== item.label ? (
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                      <p className="mt-0.5 truncate font-mono text-caption text-muted-foreground">
                         {item.id}
                       </p>
                     ) : null}
@@ -275,7 +284,9 @@ export function ProviderPage({
               );
             })}
             {matchingVisibility.length === 0 ? (
-              <li className="px-4 py-3 text-body-sm text-muted-foreground">未找到匹配的模型</li>
+              <li className="px-4 py-3 text-body-sm text-muted-foreground">
+                {t`No matching models`}
+              </li>
             ) : null}
           </ul>
         </section>

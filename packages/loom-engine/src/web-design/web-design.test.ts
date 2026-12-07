@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -10,16 +10,20 @@ import {
   LOOM_MOTION_RECIPES,
   auditAiSlopSignals,
   buildArtDirectedVideoPrompt,
+  buildEmergencyGoldenSkeletonHtml,
+  classifyWebpageTrack,
   detectMediaCapabilityTier,
   extractVideoPosterAndFrames,
   hydrateLoomIconsInHtml,
   injectResolvedVideoSlotsIntoHtml,
   injectWebFontsIntoHtml,
   pickFontPairing,
+  pickMatchingV4DesignSystem,
   postProcessGeneratedWebpageHtml,
   resolveEffectiveMediaTier,
   resolveFfmpegBinary,
   resolveMotionRecipe,
+  retrieveWebDesignReference,
   searchFontCatalog,
 } from "./index.js";
 
@@ -44,7 +48,8 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
   });
 
   it("injects online webfont stylesheets & typography craft CSS idempotently", () => {
-    const raw = "<!doctype html><html><head><title>Demo</title></head><body><h1>Title</h1></body></html>";
+    const raw =
+      "<!doctype html><html><head><title>Demo</title></head><body><h1>Title</h1></body></html>";
     const res1 = injectWebFontsIntoHtml(raw, { fontFamilyHint: "Inter" });
     expect(res1.injectedLinks).toBeGreaterThanOrEqual(2);
     expect(res1.html).toContain('data-loom-webfont-bundle="true"');
@@ -66,7 +71,9 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       res.html.indexOf('--loom-font-display: "Fraunces"'),
     );
     // Author-defined --loom-font-display & --loom-font-body are NOT duplicated/clobbered inside the bundle
-    const bundleMatch = res.html.match(/<style data-loom-webfont-bundle="true">([\s\S]*?)<\/style>/);
+    const bundleMatch = res.html.match(
+      /<style data-loom-webfont-bundle="true">([\s\S]*?)<\/style>/,
+    );
     expect(bundleMatch?.[1]).not.toContain("--loom-font-display:");
     expect(bundleMatch?.[1]).not.toContain("--loom-font-body:");
     // Missing --loom-font-mono still receives a clean fallback
@@ -105,7 +112,7 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     const out = await postProcessGeneratedWebpageHtml(raw, {
       allowOnlineIcons: false,
       allowOnlineFonts: false,
-      designSystemText: "light:\n  background: \"#F7F5F0\"",
+      designSystemText: 'light:\n  background: "#F7F5F0"',
       generateImage: async (req) => {
         capturedPrompts.push(req.prompt);
         return { url: "outputs/images/hero-01.png" };
@@ -125,7 +132,7 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     const out = await postProcessGeneratedWebpageHtml(raw, {
       allowOnlineIcons: false,
       allowOnlineFonts: false,
-      designSystemText: "dark:\n  background: \"#060709\"",
+      designSystemText: 'dark:\n  background: "#060709"',
       generateImage: async (req) => {
         capturedPrompts.push(req.prompt);
         return { url: "outputs/images/atmo-01.jpg" };
@@ -293,7 +300,9 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     );
     expect(injected).toContain('data-loom-video-hydrated="true"');
     expect(injected).toContain('src="/api/loom/files/agent/a/outputs/videos/pavilion.mp4"');
-    expect(injected).toContain('const HERO_URL = "/api/loom/files/agent/a/outputs/videos/watch.mp4"');
+    expect(injected).toContain(
+      'const HERO_URL = "/api/loom/files/agent/a/outputs/videos/watch.mp4"',
+    );
     expect(injected).toContain('id="loom-video-manifest"');
     expect(injected).toContain("f002.jpg");
 
@@ -349,6 +358,196 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       expect(scrubRes.frameRelPaths.length).toBeGreaterThanOrEqual(8);
       expect(scrubRes.frameRelPaths.length).toBeLessThanOrEqual(12);
       await expect(access(path.join(tmpRoot, scrubRes.frameRelPaths[0]!))).resolves.toBeUndefined();
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("splits C-side showcase vs B-side admin & dashboard tracks and routes recipes & fonts cleanly", () => {
+    expect(classifyWebpageTrack("设计一个多仓订单履约与库存调度 B 端后台管理系统")).toBe(
+      "b-side-admin",
+    );
+    expect(classifyWebpageTrack("做一个分布式 AI 推理集群实时监控仪表盘")).toBe("b-side-dashboard");
+    expect(classifyWebpageTrack("为建筑事务所素筑营造设计品牌官网")).toBe("c-side-showcase");
+
+    const adminRecipe = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "仓脉 WMS 多仓订单履约与库存调度后台管理页面",
+      capabilities: { hasImage: false, hasVideo: false },
+    });
+    expect(adminRecipe.recipe.id).toBe("b2b-precision-admin");
+
+    const dashRecipe = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "星图观测 CloudPulse 分布式推理集群实时监控仪表盘",
+      capabilities: { hasImage: false, hasVideo: false },
+    });
+    expect(dashRecipe.recipe.id).toBe("b2b-telemetry-dashboard");
+
+    // B-side tracks must lock sans-serif + tabular mono (never editorial serif)
+    expect(pickFontPairing({ track: "b-side-admin", fontFamily: "Instrument Serif" }).id).toBe(
+      "swiss-finance",
+    );
+    expect(pickFontPairing({ track: "b-side-dashboard", fontFamily: "Noto Serif SC" }).id).toBe(
+      "tech-precision",
+    );
+  });
+
+  it("resolves L0/L1/L2/L3 reference chain cleanly and fast", () => {
+    const l0 = retrieveWebDesignReference({
+      prompt: "品牌官网",
+      explicitDesignSystem: { name: "MyBrand", markdown: "# MyBrand" },
+    });
+    expect(l0.level).toBe("L0-explicit");
+
+    const l2Admin = retrieveWebDesignReference({
+      prompt: "仓脉 WMS 多仓订单履约与库存调度后台管理页面",
+    });
+    expect(l2Admin.track).toBe("b-side-admin");
+    expect(l2Admin.level).toBe("L2-preset");
+    expect(l2Admin.presetId).toBe("preset-b2b-precision-light");
+
+    const l1OrL2C = retrieveWebDesignReference({
+      prompt: "为独立建筑与室内空间事务所素筑营造设计品牌官网",
+      dataDir: path.resolve(process.cwd(), "data"),
+    });
+    expect(l1OrL2C.track).toBe("c-side-showcase");
+    expect(["L1-inspiration", "L2-preset"]).toContain(l1OrL2C.level);
+    if (l1OrL2C.level === "L1-inspiration") {
+      expect(l1OrL2C.inspirationRefs.length).toBeGreaterThanOrEqual(1);
+    }
+
+    const emergency = buildEmergencyGoldenSkeletonHtml({
+      title: "仓脉 WMS",
+      prompt: "多仓订单履约",
+      track: "b-side-admin",
+    });
+    expect(emergency).toContain("<!DOCTYPE html>");
+    expect(emergency).toContain("仓脉 WMS");
+  });
+
+  it("keeps light presets strictly light in motion-recipe palette extraction and builds compact token cards", () => {
+    const lightAdmin = retrieveWebDesignReference({
+      prompt: "仓脉 WMS 多仓订单履约与库存调度后台管理页面",
+    });
+    expect(lightAdmin.compactTokensBlock).toContain("#F7F8FA");
+    expect((lightAdmin.compactTokensBlock ?? "").split("\n").length).toBeLessThanOrEqual(8);
+
+    const routed = resolveMotionRecipe({
+      format: "webpage",
+      prompt: "仓脉 WMS 多仓订单履约与库存调度后台管理页面",
+      designSystemText: lightAdmin.presetMarkdown,
+    });
+    expect(routed.promptBlock).toContain("#F7F8FA");
+    expect(routed.promptBlock).not.toContain("#0E1014");
+  });
+
+  it("auto-matches official v4.0 design systems by domain, polarity & B-side track from local index", async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), "loom-v4-ds-retriever-"));
+    try {
+      const dsDir = path.join(tmpRoot, "loom-engine", "design-systems", "default");
+      await mkdir(dsDir, { recursive: true });
+      const summaries = [
+        {
+          id: "ref-nordic-architect",
+          name: "Nordic Timber Atelier",
+          description: "Light daylight architectural portfolio with crisp editorial serif typography.",
+          descriptionEn: "Light daylight architectural portfolio.",
+          source: "https://nordic.example",
+          liveUrl: "https://nordic.example",
+          schemaVersion: "4.0",
+          modality: "web",
+          density: "airy",
+          confidence: 0.94,
+          tags: ["建筑", "浅色风格"],
+          facets: { domain: ["architecture", "spatial"], style: ["minimalist", "editorial"] },
+          isPreset: true,
+          currentVersionId: "v1",
+          versionCount: 1,
+          coverImageUrl: "/api/loom/design-systems/media/ref-nordic-cover.webp",
+          previewSwatches: [],
+          previewTheme: {
+            isDark: false,
+            background: "#F7F5F0",
+            surface: "#FFFFFF",
+            ink: "#141518",
+            mutedInk: "#6C727B",
+            primary: "#141518",
+            onPrimary: "#FFFFFF",
+            border: "#E7E8EC",
+            dots: ["#141518"],
+          },
+          displayFont: "Instrument Serif",
+          bodyFont: "Inter",
+          materialArchetype: "warm-paper",
+          auditScore: 100,
+          auditPassed: true,
+          createdAt: "2026-12-01T00:00:00Z",
+          updatedAt: "2026-12-01T00:00:00Z",
+        },
+        {
+          id: "ref-obsidian-telemetry",
+          name: "CloudPulse Telemetry Console",
+          description: "Dark obsidian developer analytics and telemetry dashboard console.",
+          descriptionEn: "Dark observability telemetry dashboard.",
+          source: "https://pulse.example",
+          liveUrl: "https://pulse.example",
+          schemaVersion: "4.0",
+          modality: "web",
+          density: "compact",
+          confidence: 0.95,
+          tags: ["SaaS", "暗黑风格", "看板"],
+          facets: { domain: ["saas", "analytics"], style: ["dark", "bento"] },
+          isPreset: true,
+          currentVersionId: "v1",
+          versionCount: 1,
+          coverImageUrl: "/api/loom/design-systems/media/ref-obsidian-cover.webp",
+          previewSwatches: [],
+          previewTheme: {
+            isDark: true,
+            background: "#0A0B0E",
+            surface: "#12141A",
+            ink: "#F5F5F7",
+            mutedInk: "#9EA3B0",
+            primary: "#38BDF8",
+            onPrimary: "#0A0B0E",
+            border: "#232632",
+            dots: ["#38BDF8"],
+          },
+          displayFont: "Inter",
+          bodyFont: "Inter",
+          materialArchetype: "obsidian-beam",
+          auditScore: 100,
+          auditPassed: true,
+          createdAt: "2026-12-01T00:00:00Z",
+          updatedAt: "2026-12-01T00:00:00Z",
+        },
+      ];
+      await writeFile(
+        path.join(dsDir, "index.json"),
+        JSON.stringify({ schemaVersion: 2, seededPresets: [], summaries }),
+        "utf8",
+      );
+
+      const archMatch = retrieveWebDesignReference({
+        prompt: "为北欧浅色木作建筑事务所设计品牌官网",
+        dataDir: tmpRoot,
+      });
+      expect(archMatch.matchedDesignSystem?.id).toBe("ref-nordic-architect");
+      expect(archMatch.matchedDesignSystem?.coverImageUrl).toBe(
+        "/api/loom/design-systems/media/ref-nordic-cover.webp",
+      );
+      expect(archMatch.promptBlock).toContain("ref-nordic-architect");
+
+      const dashMatch = retrieveWebDesignReference({
+        prompt: "做一个深色风格分布式推理集群实时监控仪表盘",
+        dataDir: tmpRoot,
+      });
+      expect(dashMatch.track).toBe("b-side-dashboard");
+      expect(dashMatch.matchedDesignSystem?.id).toBe("ref-obsidian-telemetry");
+
+      // Unrelated nonsense prompt should NOT force a false positive match
+      expect(pickMatchingV4DesignSystem(summaries as never, "今天天气不错", "c-side-showcase")).toBeUndefined();
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
     }

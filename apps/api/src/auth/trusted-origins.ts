@@ -3,6 +3,7 @@ import type { AppEnv } from "../env.js";
 
 type OriginEnv = Pick<AppEnv, "webOrigin" | "apiUrl" | "authUrl"> & {
   extraAuthOrigins?: string[];
+  extraDynamicOrigins?: () => readonly string[];
   nodeEnv?: string;
 };
 
@@ -32,7 +33,10 @@ export function trustedRequestOrigins(env: OriginEnv) {
   return buildTrustedOrigins({
     origins: [env.webOrigin, env.apiUrl, env.authUrl, ...mobileAuthOrigins(env.nodeEnv)],
     // Exactly as configured, like Better Auth's extraOrigins: no loopback twins.
-    extraOrigins: env.extraAuthOrigins,
+    extraOrigins: [
+      ...(env.extraAuthOrigins ?? []),
+      ...(env.extraDynamicOrigins?.() ?? []),
+    ],
     requestOrigins: true,
   });
 }

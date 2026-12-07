@@ -11,6 +11,7 @@ import type { ProjectFileResponse } from '@loom/contracts';
 import { compareClipPaintOrder } from '@loom/contracts';
 import { Icon } from '../ui/Icon';
 import { getCanvasHostContext, projectFetch, projectFileUrl } from '../platform/api-base';
+import { useCanvasLocale } from '../platform/canvas-locale';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasEditableTitle } from './CanvasCardPrimitives';
 import { CanvasFailedState } from './CanvasFailedState';
@@ -142,6 +143,7 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
 }: Pick<NodeProps<Node<BasicCanvasNodeData>>, 'data' | 'selected'> & { detailed?: boolean }) {
   const editorHost = React.useContext(ClipEditorHostContext);
   const item = data.node;
+  const isZh = useCanvasLocale() === 'zh-CN';
   const timeline = React.useMemo(() => {
     const persisted = (item.clipTimeline || createEmptyClipTimeline()) as CanvasClipTimeline & { texts?: unknown; selectedTextId?: unknown };
     // Text overlays were retired. Ignore their legacy JSON without breaking old projects.
@@ -1018,7 +1020,10 @@ export const ClipCanvasNode = React.memo(function ClipCanvasNode({
       {running && !detailed ? (
         <CanvasGeneratingWave
           variant={visibleTimeline.clips.length > 0 ? 'revise' : 'create'}
-          label={(item.generation as { detail?: string } | undefined)?.detail || '正在整理剪辑工程…'}
+          label={
+            (item.generation as { detail?: string } | undefined)?.detail ||
+            (isZh ? '正在整理剪辑工程…' : 'Preparing timeline…')
+          }
         />
       ) : !running && !detailed && item.generation?.status === 'failed' ? (
         <CanvasFailedState

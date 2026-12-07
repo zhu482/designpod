@@ -416,6 +416,346 @@ export function liveActivityLine(
 
 export type ToolStepOutcome = "succeeded" | "failed" | "stopped";
 export type ToolStep = Extract<MessageBlock, { kind: "steps" }>["steps"][number];
+type StepCategory = NonNullable<ToolStep["category"]>;
+
+/**
+ * Classifies a tool invocation into a high-level user-facing category and optional source label
+ * (such as the skill name or MCP connector name) so step rows and receipts need no fragile regexes.
+ */
+const LOOM_SKILL_TOOLS = new Set(["loom_bot_skills", "loom_skill_marketplace"]);
+const LOOM_WEB_TOOLS = new Set([
+  "loom_browser",
+  "loom_browser_open",
+  "loom_browser_snapshot",
+  "loom_browser_act",
+  "loom_browser_collect",
+  "loom_user_chrome",
+  "loom_inspiration",
+]);
+const LOOM_WORKFLOW_TOOLS = new Set([
+  "loom_list_workflows",
+  "loom_save_workflow",
+  "loom_run_workflow",
+  "loom_notification",
+]);
+const LOOM_FILE_TOOLS = new Set([
+  "loom_export_artifact",
+  "loom_read_file",
+  "loom_write_file",
+  "loom_manage_library",
+  "loom_search_library_assets",
+  "loom_use_library_asset",
+  "loom_save_library_asset",
+]);
+const LOOM_CANVAS_TOOLS = new Set([
+  "loom_design_system",
+  "loom_edit_clip",
+  "loom_card_tools",
+  "loom_import_figma",
+  "loom_generate_media",
+  "loom_media_tasks",
+  "loom_web_design_kit",
+  "loom_habits",
+  "loom_manage_project",
+  "loom_list_projects",
+  "loom_generate_artifact",
+  "loom_edit_canvas",
+  "loom_upsert_canvas_card",
+  "loom_read_canvas",
+  "loom_list_media_models",
+]);
+
+function readLoomArgString(
+  args: Record<string, unknown> | undefined,
+  ...keys: readonly string[]
+): string | undefined {
+  if (!args) return undefined;
+  for (const key of keys) {
+    const val = args[key];
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  return undefined;
+}
+
+const LOOM_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> = {
+  loom_design_system: {
+    list: "列表",
+    get: "读取",
+    extract_url: "从网页提取",
+    extract_browser: "从浏览器提取",
+    extract_image: "从图片提取",
+    extract_video: "从视频提取",
+    import_markdown: "导入规范",
+    patch: "局部修改",
+    rollback: "版本回滚",
+    delete: "删除",
+    audit: "对比度审计",
+    export_tokens: "导出 Token",
+  },
+  loom_inspiration: {
+    gallery_search: "广场检索",
+    gallery_facets: "筛选维度",
+    gallery_item: "详情查看",
+    web_search: "网页灵感检索",
+    brand_search: "品牌风格检索",
+    add_to_canvas: "上画布",
+    news: "前沿资讯",
+    news_digest: "今日热点简报",
+    daily_report_get: "查看灵感日报",
+    daily_report_list: "历史日报",
+    daily_report_generate: "生成灵感日报",
+    daily_report_delete: "删除灵感日报",
+  },
+  loom_bot_skills: {
+    list: "查看已安装技能",
+    assign: "启用技能",
+    unassign: "停用技能",
+  },
+  loom_skill_marketplace: {
+    search: "检索技能广场",
+    detail: "查看技能详情",
+    install: "安装到本地",
+  },
+  loom_notification: {
+    list_channels: "查看渠道",
+    send: "推送通知",
+    test_channel: "测试渠道",
+  },
+  loom_habits: {
+    list: "查看偏好",
+    propose: "记录习惯",
+    confirm: "确认生效",
+    reject: "拒绝规则",
+    delete: "删除规则",
+  },
+  loom_manage_library: {
+    list: "列表",
+    update_asset: "更新素材",
+    delete_asset: "删除素材",
+    create_folder: "新建文件夹",
+    move_asset: "移动分组",
+    analyze: "智能解析",
+    lineage: "追踪谱系",
+  },
+  loom_manage_project: {
+    create: "新建项目",
+    select: "切换项目",
+    rename: "重命名",
+    delete: "删除项目",
+    get_meta: "读取元信息",
+    update_meta: "更新元信息",
+  },
+  loom_web_design_kit: {
+    list_fonts: "字体搭配",
+    list_icons: "图标检索",
+    check_image_capability: "检查生图能力",
+    audit_webpage: "网页视觉审计",
+  },
+  loom_user_chrome: {
+    status: "连接状态",
+    tabs: "标签页列表",
+    switch_tab: "切换标签页",
+    close_tab: "关闭标签页",
+    open: "打开网址",
+    snapshot: "页面快照",
+    act: "页面交互",
+    text: "提取正文",
+    screenshot: "页面截图",
+    eval: "执行脚本",
+  },
+  loom_browser: {
+    open: "打开网页",
+    snapshot: "页面快照",
+    act: "页面交互",
+    collect: "采集回画布",
+  },
+  loom_edit_canvas: {
+    update_slide: "修改幻灯片",
+    patch_webpage: "局部修改网页",
+    add_storyboard: "新增分镜",
+    update_storyboard: "修改分镜",
+    update_visual: "修改视觉卡",
+    update_reasoning: "更新推理卡",
+    move: "移动卡片",
+    delete: "删除卡片",
+    align: "对齐卡片",
+    auto_layout: "自动排版",
+    group: "编组",
+    connect: "连接卡片",
+    disconnect: "断开连线",
+  },
+  loom_edit_clip: {
+    create: "新建剪辑时间轴",
+    add_clip: "添加片段",
+    trim: "裁剪片段",
+    reorder: "调整顺序",
+    remove: "移除片段",
+    set_audio: "设置配乐",
+    inspect: "查看时间轴",
+  },
+  loom_card_tools: {
+    remove_bg: "一键抠图",
+    upscale: "高清放大",
+    crop: "裁切构图",
+    adjust: "调色修正",
+    rotate: "旋转",
+    extract_frame: "抽取关键帧",
+  },
+};
+
+const LOOM_BASE_LABELS: Readonly<Record<string, string>> = {
+  loom_list_projects: "项目管理 · 列表",
+  loom_manage_project: "项目管理",
+  loom_read_canvas: "画布读取",
+  loom_read_file: "工作区读取文件",
+  loom_write_file: "工作区写入文件",
+  loom_upsert_canvas_card: "画布卡片写入",
+  loom_edit_canvas: "画布编辑",
+  loom_generate_artifact: "画布作品生成",
+  loom_generate_media: "媒体生成",
+  loom_list_media_models: "工作区诊断与模型检查",
+  loom_media_tasks: "媒体任务查询",
+  loom_search_library_assets: "个人资料库 · 检索",
+  loom_use_library_asset: "个人资料库 · 载入",
+  loom_save_library_asset: "个人资料库 · 存入",
+  loom_manage_library: "个人资料库",
+  loom_design_system: "设计规范",
+  loom_web_design_kit: "网页设计工具箱",
+  loom_list_workflows: "工作流 · 列表",
+  loom_save_workflow: "工作流 · 保存",
+  loom_run_workflow: "工作流 · 运行",
+  loom_browser: "画布浏览器",
+  loom_browser_open: "画布浏览器 · 打开网页",
+  loom_browser_snapshot: "画布浏览器 · 页面快照",
+  loom_browser_act: "画布浏览器 · 页面交互",
+  loom_browser_collect: "画布浏览器 · 采集回画布",
+  loom_user_chrome: "我的 Chrome",
+  loom_export_artifact: "导出交付产物",
+  loom_edit_clip: "视频剪辑",
+  loom_card_tools: "画布卡片智能处理",
+  loom_inspiration: "灵感发现",
+  loom_bot_skills: "本地技能",
+  loom_skill_marketplace: "技能广场",
+  loom_import_figma: "导入 Figma 设计稿",
+  loom_notification: "消息渠道",
+  loom_habits: "审美习惯",
+};
+
+/**
+ * Formats a Loom built-in tool name and optional call arguments into a concise Chinese step label
+ * for chat activity rows without breaking outcome-matching on non-Loom tools.
+ */
+export function formatLoomToolStepLabel(
+  toolName: string,
+  args?: Record<string, unknown>,
+): string | null {
+  const lower = toolName.trim().toLowerCase();
+  if (!lower.startsWith("loom_")) return null;
+
+  const base = LOOM_BASE_LABELS[lower];
+  const action = readLoomArgString(args, "action", "operation", "mode")?.toLowerCase();
+  if (base) {
+    if (action) {
+      const actionMap = LOOM_ACTION_SUFFIX[lower];
+      const suffix = actionMap?.[action];
+      if (suffix) return `${base} · ${suffix}`;
+    }
+    if (lower === "loom_generate_media") {
+      const kind = readLoomArgString(args, "kind")?.toLowerCase();
+      if (kind === "image") return "媒体生成 · 图片";
+      if (kind === "video") return "媒体生成 · 视频";
+      if (kind === "music" || kind === "audio") return "媒体生成 · 配乐";
+    }
+    if (lower === "loom_generate_artifact") {
+      const format = readLoomArgString(args, "format")?.toLowerCase();
+      if (format === "webpage") return "画布作品生成 · 网页";
+      if (format === "presentation") return "画布作品生成 · 演示文稿";
+      if (format === "document") return "画布作品生成 · 文档";
+    }
+    if (lower === "loom_export_artifact") {
+      const format = readLoomArgString(args, "format")?.toUpperCase();
+      if (format) return `导出交付产物 · ${format}`;
+    }
+    return base;
+  }
+
+  return `ODB · ${lower.slice(5).replace(/_/g, " ")}`;
+}
+
+export function classifyToolStep(
+  toolName: string,
+  args?: Record<string, unknown>,
+  connectorLabel?: string,
+): { category: StepCategory; source?: string } {
+  const raw = toolName.trim();
+  const lower = raw.toLowerCase();
+  if (lower === "skill_read" || lower.startsWith("skill_")) {
+    const name = typeof args?.name === "string" && args.name.trim() ? args.name.trim() : undefined;
+    return { category: "skill", ...(name ? { source: name } : {}) };
+  }
+  if (LOOM_SKILL_TOOLS.has(lower)) {
+    const source = readLoomArgString(args, "skill_name", "slug", "query");
+    return { category: "skill", ...(source ? { source } : {}) };
+  }
+  if (LOOM_WORKFLOW_TOOLS.has(lower)) {
+    const source = readLoomArgString(args, "name", "workflow_name", "channel_id", "intent");
+    return { category: "workflow", ...(source ? { source } : {}) };
+  }
+  if (LOOM_WEB_TOOLS.has(lower)) {
+    return { category: "web" };
+  }
+  if (LOOM_FILE_TOOLS.has(lower)) {
+    return { category: "file" };
+  }
+  if (LOOM_CANVAS_TOOLS.has(lower) || lower.startsWith("loom_")) {
+    return { category: "canvas" };
+  }
+  if (connectorLabel?.trim() || lower.startsWith("mcp__") || lower.startsWith("mcp_")) {
+    const inferred =
+      connectorLabel?.trim() ||
+      (lower.startsWith("mcp__")
+        ? raw.split("__")[1]?.replace(/[_-]+/g, " ").trim()
+        : undefined);
+    return { category: "mcp", ...(inferred ? { source: inferred } : {}) };
+  }
+  if (
+    lower.includes("workflow") ||
+    lower.startsWith("schedule_") ||
+    lower.startsWith("routine_")
+  ) {
+    const name = typeof args?.name === "string" && args.name.trim() ? args.name.trim() : undefined;
+    return { category: "workflow", ...(name ? { source: name } : {}) };
+  }
+  if (
+    lower.includes("canvas") ||
+    lower.includes("design_system") ||
+    lower.includes("presentation") ||
+    lower.includes("storyboard") ||
+    lower.includes("webpage") ||
+    lower.startsWith("page_") ||
+    lower.startsWith("generate_image") ||
+    lower.startsWith("generate_video")
+  ) {
+    return { category: "canvas" };
+  }
+  if (
+    lower.startsWith("web_") ||
+    lower.startsWith("browser_") ||
+    lower.includes("fetch") ||
+    lower.includes("search")
+  ) {
+    return { category: "web" };
+  }
+  if (
+    lower.includes("file") ||
+    lower.includes("artifact") ||
+    lower.includes("library") ||
+    lower.includes("personal_asset")
+  ) {
+    return { category: "file" };
+  }
+  return { category: "tool" };
+}
 
 /**
  * Records how each call ended on the step it shows as. `calls` lists every step a call made, in
@@ -430,6 +770,8 @@ export function withToolStepOutcomes(
     /** The tool the call ran, and what it kept, when the call shows as its own step. */
     tool?: string;
     call?: ToolStepCall;
+    category?: StepCategory;
+    source?: string;
   }[],
 ): MessageBlock[] {
   let next = 0;
@@ -451,6 +793,8 @@ export function withToolStepOutcomes(
       const { outcomes: _previous, tool: _tool, calls: _calls, ...rest } = step;
       // Calls are kept for a step only when every one of them was, all of the same tool.
       const tool = own[0]?.tool;
+      const category = own.find((call) => call.category)?.category;
+      const source = own.find((call) => call.source)?.source;
       const kept = own.flatMap((call) => (call.call ? [call.call] : []));
       const replayable =
         tool !== undefined &&
@@ -459,6 +803,8 @@ export function withToolStepOutcomes(
         own.every((call) => call.tool === tool);
       steps.push({
         ...rest,
+        ...(category ? { category } : {}),
+        ...(source ? { source } : {}),
         ...(replayable ? { tool, calls: kept } : {}),
         ...(Object.keys(outcomes).length > 0 ? { outcomes } : {}),
       });
@@ -515,7 +861,9 @@ export function withToolHistory(
 }
 
 export function appendToolStep(steps: readonly ToolStep[], toolName: string): ToolStep[] {
-  const label = humanizeToolName(toolName);
+  // Preserve already-localized display labels (e.g. non-ASCII Loom labels) verbatim so
+  // `withToolStepOutcomes` label matching never diverges on ASCII casing inside localized labels.
+  const label = /[^\u0000-\u007F]/.test(toolName) ? toolName : humanizeToolName(toolName);
   const last = steps.at(-1);
   if (last && last.label === label) {
     return [...steps.slice(0, -1), { ...last, count: last.count + 1 }];
@@ -619,6 +967,8 @@ export function appendToolCallSegment(
 }
 
 export function humanizeToolName(name: string): string {
+  const loomLabel = formatLoomToolStepLabel(name);
+  if (loomLabel) return loomLabel;
   const spaced = name.replace(/_/g, " ").trim();
   if (!spaced) return name;
   const lower = spaced.toLowerCase();

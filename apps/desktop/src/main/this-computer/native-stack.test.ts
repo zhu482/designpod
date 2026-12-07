@@ -895,6 +895,38 @@ describe("NativeStackController", () => {
     expect(imported).toHaveLength(2);
     await third.stop();
   });
+
+  it("forwards ALL_PROXY and auto-enables NODE_USE_ENV_PROXY when HTTP/HTTPS proxy is set", async () => {
+    const first = harness({
+      env: {
+        HOME: "/Users/someone",
+        HTTPS_PROXY: "http://127.0.0.1:7890",
+        ALL_PROXY: "socks5://127.0.0.1:7890",
+      },
+    });
+    const controller = new NativeStackController(first.deps);
+    await controller.start();
+    const [api] = first.byName("apps/api/dist/index.js");
+    expect(api?.env).toMatchObject({
+      HTTPS_PROXY: "http://127.0.0.1:7890",
+      ALL_PROXY: "socks5://127.0.0.1:7890",
+      NODE_USE_ENV_PROXY: "1",
+    });
+    await controller.stop();
+
+    const second = harness({
+      env: {
+        HOME: "/Users/someone",
+        HTTPS_PROXY: "http://127.0.0.1:7890",
+        NODE_USE_ENV_PROXY: "0",
+      },
+    });
+    const explicitOff = new NativeStackController(second.deps);
+    await explicitOff.start();
+    const [apiOff] = second.byName("apps/api/dist/index.js");
+    expect(apiOff?.env.NODE_USE_ENV_PROXY).toBe("0");
+    await explicitOff.stop();
+  });
 });
 
 describe("postgresAnswers", () => {

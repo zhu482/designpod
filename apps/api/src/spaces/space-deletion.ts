@@ -1,3 +1,4 @@
+import { cleanupLoomSpaceData } from "@loom/engine/lifecycle-cleanup";
 import type {
   AdapterContext,
   AgentHomeStore,
@@ -205,6 +206,14 @@ export async function deleteSpaceWithContent(
     }
     lease.signal.throwIfAborted();
     await rehomeItemsLeaving(deps.prisma, spaceId);
+    const spaceSecrets = deps.secrets
+      ? await deps.prisma.secret
+          .findMany({
+            where: { spaceId },
+            select: { id: true, ciphertext: true },
+          })
+          .catch(() => [] as Array<{ id: string; ciphertext: string }>)
+      : [];
     const deleted = await deleteClaimedSpaceForMember(deps.prisma, { ...claimedInput, lease });
     // Cleaned up here rather than after the lease, so a deletion that commits just as the attempt
     // is cut off still removes what it left behind. The rows are gone and leftover stored files are
@@ -216,7 +225,16 @@ export async function deleteSpaceWithContent(
     for (const result of cleanup) {
       if (result.status === "rejected") getLogger().error("space file cleanup", result.reason);
     }
-    if (deps.secrets) await forgetPageShareSecrets(deps.secrets, deleted.pageShareSecrets);
+    if (deps.secrets) {
+      await forgetPageShareSecrets(deps.secrets, deleted.pageShareSecrets);
+      const alreadyHandled = new Set(deleted.pageShareSecrets.map((s) => s.id));
+      await Promise.allSettled(
+        spaceSecrets
+          .filter((s) => !alreadyHandled.has(s.id))
+          .map((s) => deps.secrets!.delete(s.ciphertext, s.id)),
+      );
+    }
+    cleanupLoomSpaceData(deps.dataDir, spaceId);
     return deleted.id;
   };
 

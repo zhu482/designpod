@@ -84,6 +84,7 @@ describe("mcpSourcePresetsFor", () => {
     expect(ids("http://127.0.0.1:5173")).toContain("postiz");
     expect(ids("https://odb.self-hosted.example")).not.toContain("postiz");
     expect(ids("https://odb.self-hosted.example")).toContain("linear");
+    expect(ids("https://odb.self-hosted.example")).toContain("figma");
   });
 });
 

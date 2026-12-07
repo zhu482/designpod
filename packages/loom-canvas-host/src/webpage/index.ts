@@ -1,6 +1,7 @@
 export {
   DEFAULT_NEW_WEBPAGE_HTML,
   dispatchWebPageSaved,
+  getDefaultNewWebpageHtml,
   isWebPageFilePath,
   LOOM_WEB_SAVED_EVENT,
   type LoomWebSavedDetail,

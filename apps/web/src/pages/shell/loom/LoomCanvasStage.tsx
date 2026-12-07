@@ -1,7 +1,7 @@
 import "@loom/brand/tokens.css";
 import "@loom/components/styles.css";
 import "./loom-host.css";
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
+import { CanvasCollabPresence } from "./CanvasCollabPresence";
 import type {
   LoomAgentTaskDisplay,
   LoomArtifactResource,
@@ -9,6 +9,8 @@ import type {
   LoomCanvasHostProps,
   LoomCanvasObjectReference,
   LoomCanvasTextGenerationResult,
+  LoomCanvasWorkflowSummary,
+  LoomFigmaMcpServerLike,
 } from "@loom/canvas-host/canvas";
 import {
   buildLoomFileUrl,
@@ -35,14 +37,31 @@ import {
   writePersistedPendingArtifacts,
   writePersistedPendingTexts,
 } from "@loom/canvas-host/workspace";
-import { extractReadableCanvasAttachmentText } from "@loom/canvas-workbench";
 import {
-  type CanvasTableData,
-  isBinarySpreadsheetFile,
-  isSpreadsheetFile,
-} from "@loom/contracts";
+  emitLoomCanvasEvent,
+  extractReadableCanvasAttachmentText,
+  onLoomCanvasEvent,
+} from "@loom/canvas-workbench";
+import type { CanvasTableData } from "@loom/contracts";
+import { isBinarySpreadsheetFile, isSpreadsheetFile } from "@loom/contracts";
+import type { LoomPersonalAsset, LoomPersonalAssetAnalysisKind } from "@loom/contracts/ipc";
+import {
+  classifyLibraryModality,
+  classifyLibrarySubkind,
+  resolvePersonalAssetBotId,
+} from "@loom/contracts/library";
 import type { Bot, ThreadMessage } from "@opendesignbot/contracts";
-import { humanizeUiError, PageCrashFallback, toast } from "@opendesignbot/ui-web";
+import {
+  humanizeUiError,
+  ListSearchInput,
+  PageCrashFallback,
+  Switch,
+  toast,
+} from "@opendesignbot/ui-web";
+import { msg, t as translate } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { IconTooltip } from "../../../components/IconTooltip";
+import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
 import {
   Film as Clapperboard,
   Eye,
@@ -91,12 +110,16 @@ import {
   createOdbLoomPorts,
   loomCanvasAiApi,
   loomFigmaApi,
+  loomPersonalAssetsApi,
 } from "../../../lib/loom/loom-api-client";
+import { createLoomWorkflowBridge } from "../../../lib/loom/loom-workflow-bridge";
+import { withSpaceHeaders } from "../../../lib/query/rpc";
 import type {
   CanvasDetailComposerScope,
   CanvasDetailComposerSelection,
 } from "../composer/chat-composer-area";
 import { ChatTopBarLeftSlot } from "../shell-topbar-context";
+import type { LibraryItem } from "./LoomLibraryDetailModal";
 
 const LoomDocumentDetailWorkspace = lazy(() =>
   import("@loom/canvas-host/panels/document").then((m) => ({
@@ -133,6 +156,11 @@ const LoomBrowserDetailWorkspace = lazy(() =>
     default: m.LoomBrowserDetailWorkspace,
   })),
 );
+const LoomLibraryDetailModal = lazy(() =>
+  import("./LoomLibraryDetailModal").then((m) => ({
+    default: m.LoomLibraryDetailModal,
+  })),
+);
 
 class LoomStageErrorBoundary extends Component<
   { children: ReactNode; resetKey: string },
@@ -154,10 +182,10 @@ class LoomStageErrorBoundary extends Component<
     if (this.state.error) {
       return (
         <PageCrashFallback
-          title="画布渲染遇到异常"
-          description="请重新加载画布，已有卡片和内容不会丢失。"
+          title={translate`Canvas rendering error`}
+          description={translate`Please reload the canvas. Existing cards and content will not be lost.`}
           error={this.state.error}
-          primaryLabel="重新加载"
+          primaryLabel={translate`Reload`}
           onPrimary={() => this.setState({ error: null })}
         />
       );
@@ -203,6 +231,10 @@ export interface LoomCanvasStageProps {
   onSendMessage: (text: string, attachments?: File[]) => Promise<void>;
   onStageAttachments: (files: readonly File[]) => void;
   onSwitchToChat?: () => void;
+  onOpenWorkflows?: (workflowId?: string) => void;
+  onOpenIntegrations?: () => void;
+  onListMcpServers?: () => Promise<readonly LoomFigmaMcpServerLike[]>;
+  onConnectMcpServer?: (serverId: string) => Promise<void>;
   onProjectsMutated?: () => void;
   onActiveTabChange?: (hasActiveTab: boolean) => void;
   onDetailComposerScopeChange?: (scope: CanvasDetailComposerScope | null) => void;
@@ -226,12 +258,20 @@ const TAB_GENERIC_TITLES = new Set([
 function extractHtmlFriendlyTitle(html: string, isPresentation: boolean): string | null {
   const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
   const candidateTitle = titleMatch?.[1]?.replace(/\s+/g, " ").trim() ?? "";
-  if (candidateTitle && !INTERNAL_CARD_STEM_RE.test(candidateTitle) && !TAB_GENERIC_TITLES.has(candidateTitle.toLowerCase())) {
+  if (
+    candidateTitle &&
+    !INTERNAL_CARD_STEM_RE.test(candidateTitle) &&
+    !TAB_GENERIC_TITLES.has(candidateTitle.toLowerCase())
+  ) {
     return candidateTitle.slice(0, 32);
   }
   if (isPresentation) {
     const slideTitle = /data-slide-title=["']([^"']+)["']/i.exec(html)?.[1]?.trim() ?? "";
-    if (slideTitle && !INTERNAL_CARD_STEM_RE.test(slideTitle) && !TAB_GENERIC_TITLES.has(slideTitle.toLowerCase())) {
+    if (
+      slideTitle &&
+      !INTERNAL_CARD_STEM_RE.test(slideTitle) &&
+      !TAB_GENERIC_TITLES.has(slideTitle.toLowerCase())
+    ) {
       return slideTitle.slice(0, 32);
     }
   }
@@ -240,7 +280,11 @@ function extractHtmlFriendlyTitle(html: string, isPresentation: boolean): string
     ?.replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (heading && !INTERNAL_CARD_STEM_RE.test(heading) && !TAB_GENERIC_TITLES.has(heading.toLowerCase())) {
+  if (
+    heading &&
+    !INTERNAL_CARD_STEM_RE.test(heading) &&
+    !TAB_GENERIC_TITLES.has(heading.toLowerCase())
+  ) {
     return heading.slice(0, 32);
   }
   return null;
@@ -254,7 +298,11 @@ function extractJsonFriendlyTitle(raw: string): string | null {
       (typeof parsed.title === "string" && parsed.title.trim()) ||
       (typeof parsed.name === "string" && parsed.name.trim()) ||
       "";
-    if (candidate && !INTERNAL_CARD_STEM_RE.test(candidate) && !TAB_GENERIC_TITLES.has(candidate.toLowerCase())) {
+    if (
+      candidate &&
+      !INTERNAL_CARD_STEM_RE.test(candidate) &&
+      !TAB_GENERIC_TITLES.has(candidate.toLowerCase())
+    ) {
       return candidate.slice(0, 32);
     }
   } catch {
@@ -265,7 +313,8 @@ function extractJsonFriendlyTitle(raw: string): string | null {
 
 function friendlyTabName(filePath: string, content: string, kind: OpenFileTabKind): string {
   const rawLeaf = filePath.split("/").at(-1) || filePath;
-  const leaf = rawLeaf.replace(TAB_LEADING_TIMESTAMP_RE, "").replace(TAB_LEADING_TIMESTAMP_RE, "") || rawLeaf;
+  const leaf =
+    rawLeaf.replace(TAB_LEADING_TIMESTAMP_RE, "").replace(TAB_LEADING_TIMESTAMP_RE, "") || rawLeaf;
   const stem = leaf.replace(
     /\.(md|markdown|txt|reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|deck\.html?|slides\.html?|ppt\.html?|html?)$/i,
     "",
@@ -280,12 +329,20 @@ function friendlyTabName(filePath: string, content: string, kind: OpenFileTabKin
   }
   if (kind === "document" && content.trim()) {
     const leadingH1 = /^#{1,2}\s+([^\n]+)/m.exec(content.trim())?.[1]?.trim();
-    if (leadingH1 && !INTERNAL_CARD_STEM_RE.test(leadingH1) && !TAB_GENERIC_TITLES.has(leadingH1.toLowerCase())) {
+    if (
+      leadingH1 &&
+      !INTERNAL_CARD_STEM_RE.test(leadingH1) &&
+      !TAB_GENERIC_TITLES.has(leadingH1.toLowerCase())
+    ) {
       return leadingH1.slice(0, 32);
     }
   }
   if (stem && !INTERNAL_CARD_STEM_RE.test(stem)) {
-    if (/\.(?:md|markdown|txt|html?|reasoning\.json|sketch\.json|storyboard\.json|timeline\.json)$/i.test(leaf)) {
+    if (
+      /\.(?:md|markdown|txt|html?|reasoning\.json|sketch\.json|storyboard\.json|timeline\.json)$/i.test(
+        leaf,
+      )
+    ) {
       return stem;
     }
     return leaf;
@@ -296,15 +353,15 @@ function friendlyTabName(filePath: string, content: string, kind: OpenFileTabKin
       .map((l) => l.replace(/^#+\s*/, "").trim())
       .find((l) => l.length > 0 && !l.startsWith("![") && !INTERNAL_CARD_STEM_RE.test(l));
     if (firstLine) return firstLine.slice(0, 24);
-    return "未命名文档";
+    return translate`Untitled Document`;
   }
-  if (kind === "reasoning") return "思考白板";
-  if (kind === "webpage") return "未命名网页";
-  if (kind === "presentation") return "未命名演示文稿";
-  if (kind === "storyboard") return "分镜脚本";
-  if (kind === "video") return "视频";
-  if (kind === "table") return "数据表";
-  return "未命名文件";
+  if (kind === "reasoning") return translate`Reasoning Whiteboard`;
+  if (kind === "webpage") return translate`Untitled Webpage`;
+  if (kind === "presentation") return translate`Untitled Presentation`;
+  if (kind === "storyboard") return translate`Storyboard`;
+  if (kind === "video") return translate`Video`;
+  if (kind === "table") return translate`Data Table`;
+  return translate`Untitled File`;
 }
 
 function readDocumentTheme(): "light" | "dark" {
@@ -341,7 +398,11 @@ function inferTabKind(filePath: string, content: string, mimeType?: string): Ope
     }
     return "webpage";
   }
-  if (/\.(md|markdown|txt|pdf)$/i.test(lower) || mimeType?.startsWith("text/markdown") || mimeType === "application/pdf") {
+  if (
+    /\.(md|markdown|txt|pdf)$/i.test(lower) ||
+    mimeType?.startsWith("text/markdown") ||
+    mimeType === "application/pdf"
+  ) {
     return "document";
   }
   if (isSpreadsheetFile(mimeType ?? "", filePath)) {
@@ -430,109 +491,97 @@ type InsertableNodeKind =
   | "video"
   | "clip";
 
-const CREATE_NODE_GROUPS: ReadonlyArray<{
-  title: string;
-  items: ReadonlyArray<{
-    kind: InsertableNodeKind;
-    label: string;
-    icon: ReactNode;
-    badgeBg: string;
-  }>;
-}> = [
+const CREATE_NODE_GROUPS = [
   {
-    title: "基础创作",
+    title: msg`Basics`,
     items: [
       {
-        kind: "image",
-        label: "图片",
+        kind: "image" as const,
+        label: msg`Image`,
         icon: <ImageIcon className="size-3.5 text-[#3B5BDB]" />,
         badgeBg: "bg-[#EEF2FF] dark:bg-blue-500/15",
       },
       {
-        kind: "text",
-        label: "文本",
+        kind: "text" as const,
+        label: msg`Text`,
         icon: <FileText className="size-3.5 text-[#6741D9]" />,
         badgeBg: "bg-[#F3F0FF] dark:bg-violet-500/15",
       },
       {
-        kind: "sketch",
-        label: "白板",
+        kind: "sketch" as const,
+        label: msg`Whiteboard`,
         icon: <Workflow className="size-3.5 text-[#D97706]" />,
         badgeBg: "bg-[#FFF4E6] dark:bg-amber-500/15",
       },
       {
-        kind: "browser",
-        label: "浏览器",
+        kind: "browser" as const,
+        label: msg`Browser`,
         icon: <Globe className="size-3.5 text-sky-600 dark:text-sky-400" />,
         badgeBg: "bg-sky-500/10 dark:bg-sky-500/15",
       },
     ],
   },
   {
-    title: "成品交付",
+    title: msg`Deliverables`,
     items: [
       {
-        kind: "page",
-        label: "网页",
+        kind: "page" as const,
+        label: msg`Webpage`,
         icon: <FileCode2 className="size-3.5 text-[#0F766E]" />,
         badgeBg: "bg-[#E6FCF5] dark:bg-teal-500/15",
       },
       {
-        kind: "presentation",
-        label: "演示稿",
+        kind: "presentation" as const,
+        label: msg`Slides`,
         icon: <Monitor className="size-3.5 text-[#C2410C]" />,
         badgeBg: "bg-[#FFF0EB] dark:bg-orange-500/15",
       },
     ],
   },
   {
-    title: "动态影像",
+    title: msg`Motion & Video`,
     items: [
       {
-        kind: "storyboard",
-        label: "分镜",
+        kind: "storyboard" as const,
+        label: msg`Storyboard`,
         icon: <Clapperboard className="size-3.5 text-[#475569]" />,
         badgeBg: "bg-[#F1F5F9] dark:bg-slate-500/15",
       },
       {
-        kind: "video",
-        label: "视频",
+        kind: "video" as const,
+        label: msg`Video`,
         icon: <Video className="size-3.5 text-[#BE185D]" />,
         badgeBg: "bg-[#FFF0F6] dark:bg-pink-500/15",
       },
       {
-        kind: "clip",
-        label: "剪辑",
-        icon: <Scissors className="size-3.5 text-[#141518] dark:text-foreground" />,
-        badgeBg: "bg-[#EFEFF2] dark:bg-muted",
+        kind: "clip" as const,
+        label: msg`Clip`,
+        icon: <Scissors className="size-3.5 text-foreground dark:text-foreground" />,
+        badgeBg: "bg-muted dark:bg-muted",
       },
     ],
   },
 ];
 
-const NEW_FILE_ITEMS: ReadonlyArray<{
-  kind: NewWorkspaceArtifactKind;
-  label: string;
-  icon: ReactNode;
-}> = [
+const NEW_FILE_ITEMS = [
   {
-    kind: "document",
-    label: "新建文档",
+    kind: "document" as const,
+    label: msg`New Document`,
     icon: <FileText className="size-3.5 text-muted-foreground" />,
   },
   {
-    kind: "reasoning",
-    label: "新建白板",
+    kind: "reasoning" as const,
+    label: msg`New Whiteboard`,
     icon: <Workflow className="size-3.5 text-muted-foreground" />,
   },
   {
-    kind: "webpage",
-    label: "新建网页",
+    kind: "webpage" as const,
+    label: msg`New Webpage`,
     icon: <FileCode2 className="size-3.5 text-muted-foreground" />,
   },
   {
-    kind: "presentation",
-    label: "新建演示文稿",
+    kind: "presentation" as const,
+    label: msg`New Presentation`,
     icon: <Monitor className="size-3.5 text-muted-foreground" />,
   },
 ];
@@ -662,6 +711,383 @@ async function encodeImageFilesForBackgroundJob(
   );
 }
 
+type CanvasViewActionDetail =
+  | {
+      action:
+        | "zoom-in"
+        | "zoom-out"
+        | "fit-view"
+        | "tidy-connections"
+        | "tidy-task-type"
+        | "toggle-connections";
+    }
+  | { action: "zoom-to"; zoom: number }
+  | { action: "set-background"; background: "dots" | "grid" | "none" }
+  | { action: "set-tone"; tone: "default" | "warm-gray" | "cool-gray" };
+
+const CanvasToolModeToggle = memo(function CanvasToolModeToggle() {
+  const [canvasTool, setCanvasTool] = useState<"pointer" | "hand">("pointer");
+  const toolRef = useRef<"pointer" | "hand">("pointer");
+
+  useEffect(() => {
+    return onLoomCanvasEvent("loom:canvas-tool-state", (_detail, event) => {
+      const tool = (event as CustomEvent<{ tool?: "pointer" | "hand" }>).detail?.tool;
+      if (tool === "pointer" || tool === "hand") {
+        toolRef.current = tool;
+        setCanvasTool(tool);
+      }
+    });
+  }, []);
+
+  const toggle = useCallback(() => {
+    const next = toolRef.current === "pointer" ? "hand" : "pointer";
+    toolRef.current = next;
+    setCanvasTool(next);
+    emitLoomCanvasEvent("loom:canvas-tool-action", { action: "set-tool", tool: next });
+  }, []);
+
+  const { t } = useLingui();
+
+  return (
+    <IconTooltip
+      side="inline-end"
+      label={
+        canvasTool === "pointer"
+          ? t`Select mode (V) · Click for hand`
+          : t`Hand mode (H) · Click for select`
+      }
+    >
+      <button
+        type="button"
+        data-testid="canvas-tool-mode-toggle"
+        onClick={toggle}
+        aria-label={
+          canvasTool === "pointer"
+            ? t`Select tool (click to switch to hand pan)`
+            : t`Hand tool (click to switch to select)`
+        }
+        className="flex size-[34px] items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90"
+      >
+        {canvasTool === "pointer" ? (
+          <MousePointer2 className="size-4" />
+        ) : (
+          <Hand className="size-4" />
+        )}
+      </button>
+    </IconTooltip>
+  );
+});
+
+const CanvasBottomHudCapsule = memo(function CanvasBottomHudCapsule({
+  hidden,
+  settingsMenuOpen,
+  onToggleSettingsMenu,
+  onCloseSettingsMenu,
+  dispatchViewAction,
+  dispatchHistoryAction,
+}: {
+  hidden: boolean;
+  settingsMenuOpen: boolean;
+  onToggleSettingsMenu: () => void;
+  onCloseSettingsMenu: () => void;
+  dispatchViewAction: (detail: CanvasViewActionDetail) => void;
+  dispatchHistoryAction: (action: "undo" | "redo") => void;
+}) {
+  const { t } = useLingui();
+  const [canvasZoom, setCanvasZoom] = useState(1);
+  const [canvasBackground, setCanvasBackground] = useState<"dots" | "grid" | "none">("dots");
+  const [canvasTone, setCanvasTone] = useState<"default" | "warm-gray" | "cool-gray">("default");
+  const [connectionsVisible, setConnectionsVisible] = useState(true);
+  const [minimapOpen, setMinimapOpen] = useState(false);
+  const [historyState, setHistoryState] = useState<{ canUndo: boolean; canRedo: boolean }>({
+    canUndo: false,
+    canRedo: false,
+  });
+
+  useEffect(() => {
+    const offView = onLoomCanvasEvent("loom:canvas-view-state", (_detail, event) => {
+      const detail = (
+        event as CustomEvent<{
+          zoom?: number;
+          background?: "dots" | "grid" | "none";
+          tone?: "default" | "warm-gray" | "cool-gray";
+          connectionsVisible?: boolean;
+        }>
+      ).detail;
+      if (typeof detail?.zoom === "number" && Number.isFinite(detail.zoom)) {
+        setCanvasZoom((prev) => (prev === detail.zoom ? prev : detail.zoom!));
+      }
+      if (detail?.background) {
+        setCanvasBackground((prev) => (prev === detail.background ? prev : detail.background!));
+      }
+      if (
+        detail?.tone === "default" ||
+        detail?.tone === "warm-gray" ||
+        detail?.tone === "cool-gray"
+      ) {
+        const nextTone = detail.tone;
+        setCanvasTone((prev) => (prev === nextTone ? prev : nextTone));
+      }
+      if (typeof detail?.connectionsVisible === "boolean") {
+        const nextVis = detail.connectionsVisible;
+        setConnectionsVisible((prev) => (prev === nextVis ? prev : nextVis));
+      }
+    });
+    const offMinimap = onLoomCanvasEvent("loom:canvas-minimap-state", (_detail, event) => {
+      const open = (event as CustomEvent<{ open?: boolean }>).detail?.open;
+      if (typeof open === "boolean") setMinimapOpen((prev) => (prev === open ? prev : open));
+    });
+    const offHistory = onLoomCanvasEvent("loom:canvas-history-state", (_detail, event) => {
+      const detail = (event as CustomEvent<{ canUndo?: boolean; canRedo?: boolean }>).detail;
+      if (detail) {
+        const nextUndo = Boolean(detail.canUndo);
+        const nextRedo = Boolean(detail.canRedo);
+        setHistoryState((prev) =>
+          prev.canUndo === nextUndo && prev.canRedo === nextRedo
+            ? prev
+            : { canUndo: nextUndo, canRedo: nextRedo },
+        );
+      }
+    });
+    return () => {
+      offView();
+      offMinimap();
+      offHistory();
+    };
+  }, []);
+
+  if (hidden) return null;
+
+  return (
+    <div
+      data-loom-hud-popover
+      className={`pointer-events-auto absolute bottom-4 start-4 inline-flex h-8 items-center gap-0.5 rounded-full border border-black/[0.06] bg-card/95 px-1.5 text-muted-foreground shadow-[0_2px_10px_rgba(20,21,24,0.05)] transition-colors duration-150 hover:bg-card hover:text-foreground hover:shadow-[0_4px_16px_rgba(20,21,24,0.08)] dark:border-border ${
+        settingsMenuOpen ? "z-50 bg-card text-foreground" : "z-30"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => emitLoomCanvasEvent("loom:canvas-toggle-minimap")}
+        aria-label={t`Minimap`}
+        title={minimapOpen ? t`Hide minimap` : t`Show minimap`}
+        className={`flex size-6 items-center justify-center rounded-full transition-colors ${
+          minimapOpen
+            ? "bg-muted text-foreground"
+            : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+        }`}
+      >
+        <MapIcon className="size-3.5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => dispatchViewAction({ action: "zoom-to", zoom: 1 })}
+        title={t`Click to reset to 100%`}
+        className="min-w-[38px] rounded-full px-1.5 py-0.5 text-center font-mono text-caption tabular-nums text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+      >
+        {Math.round(canvasZoom * 100)}%
+      </button>
+
+      <button
+        type="button"
+        onClick={() => dispatchViewAction({ action: "fit-view" })}
+        aria-label={t`Fit view`}
+        title={t`Fit view`}
+        className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+      >
+        <Maximize2 className="size-3" />
+      </button>
+
+      <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
+
+      <button
+        type="button"
+        disabled={!historyState.canUndo}
+        onClick={() => dispatchHistoryAction("undo")}
+        aria-label={t`Undo`}
+        title={t`Undo (⌘Z)`}
+        className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+      >
+        <Undo2 className="size-3.5" />
+      </button>
+
+      <button
+        type="button"
+        disabled={!historyState.canRedo}
+        onClick={() => dispatchHistoryAction("redo")}
+        aria-label={t`Redo`}
+        title={t`Redo (⇧⌘Z)`}
+        className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+      >
+        <Redo2 className="size-3.5" />
+      </button>
+
+      <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
+
+      <button
+        type="button"
+        onClick={onToggleSettingsMenu}
+        aria-label={t`Canvas layout & appearance`}
+        title={t`Canvas layout & appearance`}
+        className={`flex size-6 items-center justify-center rounded-full transition-colors ${
+          settingsMenuOpen
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+        }`}
+      >
+        <SlidersHorizontal className="size-3" />
+      </button>
+
+      {settingsMenuOpen ? (
+        <div className="rk-hud-pop-up absolute bottom-10 start-0 z-50 flex w-[216px] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.14),0_2px_6px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card">
+          <div className="flex flex-col gap-0.5">
+            <span className="px-2 pb-1 text-caption font-medium tracking-wide text-muted-foreground/80">
+              {t`Arrange Canvas`}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                dispatchViewAction({ action: "tidy-connections" });
+                onCloseSettingsMenu();
+              }}
+              className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-body-sm font-normal text-foreground transition-colors hover:bg-muted/70"
+            >
+              <Sparkles className="size-3.5 text-muted-foreground" />
+              <span>{t`Arrange by connections`}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                dispatchViewAction({ action: "tidy-task-type" });
+                onCloseSettingsMenu();
+              }}
+              className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-body-sm font-normal text-foreground transition-colors hover:bg-muted/70"
+            >
+              <LayoutGrid className="size-3.5 text-muted-foreground" />
+              <span>{t`Group by type`}</span>
+            </button>
+          </div>
+
+          <span className="h-px w-full bg-border/60" aria-hidden="true" />
+
+          <div className="flex flex-col gap-1.5 px-1">
+            <span className="text-caption font-medium tracking-wide text-muted-foreground/80">
+              {t`Background Style`}
+            </span>
+            <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
+              {(
+                [
+                  { id: "dots", label: t`Dots` },
+                  { id: "grid", label: t`Grid` },
+                  { id: "none", label: t`Clean` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() =>
+                    dispatchViewAction({ action: "set-background", background: opt.id })
+                  }
+                  className={`h-7 rounded-[8px] text-label font-medium transition-colors ${
+                    canvasBackground === opt.id
+                      ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 px-1">
+            <span className="text-caption font-medium tracking-wide text-muted-foreground/80">
+              {t`Canvas Tone`}
+            </span>
+            <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
+              {(
+                [
+                  { id: "default", label: t`Mist` },
+                  { id: "warm-gray", label: t`Warm` },
+                  { id: "cool-gray", label: t`Cool` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => dispatchViewAction({ action: "set-tone", tone: opt.id })}
+                  className={`h-7 rounded-[8px] text-label font-medium transition-colors ${
+                    canvasTone === opt.id
+                      ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <span className="h-px w-full bg-border/60" aria-hidden="true" />
+
+          <label className="flex h-8 cursor-pointer items-center justify-between rounded-lg px-2 text-body-sm text-foreground transition-colors hover:bg-muted/70">
+            <span className="inline-flex items-center gap-2">
+              {connectionsVisible ? (
+                <Eye className="size-3.5 text-muted-foreground" />
+              ) : (
+                <EyeOff className="size-3.5 text-muted-foreground" />
+              )}
+              <span>{t`Reference links`}</span>
+            </span>
+            <Switch
+              size="sm"
+              checked={connectionsVisible}
+              aria-label={t`Reference links`}
+              onCheckedChange={() => dispatchViewAction({ action: "toggle-connections" })}
+            />
+          </label>
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+const ProjectFilesToggleButton = memo(function ProjectFilesToggleButton({
+  onBeforeToggle,
+}: {
+  onBeforeToggle: () => void;
+}) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    return onLoomCanvasEvent("loom:project-assets-state", (_detail, event) => {
+      const next = (event as CustomEvent<{ open?: boolean }>).detail?.open;
+      if (typeof next === "boolean") setOpen(next);
+    });
+  }, []);
+
+  return (
+    <IconTooltip side="inline-end" label={open ? t`Collapse project files` : t`Project files`}>
+      <button
+        type="button"
+        onClick={() => {
+          onBeforeToggle();
+          emitLoomCanvasEvent("loom:toggle-project-assets");
+        }}
+        aria-label={t`Project files`}
+        className={`flex size-[34px] items-center justify-center rounded-full transition-colors ${
+          open
+            ? "bg-primary text-primary-foreground"
+            : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+        }`}
+      >
+        <FolderOpen className="size-4" />
+      </button>
+    </IconTooltip>
+  );
+});
+
 export const LoomCanvasStage = memo(function LoomCanvasStage({
   agentId,
   projectId,
@@ -674,10 +1100,16 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   onSendMessage,
   onStageAttachments,
   onSwitchToChat,
+  onOpenWorkflows,
+  onOpenIntegrations,
+  onListMcpServers,
+  onConnectMcpServer,
   onProjectsMutated,
   onActiveTabChange,
   onDetailComposerScopeChange,
 }: LoomCanvasStageProps) {
+  const { t, i18n } = useLingui();
+  const activeLocale = i18n.locale === "zh-CN" ? "zh-CN" : "en";
   const [openTabs, setOpenTabs] = useState<OpenFileTab[]>([]);
   const openTabsRef = useRef(openTabs);
   openTabsRef.current = openTabs;
@@ -697,7 +1129,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       return changed ? next : prev;
     });
   }, []);
-  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const selectedNodeIdsRef = useRef<string[]>([]);
+  const liveFocusTimerRef = useRef<number | null>(null);
   const [detailSelections, setDetailSelections] = useState<CanvasDetailComposerSelection[]>([]);
   const [presentationPresentMode, setPresentationPresentMode] = useState(false);
   const [presentationSlideScope, setPresentationSlideScope] = useState<{
@@ -712,24 +1145,25 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   const [editorTheme, setEditorTheme] = useState<"light" | "dark">(() => readDocumentTheme());
 
   // Floating HUD states (mutually exclusive popovers + full canvas view settings)
-  const [openMenu, setOpenMenu] = useState<"none" | "new-tab" | "card-picker" | "canvas-settings">(
-    "none",
-  );
+  const [openMenu, setOpenMenu] = useState<
+    "none" | "new-tab" | "card-picker" | "workflow-picker" | "canvas-settings"
+  >("none");
+  const [workflowPickerItems, setWorkflowPickerItems] = useState<LoomCanvasWorkflowSummary[]>([]);
+  const [workflowPickerLoading, setWorkflowPickerLoading] = useState(false);
+  const [workflowPickerQuery, setWorkflowPickerQuery] = useState("");
+  const workflowPickerLoadedRef = useRef(false);
   const [figmaModalOpen, setFigmaModalOpen] = useState(false);
-  const [canvasZoom, setCanvasZoom] = useState(1);
-  const [canvasBackground, setCanvasBackground] = useState<"dots" | "grid" | "none">("dots");
-  const [canvasTone, setCanvasTone] = useState<"default" | "warm-gray" | "cool-gray">("default");
-  const [connectionsVisible, setConnectionsVisible] = useState(true);
-  const [canvasTool, setCanvasTool] = useState<"pointer" | "hand">("pointer");
-  const [minimapOpen, setMinimapOpen] = useState(false);
-  const [filesDrawerOpen, setFilesDrawerOpen] = useState(false);
-  const [historyState, setHistoryState] = useState<{ canUndo: boolean; canRedo: boolean }>({
-    canUndo: false,
-    canRedo: false,
-  });
+  const [inspectedAsset, setInspectedAsset] = useState<LoomPersonalAsset | null>(null);
+  const filesDrawerOpenRef = useRef(false);
+  const closeAllHudMenus = useCallback(() => setOpenMenu("none"), []);
+  const toggleSettingsMenu = useCallback(
+    () => setOpenMenu((prev) => (prev === "canvas-settings" ? "none" : "canvas-settings")),
+    [],
+  );
   const stageRootRef = useRef<HTMLDivElement>(null);
 
   const cardPickerOpen = openMenu === "card-picker";
+  const workflowPickerOpen = openMenu === "workflow-picker";
   const newTabMenuOpen = openMenu === "new-tab";
   const settingsMenuOpen = openMenu === "canvas-settings";
 
@@ -751,6 +1185,78 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       window.removeEventListener("pointerdown", onPointerDown, true);
     };
   }, [openMenu]);
+
+  // Listen for drawer/collector "edit library asset" inspector requests
+  useEffect(() => {
+    const onOpenInspector = (event: Event) => {
+      const detail = (event as CustomEvent<{ assetId?: string }>).detail;
+      const assetId = detail?.assetId?.trim();
+      if (!assetId) return;
+      void loomPersonalAssetsApi
+        .list()
+        .then((res) => {
+          const found = res.assets.find((item) => item.id === assetId && !item.deletedAt);
+          if (found) setInspectedAsset(found);
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener("loom:open-library-inspector", onOpenInspector);
+    return () => window.removeEventListener("loom:open-library-inspector", onOpenInspector);
+  }, []);
+
+  // Hide any native collector WebContentsView when a modal or detail overlay covers the canvas
+  useEffect(() => {
+    const overlayOpen = Boolean(inspectedAsset || figmaModalOpen || activeTabPath);
+    window.dispatchEvent(
+      new CustomEvent("loom:inspector-visibility-changed", { detail: { open: overlayOpen } }),
+    );
+  }, [activeTabPath, figmaModalOpen, inspectedAsset]);
+
+  const botsById = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
+
+  const inspectedLibraryItem = useMemo<LibraryItem | null>(() => {
+    if (!inspectedAsset) return null;
+    const latest = inspectedAsset.versions.at(-1);
+    const mimeType = latest?.mime || "application/octet-stream";
+    const fileHint = latest?.filename || inspectedAsset.source?.filename || inspectedAsset.name;
+    const modality = classifyLibraryModality(fileHint, mimeType, inspectedAsset.kind);
+    const subkind = classifyLibrarySubkind(fileHint, inspectedAsset.kind);
+    const extMatch = /\.([a-zA-Z0-9]{1,8})$/.exec(fileHint.trim());
+    const extLabel =
+      modality === "whiteboard"
+        ? t`Whiteboard`
+        : subkind === "clip"
+          ? t`Clip`
+          : subkind === "storyboard"
+            ? t`Storyboard`
+            : modality === "presentation"
+              ? "PPT"
+              : (extMatch?.[1]?.toUpperCase() ?? "FILE");
+    return {
+      key: `personal:${inspectedAsset.id}`,
+      sourceType: "personal",
+      id: inspectedAsset.id,
+      name: inspectedAsset.name,
+      description: inspectedAsset.description,
+      mimeType,
+      extLabel,
+      modality,
+      ...(subkind ? { subkind } : {}),
+      sizeBytes: latest?.size ?? 0,
+      createdAtMs: inspectedAsset.updatedAt || inspectedAsset.createdAt,
+      botId: resolvePersonalAssetBotId(
+        inspectedAsset.source?.projectId,
+        bots.map((b) => b.id),
+      ),
+      spaceId: inspectedAsset.spaceId ?? null,
+      tags: Array.from(new Set([...inspectedAsset.tags, ...(inspectedAsset.aiTags ?? [])])),
+      rating: inspectedAsset.rating ?? null,
+      style: inspectedAsset.style || undefined,
+      usage: inspectedAsset.usage || undefined,
+      previewUrl: loomPersonalAssetsApi.fileUrl(inspectedAsset.id, latest?.id),
+      personalAsset: inspectedAsset,
+    };
+  }, [bots, inspectedAsset, t]);
 
   // Card AI generation feedback loop
   const [textGenerationResults, setTextGenerationResults] = useState<
@@ -776,6 +1282,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   onStageAttachmentsRef.current = onStageAttachments;
   const onProjectsMutatedRef = useRef(onProjectsMutated);
   onProjectsMutatedRef.current = onProjectsMutated;
+  const onSwitchToChatRef = useRef(onSwitchToChat);
+  onSwitchToChatRef.current = onSwitchToChat;
 
   const backend = useMemo(
     () =>
@@ -787,9 +1295,13 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   const ports = useMemo(() => createOdbLoomPorts(backend), [backend]);
 
   const showToast = useCallback((msg: string) => {
-    if (/失败|错误|异常|未能|超时|无法|不可用/.test(msg)) {
+    if (
+      /fail|error|exception|timed?\s*out|unable|unavailable|could not|cannot|失败|错误|异常|未能|超时|无法|不可用/i.test(
+        msg,
+      )
+    ) {
       toast.error(humanizeUiError(msg));
-    } else if (/请在设置|先配置/.test(msg)) {
+    } else if (/in settings|configure .* settings|请在设置|先配置/i.test(msg)) {
       toast.warning(msg);
     } else {
       toast.success(msg);
@@ -822,103 +1334,84 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     return () => observer.disconnect();
   }, []);
 
-  // Listen to canvas workbench HUD state broadcasts
+  // Track project assets drawer open state in a ref (all visual HUD pills subscribe locally
+  // so zoom/tool/minimap/history updates never re-render the 3k-line stage shell).
   useEffect(() => {
-    const onViewState = (event: Event) => {
-      const detail = (
-        event as CustomEvent<{
-          zoom?: number;
-          background?: "dots" | "grid" | "none";
-          tone?: "default" | "warm-gray" | "cool-gray";
-          connectionsVisible?: boolean;
-        }>
-      ).detail;
-      if (typeof detail?.zoom === "number" && Number.isFinite(detail.zoom)) {
-        setCanvasZoom(detail.zoom);
-      }
-      if (detail?.background) setCanvasBackground(detail.background);
-      if (
-        detail?.tone === "default" ||
-        detail?.tone === "warm-gray" ||
-        detail?.tone === "cool-gray"
-      ) {
-        setCanvasTone(detail.tone);
-      }
-      if (typeof detail?.connectionsVisible === "boolean") {
-        setConnectionsVisible(detail.connectionsVisible);
-      }
-    };
-    const onToolState = (event: Event) => {
-      const tool = (event as CustomEvent<{ tool?: "pointer" | "hand" }>).detail?.tool;
-      if (tool === "pointer" || tool === "hand") setCanvasTool(tool);
-    };
-    const onMinimapState = (event: Event) => {
+    return onLoomCanvasEvent("loom:project-assets-state", (_detail, event) => {
       const open = (event as CustomEvent<{ open?: boolean }>).detail?.open;
-      if (typeof open === "boolean") setMinimapOpen(open);
-    };
-    const onAssetsState = (event: Event) => {
-      const open = (event as CustomEvent<{ open?: boolean }>).detail?.open;
-      if (typeof open === "boolean") setFilesDrawerOpen(open);
-    };
-    const onHistoryState = (event: Event) => {
-      const detail = (event as CustomEvent<{ canUndo?: boolean; canRedo?: boolean }>).detail;
-      if (detail) {
-        setHistoryState({
-          canUndo: Boolean(detail.canUndo),
-          canRedo: Boolean(detail.canRedo),
-        });
-      }
-    };
-    const offView = onLoomCanvasEvent("loom:canvas-view-state", (_detail, event) =>
-      onViewState(event),
-    );
-    const offTool = onLoomCanvasEvent("loom:canvas-tool-state", (_detail, event) =>
-      onToolState(event),
-    );
-    const offMinimap = onLoomCanvasEvent("loom:canvas-minimap-state", (_detail, event) =>
-      onMinimapState(event),
-    );
-    const offAssets = onLoomCanvasEvent("loom:project-assets-state", (_detail, event) =>
-      onAssetsState(event),
-    );
-    const offHistory = onLoomCanvasEvent("loom:canvas-history-state", (_detail, event) =>
-      onHistoryState(event),
-    );
-    return () => {
-      offView();
-      offTool();
-      offMinimap();
-      offAssets();
-      offHistory();
-    };
+      if (typeof open === "boolean") filesDrawerOpenRef.current = open;
+    });
   }, []);
 
   // Reset open sub-tabs & hydrate pending tasks when switching agent or project
   useEffect(() => {
     setOpenTabs([]);
     setActiveTabPath(null);
-    setSelectedNodeIds([]);
+    selectedNodeIdsRef.current = [];
     setOpenMenu("none");
     pendingTextTasksRef.current = readPersistedPendingTexts(agentId, projectId);
     pendingArtifactTasksRef.current = readPersistedPendingArtifacts(agentId, projectId);
   }, [agentId, projectId]);
 
-  // Track currently selected canvas node IDs and sync live focus to .loom/live-focus.json
+  // Track currently selected canvas node IDs in a ref (never re-rendering the 3k-line
+  // stage shell on every card click) and debounce syncing live focus to .loom/live-focus.json.
+  const liveFocusContextRef = useRef({
+    agentId,
+    isActive,
+    activeTabPath,
+    projectId,
+    projectTitle,
+    fileSyncPort: ports.fileSyncPort,
+  });
+  liveFocusContextRef.current = {
+    agentId,
+    isActive,
+    activeTabPath,
+    projectId,
+    projectTitle,
+    fileSyncPort: ports.fileSyncPort,
+  };
   useEffect(() => {
-    return onLoomCanvasEvent("loom:canvas-selection-changed", (detail) => {
+    const offSelection = onLoomCanvasEvent("loom:canvas-selection-changed", (detail) => {
       const ids = Array.isArray(detail?.selectedIds)
         ? detail.selectedIds.filter(
             (id): id is string => typeof id === "string" && id.trim().length > 0,
           )
         : [];
-      setSelectedNodeIds((prev) =>
-        prev.length === ids.length && prev.every((v, idx) => v === ids[idx]) ? prev : ids,
-      );
+      const prev = selectedNodeIdsRef.current;
+      if (prev.length === ids.length && prev.every((v, idx) => v === ids[idx])) return;
+      selectedNodeIdsRef.current = ids;
+      if (liveFocusTimerRef.current !== null) {
+        window.clearTimeout(liveFocusTimerRef.current);
+      }
+      liveFocusTimerRef.current = window.setTimeout(() => {
+        liveFocusTimerRef.current = null;
+        const ctx = liveFocusContextRef.current;
+        if (!ctx.agentId || !ctx.isActive || ctx.activeTabPath) return;
+        publishLoomLiveFocusWith(ctx.fileSyncPort, {
+          agentId: ctx.agentId,
+          projectId: ctx.projectId,
+          projectTitle: ctx.projectTitle,
+          activeView: "canvas",
+          selectedNodeIds: selectedNodeIdsRef.current,
+        });
+      }, 180);
     });
+    return () => {
+      offSelection();
+      if (liveFocusTimerRef.current !== null) {
+        window.clearTimeout(liveFocusTimerRef.current);
+        liveFocusTimerRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {
     if (!agentId) return;
+    if (liveFocusTimerRef.current !== null) {
+      window.clearTimeout(liveFocusTimerRef.current);
+      liveFocusTimerRef.current = null;
+    }
     if (!isActive) {
       publishLoomLiveFocusWith(ports.fileSyncPort, {
         agentId,
@@ -932,7 +1425,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       projectId,
       projectTitle,
       activeView: "canvas",
-      selectedNodeIds,
+      selectedNodeIds: selectedNodeIdsRef.current,
     });
   }, [
     activeTabPath,
@@ -941,7 +1434,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     ports.fileSyncPort,
     projectId,
     projectTitle,
-    selectedNodeIds,
   ]);
 
   // Jump to and flash-highlight a cited canvas card when triggered from chat
@@ -974,12 +1466,14 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         ? detail.titles.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
         : [];
       if (titles.length === 0) return;
-      showToast(
-        `AI 已更新画布卡片：${titles.slice(0, 2).join("、")}${titles.length > 2 ? " 等" : ""}`,
-      );
+      const summaryList =
+        titles.length > 2
+          ? t`${titles.slice(0, 2).join(", ")}, and more`
+          : titles.join(", ");
+      showToast(t`AI updated canvas cards: ${summaryList}`);
       onProjectsMutatedRef.current?.();
     });
-  }, [isActive, showToast]);
+  }, [isActive, showToast, t]);
 
   // Reconcile pending card text generation tasks when transcript or running state updates
   useEffect(() => {
@@ -1038,14 +1532,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           ]);
           showToast(
             entry.binding.outputKind === "storyboard"
-              ? "分镜脚本已生成并写入画布卡片"
-              : "文本已生成并写入画布卡片",
+              ? t`Storyboard generated and added to canvas card`
+              : t`Text generated and added to canvas card`,
           );
           onProjectsMutatedRef.current?.();
         })
         .catch((err) => {
           clearPersisted();
-          const message = err instanceof Error ? err.message : "后台生成失败，请重试";
+          const message =
+            err instanceof Error ? err.message : t`Background generation failed. Please retry.`;
           setTextGenerationResults((prev) => [
             ...prev,
             {
@@ -1061,7 +1556,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           activeTextJobIdsRef.current.delete(entry.jobId);
         });
     },
-    [showToast],
+    [showToast, t],
   );
 
   // Resume any in-flight background text/storyboard jobs after a page reload
@@ -1082,8 +1577,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       activeArtifactJobIdsRef.current.add(entry.jobId);
       const initialDetail =
         entry.binding.format === "presentation"
-          ? "正在规划演示结构与大纲…"
-          : "正在构思页面结构与视觉样式…";
+          ? t`Planning presentation structure and outline…`
+          : t`Designing page structure and visual style…`;
       setArtifactGenerationProgress((prev) => [
         ...prev.filter((item) => item.binding.requestId !== entry.binding.requestId),
         {
@@ -1137,14 +1632,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           );
           showToast(
             entry.binding.format === "presentation"
-              ? "演示文稿已生成并写入画布卡片"
-              : "网页已生成并写入画布卡片",
+              ? t`Presentation generated and added to canvas card`
+              : t`Webpage generated and added to canvas card`,
           );
           onProjectsMutatedRef.current?.();
         })
         .catch((err) => {
           clearPersisted();
-          const message = err instanceof Error ? err.message : "后台生成失败，请重试";
+          const message =
+            err instanceof Error ? err.message : t`Background generation failed. Please retry.`;
           setArtifactGenerationProgress((prev) =>
             prev.filter((item) => item.binding.requestId !== entry.binding.requestId),
           );
@@ -1163,7 +1659,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           activeArtifactJobIdsRef.current.delete(entry.jobId);
         });
     },
-    [showToast],
+    [showToast, t],
   );
 
   // Resume any in-flight background webpage/PPT jobs after a page reload
@@ -1274,7 +1770,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         let initialWrittenText = "";
         const createdPath = await createUniqueWorkspaceArtifactFile({
           kind,
-          locale: "zh-CN",
+          locale: activeLocale,
           listExistingPaths: async () => {
             try {
               const entries = await backend.listFiles(agentId);
@@ -1317,10 +1813,10 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           path: createdPath,
         });
       } catch (err) {
-        showToast(err instanceof Error ? err.message : "新建文件失败");
+        showToast(err instanceof Error ? err.message : t`Failed to create file`);
       }
     },
-    [agentId, backend, handleOpenArtifact, showToast],
+    [activeLocale, agentId, backend, handleOpenArtifact, showToast, t],
   );
 
   const handleOpenBrowserTab = useCallback(
@@ -1336,7 +1832,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         options?.sessionId?.trim() ||
         `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const tabPath = `browser://${sessionId}`;
-      const tabName = options?.title?.trim() || "浏览器";
+      const tabName = options?.title?.trim() || t`Browser`;
       setOpenTabs((prev) => {
         const existing = prev.find((t) => t.path === tabPath);
         if (existing) {
@@ -1369,7 +1865,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       });
       setActiveTabPath(tabPath);
     },
-    [],
+    [t],
   );
 
   useEffect(() => {
@@ -1395,7 +1891,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       };
       if (!detail?.nodeId) return;
       const tabPath = `table://${detail.nodeId}`;
-      const tabName = detail.title?.trim() || "数据表";
+      const tabName = detail.title?.trim() || t`Data Table`;
       setOpenTabs((prev) => {
         const nextTab: OpenFileTab = {
           path: tabPath,
@@ -1406,13 +1902,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           ...(detail.tableData ? { tableData: detail.tableData } : {}),
         };
         const exists = prev.some((t) => t.path === tabPath);
-        return exists
-          ? prev.map((t) => (t.path === tabPath ? nextTab : t))
-          : [...prev, nextTab];
+        return exists ? prev.map((t) => (t.path === tabPath ? nextTab : t)) : [...prev, nextTab];
       });
       setActiveTabPath(tabPath);
     });
-  }, []);
+  }, [t]);
 
   const handleCloseTab = useCallback((path: string) => {
     const closing = openTabsRef.current.find((t) => t.path === path);
@@ -1424,6 +1918,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         void fetch(`/api/loom/browser/sessions/${encodeURIComponent(closing.browserSessionId)}`, {
           method: "DELETE",
           credentials: "include",
+          headers: withSpaceHeaders(),
         }).catch(() => undefined);
       }
     }
@@ -1478,10 +1973,10 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   const handleStageCanvasObject = useCallback(
     (ref: LoomCanvasObjectReference) => {
       const hiddenContext = ref.path
-        ? `[画布对象：${ref.label}] (${ref.path})`
-        : `[画布对象：${ref.label}]`;
+        ? t`[Canvas object: ${ref.label}] (${ref.path})`
+        : t`[Canvas object: ${ref.label}]`;
       if (activeTabPath) {
-        onSwitchToChat?.();
+        onSwitchToChatRef.current?.();
       }
       window.setTimeout(() => {
         emitLoomCanvasEvent("loom:stage-composer-context", {
@@ -1492,9 +1987,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         });
         focusOdbComposer();
       }, 60);
-      showToast(`已将「${ref.label}」作为引用标签加入输入框`);
+      showToast(t`Added "${ref.label}" as a reference tag`);
     },
-    [activeTabPath, onSwitchToChat, showToast],
+    [activeTabPath, showToast, t],
   );
 
   const handleSubmitAgentTask = useCallback(
@@ -1522,8 +2017,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               const isDesignSpec = /-DESIGN\.md$/i.test(file.name);
               inlineTextSections.push(
                 isDesignSpec
-                  ? `【连线设计规范 DESIGN.md（请严格遵循其色彩、字体、圆角与材质规范）：${file.name}】\n${readable}`
-                  : `【上游附件：${file.name}】\n${readable}`,
+                  ? t`[Linked design spec DESIGN.md (strictly follow its color, typography, radius, and surface tokens): ${file.name}]\n${readable}`
+                  : t`[Upstream attachment: ${file.name}]\n${readable}`,
               );
             }
           } else if (
@@ -1545,11 +2040,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         const encodedImages = await encodeImageFilesForBackgroundJob(imageFiles);
         showToast(
           textBinding.outputKind === "storyboard"
-            ? "正在后台生成分镜脚本，完成后自动填入卡片"
-            : "正在后台撰写文本，完成后自动填入卡片",
+            ? t`Generating storyboard in background; card will update automatically`
+            : t`Writing text in background; card will update automatically`,
         );
         const payload = {
-          agentId,
+          activeLocale,
+      agentId,
           prompt: finalPrompt,
           outputKind: textBinding.outputKind,
           ...(encodedImages.length > 0 ? { images: encodedImages } : {}),
@@ -1570,7 +2066,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           })
           .catch(async (startErr) => {
             const startMsg = startErr instanceof Error ? startErr.message : "";
-            if (/Loom API 404/.test(startMsg)) {
+            if (/(?:ODB|Loom) API 404/.test(startMsg)) {
               try {
                 const { content } = await loomCanvasAiApi.generateText(payload);
                 setTextGenerationResults((prev) => [
@@ -1584,8 +2080,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                 ]);
                 showToast(
                   textBinding.outputKind === "storyboard"
-                    ? "分镜脚本已生成并写入画布卡片"
-                    : "文本已生成并写入画布卡片",
+                    ? t`Storyboard generated and added to canvas card`
+                    : t`Text generated and added to canvas card`,
                 );
                 onProjectsMutatedRef.current?.();
                 return;
@@ -1593,7 +2089,10 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                 startErr = fallbackErr;
               }
             }
-            const message = startErr instanceof Error ? startErr.message : "后台生成失败，请重试";
+            const message =
+              startErr instanceof Error
+                ? startErr.message
+                : t`Background generation failed. Please retry.`;
             setTextGenerationResults((prev) => [
               ...prev,
               {
@@ -1618,8 +2117,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             : `outputs/pages/canvas-web-${artifactBinding.requestId.slice(0, 8)}.html`);
         showToast(
           artifactBinding.format === "presentation"
-            ? "正在后台生成演示文稿，完成后自动写入卡片"
-            : "正在后台生成网页，完成后自动写入卡片",
+            ? t`Generating presentation in background; card will update automatically`
+            : t`Generating webpage in background; card will update automatically`,
         );
         void loomCanvasAiApi
           .startGenerateArtifactJob({
@@ -1644,7 +2143,10 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             trackPendingArtifactJob(entry, agentId, projectId);
           })
           .catch((startErr) => {
-            const message = startErr instanceof Error ? startErr.message : "后台生成失败，请重试";
+            const message =
+              startErr instanceof Error
+                ? startErr.message
+                : t`Background generation failed. Please retry.`;
             setArtifactGenerationProgress((prev) =>
               prev.filter((item) => item.binding.requestId !== artifactBinding.requestId),
             );
@@ -1662,10 +2164,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         return;
       }
       const visiblePrompt = display?.visiblePrompt?.trim() || display?.title?.trim() || text;
+      const attachmentCount = attachments?.length ?? 0;
       const tags = [
         ...(display?.title ? [{ kind: "task" as const, label: display.title }] : []),
-        ...(attachments?.length
-          ? [{ kind: "attachment" as const, label: `附带 ${attachments.length} 个上游素材` }]
+        ...(attachmentCount > 0
+          ? [{ kind: "attachment" as const, label: t`${attachmentCount} upstream assets` }]
           : []),
       ];
       const encodedPrompt = encodeHiddenContextPrompt({
@@ -1674,19 +2177,20 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         tags,
       });
       await onSendMessageRef.current(encodedPrompt, attachments);
-      showToast("已发送指令给助手处理");
+      showToast(t`Sent instruction to assistant`);
     },
-    [agentId, projectId, showToast, trackPendingArtifactJob, trackPendingTextJob],
+    [activeLocale, agentId, projectId, showToast, t, trackPendingArtifactJob, trackPendingTextJob],
   );
 
   const handleStageChatAttachments = useCallback(
     async (files: File[]) => {
       if (files.length > 0) {
         onStageAttachmentsRef.current(files);
-        showToast(`已添加 ${files.length} 个附件到对话`);
+        const fileCount = files.length;
+        showToast(t`Added ${fileCount} attachments to chat`);
       }
     },
-    [showToast],
+    [showToast, t],
   );
 
   const readHostConversation = useCallback(() => {
@@ -1696,13 +2200,96 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     }));
   }, []);
 
+  const onOpenWorkflowsRef = useRef(onOpenWorkflows);
+  onOpenWorkflowsRef.current = onOpenWorkflows;
+
+  const workflowBridge = useMemo(
+    () =>
+      createLoomWorkflowBridge({
+        agentId,
+        projectId,
+        onOpenWorkflows: (workflowId) => onOpenWorkflowsRef.current?.(workflowId),
+      }),
+    [agentId, projectId],
+  );
+
+  useEffect(() => {
+    workflowPickerLoadedRef.current = false;
+    setWorkflowPickerItems([]);
+  }, [workflowBridge]);
+
+  useEffect(() => {
+    if (!isActive || workflowPickerLoadedRef.current) return;
+    let cancelled = false;
+    void workflowBridge
+      .listWorkflows()
+      .then((list) => {
+        if (!cancelled) {
+          workflowPickerLoadedRef.current = true;
+          setWorkflowPickerItems(list);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive, workflowBridge]);
+
+  useEffect(() => {
+    if (!workflowPickerOpen) return;
+    let cancelled = false;
+    if (!workflowPickerLoadedRef.current) {
+      setWorkflowPickerLoading(true);
+    }
+    void workflowBridge
+      .listWorkflows()
+      .then((list) => {
+        if (!cancelled) {
+          workflowPickerLoadedRef.current = true;
+          setWorkflowPickerItems(list);
+        }
+      })
+      .catch(() => {
+        if (!cancelled && !workflowPickerLoadedRef.current) setWorkflowPickerItems([]);
+      })
+      .finally(() => {
+        if (!cancelled) setWorkflowPickerLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workflowPickerOpen, workflowBridge]);
+
+  const filteredWorkflowPickerItems = useMemo(() => {
+    const q = workflowPickerQuery.trim().toLowerCase();
+    if (!q) return workflowPickerItems;
+    return workflowPickerItems.filter((item) => item.title.toLowerCase().includes(q));
+  }, [workflowPickerItems, workflowPickerQuery]);
+
+  const renderCanvasModelIcon = useCallback<NonNullable<LoomCanvasHostProps["renderModelIcon"]>>(
+    ({ modelId, provider, label, kind, className }) => (
+      <ProviderBrandIcon
+        size="sm"
+        providerId={provider}
+        modelId={modelId}
+        name={label}
+        kind={kind === "video" ? "video" : kind === "music" ? "music" : "media"}
+        className={className}
+      />
+    ),
+    [],
+  );
+
   const canvasProps: LoomCanvasHostProps = useMemo(
     () => ({
+      activeLocale,
       agentId,
       projectId,
-      projectName: projectTitle || "当前主画布",
-      locale: "zh-CN",
+      projectName: projectTitle || t`Main Canvas`,
+      locale: activeLocale,
       backend,
+      workflowBridge,
+      renderModelIcon: renderCanvasModelIcon,
       textGenerationResults,
       artifactGenerationResults,
       artifactGenerationProgress,
@@ -1716,6 +2303,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       },
     }),
     [
+      activeLocale,
       agentId,
       artifactGenerationProgress,
       artifactGenerationResults,
@@ -1727,7 +2315,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       projectId,
       projectTitle,
       readHostConversation,
+      renderCanvasModelIcon,
       textGenerationResults,
+      workflowBridge,
     ],
   );
 
@@ -1766,9 +2356,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         kind: "webpage",
         filePath: activeTab.path,
         fileName: activeTab.name,
-        scopeLabel: `当前页面 · ${activeTab.name}`,
+        scopeLabel: t`Page · ${activeTab.name}`,
         placeholder:
-          detailSelections.length > 0 ? "描述要对选中区块做的修改…" : "描述要对当前页面做的修改…",
+          detailSelections.length > 0
+            ? t`Describe changes for the selected section…`
+            : t`Describe changes for this page…`,
         selections: detailSelections,
         onRemoveSelection: handleRemoveDetailSelection,
         onClearSelections: handleClearDetailSelections,
@@ -1781,16 +2373,17 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
 
     const slideIndex = presentationSlideScope?.slideIndex ?? 0;
     const totalSlides = presentationSlideScope?.totalSlides ?? 1;
+    const slideNumber = slideIndex + 1;
     const deckTitle = presentationSlideScope?.displayTitle || activeTab.name;
     onDetailComposerScopeChange?.({
       kind: "presentation",
       filePath: activeTab.path,
       fileName: activeTab.name,
-      scopeLabel: `当前演示 · ${deckTitle} · 第 ${slideIndex + 1}/${totalSlides} 页`,
+      scopeLabel: t`Slides · ${deckTitle} · Slide ${slideNumber}/${totalSlides}`,
       placeholder:
         detailSelections.length > 0
-          ? "描述要对选中元素做的修改…"
-          : "描述要对当前页或整份演示文稿做的修改…",
+          ? t`Describe changes for the selected element…`
+          : t`Describe changes for this slide or the whole presentation…`,
       slideIndex,
       totalSlides,
       ...(presentationSlideScope?.slideTitle
@@ -1813,6 +2406,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     onDetailComposerScopeChange,
     presentationPresentMode,
     presentationSlideScope,
+    t,
   ]);
 
   useEffect(() => {
@@ -1899,34 +2493,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     [activeTabPath, agentId, ports.fileSyncPort],
   );
 
-  const dispatchViewAction = useCallback(
-    (
-      detail:
-        | {
-            action:
-              | "zoom-in"
-              | "zoom-out"
-              | "fit-view"
-              | "tidy-connections"
-              | "tidy-task-type"
-              | "toggle-connections";
-          }
-        | { action: "zoom-to"; zoom: number }
-        | { action: "set-background"; background: "dots" | "grid" | "none" }
-        | { action: "set-tone"; tone: "default" | "warm-gray" | "cool-gray" },
-    ) => {
-      emitLoomCanvasEvent("loom:canvas-view-action", detail);
-    },
-    [],
-  );
+  const dispatchViewAction = useCallback((detail: CanvasViewActionDetail) => {
+    emitLoomCanvasEvent("loom:canvas-view-action", detail);
+  }, []);
 
   const dispatchHistoryAction = useCallback((action: "undo" | "redo") => {
     emitLoomCanvasEvent("loom:canvas-history-action", { action });
-  }, []);
-
-  const dispatchToolMode = useCallback((tool: "pointer" | "hand") => {
-    setCanvasTool(tool);
-    emitLoomCanvasEvent("loom:canvas-tool-action", { action: "set-tool", tool });
   }, []);
 
   const dispatchAddNode = useCallback((kind: InsertableNodeKind) => {
@@ -1952,14 +2524,14 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             data-testid="canvas-main-tab"
             aria-current={activeTabPath === null ? "page" : undefined}
             onClick={() => setActiveTabPath(null)}
-            className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-label transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               activeTabPath === null
                 ? "bg-secondary font-medium text-foreground"
                 : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
             }`}
           >
             <Layers className="size-3.5 shrink-0" />
-            <span>画布</span>
+            <span>{t`Canvas`}</span>
           </button>
 
           {openTabs.map((tab) => {
@@ -1967,7 +2539,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             return (
               <div
                 key={tab.path}
-                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] transition-colors duration-120 ${
+                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-label transition-colors duration-120 ${
                   isSelected
                     ? "bg-secondary font-medium text-foreground"
                     : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -1985,7 +2557,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                 <button
                   type="button"
                   onClick={() => handleCloseTab(tab.path)}
-                  aria-label={`关闭 ${tab.name}`}
+                  aria-label={t`Close ${tab.name}`}
                   className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
                 >
                   <X className="size-3" />
@@ -1998,8 +2570,8 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             <button
               type="button"
               onClick={() => setOpenMenu((prev) => (prev === "new-tab" ? "none" : "new-tab"))}
-              aria-label="新建创作文件"
-              title="新建文档 / 白板 / 网页 / 演示 / 浏览器 / 剪辑"
+              aria-label={t`New creative file`}
+              title={t`New Document / Whiteboard / Webpage / Slides / Browser / Clip`}
               className={`flex size-7 shrink-0 items-center justify-center rounded-full transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 newTabMenuOpen
                   ? "bg-primary text-primary-foreground"
@@ -2019,7 +2591,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors hover:bg-muted/75"
                   >
                     {item.icon}
-                    <span>{item.label}</span>
+                    <span>{i18n._(item.label)}</span>
                   </button>
                 ))}
                 <button
@@ -2029,7 +2601,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors hover:bg-muted/75"
                 >
                   <Globe className="size-3.5 text-muted-foreground" />
-                  <span>新建浏览器</span>
+                  <span>{t`New Browser`}</span>
                 </button>
                 <button
                   type="button"
@@ -2038,7 +2610,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors hover:bg-muted/75"
                 >
                   <Scissors className="size-3.5 text-muted-foreground" />
-                  <span>新建剪辑</span>
+                  <span>{t`New Clip`}</span>
                 </button>
               </div>
             ) : null}
@@ -2047,291 +2619,87 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       </ChatTopBarLeftSlot>
 
       {/* ================= BOTTOM-LEFT QUIET UTILITY PILL (Fused with MiniMap) ================= */}
-      {!activeTab ? (
-        <div
-          data-loom-hud-popover
-          className={`pointer-events-auto absolute bottom-4 start-4 inline-flex h-8 items-center gap-0.5 rounded-full border border-black/[0.06] bg-card/75 px-1.5 text-muted-foreground shadow-[0_2px_10px_rgba(20,21,24,0.04)] backdrop-blur-md transition-all duration-150 hover:bg-card hover:text-foreground hover:shadow-[0_4px_16px_rgba(20,21,24,0.07)] dark:border-border ${
-            settingsMenuOpen ? "z-50 bg-card text-foreground" : "z-30"
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => emitLoomCanvasEvent("loom:canvas-toggle-minimap")}
-            aria-label="小地图"
-            title={minimapOpen ? "隐藏小地图" : "显示小地图"}
-            className={`flex size-6 items-center justify-center rounded-full transition-colors ${
-              minimapOpen
-                ? "bg-muted text-foreground"
-                : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-            }`}
-          >
-            <MapIcon className="size-3.5" />
-          </button>
+      <CanvasBottomHudCapsule
+        hidden={Boolean(activeTab)}
+        settingsMenuOpen={settingsMenuOpen}
+        onToggleSettingsMenu={toggleSettingsMenu}
+        onCloseSettingsMenu={closeAllHudMenus}
+        dispatchViewAction={dispatchViewAction}
+        dispatchHistoryAction={dispatchHistoryAction}
+      />
 
-          <button
-            type="button"
-            onClick={() => dispatchViewAction({ action: "zoom-to", zoom: 1 })}
-            title="点击重置为 100%"
-            className="min-w-[38px] rounded-full px-1.5 py-0.5 text-center font-mono text-[11px] tabular-nums text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
-          >
-            {Math.round(canvasZoom * 100)}%
-          </button>
-
-          <button
-            type="button"
-            onClick={() => dispatchViewAction({ action: "fit-view" })}
-            aria-label="适应视图"
-            title="适应视图"
-            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
-          >
-            <Maximize2 className="size-3" />
-          </button>
-
-          <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
-
-          <button
-            type="button"
-            disabled={!historyState.canUndo}
-            onClick={() => dispatchHistoryAction("undo")}
-            aria-label="撤回"
-            title="撤回 (⌘Z)"
-            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
-          >
-            <Undo2 className="size-3.5" />
-          </button>
-
-          <button
-            type="button"
-            disabled={!historyState.canRedo}
-            onClick={() => dispatchHistoryAction("redo")}
-            aria-label="重做"
-            title="重做 (⇧⌘Z)"
-            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
-          >
-            <Redo2 className="size-3.5" />
-          </button>
-
-          <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
-
-          <button
-            type="button"
-            onClick={() =>
-              setOpenMenu((prev) => (prev === "canvas-settings" ? "none" : "canvas-settings"))
-            }
-            aria-label="画布整理与外观"
-            title="画布整理与外观"
-            className={`flex size-6 items-center justify-center rounded-full transition-colors ${
-              settingsMenuOpen
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-            }`}
-          >
-            <SlidersHorizontal className="size-3" />
-          </button>
-
-          {settingsMenuOpen ? (
-            <div className="absolute bottom-10 start-0 z-50 flex w-[216px] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.14),0_2px_6px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card">
-              <div className="flex flex-col gap-0.5">
-                <span className="px-2 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                  画布整理
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    dispatchViewAction({ action: "tidy-connections" });
-                    setOpenMenu("none");
-                  }}
-                  className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[12.5px] font-normal text-foreground transition-colors hover:bg-muted/70"
-                >
-                  <Sparkles className="size-3.5 text-muted-foreground" />
-                  <span>按连线流向整理</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    dispatchViewAction({ action: "tidy-task-type" });
-                    setOpenMenu("none");
-                  }}
-                  className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[12.5px] font-normal text-foreground transition-colors hover:bg-muted/70"
-                >
-                  <LayoutGrid className="size-3.5 text-muted-foreground" />
-                  <span>按类型分组整理</span>
-                </button>
-              </div>
-
-              <span className="h-px w-full bg-border/60" aria-hidden="true" />
-
-              <div className="flex flex-col gap-1.5 px-1">
-                <span className="text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                  背景样式
-                </span>
-                <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
-                  {(
-                    [
-                      { id: "dots", label: "点阵" },
-                      { id: "grid", label: "网格" },
-                      { id: "none", label: "纯净" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() =>
-                        dispatchViewAction({ action: "set-background", background: opt.id })
-                      }
-                      className={`h-7 rounded-[8px] text-[12px] font-medium transition-all ${
-                        canvasBackground === opt.id
-                          ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5 px-1">
-                <span className="text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                  画布底色
-                </span>
-                <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
-                  {(
-                    [
-                      { id: "default", label: "雾灰" },
-                      { id: "warm-gray", label: "暖灰" },
-                      { id: "cool-gray", label: "冷灰" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => dispatchViewAction({ action: "set-tone", tone: opt.id })}
-                      className={`h-7 rounded-[8px] text-[12px] font-medium transition-all ${
-                        canvasTone === opt.id
-                          ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <span className="h-px w-full bg-border/60" aria-hidden="true" />
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={connectionsVisible}
-                onClick={() => dispatchViewAction({ action: "toggle-connections" })}
-                className="flex h-8 items-center justify-between rounded-lg px-2 text-[12.5px] text-foreground transition-colors hover:bg-muted/70"
-              >
-                <span className="inline-flex items-center gap-2">
-                  {connectionsVisible ? (
-                    <Eye className="size-3.5 text-muted-foreground" />
-                  ) : (
-                    <EyeOff className="size-3.5 text-muted-foreground" />
-                  )}
-                  <span>参考连线</span>
-                </span>
-                <span
-                  className={`inline-flex h-4 w-7 items-center rounded-full p-0.5 transition-colors ${
-                    connectionsVisible ? "bg-primary" : "bg-muted-foreground/30"
-                  }`}
-                >
-                  <span
-                    className={`size-3 rounded-full bg-white shadow-xs transition-transform ${
-                      connectionsVisible ? "translate-x-3" : "translate-x-0"
-                    }`}
-                  />
-                </span>
-              </button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {/* ================= TOP-RIGHT COLLABORATOR PRESENCE PILL (L1 Real-Time Collab) ================= */}
+      <CanvasCollabPresence
+        agentId={agentId}
+        projectId={projectId}
+        hidden={Boolean(activeTab) || !isActive}
+      />
 
       {/* ================= LEFT VERTICAL FLOATING TOOL DOCK (per ui.html) ================= */}
       {!activeTab ? (
         <div
           data-loom-hud-popover
-          className={`pointer-events-none absolute start-4 top-1/2 flex -translate-y-1/2 items-center gap-2 ${
-            cardPickerOpen ? "z-50" : "z-30"
+          className={`pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 ${
+            cardPickerOpen || workflowPickerOpen ? "z-50" : "z-[45]"
           }`}
         >
-          <div className="pointer-events-auto flex flex-col items-center gap-1 rounded-full border border-white/80 bg-card/88 p-1 shadow-[0_4px_14px_rgba(20,21,24,0.06)] backdrop-blur-md dark:border-border">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenMenu((prev) => (prev === "card-picker" ? "none" : "card-picker"))
-              }
-              aria-label="添加基础卡片"
-              title="添加卡片或导入 Figma"
-              className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
-                cardPickerOpen
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted/80 text-foreground hover:bg-primary hover:text-primary-foreground"
-              }`}
-            >
-              <Plus className="size-4" />
-            </button>
+          <div className="pointer-events-auto flex flex-col items-center gap-1 rounded-full border border-black/[0.06] bg-card p-[5px] shadow-[0_8px_24px_rgba(20,21,24,0.09),0_1px_3px_rgba(20,21,24,0.04)] dark:border-border">
+            <IconTooltip side="inline-end" label={t`Add card`}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!cardPickerOpen && filesDrawerOpenRef.current) {
+                    emitLoomCanvasEvent("loom:toggle-project-assets");
+                  }
+                  setOpenMenu((prev) => (prev === "card-picker" ? "none" : "card-picker"));
+                }}
+                aria-label={t`Add basic card`}
+                className={`flex size-[34px] items-center justify-center rounded-full transition-colors duration-120 ${
+                  cardPickerOpen
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted/80 text-foreground hover:bg-primary hover:text-primary-foreground"
+                }`}
+              >
+                <Plus className="size-[18px]" />
+              </button>
+            </IconTooltip>
 
-            <span className="my-0.5 h-px w-3.5 bg-border/70" aria-hidden="true" />
+            <IconTooltip side="inline-end" label={t`Insert workflow`}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!workflowPickerOpen && filesDrawerOpenRef.current) {
+                    emitLoomCanvasEvent("loom:toggle-project-assets");
+                  }
+                  setOpenMenu((prev) => (prev === "workflow-picker" ? "none" : "workflow-picker"));
+                }}
+                aria-label={t`Insert workflow`}
+                className={`flex size-[34px] items-center justify-center rounded-full transition-colors duration-120 ${
+                  workflowPickerOpen
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                }`}
+              >
+                <Workflow className="size-4" />
+              </button>
+            </IconTooltip>
 
-            <button
-              type="button"
-              onClick={() => dispatchToolMode("pointer")}
-              aria-label="选择指针"
-              title="选择指针 (V)"
-              className={`flex size-7 items-center justify-center rounded-full transition-colors ${
-                canvasTool === "pointer"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-              }`}
-            >
-              <MousePointer2 className="size-3.5" />
-            </button>
+            <span className="my-0.5 h-px w-4 bg-border/70" aria-hidden="true" />
 
-            <button
-              type="button"
-              onClick={() => dispatchToolMode("hand")}
-              aria-label="抓手平移"
-              title="抓手平移 (H)"
-              className={`flex size-7 items-center justify-center rounded-full transition-colors ${
-                canvasTool === "hand"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-              }`}
-            >
-              <Hand className="size-3.5" />
-            </button>
+            <CanvasToolModeToggle />
 
-            <span className="my-0.5 h-px w-3.5 bg-border/70" aria-hidden="true" />
+            <span className="my-0.5 h-px w-4 bg-border/70" aria-hidden="true" />
 
-            <button
-              type="button"
-              onClick={() => emitLoomCanvasEvent("loom:toggle-project-assets")}
-              aria-label="项目文件"
-              title="项目文件"
-              className={`flex size-7 items-center justify-center rounded-full transition-colors ${
-                filesDrawerOpen
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-              }`}
-            >
-              <FolderOpen className="size-3.5" />
-            </button>
+            <ProjectFilesToggleButton onBeforeToggle={closeAllHudMenus} />
           </div>
 
           {/* Popover Menu for Left '+' Button — Crisp Monochrome 2-col Ethereal Mist Card (per hud_ethereal_mist.html) */}
           {cardPickerOpen ? (
-            <div className="pointer-events-auto z-50 flex w-[240px] flex-col gap-3 rounded-[24px] border border-black/[0.08] bg-white p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
-              {CREATE_NODE_GROUPS.map((group) => (
-                <div key={group.title} className="flex flex-col gap-1.5">
-                  <span className="px-1.5 text-[11px] font-medium text-[#5B5E66] dark:text-muted-foreground">
-                    {group.title}
+            <div className="rk-hud-pop-right pointer-events-auto absolute start-[calc(100%+12px)] top-0 z-50 flex w-[240px] flex-col gap-3 rounded-[24px] border border-black/[0.08] bg-white p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
+              {CREATE_NODE_GROUPS.map((group, groupIdx) => (
+                <div key={groupIdx} className="flex flex-col gap-1.5">
+                  <span className="px-1.5 text-caption font-medium text-muted-foreground dark:text-muted-foreground">
+                    {i18n._(group.title)}
                   </span>
                   <div className="grid grid-cols-2 gap-1">
                     {group.items.map((item) => (
@@ -2339,12 +2707,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                         key={item.kind}
                         type="button"
                         onClick={() => dispatchAddNode(item.kind)}
-                        className="group flex h-8 items-center gap-2 rounded-xl px-2 text-left text-[12.5px] font-medium text-[#141518] transition-colors hover:bg-[#F5F5F7] dark:text-foreground dark:hover:bg-muted/75"
+                        className="group flex h-8 items-center gap-2 rounded-xl px-2 text-left text-body-sm font-medium text-foreground transition-colors hover:bg-background dark:text-foreground dark:hover:bg-muted/75"
                       >
-                        <span className="flex size-4 shrink-0 items-center justify-center text-[#141518]/80 transition-colors group-hover:text-[#141518] dark:text-foreground/80">
+                        <span className="flex size-4 shrink-0 items-center justify-center text-foreground/80 transition-colors group-hover:text-foreground dark:text-foreground/80">
                           {item.icon}
                         </span>
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">{i18n._(item.label)}</span>
                       </button>
                     ))}
                   </div>
@@ -2359,16 +2727,124 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   setOpenMenu("none");
                   setFigmaModalOpen(true);
                 }}
-                className="group flex h-8 items-center justify-between rounded-xl px-2 text-left text-[12.5px] font-medium text-[#141518] transition-colors hover:bg-[#F5F5F7] dark:text-foreground dark:hover:bg-muted/75"
+                className="group flex h-8 items-center justify-between rounded-xl px-2 text-left text-body-sm font-medium text-foreground transition-colors hover:bg-background dark:text-foreground dark:hover:bg-muted/75"
               >
                 <span className="inline-flex items-center gap-2">
-                  <Layers className="size-4 text-[#141518]/80 dark:text-foreground/80" />
-                  <span>导入 Figma</span>
+                  <Layers className="size-4 text-foreground/80 dark:text-foreground/80" />
+                  <span>{t`Import Figma`}</span>
                 </span>
-                <span className="font-mono text-[11px] text-[#5B5E66] dark:text-muted-foreground">
+                <span className="font-mono text-caption text-muted-foreground dark:text-muted-foreground">
                   .fig
                 </span>
               </button>
+            </div>
+          ) : null}
+
+          {workflowPickerOpen ? (
+            <div className="rk-hud-pop-right pointer-events-auto absolute start-[calc(100%+12px)] top-0 z-50 flex w-[276px] flex-col gap-2.5 rounded-[24px] border border-black/[0.08] bg-white p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-body-sm font-semibold text-foreground">{t`Insert Workflow`}</span>
+                {onOpenWorkflows ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu("none");
+                      onOpenWorkflows();
+                    }}
+                    className="rounded-lg px-1.5 py-0.5 text-label text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                  >
+                    {t`Manage workflows ↗`}
+                  </button>
+                ) : null}
+              </div>
+
+              <ListSearchInput
+                query={workflowPickerQuery}
+                setQuery={setWorkflowPickerQuery}
+                label={t`Search saved workflows`}
+                placeholder={t`Search saved workflows…`}
+                shape="default"
+                size="sm"
+                surface="muted"
+              />
+
+              <div className="flex max-h-[260px] min-h-[96px] flex-col gap-1 overflow-y-auto">
+                {workflowPickerLoading ? (
+                  <div className="py-6 text-center text-label text-muted-foreground">
+                    {t`Loading workflows…`}
+                  </div>
+                ) : filteredWorkflowPickerItems.length === 0 ? (
+                  <div className="flex flex-col items-center gap-2 py-5 text-center text-label text-muted-foreground">
+                    <span>
+                      {workflowPickerQuery.trim()
+                        ? t`No matching workflows found`
+                        : t`No saved workflows yet`}
+                    </span>
+                    {onOpenWorkflows ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenu("none");
+                          onOpenWorkflows();
+                        }}
+                        className="rounded-full bg-primary px-3 py-1 text-label font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                      >
+                        {t`Create in Workflows`}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : (
+                  filteredWorkflowPickerItems.map((wf) => (
+                    <div
+                      key={wf.id}
+                      className="group flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted/70"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenMenu("none");
+                          window.dispatchEvent(
+                            new CustomEvent("loom:canvas-insert-workflow", {
+                              detail: { workflowId: wf.id, title: wf.title },
+                            }),
+                          );
+                        }}
+                        className="flex min-w-0 flex-1 flex-col text-left"
+                      >
+                        <span className="truncate text-body-sm font-medium text-foreground">
+                          {wf.title}
+                        </span>
+                        <span className="text-caption text-muted-foreground">
+                          {t`${wf.steps} steps`}
+                          {wf.lastRun?.status === "done"
+                            ? t` · Last succeeded`
+                            : wf.lastRun?.status === "failed"
+                              ? t` · Last failed`
+                              : wf.lastRun?.status === "running"
+                                ? t` · Running`
+                                : wf.lastRun?.status === "approval"
+                                  ? t` · Pending approval`
+                                  : ""}
+                        </span>
+                      </button>
+                      {onOpenWorkflows ? (
+                        <button
+                          type="button"
+                          title={t`Edit in Workflows`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenu("none");
+                            onOpenWorkflows(wf.id);
+                          }}
+                          className="shrink-0 rounded-lg px-1.5 py-0.5 text-caption text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground group-hover:opacity-100"
+                        >
+                          {t`Edit`}
+                        </button>
+                      ) : null}
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           ) : null}
         </div>
@@ -2390,7 +2866,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               <Suspense
                 fallback={
                   <div className="grid flex-1 place-items-center text-body-sm text-muted-foreground">
-                    正在打开编辑器…
+                    {t`Opening editor…`}
                   </div>
                 }
               >
@@ -2400,7 +2876,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     filePath={activeTab.path}
                     fileName={activeTab.name}
                     initialMarkdown={activeTab.content}
-                    locale="zh-CN"
+                    locale={activeLocale}
                     allowExternalOpen={false}
                     rawMode={Boolean(rawModeByPath[activeTab.path])}
                     onRawModeChange={handleActiveRawModeChange}
@@ -2421,7 +2897,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     agentId={agentId}
                     filePath={activeTab.path}
                     initialRawContent={activeTab.content}
-                    locale="zh-CN"
+                    locale={activeLocale}
                     fileSyncPort={ports.reasoningPort}
                     onStageText={handleStageText}
                     onSaved={handleEditorSaved}
@@ -2434,7 +2910,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     fileName={activeTab.name}
                     initialHtml={activeTab.content}
                     theme={editorTheme}
-                    locale="zh-CN"
+                    locale={activeLocale}
                     allowExternalOpen={false}
                     rawMode={Boolean(rawModeByPath[activeTab.path])}
                     onRawModeChange={handleActiveRawModeChange}
@@ -2462,7 +2938,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     fileName={activeTab.name}
                     initialHtml={activeTab.content}
                     theme={editorTheme}
-                    locale="zh-CN"
+                    locale={activeLocale}
                     allowExternalOpen={false}
                     rawMode={Boolean(rawModeByPath[activeTab.path])}
                     onRawModeChange={handleActiveRawModeChange}
@@ -2488,7 +2964,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     filePath={activeTab.path}
                     fileName={activeTab.name}
                     initialRawContent={activeTab.content}
-                    locale="zh-CN"
+                    locale={activeLocale}
                     allowExternalOpen={false}
                     rawMode={Boolean(rawModeByPath[activeTab.path])}
                     onRawModeChange={handleActiveRawModeChange}
@@ -2512,7 +2988,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     filePath={activeTab.path}
                     fileName={activeTab.name}
                     theme={editorTheme}
-                    locale="zh-CN"
+                    locale={activeLocale}
                     allowExternalOpen={false}
                     rawMode={Boolean(rawModeByPath[activeTab.path])}
                     onRawModeChange={handleActiveRawModeChange}
@@ -2536,7 +3012,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     mimeType={activeTab.mimeType}
                     initialContent={activeTab.content}
                     initialTableData={activeTab.tableData}
-                    locale="zh-CN"
+                    locale={activeLocale}
                     fileSyncPort={ports.fileSyncPort}
                     onStageText={handleStageText}
                     toast={toastAdapter}
@@ -2557,7 +3033,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                           tab.path === activeTab.path
                             ? {
                                 ...tab,
-                                name: title.slice(0, 28) || "浏览器",
+                                name: title.slice(0, 28) || t`Browser`,
                                 browserInitialUrl: url || tab.browserInitialUrl,
                               }
                             : tab,
@@ -2594,7 +3070,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   activeTab.kind !== "table" &&
                   activeTab.kind !== "browser" ? (
                   <div className="rk-scroll flex-1 overflow-auto px-6 py-8">
-                    <pre className="mx-auto w-full max-w-3xl whitespace-pre-wrap rounded-2xl border border-black/[0.08] bg-[#F5F5F7] p-5 font-mono text-xs leading-relaxed text-foreground dark:border-border dark:bg-muted/40">
+                    <pre className="mx-auto w-full max-w-3xl whitespace-pre-wrap rounded-2xl border border-black/[0.08] bg-background p-5 font-mono text-xs leading-relaxed text-foreground dark:border-border dark:bg-muted/40">
                       {activeTab.content}
                     </pre>
                   </div>
@@ -2605,11 +3081,102 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         </div>
       ) : null}
 
+      {inspectedLibraryItem ? (
+        <Suspense fallback={null}>
+          <LoomLibraryDetailModal
+            item={inspectedLibraryItem}
+            botsById={botsById}
+            starred={
+              Boolean(inspectedAsset?.favorite) ||
+              (inspectedAsset?.rating !== undefined && inspectedAsset.rating >= 4)
+            }
+            onToggleStar={(item) => {
+              const current = item.personalAsset;
+              if (!current) return;
+              const nextFavorite = !current.favorite;
+              setInspectedAsset({ ...current, favorite: nextFavorite });
+              void loomPersonalAssetsApi
+                .patch(current.id, { favorite: nextFavorite, revision: current.revision })
+                .then((updated) => setInspectedAsset(updated))
+                .catch(() => setInspectedAsset(current));
+            }}
+            onClose={() => setInspectedAsset(null)}
+            onUseInChat={(item) => {
+              setInspectedAsset(null);
+              const refText = item.description?.trim()
+                ? `${item.name} (${item.description.trim()})`
+                : item.name;
+              emitLoomCanvasEvent("loom:stage-composer-context", {
+                id: item.key,
+                kind: "library-asset",
+                label: item.name,
+                hiddenContext: t`Reference: ${refText}`,
+              });
+              focusOdbComposer();
+              showToast(t`Added "${item.name}" to chat references`);
+            }}
+            onAddToCanvas={async (item) => {
+              const res = await loomPersonalAssetsApi.useInWorkspace({
+                assetId: item.id,
+                agentId,
+              });
+              const kind =
+                item.modality === "image"
+                  ? "image"
+                  : item.modality === "video"
+                    ? "video"
+                    : item.modality === "audio"
+                      ? "audio"
+                      : item.modality === "webpage"
+                        ? "html"
+                        : item.modality === "presentation"
+                          ? "presentation"
+                          : item.modality === "whiteboard"
+                            ? "sketch"
+                            : "document";
+              window.dispatchEvent(
+                new CustomEvent("loom:add-project-file-to-canvas", {
+                  detail: {
+                    projectId: agentId,
+                    name: res.file.path,
+                    size: res.file.size,
+                    mtime: Date.now(),
+                    kind,
+                    mime: item.mimeType,
+                  },
+                }),
+              );
+              setInspectedAsset(null);
+              showToast(t`Added "${item.name}" to canvas`);
+            }}
+            onDelete={async (item) => {
+              await loomPersonalAssetsApi.remove([item.id]);
+              setInspectedAsset(null);
+              showToast(t`Deleted "${item.name}"`);
+            }}
+            onPersonalAssetUpdated={(updated) => setInspectedAsset(updated)}
+            onAnalyzeAsset={async (
+              assetId: string,
+              kind: LoomPersonalAssetAnalysisKind = "metadata",
+            ) => {
+              await loomPersonalAssetsApi.analyze(assetId, kind);
+              showToast(
+                kind === "prompt"
+                  ? t`AI reverse prompt submitted`
+                  : t`AI auto-summary submitted`,
+              );
+            }}
+          />
+        </Suspense>
+      ) : null}
+
       {/* ================= FULL FIGMA IMPORT MODAL (File + URL) ================= */}
       <LoomFigmaImportModalView
         open={figmaModalOpen}
         agentId={agentId}
         onClose={() => setFigmaModalOpen(false)}
+        onListMcpServers={onListMcpServers}
+        onConnectMcpServer={onConnectMcpServer}
         onImportFigmaFile={async ({ filename, base64, notes }) => {
           const result = await loomFigmaApi.importFile({
             agentId,
@@ -2629,22 +3196,26 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             hiddenContext: promptText,
           });
           focusOdbComposer();
-          showToast(`已将 ${filename} 作为设计稿引用加入输入框`);
+          showToast(t`Added ${filename} as a design reference`);
         }}
         onStageUrlPrompt={(promptText) => {
           setFigmaModalOpen(false);
           emitLoomCanvasEvent("loom:stage-composer-context", {
             id: "figma-url",
             kind: "figma",
-            label: "Figma 链接",
+            label: t`Figma Link`,
             hiddenContext: promptText,
           });
           focusOdbComposer();
-          showToast("已将 Figma 设计稿引用加入输入框");
+          showToast(t`Added Figma design reference to input`);
         }}
         onOpenPluginSetup={() => {
           setFigmaModalOpen(false);
-          showToast("请在设置中配置 Figma MCP 扩展");
+          if (onOpenIntegrations) {
+            onOpenIntegrations();
+          } else {
+            showToast(t`Please configure the Figma MCP extension in Settings`);
+          }
         }}
       />
     </div>

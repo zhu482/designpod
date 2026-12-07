@@ -1,8 +1,10 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { pickLoomText, resolveLoomLocale } from "@loom/engine";
 import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
+import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
 import {
   applyQueuedOp,
   cleanDisplayFileName,
@@ -13,17 +15,85 @@ import {
 import { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import { imageSizeOfBytes } from "@loom/engine/image-size";
-import type { LoomMediaSecretCipher } from "@loom/engine/media/config-store";
+import { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
+import type {
+  ExternalMediaProviderCredential,
+  LoomMediaSecretCipher,
+} from "@loom/engine/media/config-store";
 import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter";
 import { LoomMediaService } from "@loom/engine/media/media-service";
 import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
+import { readWorkspaceMediaOverrides } from "@loom/engine/workspace-settings-reader";
 import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
 import type { PrecreatedCanvasCard, RunContext } from "../assembly/run-context.js";
 import type { StreamableLoomCardPreview } from "./loom-card-stream-preview.js";
 import { defaultGeneratingStatusText, inferArtifactKind } from "./loom-card-stream-preview.js";
 
 export { defaultGeneratingStatusText, inferArtifactKind };
+
+const runLocaleCache = new WeakMap<object, string>();
+
+/**
+ * Synchronously read an explicitly attached or cached locale from `RunContext`,
+ * returning `undefined` when omitted (defaulting to Chinese in `pickLoomText`).
+ */
+export function getRunLocale(ctx: RunContext | undefined | null): string | undefined {
+  if (!ctx || typeof ctx !== "object") return undefined;
+  const direct =
+    (ctx as { locale?: string | null }).locale ??
+    (ctx.run as { locale?: string | null } | undefined)?.locale ??
+    (ctx.context as { locale?: string | null } | undefined)?.locale;
+  if (typeof direct === "string" && direct.trim()) {
+    return resolveLoomLocale(direct);
+  }
+  return runLocaleCache.get(ctx);
+}
+
+/**
+ * Resolve the user UI locale for a `RunContext` (explicit override first, then `user.locale`
+ * via Prisma when available), caching the result on `ctx` for synchronous helpers.
+ */
+export async function resolveRunLocale(
+  ctx: RunContext | undefined | null,
+): Promise<string | undefined> {
+  if (!ctx || typeof ctx !== "object") return undefined;
+  const direct =
+    (ctx as { locale?: string | null }).locale ??
+    (ctx.run as { locale?: string | null } | undefined)?.locale ??
+    (ctx.context as { locale?: string | null } | undefined)?.locale;
+  if (typeof direct === "string" && direct.trim()) {
+    return resolveLoomLocale(direct);
+  }
+  const cached = runLocaleCache.get(ctx);
+  if (cached) return cached;
+  const userId = ctx.run?.userId;
+  const findUnique = (
+    ctx.deps as unknown as
+      | {
+          prisma?: {
+            user?: {
+              findUnique?: (args: {
+                where: { id: string };
+                select: { locale: true };
+              }) => Promise<{ locale?: string | null } | null>;
+            };
+          };
+        }
+      | undefined
+  )?.prisma?.user?.findUnique;
+  if (userId && typeof findUnique === "function") {
+    try {
+      const user = await findUnique({ where: { id: userId }, select: { locale: true } });
+      const resolved = resolveLoomLocale(user?.locale);
+      runLocaleCache.set(ctx, resolved);
+      return resolved;
+    } catch {
+      // Best-effort lookup; fall back to default locale.
+    }
+  }
+  return undefined;
+}
 
 export function sanitizeSegment(raw: string): string | null {
   const trimmed = raw.trim();
@@ -50,7 +120,7 @@ export function resolveLoomWorkspacePathForRun(
   return join(resolve(dataDir), "loom-workspaces", cleanSpace, cleanAgent);
 }
 
-function createAesSecretCipher(encryptionKey: string): LoomMediaSecretCipher {
+export function createAesSecretCipher(encryptionKey: string): LoomMediaSecretCipher {
   const key = createHash("sha256")
     .update(encryptionKey || "odb-loom-dev-key")
     .digest();
@@ -82,10 +152,30 @@ export interface LoomToolServices {
   readonly getPersonalAssetStore: (spaceId: string) => LoomPersonalAssetStore;
   readonly getWorkflowStore: (spaceId: string) => LoomWorkflowStore;
   readonly getDesignSystemStore: (spaceId: string) => LoomDesignSystemStore;
+  readonly getInspirationService: () => LoomInspirationService;
   readonly engineDataRoot: string;
+  readonly dispose: () => Promise<void>;
 }
 
+type ExternalMediaCredResolver = () => Promise<
+  Partial<
+    Record<import("@loom/contracts/ipc").LoomMediaProviderId, ExternalMediaProviderCredential>
+  >
+>;
+
 const servicesByDataDir = new Map<string, LoomToolServices>();
+const externalCredResolvers = new Map<string, ExternalMediaCredResolver>();
+
+/**
+ * Registers a process-level fallback credential resolver (e.g. from Prisma `UserModelCredential`)
+ * for the shared `LoomMediaService` keyed by `dataDir`.
+ */
+export function registerLoomMediaCredentialResolver(
+  dataDir: string,
+  resolver: ExternalMediaCredResolver,
+): void {
+  externalCredResolvers.set(resolve(dataDir), resolver);
+}
 
 export function getLoomServices(dataDir: string): LoomToolServices {
   const root = resolve(dataDir);
@@ -117,9 +207,16 @@ export function getLoomServices(dataDir: string): LoomToolServices {
   });
   const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore, {
     cliAdapter: createLocalCliMediaAdapter({
+      dataDir: root,
       resolveProviderEnv: async (providerId) =>
-        providerId === "codex" ? cliManager.getResolvedEnvForProvider("codex") : {},
+        providerId === "codex"
+          ? cliManager.getResolvedEnvForProvider("codex")
+          : providerId === "grok-cli"
+            ? cliManager.getResolvedEnvForProvider("grok")
+            : {},
     }),
+    resolveSpaceMediaOverrides: (spaceId) => readWorkspaceMediaOverrides(root, spaceId),
+    resolveExternalCredentials: () => externalCredResolvers.get(root)?.() ?? Promise.resolve({}),
   });
   const mediaReady = mediaService.init().catch(() => undefined);
 
@@ -156,6 +253,51 @@ export function getLoomServices(dataDir: string): LoomToolServices {
     return store;
   };
 
+  let inspirationService: LoomInspirationService | null = null;
+  const getInspirationService = (): LoomInspirationService => {
+    if (!inspirationService) {
+      const repoResourcesDir = resolve(import.meta.dirname, "../../../../../resources");
+      const cwdResourcesDir = resolve(process.cwd(), "resources");
+      const resourcesDir = existsSync(join(repoResourcesDir, "inspiration"))
+        ? repoResourcesDir
+        : existsSync(join(cwdResourcesDir, "inspiration"))
+          ? cwdResourcesDir
+          : repoResourcesDir;
+      inspirationService = new LoomInspirationService(engineDataRoot, { resourcesDir });
+    }
+    return inspirationService;
+  };
+
+  const dispose = async () => {
+    for (const store of personalAssetStores.values()) {
+      try {
+        store.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    personalAssetStores.clear();
+    for (const wfStore of workflowStores.values()) {
+      try {
+        wfStore.close();
+      } catch {
+        /* ignore */
+      }
+    }
+    workflowStores.clear();
+    designSystemStores.clear();
+    try {
+      await getSharedLoomBrowserService(engineDataRoot).closeAll();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await mediaService.stopBridge();
+    } catch {
+      /* ignore */
+    }
+  };
+
   const created: LoomToolServices = {
     canvasStore,
     mediaService,
@@ -163,10 +305,19 @@ export function getLoomServices(dataDir: string): LoomToolServices {
     getPersonalAssetStore,
     getWorkflowStore,
     getDesignSystemStore,
+    getInspirationService,
     engineDataRoot,
+    dispose,
   };
   servicesByDataDir.set(root, created);
   return created;
+}
+
+/** Disposes cached Loom tool services (SQLite handles, browser sessions, media bridge) on shutdown. */
+export async function disposeLoomServices(): Promise<void> {
+  const active = [...servicesByDataDir.values()];
+  servicesByDataDir.clear();
+  await Promise.allSettled(active.map((svc) => svc.dispose()));
 }
 
 export function scopedKeyForRun(
@@ -335,6 +486,7 @@ export async function notifyLoomCanvasUpdated(
     title?: string;
     delta?: LoomCanvasDeltaPayload;
     streamPatch?: LoomCanvasStreamPatch;
+    allowCancelledRun?: boolean;
   },
 ): Promise<void> {
   if (ctx.scripted || !ctx.deps?.events?.append) return;
@@ -348,6 +500,7 @@ export async function notifyLoomCanvasUpdated(
       runId: ctx.runId,
       type: "thread.meta",
       lease: { owner: ctx.workerId, fence: ctx.fence },
+      ...(detail.allowCancelledRun ? { allowCancelledRun: true } : {}),
       payload: {
         loomCanvas: {
           agentId,
@@ -370,28 +523,28 @@ export async function notifyLoomCanvasUpdated(
 const RAW_FILENAME_EXT_RE =
   /\.(?:html?|md|markdown|txt|csv|tsv|xlsx?|json|mp3|wav|m4a|mp4|webm|png|jpe?g|webp|pdf)$/i;
 
-function defaultTitleForKind(kind?: string): string {
+function defaultTitleForKind(kind?: string, locale?: string | null): string {
   switch (kind) {
     case "webpage":
-      return "网页成果";
+      return pickLoomText(locale, "网页成果", "Webpage Artifact");
     case "presentation":
-      return "演示文稿";
+      return pickLoomText(locale, "演示文稿", "Presentation");
     case "table":
-      return "数据表格";
+      return pickLoomText(locale, "数据表格", "Data Table");
     case "storyboard":
-      return "分镜脚本";
+      return pickLoomText(locale, "分镜脚本", "Storyboard");
     case "reasoning":
-      return "思考白板";
+      return pickLoomText(locale, "思考白板", "Whiteboard");
     case "audio":
-      return "音频素材";
+      return pickLoomText(locale, "音频素材", "Audio Asset");
     case "clip":
-      return "剪辑工程";
+      return pickLoomText(locale, "剪辑工程", "Video Timeline");
     case "image":
-      return "生成图片";
+      return pickLoomText(locale, "生成图片", "Generated Image");
     case "video":
-      return "生成视频";
+      return pickLoomText(locale, "生成视频", "Generated Video");
     default:
-      return "文档";
+      return pickLoomText(locale, "文档", "Document");
   }
 }
 
@@ -455,6 +608,7 @@ export function resolveSmartCardTitle(options: {
   content?: string | undefined;
   kind?: string | undefined;
   prompt?: string | undefined;
+  locale?: string | null | undefined;
 }): string {
   const explicit = options.explicitTitle?.trim() ?? "";
   if (explicit && !looksLikeRawFilename(explicit, options.filePath)) {
@@ -492,7 +646,7 @@ export function resolveSmartCardTitle(options: {
     if (cleanedPath) return cleanedPath.slice(0, 64);
   }
 
-  return defaultTitleForKind(options.kind);
+  return defaultTitleForKind(options.kind, options.locale);
 }
 
 function tryParseStoryboardPlan(content: string | undefined): LoomJsonValue | undefined {
@@ -802,7 +956,10 @@ export async function upsertNodeOnCanvas(
   });
 }
 
-function asPreviewPayload(args: Record<string, unknown>): StreamableLoomCardPreview | null {
+function asPreviewPayload(
+  args: Record<string, unknown>,
+  locale?: string | null,
+): StreamableLoomCardPreview | null {
   const kind = typeof args.kind === "string" ? args.kind : "";
   const title = typeof args.title === "string" ? args.title.trim() : "";
   if (!kind || !title) return null;
@@ -819,7 +976,7 @@ function asPreviewPayload(args: Record<string, unknown>): StreamableLoomCardPrev
     statusText:
       typeof args.statusText === "string" && args.statusText
         ? args.statusText
-        : defaultGeneratingStatusText(kind),
+        : defaultGeneratingStatusText(kind, locale),
   };
 }
 
@@ -834,7 +991,8 @@ export async function precreateLoomCanvasCardForStream(
   if (!ctx.state) return;
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) return;
-  const preview = asPreviewPayload(event.args);
+  const locale = await resolveRunLocale(ctx);
+  const preview = asPreviewPayload(event.args, locale);
   if (!preview) return;
 
   const cards = (ctx.state.precreatedCanvasCards ??= new Map());
@@ -956,7 +1114,7 @@ export async function claimPrecreatedCanvasCard(
  */
 export async function cleanupUnresolvedPrecreatedCanvasCards(
   ctx: RunContext,
-  reason = "生成已中断",
+  reason?: string,
 ): Promise<void> {
   if (!ctx.state) return;
   const pendingValues = ctx.state.pendingPrecreatePromises
@@ -967,6 +1125,9 @@ export async function cleanupUnresolvedPrecreatedCanvasCards(
   }
   const cards = ctx.state.precreatedCanvasCards;
   if (!cards || cards.size === 0) return;
+
+  const locale = reason === undefined ? await resolveRunLocale(ctx) : undefined;
+  const resolvedReason = reason ?? pickLoomText(locale, "生成已中断", "Generation interrupted");
 
   const entries = [...cards.values()];
   cards.clear();
@@ -982,7 +1143,7 @@ export async function cleanupUnresolvedPrecreatedCanvasCards(
         title: entry.title,
         kind: entry.kind,
         status: "failed",
-        error: reason,
+        error: resolvedReason,
         phase: "failed",
       });
       await notifyLoomCanvasUpdated(ctx, {
@@ -992,6 +1153,7 @@ export async function cleanupUnresolvedPrecreatedCanvasCards(
         phase: "failed",
         kind: entry.kind,
         title: entry.title,
+        allowCancelledRun: true,
         ...(updated.delta ? { delta: updated.delta } : {}),
       });
     } catch {

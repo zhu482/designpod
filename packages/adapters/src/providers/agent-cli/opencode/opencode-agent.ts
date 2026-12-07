@@ -7,12 +7,16 @@ import { OPENCODE_CLI_PROVIDER_ID } from "./provider-id.js";
 const AGENT = "odb";
 
 /**
- * Every tool OpenCode has is denied, which also removes it from the model's tool list, and only
- * the tool server's tools are allowed. Set on the agent itself as well, because an agent's rules
- * are applied after the global ones.
+ * Local coding/filesystem/terminal tools are denied (removing them from the model's tool list);
+ * only Open DesignBot's MCP tools plus web search/fetch remain enabled.
  */
 function permissions(toolServer: string) {
-  return { "*": "deny", [`${toolServer}_*`]: "allow" };
+  return {
+    "*": "deny",
+    websearch: "allow",
+    webfetch: "allow",
+    [`${toolServer}_*`]: "allow",
+  };
 }
 
 /**
@@ -51,7 +55,8 @@ export const openCodeAgent: AcpAgentDescriptor = {
   command: "opencode",
   // OpenCode passes images on to models that take them.
   acceptsImages: true,
-  allowOwnTools: true,
+  instructionsBakedAtLaunch: true,
+  allowedOwnTools: ["websearch", "webfetch"],
   notInstalled:
     "OpenCode is not installed on this server. Install it for the user that runs the Open DesignBot worker.",
   async launch({ files, instructions, toolServer, env }) {

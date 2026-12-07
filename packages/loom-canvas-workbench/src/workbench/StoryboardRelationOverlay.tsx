@@ -20,7 +20,10 @@ export function StoryboardRelationOverlay({ hostRef, focus, shots, assets, galle
   const [surfaces, setSurfaces] = React.useState<Array<{ x: number; y: number; width: number; height: number }>>([]);
   React.useLayoutEffect(() => {
     const host = hostRef.current;
-    if (!host) { setLines([]); return; }
+    if (!host || galleries.length === 0) {
+      setLines((current) => (current.length === 0 ? current : []));
+      return;
+    }
     let frame = 0;
     const observed = new Set<Element>();
     const worldRects = new Map<Element, { x: number; y: number; width: number; height: number }>();
@@ -77,7 +80,9 @@ export function StoryboardRelationOverlay({ hostRef, focus, shots, assets, galle
     };
     const measure = () => {
       frame = 0;
+      if (host.closest('[inert], [aria-hidden="true"]')) return;
       const hostBounds = host.getBoundingClientRect();
+      if (hostBounds.width <= 0 || hostBounds.height <= 0) return;
       const flowBounds = host.querySelector('.react-flow')?.getBoundingClientRect() ?? hostBounds;
       hostWidth = hostBounds.width; hostHeight = hostBounds.height;
       flowOffsetX = flowBounds.left - hostBounds.left; flowOffsetY = flowBounds.top - hostBounds.top;

@@ -4,6 +4,7 @@ import { discardPrimedBootstrap, primeSpaceBootstrap } from "../../lib/bootstrap
 import { initialBootstrapTarget } from "../../lib/bootstrap-target";
 import { getSnapshot as getCallSnapshot, isLeavingSession } from "../../lib/calls/call-session";
 import { speaker } from "../../lib/calls/tts";
+import { invalidateLoomCache } from "../../lib/loom/loom-query-keys";
 import { queryClient, spaceSeedKey } from "../../lib/query/query";
 import { selectedSpaceId, selectSpace } from "../../lib/query/rpc";
 import { leaveOrganization } from "../../lib/spaces/organizations";
@@ -97,6 +98,16 @@ export function useOpenSpaceChat({
         const action = decision();
         if (action !== "commit") return action;
         if (!selectSpace(spaceId)) return "abandon";
+        invalidateLoomCache(
+          "personalAssets",
+          "workflows",
+          "designSystems",
+          "mediaCatalog",
+          "notificationChannels",
+          "botSkills",
+          "botHabits",
+          "scheduleExtras",
+        );
         void leaveOrganization(userId ?? null, previousEffective, spaceId);
         // Playback belongs to the conversation being left.
         speaker.stop();

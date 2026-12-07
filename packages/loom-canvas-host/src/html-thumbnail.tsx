@@ -1,4 +1,5 @@
 import React from "react";
+import { isZhLocale } from "./locale-utils";
 import type { LoomCanvasBackend, LoomCanvasFileInfo } from "./types";
 
 interface DesktopThumbnailBridge {
@@ -25,9 +26,22 @@ const IMPORT_SUFFIX_RE = /-[a-z0-9]{7,9}-[a-z0-9]{4}(?=\.[^.]+$)/i;
 const STRIP_DISPLAY_EXT_RE =
   /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|opencut\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt)$/i;
 
+function defaultFileKindTitle(filePath: string, isPresentation: boolean | undefined, isZh: boolean): string {
+  const lower = filePath.toLowerCase();
+  if (isPresentation || /(?:ppt|deck|slide)/i.test(lower)) return isZh ? "未命名演示文稿" : "Untitled Presentation";
+  if (/\.html?$/i.test(lower)) return isZh ? "未命名网页" : "Untitled Webpage";
+  if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return isZh ? "思考白板" : "Reasoning Board";
+  if (/\.storyboard\.json$/i.test(lower)) return isZh ? "分镜脚本" : "Storyboard";
+  if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return isZh ? "剪辑工程" : "Video Timeline";
+  if (/\.(?:md|markdown|txt)$/i.test(lower)) return isZh ? "未命名文档" : "Untitled Document";
+  return isZh ? "未命名文件" : "Untitled File";
+}
+
 export function formatWorkspaceFileTitle(
   file: Pick<LoomCanvasFileInfo, "path" | "title" | "isPresentation">,
+  locale?: string | null,
 ): string {
+  const isZh = isZhLocale(locale);
   const explicit = file.title?.trim();
   if (explicit) return explicit;
   const leaf = file.path.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || file.path;
@@ -42,26 +56,12 @@ export function formatWorkspaceFileTitle(
   }
   const rawStemBeforeSuffix = cleaned.replace(STRIP_DISPLAY_EXT_RE, "").trim();
   if (!rawStemBeforeSuffix || INTERNAL_SLUG_RE.test(rawStemBeforeSuffix)) {
-    const lower = file.path.toLowerCase();
-    if (file.isPresentation || /(?:ppt|deck|slide)/i.test(lower)) return "未命名演示文稿";
-    if (/\.html?$/i.test(lower)) return "未命名网页";
-    if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "思考白板";
-    if (/\.storyboard\.json$/i.test(lower)) return "分镜脚本";
-    if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return "剪辑工程";
-    if (/\.(?:md|markdown|txt)$/i.test(lower)) return "未命名文档";
-    return "未命名文件";
+    return defaultFileKindTitle(file.path, file.isPresentation, isZh);
   }
   cleaned = cleaned.replace(IMPORT_SUFFIX_RE, "");
   const stem = cleaned.replace(STRIP_DISPLAY_EXT_RE, "").trim();
   if (!stem || INTERNAL_SLUG_RE.test(stem)) {
-    const lower = file.path.toLowerCase();
-    if (file.isPresentation || /(?:ppt|deck|slide)/i.test(lower)) return "未命名演示文稿";
-    if (/\.html?$/i.test(lower)) return "未命名网页";
-    if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "思考白板";
-    if (/\.storyboard\.json$/i.test(lower)) return "分镜脚本";
-    if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return "剪辑工程";
-    if (/\.(?:md|markdown|txt)$/i.test(lower)) return "未命名文档";
-    return "未命名文件";
+    return defaultFileKindTitle(file.path, file.isPresentation, isZh);
   }
   if (STRIP_DISPLAY_EXT_RE.test(cleaned)) {
     return stem;

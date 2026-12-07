@@ -1,3 +1,7 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { isAttachmentImageMimeType } from "@opendesignbot/contracts";
 import { inferAttachmentMimeType } from "@opendesignbot/core";
 import {
@@ -93,9 +97,10 @@ function nonEmptyString(value: unknown): string | undefined {
 function classifyBasicCanvasKind(
   rawKind: string | undefined,
   rawFormat: string | undefined,
+  locale?: string,
 ): { kind: CanvasSelectableCard["kind"]; kindLabel: string } {
   const canonical = normalizeCanvasCardKind(rawKind, rawFormat);
-  const kindLabel = resolveCanvasCardKindLabel(canonical, "zh-CN");
+  const kindLabel = resolveCanvasCardKindLabel(canonical, locale ?? i18n.locale);
   if (canonical === "image") return { kind: "image", kindLabel };
   if (canonical === "video" || canonical === "clip") return { kind: "video", kindLabel };
   if (canonical !== "other") return { kind: "document", kindLabel };
@@ -116,10 +121,12 @@ export function extractCanvasSelectableItems(
   state: Record<string, unknown> | null | undefined,
   agentId: string | undefined,
   kinds?: readonly AskAssetKindFilter[],
+  locale?: string,
 ): CanvasSelectableCard[] {
   const root = asRecord(state);
   if (!root) return [];
 
+  const resolvedLocale = locale ?? i18n.locale;
   const seen = new Set<string>();
   const items: CanvasSelectableCard[] = [];
 
@@ -138,9 +145,9 @@ export function extractCanvasSelectableItems(
     seen.add(cardId);
     items.push({
       cardId,
-      title: nonEmptyString(img.title) ?? nonEmptyString(img.name) ?? "画布图片",
+      title: nonEmptyString(img.title) ?? nonEmptyString(img.name) ?? coreT`Canvas image`,
       kind: "image",
-      kindLabel: "图片",
+      kindLabel: resolveCanvasCardKindLabel("image", resolvedLocale),
       mediaUrl,
       workspacePath,
     });
@@ -152,26 +159,33 @@ export function extractCanvasSelectableItems(
     const status = nonEmptyString(node.status);
     const videoTask = asRecord(node.videoTask);
     const videoStatus = nonEmptyString(videoTask?.status);
-    if (status === "generating" || status === "failed" || videoStatus === "running" || videoStatus === "failed") {
+    if (
+      status === "generating" ||
+      status === "failed" ||
+      videoStatus === "running" ||
+      videoStatus === "failed"
+    ) {
       continue;
     }
     const { kind, kindLabel } = classifyBasicCanvasKind(
       nonEmptyString(node.kind),
       nonEmptyString(node.format),
+      resolvedLocale,
     );
     if (!matchesKindFilter(kind, kinds)) continue;
     const videoResults = asRecordArray(node.videoResults);
     const workspacePath =
       kind === "video"
         ? (nonEmptyString(videoResults[0]?.path) ??
-            nonEmptyString(node.projectFilePath) ??
-            nonEmptyString(node.filePath))
+          nonEmptyString(node.projectFilePath) ??
+          nonEmptyString(node.filePath))
         : (nonEmptyString(node.projectFilePath) ??
-            nonEmptyString(node.filePath) ??
-            nonEmptyString(node.path));
+          nonEmptyString(node.filePath) ??
+          nonEmptyString(node.path));
     const directUrl = nonEmptyString(node.dataUrl) ?? nonEmptyString(node.url);
     const mediaUrl =
-      directUrl ?? (agentId && workspacePath ? encodeLoomAgentFileUrl(agentId, workspacePath) : undefined);
+      directUrl ??
+      (agentId && workspacePath ? encodeLoomAgentFileUrl(agentId, workspacePath) : undefined);
     seen.add(cardId);
     items.push({
       cardId,
@@ -192,19 +206,19 @@ function classifyPersonalAssetKind(asset: LoomPersonalAsset): {
 } {
   switch (asset.kind) {
     case "image":
-      return { kind: "image", kindLabel: "图片" };
+      return { kind: "image", kindLabel: coreT`Image` };
     case "video":
-      return { kind: "video", kindLabel: "视频" };
+      return { kind: "video", kindLabel: coreT`Video` };
     case "slides":
-      return { kind: "document", kindLabel: "演示文稿" };
+      return { kind: "document", kindLabel: coreT`Slides` };
     case "webpage":
-      return { kind: "document", kindLabel: "网页" };
+      return { kind: "document", kindLabel: coreT`Webpage` };
     case "text":
-      return { kind: "document", kindLabel: "文档" };
+      return { kind: "document", kindLabel: coreT`Document` };
     case "audio":
-      return { kind: "other", kindLabel: "音频" };
+      return { kind: "other", kindLabel: coreT`Audio` };
     default:
-      return { kind: "document", kindLabel: "文件" };
+      return { kind: "document", kindLabel: coreT`File` };
   }
 }
 
@@ -298,18 +312,20 @@ export async function materializePickedAssets(
   return out;
 }
 
-const SOURCE_TAB_META: Record<AskAssetSource, { label: string; Icon: typeof LayoutGrid }> = {
-  canvas: { label: "当前画布", Icon: LayoutGrid },
-  library: { label: "资料库", Icon: FolderOpen },
-  upload: { label: "本地上传", Icon: Upload },
+const SOURCE_TAB_META: Record<AskAssetSource, { label: MessageDescriptor; Icon: typeof LayoutGrid }> = {
+  canvas: { label: msg`Current canvas`, Icon: LayoutGrid },
+  library: { label: msg`Library`, Icon: FolderOpen },
+  upload: { label: msg`Local upload`, Icon: Upload },
 };
 
 function KindBadgeIcon({ kind, label }: { kind: CanvasSelectableCard["kind"]; label: string }) {
   if (kind === "video") return <Video className="size-4 text-muted-foreground" />;
   if (kind === "image") return <ImageIcon className="size-4 text-muted-foreground" />;
-  if (label === "演示文稿") return <Presentation className="size-4 text-muted-foreground" />;
-  if (label === "网页") return <Globe className="size-4 text-muted-foreground" />;
-  if (label === "分镜") return <Clapperboard className="size-4 text-muted-foreground" />;
+  if (/演示|slides|presentation/i.test(label))
+    return <Presentation className="size-4 text-muted-foreground" />;
+  if (/网页|web/i.test(label)) return <Globe className="size-4 text-muted-foreground" />;
+  if (/分镜|storyboard/i.test(label))
+    return <Clapperboard className="size-4 text-muted-foreground" />;
   return <FileText className="size-4 text-muted-foreground" />;
 }
 
@@ -333,6 +349,7 @@ export function AskAssetPicker({
   onChange: (next: AskPickedAsset[]) => void;
   disabled?: boolean;
 }) {
+  const { t, i18n: activeI18n } = useLingui();
   const { agentId, activeProjectId } = useLoomCanvasContext();
   const sourcesKey = sources.join(",");
   const kindsKey = kinds.join(",");
@@ -345,7 +362,9 @@ export function AskAssetPicker({
     const filtered = parsed.filter((src) => src !== "canvas" || Boolean(agentId));
     return filtered.length > 0 ? filtered : ["library", "upload"];
   }, [sourcesKey, agentId]);
-  const [activeSource, setActiveSource] = useState<AskAssetSource>(() => availableSources[0] ?? "library");
+  const [activeSource, setActiveSource] = useState<AskAssetSource>(
+    () => availableSources[0] ?? "library",
+  );
   const [canvasItems, setCanvasItems] = useState<CanvasSelectableCard[]>([]);
   const [canvasLoading, setCanvasLoading] = useState(false);
   const [libraryAssets, setLibraryAssets] = useState<readonly LoomPersonalAsset[]>([]);
@@ -420,7 +439,11 @@ export function AskAssetPicker({
   const toggleAsset = (item: AskPickedAsset) => {
     if (disabled) return;
     if (selectedIds.has(item.id)) {
-      if (item.source === "upload" && item.previewUrl && uploadObjectUrls.current.has(item.previewUrl)) {
+      if (
+        item.source === "upload" &&
+        item.previewUrl &&
+        uploadObjectUrls.current.has(item.previewUrl)
+      ) {
         URL.revokeObjectURL(item.previewUrl);
         uploadObjectUrls.current.delete(item.previewUrl);
       }
@@ -458,14 +481,15 @@ export function AskAssetPicker({
       for (const file of Array.from(fileList)) {
         if (selected.length + additions.length >= maxItems) break;
         const mime =
-          (inferAttachmentMimeType(file.name, file.type) ?? file.type) || "application/octet-stream";
+          (inferAttachmentMimeType(file.name, file.type) ?? file.type) ||
+          "application/octet-stream";
         const kindLabel = isPreviewableVisualMime(mime)
           ? mime === "image/svg+xml"
             ? "SVG"
-            : "图片"
+            : t`Image`
           : mime.startsWith("video/")
-            ? "视频"
-            : "文件";
+            ? t`Video`
+            : t`File`;
         let previewUrl: string | undefined;
         if (isPreviewableVisualMime(mime)) {
           previewUrl = URL.createObjectURL(file);
@@ -494,10 +518,10 @@ export function AskAssetPicker({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-caption font-medium text-foreground">
-          {label ?? `选择参考资产（最多 ${maxItems} 项）`}
+          {label ?? t`Select reference assets (up to ${maxItems})`}
         </span>
         <span className="text-caption tabular-nums text-muted-foreground">
-          已选 {selected.length}/{maxItems}
+          {t`Selected ${selected.length}/${maxItems}`}
         </span>
       </div>
 
@@ -521,12 +545,14 @@ export function AskAssetPicker({
                   className="size-4 shrink-0 rounded-full object-cover"
                 />
               ) : null}
-              <span className="shrink-0 text-muted-foreground">{SOURCE_TAB_META[item.source].label}</span>
+              <span className="shrink-0 text-muted-foreground">
+                {activeI18n._(SOURCE_TAB_META[item.source].label)}
+              </span>
               <span className="max-w-[140px] truncate font-medium">{item.title}</span>
               {!disabled ? (
                 <button
                   type="button"
-                  aria-label={`移除 ${item.title}`}
+                  aria-label={t`Remove ${item.title}`}
                   onClick={() => toggleAsset(item)}
                   className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
@@ -557,7 +583,7 @@ export function AskAssetPicker({
               )}
             >
               <Icon className="size-3.5" />
-              <span>{tabLabel}</span>
+              <span>{activeI18n._(tabLabel)}</span>
             </button>
           );
         })}
@@ -567,11 +593,11 @@ export function AskAssetPicker({
         <div className="mt-2.5">
           {canvasLoading ? (
             <div className="py-5 text-center text-caption text-muted-foreground">
-              正在读取画布资产…
+              {t`Loading canvas assets…`}
             </div>
           ) : canvasItems.length === 0 ? (
             <div className="py-5 text-center text-caption text-muted-foreground">
-              当前画布暂无可选资产，可切换到「资料库」或「本地上传」
+              {t`No selectable assets on the current canvas. Switch to Library or Local upload.`}
             </div>
           ) : (
             <div className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
@@ -621,10 +647,10 @@ export function AskAssetPicker({
                       ) : null}
                     </div>
                     <div className="px-1.5 py-1">
-                      <div className="truncate text-[11px] font-medium text-foreground">
+                      <div className="truncate text-caption font-medium text-foreground">
                         {item.title}
                       </div>
-                      <div className="truncate text-[10px] text-muted-foreground">
+                      <div className="truncate text-caption text-muted-foreground">
                         {item.kindLabel}
                       </div>
                     </div>
@@ -644,18 +670,18 @@ export function AskAssetPicker({
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索资料库资产…"
+                placeholder={t`Search library assets…`}
                 className="h-8 ps-8 text-caption"
               />
             </div>
           ) : null}
           {libraryLoading ? (
             <div className="py-5 text-center text-caption text-muted-foreground">
-              正在读取个人资料库…
+              {t`Loading personal library…`}
             </div>
           ) : filteredLibraryAssets.length === 0 ? (
             <div className="py-5 text-center text-caption text-muted-foreground">
-              资料库中暂无匹配资产
+              {t`No matching assets in library`}
             </div>
           ) : (
             <div className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
@@ -695,11 +721,7 @@ export function AskAssetPicker({
                   >
                     <div className="relative grid h-16 w-full place-items-center overflow-hidden bg-muted">
                       {previewUrl ? (
-                        <img
-                          src={previewUrl}
-                          alt={asset.name}
-                          className="size-full object-cover"
-                        />
+                        <img src={previewUrl} alt={asset.name} className="size-full object-cover" />
                       ) : (
                         <KindBadgeIcon kind={kind} label={kindLabel} />
                       )}
@@ -710,10 +732,10 @@ export function AskAssetPicker({
                       ) : null}
                     </div>
                     <div className="px-1.5 py-1">
-                      <div className="truncate text-[11px] font-medium text-foreground">
+                      <div className="truncate text-caption font-medium text-foreground">
                         {asset.name}
                       </div>
-                      <div className="truncate text-[10px] text-muted-foreground">{kindLabel}</div>
+                      <div className="truncate text-caption text-muted-foreground">{kindLabel}</div>
                     </div>
                   </button>
                 );
@@ -726,7 +748,7 @@ export function AskAssetPicker({
       {activeSource === "upload" ? (
         <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-dashed border-border bg-card/60 px-3 py-3">
           <div className="text-caption text-muted-foreground">
-            支持 PNG / JPG / WebP / SVG / PDF / 文档等参考素材
+            {t`Supports PNG / JPG / WebP / SVG / PDF / document assets`}
           </div>
           <Button
             type="button"
@@ -736,7 +758,7 @@ export function AskAssetPicker({
             onClick={handleUploadPick}
           >
             <Upload className="me-1.5 size-3.5" />
-            选择文件
+            {t`Choose file`}
           </Button>
         </div>
       ) : null}

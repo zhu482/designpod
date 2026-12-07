@@ -6,6 +6,7 @@ import {
 } from "@opendesignbot/adapters";
 import { hasValidBearerToken } from "@opendesignbot/core/node/secrets-guard";
 import type { Hono } from "hono";
+import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 import { readBoundedBytes } from "../http/http-body.js";
 import { formatWebhookPrompt } from "../messaging/inbound-delivery.prompt.js";
 import { mountGithubWebhookRoute } from "./github-webhook.js";
@@ -105,6 +106,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
       return c.json({ ok: true, ignored: true });
     }
 
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const payload = parseWebhookPayload(raw, c.req.header("content-type"));
     const headerEventType = c.req.header("x-event-type") ?? c.req.header("x-webhook-event") ?? null;
     const matchedRoutines = webhookRoutines.filter((routine) => {
@@ -118,7 +120,10 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         appendRoutineActivity(routine.id, {
           kind: "ignored",
           at: new Date().toISOString(),
-          reason: match.reason === "event-type" ? "事件类型不匹配" : "字段过滤未命中",
+          reason:
+            match.reason === "event-type"
+              ? pickLoomText(locale, "事件类型不匹配", "Event type mismatch")
+              : pickLoomText(locale, "字段过滤未命中", "Field filter did not match"),
           detail: match.detail,
         });
         return false;

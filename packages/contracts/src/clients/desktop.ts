@@ -188,6 +188,7 @@ export interface OdbDesktopBrowserState {
   loading: boolean;
   canGoBack: boolean;
   canGoForward: boolean;
+  viewportMode?: "mobile" | "desktop";
   loadError: string | null;
 }
 
@@ -254,8 +255,9 @@ export interface OdbDesktop {
     }) => Promise<OdbDesktopBrowserState | null>;
     navigate: (input: {
       sessionId: string;
-      action: "load" | "back" | "forward" | "reload" | "home";
+      action: "load" | "back" | "forward" | "reload" | "home" | "set-mode";
       url?: string;
+      mode?: "mobile" | "desktop";
     }) => Promise<OdbDesktopBrowserState | null>;
     setGrid: (sessionId: string, mode: boolean | "off" | "columns" | "baseline8") => Promise<boolean>;
     extract: (sessionId: string) => Promise<OdbDesktopBrowserExtractResult | null>;

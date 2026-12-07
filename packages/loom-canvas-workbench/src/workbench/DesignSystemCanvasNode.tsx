@@ -16,6 +16,7 @@ import { CanvasSendToChatButton } from "./BasicCanvasNode";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
 import { CanvasSaveAssetButton } from "./CanvasSaveAssetButton";
 import { notifyCanvasToast } from "../platform/canvas-toast";
+import { useCanvasLocale } from "../platform/canvas-locale";
 import { CanvasOutputNode } from "./CanvasOutputNode";
 import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 
@@ -78,6 +79,21 @@ function prettyTokenLabel(key: string): string {
     .join(" ");
 }
 
+function primaryFontFace(raw: string | undefined, fallback: string): string {
+  const first = (raw || "").split(",")[0]?.replace(/["']/g, "").trim();
+  return first || fallback;
+}
+
+function cssFontFamily(raw: string | undefined, fallback: string): string {
+  const clean = (raw || "").trim();
+  if (!clean) return fallback;
+  return clean.includes(",") ? clean : `"${clean}", ${fallback}`;
+}
+
+function isFullPageUrl(url: string, label?: string): boolean {
+  return /fullpage|full-page/i.test(url) || /全站长图|全站完整/.test(label || "");
+}
+
 function parsePx(raw: string | undefined, fallback = 12): number {
   if (!raw) return fallback;
   const m = /(\d+(?:\.\d+)?)/.exec(raw);
@@ -93,6 +109,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
   selected: boolean;
 }) {
   const item = data.node;
+  const isZh = useCanvasLocale() === "zh-CN";
   const snap = item.designSystemSnapshot;
   const assetId = item.designSystemId || snap?.id || "";
 
@@ -101,6 +118,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
     snap?.previewTheme?.isDark ? "dark" : "light",
   );
   const [activeTab, setActiveTab] = useState<SectionKey>("overview");
+  const [previewKind, setPreviewKind] = useState<"cover" | "fullpage">("cover");
   const [demoInput, setDemoInput] = useState("");
   const [demoBtnClicks, setDemoBtnClicks] = useState(0);
 
@@ -130,8 +148,10 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         setAsset(payload.asset);
         const arch = String(payload.asset.parsed.materials.archetype || "");
         const prefersDark =
-          /dark|obsidian-beam|metal-beams/i.test(arch) ||
-          /dark|暗黑/i.test(`${payload.asset.name} ${payload.asset.tags.join(" ")}`);
+          payload.asset.parsed.v3?.polarity !== undefined
+            ? payload.asset.parsed.v3.polarity === "dark"
+            : /dark|obsidian-beam|metal-beams/i.test(arch) ||
+              /dark|暗黑/i.test(`${payload.asset.name} ${payload.asset.tags.join(" ")}`);
         setThemeMode(prefersDark ? "dark" : "light");
         if (payload.asset.markdown && payload.asset.markdown !== item.text) {
           data.onPatch(item.id, { text: payload.asset.markdown });
@@ -218,12 +238,73 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         px: v === "9999px" ? 9999 : parsePx(v, 12),
       }));
 
-      const displayFont = asset.parsed.typography["display-md"]?.fontFamily || "Inter";
-      const bodyFont = asset.parsed.typography["body-md"]?.fontFamily || "Inter";
-      const monoFont = asset.parsed.typography["mono-sm"]?.fontFamily || "JetBrains Mono";
-      const btnRadius = asset.parsed.rounded.full || asset.parsed.rounded.md || "9999px";
-      const cardRadius = asset.parsed.rounded.lg || "16px";
-      const inputRadius = asset.parsed.rounded.md || "10px";
+      const typoEntries = Object.entries(asset.parsed.typography);
+      const displayPair =
+        (asset.parsed.typography["display-xl"]
+          ? (["display-xl", asset.parsed.typography["display-xl"]] as const)
+          : null) ||
+        (asset.parsed.typography["display-md"]
+          ? (["display-md", asset.parsed.typography["display-md"]] as const)
+          : null) ||
+        (asset.parsed.typography["headline-lg"]
+          ? (["headline-lg", asset.parsed.typography["headline-lg"]] as const)
+          : null) ||
+        typoEntries[0];
+      const bodyEntry =
+        asset.parsed.typography["body-md"] ||
+        asset.parsed.typography["body-lg"] ||
+        typoEntries[1]?.[1];
+      const monoPair =
+        (asset.parsed.typography["mono-xs"]
+          ? (["mono-xs", asset.parsed.typography["mono-xs"]] as const)
+          : null) ||
+        (asset.parsed.typography["mono-sm"]
+          ? (["mono-sm", asset.parsed.typography["mono-sm"]] as const)
+          : null);
+
+      const displayFont = primaryFontFace(displayPair?.[1]?.fontFamily, "Inter");
+      const displayFontStack = displayPair?.[1]?.fontFamily || "Inter";
+      const displayTierLabel = displayPair
+        ? prettyTokenLabel(displayPair[0]).replace(/\b(Xl|Lg|Md|Sm|Xs)\b/g, (m) => m.toUpperCase())
+        : "Display MD";
+      const displayWeight = displayPair?.[1]?.fontWeight ?? 600;
+      const bodyFont = primaryFontFace(bodyEntry?.fontFamily, "Inter");
+      const bodyFontStack = bodyEntry?.fontFamily || "Inter";
+      const monoFont = primaryFontFace(monoPair?.[1]?.fontFamily, "JetBrains Mono");
+      const monoTierLabel = monoPair
+        ? prettyTokenLabel(monoPair[0]).replace(/\b(Xl|Lg|Md|Sm|Xs)\b/g, (m) => m.toUpperCase())
+        : "Mono SM";
+
+      const elementRadii = asset.parsed.craft["element-radii"] as Record<string, string> | undefined;
+      const btnRadius =
+        elementRadii?.buttons ||
+        asset.parsed.rounded.button ||
+        asset.parsed.rounded.md ||
+        asset.parsed.rounded.full ||
+        "9999px";
+      const cardRadius =
+        elementRadii?.cards || asset.parsed.rounded.xl || asset.parsed.rounded.lg || "16px";
+      const inputRadius = elementRadii?.inputs || asset.parsed.rounded.md || "10px";
+
+      const legacyDos = (() => {
+        const m = /###\s*Do\s*\n([\s\S]*?)(?:\n###|\n##|$)/i.exec(asset.markdown || "");
+        if (!m) return [] as string[];
+        return m[1]!
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => /^[-*]\s+/.test(line))
+          .map((line) => line.replace(/^[-*]\s+/, "").replace(/\*\*/g, ""));
+      })();
+      const v3Dos = asset.parsed.v3?.dos?.length
+        ? [...asset.parsed.v3.dos]
+        : asset.parsed.v3?.microCraft?.length
+          ? asset.parsed.v3.microCraft.map((line) => line.replace(/\*\*/g, ""))
+          : asset.parsed.v3?.voiceRules
+            ? asset.parsed.v3.voiceRules
+                .split("|")
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : [];
 
       return {
         isDark,
@@ -246,21 +327,18 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         spacingEntries,
         radiusEntries,
         displayFont,
+        displayFontStack,
+        displayTierLabel,
+        displayWeight,
         bodyFont,
+        bodyFontStack,
         monoFont,
+        monoTierLabel,
         btnRadius,
         cardRadius,
         inputRadius,
         overview: asset.parsed.overview || asset.description,
-        dos: (() => {
-          const m = /###\s*Do\s*\n([\s\S]*?)(?:\n###|\n##|$)/i.exec(asset.markdown || "");
-          if (!m) return [] as string[];
-          return m[1]!
-            .split("\n")
-            .map((line) => line.trim())
-            .filter((line) => /^[-*]\s+/.test(line))
-            .map((line) => line.replace(/^[-*]\s+/, "").replace(/\*\*/g, ""));
-        })(),
+        dos: legacyDos.length > 0 ? legacyDos : v3Dos,
         donts: [] as string[],
       };
     }
@@ -317,20 +395,29 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         { key: "full", value: "9999px", px: 9999 },
       ],
       displayFont,
+      displayFontStack: displayFont,
+      displayTierLabel: "Display MD",
+      displayWeight: 600,
       bodyFont,
+      bodyFontStack: bodyFont,
       monoFont: "JetBrains Mono",
+      monoTierLabel: "Mono SM",
       btnRadius: "9999px",
       cardRadius: "16px",
       inputRadius: "10px",
-      overview: snap?.description || "正在加载完整设计规范…",
+      overview: snap?.description || (isZh ? "正在加载完整设计规范…" : "Loading full design system…"),
       dos: [],
       donts: [],
     };
-  }, [asset, snap, themeMode]);
+  }, [asset, isZh, snap, themeMode]);
 
-  const title = asset?.name || snap?.name || item.title || "设计规范";
+  const title = asset?.name || snap?.name || item.title || (isZh ? "设计规范" : "Design System");
   const description = asset?.description || snap?.description || "";
   const coverUrl = asset?.coverImageUrl || snap?.coverImageUrl || "";
+  const fullPageUrl =
+    asset?.previewFrames?.find((f) => isFullPageUrl(f.url, f.label))?.url ||
+    asset?.previewImages?.find((u) => isFullPageUrl(u)) ||
+    "";
   const markdown = asset?.markdown || item.text || "";
 
   const handleCopy = async (text: string, label: string) => {
@@ -339,7 +426,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
     } catch {
       // ignore
     }
-    flashNotice(`已复制 ${label}`);
+    flashNotice(isZh ? `已复制 ${label}` : `Copied ${label}`);
   };
 
   const jumpToSection = (key: SectionKey) => {
@@ -394,26 +481,30 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label="设计规范卡片操作"
+          aria-label={isZh ? "设计规范卡片操作" : "Design system actions"}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <Button
             type="button"
             variant="ghost"
             className="basic-output-open loom-tooltip"
-            data-tooltip={themeMode === "dark" ? "切换浅色模式" : "切换暗黑模式"}
-            aria-label="切换明暗预览"
+            data-tooltip={
+              themeMode === "dark"
+                ? isZh ? "切换浅色模式" : "Light mode"
+                : isZh ? "切换暗黑模式" : "Dark mode"
+            }
+            aria-label={isZh ? "切换明暗预览" : "Toggle theme preview"}
             onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
           >
             {themeMode === "dark" ? <Sun size={14} strokeWidth={1.75} /> : <Moon size={14} strokeWidth={1.75} />}
-            <span>{themeMode === "dark" ? "浅色" : "暗黑"}</span>
+            <span>{themeMode === "dark" ? (isZh ? "浅色" : "Light") : (isZh ? "暗黑" : "Dark")}</span>
           </Button>
           <Button
             type="button"
             variant="ghost"
             className="basic-output-open loom-tooltip"
-            data-tooltip="跳到底部查看 DESIGN.md"
-            aria-label="查看 DESIGN.md"
+            data-tooltip={isZh ? "跳到底部查看 DESIGN.md" : "Jump to DESIGN.md"}
+            aria-label={isZh ? "查看 DESIGN.md" : "View DESIGN.md"}
             onClick={() => jumpToSection("markdown")}
           >
             <FileText size={14} strokeWidth={1.75} />
@@ -427,10 +518,10 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
             extraItems={[
               {
                 id: "copy-md",
-                label: "复制 DESIGN.md",
+                label: isZh ? "复制 DESIGN.md" : "Copy DESIGN.md",
                 icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
                 disabled: !markdown,
-                onSelect: () => void handleCopy(markdown, "完整 DESIGN.md"),
+                onSelect: () => void handleCopy(markdown, isZh ? "完整 DESIGN.md" : "DESIGN.md"),
               },
             ]}
             onDuplicate={() => data.onDuplicate(item.id)}
@@ -454,7 +545,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
           backgroundColor: model.shellBg,
           color: model.shellInk,
           overflow: "hidden",
-          fontFamily: `"${model.bodyFont}", -apple-system, BlinkMacSystemFont, sans-serif`,
+          fontFamily: cssFontFamily(model.bodyFontStack, "-apple-system, BlinkMacSystemFont, sans-serif"),
         }}
       >
         {/* Sticky Top Header with Quick-Jump Anchor Pills (Stitch Signature!) */}
@@ -507,7 +598,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
 
           {/* Center: Quick-Jump Pill Tabs */}
           <nav
-            aria-label="设计规范快速跳转"
+            aria-label={isZh ? "设计规范快速跳转" : "Quick jump"}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -550,7 +641,11 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
           <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
             <button
               type="button"
-              title={themeMode === "dark" ? "切换浅色" : "切换暗黑"}
+              title={
+                themeMode === "dark"
+                  ? isZh ? "切换浅色" : "Switch to light"
+                  : isZh ? "切换暗黑" : "Switch to dark"
+              }
               onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
               style={{
                 width: 26,
@@ -569,7 +664,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
             </button>
             <button
               type="button"
-              title="复制 DESIGN.md"
+              title={isZh ? "复制 DESIGN.md" : "Copy DESIGN.md"}
               onClick={() => void handleCopy(markdown, "DESIGN.md")}
               style={{
                 width: 26,
@@ -664,21 +759,21 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {[
                 {
-                  title: "Display MD",
-                  meta: `${model.displayFont} · 600`,
-                  font: model.displayFont,
-                  weight: 600,
+                  title: model.displayTierLabel,
+                  meta: `${model.displayFont} · ${model.displayWeight}`,
+                  font: model.displayFontStack,
+                  weight: model.displayWeight,
                   size: 40,
                 },
                 {
                   title: "Body MD",
                   meta: `${model.bodyFont} · 400`,
-                  font: model.bodyFont,
+                  font: model.bodyFontStack,
                   weight: 400,
                   size: 36,
                 },
                 {
-                  title: "Mono SM",
+                  title: model.monoTierLabel,
                   meta: `${model.monoFont} · 500`,
                   font: model.monoFont,
                   weight: 500,
@@ -709,7 +804,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                       fontSize: t.size,
                       lineHeight: 0.95,
                       fontWeight: t.weight,
-                      fontFamily: `"${t.font}", sans-serif`,
+                      fontFamily: cssFontFamily(t.font, "sans-serif"),
                       color: model.shellMuted,
                       letterSpacing: "-0.03em",
                     }}
@@ -753,11 +848,13 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                       cursor: "pointer",
                     }}
                   >
-                    {demoBtnClicks > 0 ? `已点 ${demoBtnClicks}` : "主操作"}
+                    {demoBtnClicks > 0
+                      ? isZh ? `已点 ${demoBtnClicks}` : `Clicked ${demoBtnClicks}`
+                      : isZh ? "主操作" : "Primary"}
                   </button>
                   <button
                     type="button"
-                    onClick={() => flashNotice("触发次级按钮态")}
+                    onClick={() => flashNotice(isZh ? "触发次级按钮态" : "Secondary action triggered")}
                     style={{
                       border: `1px solid ${model.shellBorder}`,
                       borderRadius: model.btnRadius,
@@ -769,9 +866,11 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                       cursor: "pointer",
                     }}
                   >
-                    次级按钮
+                    {isZh ? "次级按钮" : "Secondary"}
                   </button>
-                  <span style={{ fontSize: 11, color: model.shellMuted, paddingLeft: 2 }}>跳过</span>
+                  <span style={{ fontSize: 11, color: model.shellMuted, paddingLeft: 2 }}>
+                    {isZh ? "跳过" : "Skip"}
+                  </span>
                 </div>
               </div>
 
@@ -801,11 +900,13 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                     boxShadow: "0 4px 12px rgba(12,18,24,0.05)",
                   }}
                 >
-                  <div style={{ fontSize: 11.5, fontWeight: 650, fontFamily: `"${model.displayFont}", sans-serif` }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 650, fontFamily: cssFontFamily(model.displayFontStack, "sans-serif") }}>
                     {title.slice(0, 22)}
                   </div>
                   <div style={{ fontSize: 10.5, opacity: 0.72, marginTop: 2, lineHeight: 1.4 }}>
-                    所有色彩、字体与圆角变量实时驱动组件预览。
+                    {isZh
+                      ? "所有色彩、字体与圆角变量实时驱动组件预览。"
+                      : "All colors, fonts, and radius tokens update this preview live."}
                   </div>
                 </div>
               </div>
@@ -832,7 +933,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   value={demoInput}
                   onChange={(e) => setDemoInput(e.target.value)}
                   onKeyDown={(e) => e.stopPropagation()}
-                  placeholder="试着输入一段体验字体…"
+                  placeholder={isZh ? "试着输入一段体验字体…" : "Try typing to preview fonts…"}
                   style={{
                     width: "100%",
                     boxSizing: "border-box",
@@ -845,7 +946,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                     outline: "none",
                   }}
                 />
-                <span style={{ fontSize: 10, color: model.shellMuted }}>支持直接在画布卡片内交互试写</span>
+                <span style={{ fontSize: 10, color: model.shellMuted }}>
+                  {isZh ? "支持直接在画布卡片内交互试写" : "Type directly inside the card"}
+                </span>
               </div>
             </div>
           </section>
@@ -984,7 +1087,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   </div>
                   <div
                     style={{
-                      fontFamily: `"${t.fontFamily}", sans-serif`,
+                      fontFamily: cssFontFamily(t.fontFamily, "sans-serif"),
                       fontSize: `${Math.min(30, parsePx(t.fontSize, 14))}px`,
                       fontWeight: t.fontWeight,
                       lineHeight: 1.25,
@@ -995,7 +1098,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {t.label} — 设计系统字阶样本 Aa
+                    {isZh ? `${t.label} — 设计系统字阶样本 Aa` : `${t.label} — Design System Type Scale Aa`}
                   </div>
                 </div>
               ))}
@@ -1191,7 +1294,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                     lineHeight: 1.4,
                     fontWeight: 500,
                     letterSpacing: "-0.02em",
-                    fontFamily: `"${model.displayFont}", sans-serif`,
+                    fontFamily: cssFontFamily(model.displayFontStack, "sans-serif"),
                     color: model.shellInk,
                   }}
                 >
@@ -1210,22 +1313,76 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   gap: 8,
                 }}
               >
-                <div style={{ fontSize: 11, color: model.shellMuted }}>
-                  {coverUrl ? "Captured preview" : "Brand mark"}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                  <div style={{ fontSize: 11, color: model.shellMuted }}>
+                    {coverUrl || fullPageUrl ? "Captured preview" : "Brand mark"}
+                  </div>
+                  {fullPageUrl ? (
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 2,
+                        padding: 2,
+                        borderRadius: 9999,
+                        backgroundColor: model.shellSubtle,
+                        border: `1px solid ${model.shellBorder}`,
+                      }}
+                    >
+                      {(
+                        [
+                          { id: "cover", label: isZh ? "首屏" : "Cover" },
+                          { id: "fullpage", label: isZh ? "全站长图" : "Full page" },
+                        ] as const
+                      ).map((opt) => {
+                        const active = previewKind === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setPreviewKind(opt.id)}
+                            style={{
+                              border: "none",
+                              borderRadius: 9999,
+                              padding: "2px 7px",
+                              fontSize: 10,
+                              fontWeight: active ? 600 : 500,
+                              backgroundColor: active ? model.shellBg : "transparent",
+                              color: active ? model.shellInk : model.shellMuted,
+                              cursor: "pointer",
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                 </div>
                 <div
+                  className={previewKind === "fullpage" && fullPageUrl ? "nowheel nopan" : undefined}
                   style={{
-                    flex: 1,
+                    flex: previewKind === "fullpage" && fullPageUrl ? undefined : 1,
+                    height: previewKind === "fullpage" && fullPageUrl ? 220 : undefined,
                     minHeight: 74,
                     borderRadius: 10,
-                    overflow: "hidden",
+                    overflowX: "hidden",
+                    overflowY: previewKind === "fullpage" && fullPageUrl ? "auto" : "hidden",
+                    overscrollBehavior: previewKind === "fullpage" && fullPageUrl ? "contain" : "auto",
                     backgroundColor: model.shellSubtle,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
+                    display: previewKind === "fullpage" && fullPageUrl ? "block" : "flex",
+                    alignItems: previewKind === "fullpage" && fullPageUrl ? undefined : "center",
+                    justifyContent: previewKind === "fullpage" && fullPageUrl ? undefined : "center",
                   }}
                 >
-                  {coverUrl ? (
+                  {previewKind === "fullpage" && fullPageUrl ? (
+                    <img
+                      src={fullPageUrl}
+                      alt={isZh ? `${title} 全站长图` : `${title} Full Page`}
+                      style={{ display: "block", width: "100%", height: "auto" }}
+                    />
+                  ) : coverUrl ? (
                     <img
                       src={coverUrl}
                       alt={title}
@@ -1285,7 +1442,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   </ul>
                 ) : (
                   <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.6, color: model.shellMuted }}>
-                    严格复用上方语义色值、字体层级与 4px 间距标尺，连线给网页或 PPT 卡片后自动生效。
+                    {isZh
+                      ? "严格复用上方语义色值、字体层级与 4px 间距标尺，连线给网页或 PPT 卡片后自动生效。"
+                      : "Strictly follows the semantic colors, type scale, and 4px spacing above. Wire to a webpage or slides card to apply."}
                   </p>
                 )}
               </div>
@@ -1307,7 +1466,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <button
                   type="button"
-                  onClick={() => void handleCopy(markdown, "完整 DESIGN.md")}
+                  onClick={() => void handleCopy(markdown, isZh ? "完整 DESIGN.md" : "DESIGN.md")}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -1322,7 +1481,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   }}
                 >
                   <Copy size={11.5} />
-                  <span>复制</span>
+                  <span>{isZh ? "复制" : "Copy"}</span>
                 </button>
               </div>
             </div>
@@ -1351,7 +1510,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
                   overflowX: "hidden",
                 }}
               >
-                {markdown || "正在加载 DESIGN.md…"}
+                {markdown || (isZh ? "正在加载 DESIGN.md…" : "Loading DESIGN.md…")}
               </pre>
             </div>
           </section>

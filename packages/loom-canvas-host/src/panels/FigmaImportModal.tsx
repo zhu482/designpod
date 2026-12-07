@@ -1,8 +1,8 @@
-import { Button, Input, Textarea } from "@loom/components";
 import type { LoomFigmaImportResult } from "@loom/contracts/ipc";
-import { Check, ExternalLink, File as FileIcon, FileInput, Layers, Link2, X } from "lucide-react";
+import { FilePlus2, FileUp, Link2, X } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
 import { createReactPanelMount, type LoomPanelMountHandle } from "./shared";
 
 export type FigmaPluginSlug = "figma-context" | "figma" | "figma-console";
@@ -14,6 +14,8 @@ export interface LoomFigmaMcpServerLike {
   readonly args: readonly string[];
   readonly url: string;
   readonly enabled: boolean;
+  readonly oauthStatus?: "none" | "connected" | "reconnect" | undefined;
+  readonly healthStatus?: string | undefined;
 }
 
 export interface FigmaMcpOption {
@@ -26,18 +28,19 @@ export interface FigmaMcpOption {
 
 export const FIGMA_MCP_OPTIONS: readonly FigmaMcpOption[] = [
   {
+    slug: "figma",
+    title: "Figma 官方 MCP（已预装）",
+    badge: "官方远程 · OAuth",
+    description:
+      "已默认预装官方远程服务 (mcp.figma.com/mcp)，一键授权 Figma 账号即可读取画板、变量与截图；也兼容本机桌面端 (127.0.0.1:3845)。",
+    matchers: ["mcp.figma.com", "figma-desktop", "127.0.0.1:3845"],
+  },
+  {
     slug: "figma-context",
     title: "Framelink Figma Context",
     badge: "免费版推荐",
     description: "只需 Figma Personal Access Token，提取压缩后的布局与样式上下文，还原界面高性价比。",
     matchers: ["figma-context", "figma-developer-mcp", "framelink"],
-  },
-  {
-    slug: "figma",
-    title: "Figma 官方桌面 MCP",
-    badge: "官方只读",
-    description: "直连本机 Figma 桌面端 (127.0.0.1:3845)，需付费 Dev/Full 席位，可直接读取变量与截图。",
-    matchers: ["figma-desktop", "127.0.0.1:3845", "mcp.figma.com"],
   },
   {
     slug: "figma-console",
@@ -47,6 +50,35 @@ export const FIGMA_MCP_OPTIONS: readonly FigmaMcpOption[] = [
     matchers: ["figma-console", "figma-console-mcp", "southleft"],
   },
 ];
+
+export const FIGMA_MCP_OPTIONS_EN: readonly FigmaMcpOption[] = [
+  {
+    slug: "figma",
+    title: "Figma Official MCP (Preinstalled)",
+    badge: "Official Remote · OAuth",
+    description:
+      "Preinstalled official remote MCP (mcp.figma.com/mcp). Authorize your Figma account in one click to read frames, variables, and screenshots; also supports local Desktop (127.0.0.1:3845).",
+    matchers: ["mcp.figma.com", "figma-desktop", "127.0.0.1:3845"],
+  },
+  {
+    slug: "figma-context",
+    title: "Framelink Figma Context",
+    badge: "Free Tier Pick",
+    description: "Requires only a Figma Personal Access Token to extract compact layout and style context efficiently.",
+    matchers: ["figma-context", "figma-developer-mcp", "framelink"],
+  },
+  {
+    slug: "figma-console",
+    title: "Southleft Figma Console",
+    badge: "Read & Write",
+    description: "Read tokens and structure from links and write back to canvas or validate design systems via desktop bridge.",
+    matchers: ["figma-console", "figma-console-mcp", "southleft"],
+  },
+];
+
+export function getFigmaMcpOptions(locale?: string | null): readonly FigmaMcpOption[] {
+  return isZhLocale(locale) ? FIGMA_MCP_OPTIONS : FIGMA_MCP_OPTIONS_EN;
+}
 
 export function bytesToBase64(bytes: Uint8Array): string {
   const chunk = 0x8000;
@@ -67,6 +99,16 @@ export function base64ToBytes(base64: string): Uint8Array {
   return bytes;
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${bytes} B`;
+}
+
 export interface ParsedFigmaUrlInfo {
   valid: boolean;
   kindLabel: string;
@@ -75,7 +117,8 @@ export interface ParsedFigmaUrlInfo {
   normalizedUrl: string;
 }
 
-export function parseFigmaUrlInfo(rawUrl: string): ParsedFigmaUrlInfo {
+export function parseFigmaUrlInfo(rawUrl: string, locale?: string | null): ParsedFigmaUrlInfo {
+  const zh = isZhLocale(locale);
   const trimmed = rawUrl.trim();
   if (!trimmed) return { valid: false, kindLabel: "", normalizedUrl: "" };
   let parsed: URL;
@@ -88,19 +131,29 @@ export function parseFigmaUrlInfo(rawUrl: string): ParsedFigmaUrlInfo {
     return { valid: false, kindLabel: "", normalizedUrl: parsed.toString() };
   }
   const match = /^\/(design|file|board|slides|proto|make)\/([a-zA-Z0-9]+)/.exec(parsed.pathname);
-  const kindMap: Record<string, string> = {
-    design: "Design 设计稿",
-    file: "Figma 文件",
-    board: "FigJam 白板",
-    slides: "Figma Slides 演示",
-    proto: "交互原型",
-    make: "Figma Make",
-  };
+  const kindMap: Record<string, string> = zh
+    ? {
+        design: "Design 设计稿",
+        file: "Figma 文件",
+        board: "FigJam 白板",
+        slides: "Figma Slides 演示",
+        proto: "交互原型",
+        make: "Figma Make",
+      }
+    : {
+        design: "Figma Design",
+        file: "Figma File",
+        board: "FigJam Board",
+        slides: "Figma Slides",
+        proto: "Prototype",
+        make: "Figma Make",
+      };
+  const fallbackKind = zh ? "Figma 链接" : "Figma Link";
   const rawNode = parsed.searchParams.get("node-id") ?? undefined;
   const nodeId = rawNode ? rawNode.replace("-", ":") : undefined;
   return {
     valid: Boolean(match),
-    kindLabel: match?.[1] ? (kindMap[match[1]] ?? "Figma 链接") : "Figma 链接",
+    kindLabel: match?.[1] ? (kindMap[match[1]] ?? fallbackKind) : fallbackKind,
     ...(match?.[2] !== undefined ? { fileKey: match[2] } : {}),
     ...(nodeId !== undefined ? { nodeId } : {}),
     normalizedUrl: parsed.toString(),
@@ -109,7 +162,11 @@ export function parseFigmaUrlInfo(rawUrl: string): ParsedFigmaUrlInfo {
 
 export function matchFigmaMcpServer(server: LoomFigmaMcpServerLike, option: FigmaMcpOption): boolean {
   const haystack = `${server.id} ${server.name} ${server.command} ${server.args.join(" ")} ${server.url}`.toLowerCase();
-  return option.matchers.some((needle) => haystack.includes(needle));
+  if (option.matchers.some((needle) => haystack.includes(needle))) return true;
+  if (option.slug === "figma") {
+    return server.id.trim().toLowerCase() === "figma" || server.name.trim().toLowerCase() === "figma";
+  }
+  return false;
 }
 
 export function buildFigmaUrlPrompt(input: {
@@ -117,24 +174,39 @@ export function buildFigmaUrlPrompt(input: {
   urlInfo: ParsedFigmaUrlInfo;
   enabledServerNames: readonly string[];
   notes: string;
+  locale?: string | null;
 }): string {
-  const lines = [
-    "请通过 Figma MCP 读取这个设计链接，提取布局结构、视觉样式与设计 Token，并在当前工作区还原实现：",
-    `- 设计链接：${input.urlInfo.normalizedUrl || input.rawUrl.trim()}`,
-    input.urlInfo.fileKey
-      ? `- File Key：${input.urlInfo.fileKey}${input.urlInfo.nodeId ? ` · Node ID：${input.urlInfo.nodeId}` : ""}`
-      : "",
-    input.enabledServerNames.length > 0
-      ? `- 已启用 MCP：${input.enabledServerNames.join(" / ")}（请优先调用 MCP 工具获取完整节点树、变量与截图）`
-      : "- 若暂未配置 Figma MCP，请提醒我在「插件市场 → Figma」先配置 Token，或直接上传 `.fig` 本地副本",
-    input.notes.trim() ? `- 补充需求：\n${input.notes.trim()}` : "",
-  ];
+  const zh = isZhLocale(input.locale);
+  const lines = zh
+    ? [
+        "请通过 Figma MCP 读取这个设计链接，提取布局结构、视觉样式与设计 Token，并在当前工作区还原实现：",
+        `- 设计链接：${input.urlInfo.normalizedUrl || input.rawUrl.trim()}`,
+        input.urlInfo.fileKey
+          ? `- File Key：${input.urlInfo.fileKey}${input.urlInfo.nodeId ? ` · Node ID：${input.urlInfo.nodeId}` : ""}`
+          : "",
+        input.enabledServerNames.length > 0
+          ? `- 已启用 MCP：${input.enabledServerNames.join(" / ")}（请优先调用 MCP 工具获取完整节点树、变量与截图）`
+          : "- 若暂未配置 Figma MCP，请提醒我在「插件市场 → Figma」先配置 Token，或直接上传 `.fig` 本地副本",
+        input.notes.trim() ? `- 补充需求：\n${input.notes.trim()}` : "",
+      ]
+    : [
+        "Please read this Figma link via Figma MCP, extract its layout structure, visual styles, and design tokens, and implement it in the current workspace:",
+        `- Design link: ${input.urlInfo.normalizedUrl || input.rawUrl.trim()}`,
+        input.urlInfo.fileKey
+          ? `- File Key: ${input.urlInfo.fileKey}${input.urlInfo.nodeId ? ` · Node ID: ${input.urlInfo.nodeId}` : ""}`
+          : "",
+        input.enabledServerNames.length > 0
+          ? `- Enabled MCP: ${input.enabledServerNames.join(" / ")} (prefer MCP tools for the full node tree, variables, and screenshots)`
+          : "- If Figma MCP is not configured yet, remind me to configure it in Plugins → Figma, or upload a local `.fig` copy instead",
+        input.notes.trim() ? `- Additional notes:\n${input.notes.trim()}` : "",
+      ];
   return lines.filter(Boolean).join("\n");
 }
 
 export interface LoomFigmaImportModalHostProps {
   open: boolean;
   agentId?: string | undefined;
+  locale?: string | null;
   mcpServers?: readonly LoomFigmaMcpServerLike[] | undefined;
   onClose: () => void;
   onListMcpServers?: (() => Promise<readonly LoomFigmaMcpServerLike[]>) | undefined;
@@ -151,20 +223,21 @@ export interface LoomFigmaImportModalHostProps {
   }) => Promise<void> | void;
   onStageUrlPrompt: (promptText: string) => void;
   onOpenPluginSetup: (slug: FigmaPluginSlug) => void;
+  onConnectMcpServer?: ((serverId: string) => Promise<void> | void) | undefined;
 }
 
 export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
   const [tab, setTab] = React.useState<"file" | "url">("file");
   const [dragOver, setDragOver] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
+  const [connectingServerId, setConnectingServerId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [selectedFilename, setSelectedFilename] = React.useState("");
-  const [fileNotes, setFileNotes] = React.useState("");
+  const [selectedFileSize, setSelectedFileSize] = React.useState<number | null>(null);
+  const [notes, setNotes] = React.useState("");
   const [importResult, setImportResult] = React.useState<LoomFigmaImportResult | null>(null);
-  const [editableFilePrompt, setEditableFilePrompt] = React.useState("");
 
   const [figmaUrl, setFigmaUrl] = React.useState("");
-  const [urlNotes, setUrlNotes] = React.useState("");
   const [liveServers, setLiveServers] = React.useState<readonly LoomFigmaMcpServerLike[] | null>(null);
 
   React.useEffect(() => {
@@ -194,47 +267,85 @@ export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
 
   if (!props.open || typeof document === "undefined") return null;
 
+  const zh = isZhLocale(props.locale);
+  const t = (zhText: string, enText: string) => pickLocaleText(props.locale, zhText, enText);
   const servers = liveServers ?? props.mcpServers ?? [];
-  const urlInfo = parseFigmaUrlInfo(figmaUrl);
-  const activeFigmaServers = FIGMA_MCP_OPTIONS.map((option) => {
+  const urlInfo = parseFigmaUrlInfo(figmaUrl, props.locale);
+  const activeFigmaServers = getFigmaMcpOptions(props.locale).map((option) => {
     const matched = servers.find((srv) => matchFigmaMcpServer(srv, option));
+    const needsAuth = Boolean(
+      matched &&
+        matched.enabled &&
+        matched.url.includes("mcp.figma.com") &&
+        matched.healthStatus !== "ok" &&
+        matched.oauthStatus !== "connected",
+    );
+    const status = !matched
+      ? "missing"
+      : !matched.enabled
+        ? "disabled"
+        : needsAuth
+          ? "needs-auth"
+          : "enabled";
     return {
       option,
       matched,
-      status: matched ? (matched.enabled ? "enabled" : "disabled") : "missing",
+      status,
     } as const;
   });
-  const hasEnabledFigmaMcp = activeFigmaServers.some((entry) => entry.status === "enabled");
+  const enabledEntry = activeFigmaServers.find((entry) => entry.status === "enabled");
+  const pendingAuthEntry = activeFigmaServers.find((entry) => entry.status === "needs-auth");
+  const disabledEntry = activeFigmaServers.find((entry) => entry.status === "disabled");
+
+  const handleConnectServer = async (serverId: string, fallbackSlug: FigmaPluginSlug) => {
+    if (!props.onConnectMcpServer) {
+      props.onOpenPluginSetup(fallbackSlug);
+      return;
+    }
+    setError(null);
+    setConnectingServerId(serverId);
+    try {
+      await props.onConnectMcpServer(serverId);
+      if (props.onListMcpServers) {
+        const refreshed = await props.onListMcpServers();
+        setLiveServers(refreshed);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setConnectingServerId(null);
+    }
+  };
 
   const processLocalFile = async (file: File) => {
     const lower = file.name.toLowerCase();
     if (!/\.(fig|jam|deck)$/i.test(lower)) {
-      setError("请选择 .fig、.jam 或 .deck 格式的 Figma 本地导出文件。");
+      setError(t("请选择 .fig、.jam 或 .deck 格式的 Figma 本地导出文件。", "Please choose a local Figma export file (.fig, .jam, or .deck)."));
       return;
     }
     if (!props.agentId) {
-      setError("当前没有选中的对话助手，请先打开或新建一个对话。");
+      setError(t("当前没有选中的对话助手，请先打开或新建一个对话。", "No active assistant conversation selected. Open or create a chat first."));
       return;
     }
 
     setError(null);
     setImporting(true);
     setSelectedFilename(file.name);
+    setSelectedFileSize(file.size);
     try {
       const buffer = await file.arrayBuffer();
       const bytes = new Uint8Array(buffer);
       if (bytes.byteLength === 0) {
-        throw new Error("所选文件为空，请重新从 Figma 导出（File → Save local copy）。");
+        throw new Error(t("所选文件为空，请重新从 Figma 导出（File → Save local copy）。", "Selected file is empty. Please re-export from Figma (File → Save local copy)."));
       }
       const base64 = bytesToBase64(bytes);
       const result = await props.onImportFigmaFile({
         agentId: props.agentId,
         filename: file.name,
         base64,
-        ...(fileNotes.trim() ? { notes: fileNotes.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
       setImportResult(result);
-      setEditableFilePrompt(result.suggestedPrompt);
     } catch (err) {
       setImportResult(null);
       setError(err instanceof Error ? err.message : String(err));
@@ -246,10 +357,15 @@ export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
   const handleStageFile = async () => {
     if (!importResult) return;
     if (!props.agentId) {
-      setError("当前没有选中的对话助手，请先打开或新建一个对话。");
+      setError(t("当前没有选中的对话助手，请先打开或新建一个对话。", "No active assistant conversation selected. Open or create a chat first."));
       return;
     }
-    const promptText = editableFilePrompt.trim() || importResult.suggestedPrompt;
+    const trimmedNotes = notes.trim();
+    const basePrompt = importResult.suggestedPrompt;
+    const promptText =
+      trimmedNotes && !basePrompt.includes(trimmedNotes)
+        ? `${basePrompt}\n${t("我的补充要求：", "Additional notes: ")}${trimmedNotes}`
+        : basePrompt;
     await props.onStageFileResult({
       result: importResult,
       promptText,
@@ -260,11 +376,11 @@ export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
 
   const handleStageUrl = () => {
     if (!props.agentId) {
-      setError("当前没有选中的对话助手，请先打开或新建一个对话。");
+      setError(t("当前没有选中的对话助手，请先打开或新建一个对话。", "No active assistant conversation selected. Open or create a chat first."));
       return;
     }
     if (!urlInfo.valid) {
-      setError("请输入有效的 Figma 设计链接（例如 https://www.figma.com/design/...）。");
+      setError(t("请输入有效的 Figma 设计链接（例如 https://www.figma.com/design/...）。", "Please enter a valid Figma URL (e.g. https://www.figma.com/design/...)."));
       return;
     }
     const enabledNames = activeFigmaServers
@@ -274,11 +390,61 @@ export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
       rawUrl: figmaUrl,
       urlInfo,
       enabledServerNames: enabledNames,
-      notes: urlNotes,
+      notes,
+      locale: props.locale,
     });
     props.onStageUrlPrompt(promptText);
     props.onClose();
   };
+
+  const isConnectingMcp = Boolean(
+    pendingAuthEntry?.matched && connectingServerId === pendingAuthEntry.matched.id,
+  );
+
+  const mcpPillState = enabledEntry
+    ? {
+        dotClass: "is-ready",
+        label: t("Figma MCP 已就绪", "Figma MCP Ready"),
+        onClick: () => props.onOpenPluginSetup(enabledEntry.option.slug),
+      }
+    : pendingAuthEntry?.matched
+      ? {
+          dotClass: "is-pending",
+          label: isConnectingMcp
+            ? t("正在授权 Figma…", "Authorizing Figma…")
+            : t("Figma MCP 待授权 · 点击授权", "Figma MCP Needs Auth · Click to Connect"),
+          onClick: () =>
+            void handleConnectServer(pendingAuthEntry.matched!.id, pendingAuthEntry.option.slug),
+        }
+      : disabledEntry
+        ? {
+            dotClass: "is-pending",
+            label: t("Figma MCP 未启用 · 管理", "Figma MCP Disabled · Manage"),
+            onClick: () => props.onOpenPluginSetup(disabledEntry.option.slug),
+          }
+        : {
+            dotClass: "is-missing",
+            label: t("配置 Figma MCP", "Configure Figma MCP"),
+            onClick: () => props.onOpenPluginSetup("figma"),
+          };
+
+  const dropzoneTitle = importing
+    ? zh
+      ? `正在离线解析 ${selectedFilename || "Figma 文件"}…`
+      : `Parsing ${selectedFilename || "Figma file"} offline…`
+    : selectedFilename
+      ? zh
+        ? `已选择：${selectedFilename}`
+        : `Selected: ${selectedFilename}`
+      : t("点击选择或拖入本地文件", "Click to choose or drop a local file");
+
+  const dropzoneHint = importing
+    ? t("正在提取图层树、色板与切图资源…", "Extracting layer tree, color palette, and assets…")
+    : selectedFileSize !== null && importResult
+      ? `${formatBytes(selectedFileSize)} · ${t("点击可重新选择", "Click to reselect")}`
+      : t("支持 .fig · .jam · .deck 离线解析", "Supports offline parsing for .fig · .jam · .deck");
+
+  const canSubmit = tab === "file" ? Boolean(importResult) && !importing : urlInfo.valid;
 
   return createPortal(
     <div
@@ -287,268 +453,229 @@ export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
         if (event.target === event.currentTarget) props.onClose();
       }}
     >
-      <div className="loom-figma-modal" role="dialog" aria-modal="true" aria-labelledby="loom-figma-modal-title">
+      <div
+        className="loom-figma-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="loom-figma-modal-title"
+      >
         <div className="loom-figma-modal-header">
-          <div>
-            <div className="loom-figma-modal-title-row">
-              <Layers size={16} aria-hidden="true" />
-              <h2 id="loom-figma-modal-title" className="loom-figma-modal-title">
-                导入 Figma 设计稿
-              </h2>
-            </div>
+          <div className="loom-figma-modal-heading">
+            <h2 id="loom-figma-modal-title" className="loom-figma-modal-title">
+              {t("导入 Figma 设计稿", "Import Figma Design")}
+            </h2>
             <p className="loom-figma-modal-subtitle">
-              支持离线解析本地 .fig / .jam / .deck，也支持通过 Figma MCP 直连在线链接。生成后仅填入输入框，不会自动发送。
+              {t(
+                "解析图层结构与设计 Token，导入后自动填入当前输入框。",
+                "Parse layer structure and design tokens, then stage into the composer.",
+              )}
             </p>
           </div>
-          <button type="button" className="loom-figma-modal-close" onClick={props.onClose} aria-label="关闭">
-            <X size={16} />
+          <button
+            type="button"
+            className="loom-figma-modal-close"
+            onClick={props.onClose}
+            aria-label={t("关闭弹窗", "Close dialog")}
+          >
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="loom-figma-modal-tabs" role="tablist">
+        <div className="loom-figma-modal-tabs" role="tablist" aria-label={t("导入方式", "Import method")}>
           <button
             type="button"
             role="tab"
-            className="loom-figma-modal-tab"
             aria-selected={tab === "file"}
-            onClick={() => {
-              setTab("file");
-              setError(null);
-            }}
+            className="loom-figma-modal-tab"
+            onClick={() => setTab("file")}
           >
-            <FileInput size={14} aria-hidden="true" />
-            <span>本地文件 (.fig / .jam / .deck)</span>
+            <FileUp size={15} aria-hidden="true" />
+            <span>{t("本地文件", "Local file")}</span>
           </button>
           <button
             type="button"
             role="tab"
-            className="loom-figma-modal-tab"
             aria-selected={tab === "url"}
-            onClick={() => {
-              setTab("url");
-              setError(null);
-            }}
+            className="loom-figma-modal-tab"
+            onClick={() => setTab("url")}
           >
-            <Link2 size={14} aria-hidden="true" />
-            <span>Figma 链接 &amp; MCP</span>
+            <Link2 size={15} aria-hidden="true" />
+            <span>{t("Figma 链接", "Figma link")}</span>
           </button>
         </div>
 
-        <div className="loom-figma-modal-body">
-          {error ? <div className="loom-figma-error">{error}</div> : null}
+        {error ? <div className="loom-figma-error">{error}</div> : null}
 
-          {tab === "file" ? (
-            <>
-              <div className="loom-figma-field">
-                <label className="loom-figma-field-label" htmlFor="loom-figma-file-notes">
-                  <span>补充需求（可选，解析前填写会自动写入上下文提示词）</span>
-                </label>
-                <Input
-                  id="loom-figma-file-notes"
-                  type="text"
-                  className="loom-figma-input"
-                  placeholder="例如：先还原首页 Hero 和导航栏，保持主色调与字体层级"
-                  value={fileNotes}
-                  onChange={(e) => setFileNotes(e.target.value)}
-                />
-              </div>
-
-              <label
-                className={`loom-figma-dropzone${dragOver ? " is-dragover" : ""}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  const file = e.dataTransfer?.files?.[0];
+        {tab === "file" ? (
+          <div role="tabpanel" className="loom-figma-panel">
+            <label
+              className={`loom-figma-dropzone${dragOver ? " is-dragover" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const file = e.dataTransfer?.files?.[0];
+                if (file) void processLocalFile(file);
+              }}
+            >
+              <input
+                type="file"
+                accept=".fig,.jam,.deck"
+                disabled={importing}
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = "";
                   if (file) void processLocalFile(file);
                 }}
-              >
-                <input
-                  type="file"
-                  accept=".fig,.jam,.deck"
-                  disabled={importing}
-                  onChange={(e) => {
-                    const file = e.currentTarget.files?.[0];
-                    e.currentTarget.value = "";
-                    if (file) void processLocalFile(file);
-                  }}
-                />
-                <FileIcon size={20} aria-hidden="true" />
-                <div className="loom-figma-dropzone-title">
-                  {importing
-                    ? `正在离线解析 ${selectedFilename || "Figma 文件"}…`
-                    : selectedFilename
-                      ? `已选择：${selectedFilename}（点击或拖入可替换）`
-                      : "点击选择或拖入 .fig / .jam / .deck 文件"}
-                </div>
-                <div className="loom-figma-dropzone-hint">
-                  完全本地解析，无需 Figma 账号或联网；自动提取图层树、色板、字体、切图与缩略图写入工作区 figma/ 目录。
-                </div>
-              </label>
+              />
+              <div className="loom-figma-dropzone-icon" aria-hidden="true">
+                <FilePlus2 size={20} strokeWidth={1.75} />
+              </div>
+              <div className="loom-figma-dropzone-text">
+                <span className="loom-figma-dropzone-title">{dropzoneTitle}</span>
+                <span className="loom-figma-dropzone-hint">{dropzoneHint}</span>
+              </div>
+            </label>
 
-              {importResult ? (
-                <div className="loom-figma-preview-card">
-                  <div className="loom-figma-preview-top">
-                    {importResult.thumbnailBase64 ? (
-                      <img
-                        className="loom-figma-preview-thumb"
-                        src={`data:image/png;base64,${importResult.thumbnailBase64}`}
-                        alt={importResult.label}
-                      />
-                    ) : null}
-                    <div className="loom-figma-preview-meta">
-                      <div className="loom-figma-preview-name">{importResult.label}</div>
-                      <div className="loom-figma-stats-row">
-                        <span className="loom-figma-stat-pill">{importResult.inventory.pageCount} 页面</span>
-                        <span className="loom-figma-stat-pill">{importResult.inventory.frameCount} 画板</span>
-                        <span className="loom-figma-stat-pill">{importResult.inventory.nodeCount} 节点</span>
-                        <span className="loom-figma-stat-pill">{importResult.inventory.componentCount} 组件</span>
-                        <span className="loom-figma-stat-pill">{importResult.inventory.assetCount} 切图</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {importResult.inventory.colors.length > 0 ? (
-                    <div className="loom-figma-swatches">
-                      {importResult.inventory.colors.slice(0, 8).map((color) => (
-                        <span key={color} className="loom-figma-swatch">
-                          <span className="loom-figma-swatch-dot" style={{ background: color }} />
-                          {color}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {importResult.inventory.warnings.length > 0 ? (
-                    <ul className="loom-figma-warnings">
-                      {importResult.inventory.warnings.map((w, idx) => (
-                        <li key={`${idx}-${w}`}>{w}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  <div className="loom-figma-field">
-                    <label className="loom-figma-field-label" htmlFor="loom-figma-result-prompt">
-                      <span>将填入输入框的提示词（可先微调）</span>
-                      <span>目录：{importResult.snapshotDir}</span>
-                    </label>
-                    <Textarea
-                      id="loom-figma-result-prompt"
-                      className="loom-figma-textarea"
-                      value={editableFilePrompt}
-                      onChange={(e) => setEditableFilePrompt(e.target.value)}
+            {importResult ? (
+              <div className="loom-figma-preview-card">
+                <div className="loom-figma-preview-top">
+                  {importResult.thumbnailBase64 ? (
+                    <img
+                      className="loom-figma-preview-thumb"
+                      src={`data:image/png;base64,${importResult.thumbnailBase64}`}
+                      alt={importResult.label}
                     />
+                  ) : null}
+                  <div className="loom-figma-preview-meta">
+                    <div className="loom-figma-preview-name">{importResult.label}</div>
+                    <div className="loom-figma-stats-row">
+                      <span className="loom-figma-stat-pill">
+                        {importResult.inventory.pageCount} {t("页面", "pages")}
+                      </span>
+                      <span className="loom-figma-stat-pill">
+                        {importResult.inventory.frameCount} {t("画板", "frames")}
+                      </span>
+                      <span className="loom-figma-stat-pill">
+                        {importResult.inventory.nodeCount} {t("节点", "nodes")}
+                      </span>
+                      <span className="loom-figma-stat-pill">
+                        {importResult.inventory.assetCount} {t("切图", "assets")}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <div className="loom-figma-field">
-                <label className="loom-figma-field-label" htmlFor="loom-figma-url-input">
-                  <span>Figma 设计链接</span>
-                  {urlInfo.valid ? (
-                    <span>
-                      {urlInfo.kindLabel}
-                      {urlInfo.nodeId ? ` · Node ${urlInfo.nodeId}` : ""}
-                    </span>
-                  ) : null}
-                </label>
-                <Input
-                  id="loom-figma-url-input"
-                  type="url"
-                  className="loom-figma-input"
-                  placeholder="https://www.figma.com/design/xxxx/Project?node-id=1-2"
-                  value={figmaUrl}
-                  onChange={(e) => setFigmaUrl(e.target.value)}
-                />
-                {figmaUrl.trim() && !urlInfo.valid ? (
-                  <div className="loom-figma-url-meta">请粘贴包含 /design/、/file/、/board/ 或 /slides/ 的 Figma 链接。</div>
+
+                {importResult.inventory.colors.length > 0 ? (
+                  <div className="loom-figma-swatches">
+                    {importResult.inventory.colors.slice(0, 6).map((color) => (
+                      <span key={color} className="loom-figma-swatch">
+                        <span className="loom-figma-swatch-dot" style={{ background: color }} />
+                        {color}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+
+                {importResult.inventory.warnings.length > 0 ? (
+                  <ul className="loom-figma-warnings">
+                    {importResult.inventory.warnings.map((w, idx) => (
+                      <li key={`${idx}-${w}`}>{w}</li>
+                    ))}
+                  </ul>
                 ) : null}
               </div>
+            ) : null}
+          </div>
+        ) : (
+          <div role="tabpanel" className="loom-figma-panel">
+            <div className="loom-figma-label-row">
+              <label htmlFor="loom-figma-url-input" className="loom-figma-label">
+                {t("设计稿或节点链接", "Design or node link")}
+              </label>
+              <button
+                type="button"
+                className="loom-figma-mcp-pill"
+                disabled={isConnectingMcp}
+                onClick={mcpPillState.onClick}
+              >
+                <span className={`loom-figma-mcp-dot ${mcpPillState.dotClass}`} aria-hidden="true" />
+                <span>{mcpPillState.label}</span>
+              </button>
+            </div>
 
-              <div className="loom-figma-field">
-                <label className="loom-figma-field-label" htmlFor="loom-figma-url-notes">
-                  <span>你想让助手怎么做（可选）</span>
-                </label>
-                <Textarea
-                  id="loom-figma-url-notes"
-                  className="loom-figma-textarea"
-                  placeholder="例如：帮我读取这个页面并按响应式卡片布局实现成 React 页面"
-                  value={urlNotes}
-                  onChange={(e) => setUrlNotes(e.target.value)}
-                />
-              </div>
+            <div className="loom-figma-url-wrap">
+              <span className="loom-figma-url-icon" aria-hidden="true">
+                <Link2 size={16} />
+              </span>
+              <input
+                id="loom-figma-url-input"
+                type="url"
+                className="loom-figma-text-input is-url"
+                placeholder="https://www.figma.com/design/..."
+                aria-label={t("Figma 链接", "Figma link")}
+                value={figmaUrl}
+                onChange={(e) => setFigmaUrl(e.target.value)}
+              />
+            </div>
 
-              <div className="loom-figma-field">
-                <div className="loom-figma-field-label">
-                  <span>可用的 Figma MCP 连接（按需任选其一配置）</span>
-                  <span>{hasEnabledFigmaMcp ? "已检测到可用 MCP" : "尚未启用 MCP"}</span>
-                </div>
-                <div className="loom-figma-mcp-list">
-                  {activeFigmaServers.map((entry) => (
-                    <div
-                      key={entry.option.slug}
-                      className={`loom-figma-mcp-card${entry.status === "enabled" ? " is-ready" : ""}`}
-                    >
-                      <div className="loom-figma-mcp-info">
-                        <div className="loom-figma-mcp-title-row">
-                          <span className="loom-figma-mcp-name">{entry.option.title}</span>
-                          <span className="loom-figma-mcp-badge">{entry.option.badge}</span>
-                          {entry.status === "enabled" ? (
-                            <span className="loom-figma-mcp-badge is-ready">
-                              <Check size={10} aria-hidden="true" /> 已就绪
-                            </span>
-                          ) : (
-                            <span className="loom-figma-mcp-badge">
-                              {entry.status === "disabled" ? "已安装未启用" : "未配置"}
-                            </span>
-                          )}
-                        </div>
-                        <div className="loom-figma-mcp-desc">{entry.option.description}</div>
-                      </div>
-                      <Button
-                        variant={entry.status === "enabled" ? "ghost" : "secondary"}
-                        size="xs"
-                        type="button"
-                        onClick={() => props.onOpenPluginSetup(entry.option.slug)}
-                      >
-                        <span>{entry.status === "missing" ? "去配置" : "管理"}</span>
-                        <ExternalLink size={12} aria-hidden="true" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+            {figmaUrl.trim() && !urlInfo.valid ? (
+              <p className="loom-figma-helper is-error">
+                {t(
+                  "请粘贴包含 /design/、/file/、/board/ 或 /slides/ 的 Figma 链接。",
+                  "Paste a Figma link containing /design/, /file/, /board/, or /slides/.",
+                )}
+              </p>
+            ) : urlInfo.valid ? (
+              <p className="loom-figma-helper">
+                {t("已识别：", "Detected: ")}
+                {urlInfo.kindLabel}
+                {urlInfo.nodeId ? ` · Node ${urlInfo.nodeId}` : ""}
+              </p>
+            ) : (
+              <p className="loom-figma-helper">
+                {t(
+                  "支持粘贴整个文件或指定 Frame 节点链接（含 node-id）。",
+                  "Supports full file links or specific Frame links (with node-id).",
+                )}
+              </p>
+            )}
+          </div>
+        )}
+
+        <label className="loom-figma-field" htmlFor="loom-figma-notes-input">
+          <span className="loom-figma-label">{t("补充需求（可选）", "Additional notes (optional)")}</span>
+          <input
+            id="loom-figma-notes-input"
+            type="text"
+            className="loom-figma-text-input"
+            placeholder={t(
+              "例如：优先还原首页 Hero 与导航栏，保持主色调与字体层级",
+              "e.g., Focus on the hero section and navbar, preserving colors and typography",
+            )}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </label>
 
         <div className="loom-figma-modal-footer">
-          <span className="loom-figma-footer-note">只填草稿不自动发送，可继续编辑文字或补充参考图</span>
+          <span className="loom-figma-footer-note">{t("仅填入草稿，不自动发送", "Staged as draft only, not sent automatically")}</span>
           <div className="loom-figma-footer-actions">
-            <Button variant="ghost" size="sm" type="button" onClick={props.onClose}>
-              取消
-            </Button>
-            {tab === "file" ? (
-              <Button
-                variant="primary"
-                size="sm"
-                type="button"
-                disabled={!importResult || importing}
-                onClick={() => void handleStageFile()}
-              >
-                填入输入框
-              </Button>
-            ) : (
-              <Button variant="primary" size="sm" type="button" disabled={!urlInfo.valid} onClick={handleStageUrl}>
-                生成提示词并填入
-              </Button>
-            )}
+            <button type="button" className="loom-figma-btn-secondary" onClick={props.onClose}>
+              {t("取消", "Cancel")}
+            </button>
+            <button
+              type="button"
+              className="loom-figma-btn-primary"
+              disabled={!canSubmit}
+              onClick={() => (tab === "file" ? void handleStageFile() : handleStageUrl())}
+            >
+              {t("填入输入框", "Insert into composer")}
+            </button>
           </div>
         </div>
       </div>

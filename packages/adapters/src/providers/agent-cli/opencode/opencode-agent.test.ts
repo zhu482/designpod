@@ -37,7 +37,7 @@ describe("openCodeAgent", () => {
     expect(readdirSync(launch.env.OPENCODE_CONFIG_DIR!)).toEqual([]);
     expect(readdirSync(launch.env.XDG_CONFIG_HOME!)).toEqual([]);
     const config = JSON.parse(readFileSync(launch.env.OPENCODE_CONFIG!, "utf8"));
-    const permission = { "*": "deny", "odb_*": "allow" };
+    const permission = { "*": "deny", websearch: "allow", webfetch: "allow", "odb_*": "allow" };
     expect(config).toMatchObject({
       permission,
       default_agent: "odb",

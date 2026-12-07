@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -7,14 +7,14 @@
       content="default-src 'none'; style-src 'self'; img-src 'self' data:; script-src 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Open DesignBot — 开源本地优先的 AI 设计搭档</title>
+    <title>Open DesignBot — Open-source local-first AI design studio</title>
     <link rel="stylesheet" href="./tokens.css" />
     <link rel="stylesheet" href="./setup.css" />
   </head>
   <body>
     <header class="titlebar">
       <span class="titlebar-spacer" aria-hidden="true"></span>
-      <button id="quit" class="titlebar-quit" type="button">退出</button>
+      <button id="quit" class="titlebar-quit" type="button">Quit</button>
     </header>
 
     <main class="splash-shell">
@@ -22,18 +22,11 @@
         <section class="splash-inner">
           <div class="splash-stack">
             <div class="art-frame">
-              <img src="./art-studio.jpg" alt="Open DesignBot 3D 工作室" class="art-image" />
+              <img src="./brand-icon.png" alt="Open DesignBot" class="art-image" draggable="false" />
             </div>
 
             <div class="brand-block">
               <div class="brand-row">
-                <span class="brand-badge" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                    <path d="m3.3 7 8.7 5 8.7-5" />
-                    <path d="M12 22V12" />
-                  </svg>
-                </span>
                 <h1 class="brand-title">Open DesignBot</h1>
               </div>
 
@@ -41,7 +34,7 @@
                 id="stack-progress"
                 class="progress-track"
                 role="progressbar"
-                aria-label="正在启动本地创意工作室"
+                aria-label="Starting local creative studio"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="0"
@@ -50,7 +43,7 @@
               </div>
 
               <p id="stack-phase" class="phase-text" role="status" aria-live="polite">
-                正在启动本地创意工作室…
+                Starting local creative studio…
               </p>
               <p id="stack-detail" class="detail-text" hidden></p>
             </div>
@@ -59,9 +52,9 @@
               <p id="status" class="status-text" role="alert"></p>
               <p id="stack-hint" class="hint-text" hidden></p>
               <div class="recovery-actions">
-                <button id="retry" class="primary-pill" type="button">重试启动</button>
+                <button id="retry" class="primary-pill" type="button">Retry launch</button>
                 <button id="stack-details" class="ghost-pill" type="button" aria-expanded="false" hidden>
-                  查看日志
+                  View logs
                 </button>
               </div>
               <pre id="stack-output" class="stack-output" hidden></pre>

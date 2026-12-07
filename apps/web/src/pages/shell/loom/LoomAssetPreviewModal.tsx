@@ -1,12 +1,5 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  Maximize2,
-  Minimize2,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   type ButtonHTMLAttributes,
   type PointerEvent as ReactPointerEvent,
@@ -72,7 +65,7 @@ export function AssetPrimaryButton({
     <button
       type="button"
       {...props}
-      className={`inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-4 py-2.5 text-[13px] font-medium text-primary-foreground shadow-[0_6px_18px_rgba(20,21,24,0.16)] transition-colors duration-150 hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 ${className}`}
+      className={`inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-4 py-2.5 text-body-sm font-medium text-primary-foreground shadow-[0_6px_18px_rgba(20,21,24,0.16)] transition-colors duration-150 hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
@@ -90,9 +83,9 @@ export function AssetSecondaryButton({
       type="button"
       aria-pressed={active || undefined}
       {...props}
-      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[12px] font-medium text-foreground transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 ${
+      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-label font-medium text-foreground transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 ${
         active
-          ? "bg-[#F4F2F7] text-foreground ring-1 ring-[#C7BEDB]/55 dark:bg-secondary dark:ring-border"
+          ? "bg-muted text-foreground ring-1 ring-[#C7BEDB]/55 dark:bg-secondary dark:ring-border"
           : "bg-muted/80 hover:bg-muted"
       } ${className}`}
     >
@@ -145,9 +138,7 @@ export function AssetEditorialCard({
       className={`flex flex-col gap-2.5 rounded-2xl bg-muted/65 p-4 dark:bg-muted/45 ${className}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[14px] font-semibold tracking-[-0.14px] text-foreground">
-          {title}
-        </span>
+        <span className="text-body font-semibold tracking-[-0.14px] text-foreground">{title}</span>
         {action}
       </div>
       {children}
@@ -168,7 +159,7 @@ export function AssetTagPills({
       {tags.slice(0, limit).map((tag) => (
         <span
           key={tag}
-          className="rounded-full bg-muted/75 px-3 py-1 text-[12px] font-medium text-muted-foreground"
+          className="rounded-full bg-muted/75 px-3 py-1 text-label font-medium text-muted-foreground"
         >
           {tag}
         </span>
@@ -193,8 +184,8 @@ export function LoomAssetPreviewModal({
   stageExtraControls,
   onPrev,
   onNext,
-  prevLabel = "上一个 (←)",
-  nextLabel = "下一个 (→)",
+  prevLabel,
+  nextLabel,
   topRightActions,
   primaryAction,
   secondaryActions,
@@ -203,6 +194,9 @@ export function LoomAssetPreviewModal({
   footerRight,
   onClose,
 }: LoomAssetPreviewModalProps) {
+  const { t } = useLingui();
+  const resolvedPrevLabel = prevLabel ?? t`Previous (←)`;
+  const resolvedNextLabel = nextLabel ?? t`Next (→)`;
   const zoomEnabled = allowZoom ?? stageMode === "image";
   const [zoom, setZoom] = useState(100);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -310,7 +304,7 @@ export function LoomAssetPreviewModal({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-[60] flex items-center justify-center bg-[#E6E7EB]/75 p-4 backdrop-blur-md transition-opacity duration-200 sm:p-6 lg:p-8 dark:bg-[#121316]/80"
+        className="fixed inset-0 z-[var(--z-modal,60)] flex items-center justify-center bg-black/45 p-4 backdrop-blur-md transition-opacity duration-200 sm:p-6 lg:p-8 dark:bg-black/75"
       >
         {/* Subtle Ethereal Ambient Glow Behind Modal */}
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -319,15 +313,15 @@ export function LoomAssetPreviewModal({
         </div>
 
         {/* Elevated Universal Multi-Modality Preview Shell */}
-        <div className="relative z-10 grid h-[min(700px,88vh)] w-full max-w-5xl grid-cols-1 overflow-hidden rounded-[24px] border border-border/50 bg-card shadow-[0_24px_64px_rgba(20,21,24,0.14)] lg:grid-cols-12 dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
+        <div className="relative z-10 grid h-[min(700px,88vh)] w-full max-w-5xl grid-cols-1 overflow-hidden rounded-[16px] border border-border/80 bg-dialog shadow-[0_18px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] lg:grid-cols-12 dark:shadow-[0_24px_64px_rgba(0,0,0,0.45)]">
           {/* LEFT: Gallery / Multi-Modality Stage (7 cols) */}
-          <div className="relative flex min-h-0 flex-col items-center justify-between overflow-hidden bg-[#F5F5F7] p-5 sm:p-6 lg:col-span-7 dark:bg-[#18191D]">
+          <div className="relative flex min-h-0 flex-col items-center justify-between overflow-hidden bg-muted/70 p-5 sm:p-6 lg:col-span-7 dark:bg-muted/35">
             {/* Top Stage Metadata Pill */}
             <div className="z-10 flex w-full items-center justify-between gap-2">
               {stageBadgeLeft || stageBadgeRight ? (
                 <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/40 bg-card/90 px-3 py-1 shadow-[0_4px_12px_rgba(20,21,24,0.04)] backdrop-blur-md">
                   {stageBadgeLeft ? (
-                    <span className="truncate text-[12px] font-medium text-foreground">
+                    <span className="truncate text-label font-medium text-foreground">
                       {stageBadgeLeft}
                     </span>
                   ) : null}
@@ -335,7 +329,7 @@ export function LoomAssetPreviewModal({
                     <span aria-hidden="true" className="h-3 w-px shrink-0 bg-border/70" />
                   ) : null}
                   {stageBadgeRight ? (
-                    <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted-foreground">
+                    <span className="shrink-0 font-mono text-label tabular-nums text-muted-foreground">
                       {stageBadgeRight}
                     </span>
                   ) : null}
@@ -351,10 +345,10 @@ export function LoomAssetPreviewModal({
               className="relative my-3 flex min-h-0 w-full flex-1 items-center justify-center"
             >
               {onPrev ? (
-                <IconTooltip label={prevLabel}>
+                <IconTooltip label={resolvedPrevLabel}>
                   <button
                     type="button"
-                    aria-label={prevLabel}
+                    aria-label={resolvedPrevLabel}
                     onClick={onPrev}
                     className="absolute start-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-colors duration-150 hover:bg-card"
                   >
@@ -399,10 +393,10 @@ export function LoomAssetPreviewModal({
               )}
 
               {onNext ? (
-                <IconTooltip label={nextLabel}>
+                <IconTooltip label={resolvedNextLabel}>
                   <button
                     type="button"
-                    aria-label={nextLabel}
+                    aria-label={resolvedNextLabel}
                     onClick={onNext}
                     className="absolute end-0 z-20 flex size-9 items-center justify-center rounded-full border border-border/50 bg-card/90 text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.08)] backdrop-blur-md transition-colors duration-150 hover:bg-card"
                   >
@@ -419,7 +413,7 @@ export function LoomAssetPreviewModal({
                   <>
                     <button
                       type="button"
-                      aria-label="缩小"
+                      aria-label={t`Zoom out`}
                       disabled={zoom <= MIN_ZOOM}
                       onClick={handleZoomOut}
                       className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35"
@@ -428,15 +422,15 @@ export function LoomAssetPreviewModal({
                     </button>
                     <button
                       type="button"
-                      title="重置为 100%"
+                      title={t`Reset to 100%`}
                       onClick={resetTransform}
-                      className="min-w-[46px] rounded-full px-1.5 py-0.5 text-center font-mono text-[12px] tabular-nums text-foreground transition-colors hover:bg-muted"
+                      className="min-w-[46px] rounded-full px-1.5 py-0.5 text-center font-mono text-label tabular-nums text-foreground transition-colors hover:bg-muted"
                     >
                       {zoom}%
                     </button>
                     <button
                       type="button"
-                      aria-label="放大"
+                      aria-label={t`Zoom in`}
                       disabled={zoom >= MAX_ZOOM}
                       onClick={handleZoomIn}
                       className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35"
@@ -456,10 +450,10 @@ export function LoomAssetPreviewModal({
                   <button
                     type="button"
                     onClick={() => setFullscreen(true)}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-muted"
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-label font-medium text-foreground transition-colors hover:bg-muted"
                   >
                     <Maximize2 className="size-3.5" />
-                    <span>全屏</span>
+                    <span>{t`Fullscreen`}</span>
                   </button>
                 ) : null}
               </div>
@@ -475,7 +469,7 @@ export function LoomAssetPreviewModal({
               {/* Top Utility Row */}
               <div className="flex items-center justify-between gap-2">
                 {categoryBadge ? (
-                  <span className="truncate rounded-full bg-[#F4F2F7] px-3 py-1 text-[12px] font-medium text-foreground dark:bg-muted">
+                  <span className="truncate rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground dark:bg-muted">
                     {categoryBadge}
                   </span>
                 ) : (
@@ -483,7 +477,7 @@ export function LoomAssetPreviewModal({
                 )}
                 <div className="flex shrink-0 items-center gap-1">
                   {topRightActions}
-                  <AssetIconButton label="关闭详情 (Esc)" onClick={onClose}>
+                  <AssetIconButton label={t`Close details (Esc)`} onClick={onClose}>
                     <X className="size-[18px]" />
                   </AssetIconButton>
                 </div>
@@ -495,7 +489,7 @@ export function LoomAssetPreviewModal({
                   {title}
                 </h2>
                 {filteredSpecs.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[12px] tabular-nums text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-label tabular-nums text-muted-foreground">
                     {filteredSpecs.map((spec, idx) => (
                       <span key={`${spec}-${idx}`} className="inline-flex items-center gap-2">
                         {idx > 0 ? <span aria-hidden="true">·</span> : null}
@@ -523,7 +517,7 @@ export function LoomAssetPreviewModal({
             {/* Quiet Footer */}
             {footerLeft || footerRight ? (
               <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border/40 px-5 py-3.5 sm:px-6">
-                <div className="min-w-0 truncate text-[12px] font-medium text-muted-foreground">
+                <div className="min-w-0 truncate text-label font-medium text-muted-foreground">
                   {footerLeft}
                 </div>
                 <div className="shrink-0">{footerRight}</div>
@@ -538,18 +532,18 @@ export function LoomAssetPreviewModal({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`${title} · 全屏预览`}
+          aria-label={t`${title} · Fullscreen preview`}
           onClick={(e) => {
             if (e.target === e.currentTarget) setFullscreen(false);
           }}
-          className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#121316]/92 p-6 backdrop-blur-lg"
+          className="fixed inset-0 z-[var(--z-popover,70)] flex flex-col items-center justify-center bg-[#121316]/92 p-6 backdrop-blur-lg"
         >
           <div className="absolute end-5 top-5 z-20 flex items-center gap-2">
             {zoomEnabled ? (
               <div className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2 py-1 text-white backdrop-blur-md">
                 <button
                   type="button"
-                  aria-label="缩小"
+                  aria-label={t`Zoom out`}
                   onClick={handleZoomOut}
                   className="flex size-7 items-center justify-center rounded-full hover:bg-white/15"
                 >
@@ -558,13 +552,13 @@ export function LoomAssetPreviewModal({
                 <button
                   type="button"
                   onClick={resetTransform}
-                  className="min-w-[44px] text-center font-mono text-[12px] tabular-nums"
+                  className="min-w-[44px] text-center font-mono text-label tabular-nums"
                 >
                   {zoom}%
                 </button>
                 <button
                   type="button"
-                  aria-label="放大"
+                  aria-label={t`Zoom in`}
                   onClick={handleZoomIn}
                   className="flex size-7 items-center justify-center rounded-full hover:bg-white/15"
                 >
@@ -575,17 +569,17 @@ export function LoomAssetPreviewModal({
             <button
               type="button"
               onClick={() => setFullscreen(false)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3.5 py-1.5 text-[12px] font-medium text-white backdrop-blur-md transition-colors hover:bg-black/75"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3.5 py-1.5 text-label font-medium text-white backdrop-blur-md transition-colors hover:bg-black/75"
             >
               <Minimize2 className="size-3.5" />
-              <span>退出全屏</span>
+              <span>{t`Exit fullscreen`}</span>
             </button>
           </div>
 
           {onPrev ? (
             <button
               type="button"
-              aria-label={prevLabel}
+              aria-label={resolvedPrevLabel}
               onClick={onPrev}
               className="absolute start-5 z-20 flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/75"
             >
@@ -621,7 +615,7 @@ export function LoomAssetPreviewModal({
           {onNext ? (
             <button
               type="button"
-              aria-label={nextLabel}
+              aria-label={resolvedNextLabel}
               onClick={onNext}
               className="absolute end-5 z-20 flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/75"
             >

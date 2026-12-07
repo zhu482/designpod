@@ -57,7 +57,18 @@ export function ResizableSidePanel({
   const [dragging, setDragging] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   const drag = useRef<{ x: number; width: number; direction: number } | null>(null);
+  const latestWidthRef = useRef<number | null>(null);
+  const dragFrameRef = useRef<number | null>(null);
   const width = Math.max(MIN_WIDTH, Math.min(maxWidth, preferredWidth));
+
+  useEffect(() => {
+    return () => {
+      if (dragFrameRef.current !== null) {
+        window.cancelAnimationFrame(dragFrameRef.current);
+        dragFrameRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -123,15 +134,28 @@ export function ResizableSidePanel({
   }, [overlays, onOverlays]);
   useEventListener(window, "resize", () => setViewportWidth(window.innerWidth));
 
+  function setWidthFromUser(next: number) {
+    setPreferredWidth(Math.max(MIN_WIDTH, Math.min(maximumWidth(reservedLeadingPx), next)));
+  }
+
+  function flushDragWidth() {
+    if (dragFrameRef.current !== null) {
+      window.cancelAnimationFrame(dragFrameRef.current);
+      dragFrameRef.current = null;
+    }
+    const next = latestWidthRef.current;
+    latestWidthRef.current = null;
+    if (next !== null) {
+      setWidthFromUser(next);
+    }
+  }
+
   function stopDrag(event: PointerEvent<HTMLHRElement>) {
     drag.current = null;
+    flushDragWidth();
     setDragging(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
-  }
-
-  function setWidthFromUser(next: number) {
-    setPreferredWidth(Math.max(MIN_WIDTH, Math.min(maximumWidth(reservedLeadingPx), next)));
   }
 
   return (
@@ -141,10 +165,10 @@ export function ResizableSidePanel({
       data-testid="side-panel"
       data-panel={panel}
       data-overlay={overlay || undefined}
-      style={{ "--panel-width": `${width}px` } as CSSProperties}
-      className={`absolute inset-y-0 end-0 z-20 flex min-h-0 shrink-0 flex-col overflow-hidden focus:outline-none ${overlay ? "md:absolute" : "md:relative"} ${dragging ? "" : "transition-[width] duration-200 ease-out motion-reduce:transition-none"} ${
+      style={{ "--panel-width": `${width}px`, ...(open ? { contain: "layout paint style" } : {}) } as CSSProperties}
+      className={`absolute inset-y-0 end-0 z-20 flex min-h-0 shrink-0 flex-col overflow-hidden focus:outline-none ${overlay ? "md:absolute" : "md:relative"} ${
         open
-          ? "w-full max-w-[384px] bg-card/95 backdrop-blur-md md:my-3 md:me-3 md:w-(--panel-width) md:max-w-none md:rounded-3xl md:border md:border-white/80 md:shadow-[0_8px_32px_rgba(20,21,24,0.05)] dark:md:border-border"
+          ? `${dragging ? "" : "rk-hud-pop-left "}w-full max-w-[384px] bg-card md:my-3 md:me-3 md:w-(--panel-width) md:max-w-none md:rounded-3xl md:border md:border-black/[0.08] md:shadow-[0_8px_32px_rgba(20,21,24,0.06)] dark:md:border-border`
           : "pointer-events-none w-0"
       }`}
     >
@@ -169,15 +193,28 @@ export function ResizableSidePanel({
             setDragging(true);
           }}
           onPointerMove={(event) => {
-            if (drag.current)
-              setWidthFromUser(
-                drag.current.width + (drag.current.x - event.clientX) * drag.current.direction,
-              );
+            if (!drag.current) return;
+            const rawNext =
+              drag.current.width + (drag.current.x - event.clientX) * drag.current.direction;
+            const clamped = Math.max(
+              MIN_WIDTH,
+              Math.min(maximumWidth(reservedLeadingPx), rawNext),
+            );
+            latestWidthRef.current = clamped;
+            if (dragFrameRef.current === null) {
+              dragFrameRef.current = window.requestAnimationFrame(() => {
+                dragFrameRef.current = null;
+                if (latestWidthRef.current !== null) {
+                  panelRef.current?.style.setProperty("--panel-width", `${latestWidthRef.current}px`);
+                }
+              });
+            }
           }}
           onPointerUp={stopDrag}
           onPointerCancel={stopDrag}
           onLostPointerCapture={() => {
             drag.current = null;
+            flushDragWidth();
             setDragging(false);
           }}
           onKeyDown={(event) => {

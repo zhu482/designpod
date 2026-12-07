@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -106,5 +107,28 @@ export async function startToolServer(
         http.closeAllConnections();
         http.close(() => resolve());
       }),
+  };
+}
+
+export function mcpErrorResult(text: string): CallToolResult {
+  return { isError: true, content: [{ type: "text", text }] };
+}
+
+export function toMcpToolResult(
+  result: AgentToolResult<unknown>,
+  finishedShells?: string,
+): CallToolResult {
+  const content: CallToolResult["content"] = [];
+  for (const part of result?.content ?? []) {
+    if (part.type === "text") content.push({ type: "text", text: part.text });
+    else if (part.type === "image") {
+      content.push({ type: "image", data: part.data, mimeType: part.mimeType });
+    }
+  }
+  if (finishedShells) content.push({ type: "text", text: finishedShells });
+  const details = result?.details as { error?: unknown; isError?: unknown } | undefined;
+  return {
+    content: content.length ? content : [{ type: "text", text: "ok" }],
+    ...(details?.error != null || details?.isError === true ? { isError: true } : {}),
   };
 }

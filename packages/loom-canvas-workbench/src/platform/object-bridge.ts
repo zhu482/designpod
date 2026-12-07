@@ -1,5 +1,6 @@
 import type { CanvasBasicNode } from '../workbench/BasicCanvasNode';
 import { cr } from '../locales/canvas-remainder';
+import { getCanvasActiveLocale } from './canvas-locale';
 
 export type CanvasObjectReference = {
   projectId: string;
@@ -89,26 +90,36 @@ export function canvasObjectReference(projectId: string, node: CanvasBasicNode, 
     return { projectId, nodeId: node.id, kind: 'clip', label: node.title || cr().canvasObject, text: summary, path: node.projectFilePath, intent };
   }
   if (node.kind === 'browser') {
+    const isZh = getCanvasActiveLocale() === 'zh-CN';
     const sessionId = `node-${node.id.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 48)}`;
-    const urlLine = node.browserUrl ? `当前网址：${node.browserUrl}` : '当前尚未打开网址';
+    const urlLine = node.browserUrl
+      ? (isZh ? `当前网址：${node.browserUrl}` : `Current URL: ${node.browserUrl}`)
+      : (isZh ? '当前尚未打开网址' : 'No page loaded yet');
     const summary = [
-      `画布浏览器节点（node_id: ${node.id}，session_id: ${sessionId}）`,
+      isZh
+        ? `画布浏览器节点（node_id: ${node.id}，session_id: ${sessionId}）`
+        : `Canvas browser node (node_id: ${node.id}, session_id: ${sessionId})`,
       urlLine,
-      node.text?.trim() ? `页面摘要：\n${node.text.trim().slice(0, 1200)}` : '',
+      node.text?.trim()
+        ? `${isZh ? '页面摘要：' : 'Page summary:'}\n${node.text.trim().slice(0, 1200)}`
+        : '',
     ].filter(Boolean).join('\n');
     return {
       projectId,
       nodeId: node.id,
       kind: 'page',
-      label: node.browserTitle || node.title || '浏览器',
+      label: node.browserTitle || node.title || (isZh ? '浏览器' : 'Browser'),
       text: summary,
       intent,
     };
   }
   if (node.kind === 'design-system') {
-    const dsTitle = node.designSystemSnapshot?.name || node.title || '设计规范';
+    const isZh = getCanvasActiveLocale() === 'zh-CN';
+    const dsTitle = node.designSystemSnapshot?.name || node.title || (isZh ? '设计规范' : 'Design System');
     const summary = [
-      `设计规范卡片（${dsTitle}${node.designSystemId ? ` · id: ${node.designSystemId}` : ''}）`,
+      isZh
+        ? `设计规范卡片（${dsTitle}${node.designSystemId ? ` · id: ${node.designSystemId}` : ''}）`
+        : `Design system card (${dsTitle}${node.designSystemId ? ` · id: ${node.designSystemId}` : ''})`,
       node.text?.trim() ? node.text.trim() : '',
     ].filter(Boolean).join('\n\n');
     return {

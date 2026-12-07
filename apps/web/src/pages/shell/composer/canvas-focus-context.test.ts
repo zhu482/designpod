@@ -14,11 +14,11 @@ import {
 } from "./canvas-focus-context";
 
 describe("canvas-focus-context", () => {
-  it("maps card kinds to concise Chinese labels and chip text", () => {
-    expect(canvasCardKindLabel("browser")).toBe("浏览器");
-    expect(canvasCardKindLabel("imageAsset")).toBe("图片");
-    expect(canvasCardKindLabel("presentation")).toBe("演示文稿");
-    expect(canvasCardKindLabel("unknown")).toBe("卡片");
+  it("maps card kinds to concise labels and chip text", () => {
+    expect(canvasCardKindLabel("browser")).toBe("Browser");
+    expect(canvasCardKindLabel("imageAsset")).toBe("Image");
+    expect(canvasCardKindLabel("presentation")).toBe("Slides");
+    expect(canvasCardKindLabel("unknown")).toBe("Card");
 
     expect(
       formatFocusedCardChipLabel({
@@ -26,15 +26,15 @@ describe("canvas-focus-context", () => {
         title: "Pinterest",
         kind: "browser",
       }),
-    ).toBe("Pinterest · 浏览器");
+    ).toBe("Pinterest · Browser");
 
     expect(
       formatFocusedCardChipLabel({
         id: "img-1",
-        title: "图片",
+        title: "Image",
         kind: "image",
       }),
-    ).toBe("图片");
+    ).toBe("Image");
 
     expect(
       formatFocusedCardChipLabel({
@@ -42,7 +42,7 @@ describe("canvas-focus-context", () => {
         title: "这是一段超过二十二个字的长标题用于验证自动截断省略号效果",
         kind: "text",
       }),
-    ).toBe(`${"这是一段超过二十二个字的长标题用于验证自动截断省略号效果".slice(0, 21)}… · 文本`);
+    ).toBe(`${"这是一段超过二十二个字的长标题用于验证自动截断省略号效果".slice(0, 21)}… · Text`);
   });
 
   it("parses and deduplicates loom:canvas-selection-changed node summaries", () => {
@@ -99,7 +99,7 @@ describe("canvas-focus-context", () => {
     ]);
 
     const ctx = buildFocusedCanvasCardsContext(cards);
-    expect(ctx.tags).toEqual([{ kind: "focus", label: "Pinterest · 浏览器" }]);
+    expect(ctx.tags).toEqual([{ kind: "focus", label: "Pinterest · Browser" }]);
     expect(ctx.hiddenContext).toContain("node_id: basic-browser-1");
     expect(ctx.hiddenContext).toContain("session_id: node-basic-browser-1");
     expect(ctx.hiddenContext).toContain("url: https://www.pinterest.com");
@@ -117,7 +117,7 @@ describe("canvas-focus-context", () => {
     const display = parseUserMessageDisplay(encoded);
     expect(display.body).toBe("帮我搜索圣诞树装饰");
     expect(display.hasHiddenContext).toBe(true);
-    expect(display.tags).toEqual([{ kind: "focus", label: "Pinterest · 浏览器" }]);
+    expect(display.tags).toEqual([{ kind: "focus", label: "Pinterest · Browser" }]);
   });
 
   it("serializes multi-card focus context with count summary and mixed card types", () => {

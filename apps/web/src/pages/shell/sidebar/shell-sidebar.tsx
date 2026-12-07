@@ -11,7 +11,6 @@ import { useUsageHint } from "../../../components/billing/PlanUsage";
 import { useBilling } from "../../../components/billing/SubscriptionGate";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
-import { InviteDialog } from "../../../components/spaces/InviteDialog";
 import { useSignOut } from "../../../lib/auth/sign-out";
 import type { BotsSidebarDensity } from "../../../lib/preferences/bots-sidebar-density-pref";
 import { useQueryUserId } from "../../../lib/query/query";
@@ -80,7 +79,6 @@ export function ShellSidebar({
   archived,
   footerLogos,
   user,
-  boardEnabled,
   navLinks,
   openSettings,
   openIntegrations,
@@ -113,7 +111,6 @@ export function ShellSidebar({
   archived: ReactNode;
   footerLogos: Array<{ name: string; logo?: string | null }>;
   user: User | undefined;
-  boardEnabled: boolean;
   navLinks: NavLink[];
   openSettings: (section: SettingsSection) => void;
   openIntegrations: () => void;
@@ -155,82 +152,90 @@ export function ShellSidebar({
           mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
-      {hiddenForCanvas && !isMobile ? null : !isMobile && collapsed ? (
-        <CollapsedSidebarTrigger
-          bots={bots}
-          createMenuOpen={createMenuOpen}
-          setCreateMenuOpen={setCreateMenuOpen}
-          setCollapsedPref={setCollapsedPref}
-          setMobileSidebarOpen={setMobileOpen}
-          setPanel={setPanel}
-          navigate={navigate}
-          setNewSpaceOpen={setNewSpaceOpen}
-          openAgentImport={openAgentImport}
-          setCreateBotOpen={setCreateBotOpen}
-          query={query}
-          setQuery={setQuery}
-          setSearchOpen={setSearchOpen}
-          showSpaceSearch={showSpaceSearch}
-          searchHits={searchHits}
-          searchLoading={searchLoading}
-          searchError={searchError}
-          retrySearch={retrySearch}
-          jumpToSearchHit={jumpToSearchHit}
-          chatMenu={chatMenu}
-          roster={roster}
-        />
-      ) : (
-        <Sidebar
-          collapsible={isMobile ? "none" : "icon"}
-          side={document.documentElement.dir === "rtl" ? "right" : "left"}
-          data-testid="bots-sidebar"
-          data-space-switch="sidebar"
-          inert={isMobile && !mobileOpen ? true : undefined}
-          aria-hidden={isMobile && !mobileOpen ? true : undefined}
-          data-bots-sidebar-density={density}
-          data-collapsed={collapsed ? "true" : "false"}
-          className={
-            isMobile
-              ? `absolute inset-y-0 start-0 z-40 flex w-[calc(100%-48px)] max-w-[316px] shrink-0 flex-col border-e border-border/50 bg-card/95 backdrop-blur-md transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"}`
-              : // Align below the unified 48px titlebar and beside the slim 56px left rail (or 72px legacy rail).
-                `!top-12 !h-[calc(100svh-3rem)] overflow-hidden border-e border-border/50 bg-card/65 backdrop-blur-md transition-opacity duration-200 [&>[data-slot=sidebar-inner]]:bg-transparent ${
-                  rail
-                    ? "data-[side=left]:!left-18 data-[side=right]:!right-18"
-                    : "data-[side=left]:!left-14 data-[side=right]:!right-14"
-                }`
-          }
-        >
-          <SidebarHeader
-            mini={mini}
-            isMobile={isMobile}
+      {!isMobile && collapsed ? (
+        hiddenForCanvas ? null : (
+          <CollapsedSidebarTrigger
+            bots={bots}
             createMenuOpen={createMenuOpen}
             setCreateMenuOpen={setCreateMenuOpen}
-            activityMode={activityMode}
-            toggleActivityMode={toggleActivityMode}
-            searchOpen={searchOpen}
-            searchQuery={activityMode ? activityFilters.query : query}
-            onSearchQueryChange={(value) => {
-              if (activityMode) setActivityFilters({ ...activityFilters, query: value });
-              else setQuery(value);
-            }}
-            onClearSearch={() => {
-              if (activityMode) setActivityFilters({ ...activityFilters, query: "" });
-              else setQuery("");
-              setSearchOpen(false);
-            }}
-            activityFiltersExpanded={activityFiltersExpanded}
-            onToggleActivityFilters={() => setActivityFiltersExpanded((expanded) => !expanded)}
-            activityFiltersId={activityFiltersId}
-            activityFilterCount={activityFilterCount}
-            setBotsSidebarCollapsedPref={setCollapsedPref}
-            bots={bots}
+            setCollapsedPref={setCollapsedPref}
             setMobileSidebarOpen={setMobileOpen}
             setPanel={setPanel}
             navigate={navigate}
             setNewSpaceOpen={setNewSpaceOpen}
             openAgentImport={openAgentImport}
             setCreateBotOpen={setCreateBotOpen}
+            query={query}
+            setQuery={setQuery}
+            setSearchOpen={setSearchOpen}
+            showSpaceSearch={showSpaceSearch}
+            searchHits={searchHits}
+            searchLoading={searchLoading}
+            searchError={searchError}
+            retrySearch={retrySearch}
+            jumpToSearchHit={jumpToSearchHit}
+            chatMenu={chatMenu}
+            roster={roster}
           />
+        )
+      ) : (
+        <div
+          className={hiddenForCanvas && !isMobile ? "hidden" : "contents"}
+          aria-hidden={hiddenForCanvas && !isMobile ? true : undefined}
+          inert={hiddenForCanvas && !isMobile ? true : undefined}
+        >
+          <Sidebar
+            collapsible={isMobile ? "none" : "icon"}
+            side={document.documentElement.dir === "rtl" ? "right" : "left"}
+            data-testid="bots-sidebar"
+            data-space-switch="sidebar"
+            inert={isMobile && !mobileOpen ? true : undefined}
+            aria-hidden={isMobile && !mobileOpen ? true : undefined}
+            data-bots-sidebar-density={density}
+            data-collapsed={collapsed ? "true" : "false"}
+            className={
+              isMobile
+                ? `absolute inset-y-0 start-0 z-40 flex w-[calc(100%-48px)] max-w-[316px] shrink-0 flex-col border-e border-border/50 bg-card/95 backdrop-blur-md transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"}`
+                : // Align below the unified 48px titlebar and beside the slim 56px left rail (or 72px legacy rail).
+                  `!top-12 !h-[calc(100svh-3rem)] overflow-hidden border-e border-border/50 bg-card transition-opacity duration-200 [&>[data-slot=sidebar-inner]]:bg-transparent ${
+                    rail
+                      ? "data-[side=left]:!left-18 data-[side=right]:!right-18"
+                      : "data-[side=left]:!left-14 data-[side=right]:!right-14"
+                  }`
+            }
+          >
+            <SidebarHeader
+              mini={mini}
+              isMobile={isMobile}
+              createMenuOpen={createMenuOpen}
+              setCreateMenuOpen={setCreateMenuOpen}
+              activityMode={activityMode}
+              toggleActivityMode={toggleActivityMode}
+              searchOpen={searchOpen}
+              searchQuery={activityMode ? activityFilters.query : query}
+              onSearchQueryChange={(value) => {
+                if (activityMode) setActivityFilters({ ...activityFilters, query: value });
+                else setQuery(value);
+              }}
+              onClearSearch={() => {
+                if (activityMode) setActivityFilters({ ...activityFilters, query: "" });
+                else setQuery("");
+                setSearchOpen(false);
+              }}
+              activityFiltersExpanded={activityFiltersExpanded}
+              onToggleActivityFilters={() => setActivityFiltersExpanded((expanded) => !expanded)}
+              activityFiltersId={activityFiltersId}
+              activityFilterCount={activityFilterCount}
+              setBotsSidebarCollapsedPref={setCollapsedPref}
+              bots={bots}
+              setMobileSidebarOpen={setMobileOpen}
+              setPanel={setPanel}
+              navigate={navigate}
+              setNewSpaceOpen={setNewSpaceOpen}
+              openAgentImport={openAgentImport}
+              setCreateBotOpen={setCreateBotOpen}
+              topBarActive={!(hiddenForCanvas && !isMobile)}
+            />
           <div
             ref={scrollRef}
             onScroll={resetFadeWhenUnscrollable}
@@ -291,7 +296,6 @@ export function ShellSidebar({
               mini={mini}
               logos={footerLogos}
               user={user}
-              boardEnabled={boardEnabled}
               navLinks={navLinks}
               closeMobileSidebar={() => setMobileOpen(false)}
               navigate={navigate}
@@ -301,7 +305,8 @@ export function ShellSidebar({
               openSpaceChat={openSpaceChat}
             />
           </div>
-        </Sidebar>
+          </Sidebar>
+        </div>
       )}
     </>
   );
@@ -396,7 +401,7 @@ function CollapsedSidebarTrigger({
       onPointerEnter={openPopover}
       onPointerLeave={scheduleClose}
     >
-      <IconTooltip label="展开 AI 助手栏" side="bottom">
+      <IconTooltip label={t`Expand AI Bots sidebar`} side="bottom">
         <button
           type="button"
           data-testid="restore-bots-sidebar"
@@ -415,16 +420,16 @@ function CollapsedSidebarTrigger({
 
       {popoverVisible ? (
         <div data-testid="collapsed-sidebar-popover" className="absolute start-0 top-full pt-2">
-          <div className="flex max-h-[min(460px,calc(100vh-5.5rem))] w-[276px] flex-col overflow-hidden rounded-2xl border border-white/80 bg-card/95 shadow-[0_14px_36px_rgba(20,21,24,0.10)] backdrop-blur-md dark:border-border">
+          <div className="flex max-h-[min(460px,calc(100vh-5.5rem))] w-[276px] flex-col overflow-hidden rounded-2xl border border-black/[0.08] bg-card shadow-[0_14px_36px_rgba(20,21,24,0.10)] dark:border-border">
             <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-2.5 pb-2">
-              <span className="text-[13px] font-semibold tracking-tight text-foreground">
-                AI 助手
+              <span className="text-body-sm font-semibold tracking-tight text-foreground">
+                {t`AI Bots`}
               </span>
               <div className="flex items-center gap-1">
-                <IconTooltip label="固定展开助手栏">
+                <IconTooltip label={t`Pin bots sidebar`}>
                   <button
                     type="button"
-                    aria-label="固定展开助手栏"
+                    aria-label={t`Pin bots sidebar`}
                     onClick={() => {
                       clearCloseTimer();
                       setHoverOpen(false);
@@ -440,10 +445,7 @@ function CollapsedSidebarTrigger({
 
             <div className="flex shrink-0 items-center gap-1.5 px-2.5 pb-2">
               <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2.5 text-muted-foreground transition-all focus-within:border-foreground/25 focus-within:bg-card">
-                <Search
-                  className="size-3.5 shrink-0 opacity-70"
-                  aria-hidden="true"
-                />
+                <Search className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
                 <input
                   type="text"
                   value={query}
@@ -470,7 +472,7 @@ function CollapsedSidebarTrigger({
                       setHoverOpen(false);
                     }
                   }}
-                  placeholder="搜索助手或会话..."
+                  placeholder={t`Search bots or threads…`}
                   aria-label={t`Search`}
                   autoComplete="off"
                   name="sidebar-search"
@@ -579,7 +581,6 @@ function ShellSidebarFooter({
   mini,
   logos,
   user,
-  boardEnabled,
   navLinks,
   closeMobileSidebar,
   navigate,
@@ -591,7 +592,6 @@ function ShellSidebarFooter({
   mini: boolean;
   logos: Array<{ name: string; logo?: string | null }>;
   user: User | undefined;
-  boardEnabled: boolean;
   navLinks: NavLink[];
   closeMobileSidebar: () => void;
   navigate: (path: string) => void;
@@ -612,9 +612,7 @@ function ShellSidebarFooter({
       : null;
   const usage = useUsageHint();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
   const [creatingOrganization, setCreatingOrganization] = useState(false);
-  const referral = billing?.referral;
   const [logOutError, setLogOutError] = useState<string | null>(null);
   const { signingOut, logOut } = useSignOut("/sign-in", (message) => {
     // A failed sign-out reloads the page: reopen the menu so its error shows.
@@ -657,15 +655,6 @@ function ShellSidebarFooter({
           setMenuOpen(false);
           openSkills();
         }}
-        onBoard={
-          boardEnabled
-            ? () => {
-                setMenuOpen(false);
-                closeMobileSidebar();
-                navigate("/app/board");
-              }
-            : undefined
-        }
         links={navLinks}
         onLink={(link) => {
           setMenuOpen(false);
@@ -691,14 +680,6 @@ function ShellSidebarFooter({
           setMenuOpen(false);
           openSettings("usage");
         }}
-        onInvite={
-          referral
-            ? () => {
-                setMenuOpen(false);
-                setInviteOpen(true);
-              }
-            : undefined
-        }
         onLogOut={() => {
           setLogOutError(null);
           void logOut();
@@ -722,9 +703,6 @@ function ShellSidebarFooter({
         onOpenChange={setCreatingOrganization}
         openSpaceChat={openSpaceChat}
       />
-      {referral ? (
-        <InviteDialog referral={referral} open={inviteOpen} onOpenChange={setInviteOpen} />
-      ) : null}
     </>
   );
 }

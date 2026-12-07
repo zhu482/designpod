@@ -18,6 +18,11 @@ vi.mock("@lingui/react/macro", () => ({
       "message" in strings
         ? strings.message
         : strings.reduce((text, part, index) => text + part + (values[index] ?? ""), ""),
+    i18n: {
+      locale: "en",
+      _: (d: { message?: string; id?: string } | string) =>
+        typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+    },
   }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
@@ -210,7 +215,7 @@ it("shows a configured provider beside the password form and hides the rest", as
   expect(apple.querySelector("svg")).not.toBeNull();
   expect(emailChoice.dataset.variant).toBe("outline");
   expect(emailChoice.className).toContain("w-full");
-  expect(host.textContent).toContain("欢迎回来");
+  expect(host.textContent).toContain("Welcome back");
   expect(host.querySelector("[data-odb-logo]")).toBeNull();
   await act(async () => google.click());
   expect(authClient.signIn.social).toHaveBeenCalledWith(
@@ -369,7 +374,7 @@ it("signs in with an emailed code when the password is blank", async () => {
   vi.mocked(authClient.signIn.emailOtp).mockResolvedValue({ data: {}, error: null } as never);
   await render();
   await enter(host.querySelector('input[name="email"]'), " person@example.com ");
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("继续");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Continue");
   await submit();
   expect(authClient.emailOtp.sendVerificationOtp).toHaveBeenCalledWith({
     email: "person@example.com",
@@ -386,7 +391,7 @@ it("signs in with an emailed code when the password is blank", async () => {
   });
   // The session refetch moves a signed-in user on; until then the form stays busy.
   expect(clearSpaceSelection).toHaveBeenCalled();
-  expect(button("处理中…").disabled).toBe(true);
+  expect(button("Working…").disabled).toBe(true);
 });
 
 it("keeps an invite as the destination when switching to sign-in", async () => {
@@ -429,7 +434,7 @@ it("names a new account and keeps the email when going back from the code", asyn
   });
   // The session refetch moves a signed-in user on; until then the form stays busy.
   expect(clearSpaceSelection).toHaveBeenCalled();
-  expect(button("处理中…").disabled).toBe(true);
+  expect(button("Working…").disabled).toBe(true);
 });
 
 it("sends the code on the first Continue but never submits an unfinished code", async () => {
@@ -459,11 +464,11 @@ it("signs in with a typed password and emails a code when it is blank", async ()
   await render();
   const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
   expect(password.required).toBe(false);
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("继续");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Continue");
   expect(host.textContent).not.toContain("Use password");
   await enter(host.querySelector('input[name="email"]'), "person@example.com");
   await enter(password, "example-password");
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("登录并进入");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Sign in");
   await submit();
   expect(authClient.signIn.email).toHaveBeenCalledWith({
     email: "person@example.com",
@@ -477,7 +482,7 @@ it("leaves the password form unchanged without email codes", async () => {
   await render();
   expect(host.querySelector('input[type="password"]')).not.toBeNull();
   expect(host.querySelector<HTMLInputElement>('input[type="password"]')!.required).toBe(true);
-  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("登录并进入");
+  expect(host.querySelector('button[type="submit"]')!.textContent).toBe("Sign in");
 });
 
 it.each(["in", "up"] as const)(

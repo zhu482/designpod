@@ -93,6 +93,7 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
     gatewayId,
     projectId,
     region,
+    resourceName,
     headerRows,
     needsRouting,
     isOpenAiCompatible,
@@ -321,7 +322,8 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
   const settingsDirty =
     !isOpenAiCompatible &&
     Boolean(credential) &&
-    ((needsRouting && modelRoutingDirty({ accountId, gatewayId, projectId, region }, credential)) ||
+    ((needsRouting &&
+      modelRoutingDirty({ accountId, gatewayId, projectId, region, resourceName }, credential)) ||
       (selected !== undefined && dataRetentionDirty(selected, zeroDataRetention, credential)));
 
   /** Opens a connection (by id) or a new one (null) for the provider. */
@@ -376,6 +378,7 @@ export function useModelSettings(onClose: () => void, scope: SettingsScope) {
         gatewayId,
         projectId,
         region,
+        resourceName,
         zeroDataRetention,
       },
       selected,

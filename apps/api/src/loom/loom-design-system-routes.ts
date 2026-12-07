@@ -11,21 +11,29 @@ import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
 } from "@loom/engine/browser/agent-browser-service";
+import type { WebEvalPayload } from "@loom/engine/design-system";
 import {
-  buildSpecIrFromEvidence,
   DesignSystemReferencedError,
   evidenceFromWebPayload,
   extractImageEvidence,
   extractVideoEvidence,
   extractWebViaAgentBrowser,
   LoomDesignSystemStore,
+  localizeDesignSystemAsset,
+  localizeDesignSystemSummary,
+  renderDesignSystemV3Markdown,
   resolveDesignSystemsMirrorBase,
   WEB_EXTRACTION_DOM_SCRIPT,
-  type WebEvalPayload,
   writeTempMediaFile,
 } from "@loom/engine/design-system";
+import {
+  assertOutboundHttpUrl,
+  fetchPublicResource,
+  shouldAllowPrivateOutboundUrls,
+} from "@loom/engine/inspiration/public-fetch";
 import type { Actor } from "@opendesignbot/contracts";
 import type { Context, Hono } from "hono";
+import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 
 export interface MountLoomDesignSystemRoutesDeps {
   readonly engineDataRoot: string;
@@ -38,13 +46,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function scopedSpaceKey(spaceId: string): string {
-  const clean = spaceId.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 64);
+  const clean = spaceId.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 128);
   return clean || "default";
 }
 
 function scopedBrowserSessionId(spaceId: string, rawSessionId: string): string {
   const cleanSpace = sanitizeBrowserSessionId(spaceId).slice(0, 16);
   const cleanSession = sanitizeBrowserSessionId(rawSessionId);
+  if (cleanSession.startsWith(`${cleanSpace}-`)) return cleanSession;
   return `${cleanSpace}-${cleanSession}`;
 }
 
@@ -61,17 +70,30 @@ async function fetchImageUrlAsData(
 ): Promise<{ base64: string; mime: string; filename: string } | null> {
   if (!/^https?:\/\//i.test(imageUrl.trim())) return null;
   try {
-    const res = await fetch(imageUrl.trim(), {
-      signal: AbortSignal.timeout(12_000),
-      referrerPolicy: "no-referrer",
-      headers: { Accept: "image/webp,image/png,image/jpeg,image/*;q=0.8" },
-    });
-    if (!res.ok) return null;
-    const ct = (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-    if (ct && !ct.startsWith("image/")) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
+    const safeUrl = (await assertOutboundHttpUrl(imageUrl.trim())).toString();
+    let buf: Buffer;
+    let mime: string;
+    if (!shouldAllowPrivateOutboundUrls()) {
+      const fetched = await fetchPublicResource(safeUrl, {
+        maxBytes: 8 * 1024 * 1024,
+        timeoutMs: 12_000,
+        headers: { Accept: "image/webp,image/png,image/jpeg,image/*;q=0.8" },
+      });
+      buf = fetched.body;
+      mime = fetched.contentType;
+    } else {
+      const res = await fetch(safeUrl, {
+        signal: AbortSignal.timeout(12_000),
+        referrerPolicy: "no-referrer",
+        headers: { Accept: "image/webp,image/png,image/jpeg,image/*;q=0.8" },
+      });
+      if (!res.ok) return null;
+      const ct = (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+      if (!ct.startsWith("image/")) return null;
+      buf = Buffer.from(await res.arrayBuffer());
+      mime = ct;
+    }
     if (buf.byteLength === 0 || buf.byteLength > 8 * 1024 * 1024) return null;
-    const mime = ct.startsWith("image/") ? ct : "image/jpeg";
     return {
       base64: buf.toString("base64"),
       mime,
@@ -155,8 +177,14 @@ function webEvalPayloadFromSnapshot(
     texts,
     ctas,
     borders: borderCandidates,
-    displayFonts: displayFonts.length > 0 ? displayFonts : fonts.slice(0, 1).map((f) => ({ key: f.family, weight: 15 })),
-    bodyFonts: bodyFonts.length > 0 ? bodyFonts : fonts.slice(0, 2).map((f) => ({ key: f.family, weight: 15 })),
+    displayFonts:
+      displayFonts.length > 0
+        ? displayFonts
+        : fonts.slice(0, 1).map((f) => ({ key: f.family, weight: 15 })),
+    bodyFonts:
+      bodyFonts.length > 0
+        ? bodyFonts
+        : fonts.slice(0, 2).map((f) => ({ key: f.family, weight: 15 })),
     monoFonts,
     radii: { card: "16px", button: "9999px", input: "12px", image: "14px" },
     shadows: ["0 10px 28px rgba(12, 18, 24, 0.08)"],
@@ -186,16 +214,20 @@ export function mountLoomDesignSystemRoutes(
   app.get("/api/loom/design-systems", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const store = getStore(actor.spaceId);
     const result = await store.listWithMirror();
-    return c.json({ ok: true, ...result });
+    return c.json({
+      ok: true,
+      assets: result.assets.map((item) => localizeDesignSystemSummary(item, locale)),
+    });
   });
 
   app.get("/api/loom/design-systems/media/:filename", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const rawName = c.req.param("filename");
-    if (!/^[a-zA-Z0-9._-]+$/.test(rawName)) {
+    if (!/^[a-zA-Z0-9._-]+$/.test(rawName) || rawName === "." || rawName === "..") {
       return c.json({ ok: false, error: "Invalid filename" }, 400);
     }
     const spaceMedia = join(
@@ -226,14 +258,23 @@ export function mountLoomDesignSystemRoutes(
 
     if (filePath) {
       const info = await stat(filePath);
+      if (!info.isFile()) {
+        return c.json({ ok: false, error: "Not found" }, 404);
+      }
       const etag = `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
+      const isPrivateSpaceFile = filePath === spaceMedia;
       const headers = new Headers({
         "content-type": mime,
         etag,
-        "cache-control": "public, max-age=3600",
+        "x-content-type-options": "nosniff",
+        "cache-control": isPrivateSpaceFile ? "private, max-age=3600" : "public, max-age=3600",
+        ...(mime === "image/svg+xml" ? { "content-security-policy": "sandbox" } : {}),
       });
       const ifNoneMatch = c.req.header("if-none-match");
-      if (ifNoneMatch && (ifNoneMatch === "*" || ifNoneMatch.split(",").some((t) => t.trim() === etag))) {
+      if (
+        ifNoneMatch &&
+        (ifNoneMatch === "*" || ifNoneMatch.split(",").some((t) => t.trim() === etag))
+      ) {
         return new Response(null, { status: 304, headers });
       }
       const bytes = await readFile(filePath);
@@ -276,17 +317,20 @@ export function mountLoomDesignSystemRoutes(
   app.get("/api/loom/design-systems/:id", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const store = getStore(actor.spaceId);
     const asset = await store.getWithMirror(c.req.param("id"));
     if (!asset) return c.json({ ok: false, error: "Design system not found" }, 404);
-    return c.json({ ok: true, asset });
+    return c.json({ ok: true, asset: localizeDesignSystemAsset(asset, locale) });
   });
 
   app.get("/api/loom/design-systems/:id/export", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const store = getStore(actor.spaceId);
-    const bundle = store.exportBundle(c.req.param("id"));
+    const id = c.req.param("id");
+    await store.getWithMirror(id);
+    const bundle = store.exportBundle(id);
     if (!bundle) return c.json({ ok: false, error: "Design system not found" }, 404);
     return c.json({ ok: true, bundle });
   });
@@ -302,8 +346,23 @@ export function mountLoomDesignSystemRoutes(
       markdown: body.markdown,
       ...(typeof body.name === "string" ? { name: body.name } : {}),
       ...(typeof body.source === "string" ? { source: body.source } : {}),
+      ...(typeof body.liveUrl === "string" && body.liveUrl.trim()
+        ? { liveUrl: body.liveUrl.trim() }
+        : {}),
       ...(Array.isArray(body.tags)
         ? { tags: body.tags.filter((t): t is string => typeof t === "string") }
+        : {}),
+      ...(isRecord(body.facets)
+        ? { facets: body.facets as DesignSystemImportInput["facets"] }
+        : {}),
+      ...(typeof body.coverImageUrl === "string" && body.coverImageUrl.trim()
+        ? { coverImageUrl: body.coverImageUrl.trim() }
+        : {}),
+      ...(typeof body.brandIconUrl === "string" && body.brandIconUrl.trim()
+        ? { brandIconUrl: body.brandIconUrl.trim() }
+        : {}),
+      ...(Array.isArray(body.previewFrames)
+        ? { previewFrames: body.previewFrames as DesignSystemImportInput["previewFrames"] }
         : {}),
     };
     try {
@@ -321,9 +380,13 @@ export function mountLoomDesignSystemRoutes(
   app.post("/api/loom/design-systems/extract", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const body = await c.req.json().catch(() => ({}));
     if (!isRecord(body) || typeof body.mode !== "string") {
-      return c.json({ ok: false, error: "mode (url | browser-session | image | video) is required" }, 400);
+      return c.json(
+        { ok: false, error: "mode (url | browser-session | image | video) is required" },
+        400,
+      );
     }
     const input = body as unknown as DesignSystemExtractInput;
     const captureMode = input.captureMode === "deep" ? "deep" : "quick";
@@ -338,7 +401,10 @@ export function mountLoomDesignSystemRoutes(
 
       if (input.mode === "browser-snapshot") {
         if (!input.snapshot?.url) {
-          return c.json({ ok: false, error: "snapshot.url is required for browser-snapshot mode" }, 400);
+          return c.json(
+            { ok: false, error: "snapshot.url is required for browser-snapshot mode" },
+            400,
+          );
         }
         const start = Date.now();
         // Run full v2.4 DOM extractor (CSS Color 4 + CTA scoring + radii + shadows + motion + real typography)
@@ -348,7 +414,9 @@ export function mountLoomDesignSystemRoutes(
         const isTestEnv = process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
         try {
           if (!isTestEnv && /^https?:\/\//i.test(input.snapshot.url)) {
-            const fullEvidence = await extractWebViaAgentBrowser(input.snapshot.url, { captureMode });
+            const fullEvidence = await extractWebViaAgentBrowser(input.snapshot.url, {
+              captureMode,
+            });
             evidence = {
               ...fullEvidence,
               title: input.snapshot.title || fullEvidence.title,
@@ -362,25 +430,34 @@ export function mountLoomDesignSystemRoutes(
             captureMode,
           });
         }
-        const baseIr = buildSpecIrFromEvidence(evidence, { name: input.name });
-        const ir = input.snapshot.layoutSummary
-          ? {
-              ...baseIr,
-              description: baseIr.description || input.snapshot.layoutSummary.slice(0, 160),
-              overview: `${baseIr.overview} ${input.snapshot.layoutSummary}`,
-            }
-          : baseIr;
-        const asset = store.createFromSpecIr(ir, {
-          tags: input.tags ?? ["浏览器提取"],
-          note: `从当前浏览器页面提取 (${input.snapshot.url})`,
-          ...(coverImageUrl ? { coverImageUrl, previewImages: [coverImageUrl] } : {}),
+        const v3Markdown = renderDesignSystemV3Markdown(evidence, {
+          name: input.name,
+          liveUrl: /^https?:\/\//i.test(input.snapshot.url) ? input.snapshot.url : undefined,
+          tags: input.tags ?? [pickLoomText(locale, "浏览器提取", "Browser extract")],
+        });
+        const asset = store.importMarkdown({
+          markdown: v3Markdown,
+          name: input.name,
+          source: input.snapshot.url,
+          ...(/^https?:\/\//i.test(input.snapshot.url) ? { liveUrl: input.snapshot.url } : {}),
+          ...(coverImageUrl
+            ? {
+                coverImageUrl,
+                previewFrames: [
+                  { url: coverImageUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
+                ],
+              }
+            : {}),
         });
         return c.json({ ok: true, asset }, 201);
       }
 
       if (input.mode === "browser-session") {
         if (!input.sessionId) {
-          return c.json({ ok: false, error: "sessionId is required for browser-session mode" }, 400);
+          return c.json(
+            { ok: false, error: "sessionId is required for browser-session mode" },
+            400,
+          );
         }
         const start = Date.now();
         const browserService = getSharedLoomBrowserService(deps.engineDataRoot);
@@ -388,6 +465,7 @@ export function mountLoomDesignSystemRoutes(
         const evaluated = await browserService.evaluateReadOnly<WebEvalPayload>(
           scopedId,
           `JSON.stringify(${WEB_EXTRACTION_DOM_SCRIPT})`,
+          locale,
         );
         let sessionCoverUrl = coverImageUrl;
         if (!sessionCoverUrl) {
@@ -395,6 +473,7 @@ export function mountLoomDesignSystemRoutes(
             const shot = await browserService.captureScreenshot(scopedId, {
               fullPage: false,
               actor: "user",
+              locale,
             });
             sessionCoverUrl = saveCoverBase64ToSpaceMedia(
               deps.engineDataRoot,
@@ -410,11 +489,24 @@ export function mountLoomDesignSystemRoutes(
           Date.now() - start,
           { captureMode },
         );
-        const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
-        const asset = store.createFromSpecIr(ir, {
-          tags: input.tags ?? ["浏览器提取"],
-          note: `从当前浏览器页面提取 (${evaluated.url})`,
-          ...(sessionCoverUrl ? { coverImageUrl: sessionCoverUrl, previewImages: [sessionCoverUrl] } : {}),
+        const v3Markdown = renderDesignSystemV3Markdown(evidence, {
+          name: input.name,
+          liveUrl: /^https?:\/\//i.test(evaluated.url) ? evaluated.url : undefined,
+          tags: input.tags ?? [pickLoomText(locale, "浏览器提取", "Browser extract")],
+        });
+        const asset = store.importMarkdown({
+          markdown: v3Markdown,
+          name: input.name,
+          source: evaluated.url,
+          ...(/^https?:\/\//i.test(evaluated.url) ? { liveUrl: evaluated.url } : {}),
+          ...(sessionCoverUrl
+            ? {
+                coverImageUrl: sessionCoverUrl,
+                previewFrames: [
+                  { url: sessionCoverUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
+                ],
+              }
+            : {}),
         });
         return c.json({ ok: true, asset }, 201);
       }
@@ -436,22 +528,52 @@ export function mountLoomDesignSystemRoutes(
             );
           }
         }
+        let localShotPath: string | undefined;
+        let localShotUrl: string | undefined;
+        if (!resolvedCoverUrl) {
+          const mediaDir = join(
+            deps.engineDataRoot,
+            "design-systems",
+            scopedSpaceKey(actor.spaceId),
+            "media",
+          );
+          mkdirSync(mediaDir, { recursive: true });
+          const shotFilename = `ds-cover-${randomUUID().slice(0, 10)}.png`;
+          localShotPath = join(mediaDir, shotFilename);
+          localShotUrl = `/api/loom/design-systems/media/${shotFilename}`;
+        }
         try {
-          const evidence = await extractWebViaAgentBrowser(targetUrl, { captureMode });
-          const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
-          const asset = store.createFromSpecIr(ir, {
-            tags: input.tags ?? ["网页提取"],
-            note: `从网页提取 (${targetUrl})`,
+          const evidence = await extractWebViaAgentBrowser(targetUrl, {
+            captureMode,
+            ...(localShotPath ? { screenshotPath: localShotPath } : {}),
+          });
+          if (!resolvedCoverUrl && localShotPath && localShotUrl && existsSync(localShotPath)) {
+            resolvedCoverUrl = localShotUrl;
+          }
+          const v3Markdown = renderDesignSystemV3Markdown(evidence, {
+            name: input.name,
+            liveUrl: targetUrl,
+            tags: input.tags ?? [pickLoomText(locale, "网页提取", "Web extract")],
+          });
+          const asset = store.importMarkdown({
+            markdown: v3Markdown,
+            name: input.name,
+            source: targetUrl,
+            liveUrl: targetUrl,
             ...(resolvedCoverUrl
-              ? { coverImageUrl: resolvedCoverUrl, previewImages: [resolvedCoverUrl] }
+              ? {
+                  coverImageUrl: resolvedCoverUrl,
+                  previewFrames: [
+                    { url: resolvedCoverUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
+                  ],
+                }
               : {}),
           });
           return c.json({ ok: true, asset }, 201);
         } catch (webErr) {
           // Graceful fallback: if live URL extraction fails (anti-bot / timeout), extract from cover screenshot
           const fallbackImg =
-            fetchedCover ??
-            (input.imageUrl ? await fetchImageUrlAsData(input.imageUrl) : null);
+            fetchedCover ?? (input.imageUrl ? await fetchImageUrlAsData(input.imageUrl) : null);
           if (!fallbackImg) throw webErr;
           if (!resolvedCoverUrl) {
             resolvedCoverUrl = saveCoverBase64ToSpaceMedia(
@@ -466,12 +588,26 @@ export function mountLoomDesignSystemRoutes(
               sourceLabel: targetUrl,
               captureMode,
             });
-            const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
-            const asset = store.createFromSpecIr(ir, {
-              tags: input.tags ?? ["网页提取", "视觉降级提取"],
-              note: `从网页封面视觉提取 (${targetUrl})`,
+            const v3Markdown = renderDesignSystemV3Markdown(evidence, {
+              name: input.name,
+              liveUrl: targetUrl,
+              tags: input.tags ?? [
+                pickLoomText(locale, "网页提取", "Web extract"),
+                pickLoomText(locale, "视觉降级提取", "Visual fallback"),
+              ],
+            });
+            const asset = store.importMarkdown({
+              markdown: v3Markdown,
+              name: input.name,
+              source: targetUrl,
+              liveUrl: targetUrl,
               ...(resolvedCoverUrl
-                ? { coverImageUrl: resolvedCoverUrl, previewImages: [resolvedCoverUrl] }
+                ? {
+                    coverImageUrl: resolvedCoverUrl,
+                    previewFrames: [
+                      { url: resolvedCoverUrl, label: pickLoomText(locale, "首屏 Hero", "Hero"), scrollRatio: 0 },
+                    ],
+                  }
                 : {}),
             });
             return c.json({ ok: true, asset }, 201);
@@ -517,12 +653,30 @@ export function mountLoomDesignSystemRoutes(
                   sourceLabel: resolvedFilename || "uploaded-video",
                   captureMode,
                 });
-          const ir = buildSpecIrFromEvidence(evidence, { name: input.name });
-          const asset = store.createFromSpecIr(ir, {
-            tags: input.tags ?? [input.mode === "image" ? "图片提取" : "视频提取"],
-            note: `从${input.mode === "image" ? "图片" : "视频"}提取 (${resolvedFilename || "上传素材"})`,
+          const v3Markdown = renderDesignSystemV3Markdown(evidence, {
+            name: input.name,
+            tags: input.tags ?? [
+              input.mode === "image"
+                ? pickLoomText(locale, "图片提取", "Image extract")
+                : pickLoomText(locale, "视频提取", "Video extract"),
+            ],
+          });
+          const asset = store.importMarkdown({
+            markdown: v3Markdown,
+            name: input.name,
+            source:
+              resolvedFilename || (input.mode === "image" ? "uploaded-image" : "uploaded-video"),
             ...(resolvedCoverUrl
-              ? { coverImageUrl: resolvedCoverUrl, previewImages: [resolvedCoverUrl] }
+              ? {
+                  coverImageUrl: resolvedCoverUrl,
+                  previewFrames: [
+                    {
+                      url: resolvedCoverUrl,
+                      label: pickLoomText(locale, "参考视觉", "Reference visual"),
+                      scrollRatio: 0,
+                    },
+                  ],
+                }
               : {}),
           });
           return c.json({ ok: true, asset }, 201);
@@ -534,7 +688,10 @@ export function mountLoomDesignSystemRoutes(
       return c.json({ ok: false, error: `Unsupported extract mode: ${String(input.mode)}` }, 400);
     } catch (err) {
       return c.json(
-        { ok: false, error: err instanceof Error ? err.message : "Design system extraction failed" },
+        {
+          ok: false,
+          error: err instanceof Error ? err.message : "Design system extraction failed",
+        },
         500,
       );
     }
@@ -546,7 +703,9 @@ export function mountLoomDesignSystemRoutes(
     const body = await c.req.json().catch(() => ({}));
     if (!isRecord(body)) return c.json({ ok: false, error: "Invalid JSON body" }, 400);
     const store = getStore(actor.spaceId);
-    const updated = store.patch(c.req.param("id"), body as DesignSystemPatchInput);
+    const id = c.req.param("id");
+    await store.getWithMirror(id);
+    const updated = store.patch(id, body as DesignSystemPatchInput);
     if (!updated) return c.json({ ok: false, error: "Design system not found" }, 404);
     return c.json({ ok: true, asset: updated });
   });
@@ -559,7 +718,9 @@ export function mountLoomDesignSystemRoutes(
       return c.json({ ok: false, error: "versionId is required" }, 400);
     }
     const store = getStore(actor.spaceId);
-    const rolled = store.rollbackVersion(c.req.param("id"), body.versionId.trim());
+    const id = c.req.param("id");
+    await store.getWithMirror(id);
+    const rolled = store.rollbackVersion(id, body.versionId.trim());
     if (!rolled) return c.json({ ok: false, error: "Design system or version not found" }, 404);
     return c.json({ ok: true, asset: rolled });
   });
@@ -567,6 +728,7 @@ export function mountLoomDesignSystemRoutes(
   app.delete("/api/loom/design-systems/:id", async (c) => {
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const id = c.req.param("id");
     const force = c.req.query("force") === "1";
     const store = getStore(actor.spaceId);
@@ -576,7 +738,15 @@ export function mountLoomDesignSystemRoutes(
       if (!res.deleted) {
         if (res.reason === "preset_protected") {
           return c.json(
-            { ok: false, error: "官方精选样板受保护，不可直接删除", code: "preset_protected" },
+            {
+              ok: false,
+              error: pickLoomText(
+                locale,
+                "官方精选样板受保护，不可直接删除",
+                "Official featured presets are protected and cannot be deleted directly",
+              ),
+              code: "preset_protected",
+            },
             403,
           );
         }

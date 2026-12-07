@@ -6,7 +6,7 @@ import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { IsolationError } from "../database/scope.js";
 import { withTransactionRetry } from "../database/transaction-retry.js";
-import { createOwnSpace, lockOrganizationSpaces, MAX_SPACES_PER_MEMBER } from "./spaces.js";
+import { lockOrganizationSpaces } from "./spaces.js";
 
 export const ORGANIZATION_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Pending invitations per organization, so a mistaken or abusive batch of email stays small. */
@@ -19,8 +19,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Each invitation email, kept in the security log: no foreign keys, so deleting an organization
  * or an invitation never resets the counts. The address appears only as a keyed hash. */
 const INVITATION_SENT = "organization.invitation.sent";
-/** The Space each person gets when they join, theirs alone until they share it. */
-const OWN_SPACE_NAME = "Personal";
 
 const PENDING = "pending";
 
@@ -278,12 +276,15 @@ export async function recordInvitationEmail(
  * emailed: its pending invitation, or a new one, is returned unsent for its link to be shared by
  * hand.
  */
+/** Sentinel `invitation.email` for an open link invite usable by any signed-in account. */
+export const OPEN_ORGANIZATION_INVITATION_EMAIL = "";
+
 export async function createOrganizationInvitation(
   prisma: PrismaClient,
   input: {
     organizationId: string;
     userId: string;
-    email: string;
+    email?: string | undefined;
     sendsEmail: boolean;
     /** Names the address in the security log: a hash keyed with a server secret. */
     recipientKey: (email: string) => string;
@@ -293,31 +294,36 @@ export async function createOrganizationInvitation(
   email: string;
   organizationName: string;
   inviterName: string;
-  /** False past the address's limit, when the pending invitation comes back unchanged. */
+  /** False past the address's limit, or when an active open invite link is reused. */
   created: boolean;
   /** Whether to email it now; false past the address's limit or without email delivery. */
   send: boolean;
 }> {
-  const email = normalizeEmail(input.email);
-  const recipient = input.recipientKey(email);
+  const isOpenLink = !input.email?.trim();
+  const email = isOpenLink ? OPEN_ORGANIZATION_INVITATION_EMAIL : normalizeEmail(input.email!);
+  const recipient = isOpenLink ? "" : input.recipientKey(email);
   return withTransactionRetry(() =>
     prisma.$transaction(async (tx) => {
       await lockOrganizationMembers(tx, input.organizationId);
       await requireManager(tx, input.organizationId, input.userId);
-      const existing = await tx.member.findFirst({
-        where: {
-          organizationId: input.organizationId,
-          role: { not: GUEST_ROLE },
-          user: { email: { equals: email, mode: "insensitive" } },
-        },
-        select: { id: true },
-      });
-      if (existing) throw new AlreadyOrganizationMemberError();
-      const { mayEmail, send } = await invitationEmailAllowance(tx, {
-        userId: input.userId,
-        recipient,
-        sendsEmail: input.sendsEmail,
-      });
+      if (!isOpenLink) {
+        const existing = await tx.member.findFirst({
+          where: {
+            organizationId: input.organizationId,
+            role: { not: GUEST_ROLE },
+            user: { email: { equals: email, mode: "insensitive" } },
+          },
+          select: { id: true },
+        });
+        if (existing) throw new AlreadyOrganizationMemberError();
+      }
+      const { mayEmail, send } = isOpenLink
+        ? { mayEmail: false, send: false }
+        : await invitationEmailAllowance(tx, {
+            userId: input.userId,
+            recipient,
+            sendsEmail: input.sendsEmail,
+          });
       const now = new Date();
       const [organization, inviter, pending, open] = await Promise.all([
         tx.organization.findUniqueOrThrow({
@@ -339,6 +345,10 @@ export async function createOrganizationInvitation(
         }),
       ]);
       const names = { organizationName: organization.name, inviterName: inviter.name };
+      // Reuse an active open invite link so copying it again does not break links already shared.
+      if (isOpenLink && pending) {
+        return { id: pending.id, email, ...names, created: false, send: false };
+      }
       // Past the address's limit nothing is emailed, but the inviter still gets a link to share:
       // the pending one, or a new one when another invitation used the limit up.
       if (mayEmail && !send && pending)
@@ -433,9 +443,10 @@ async function findInvitation(
     where: { id: input.userId },
     select: { email: true, emailVerified: true },
   });
-  if (!user || normalizeEmail(user.email) !== invitation.email)
+  const isOpenLink = invitation.email === OPEN_ORGANIZATION_INVITATION_EMAIL;
+  if (!user || (!isOpenLink && normalizeEmail(user.email) !== invitation.email))
     throw new OrganizationInvitationEmailError();
-  if (input.requireVerifiedEmail && !user.emailVerified)
+  if (!isOpenLink && input.requireVerifiedEmail && !user.emailVerified)
     throw new OrganizationInvitationEmailError(true);
   return invitation;
 }
@@ -482,19 +493,42 @@ export async function acceptOrganizationInvitation(
           FOR SHARE
         `;
         if (deleting) throw new AccountBeingDeletedError();
-        const claimed = await tx.invitation.updateMany({
-          where: { id: invitation.id, status: PENDING, expiresAt: { gt: new Date() } },
-          data: { status: "accepted" },
-        });
-        if (claimed.count !== 1) throw new OrganizationInvitationNotFoundError();
+        const isOpenLink = invitation.email === OPEN_ORGANIZATION_INVITATION_EMAIL;
+        if (!isOpenLink) {
+          const claimed = await tx.invitation.updateMany({
+            where: { id: invitation.id, status: PENDING, expiresAt: { gt: new Date() } },
+            data: { status: "accepted" },
+          });
+          if (claimed.count !== 1) throw new OrganizationInvitationNotFoundError();
+        }
         const role = organizationRole(invitation.role ?? "member");
         const existing = await tx.member.findUnique({
           where: { organizationId_userId: { organizationId, userId: input.userId } },
           select: { id: true, role: true },
         });
-        if (existing && existing.role !== GUEST_ROLE) throw new AlreadyOrganizationMemberError();
+        if (existing && existing.role !== GUEST_ROLE) {
+          if (!isOpenLink) throw new AlreadyOrganizationMemberError();
+          // If an existing member opens a reusable group link, land them directly in the shared Space.
+          const inDefaultSpace = await tx.spaceMember.findFirst({
+            where: { spaceId: live.id, userId: input.userId },
+            select: { id: true },
+          });
+          if (!inDefaultSpace) {
+            await tx.spaceMember.create({
+              data: {
+                id: randomUUID(),
+                organizationId,
+                spaceId: live.id,
+                userId: input.userId,
+                role: "member",
+                createdAt: new Date(),
+              },
+            });
+          }
+          return { organizationId, spaceId: live.id };
+        }
         if (existing) {
-          // A guest in some of its Spaces becomes a full member, keeping those Spaces.
+          // A guest in some of its Spaces becomes a full member and also gains the shared default Space.
           await tx.member.update({ where: { id: existing.id }, data: { role } });
         } else {
           const memberId = randomUUID();
@@ -507,27 +541,26 @@ export async function acceptOrganizationInvitation(
               createdAt: new Date(),
             },
           });
-          // A database trigger adds every new member to the default Space, which is the owner's
-          // own; a new member starts with none of anyone else's Spaces.
-          await tx.spaceMember.deleteMany({
-            where: { id: `default-space-member:${memberId}`, userId: input.userId },
+        }
+        // Keep/add the invited member directly in the organization's default shared Space so they
+        // immediately inherit access to all organization bots, canvases, assets, workflows, and models.
+        const inDefaultSpace = await tx.spaceMember.findFirst({
+          where: { spaceId: live.id, userId: input.userId },
+          select: { id: true },
+        });
+        if (!inDefaultSpace) {
+          await tx.spaceMember.create({
+            data: {
+              id: randomUUID(),
+              organizationId,
+              spaceId: live.id,
+              userId: input.userId,
+              role: "member",
+              createdAt: new Date(),
+            },
           });
         }
-        // A guest already in as many of its Spaces as anyone may be lands in the first of them.
-        const spaces = await tx.spaceMember.findMany({
-          where: { organizationId, userId: input.userId },
-          select: { spaceId: true },
-          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        });
-        const spaceId =
-          spaces.length >= MAX_SPACES_PER_MEMBER
-            ? spaces[0]!.spaceId
-            : await createOwnSpace(tx, {
-                organizationId,
-                userId: input.userId,
-                name: OWN_SPACE_NAME,
-              });
-        return { organizationId, spaceId };
+        return { organizationId, spaceId: live.id };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),

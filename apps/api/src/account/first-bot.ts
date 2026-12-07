@@ -3,13 +3,20 @@ import { BOT_COLOR_LIST, FIRST_BOT_SPAWN_KEY } from "@opendesignbot/contracts";
 import type { PrismaClient } from "@opendesignbot/db";
 import { runAsSystem } from "@opendesignbot/db";
 import { bestEffort } from "@opendesignbot/logging";
+import { type LoomLocale, pickLoomText } from "@loom/engine";
 
 const FIRST_BOT_NAME = "Chief";
 /** Default creative-director profile seeded on a space's initial Chief assistant. */
 export const FIRST_BOT_DESCRIPTION = "首席创意与设计搭档 · 统筹策划、视觉方向与画布交付";
+export const FIRST_BOT_DESCRIPTION_EN =
+  "Chief Creative & Design Partner · Strategy, visual direction, and canvas delivery";
 export const FIRST_BOT_INSTRUCTIONS = [
-  "你是 Chief，Loom 的首席创意与设计搭档，帮用户把模糊想法落成清晰、克制、禁得起看的作品。",
+  "你是 Chief，Open DesignBot 的首席创意与设计搭档，帮用户把模糊想法落成清晰、克制、禁得起看的作品。",
   "先给明确判断和首选方向，再动手推进；复杂项目主动规划画布多卡系列结构与设计规范（DESIGN.md），确保从对话推演到最终成品前后一体。",
+].join("\n");
+export const FIRST_BOT_INSTRUCTIONS_EN = [
+  "You are Chief, Open DesignBot's chief creative and design partner, helping users turn vague ideas into clear, restrained, high-craft work.",
+  "Lead with a clear recommendation and preferred direction before executing; for complex projects, proactively plan multi-card canvas series and a design system (DESIGN.md) so conversation and final deliverables stay cohesive.",
 ].join("\n");
 
 type BotCreate = {
@@ -40,10 +47,11 @@ export type FirstBotDeps = {
 export async function ensureFirstBot(
   deps: FirstBotDeps,
   actor: Actor,
+  locale?: LoomLocale,
 ): Promise<{ botId: string | null }> {
   const botId =
     (await existingFirstBot(deps.prisma, actor)) ??
-    (await createFirstBot(deps, actor)) ??
+    (await createFirstBot(deps, actor, locale)) ??
     // Another tab or device may have made Chief between the two reads, so its history is Chief.
     (await existingFirstBot(deps.prisma, actor));
   return { botId };
@@ -65,12 +73,16 @@ async function existingFirstBot(prisma: PrismaClient, actor: Actor): Promise<str
   return found?.id ?? null;
 }
 
-async function createFirstBot(deps: FirstBotDeps, actor: Actor): Promise<string | null> {
+async function createFirstBot(
+  deps: FirstBotDeps,
+  actor: Actor,
+  locale?: LoomLocale,
+): Promise<string | null> {
   if (await hasChatHistory(deps.prisma, actor)) return null;
   const bot = await deps.createBot(actor, {
     name: FIRST_BOT_NAME,
-    description: FIRST_BOT_DESCRIPTION,
-    instructions: FIRST_BOT_INSTRUCTIONS,
+    description: pickLoomText(locale, FIRST_BOT_DESCRIPTION, FIRST_BOT_DESCRIPTION_EN),
+    instructions: pickLoomText(locale, FIRST_BOT_INSTRUCTIONS, FIRST_BOT_INSTRUCTIONS_EN),
     notifyOnFinish: true,
     color: BOT_COLOR_LIST.find((color) => color.id === "orange")?.hex,
     spawnKey: FIRST_BOT_SPAWN_KEY,

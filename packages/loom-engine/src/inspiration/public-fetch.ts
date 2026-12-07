@@ -43,7 +43,8 @@ const MAX_REDIRECTS = 5;
 
 function isPrivateIpv4(ip: string): boolean {
   const parts = ip.split(".").map((segment) => Number(segment));
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255))
+    return true;
   const [a = 0, b = 0] = parts;
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true;
@@ -54,10 +55,87 @@ function isPrivateIpv4(ip: string): boolean {
   return false;
 }
 
+function expandIpv6Hextets(raw: string): number[] | null {
+  const lower = raw.toLowerCase();
+  const hasDoubleColon = lower.includes("::");
+  if (hasDoubleColon && lower.indexOf("::") !== lower.lastIndexOf("::")) return null;
+
+  const parseSegmentList = (part: string): number[] | null => {
+    if (!part) return [];
+    const tokens = part.split(":");
+    const out: number[] = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i] ?? "";
+      if (tok.includes(".")) {
+        if (i !== tokens.length - 1) return null;
+        const v4 = tok.split(".").map((n) => Number(n));
+        if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+          return null;
+        }
+        out.push(((v4[0] ?? 0) << 8) | (v4[1] ?? 0), ((v4[2] ?? 0) << 8) | (v4[3] ?? 0));
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+        out.push(Number.parseInt(tok, 16));
+      }
+    }
+    return out;
+  };
+
+  if (hasDoubleColon) {
+    const [leftRaw = "", rightRaw = ""] = lower.split("::");
+    const left = parseSegmentList(leftRaw);
+    const right = parseSegmentList(rightRaw);
+    if (!left || !right) return null;
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    return [...left, ...new Array<number>(missing).fill(0), ...right];
+  }
+  const full = parseSegmentList(lower);
+  return full && full.length === 8 ? full : null;
+}
+
+function isNonPublicIpv6(host: string): boolean {
+  const hextets = expandIpv6Hextets(host);
+  if (!hextets) return true;
+  const allZeroPrefix6 = hextets.slice(0, 6).every((h) => h === 0);
+  const allZeroPrefix5 = hextets.slice(0, 5).every((h) => h === 0);
+  const h0 = hextets[0] ?? 0;
+  const h5 = hextets[5] ?? 0;
+  const h6 = hextets[6] ?? 0;
+  const h7 = hextets[7] ?? 0;
+
+  // ::/128 (unspecified) and ::1/128 (loopback)
+  if (allZeroPrefix6 && h6 === 0 && (h7 === 0 || h7 === 1)) return true;
+  // IPv4-mapped IPv6 ::ffff:0:0/96 (covers both ::ffff:127.0.0.1 and normalized ::ffff:7f00:1)
+  if (allZeroPrefix5 && h5 === 0xffff) {
+    const mapped = `${h6 >> 8}.${h6 & 0xff}.${h7 >> 8}.${h7 & 0xff}`;
+    return isPrivateIpv4(mapped);
+  }
+  // NAT64 well-known prefix 64:ff9b::/96
+  if (h0 === 0x0064 && hextets[1] === 0xff9b && hextets.slice(2, 6).every((h) => h === 0)) {
+    const mapped = `${h6 >> 8}.${h6 & 0xff}.${h7 >> 8}.${h7 & 0xff}`;
+    return isPrivateIpv4(mapped);
+  }
+  // fe80::/10 link-local, fc00::/7 unique local, ff00::/8 multicast, fec0::/10 deprecated site-local
+  if ((h0 & 0xffc0) === 0xfe80) return true;
+  if ((h0 & 0xffc0) === 0xfec0) return true;
+  if ((h0 & 0xfe00) === 0xfc00) return true;
+  if ((h0 & 0xff00) === 0xff00) return true;
+  return false;
+}
+
 export function isNonPublicHost(rawHost: string): boolean {
-  let host = rawHost.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  let host = rawHost
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "");
   if (!host) return true;
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
     return true;
   }
   const zoneIdx = host.indexOf("%");
@@ -65,16 +143,58 @@ export function isNonPublicHost(rawHost: string): boolean {
 
   const ipVer = isIP(host);
   if (ipVer === 4) return isPrivateIpv4(host);
-  if (ipVer === 6) {
-    if (host === "::" || host === "::1") return true;
-    if (host.startsWith("::ffff:")) {
-      const mapped = host.slice("::ffff:".length);
-      if (isIP(mapped) === 4) return isPrivateIpv4(mapped);
-    }
-    if (/^(fe80:|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:|ff[0-9a-f]{2}:)/i.test(host)) return true;
+  if (ipVer === 6) return isNonPublicIpv6(host);
+  return false;
+}
+
+/**
+ * Determines whether user-configured outbound URLs (local browser preview, local webhooks)
+ * may target loopback/private hosts. Strictly disabled in cloud/multi-tenant production
+ * deployments while remaining permissive in local desktop / localhost dev environments.
+ */
+export function shouldAllowPrivateOutboundUrls(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.LOOM_BLOCK_PRIVATE_OUTBOUND === "1" || env.LOOM_BLOCK_PRIVATE_OUTBOUND === "true") {
     return false;
   }
+  if (env.LOOM_ALLOW_PRIVATE_OUTBOUND === "1" || env.LOOM_ALLOW_PRIVATE_OUTBOUND === "true") {
+    return true;
+  }
+  if (env.NODE_ENV !== "production") return true;
+  if (env.LOOM_DESKTOP === "1" || env.ODB_LOCAL_MODE === "1") return true;
+  const originHint = env.WEB_ORIGIN || env.AUTH_URL || "";
+  try {
+    if (originHint) {
+      const h = new URL(originHint).hostname.toLowerCase();
+      if (h === "localhost" || h === "127.0.0.1" || h === "::1") return true;
+    }
+  } catch {
+    /* ignore malformed env */
+  }
   return false;
+}
+
+export async function assertOutboundHttpUrl(
+  rawUrl: string,
+  options?: {
+    allowPrivate?: boolean | undefined;
+    resolveHost?: ((host: string) => Promise<string[]>) | undefined;
+  },
+): Promise<URL> {
+  const allowPrivate = options?.allowPrivate ?? shouldAllowPrivateOutboundUrls();
+  if (!allowPrivate) {
+    return assertPublicHttpUrl(rawUrl, options?.resolveHost);
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new PublicResourceError("Invalid outbound URL");
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new PublicResourceError("Unsupported outbound protocol");
+  }
+  parsed.hash = "";
+  return parsed;
 }
 
 export async function assertPublicHttpUrl(
@@ -118,7 +238,9 @@ export async function fetchPublicResource(
 ): Promise<PublicResource> {
   const maxBytes = Math.min(32 * 1024 * 1024, Math.max(1024, options.maxBytes ?? 8 * 1024 * 1024));
   const timeoutMs = Math.min(30_000, Math.max(1000, options.timeoutMs ?? 15_000));
-  const allowedMimes = new Set((options.allowedMimeTypes ?? DEFAULT_MIME_TYPES).map((m) => m.toLowerCase()));
+  const allowedMimes = new Set(
+    (options.allowedMimeTypes ?? DEFAULT_MIME_TYPES).map((m) => m.toLowerCase()),
+  );
   const signal = options.signal
     ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])
     : AbortSignal.timeout(timeoutMs);
@@ -155,7 +277,8 @@ export async function fetchPublicResource(
       throw new PublicResourceError(`Upstream HTTP ${resp.status}`);
     }
 
-    const contentType = (resp.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const contentType =
+      (resp.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     if (!allowedMimes.has(contentType)) {
       await resp.body?.cancel().catch(() => {});
       throw new PublicResourceError(`Unsupported content-type: ${contentType || "(none)"}`);
@@ -187,7 +310,8 @@ export async function fetchPublicResource(
       }
     } else {
       const buf = Buffer.from(await resp.arrayBuffer());
-      if (buf.byteLength > maxBytes) throw new PublicResourceError("Public resource exceeds byte budget");
+      if (buf.byteLength > maxBytes)
+        throw new PublicResourceError("Public resource exceeds byte budget");
       chunks.push(buf);
     }
 

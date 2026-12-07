@@ -22,7 +22,7 @@ const DISALLOWED_CONFLICT_ICONS = [
   "AlertTriangle",
   "AlertCircle",
   "CheckCircle2",
-  "LoaderCircle",
+  "Loader2",
   "SquarePen",
   "XIcon",
   "CheckIcon",
@@ -85,7 +85,11 @@ describe("Loom product-wide unified Lucide icon system guard", () => {
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean)) {
-            const orig = raw.replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim() ?? "";
+            const orig =
+              raw
+                .replace(/^type\s+/, "")
+                .split(/\s+as\s+/)[0]
+                ?.trim() ?? "";
             if ((DISALLOWED_CONFLICT_ICONS as readonly string[]).includes(orig)) {
               conflictIconViolations.push(`${rel}: ${orig}`);
             }

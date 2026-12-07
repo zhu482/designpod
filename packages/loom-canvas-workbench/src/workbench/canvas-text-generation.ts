@@ -1,5 +1,4 @@
 import type { CanvasTextGenerationResult } from '../platform/agent-bridge';
-import { withCanvasResultHistory } from '@loom/contracts';
 import type { CanvasBasicNode } from './BasicCanvasNode';
 import { createDefaultStoryboardPlan, parseStoryboardGenerationResult } from './storyboard-card';
 import { canvasTextPatchWithCopyOnWrite } from './model/canvas-text-files';
@@ -47,15 +46,15 @@ export function applyCanvasTextGenerationResults(
         };
       }
       const textPatch = canvasTextPatchWithCopyOnWrite(nodes, node.id, { text: result.content });
-      return withCanvasResultHistory(node, {
+      return {
         ...node,
         ...textPatch,
         generation: { requestId: result.binding.requestId, status: 'succeeded' as const },
-      }, textPatch.projectFilePath ? ['text', 'projectFilePath'] : ['text']);
+      };
     }
     if (result.status === 'succeeded' && result.content && node.kind === 'storyboard') {
       try {
-        return withCanvasResultHistory(node, {
+        return {
           ...node,
           storyboard: parseStoryboardGenerationResult(
             result.content,
@@ -64,7 +63,7 @@ export function applyCanvasTextGenerationResults(
           ),
           storyboardEntryMode: 'edit' as const,
           generation: { requestId: result.binding.requestId, status: 'succeeded' as const },
-        }, ['storyboard']);
+        };
       } catch (error) {
         return {
           ...node,

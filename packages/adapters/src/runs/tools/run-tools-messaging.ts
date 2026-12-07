@@ -21,6 +21,7 @@ import {
 } from "../../computers/screens/computer-support.js";
 import { messageBot, unresolvedBotError } from "../../messaging/bot-messages.js";
 import { startBackgroundHelper } from "../../tasks/background-helpers.js";
+import { buildLoomDelegationContextNote } from "../assembly/loom-turn-context.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   canPostLongTaskHeadsUp,
@@ -335,6 +336,21 @@ export const messagingTools: ToolHandlers = {
     if ("error" in stored) return call.finish({ error: stored.error });
     const delivered = deliveredMessage(ctx, args.message, stored.sharedPaths);
     if ("error" in delivered) return call.finish({ error: delivered.error });
+    let outboundMessage = delivered.message;
+    if (deps.dataDir && !outboundMessage.includes("[Loom 协作上下文]")) {
+      const delegationNote = buildLoomDelegationContextNote({
+        dataDir: deps.dataDir,
+        spaceId: run.spaceId,
+        botId: bot.id,
+        groupId: ctx.thread.groupId,
+      });
+      if (delegationNote) {
+        const candidate = `${outboundMessage}\n\n${delegationNote}`;
+        if (candidate.length <= BOT_MESSAGE_MAX_LENGTH) {
+          outboundMessage = candidate;
+        }
+      }
+    }
     const sent = await messageBot(
       deps,
       { ...run, sourceMessageId: run.sourceMessageId },
@@ -346,7 +362,7 @@ export const messagingTools: ToolHandlers = {
           : args.confirm_name
             ? String(args.confirm_name)
             : undefined,
-        message: delivered.message,
+        message: outboundMessage,
         intent: args.intent as "request" | "result" | "question" | "status" | "fyi" | undefined,
         deliveryKey: effectKey,
         files: stored.files,

@@ -126,7 +126,7 @@ describe("loomCanvasAiApi.generateText", () => {
         prompt: "拆解分镜",
         outputKind: "storyboard",
       }),
-    ).rejects.toThrow("服务连接暂时中断（502），请重试");
+    ).rejects.toThrow("Service connection temporarily interrupted (502). Please try again.");
 
     await vi.advanceTimersByTimeAsync(3_000);
     await assertion;
@@ -237,5 +237,35 @@ describe("loomCanvasAiApi.generateText", () => {
     await expect(
       loomCanvasAiApi.pollGenerateArtifactJob("agent-1", "art-job-fail"),
     ).rejects.toThrow("AI 未返回有效的 HTML 页面内容，请重试");
+  });
+
+  it("attaches x-odb-locale header on /api/loom/* requests", async () => {
+    const sentLocales: Array<string | null> = [];
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      sentLocales.push(new Headers(init?.headers).get("x-odb-locale"));
+      return new Response(
+        JSON.stringify({
+          job: {
+            id: "job-loc",
+            agentId: "agent-1",
+            outputKind: "text",
+            status: "succeeded",
+            content: "ok",
+            createdAt: "2026-12-02T09:00:00Z",
+            updatedAt: "2026-12-02T09:00:00Z",
+          },
+        }),
+        { status: 202, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loomCanvasAiApi.generateText({
+      agentId: "agent-1",
+      prompt: "hello",
+      outputKind: "text",
+    });
+
+    expect(sentLocales[0]).toBeTruthy();
   });
 });

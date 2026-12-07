@@ -21,8 +21,6 @@ import {
   Plus,
   FileText as ScrollText,
   Settings,
-  SquareKanban,
-  UserPlus,
   User as UserRound,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -41,7 +39,6 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   onIntegrations: () => void;
   onSkills: () => void;
-  onBoard?: () => void;
   links?: NavLink[];
   onLink?: (link: NavLink) => void;
   onArtifacts: () => void;
@@ -50,7 +47,6 @@ type Props = {
   /** How much of the member's allowance is used; the Usage row shows only with one. */
   usage?: string | null;
   onUsage?: () => void;
-  onInvite?: () => void;
   onLogOut: () => void;
   signingOut: boolean;
   logOutError: string | null;
@@ -76,7 +72,6 @@ export function SidebarFooter({
   onOpenChange,
   onIntegrations,
   onSkills,
-  onBoard,
   links = [],
   onLink,
   onArtifacts,
@@ -84,7 +79,6 @@ export function SidebarFooter({
   onSettings,
   usage,
   onUsage,
-  onInvite,
   onLogOut,
   signingOut,
   logOutError,
@@ -229,18 +223,6 @@ export function SidebarFooter({
                 <Trans>Pages shared with you</Trans>
               </Button>
             ) : null}
-            {/* From md up the rail opens the Board, so only the phone drawer lists it here. */}
-            {onBoard ? (
-              <Button
-                variant="ghost"
-                size="lg"
-                className="w-full justify-start gap-2.5 font-normal md:hidden"
-                onClick={onBoard}
-              >
-                <SquareKanban className="text-muted-foreground" />
-                <Trans>Board</Trans>
-              </Button>
-            ) : null}
             {links.map((link) => (
               <Button
                 key={link.id}
@@ -253,20 +235,6 @@ export function SidebarFooter({
                 {link.label}
               </Button>
             ))}
-            {onInvite ? (
-              <>
-                <div className="my-1 border-t border-border" />
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  className="w-full justify-start gap-2.5 font-normal"
-                  onClick={onInvite}
-                >
-                  <UserPlus className="text-muted-foreground" />
-                  <Trans>Invite friends</Trans>
-                </Button>
-              </>
-            ) : null}
             <div className="my-1 border-t border-border" />
             <Button
               variant="ghost"

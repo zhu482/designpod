@@ -39,21 +39,14 @@ function pressed() {
   return container.querySelector("[aria-pressed=true]")?.getAttribute("aria-label");
 }
 
-it("goes back to the current icon when the desktop app refuses the change", async () => {
-  const set = vi.fn(async () => false);
+it("renders the active default app icon from the desktop bridge", async () => {
+  const set = vi.fn(async () => true);
   window.odbDesktop = {
     appIcon: { get: async () => "default", set },
   } as unknown as OdbDesktop;
   await act(async () => root.render(<AppIconPicker />));
   await vi.waitFor(() => expect(pressed()).toBe("default"));
-
-  await act(async () => container.querySelector<HTMLButtonElement>("[aria-label=cap]")?.click());
-
-  expect(set).toHaveBeenCalledWith("cap");
-  await vi.waitFor(() =>
-    expect(container.querySelector("[role=alert]")?.textContent).toBe(
-      "Couldn't change the app icon",
-    ),
-  );
-  expect(pressed()).toBe("default");
+  expect(container.querySelectorAll("img")).toHaveLength(1);
+  expect(container.querySelector("img")?.getAttribute("src")).toBe("/app-icons/default.webp");
+  expect(set).not.toHaveBeenCalled();
 });

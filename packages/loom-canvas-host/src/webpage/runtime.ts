@@ -1,3 +1,5 @@
+import { isZhLocale, pickLocaleText } from "../locale-utils";
+
 export function isWebPageFilePath(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, "/").trim().toLowerCase();
   if (!/\.html?$/i.test(normalized)) return false;
@@ -8,12 +10,12 @@ export function isWebPageFilePath(filePath: string): boolean {
   return true;
 }
 
-export function webPageDisplayName(filePath: string): string {
+export function webPageDisplayName(filePath: string, locale?: string | null): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
   const cleaned = leaf.replace(/^\d{10,14}[-_]+/, "");
   const stem = cleaned.replace(/\.html?$/i, "").trim();
   if (!stem || /^(?:canvas-)?(?:basic-page|webpage|page)-[a-z0-9_-]+$/i.test(stem)) {
-    return "未命名网页";
+    return pickLocaleText(locale, "未命名网页", "Untitled Webpage");
   }
   return stem;
 }
@@ -230,3 +232,145 @@ export const DEFAULT_NEW_WEBPAGE_HTML = `<!DOCTYPE html>
 </body>
 </html>
 `;
+
+export const DEFAULT_NEW_WEBPAGE_HTML_EN = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Untitled Webpage</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#F5F5F7] text-[#141518] antialiased">
+  <header class="mx-auto flex max-w-5xl items-center justify-between border-b border-[#E6E7EB]/60 px-8 py-5">
+    <div class="flex items-center gap-2.5">
+      <div class="flex h-7 w-7 items-center justify-center rounded-xl bg-[#141518] text-xs font-semibold text-white">L</div>
+      <span class="text-sm font-semibold tracking-tight text-[#141518]">Open DesignBot</span>
+    </div>
+    <nav class="flex items-center gap-6 text-xs font-medium text-[#5B5E66]">
+      <a href="#showcase" class="hover:text-[#141518]">Gallery</a>
+      <a href="#features" class="hover:text-[#141518]">Features</a>
+      <button type="button" id="cta-try" class="rounded-full bg-[#141518] px-4 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#26282E]">Try Now</button>
+    </nav>
+  </header>
+
+  <main class="mx-auto max-w-5xl px-8 py-12 space-y-10">
+    <!-- Hero section -->
+    <section id="hero" class="rounded-3xl border border-[#E6E7EB]/80 bg-white p-10 shadow-[0_14px_36px_rgba(20,21,24,0.06)]">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+        <div class="md:col-span-6 space-y-4">
+          <span class="inline-flex items-center rounded-full bg-[#F4F2F7] px-3 py-1 text-xs font-medium text-[#141518]">Canvas Editing · Live Preview</span>
+          <h1 class="text-4xl font-semibold tracking-tight text-[#141518] leading-tight">Grow canvas ideas straight into real webpages</h1>
+          <p class="text-sm leading-relaxed text-[#5B5E66]">Click any text to edit copy or style directly, click any image to upload, swap from canvas, regenerate with AI, or drag out; switch to "Interact" mode above to test live filtering below.</p>
+          <div class="pt-2 flex items-center gap-3">
+            <button type="button" id="hero-primary-btn" class="rounded-full bg-[#141518] px-5 py-2.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#26282E]">Start Creating</button>
+            <button type="button" id="hero-secondary-btn" class="rounded-full border border-[#E6E7EB] bg-white px-5 py-2.5 text-xs font-medium text-[#141518] transition hover:bg-[#F5F5F7]">View Layers</button>
+          </div>
+        </div>
+        <div class="md:col-span-6">
+          <img
+            src="${HERO_ARTWORK_DATA_URL}"
+            alt="Open DesignBot Hero Concept Visual"
+            class="w-full aspect-[5/3] rounded-2xl object-cover border border-[#E6E7EB]/70 shadow-sm"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Curated gallery -->
+    <section id="showcase" class="space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-semibold tracking-tight text-[#141518]">Curated Gallery</h2>
+          <p class="mt-1 text-xs text-[#5B5E66]">Select any image below to test upload, canvas picker, AI regeneration, or drag-to-canvas</p>
+        </div>
+        <div id="filter-tabs" class="inline-flex items-center gap-1 rounded-full bg-white p-1 border border-[#E6E7EB]/80">
+          <button type="button" data-filter="all" class="filter-tab rounded-full bg-[#141518] px-3.5 py-1 text-xs font-medium text-white">All</button>
+          <button type="button" data-filter="space" class="filter-tab rounded-full px-3.5 py-1 text-xs font-medium text-[#5B5E66] hover:text-[#141518]">Space & Light</button>
+          <button type="button" data-filter="material" class="filter-tab rounded-full px-3.5 py-1 text-xs font-medium text-[#5B5E66] hover:text-[#141518]">Materials</button>
+          <button type="button" data-filter="ui" class="filter-tab rounded-full px-3.5 py-1 text-xs font-medium text-[#5B5E66] hover:text-[#141518]">Product UI</button>
+        </div>
+      </div>
+
+      <div id="gallery-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <article data-category="space" class="gallery-card overflow-hidden rounded-2xl border border-[#E6E7EB]/80 bg-white shadow-sm">
+          <img src="${GALLERY_IMG_1}" alt="Atelier Nord Architecture Lighting" class="w-full aspect-[4/3] object-cover" />
+          <div class="p-4 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-[#141518]">Atelier Nord · Architecture</h3>
+              <p class="mt-0.5 text-xs text-[#8E929B]">Spatial Light · Editorial Grid</p>
+            </div>
+            <span class="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-[#5B5E66]">Space</span>
+          </div>
+        </article>
+
+        <article data-category="material" class="gallery-card overflow-hidden rounded-2xl border border-[#E6E7EB]/80 bg-white shadow-sm">
+          <img src="${GALLERY_IMG_2}" alt="Iridescent Glass Material" class="w-full aspect-[4/3] object-cover" />
+          <div class="p-4 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-[#141518]">Iridescent Glass · Material</h3>
+              <p class="mt-0.5 text-xs text-[#8E929B]">Soft Glow · 3D Translucency</p>
+            </div>
+            <span class="rounded-full bg-[#F4F2F7] px-2.5 py-1 text-[11px] font-medium text-[#141518]">Material</span>
+          </div>
+        </article>
+
+        <article data-category="ui" class="gallery-card overflow-hidden rounded-2xl border border-[#E6E7EB]/80 bg-white shadow-sm">
+          <img src="${GALLERY_IMG_3}" alt="Daily Studio AI Workspace" class="w-full aspect-[4/3] object-cover" />
+          <div class="p-4 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-[#141518]">Daily Studio · AI Workspace</h3>
+              <p class="mt-0.5 text-xs text-[#8E929B]">Minimal Canvas · Floating Glass</p>
+            </div>
+            <span class="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11px] font-medium text-[#5B5E66]">UI</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Feature cards -->
+    <section id="features" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="rounded-2xl border border-[#E6E7EB]/80 bg-white p-6">
+        <div class="text-xs font-medium text-[#8E929B]">01</div>
+        <h3 class="mt-2 text-base font-semibold text-[#141518]">True WYSIWYG</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-[#5B5E66]">Click any element to tune typography, spacing, radius, and color—written cleanly back to HTML.</p>
+      </div>
+      <div class="rounded-2xl border border-[#E6E7EB]/80 bg-white p-6">
+        <div class="text-xs font-medium text-[#8E929B]">02</div>
+        <h3 class="mt-2 text-base font-semibold text-[#141518]">Responsive Viewports</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-[#5B5E66]">Switch between Desktop 1440, Tablet 768, and Mobile 390 from the top bar with full-page scroll preview.</p>
+      </div>
+      <div class="rounded-2xl border border-[#E6E7EB]/80 bg-white p-6">
+        <div class="text-xs font-medium text-[#8E929B]">03</div>
+        <h3 class="mt-2 text-base font-semibold text-[#141518]">Targeted AI Edits</h3>
+        <p class="mt-1.5 text-xs leading-relaxed text-[#5B5E66]">Select any section and click "Edit with AI" to send a scoped tag straight to the composer below.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var tabs = document.querySelectorAll('.filter-tab');
+      var cards = document.querySelectorAll('.gallery-card');
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var filter = tab.getAttribute('data-filter');
+          tabs.forEach(function (t) {
+            t.className = 'filter-tab rounded-full px-3.5 py-1 text-xs font-medium text-[#5B5E66] hover:text-[#141518]';
+          });
+          tab.className = 'filter-tab rounded-full bg-[#141518] px-3.5 py-1 text-xs font-medium text-white';
+          cards.forEach(function (card) {
+            var cat = card.getAttribute('data-category');
+            card.style.display = (filter === 'all' || cat === filter) ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
+`;
+
+export function getDefaultNewWebpageHtml(locale?: string | null): string {
+  return isZhLocale(locale) ? DEFAULT_NEW_WEBPAGE_HTML : DEFAULT_NEW_WEBPAGE_HTML_EN;
+}

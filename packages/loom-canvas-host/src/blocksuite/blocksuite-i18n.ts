@@ -26,7 +26,7 @@ function getLocaleState(): LocaleState {
 
 export function normalizeBlocksuiteLocale(raw?: string | null): SupportedBlocksuiteLocale {
   const lower = (raw ?? "").trim().toLowerCase();
-  if (lower.startsWith("zh")) return "zh";
+  if (!lower || lower.startsWith("zh")) return "zh";
   if (lower.startsWith("ja")) return "ja";
   if (lower.startsWith("ko")) return "ko";
   return "en";
@@ -490,11 +490,17 @@ const DICTIONARIES: Readonly<Record<SupportedBlocksuiteLocale, Readonly<Record<s
   ko: KO_MAP,
 };
 
-const originalTextByNode = new WeakMap<Node, string>();
-const originalTooltipByEl = new WeakMap<Element, string>();
-const originalAriaByEl = new WeakMap<Element, string>();
-const originalPlaceholderByEl = new WeakMap<Element, string>();
-const originalTitleByEl = new WeakMap<Element, string>();
+interface TranslationEntry {
+  origin: string;
+  translated: string;
+}
+
+const originalTextByNode = new WeakMap<Node, TranslationEntry>();
+const originalTooltipByEl = new WeakMap<Element, TranslationEntry>();
+const originalAriaByEl = new WeakMap<Element, TranslationEntry>();
+const originalPlaceholderByEl = new WeakMap<Element, TranslationEntry>();
+const originalTitleByEl = new WeakMap<Element, TranslationEntry>();
+const translatedElements = new WeakSet<Element>();
 
 export function translateBlocksuiteLabel(raw: string): string {
   const trimmed = raw.trim();
@@ -538,14 +544,26 @@ function isKnownLabel(trimmed: string): boolean {
 function translateTextNode(node: Text): void {
   const current = node.nodeValue ?? "";
   if (!current.trim()) return;
-  let origin = originalTextByNode.get(node);
-  if (origin === undefined) {
-    const trimmed = current.trim();
-    if (!isKnownLabel(trimmed)) return;
+  const existing = originalTextByNode.get(node);
+  let origin: string;
+  if (existing === undefined) {
+    if (!isKnownLabel(current.trim())) return;
     origin = current;
-    originalTextByNode.set(node, origin);
+  } else if (current === existing.translated) {
+    origin = existing.origin;
+  } else if (isKnownLabel(current.trim())) {
+    origin = current;
+  } else {
+    originalTextByNode.delete(node);
+    return;
   }
   const next = translateBlocksuiteLabel(origin);
+  if (next === origin) {
+    originalTextByNode.delete(node);
+  } else {
+    originalTextByNode.set(node, { origin, translated: next });
+    if (node.parentElement) translatedElements.add(node.parentElement);
+  }
   if (next !== current) {
     node.nodeValue = next;
   }
@@ -554,19 +572,34 @@ function translateTextNode(node: Text): void {
 function translateAttr(
   el: Element,
   attr: string,
-  store: WeakMap<Element, string>,
+  store: WeakMap<Element, TranslationEntry>,
 ): void {
   const val = el.getAttribute(attr);
-  if (!val) return;
-  let orig = store.get(el);
-  if (orig === undefined && isKnownLabel(val.trim())) {
-    orig = val;
-    store.set(el, orig);
+  if (!val) {
+    store.delete(el);
+    return;
   }
-  if (orig !== undefined) {
-    const next = translateBlocksuiteLabel(orig);
-    if (next !== val) el.setAttribute(attr, next);
+  const existing = store.get(el);
+  let origin: string;
+  if (existing === undefined) {
+    if (!isKnownLabel(val.trim())) return;
+    origin = val;
+  } else if (val === existing.translated) {
+    origin = existing.origin;
+  } else if (isKnownLabel(val.trim())) {
+    origin = val;
+  } else {
+    store.delete(el);
+    return;
   }
+  const next = translateBlocksuiteLabel(origin);
+  if (next === origin) {
+    store.delete(el);
+  } else {
+    store.set(el, { origin, translated: next });
+    translatedElements.add(el);
+  }
+  if (next !== val) el.setAttribute(attr, next);
 }
 
 function translateElementUi(el: Element, pierceLocalizedChildren = false): void {
@@ -580,6 +613,10 @@ function translateElementUi(el: Element, pierceLocalizedChildren = false): void 
     return;
   }
 
+  if (getLocaleState().locale !== "en") {
+    translatedElements.add(el);
+  }
+
   translateAttr(el, "aria-label", originalAriaByEl);
   translateAttr(el, "placeholder", originalPlaceholderByEl);
   translateAttr(el, "title", originalTitleByEl);
@@ -587,14 +624,29 @@ function translateElementUi(el: Element, pierceLocalizedChildren = false): void 
   // Translate `tooltip` property on editor-icon-button / edgeless-tool-icon-button / edgeless-toolbar-button
   const withTooltip = el as Element & { tooltip?: unknown };
   if (typeof withTooltip.tooltip === "string" && withTooltip.tooltip.trim()) {
-    let origTip = originalTooltipByEl.get(el);
-    if (origTip === undefined && isKnownLabel(withTooltip.tooltip.trim())) {
-      origTip = withTooltip.tooltip;
-      originalTooltipByEl.set(el, origTip);
+    const currentTip = withTooltip.tooltip;
+    const existingTip = originalTooltipByEl.get(el);
+    let origTip: string | undefined;
+    if (existingTip === undefined) {
+      if (isKnownLabel(currentTip.trim())) {
+        origTip = currentTip;
+      }
+    } else if (currentTip === existingTip.translated) {
+      origTip = existingTip.origin;
+    } else if (isKnownLabel(currentTip.trim())) {
+      origTip = currentTip;
+    } else {
+      originalTooltipByEl.delete(el);
     }
     if (origTip !== undefined) {
       const nextTip = translateBlocksuiteLabel(origTip);
-      if (nextTip !== withTooltip.tooltip) {
+      if (nextTip === origTip) {
+        originalTooltipByEl.delete(el);
+      } else {
+        originalTooltipByEl.set(el, { origin: origTip, translated: nextTip });
+        translatedElements.add(el);
+      }
+      if (nextTip !== currentTip) {
         withTooltip.tooltip = nextTip;
       }
     }
@@ -683,7 +735,7 @@ const pendingTranslate = new Set<Element>();
 let translateScheduled = false;
 
 function enqueueTranslate(el: Element): void {
-  if (getLocaleState().locale === "en" && !originalTooltipByEl.has(el) && !originalAriaByEl.has(el)) {
+  if (getLocaleState().locale === "en" && !translatedElements.has(el)) {
     return;
   }
   pendingTranslate.add(el);
@@ -740,9 +792,8 @@ export function setBlocksuiteLocale(rawLocale?: string | null): void {
 
   if (typeof document === "undefined") return;
   // Re-translate any already-mounted BlockSuite roots & widgets (piercing Shadow DOMs)
-  const roots = document.querySelectorAll(
-    ".loom-bs-root, affine-format-bar-widget, affine-slash-menu, edgeless-toolbar-widget, edgeless-zoom-toolbar, affine-edgeless-zoom-toolbar-widget",
-  );
+  const selector = [".loom-bs-root", ...LOCALIZED_WIDGET_TAGS].join(", ");
+  const roots = document.querySelectorAll(selector);
   for (const root of Array.from(roots)) {
     translateElementUi(root, true);
   }

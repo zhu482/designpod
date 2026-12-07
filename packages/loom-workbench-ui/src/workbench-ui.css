@@ -33,7 +33,7 @@
 .loom-workbench.workflow-editor-portal-root {
   position: fixed;
   inset: 0;
-  z-index: 3000;
+  z-index: var(--z-popover, 70);
   overflow: visible;
   pointer-events: none;
   background: transparent;
@@ -1586,7 +1586,7 @@
 .workflow-knowledge-detail-mask {
   position: fixed;
   inset: 0;
-  z-index: 1400;
+  z-index: var(--z-modal, 60);
   display: grid;
   place-items: center;
   padding: 28px;

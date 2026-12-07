@@ -59,6 +59,22 @@ vi.mock("@opendesignbot/ui-web", async () => {
     </button>
   );
   return {
+    AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+      open ? <div role="alertdialog">{children}</div> : null,
+    AlertDialogAction: ({
+      variant: _variant,
+      ...props
+    }: ComponentProps<"button"> & { variant?: string }) => (
+      <button type="button" data-slot="alert-dialog-action" {...props} />
+    ),
+    AlertDialogCancel: (props: ComponentProps<"button">) => (
+      <button type="button" data-slot="alert-dialog-cancel" {...props} />
+    ),
+    AlertDialogContent: Plain,
+    AlertDialogDescription: Plain,
+    AlertDialogFooter: Plain,
+    AlertDialogHeader: Plain,
+    AlertDialogTitle: Plain,
     Button: ({
       variant: _variant,
       size: _size,
@@ -218,6 +234,9 @@ it("moves an allowed tool to Blocked, then removes it", async () => {
     await vi.waitFor(() => expect(container.querySelector(group("always_allow"))).toBeNull());
     expect(container.querySelector(group("deny"))?.textContent).toContain("Gmail send email");
     await act(async () => button(container, "Remove Gmail send email", group("deny"))?.click());
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+    );
     expect(rpcMock.approvalRules.remove).toHaveBeenLastCalledWith({
       scope: "account",
       id: "rule-2",
@@ -386,6 +405,9 @@ it("reads and writes a Space's own approvals apart from the account's", async ()
     await act(async () => button(container, "Auto")?.click());
     expect(rpcMock.autoReview.set).toHaveBeenLastCalledWith({ scope: "space", mode: "auto" });
     await act(async () => button(container, "Remove Send email")?.click());
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+    );
     expect(rpcMock.approvalRules.remove).toHaveBeenLastCalledWith({
       scope: "space",
       id: "rule-1",
@@ -520,6 +542,9 @@ it("names the change that failed, and forgets it when the next one starts", asyn
   try {
     await vi.waitFor(() => expect(button(container, "Remove Shell")).toBeDefined());
     await act(async () => button(container, "Remove Shell")?.click());
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+    );
     await vi.waitFor(() => expect(container.textContent).toContain("Could not remove rule"));
     expect(button(container, "Remove Shell")!.disabled).toBe(false);
 

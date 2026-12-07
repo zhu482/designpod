@@ -32,7 +32,6 @@ async function render(
   name = "Demo User",
   image?: string,
   onIntegrations = vi.fn(),
-  onBoard?: () => void,
   logos?: Array<{ name: string; logo?: string }>,
 ) {
   const email = "account@odb.test";
@@ -54,7 +53,6 @@ async function render(
           onOpenChange={() => {}}
           onIntegrations={onIntegrations}
           onSkills={vi.fn()}
-          onBoard={onBoard}
           onArtifacts={() => {}}
           onSettings={() => {}}
           onLogOut={() => {}}
@@ -132,7 +130,7 @@ it("shows the account image and falls back to the initial after a load error", a
 
 it("opens integrations and keeps the existing account actions and links", async () => {
   const onIntegrations = vi.fn();
-  await render("Demo User", undefined, onIntegrations, vi.fn());
+  await render("Demo User", undefined, onIntegrations);
   const connect = [...host.querySelectorAll("button")].find((button) =>
     button.textContent?.includes("Connect apps"),
   )!;
@@ -143,19 +141,12 @@ it("opens integrations and keeps the existing account actions and links", async 
     "Settings",
     "Skills",
     "Artifacts",
-    "Board",
     "Get the mobile app",
     "Docs",
     "Log out",
   ]);
   expect(host.querySelector('[data-testid="user-menu-trigger"]')?.getAttribute("aria-label")).toBe(
     "Account menu for Demo User",
-  );
-});
-it("omits Board when unavailable", async () => {
-  await render();
-  expect(document.querySelector('[data-slot="popover-content"]')?.textContent).not.toContain(
-    "Board",
   );
 });
 
@@ -169,7 +160,7 @@ it("offers Google Play on Android", async () => {
 });
 
 it("falls back when app artwork fails and accepts replacement artwork", async () => {
-  await render("Demo User", undefined, undefined, undefined, [
+  await render("Demo User", undefined, undefined, [
     { name: "Slack", logo: "https://example.test/slack.svg" },
   ]);
   const pill = [...host.querySelectorAll("button")].find((button) =>

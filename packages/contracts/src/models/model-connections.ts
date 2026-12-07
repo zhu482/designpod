@@ -147,6 +147,7 @@ export const ModelCredentialSchema = z.object({
   gatewayId: z.string().optional(),
   projectId: z.string().optional(),
   region: z.string().optional(),
+  resourceName: z.string().optional(),
   /** Requests only reach endpoints that keep no prompts or replies. Absent means off. */
   zeroDataRetention: z.boolean().optional(),
   modelId: z.string().optional(),
@@ -239,17 +240,67 @@ export const MAX_MODEL_CONNECTION_LABEL = 80;
 export const ModelConnectionLabelSchema = z.string().trim().min(1).max(MAX_MODEL_CONNECTION_LABEL);
 
 /** Ids a provider needs besides its key to route requests, like an account. */
-export const ModelRoutingFieldSchema = z.enum(["accountId", "gatewayId", "projectId", "region"]);
+export const ModelRoutingFieldSchema = z.enum([
+  "accountId",
+  "gatewayId",
+  "projectId",
+  "region",
+  "resourceName",
+]);
 export type ModelRoutingField = z.infer<typeof ModelRoutingFieldSchema>;
 
 /** Routing ids are substituted into a URL path, so only a single path segment is accepted. */
 const MODEL_ROUTING_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const MODEL_ROUTING_ID_MESSAGE =
   "Use only letters, numbers, dashes, and underscores, up to 64 characters.";
+export const AZURE_RESOURCE_MESSAGE =
+  "Enter an Azure resource name (letters, numbers, dashes) or an https:// *.openai.azure.com / *.cognitiveservices.azure.com / *.ai.azure.com URL.";
+
+const AZURE_RESOURCE_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+const AZURE_HOST_SUFFIXES = [
+  ".openai.azure.com",
+  ".cognitiveservices.azure.com",
+  ".ai.azure.com",
+] as const;
 
 export function modelRoutingId(value: string | null | undefined): string | undefined {
   const id = value?.trim() ?? "";
   return MODEL_ROUTING_ID.test(id) ? id : undefined;
+}
+
+/** Validate an Azure resource name or trusted Azure HTTPS endpoint URL. */
+export function azureResourceTarget(value: string | null | undefined): string | undefined {
+  const trimmed = value?.trim() ?? "";
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) {
+    let url: URL;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      return undefined;
+    }
+    const host = url.hostname.toLowerCase();
+    const isAzureHost = AZURE_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+    if (
+      url.protocol !== "https:" ||
+      !isAzureHost ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    ) {
+      return undefined;
+    }
+    return trimmed.replace(/\/+$/, "");
+  }
+  return AZURE_RESOURCE_NAME.test(trimmed) ? trimmed : undefined;
+}
+
+function validRoutingFieldValue(
+  field: ModelRoutingField,
+  value: string | null | undefined,
+): string | undefined {
+  return field === "resourceName" ? azureResourceTarget(value) : modelRoutingId(value);
 }
 
 /** Every routing id the provider needs is filled in and valid. */
@@ -257,32 +308,44 @@ export function modelRoutingReady(
   fields: readonly ModelRoutingField[] | undefined,
   values: Partial<Record<ModelRoutingField, string>>,
 ): boolean {
-  return (fields ?? []).every((field) => modelRoutingId(values[field]) !== undefined);
+  return (fields ?? []).every(
+    (field) => validRoutingFieldValue(field, values[field]) !== undefined,
+  );
 }
 
-/** An existing key-only connection may keep its original route until a project is supplied. */
+/** An existing key-only connection may keep its original route until a project/resource is supplied. */
 function modelRoutingFieldsForSave(
   fields: readonly ModelRoutingField[] | undefined,
   values: Partial<Record<ModelRoutingField, string>>,
-  existing?: Pick<ModelCredential, "projectId" | "region">,
+  existing?: Pick<ModelCredential, "projectId" | "region" | "resourceName">,
 ): readonly ModelRoutingField[] | undefined {
+  let effective = fields;
   if (
-    fields?.includes("projectId") &&
+    effective?.includes("projectId") &&
     existing &&
     !existing.projectId &&
     !existing.region &&
     !values.projectId?.trim() &&
     (!values.region?.trim() || values.region.trim() === "global")
-  )
-    return fields.filter((field) => field !== "projectId" && field !== "region");
-  return fields;
+  ) {
+    effective = effective.filter((field) => field !== "projectId" && field !== "region");
+  }
+  if (
+    effective?.includes("resourceName") &&
+    existing &&
+    !existing.resourceName &&
+    !values.resourceName?.trim()
+  ) {
+    effective = effective.filter((field) => field !== "resourceName");
+  }
+  return effective;
 }
 
 /** Serialize the same routing fields that the form requires, including legacy edits. */
 export function modelRoutingInput(
   fields: readonly ModelRoutingField[] | undefined,
   values: Partial<Record<ModelRoutingField, string>>,
-  existing?: Pick<ModelCredential, "projectId" | "region">,
+  existing?: Pick<ModelCredential, "projectId" | "region" | "resourceName">,
 ): Partial<Record<ModelRoutingField, string>> {
   return Object.fromEntries(
     (modelRoutingFieldsForSave(fields, values, existing) ?? []).map((field) => [
@@ -297,7 +360,7 @@ export function modelRoutingDirty(
   existing?: Partial<Record<ModelRoutingField, string>>,
 ): boolean {
   return (
-    (["accountId", "gatewayId", "projectId"] as const).some(
+    (["accountId", "gatewayId", "projectId", "resourceName"] as const).some(
       (field) => (values[field]?.trim() ?? "") !== (existing?.[field] ?? ""),
     ) ||
     Boolean(
@@ -310,12 +373,19 @@ export function modelRoutingDirty(
 export function modelRoutingForm(
   fields: readonly ModelRoutingField[] | undefined,
   values: Partial<Record<ModelRoutingField, string>>,
-  existing?: Pick<ModelCredential, "projectId" | "region">,
-): { needsRouting: boolean; needsGateway: boolean; needsProject: boolean; routingReady: boolean } {
+  existing?: Pick<ModelCredential, "projectId" | "region" | "resourceName">,
+): {
+  needsRouting: boolean;
+  needsGateway: boolean;
+  needsProject: boolean;
+  needsResourceName: boolean;
+  routingReady: boolean;
+} {
   return {
     needsRouting: Boolean(fields?.length),
     needsGateway: Boolean(fields?.includes("gatewayId")),
     needsProject: Boolean(fields?.includes("projectId")),
+    needsResourceName: Boolean(fields?.includes("resourceName")),
     routingReady: modelRoutingReady(modelRoutingFieldsForSave(fields, values, existing), values),
   };
 }
@@ -329,6 +399,7 @@ export const ModelConnectInputSchema = z
     gatewayId: z.string().optional(),
     projectId: z.string().optional(),
     region: z.string().optional(),
+    resourceName: z.string().optional(),
     /** Omitted keeps the saved choice; false turns it off. */
     zeroDataRetention: z.boolean().optional(),
     headers: ModelHeadersSchema.optional(),
@@ -366,8 +437,12 @@ export const ModelConnectInputSchema = z
     // Whether the provider needs an id is the provider's call; a blank one is left to it.
     for (const field of ModelRoutingFieldSchema.options) {
       const id = value[field];
-      if (id?.trim() && !modelRoutingId(id)) {
-        ctx.addIssue({ code: "custom", message: MODEL_ROUTING_ID_MESSAGE, path: [field] });
+      if (id?.trim() && !validRoutingFieldValue(field, id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: field === "resourceName" ? AZURE_RESOURCE_MESSAGE : MODEL_ROUTING_ID_MESSAGE,
+          path: [field],
+        });
       }
     }
     if (value.provider === OPENAI_COMPATIBLE_PROVIDER_ID) {
@@ -455,6 +530,7 @@ export const CompatibleEndpointPresetSchema = z.object({
   /** Stable id a deployment allowlist addresses this preset by. */
   id: z.string().optional(),
   name: z.string(),
+  nameEn: z.string().optional(),
   baseUrl: z.string(),
   /** The model list can be loaded before the connection has a key. */
   publicModels: z.boolean().optional(),
@@ -464,8 +540,10 @@ export const CompatibleEndpointPresetSchema = z.object({
   category: CompatibleEndpointPresetCategorySchema.optional(),
   /** Concise badge shown in preset pickers (e.g. "Coding Plan", "本地"). */
   badge: z.string().optional(),
+  badgeEn: z.string().optional(),
   /** Short human-readable summary shown in the connection form. */
   description: z.string().optional(),
+  descriptionEn: z.string().optional(),
   /** Starter model IDs offered as quick-pick chips before /models discovery. */
   recommendedModels: z.array(z.string()).optional(),
   /** Official console URL where the user can obtain an API key. */

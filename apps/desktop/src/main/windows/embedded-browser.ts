@@ -9,18 +9,33 @@ import type {
 } from "@opendesignbot/contracts";
 import type { WebContents } from "electron";
 import { app, BrowserWindow, clipboard, ipcMain, Menu, WebContentsView } from "electron";
+import { desktopLocale } from "../i18n.js";
 import { handleIpc } from "../ipc/ipc.js";
 
+function isZhDesktop(): boolean {
+  return desktopLocale().startsWith("zh");
+}
+
+function dl(en: string, zh: string): string {
+  return isZhDesktop() ? zh : en;
+}
+
 type EmbeddedGridMode = "off" | "columns" | "baseline8";
+type EmbeddedViewportMode = "mobile" | "desktop";
+
+const MOBILE_BROWSER_USER_AGENT =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 
 interface EmbeddedBrowserEntry {
   readonly sessionId: string;
   readonly view: WebContentsView;
   readonly owner: BrowserWindow;
+  readonly desktopUserAgent: string;
   attached: boolean;
   visible: boolean;
   lastBounds: OdbDesktopBrowserBounds | null;
   gridMode: EmbeddedGridMode;
+  viewportMode: EmbeddedViewportMode;
   url: string;
   title: string;
   loading: boolean;
@@ -32,7 +47,9 @@ function normalizeGridMode(raw: unknown): EmbeddedGridMode {
   return raw === true ? "columns" : "off";
 }
 
-const EXTRACT_PAGE_SCRIPT = `(() => {
+function buildExtractPageScript(isZh: boolean): string {
+  return `(() => {
+  const isZh = ${JSON.stringify(isZh)};
   const seen = new Set();
   const images = [];
   const addImg = (src, alt, w, h) => {
@@ -184,14 +201,18 @@ const EXTRACT_PAGE_SCRIPT = `(() => {
   const hasH1 = Boolean(pickFirstVisible(["h1"]));
   const sectionCount = document.querySelectorAll("section, article").length;
   const cues = [];
-  if (hasHeader) cues.push("顶部导航结构");
-  if (hasH1) cues.push("Hero 主视觉标题");
-  if (gridCount > 0) cues.push(gridCount + " 处网格/弹性布局");
-  if (cardCount > 0) cues.push(Math.min(cardCount, 48) + " 个卡片/圆角模块");
-  else if (sectionCount > 0) cues.push(sectionCount + " 个内容区块");
+  if (hasHeader) cues.push(isZh ? "顶部导航结构" : "top navigation");
+  if (hasH1) cues.push(isZh ? "Hero 主视觉标题" : "hero headline");
+  if (gridCount > 0) cues.push(isZh ? gridCount + " 处网格/弹性布局" : gridCount + " grid/flex layouts");
+  if (cardCount > 0) cues.push(isZh ? Math.min(cardCount, 48) + " 个卡片/圆角模块" : Math.min(cardCount, 48) + " card/rounded blocks");
+  else if (sectionCount > 0) cues.push(isZh ? sectionCount + " 个内容区块" : sectionCount + " content sections");
   const layoutSummary = cues.length > 0
-    ? "识别为含" + cues.join("、") + "，检测到 " + images.length + " 项页面媒体资源，可直接提炼设计规范或采回画布。"
-    : "已完成当前页面渲染规范扫描，检测到 " + pickedColors.length + " 组代表配色与 " + images.length + " 项媒体资源。";
+    ? (isZh
+        ? "识别为含" + cues.join("、") + "，检测到 " + images.length + " 项页面媒体资源，可直接提炼设计规范或采回画布。"
+        : "Detected " + cues.join(", ") + " with " + images.length + " media assets, ready to extract design specs or collect to canvas.")
+    : (isZh
+        ? "已完成当前页面渲染规范扫描，检测到 " + pickedColors.length + " 组代表配色与 " + images.length + " 项媒体资源。"
+        : "Scanned page styles: detected " + pickedColors.length + " key colors and " + images.length + " media assets.");
 
   const metaDesc = document.querySelector("meta[name='description']")?.getAttribute("content")
     || document.querySelector("meta[property='og:description']")?.getAttribute("content")
@@ -212,6 +233,7 @@ const EXTRACT_PAGE_SCRIPT = `(() => {
     },
   });
 })()`;
+}
 
 function gridOverlayScript(mode: EmbeddedGridMode): string {
   return `(() => {
@@ -339,8 +361,10 @@ function gridOverlayScript(mode: EmbeddedGridMode): string {
       });
       const text = document.createElement("span");
       text.textContent = mode === "columns"
-        ? colCount + " 栏 · " + gutterPx + "px 槽 · " + marginPx + "px 边距"
-        : "8px / 32px 间距网格";
+        ? ${JSON.stringify(isZhDesktop())}
+          ? colCount + " 栏 · " + gutterPx + "px 槽 · " + marginPx + "px 边距"
+          : colCount + " cols · " + gutterPx + "px gutter · " + marginPx + "px margin"
+        : ${JSON.stringify(dl("8px / 32px spacing grid", "8px / 32px 间距网格"))};
       hud.appendChild(dot);
       hud.appendChild(text);
       root.appendChild(hud);
@@ -378,7 +402,7 @@ function normalizeUrlInput(raw: string): string {
 function assertSafeHttpUrl(url: string): string {
   const parsed = new URL(url);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("仅支持 http / https 网页地址");
+    throw new Error(dl("Only http / https URLs are supported", "仅支持 http / https 网页地址"));
   }
   return parsed.toString();
 }
@@ -412,6 +436,7 @@ function snapshotOf(entry: EmbeddedBrowserEntry): OdbDesktopBrowserState {
     loading: entry.loading,
     canGoBack: Boolean(safeUrl && history?.canGoBack()),
     canGoForward: Boolean(safeUrl && history?.canGoForward()),
+    viewportMode: entry.viewportMode,
     loadError: entry.loadError,
   };
 }
@@ -437,7 +462,7 @@ async function fetchImageViaSession(
   if (trimmed.startsWith("data:image/")) {
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(trimmed);
     if (!match?.[1] || !match[2]) {
-      throw new Error("无效的图片数据");
+      throw new Error(dl("Invalid image data", "无效的图片数据"));
     }
     const mime = match[1].toLowerCase();
     const ext =
@@ -460,7 +485,7 @@ async function fetchImageViaSession(
     redirect: "follow",
   });
   if (!resp.ok) {
-    throw new Error(`抓取图片失败（HTTP ${resp.status}）`);
+    throw new Error(dl(`Failed to fetch image (HTTP ${resp.status})`, `抓取图片失败（HTTP ${resp.status}）`));
   }
   const contentType = (resp.headers.get("content-type") || "image/png")
     .split(";")[0]!
@@ -468,10 +493,10 @@ async function fetchImageViaSession(
     .toLowerCase();
   const bytes = Buffer.from(await resp.arrayBuffer());
   if (bytes.length === 0) {
-    throw new Error("抓取到的图片为空");
+    throw new Error(dl("Fetched image is empty", "抓取到的图片为空"));
   }
   if (bytes.length > 25 * 1024 * 1024) {
-    throw new Error("图片超过 25 MB 限制");
+    throw new Error(dl("Image exceeds the 25 MB limit", "图片超过 25 MB 限制"));
   }
   const mime = contentType.startsWith("image/") ? contentType : "image/png";
   const ext =
@@ -587,14 +612,23 @@ export function startEmbeddedBrowser(): void {
       },
     });
 
+    const initialViewportMode: EmbeddedViewportMode =
+      sessionId === "collector" ? "mobile" : "desktop";
+    const desktopUserAgent = view.webContents.getUserAgent();
+    if (initialViewportMode === "mobile") {
+      view.webContents.setUserAgent(MOBILE_BROWSER_USER_AGENT);
+    }
+
     const entry: EmbeddedBrowserEntry = {
       sessionId,
       view,
       owner,
+      desktopUserAgent,
       attached: false,
       visible: false,
       lastBounds: null,
       gridMode: "off",
+      viewportMode: initialViewportMode,
       url: "",
       title: "",
       loading: false,
@@ -668,7 +702,7 @@ export function startEmbeddedBrowser(): void {
     wc.on("did-fail-load", (_evt, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (!isMainFrame || errorCode === -3 || validatedURL === "about:blank") return;
       entry.loading = false;
-      entry.loadError = errorDescription || `页面加载失败 (${errorCode})`;
+      entry.loadError = errorDescription || dl(`Page failed to load (${errorCode})`, `页面加载失败 (${errorCode})`);
       pushState(entry);
     });
 
@@ -681,31 +715,31 @@ export function startEmbeddedBrowser(): void {
         const srcUrl = params.srcURL;
         template.push(
           {
-            label: "图片入画布",
+            label: dl("Add Image to Canvas", "图片入画布"),
             click: () => {
               void emitImageCollect(entry, "canvas", srcUrl, entry.title);
             },
           },
           {
-            label: "保存图片到资料库…",
+            label: dl("Save Image to Library…", "保存图片到资料库…"),
             click: () => {
               void emitImageCollect(entry, "library", srcUrl, entry.title);
             },
           },
           { type: "separator" },
           {
-            label: "复制图片",
+            label: dl("Copy Image", "复制图片"),
             click: () => wc.copyImageAt(params.x, params.y),
           },
           {
-            label: "复制图片地址",
+            label: dl("Copy Image Address", "复制图片地址"),
             click: () => clipboard.writeText(srcUrl),
           },
         );
       } else if (selectionText) {
         template.push(
           {
-            label: "保存选中文字到资料库…",
+            label: dl("Save Selection to Library…", "保存选中文字到资料库…"),
             click: () => {
               pushCollect(entry, {
                 sessionId: entry.sessionId,
@@ -719,7 +753,7 @@ export function startEmbeddedBrowser(): void {
             },
           },
           {
-            label: "选中文字采回画布",
+            label: dl("Add Selection to Canvas", "选中文字采回画布"),
             click: () => {
               pushCollect(entry, {
                 sessionId: entry.sessionId,
@@ -734,24 +768,24 @@ export function startEmbeddedBrowser(): void {
           },
           { type: "separator" },
           {
-            label: "复制",
+            label: dl("Copy", "复制"),
             click: () => wc.copy(),
           },
         );
       } else {
         template.push(
           {
-            label: "后退",
+            label: dl("Back", "后退"),
             enabled: Boolean(wc.navigationHistory?.canGoBack()),
             click: () => wc.navigationHistory?.goBack(),
           },
           {
-            label: "前进",
+            label: dl("Forward", "前进"),
             enabled: Boolean(wc.navigationHistory?.canGoForward()),
             click: () => wc.navigationHistory?.goForward(),
           },
           {
-            label: "刷新",
+            label: dl("Reload", "刷新"),
             enabled: Boolean(entry.url),
             click: () => wc.reload(),
           },
@@ -837,12 +871,31 @@ export function startEmbeddedBrowser(): void {
     return snapshotOf(entry);
   });
 
+  const applyViewportMode = (
+    entry: EmbeddedBrowserEntry,
+    nextMode: EmbeddedViewportMode,
+    reloadIfLoaded: boolean,
+  ) => {
+    if (entry.viewportMode === nextMode) return;
+    entry.viewportMode = nextMode;
+    const wc = entry.view.webContents;
+    if (!wc.isDestroyed()) {
+      wc.setUserAgent(nextMode === "mobile" ? MOBILE_BROWSER_USER_AGENT : entry.desktopUserAgent);
+      if (reloadIfLoaded && entry.url) {
+        entry.loadError = null;
+        wc.reload();
+      }
+    }
+    pushState(entry);
+  };
+
   handleIpc("desktop.browser.navigate", async (event, rawInput) => {
     if (!rawInput || typeof rawInput !== "object") return null;
     const input = rawInput as {
       sessionId?: string;
-      action?: "load" | "back" | "forward" | "reload" | "home";
+      action?: "load" | "back" | "forward" | "reload" | "home" | "set-mode";
       url?: string;
+      mode?: EmbeddedViewportMode;
     };
     const sessionId = sanitizeSessionId(input.sessionId);
     if (!sessionId || !input.action) return null;
@@ -864,6 +917,16 @@ export function startEmbeddedBrowser(): void {
     const entry = getOrCreateEntry(event, sessionId);
     if (!entry) return null;
     const wc = entry.view.webContents;
+
+    if (input.action === "set-mode") {
+      const nextMode: EmbeddedViewportMode = input.mode === "desktop" ? "desktop" : "mobile";
+      applyViewportMode(entry, nextMode, true);
+      return snapshotOf(entry);
+    }
+
+    if (input.mode === "mobile" || input.mode === "desktop") {
+      applyViewportMode(entry, input.mode, false);
+    }
 
     if (input.action === "load") {
       const normalized = normalizeUrlInput(input.url ?? "");
@@ -912,7 +975,10 @@ export function startEmbeddedBrowser(): void {
   handleIpc("desktop.browser.extract", async (_event, rawSessionId) => {
     const entry = entries.get(sanitizeSessionId(rawSessionId));
     if (!entry?.url || entry.view.webContents.isDestroyed()) return null;
-    const rawJson = await entry.view.webContents.executeJavaScript(EXTRACT_PAGE_SCRIPT, true);
+    const rawJson = await entry.view.webContents.executeJavaScript(
+      buildExtractPageScript(isZhDesktop()),
+      true,
+    );
     if (typeof rawJson !== "string") return null;
     return JSON.parse(rawJson) as OdbDesktopBrowserExtractResult;
   });

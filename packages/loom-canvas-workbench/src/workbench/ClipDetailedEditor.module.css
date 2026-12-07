@@ -141,7 +141,7 @@
 .mediaLibrary .assetCaption small { font-size: 10px;}
 :scope.editor button:focus-visible, :scope.editor summary:focus-visible { outline: 1px solid color-mix(in srgb, var(--clip-accent) 55%, transparent); outline-offset: 1px;}
 :scope.editor [data-preview-clip]:focus-visible { outline: 1px solid color-mix(in srgb, var(--clip-accent) 55%, transparent); outline-offset: 1px;}
-.exportBackdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg-page) 34%, transparent); backdrop-filter: blur(6px);}
+.exportBackdrop { position: fixed; inset: 0; z-index: var(--z-modal, 60); display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg-page) 34%, transparent); backdrop-filter: blur(6px);}
 .exportPanel { width: min(440px, 100%); border: 1px solid var(--border); border-radius: var(--radius-card, 16px); background: var(--bg); color: var(--text); box-shadow: var(--shadow-overlay); overflow: hidden;}
 .exportPanel > header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--border-default);}
 .exportPanel > header > div { display: flex; flex-direction: column; gap: 3px;}
@@ -149,7 +149,7 @@
 .exportPanel > header span { color: var(--text-soft); font-size: 12px;}
 .exportFields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 20px 20px 4px;}
 .exportFields label { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: var(--text-muted); font-size: 12px;}
-.exportFields select { min-width: 0; height: 36px; border: 1px solid var(--border-default); border-radius: var(--radius-button, 10px); padding: 0 9px; background: var(--bg-panel); color: var(--text-primary);}
+.exportFields select, .exportFields [data-loom-select] { min-width: 0; height: 36px; border: 1px solid var(--border-default); border-radius: var(--openbot-radius-md, 8px); padding: 0 28px 0 9px; background-color: var(--bg-panel); color: var(--text-primary);}
 .exportPanel > .hint { padding: 0 20px;}
 .exportProgress { display: grid; gap: 8px; padding: 16px 20px 0;}
 .exportProgress > div { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 12px;}
@@ -157,8 +157,9 @@
 .exportProgress p, .exportError { margin: 0; color: var(--danger-text, #b42318); font-size: 12px;}
 .exportError { padding: 14px 20px 0;}
 .exportPanel > footer { display: flex; align-items: center; gap: 16px; justify-content: flex-end; padding: 20px;}
-:scope.editor .field input, :scope.editor .field select { width: 100%; min-width: 0; box-sizing: border-box; height: 32px; min-height: 32px; border: 1px solid var(--border-soft); border-radius: var(--openbot-radius-md); padding: 0 10px; color: var(--text); background: var(--bg-subtle); font-size: 12px; font-variant-numeric: tabular-nums;}
-:scope.editor .field input:focus-visible, :scope.editor .field select:focus-visible { outline: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); outline-offset: 1px; background: var(--bg);}
+:scope.editor .field input, :scope.editor .field select, :scope.editor .field [data-loom-select] { width: 100%; min-width: 0; box-sizing: border-box; height: 32px; min-height: 32px; border: 1px solid var(--border-soft); border-radius: var(--openbot-radius-md); padding: 0 10px; color: var(--text); background-color: var(--bg-subtle); font-size: 12px; font-variant-numeric: tabular-nums;}
+:scope.editor .field [data-loom-select] { padding-right: 28px;}
+:scope.editor .field input:focus-visible, :scope.editor .field select:focus-visible, :scope.editor .field [data-loom-select]:focus-visible { outline: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); outline-offset: 1px; background-color: var(--bg);}
 .hint { color: var(--text-soft); font-size: 11px; line-height: 1.7; margin: 10px 0;}
 .ratioChoices { display: flex; gap: 4px; padding: 4px; margin-bottom: 18px; border-radius: 10px; background: var(--bg-subtle);}
 :scope.editor .ratioChoices button { flex: 1; flex-direction: column; gap: 8px; min-width: 0; height: 66px; padding: 8px 4px; border: 1px solid transparent; border-radius: 7px; font-size: 11px; color: var(--text-muted);}

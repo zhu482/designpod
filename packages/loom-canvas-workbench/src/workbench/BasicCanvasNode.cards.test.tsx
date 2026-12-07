@@ -20,7 +20,7 @@ import { setCanvasHostContext } from '../platform/api-base';
 import { CanvasCompatProvider } from '../platform/canvas-compat';
 import { CanvasLocaleProvider } from '../platform/canvas-locale';
 import { CanvasUiHostProvider, type CanvasUiHost } from '../platform/ui-host';
-import { BasicCanvasNode, buildBasicCanvasNode, type CanvasBasicNode } from './BasicCanvasNode';
+import { BasicCanvasNode, buildBasicCanvasNode, type BasicCanvasNodeData, type CanvasBasicNode } from './BasicCanvasNode';
 import { ImageAssetNode, buildImageNode } from './ImageAssetNode';
 
 function createTestUiHost(): CanvasUiHost {
@@ -42,14 +42,21 @@ function createTestUiHost(): CanvasUiHost {
   };
 }
 
-function setTextareaValue(textarea: HTMLTextAreaElement, nextValue: string) {
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
-  setter?.call(textarea, nextValue);
-  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+function setComposerInputValue(
+  input: HTMLTextAreaElement | (HTMLDivElement & { value?: string }),
+  nextValue: string,
+) {
+  if (input instanceof HTMLTextAreaElement) {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+    setter?.call(input, nextValue);
+  } else {
+    input.value = nextValue;
+  }
+  input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function pressPlainEnter(textarea: HTMLTextAreaElement) {
-  textarea.dispatchEvent(
+function pressPlainEnter(target: HTMLElement) {
+  target.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
   );
 }
@@ -92,11 +99,16 @@ describe('All canvas card composers & silent submissions', () => {
     container.remove();
   });
 
-  async function renderBasicNode(node: CanvasBasicNode, onPatch = vi.fn()) {
+  async function renderBasicNode(
+    node: CanvasBasicNode,
+    onPatch = vi.fn(),
+    onSpawnDerivedNode?: BasicCanvasNodeData['onSpawnDerivedNode'],
+  ) {
     const flowNode = buildBasicCanvasNode({
       node,
       selected: true,
       onPatch,
+      onSpawnDerivedNode,
       onRemove: vi.fn(),
       onDuplicate: vi.fn(),
       onPickImage: vi.fn(),
@@ -131,7 +143,7 @@ describe('All canvas card composers & silent submissions', () => {
     return { onPatch };
   }
 
-  it('HTML webpage card submits with canvasArtifactGeneration, clears input, does not refill node.text, and forwards sourcePath on follow-up edit', async () => {
+  it('Populated HTML webpage card spawns a new derived card on follow-up edit, forwards sourcePath, and renders no in-card version history bar', async () => {
     const htmlNode: CanvasBasicNode = {
       id: 'page-1',
       kind: 'page',
@@ -143,35 +155,137 @@ describe('All canvas card composers & silent submissions', () => {
       artifactFormat: 'html',
       text: '上一轮保存的提示词',
       projectFilePath: 'outputs/pages/canvas-web-v1.html',
+      resultHistory: [
+        { projectFilePath: 'outputs/pages/canvas-web-v0.html' },
+        { projectFilePath: 'outputs/pages/canvas-web-v1.html' },
+      ],
     };
     const onPatch = vi.fn();
-    await renderBasicNode(htmlNode, onPatch);
+    const onSpawnDerivedNode = vi.fn(() => 'page-derived-2');
+    await renderBasicNode(htmlNode, onPatch, onSpawnDerivedNode);
 
-    const textarea = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="网页生成提示词"]',
+    // No in-card version history bar should render.
+    expect(container.querySelector('.canvas-result-history')).toBeNull();
+
+    const editor = container.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"][aria-label="网页生成提示词"]',
     );
-    expect(textarea).not.toBeNull();
+    expect(editor).not.toBeNull();
     // Stale node.text must NOT be mirrored into the card input box.
-    expect(textarea!.value).toBe('');
+    expect(editor!.value).toBe('');
 
     await act(async () => {
-      setTextareaValue(textarea!, '把顶部导航改成深色风格');
+      setComposerInputValue(editor!, '把顶部导航改成深色风格');
     });
     await act(async () => {
-      pressPlainEnter(textarea!);
+      pressPlainEnter(editor!);
       await Promise.resolve();
     });
 
+    expect(onSpawnDerivedNode).toHaveBeenCalledTimes(1);
+    expect(onSpawnDerivedNode).toHaveBeenCalledWith(
+      'page-1',
+      expect.objectContaining({
+        projectFilePath: undefined,
+        text: '把顶部导航改成深色风格',
+        generation: expect.objectContaining({ status: 'running' }),
+      }),
+    );
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
     expect(display.canvasArtifactGeneration).toMatchObject({
-      nodeId: 'page-1',
+      nodeId: 'page-derived-2',
       format: 'html',
       sourcePath: 'outputs/pages/canvas-web-v1.html',
     });
     expect(display.canvasArtifactGeneration.outputPath).toMatch(/^outputs\/pages\/canvas-web-/);
-    // Card textarea clears immediately and stays empty after parent state updates.
-    expect(textarea!.value).toBe('');
+    // Card editor clears immediately and stays empty after parent state updates.
+    expect(editor!.value).toBe('');
+  });
+
+  it('Populated Text card spawns a derived card on follow-up generation without mutating original text or showing version bar', async () => {
+    const textNode: CanvasBasicNode = {
+      id: 'text-filled-1',
+      kind: 'text',
+      x: 0,
+      y: 0,
+      width: 420,
+      height: 520,
+      title: '文案',
+      text: '原有正文内容',
+      textInstruction: '改得更简洁有力',
+      resultHistory: [{ text: '第一版' }, { text: '原有正文内容' }],
+    };
+    const onPatch = vi.fn();
+    const onSpawnDerivedNode = vi.fn(() => 'text-derived-2');
+    await renderBasicNode(textNode, onPatch, onSpawnDerivedNode);
+
+    expect(container.querySelector('.canvas-result-history')).toBeNull();
+    const composer = container.querySelector('[data-action-ui-id="text-generation-composer"]');
+    expect(composer).not.toBeNull();
+    const editor = composer!.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"]',
+    );
+    expect(editor).not.toBeNull();
+    await act(async () => {
+      pressPlainEnter(editor!);
+      await Promise.resolve();
+    });
+
+    expect(onSpawnDerivedNode).toHaveBeenCalledTimes(1);
+    expect(onSpawnDerivedNode).toHaveBeenCalledWith(
+      'text-filled-1',
+      expect.objectContaining({
+        text: '',
+        generation: expect.objectContaining({ status: 'running' }),
+      }),
+    );
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    const [, display] = submitSpy.mock.calls[0]!;
+    expect(display.canvasTextGeneration).toMatchObject({
+      nodeId: 'text-derived-2',
+    });
+    // Source card only clears its prompt instruction, preserving its original text.
+    expect(onPatch).toHaveBeenCalledWith('text-filled-1', { textInstruction: '' });
+  });
+
+  it('Failed empty HTML webpage card retries in-place instead of spawning a duplicate card', async () => {
+    const failedEmptyPage: CanvasBasicNode = {
+      id: 'page-failed-empty',
+      kind: 'page',
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: '网页',
+      artifactFormat: 'html',
+      generation: {
+        requestId: 'req-old-failed',
+        status: 'failed',
+        previewPath: 'outputs/pages/canvas-web-unwritten.html',
+        error: '生成超时',
+      },
+    };
+    const onPatch = vi.fn();
+    const onSpawnDerivedNode = vi.fn(() => 'should-not-be-called');
+    await renderBasicNode(failedEmptyPage, onPatch, onSpawnDerivedNode);
+
+    const editor = container.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"][aria-label="网页生成提示词"]',
+    );
+    expect(editor).not.toBeNull();
+    await act(async () => {
+      setComposerInputValue(editor!, '重新生成落地页');
+    });
+    await act(async () => {
+      pressPlainEnter(editor!);
+      await Promise.resolve();
+    });
+
+    expect(onSpawnDerivedNode).not.toHaveBeenCalled();
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    const [, display] = submitSpy.mock.calls[0]!;
+    expect(display.canvasArtifactGeneration.nodeId).toBe('page-failed-empty');
   });
 
   it('PPT presentation card submits via canvasArtifactGeneration and clears input on Enter', async () => {
@@ -188,17 +302,17 @@ describe('All canvas card composers & silent submissions', () => {
     };
     await renderBasicNode(pptNode);
 
-    const textarea = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="演示文稿生成提示词"]',
+    const editor = container.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"][aria-label="演示文稿生成提示词"]',
     );
-    expect(textarea).not.toBeNull();
-    expect(textarea!.value).toBe('');
+    expect(editor).not.toBeNull();
+    expect(editor!.value).toBe('');
 
     await act(async () => {
-      setTextareaValue(textarea!, '制作一页 Q4 产品发布会大纲');
+      setComposerInputValue(editor!, '制作一页 Q4 产品发布会大纲');
     });
     await act(async () => {
-      pressPlainEnter(textarea!);
+      pressPlainEnter(editor!);
       await Promise.resolve();
     });
 
@@ -208,10 +322,89 @@ describe('All canvas card composers & silent submissions', () => {
       nodeId: 'ppt-1',
       format: 'presentation',
     });
-    expect(textarea!.value).toBe('');
+    expect(editor!.value).toBe('');
   });
 
-  it('Text card submits via canvasTextGeneration and clears textInstruction on patch', async () => {
+  it('Webpage card locks linked upstream chips while allowing removal of local + chips via onPatch', async () => {
+    const onPatch = vi.fn();
+    const onRemoveReference = vi.fn();
+    const htmlNode: CanvasBasicNode = {
+      id: 'page-inline-1',
+      kind: 'page',
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: '网页',
+      artifactFormat: 'html',
+      linkedAttachments: [
+        { sourceNodeId: 'img-src-1', name: 'hero.png', path: 'inputs/hero.png', mimeType: 'image/png', size: 1200 },
+        { sourceNodeId: 'ds-src-1', name: 'Linear Design System', path: 'inputs/design-systems/linear-DESIGN.md', mimeType: 'text/markdown', size: 800, content: '# Design' },
+      ],
+      localAttachments: [
+        { sourceNodeId: '', name: 'local-ref.png', path: 'inputs/local-ref.png', mimeType: 'image/png', size: 900 },
+      ],
+    };
+    const flowNode = buildBasicCanvasNode({
+      node: htmlNode,
+      selected: true,
+      onPatch,
+      onRemoveReference,
+      onRemove: vi.fn(),
+      onDuplicate: vi.fn(),
+      onPickImage: vi.fn(),
+      onAddConnectedNode: vi.fn(),
+    });
+    const uiHost = createTestUiHost();
+    await act(async () => {
+      root.render(
+        <CanvasLocaleProvider locale="zh-CN">
+          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+            <CanvasUiHostProvider value={uiHost}>
+              <BasicCanvasNode
+                id={flowNode.id}
+                type="basicCanvas"
+                data={flowNode.data}
+                selected={true}
+                draggable={true}
+                selectable={true}
+                deletable={true}
+                dragging={false}
+                zIndex={1}
+                isConnectable={true}
+                positionAbsoluteX={0}
+                positionAbsoluteY={0}
+              />
+            </CanvasUiHostProvider>
+          </CanvasCompatProvider>
+        </CanvasLocaleProvider>,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const composer = container.querySelector('[data-action-ui-id="webpage-generation-composer"]');
+    expect(composer).not.toBeNull();
+    expect(composer!.classList.contains('loom-card-composer')).toBe(true);
+    const editor = composer!.querySelector<HTMLDivElement & { value?: string }>('[data-composer-input="true"]');
+    expect(editor).not.toBeNull();
+    expect(editor!.querySelectorAll('[data-inline-token-kind="image"]')).toHaveLength(2);
+    expect(editor!.querySelectorAll('[data-inline-token-kind="pill"]')).toHaveLength(1);
+
+    // Linked upstream chips from canvas edges are locked (no remove button).
+    expect(editor!.querySelector('button[aria-label*="hero.png"]')).toBeNull();
+    expect(editor!.querySelector('button[aria-label*="Linear Design System"]')).toBeNull();
+
+    // Local + chip is removable and updates localAttachments without breaking canvas edges.
+    const removeLocalBtn = editor!.querySelector<HTMLButtonElement>('button[aria-label*="local-ref.png"]');
+    expect(removeLocalBtn).not.toBeNull();
+    await act(async () => {
+      removeLocalBtn!.click();
+    });
+    expect(onPatch).toHaveBeenCalledWith('page-inline-1', { localAttachments: [] });
+    expect(onRemoveReference).not.toHaveBeenCalled();
+  });
+
+  it('Text card shows unified CanvasCardComposer on selection (even with legacy textEntryMode edit) and submits via canvasTextGeneration', async () => {
     const textNode: CanvasBasicNode = {
       id: 'text-1',
       kind: 'text',
@@ -220,17 +413,31 @@ describe('All canvas card composers & silent submissions', () => {
       width: 420,
       height: 520,
       title: '文本',
+      textEntryMode: 'edit',
       textInstruction: '写一段赛博朋克城市开场',
     };
     const { onPatch } = await renderBasicNode(textNode);
 
-    const textarea = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="文本生成提示词"]',
+    const starter = container.querySelector('.canvas-node-starter');
+    expect(starter).not.toBeNull();
+    expect(starter!.querySelector('.canvas-node-starter-title')?.textContent).toBe('空白文本');
+    // Single-clicking the ticket card header must NOT jump into manual inline editing.
+    const starterHead = starter!.querySelector<HTMLElement>('.canvas-node-starter-head')!;
+    await act(async () => {
+      starterHead.click();
+    });
+    expect(container.querySelector('.basic-text-inline-editor')).toBeNull();
+
+    const composer = container.querySelector('[data-action-ui-id="text-generation-composer"]');
+    expect(composer).not.toBeNull();
+    expect(composer!.classList.contains('loom-card-composer')).toBe(true);
+    const editor = container.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"][aria-label="文本生成提示词"]',
     );
-    expect(textarea).not.toBeNull();
+    expect(editor).not.toBeNull();
 
     await act(async () => {
-      pressPlainEnter(textarea!);
+      pressPlainEnter(editor!);
       await Promise.resolve();
     });
 
@@ -243,7 +450,7 @@ describe('All canvas card composers & silent submissions', () => {
     );
   });
 
-  it('Storyboard card submits with outputKind storyboard and clears storyboardPrompt', async () => {
+  it('Storyboard card shows unified CanvasCardComposer immediately on selection without requiring storyboardEntryMode and submits on Enter', async () => {
     const storyboardNode: CanvasBasicNode = {
       id: 'sb-1',
       kind: 'storyboard',
@@ -252,18 +459,30 @@ describe('All canvas card composers & silent submissions', () => {
       width: 420,
       height: 520,
       title: '镜头脚本',
-      storyboardEntryMode: 'generate',
       storyboardPrompt: '雨水夜景镜头，低机位推镜',
     };
     const { onPatch } = await renderBasicNode(storyboardNode);
 
-    const textarea = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="分镜生成补充信息"]',
+    const starter = container.querySelector('.canvas-node-starter');
+    expect(starter).not.toBeNull();
+    expect(starter!.querySelector('.canvas-node-starter-title')?.textContent).toBe('空白镜头脚本');
+    // Single-clicking the ticket card header must NOT jump into blank manual storyboard editing.
+    const starterHead = starter!.querySelector<HTMLElement>('.canvas-node-starter-head')!;
+    await act(async () => {
+      starterHead.click();
+    });
+    expect(onPatch).not.toHaveBeenCalledWith('sb-1', expect.objectContaining({ storyboardEntryMode: 'edit' }));
+
+    const composer = container.querySelector('[data-action-ui-id="storyboard-generation-composer"]');
+    expect(composer).not.toBeNull();
+    expect(composer!.classList.contains('loom-card-composer')).toBe(true);
+    const editor = container.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"][aria-label="分镜生成补充信息"]',
     );
-    expect(textarea).not.toBeNull();
+    expect(editor).not.toBeNull();
 
     await act(async () => {
-      pressPlainEnter(textarea!);
+      pressPlainEnter(editor!);
       await Promise.resolve();
     });
 
@@ -335,16 +554,16 @@ describe('All canvas card composers & silent submissions', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    const textarea = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="图片生成提示词"]',
+    const editor = container.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"][aria-label="图片生成提示词"]',
     );
-    expect(textarea).not.toBeNull();
+    expect(editor).not.toBeNull();
 
     await act(async () => {
-      setTextareaValue(textarea!, '给小猫加一副墨镜');
+      setComposerInputValue(editor!, '给小猫加一副墨镜');
     });
     await act(async () => {
-      pressPlainEnter(textarea!);
+      pressPlainEnter(editor!);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -354,6 +573,6 @@ describe('All canvas card composers & silent submissions', () => {
       expect.objectContaining({ prompt: '给小猫加一副墨镜' }),
     );
     expect(submitSpy).not.toHaveBeenCalled();
-    expect(textarea!.value).toBe('');
+    expect(editor!.value).toBe('');
   });
 });

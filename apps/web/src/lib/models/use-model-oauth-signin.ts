@@ -52,6 +52,7 @@ export function useModelOAuthSignIn(options: {
   const oauthLoginIdRef = useRef<string | null>(null);
   const oauthCodeSubmittingRef = useRef(false);
   const oauthCaptureRef = useRef<(() => void) | null>(null);
+  const finishingPromiseRef = useRef<{ loginId: string; promise: Promise<void> } | null>(null);
   const reportedStepsRef = useRef(new Set<string>());
   const onFinishedRef = useRef(onFinished);
   const onErrorRef = useRef(onError);
@@ -94,22 +95,35 @@ export function useModelOAuthSignIn(options: {
   }
 
   async function finishSubscriptionSignIn(login: ModelOAuthBegin, controller: AbortController) {
-    await waitForModelOAuth(login, controller.signal, rpc);
-    if (controller.signal.aborted) return;
-    const saved = await rpc.models.finishOAuth(
-      { loginId: login.loginId },
-      { signal: controller.signal },
-    );
-    if (controller.signal.aborted) return;
-    oauthLoginIdRef.current = null;
-    setOauth(null);
-    // Keep post-connect UI work outside the OAuth try/catch so a refresh failure
-    // is not reported as a failed sign-in (finishOAuth already persisted).
-    try {
-      await onFinishedRef.current(controller, saved);
-    } catch (err) {
+    if (finishingPromiseRef.current?.loginId === login.loginId) {
+      return finishingPromiseRef.current.promise;
+    }
+    const promise = (async () => {
+      await waitForModelOAuth(login, controller.signal, rpc);
       if (controller.signal.aborted) return;
-      onErrorRef.current(errorText(err, "Connected, but could not refresh"));
+      const saved = await rpc.models.finishOAuth(
+        { loginId: login.loginId },
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
+      oauthLoginIdRef.current = null;
+      setOauth(null);
+      // Keep post-connect UI work outside the OAuth try/catch so a refresh failure
+      // is not reported as a failed sign-in (finishOAuth already persisted).
+      try {
+        await onFinishedRef.current(controller, saved);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        onErrorRef.current(errorText(err, "Connected, but could not refresh"));
+      }
+    })();
+    finishingPromiseRef.current = { loginId: login.loginId, promise };
+    try {
+      await promise;
+    } finally {
+      if (finishingPromiseRef.current?.promise === promise) {
+        finishingPromiseRef.current = null;
+      }
     }
   }
 
@@ -212,7 +226,9 @@ export function useModelOAuthSignIn(options: {
           reportSignInStep("page_opened", started.loginId);
         }
       }
-      waitingForCode = started.mode === "auth-url";
+      // OpenRouter runs an in-process loopback callback in parallel with manual code entry, so
+      // poll completion in the background immediately instead of waiting only for a pasted code.
+      waitingForCode = started.mode === "auth-url" && started.provider !== "openrouter";
       if (!waitingForCode) await finishSubscriptionSignIn(started, controller);
     } catch (err) {
       if (controller.signal.aborted) return;

@@ -1,0 +1,752 @@
+/* ==========================================================================
+   Unified Canvas Card Composer (.loom-card-composer)
+   Single source of truth for Ethereal Mist & Obsidian card bottom composers
+   with shared rich-inline editor surface + capability-driven variant slots.
+   ========================================================================== */
+
+@supports selector(::highlight(loom-composer-selection)) {
+  .canvas-workbench [data-composer-input="true"]::selection,
+  .canvas-workbench [data-composer-input="true"] *::selection {
+    background-color: transparent;
+  }
+
+  ::highlight(loom-composer-selection) {
+    background-color: rgba(20, 21, 24, 0.14);
+  }
+
+  :root.dark::highlight(loom-composer-selection),
+  :root[data-theme="dark"]::highlight(loom-composer-selection) {
+    background-color: rgba(245, 245, 247, 0.22);
+  }
+}
+
+/* Override legacy minimax/video fixed dimensions cleanly with one converged surface spec */
+.canvas-workbench .minimax-image-composer.loom-card-composer,
+.canvas-workbench .loom-card-composer.loom-card-composer {
+  --lcc-bg: rgba(255, 255, 255, 0.97);
+  --lcc-border: rgba(20, 21, 24, 0.09);
+  --lcc-border-focus: rgba(20, 21, 24, 0.22);
+  --lcc-divider: rgba(20, 21, 24, 0.07);
+  --lcc-text: #141518;
+  --lcc-text-muted: #5b5e66;
+  --lcc-text-faint: #8e929b;
+  --lcc-chip-bg: rgba(20, 21, 24, 0.045);
+  --lcc-chip-hover: rgba(20, 21, 24, 0.08);
+  --lcc-surface-subtle: #f5f5f7;
+  --lcc-shadow: 0 14px 36px rgba(20, 21, 24, 0.085), 0 2px 8px rgba(20, 21, 24, 0.035);
+  --lcc-shadow-focus: 0 18px 44px rgba(20, 21, 24, 0.115), 0 2px 10px rgba(20, 21, 24, 0.045);
+  --lcc-submit-bg: #141518;
+  --lcc-submit-hover: #26282e;
+  --lcc-submit-fg: #ffffff;
+  --lcc-submit-disabled-bg: #e6e7eb;
+  --lcc-submit-disabled-fg: #8e929b;
+
+  /* Keep nested legacy popover/chip helpers aligned to converged palette */
+  --mm-canvas-controls-bg: var(--lcc-bg);
+  --mm-canvas-controls-border: var(--lcc-border);
+  --mm-canvas-controls-hover: var(--lcc-chip-hover);
+  --mm-canvas-controls-text: var(--lcc-text);
+  --mm-canvas-controls-text-muted: var(--lcc-text-muted);
+
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  z-index: 1100;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 500px;
+  height: auto;
+  min-height: 174px;
+  padding: 8px 16px 12px;
+  overflow: visible;
+  border: 1px solid var(--lcc-border);
+  border-radius: 18px;
+  background: var(--lcc-bg);
+  color: var(--lcc-text);
+  box-shadow: var(--lcc-shadow);
+  backdrop-filter: blur(14px);
+  cursor: default;
+  transition:
+    border-color 140ms ease,
+    box-shadow 160ms ease;
+}
+
+.canvas-workbench .loom-card-composer.loom-card-composer:hover {
+  border-color: var(--lcc-border-hover, rgba(20, 21, 24, 0.15));
+}
+
+.canvas-workbench .loom-card-composer.loom-card-composer:focus-within {
+  border-color: var(--lcc-border-focus);
+  box-shadow: var(--lcc-shadow-focus);
+}
+
+.canvas-workbench .loom-card-composer.loom-card-composer.is-expanded {
+  height: auto;
+  min-height: 360px;
+}
+
+/* Clearance when top-left floating context pill is shown (10px below card + 26px pill + 8px gap) */
+.canvas-workbench .loom-card-composer.loom-card-composer.has-floating-badge {
+  top: calc(100% + 44px);
+}
+
+/* Video multi-version strip clearance below the video frame */
+.canvas-workbench .video-asset-node.has-multiple-versions .loom-card-composer.loom-card-composer {
+  top: calc(100% + 62px);
+}
+
+/* External floating context capsule (top-left, 8px gap — echoes main chat "聚焦卡片") */
+.canvas-workbench .loom-card-composer-floating-badge {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  max-width: 320px;
+  pointer-events: auto;
+}
+
+.canvas-workbench .loom-card-composer-source-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 100%;
+  padding: 0 10px 0 5px;
+  border-radius: 9999px;
+  border: 1px solid var(--lcc-border);
+  background: var(--lcc-bg);
+  color: var(--lcc-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: 0 6px 18px rgba(20, 21, 24, 0.08);
+  backdrop-filter: blur(12px);
+}
+
+.canvas-workbench .loom-card-composer-source-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--lcc-surface-subtle);
+}
+
+.canvas-workbench .loom-card-composer-source-tag {
+  color: var(--lcc-text-muted);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.canvas-workbench .loom-card-composer-source-dot {
+  color: var(--lcc-text-faint);
+  flex-shrink: 0;
+}
+
+.canvas-workbench .loom-card-composer-source-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lcc-text);
+}
+
+/* Top capability slot (on-demand URL input or model upgrade hint) */
+.canvas-workbench .loom-card-composer-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+  flex: none;
+}
+
+/* Rich-inline editor body */
+.canvas-workbench .loom-card-composer-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 104px;
+  flex: 1 1 auto;
+}
+
+.canvas-workbench .loom-card-composer.is-expanded .loom-card-composer-body {
+  min-height: 240px;
+}
+
+.canvas-workbench .loom-card-composer-editor {
+  --ri-pad-top: 8px;
+  --ri-pad-right: 30px;
+  --ri-pad-bottom: 4px;
+  --ri-pad-left: 2px;
+  min-height: 104px;
+  max-height: 204px;
+}
+
+.canvas-workbench .loom-card-composer.is-expanded .loom-card-composer-editor {
+  min-height: 236px;
+  max-height: 340px;
+}
+
+/* Subtle expand / collapse button */
+.canvas-workbench .loom-card-composer-expand {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lcc-text-faint);
+  cursor: pointer;
+  flex: none;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+.canvas-workbench .loom-card-composer-expand:hover {
+  background: var(--lcc-chip-bg);
+  color: var(--lcc-text);
+}
+
+.canvas-workbench .loom-card-composer-expand.is-floating {
+  position: absolute;
+  top: 4px;
+  right: -2px;
+  z-index: 2;
+}
+
+/* Unified bottom toolbar */
+.canvas-workbench .loom-card-composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--lcc-divider);
+  flex: none;
+}
+
+.canvas-workbench .loom-card-composer-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.canvas-workbench .loom-card-composer-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* Bottom-left circular '+' button matching main chat composer */
+.canvas-workbench .loom-card-composer-add {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid var(--lcc-border);
+  border-radius: 9999px;
+  background: var(--lcc-surface-subtle);
+  color: var(--lcc-text-muted);
+  cursor: pointer;
+  flex: none;
+  transition:
+    background-color 130ms ease,
+    border-color 130ms ease,
+    color 130ms ease,
+    transform 100ms ease;
+}
+
+.canvas-workbench .loom-card-composer-add:hover:not(:disabled) {
+  background: var(--lcc-chip-hover);
+  border-color: rgba(20, 21, 24, 0.22);
+  color: var(--lcc-text);
+}
+
+.canvas-workbench .loom-card-composer-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.canvas-workbench .loom-card-composer-toolbar-left > .loom-menu-anchor {
+  display: inline-flex;
+  flex: none;
+}
+
+.canvas-workbench .loom-card-composer-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--lcc-divider);
+  flex: none;
+}
+
+/* Unified toolbar parameter chips inside .loom-card-composer */
+.canvas-workbench .loom-card-composer .minimax-image-generation-options {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.canvas-workbench .loom-card-composer .minimax-image-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  min-height: 30px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lcc-text-muted);
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 1;
+  opacity: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+.canvas-workbench .loom-card-composer .minimax-image-chip:hover:not(:disabled),
+.canvas-workbench .loom-card-composer .minimax-image-chip[aria-expanded="true"] {
+  background: var(--lcc-chip-bg);
+  color: var(--lcc-text);
+}
+
+.canvas-workbench .loom-card-composer .minimax-image-chip.is-model {
+  flex: 0 1 auto;
+  max-width: 184px;
+  justify-content: flex-start;
+  overflow: hidden;
+  gap: 6px;
+}
+
+.canvas-workbench .loom-card-composer .minimax-image-chip.is-model > .minimax-image-model-icon,
+.canvas-workbench .loom-card-composer-video-controls .minimax-image-chip.is-video-model > .minimax-image-model-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  overflow: visible;
+  color: var(--lcc-text);
+}
+
+.canvas-workbench .loom-card-composer .minimax-image-chip.is-model > span:not(.minimax-image-model-icon):not([aria-hidden="true"]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-workbench .loom-card-composer .minimax-image-chip.is-params,
+.canvas-workbench .loom-card-composer .minimax-image-chip.is-count {
+  flex: none;
+}
+
+.canvas-workbench .loom-card-composer .minimax-image-divider {
+  width: 1px;
+  height: 12px;
+  margin: 0 2px;
+  background: var(--lcc-divider);
+  flex: none;
+}
+
+/* Webpage & PPT toolbar option controls inside .loom-card-composer */
+.canvas-workbench .loom-card-composer .basic-output-options {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.canvas-workbench .loom-card-composer .basic-output-options > .loom-menu-anchor {
+  display: inline-flex;
+  flex: none;
+}
+
+.canvas-workbench .loom-card-composer .basic-output-options .basic-output-option-chip {
+  max-width: 196px;
+}
+
+.canvas-workbench .loom-card-composer .basic-output-options .basic-output-option-chip svg {
+  flex: none;
+}
+
+.canvas-workbench .loom-card-composer .canvas-result-history {
+  padding: 2px 28px 2px 0;
+  color: var(--lcc-text-muted);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.canvas-workbench .loom-card-composer .canvas-result-history::-webkit-scrollbar {
+  display: none;
+}
+
+/* Video-specific compact toolbar controls inside .loom-card-composer */
+.canvas-workbench .loom-card-composer-video-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.canvas-workbench .loom-card-composer-video-controls > .loom-menu-anchor {
+  display: inline-flex;
+  min-width: 72px;
+  max-width: 196px;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.canvas-workbench .loom-card-composer-video-controls > .loom-popover-anchor {
+  display: inline-flex;
+  flex: none;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .minimax-image-chip {
+  padding: 0 7px;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .minimax-image-chip.is-video-model {
+  flex: 0 1 auto;
+  max-width: 100%;
+  justify-content: flex-start;
+  overflow: hidden;
+  gap: 5px;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .minimax-image-chip.is-video-model > span:not(.minimax-image-model-icon):not([aria-hidden="true"]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .video-node-camera-trigger {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  gap: 4px;
+  color: var(--lcc-text-muted);
+  font-size: 12.5px;
+  font-weight: 450;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .video-node-camera-chevron {
+  display: none;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .video-node-camera-trigger:hover:not(:disabled),
+.canvas-workbench .loom-card-composer-video-controls .video-node-camera-trigger[aria-expanded="true"] {
+  background: var(--lcc-chip-bg);
+  color: var(--lcc-text);
+}
+
+.canvas-workbench .loom-card-composer-video-controls .video-node-camera-trigger small {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lcc-text);
+  font-size: 11.5px;
+}
+
+/* Scrollable popovers/menus inside canvas portal layer without visible scrollbars */
+.canvas-workbench[data-loom-portal-layer="menu"],
+.canvas-workbench[data-loom-portal-layer="popover"],
+.canvas-workbench [data-loom-portal-layer="menu"],
+.canvas-workbench [data-loom-portal-layer="popover"] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.canvas-workbench[data-loom-portal-layer="menu"]::-webkit-scrollbar,
+.canvas-workbench[data-loom-portal-layer="popover"]::-webkit-scrollbar,
+.canvas-workbench [data-loom-portal-layer="menu"]::-webkit-scrollbar,
+.canvas-workbench [data-loom-portal-layer="popover"]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--lcc-text-muted);
+  font-size: 12.5px;
+  font-weight: 450;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip:hover {
+  background: var(--lcc-chip-bg);
+  color: var(--lcc-text);
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip.is-model {
+  flex: 0 1 142px;
+  max-width: 142px;
+  min-width: 84px;
+  overflow: hidden;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip select,
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip [data-loom-select] {
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 2px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip.is-model [data-loom-select] {
+  width: 100%;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip.is-ratio [data-loom-select] {
+  width: auto;
+  min-width: 34px;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip.is-resolution [data-loom-select] {
+  width: auto;
+  min-width: 40px;
+}
+
+.canvas-workbench .loom-card-composer-video-controls .loom-video-select-chip.is-duration [data-loom-select] {
+  width: auto;
+  min-width: 32px;
+}
+
+/* Video camera move button aligned with unified chip style */
+.canvas-workbench .loom-card-composer .video-node-camera-trigger {
+  height: 30px;
+  min-height: 30px;
+  min-width: 0;
+  max-width: 120px;
+  flex: none;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--lcc-text-muted);
+  font-size: 12.5px;
+  font-weight: 450;
+}
+
+.canvas-workbench .loom-card-composer .video-node-camera-trigger:hover:not(:disabled) {
+  background: var(--lcc-chip-bg);
+  color: var(--lcc-text);
+}
+
+/* Subtle tabular character counter */
+.canvas-workbench .loom-card-composer-counter {
+  color: var(--lcc-text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* Unified obsidian circular submit button (scoped under .loom-card-composer to beat legacy .minimax-image-submit) */
+.canvas-workbench .loom-card-composer .loom-card-composer-submit {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--lcc-submit-bg);
+  color: var(--lcc-submit-fg);
+  box-shadow: 0 2px 8px rgba(20, 21, 24, 0.16);
+  cursor: pointer;
+  flex: none;
+  transition:
+    background-color 130ms ease,
+    transform 100ms ease,
+    box-shadow 130ms ease;
+}
+
+.canvas-workbench .loom-card-composer .loom-card-composer-submit:hover:not(:disabled) {
+  background: var(--lcc-submit-hover);
+}
+
+.canvas-workbench .loom-card-composer .loom-card-composer-submit:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.canvas-workbench .loom-card-composer .loom-card-composer-submit:disabled {
+  background: var(--lcc-submit-disabled-bg);
+  color: var(--lcc-submit-disabled-fg);
+  box-shadow: none;
+  cursor: default;
+}
+
+.canvas-workbench .loom-card-composer .loom-card-composer-submit[aria-busy="true"],
+.canvas-workbench .loom-card-composer .loom-card-composer-submit[aria-busy="true"]:disabled {
+  background: var(--lcc-submit-bg);
+  color: var(--lcc-submit-fg);
+  box-shadow: 0 2px 10px rgba(20, 21, 24, 0.22);
+  cursor: progress;
+}
+
+.canvas-workbench .loom-card-composer-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: loomCardComposerSpin 720ms linear infinite;
+}
+
+@keyframes loomCardComposerSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Video mode switcher + slots polish inside unified composer */
+.canvas-workbench .loom-card-composer-video-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.canvas-workbench .loom-card-composer-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--lcc-surface-subtle);
+  border: 1px solid var(--lcc-divider);
+}
+
+.canvas-workbench .loom-card-composer-mode-tab {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--lcc-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease, box-shadow 130ms ease;
+}
+
+.canvas-workbench .loom-card-composer-mode-tab:hover:not(:disabled) {
+  color: var(--lcc-text);
+}
+
+.canvas-workbench .loom-card-composer-mode-tab[aria-selected="true"] {
+  background: var(--lcc-bg);
+  color: var(--lcc-text);
+  box-shadow: 0 1px 3px rgba(20, 21, 24, 0.09);
+}
+
+.canvas-workbench .loom-card-composer-mode-tab:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Video omni quick-insert pool strip */
+.canvas-workbench .loom-card-composer-omni-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   Dark theme polarity — full token parity
+   ========================================================================== */
+[data-theme="dark"] .canvas-workbench .minimax-image-composer.loom-card-composer,
+[data-theme="dark"] .canvas-workbench .loom-card-composer.loom-card-composer,
+.dark .canvas-workbench .minimax-image-composer.loom-card-composer,
+.dark .canvas-workbench .loom-card-composer.loom-card-composer {
+  --lcc-bg: rgba(26, 27, 31, 0.96);
+  --lcc-border: rgba(255, 255, 255, 0.11);
+  --lcc-border-hover: rgba(255, 255, 255, 0.18);
+  --lcc-border-focus: rgba(255, 255, 255, 0.26);
+  --lcc-divider: rgba(255, 255, 255, 0.08);
+  --lcc-text: #f5f5f7;
+  --lcc-text-muted: #a1a5ae;
+  --lcc-text-faint: #737780;
+  --lcc-chip-bg: rgba(255, 255, 255, 0.06);
+  --lcc-chip-hover: rgba(255, 255, 255, 0.11);
+  --lcc-surface-subtle: #22242a;
+  --lcc-shadow: 0 16px 42px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.28);
+  --lcc-shadow-focus: 0 20px 50px rgba(0, 0, 0, 0.58), 0 2px 12px rgba(0, 0, 0, 0.36);
+  --lcc-submit-bg: #f5f5f7;
+  --lcc-submit-hover: #ffffff;
+  --lcc-submit-fg: #141518;
+  --lcc-submit-disabled-bg: #2a2c34;
+  --lcc-submit-disabled-fg: #6b6f79;
+}
+
+[data-theme="dark"] .canvas-workbench .loom-card-composer.loom-card-composer:hover,
+.dark .canvas-workbench .loom-card-composer.loom-card-composer:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"] .canvas-workbench .loom-card-composer-add:hover:not(:disabled),
+.dark .canvas-workbench .loom-card-composer-add:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+[data-theme="dark"] .canvas-workbench .loom-card-composer-spinner,
+.dark .canvas-workbench .loom-card-composer-spinner {
+  border-color: rgba(20, 21, 24, 0.25);
+  border-top-color: currentColor;
+}

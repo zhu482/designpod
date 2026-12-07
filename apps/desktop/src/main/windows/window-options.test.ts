@@ -157,9 +157,11 @@ describe("window background", () => {
     expect(parseSavedBackground("#0A0A0A")).toBeNull();
   });
 
-  it("keeps the boot splash window on a clean white floating sheet background", () => {
+  it("matches the boot splash window background to the system appearance", () => {
     for (const platform of ["darwin", "win32", "linux"] as const) {
-      expect(setupWindowOptions(platform, laptop).backgroundColor).toBe("#FFFFFF");
+      expect(setupWindowOptions(platform, laptop).backgroundColor).toBe("#F5F5F7");
+      expect(setupWindowOptions(platform, laptop, false).backgroundColor).toBe("#F5F5F7");
+      expect(setupWindowOptions(platform, laptop, true).backgroundColor).toBe("#121316");
     }
   });
 });

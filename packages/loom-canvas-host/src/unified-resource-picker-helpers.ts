@@ -35,11 +35,36 @@ const TEMPLATE_CATEGORY_ZH: Readonly<Record<string, string>> = {
   poster: "海报视觉",
 };
 
+const TEMPLATE_CATEGORY_EN: Readonly<Record<string, string>> = {
+  all: "All",
+  general: "General",
+  "landing-page": "Landing Page",
+  landing: "Landing Page",
+  dashboard: "Dashboard",
+  saas: "SaaS",
+  portfolio: "Portfolio",
+  blog: "Blog",
+  ecommerce: "E-commerce",
+  marketing: "Marketing",
+  pitch: "Pitch",
+  deck: "Presentation",
+  presentation: "Presentation",
+  report: "Report",
+  doc: "Document",
+  document: "Document",
+  script: "Script",
+  storyboard: "Storyboard",
+  article: "Article",
+  social: "Social",
+  poster: "Poster",
+};
+
 export function formatTemplateCategoryLabel(category: string, isChinese = true): string {
   const trimmed = category.trim();
   if (!trimmed) return isChinese ? "通用" : "General";
-  if (!isChinese) return trimmed;
-  return TEMPLATE_CATEGORY_ZH[trimmed.toLowerCase()] ?? trimmed;
+  const key = trimmed.toLowerCase();
+  if (!isChinese) return TEMPLATE_CATEGORY_EN[key] ?? trimmed;
+  return TEMPLATE_CATEGORY_ZH[key] ?? trimmed;
 }
 
 export function isReasoningOrSketchName(name: string): boolean {

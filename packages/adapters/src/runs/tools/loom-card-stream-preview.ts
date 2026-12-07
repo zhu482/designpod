@@ -1,3 +1,5 @@
+import { pickLoomText } from "@loom/engine";
+
 export interface StreamableLoomCardPreview {
   readonly kind:
     | "webpage"
@@ -60,32 +62,32 @@ export function inferArtifactKind(filePath: string, content?: string): string {
 }
 
 /**
- * Default Chinese status copy displayed on a generating Loom canvas card.
+ * Default localized status copy displayed on a generating Loom canvas card.
  */
-export function defaultGeneratingStatusText(kind: string): string {
+export function defaultGeneratingStatusText(kind: string, locale?: string | null): string {
   switch (kind) {
     case "webpage":
-      return "正在设计网页…";
+      return pickLoomText(locale, "正在设计网页…", "Designing webpage…");
     case "presentation":
-      return "正在制作演示文稿…";
+      return pickLoomText(locale, "正在制作演示文稿…", "Building presentation…");
     case "image":
-      return "正在生成图片…";
+      return pickLoomText(locale, "正在生成图片…", "Generating image…");
     case "video":
-      return "正在生成视频…";
+      return pickLoomText(locale, "正在生成视频…", "Generating video…");
     case "storyboard":
-      return "正在规划分镜脚本…";
+      return pickLoomText(locale, "正在规划分镜脚本…", "Planning storyboard…");
     case "reasoning":
-      return "正在绘制思考白板…";
+      return pickLoomText(locale, "正在绘制思考白板…", "Drawing whiteboard…");
     case "table":
-      return "正在整理数据表格…";
+      return pickLoomText(locale, "正在整理数据表格…", "Organizing table…");
     case "audio":
-      return "正在准备音频素材…";
+      return pickLoomText(locale, "正在准备音频素材…", "Preparing audio…");
     case "clip":
-      return "正在整理剪辑工程…";
+      return pickLoomText(locale, "正在整理剪辑工程…", "Preparing video timeline…");
     case "note":
     case "document":
     default:
-      return "正在撰写文档…";
+      return pickLoomText(locale, "正在撰写文档…", "Writing document…");
   }
 }
 
@@ -149,9 +151,9 @@ export interface StreamableLoomCardDelta {
   readonly charsGenerated?: number;
 }
 
-function formatApproxSize(chars: number): string {
-  if (chars < 1000) return `${chars} 字`;
-  return `${(chars / 1000).toFixed(1)}k 字`;
+function formatApproxSize(chars: number, locale?: string | null): string {
+  if (chars < 1000) return pickLoomText(locale, `${chars} 字`, `${chars} chars`);
+  return pickLoomText(locale, `${(chars / 1000).toFixed(1)}k 字`, `${(chars / 1000).toFixed(1)}k chars`);
 }
 
 function formatApproxKb(chars: number): string {
@@ -159,7 +161,10 @@ function formatApproxKb(chars: number): string {
   return `${(chars / 1024).toFixed(1)} KB`;
 }
 
-function parseStreamingCsvPreview(raw: string): {
+function parseStreamingCsvPreview(
+  raw: string,
+  locale?: string | null,
+): {
   columns: string[];
   rows: string[][];
   rowCount: number;
@@ -211,13 +216,17 @@ function parseStreamingCsvPreview(raw: string): {
     return Array.from({ length: colCount }, (_, idx) => cells[idx] ?? "");
   });
   return {
-    columns: header.map((c, idx) => c || `列 ${idx + 1}`),
+    columns: header.map((c, idx) => c || pickLoomText(locale, `列 ${idx + 1}`, `Column ${idx + 1}`)),
     rows: rows.length > 0 ? rows : [Array.from({ length: colCount }, () => "")],
     rowCount: Math.max(0, lines.length - 1),
   };
 }
 
-function buildHtmlStreamStatus(html: string, isPresentation: boolean): string {
+function buildHtmlStreamStatus(
+  html: string,
+  isPresentation: boolean,
+  locale?: string | null,
+): string {
   const len = html.length;
   if (isPresentation) {
     const slideMatches = [...html.matchAll(/<section\b([^>]*)>/gi)].filter((m) =>
@@ -229,32 +238,50 @@ function buildHtmlStreamStatus(html: string, isPresentation: boolean): string {
       const titleMatch = /data-slide-title=["']([^"']{1,24})["']/i.exec(lastAttrs);
       const slideTitle = titleMatch?.[1]?.trim();
       return slideTitle
-        ? `正在制作第 ${count} 页：${slideTitle}…`
-        : `正在制作第 ${count} 页幻灯片…`;
+        ? pickLoomText(locale, `正在制作第 ${count} 页：${slideTitle}…`, `Building slide ${count}: ${slideTitle}…`)
+        : pickLoomText(locale, `正在制作第 ${count} 页幻灯片…`, `Building slide ${count}…`);
     }
-    if (/<style\b/i.test(html)) return "正在设定演示版式与主题…";
-    return "正在规划演示文稿结构…";
+    if (/<style\b/i.test(html)) {
+      return pickLoomText(locale, "正在设定演示版式与主题…", "Setting presentation layout & theme…");
+    }
+    return pickLoomText(locale, "正在规划演示文稿结构…", "Planning presentation structure…");
   }
 
   if (/<script\b/i.test(html)) {
-    return `正在完善交互脚本 · ${formatApproxKb(len)}`;
+    return pickLoomText(
+      locale,
+      `正在完善交互脚本 · ${formatApproxKb(len)}`,
+      `Adding interactive scripts · ${formatApproxKb(len)}`,
+    );
   }
   const bodyIdx = html.search(/<body\b/i);
   if (bodyIdx >= 0) {
     const bodyChars = len - bodyIdx;
     const sectionCount = (html.slice(bodyIdx).match(/<(?:section|header|main|footer|article)\b/gi) ?? []).length;
     if (sectionCount >= 2) {
-      return `正在搭建第 ${sectionCount} 个页面区块 · ${formatApproxKb(len)}`;
+      return pickLoomText(
+        locale,
+        `正在搭建第 ${sectionCount} 个页面区块 · ${formatApproxKb(len)}`,
+        `Building section ${sectionCount} · ${formatApproxKb(len)}`,
+      );
     }
     if (bodyChars > 300) {
-      return `正在构建首屏内容 · ${formatApproxKb(len)}`;
+      return pickLoomText(
+        locale,
+        `正在构建首屏内容 · ${formatApproxKb(len)}`,
+        `Building hero content · ${formatApproxKb(len)}`,
+      );
     }
-    return "正在搭建页面主体结构…";
+    return pickLoomText(locale, "正在搭建页面主体结构…", "Building page structure…");
   }
   if (/<style\b/i.test(html)) {
-    return `正在设计视觉样式与配色 · ${formatApproxKb(len)}`;
+    return pickLoomText(
+      locale,
+      `正在设计视觉样式与配色 · ${formatApproxKb(len)}`,
+      `Styling visuals & palette · ${formatApproxKb(len)}`,
+    );
   }
-  return "正在构思网页结构…";
+  return pickLoomText(locale, "正在构思网页结构…", "Designing webpage structure…");
 }
 
 /**
@@ -265,6 +292,7 @@ export function extractStreamingLoomCardDelta(
   toolName: string,
   partialArgs: Record<string, unknown>,
   rawArgsJson: string,
+  locale?: string | null,
 ): StreamableLoomCardDelta | null {
   const unwrapped = unwrapStreamToolCall(toolName, partialArgs, rawArgsJson);
   if (!unwrapped) return null;
@@ -279,16 +307,20 @@ export function extractStreamingLoomCardDelta(
 
     if (kind === "webpage" || kind === "presentation") {
       return {
-        statusText: buildHtmlStreamStatus(text, kind === "presentation"),
+        statusText: buildHtmlStreamStatus(text, kind === "presentation", locale),
         charsGenerated: text.length,
       };
     }
     if (kind === "table") {
-      const parsed = parseStreamingCsvPreview(text);
+      const parsed = parseStreamingCsvPreview(text, locale);
       return {
         statusText: parsed && parsed.rowCount > 0
-          ? `正在整理数据表格 · 已写入 ${parsed.rowCount} 行…`
-          : "正在整理数据表格…",
+          ? pickLoomText(
+              locale,
+              `正在整理数据表格 · 已写入 ${parsed.rowCount} 行…`,
+              `Organizing table · ${parsed.rowCount} rows…`,
+            )
+          : pickLoomText(locale, "正在整理数据表格…", "Organizing table…"),
         ...(parsed ? { partialTableData: { columns: parsed.columns, rows: parsed.rows } } : {}),
         charsGenerated: text.length,
       };
@@ -296,20 +328,31 @@ export function extractStreamingLoomCardDelta(
     if (kind === "storyboard") {
       const shotCount = (text.match(/"description"\s*:/g) ?? []).length;
       return {
-        statusText: shotCount > 0 ? `正在规划第 ${shotCount} 个分镜镜头…` : "正在规划分镜脚本…",
+        statusText:
+          shotCount > 0
+            ? pickLoomText(locale, `正在规划第 ${shotCount} 个分镜镜头…`, `Planning shot ${shotCount}…`)
+            : pickLoomText(locale, "正在规划分镜脚本…", "Planning storyboard…"),
         charsGenerated: text.length,
       };
     }
     if (kind === "reasoning") {
       return {
-        statusText: `正在绘制思考白板 · ${formatApproxKb(text.length)}`,
+        statusText: pickLoomText(
+          locale,
+          `正在绘制思考白板 · ${formatApproxKb(text.length)}`,
+          `Drawing whiteboard · ${formatApproxKb(text.length)}`,
+        ),
         charsGenerated: text.length,
       };
     }
     // Document / Note: stream live readable text onto the card!
     const safeText = text.length > 24_000 ? `${text.slice(0, 24_000)}…` : text;
     return {
-      statusText: `正在撰写文档 · ${formatApproxSize(text.length)}`,
+      statusText: pickLoomText(
+        locale,
+        `正在撰写文档 · ${formatApproxSize(text.length, locale)}`,
+        `Writing document · ${formatApproxSize(text.length, locale)}`,
+      ),
       partialText: safeText,
       charsGenerated: text.length,
     };
@@ -322,24 +365,32 @@ export function extractStreamingLoomCardDelta(
     const explicitKind = trimmedString(args.kind);
     const kind = explicitKind || (filePath ? inferArtifactKind(filePath, content) : "note");
     if (kind === "table") {
-      const parsed = parseStreamingCsvPreview(content);
+      const parsed = parseStreamingCsvPreview(content, locale);
       return {
         statusText: parsed && parsed.rowCount > 0
-          ? `正在整理数据表格 · 已写入 ${parsed.rowCount} 行…`
-          : "正在整理数据表格…",
+          ? pickLoomText(
+              locale,
+              `正在整理数据表格 · 已写入 ${parsed.rowCount} 行…`,
+              `Organizing table · ${parsed.rowCount} rows…`,
+            )
+          : pickLoomText(locale, "正在整理数据表格…", "Organizing table…"),
         ...(parsed ? { partialTableData: { columns: parsed.columns, rows: parsed.rows } } : {}),
         charsGenerated: content.length,
       };
     }
     if (kind === "webpage" || kind === "presentation") {
       return {
-        statusText: buildHtmlStreamStatus(content, kind === "presentation"),
+        statusText: buildHtmlStreamStatus(content, kind === "presentation", locale),
         charsGenerated: content.length,
       };
     }
     const safeText = content.length > 24_000 ? `${content.slice(0, 24_000)}…` : content;
     return {
-      statusText: `正在撰写内容 · ${formatApproxSize(content.length)}`,
+      statusText: pickLoomText(
+        locale,
+        `正在撰写内容 · ${formatApproxSize(content.length, locale)}`,
+        `Writing content · ${formatApproxSize(content.length, locale)}`,
+      ),
       partialText: safeText,
       charsGenerated: content.length,
     };
@@ -349,7 +400,7 @@ export function extractStreamingLoomCardDelta(
     const shots = Array.isArray(args.shots) ? args.shots.length : 0;
     if (shots <= 0) return null;
     return {
-      statusText: `正在规划第 ${shots} 个分镜镜头…`,
+      statusText: pickLoomText(locale, `正在规划第 ${shots} 个分镜镜头…`, `Planning shot ${shots}…`),
     };
   }
 
@@ -360,6 +411,7 @@ export function extractStreamableLoomCardPreview(
   toolName: string,
   partialArgs: Record<string, unknown>,
   rawArgsJson: string,
+  locale?: string | null,
 ): StreamableLoomCardPreview | null {
   const unwrapped = unwrapStreamToolCall(toolName, partialArgs, rawArgsJson);
   if (!unwrapped) return null;
@@ -416,10 +468,10 @@ export function extractStreamableLoomCardPreview(
     if (!title) {
       title =
         kind === "webpage"
-          ? "网页成果"
+          ? pickLoomText(locale, "网页成果", "Webpage Artifact")
           : kind === "presentation"
-            ? "演示文稿"
-            : "文档";
+            ? pickLoomText(locale, "演示文稿", "Presentation")
+            : pickLoomText(locale, "文档", "Document");
     }
     return {
       kind,
@@ -427,7 +479,7 @@ export function extractStreamableLoomCardPreview(
       ...(cardId ? { cardId } : {}),
       ...(projectId ? { projectId } : {}),
       ...(pathClosed && path ? { filePath: path } : {}),
-      statusText: defaultGeneratingStatusText(kind),
+      statusText: defaultGeneratingStatusText(kind, locale),
     };
   }
 
@@ -456,7 +508,7 @@ export function extractStreamableLoomCardPreview(
       ...(cardId ? { cardId } : {}),
       ...(projectId ? { projectId } : {}),
       ...(filePath ? { filePath } : {}),
-      statusText: trimmedString(args.status_text) ?? defaultGeneratingStatusText(kind),
+      statusText: trimmedString(args.status_text) ?? defaultGeneratingStatusText(kind, locale),
     };
   }
 
@@ -469,13 +521,13 @@ export function extractStreamableLoomCardPreview(
       hasJsonPropStarted(rawJson, "shots") ||
       hasJsonPropStarted(rawJson, "visual_style");
     if (!ready) return null;
-    const title = trimmedString(args.title) ?? "分镜脚本";
+    const title = trimmedString(args.title) ?? pickLoomText(locale, "分镜脚本", "Storyboard");
     return {
       kind: "storyboard",
       title,
       ...(cardId ? { cardId } : {}),
       ...(projectId ? { projectId } : {}),
-      statusText: defaultGeneratingStatusText("storyboard"),
+      statusText: defaultGeneratingStatusText("storyboard", locale),
     };
   }
 
@@ -498,10 +550,10 @@ export function extractStreamableLoomCardPreview(
       (prompt
         ? prompt.slice(0, 24)
         : kind === "presentation"
-          ? "演示文稿"
+          ? pickLoomText(locale, "演示文稿", "Presentation")
           : kind === "document"
-            ? "文档"
-            : "网页成果");
+            ? pickLoomText(locale, "文档", "Document")
+            : pickLoomText(locale, "网页成果", "Webpage Artifact"));
     const outputPath = trimmedString(args.output_path);
     return {
       kind,
@@ -509,13 +561,20 @@ export function extractStreamableLoomCardPreview(
       ...(cardId ? { cardId } : {}),
       ...(projectId ? { projectId } : {}),
       ...(outputPath ? { filePath: outputPath } : {}),
-      statusText: defaultGeneratingStatusText(kind),
+      statusText: defaultGeneratingStatusText(kind, locale),
     };
   }
 
   if (name === "loom_generate_media") {
     if (args.place_on_canvas === false) return null;
-    const mediaKind = args.kind === "video" ? "video" : args.kind === "image" ? "image" : null;
+    const mediaKind =
+      args.kind === "video"
+        ? "video"
+        : args.kind === "image"
+          ? "image"
+          : args.kind === "music"
+            ? "audio"
+            : null;
     if (!mediaKind || !isJsonStringPropClosed(rawJson, "kind")) return null;
     const ready =
       isJsonStringPropClosed(rawJson, "title") ||
@@ -525,7 +584,13 @@ export function extractStreamableLoomCardPreview(
     const prompt = trimmedString(args.prompt);
     const title =
       trimmedString(args.title) ??
-      (prompt ? prompt.slice(0, 24) : mediaKind === "video" ? "生成视频" : "生成图片");
+      (prompt
+        ? prompt.slice(0, 24)
+        : mediaKind === "video"
+          ? pickLoomText(locale, "生成视频", "Generated Video")
+          : mediaKind === "audio"
+            ? pickLoomText(locale, "生成音乐", "Generated Audio")
+            : pickLoomText(locale, "生成图片", "Generated Image"));
     const aspectRatio = trimmedString(args.aspect_ratio);
     return {
       kind: mediaKind,
@@ -533,7 +598,7 @@ export function extractStreamableLoomCardPreview(
       ...(projectId ? { projectId } : {}),
       ...(aspectRatio ? { aspectRatio } : {}),
       ...(prompt ? { prompt } : {}),
-      statusText: defaultGeneratingStatusText(mediaKind),
+      statusText: defaultGeneratingStatusText(mediaKind, locale),
     };
   }
 

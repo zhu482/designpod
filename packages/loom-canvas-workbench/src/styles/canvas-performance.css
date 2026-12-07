@@ -8,9 +8,13 @@
 /* Text editor state (including composition and undo) stays alive; Chromium can
    skip its offscreen paint without a second persistence path. */
 .react-flow__node .basic-text-inline-body { content-visibility: auto; contain-intrinsic-size: auto 420px 520px; }
+/* Never keep a live GPU backdrop-filter layer allocated for the hidden file-drop overlay. */
+.canvas-workbench .xy-flow-host:not(.is-file-drag) .xy-drop-hint {
+  display: none !important;
+}
 
 /* Keep the single canvas viewport stably promoted on the GPU compositor so
-   pinch-zoom scales cached layers smoothly instead of recreating layers per frame. */
+   pan and pinch-zoom transform cached GPU layers smoothly without recreating textures. */
 .canvas-workbench .react-flow__viewport {
   will-change: transform;
 }
@@ -20,36 +24,169 @@
   contain: layout style;
 }
 
-/* Pan and zoom have the same paint budget as dragging a node. Preserve
-   content/geometry and pause only decorative CSS work, including pseudos. */
-.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *,
-.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *::before,
-.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *::after {
-  animation-play-state: paused !important;
-  transition-duration: 0s !important;
-}
-.canvas-workbench .xy-flow-host.is-interacting .react-flow__node,
-.canvas-workbench .xy-flow-host.is-interacting .react-flow__node *,
-.canvas-workbench .xy-flow-host.is-interacting :is(.image-action-capsule, .canvas-action-surface) {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-.canvas-workbench .xy-flow-host.is-interacting .react-flow__node:not(.selected) :is(article, .minimax-image-frame, .basic-output-frame, .storyboard-shot-card) {
-  box-shadow: none !important;
-}
-
-/* During active pinch/wheel zoom, suspend inner pointer hit-testing and heavy box-shadows
-   so Chromium spends 100% of frame budget compositing the viewport scale transform. */
+/*
+ * Compositor-only interaction isolation:
+ * NEVER toggle box-shadow / backdrop-filter / transition-duration via universal `*`
+ * selectors on `.is-interacting` or `.is-zooming` — doing so forces Chromium to run a
+ * full-tree style recalc & repaint across thousands of DOM nodes on gesture start and end
+ * (40–60ms spikes). Instead, only disable hit-testing during active viewport motion so
+ * the compositor spends 100% of frame budget translating/scaling cached layers.
+ */
+.canvas-workbench .xy-flow-host.is-moving .react-flow__nodes,
+.canvas-workbench .xy-flow-host.is-moving .react-flow__edges,
+.canvas-workbench .xy-flow-host.is-moving iframe,
 .canvas-workbench .xy-flow-host.is-zooming .react-flow__nodes,
 .canvas-workbench .xy-flow-host.is-zooming .react-flow__edges,
 .canvas-workbench .xy-flow-host.is-zooming iframe {
   pointer-events: none !important;
 }
-.canvas-workbench .xy-flow-host.is-zooming .react-flow__node * {
-  box-shadow: none !important;
-}
 .canvas-workbench .xy-flow-host.is-zooming .xy-background {
-  opacity: 0.35 !important;
+  opacity: 0.45;
+}
+/* Hide multi-select toolbar while actively sweeping a marquee box; show cleanly on drop. */
+.canvas-workbench .xy-flow-host.is-marquee-selecting .selection-group-capsule,
+.canvas-workbench .xy-flow-host.is-marquee-selecting .react-flow__node-toolbar {
+  display: none !important;
+}
+/* Ethereal Mist & Obsidian marquee selection rectangle (replaces default blue box). */
+.canvas-workbench .react-flow__selection {
+  background: color-mix(in srgb, var(--text-primary, #141518) 4.5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--text-primary, #141518) 32%, transparent) !important;
+  border-radius: 6px;
+}
+/* Hide external NodeToolbars (e.g. multi-select bar) during pure-GPU wheel pan/zoom so they never lag behind viewport transform. */
+.canvas-workbench .xy-flow-host.is-moving .react-flow__node-toolbar,
+.canvas-workbench .xy-flow-host.is-zooming .react-flow__node-toolbar {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* Hide mid-edge floating action pills & open dropdown menus during GPU direct-drag. */
+.canvas-workbench .xy-flow-host.is-gpu-dragging .react-flow__edgelabel-renderer {
+  opacity: 0;
+  pointer-events: none;
+}
+.canvas-workbench .xy-flow-host.is-gpu-dragging .selection-align-popover {
+  display: none !important;
+}
+/* Skip background hit-testing and iframe pointer steals while dragging a node or group. */
+.canvas-workbench .xy-flow-host.is-gpu-dragging .react-flow__node:not(.dragging),
+.canvas-workbench .xy-flow-host.is-gpu-dragging iframe {
+  pointer-events: none !important;
+}
+/* Promote actively dragged nodes & floating toolbars to GPU layers and skip per-frame backdrop blur. */
+.canvas-workbench .react-flow__node.dragging,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .react-flow__node-toolbar {
+  will-change: transform;
+}
+.canvas-workbench .xy-flow-host.is-interacting .loom-group-label-pill,
+.canvas-workbench .xy-flow-host.is-interacting .image-group-node.is-collapsed,
+.canvas-workbench .xy-flow-host.is-interacting .loom-group-toolbar,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .loom-group-label-pill,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .image-group-node.is-collapsed,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .loom-group-toolbar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* L1 Real-time collaboration card occupancy indicator (pure DOM overlay, zero React re-renders). */
+.canvas-workbench .loom-collab-card-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 19px;
+  border: 2.5px solid var(--loom-collab-color, #4f46e5);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--loom-collab-color, #4f46e5) 22%, transparent);
+  pointer-events: none;
+  z-index: 35;
+}
+.canvas-workbench .loom-collab-card-badge {
+  position: absolute;
+  top: -34px;
+  left: 0;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--loom-collab-color, #4f46e5);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28);
+}
+/* Lift badge above the floating header bar on workbench cards so it never covers the card title. */
+.canvas-workbench .react-flow__node:has(> .minimax-image-generator .minimax-image-title) > .loom-collab-card-badge {
+  top: -54px;
+}
+
+/* L2 Real-time collaboration live cursors & remote card drag glide (pure GPU compositor, zero React re-renders). */
+.canvas-workbench .loom-collab-cursors-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  overflow: visible;
+}
+.canvas-workbench .loom-collab-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition:
+    transform 65ms linear,
+    opacity 180ms ease;
+  opacity: 1;
+}
+.canvas-workbench .loom-collab-cursor.is-hidden {
+  opacity: 0;
+}
+.canvas-workbench .loom-collab-cursor-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  transform: scale(var(--loom-collab-cursor-inv-scale, 1));
+  transform-origin: 2px 2px;
+}
+.canvas-workbench .loom-collab-cursor-arrow {
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.32));
+}
+.canvas-workbench .loom-collab-cursor-label {
+  margin-top: 13px;
+  margin-left: -3px;
+  max-width: 140px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--loom-collab-color, #4f46e5);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
+}
+.canvas-workbench .react-flow__node.is-collab-remote-dragging:not(.dragging) {
+  transition: transform 65ms linear;
+  will-change: transform;
+  z-index: 40 !important;
+  filter: drop-shadow(0 12px 24px rgba(15, 23, 42, 0.22));
+}
+.canvas-workbench .loom-collab-card-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  flex-shrink: 0;
 }
 
 /* Lightweight overview cards for Storyboard when zoomed out (< 35%-45%) — preserves exact

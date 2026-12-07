@@ -1,7 +1,8 @@
+import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { LoomProjectCoverPreview, LoomProjectSummary } from "@loom/contracts/ipc";
 import type { Bot, Group, Space } from "@opendesignbot/contracts";
-import { BotAvatar, GroupAvatar } from "@opendesignbot/ui-web";
+import { BotAvatar, GroupAvatar, ListSearchInput } from "@opendesignbot/ui-web";
 import {
   CalendarClock,
   FileText,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { IconTooltip } from "../../components/IconTooltip";
 import { LoomBotHabitsCard } from "./loom/LoomBotHabitsCard";
 import type { Panel } from "./right-panel-state";
@@ -37,12 +39,19 @@ function readInitialViewMode(): HubProjectsViewMode {
 
 function formatRelativeTime(iso: string): string {
   const ms = Date.parse(iso);
-  if (!Number.isFinite(ms) || ms <= 0) return "刚刚";
+  if (!Number.isFinite(ms) || ms <= 0) return coreT`Just now`;
   const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-  if (diffSec < 60) return "刚刚";
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
-  return `${Math.floor(diffSec / 86400)} 天前`;
+  if (diffSec < 60) return coreT`Just now`;
+  if (diffSec < 3600) {
+    const mins = Math.floor(diffSec / 60);
+    return coreT`${mins}m ago`;
+  }
+  if (diffSec < 86400) {
+    const hours = Math.floor(diffSec / 3600);
+    return coreT`${hours}h ago`;
+  }
+  const days = Math.floor(diffSec / 86400);
+  return coreT`${days}d ago`;
 }
 
 /**
@@ -89,6 +98,17 @@ export function WorkspaceHubPanel({
 }) {
   const { t } = useLingui();
   const [query, setQuery] = useState("");
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
+  const requestDeleteProject = async (project: LoomProjectSummary) => {
+    if (!onDeleteProject) return;
+    const ok = await confirm({
+      title: t`Delete project "${project.title}"?`,
+      description: t`This will permanently remove the project, its canvas content, and its files. This cannot be undone.`,
+      confirmLabel: t`Delete`,
+    });
+    if (ok) onDeleteProject(project.id);
+  };
   const [viewMode, setViewMode] = useState<HubProjectsViewMode>(readInitialViewMode);
   const [failedCoverUrls, setFailedCoverUrls] = useState<ReadonlySet<string>>(() => new Set());
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -113,7 +133,9 @@ export function WorkspaceHubPanel({
   };
 
   const displayName = activeGroup ? activeGroup.name : (active?.name ?? t`Workspace`);
-  const roleLabel = activeGroup ? `${activeGroup.members.length} 位成员` : "AI 协作助手";
+  const roleLabel = activeGroup
+    ? t`${activeGroup.members.length} members`
+    : t`AI collaborator`;
 
   const filteredProjects = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -137,10 +159,12 @@ export function WorkspaceHubPanel({
 
   return (
     <div className="flex h-full flex-col bg-transparent">
-      {/* Top Floating Header: 助手主页 + circular Close button */}
+      {/* Top Floating Header: Bot Home + circular Close button */}
       <div className="flex h-14 shrink-0 items-center justify-between px-5">
         <div className="flex items-center gap-2">
-          <span className="text-[14px] font-semibold tracking-tight text-foreground">助手主页</span>
+          <span className="text-body font-semibold tracking-tight text-foreground">
+            {t`Bot home`}
+          </span>
         </div>
         <div className="flex items-center gap-1.5">
           <IconTooltip label={t`Close panel`}>
@@ -180,7 +204,7 @@ export function WorkspaceHubPanel({
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-[16px] font-semibold text-foreground">{displayName}</h2>
             <p className="mt-0.5 truncate text-label text-muted-foreground">
-              {roleLabel} · {loomProjects.length} 个项目
+              {t`${roleLabel} · ${loomProjects.length} projects`}
             </p>
           </div>
         </div>
@@ -193,7 +217,7 @@ export function WorkspaceHubPanel({
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             <FolderOpen className="size-3.5 text-muted-foreground" />
-            <span>资料库</span>
+            <span>{t`Library`}</span>
           </button>
           <button
             type="button"
@@ -201,21 +225,21 @@ export function WorkspaceHubPanel({
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             <Settings className="size-3.5 text-muted-foreground" />
-            <span>助手设置</span>
+            <span>{t`Bot settings`}</span>
           </button>
         </div>
 
         {/* 3 Compact Metric Cards */}
         <div className="mt-4 grid grid-cols-3 gap-2">
           <div className="rounded-2xl bg-muted/50 p-3">
-            <div className="text-[11px] text-muted-foreground">项目</div>
+            <div className="text-caption text-muted-foreground">{t`Projects`}</div>
             <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
               {loomProjects.length}
             </div>
           </div>
           <div className="rounded-2xl bg-muted/50 p-3">
-            <div className="text-[11px] text-muted-foreground">
-              {loomProjects.length > 0 ? "画布卡片" : "团队助手"}
+            <div className="text-caption text-muted-foreground">
+              {loomProjects.length > 0 ? t`Canvas cards` : t`Team bots`}
             </div>
             <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
               {loomProjects.length > 0 ? totalCards : fallbackTeamCount}
@@ -226,9 +250,9 @@ export function WorkspaceHubPanel({
             onClick={onOpenRoutines}
             className="rounded-2xl bg-muted/50 p-3 text-start transition-colors hover:bg-muted"
           >
-            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-1 text-caption text-muted-foreground">
               <CalendarClock className="size-3" aria-hidden="true" />
-              <span>定时</span>
+              <span>{t`Routines`}</span>
             </div>
             <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
               {routinesCount}
@@ -244,20 +268,20 @@ export function WorkspaceHubPanel({
         {/* Projects Section Header + View Switcher + Pill Search Bar */}
         <div className="mt-5 flex items-center justify-between gap-2">
           <div className="flex items-baseline gap-1.5">
-            <h3 className="text-body-sm font-semibold text-foreground">项目</h3>
+            <h3 className="text-body-sm font-semibold text-foreground">{t`Projects`}</h3>
             <span className="text-label tabular-nums text-faint-foreground">
               {filteredProjects.length}
             </span>
           </div>
           <fieldset
-            aria-label="项目视图切换"
+            aria-label={t`Project view switcher`}
             className="m-0 inline-flex items-center gap-0.5 rounded-full border-0 bg-muted/70 p-0.5"
           >
             <button
               type="button"
-              aria-label="卡片视图"
+              aria-label={t`Card view`}
               aria-pressed={viewMode === "card"}
-              title="卡片视图"
+              title={t`Card view`}
               onClick={() => updateViewMode("card")}
               className={`flex size-6 items-center justify-center rounded-full transition-all ${
                 viewMode === "card"
@@ -269,9 +293,9 @@ export function WorkspaceHubPanel({
             </button>
             <button
               type="button"
-              aria-label="列表视图"
+              aria-label={t`List view`}
               aria-pressed={viewMode === "list"}
-              title="列表视图"
+              title={t`List view`}
               onClick={() => updateViewMode("list")}
               className={`flex size-6 items-center justify-center rounded-full transition-all ${
                 viewMode === "list"
@@ -284,26 +308,16 @@ export function WorkspaceHubPanel({
           </fieldset>
         </div>
 
-        <div className="mt-2.5 flex h-9 items-center gap-2 rounded-full border border-border/70 bg-muted/50 px-3 text-muted-foreground transition-all focus-within:border-foreground/25 focus-within:bg-card">
-          <Search className="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索项目..."
-            className="min-w-0 flex-1 bg-transparent text-label text-foreground placeholder:text-faint-foreground outline-none"
-          />
-          {query ? (
-            <button
-              type="button"
-              aria-label="清空搜索"
-              onClick={() => setQuery("")}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
+        <ListSearchInput
+          query={query}
+          setQuery={setQuery}
+          label={t`Search projects`}
+          placeholder={t`Search projects…`}
+          shape="pill"
+          size="default"
+          surface="muted"
+          className="mt-2.5"
+        />
 
         {/* Project Cards or List */}
         <div
@@ -311,13 +325,17 @@ export function WorkspaceHubPanel({
         >
           {loadingLoomProjects && loomProjects.length === 0 ? (
             <div className="rounded-2xl border border-border/60 bg-muted/30 p-5 text-center text-label text-muted-foreground">
-              正在加载项目…
+              {t`Loading projects…`}
             </div>
           ) : null}
           {filteredProjects.map((project) => {
             const isActive = project.id === activeLoomProjectId;
             const isRenaming = renamingId === project.id;
-            const subtitle = `${project.cardCount} 张卡片${project.deliverableCount ? ` · ${project.deliverableCount} 定稿` : ""}${project.goal ? ` · ${project.goal}` : ""}`;
+            const cardsSummary = t`${project.cardCount} cards`;
+            const finalSummary = project.deliverableCount
+              ? t` · ${project.deliverableCount} final`
+              : "";
+            const subtitle = `${cardsSummary}${finalSummary}${project.goal ? ` · ${project.goal}` : ""}`;
             const cover = project.coverPreview;
             const hasUsableImage = Boolean(cover?.imageUrl && !failedCoverUrls.has(cover.imageUrl));
 
@@ -370,17 +388,17 @@ export function WorkspaceHubPanel({
                             {project.title}
                           </span>
                           {isActive ? (
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-caption font-medium text-primary-foreground">
                               <span
                                 aria-hidden="true"
                                 className="size-1.5 rounded-full bg-success"
                               />
-                              <span>当前</span>
+                              <span>{t`Current`}</span>
                             </span>
                           ) : null}
                         </span>
                         <span className="mt-0.5 flex items-center gap-1.5 text-label text-muted-foreground">
-                          <span className="truncate">{project.cardCount} 张卡片</span>
+                          <span className="truncate">{t`${project.cardCount} cards`}</span>
                           <span aria-hidden="true">·</span>
                           <span className="shrink-0 tabular-nums text-faint-foreground">
                             {formatRelativeTime(project.updatedAt)}
@@ -393,8 +411,8 @@ export function WorkspaceHubPanel({
                     {onRenameProject ? (
                       <button
                         type="button"
-                        title="重命名项目"
-                        aria-label="重命名项目"
+                        title={t`Rename project`}
+                        aria-label={t`Rename project`}
                         onClick={() => {
                           setRenamingId(project.id);
                           setRenameDraft(project.title);
@@ -407,9 +425,9 @@ export function WorkspaceHubPanel({
                     {onDeleteProject && loomProjects.length > 1 ? (
                       <button
                         type="button"
-                        title="删除项目"
-                        aria-label="删除项目"
-                        onClick={() => onDeleteProject(project.id)}
+                        title={t`Delete project`}
+                        aria-label={t`Delete project`}
+                        onClick={() => void requestDeleteProject(project)}
                         className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"
                       >
                         <Trash2 className="size-3" />
@@ -468,9 +486,9 @@ export function WorkspaceHubPanel({
                           {project.title}
                         </span>
                         {isActive ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-caption font-medium text-primary-foreground">
                             <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
-                            <span>当前</span>
+                            <span>{t`Current`}</span>
                           </span>
                         ) : null}
                       </button>
@@ -479,8 +497,8 @@ export function WorkspaceHubPanel({
                       {onRenameProject ? (
                         <button
                           type="button"
-                          title="重命名项目"
-                          aria-label="重命名项目"
+                          title={t`Rename project`}
+                          aria-label={t`Rename project`}
                           onClick={() => {
                             setRenamingId(project.id);
                             setRenameDraft(project.title);
@@ -493,9 +511,9 @@ export function WorkspaceHubPanel({
                       {onDeleteProject && loomProjects.length > 1 ? (
                         <button
                           type="button"
-                          title="删除项目"
-                          aria-label="删除项目"
-                          onClick={() => onDeleteProject(project.id)}
+                          title={t`Delete project`}
+                          aria-label={t`Delete project`}
+                          onClick={() => void requestDeleteProject(project)}
                           className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"
                         >
                           <Trash2 className="size-3" />
@@ -524,14 +542,15 @@ export function WorkspaceHubPanel({
           className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-body-sm font-medium text-primary-foreground shadow-[0_4px_16px_rgba(20,21,24,0.14)] transition-all hover:bg-primary-hover active:scale-[0.99]"
         >
           <Plus className="size-4" />
-          <span>新建项目</span>
+          <span>{t`New project`}</span>
         </button>
       </div>
+      {confirmDialog}
     </div>
   );
 }
 
-/** Back bar shown at the top of settings/routines inside the right panel so users can jump back to 助手主页 or parent view. */
+/** Back bar shown at the top of settings/routines inside the right panel so users can jump back to Bot home or parent view. */
 export function RightPanelSubHeader({
   title,
   subTitle,
@@ -555,7 +574,7 @@ export function RightPanelSubHeader({
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-body-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <Home className="size-3.5" aria-hidden="true" />
-          <span>助手主页</span>
+          <span>{t`Bot home`}</span>
         </button>
         <span className="shrink-0 text-faint-foreground">/</span>
         {subTitle ? (
@@ -591,15 +610,15 @@ export function RightPanelSubHeader({
 export function panelTitleFor(panel: Panel): string {
   switch (panel) {
     case "settings":
-      return "助手设置";
+      return coreT`Bot settings`;
     case "group-settings":
-      return "群组设置";
+      return coreT`Group settings`;
     case "create-group":
-      return "新建群组";
+      return coreT`New group`;
     case "pages":
-      return "页面";
+      return coreT`Pages`;
     default:
-      return "助手主页";
+      return coreT`Bot home`;
   }
 }
 
@@ -641,12 +660,12 @@ function ProjectCardCover({
         <div className="flex h-full w-full flex-col justify-between rounded-xl border border-border/60 bg-card p-2.5 shadow-xs transition-transform duration-200 group-hover:scale-[1.02]">
           <div className="flex items-center gap-1.5 text-muted-foreground">
             <Icon className="size-3.5 shrink-0" />
-            <span className="truncate text-[12px] font-medium text-foreground">
+            <span className="truncate text-label font-medium text-foreground">
               {cover.title || title}
             </span>
           </div>
           {cover.excerpt ? (
-            <p className="line-clamp-2 text-[11px] leading-4 text-muted-foreground">
+            <p className="line-clamp-2 text-caption leading-4 text-muted-foreground">
               {cover.excerpt}
             </p>
           ) : (

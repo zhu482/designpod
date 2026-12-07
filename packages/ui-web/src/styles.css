@@ -107,6 +107,14 @@
 }
 
 @layer base {
+  :root {
+    --z-sticky: 20;
+    --z-drawer: 40;
+    --z-modal: 60;
+    --z-popover: 70;
+    --z-confirm: 80;
+    --z-toast: 100;
+  }
   * {
     @apply border-border outline-ring/50;
   }

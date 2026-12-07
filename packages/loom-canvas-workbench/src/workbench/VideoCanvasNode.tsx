@@ -5,42 +5,51 @@ import styles from './VideoCanvasNode.module.css';
 import { CanvasFailedState } from './CanvasFailedState';
 import { CanvasEmptyCardSurface } from './CanvasNodeStarter';
 import { PROJECT_LAYOUT, projectLayoutPath, videoGenerationLengths } from '@loom/contracts';import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
-import { useCanvasUiHost } from '../platform/ui-host';
+import { requireCanvasMenuRenderer, requireCanvasPopoverRenderer, useCanvasUiHost } from '../platform/ui-host';
 
 import React from 'react';
-import { ArrowUp, Download, Eye, Maximize2, Play } from 'lucide-react';
+import { Cpu, Download, Eye, FileText, ImagePlus, Link2, Maximize2, Music, Play, Plus, Video as VideoIcon, X } from 'lucide-react';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { useCanvasMediaCatalog } from '../platform/media-catalog';
 import { useCanvasFlush } from '../platform/canvas-compat';
 import { useCanvasMediaSubmission } from '../platform/media-submission';
 import { useCanvasRenderDetail } from './CanvasRenderPolicy';
 import { loadVideoPoster } from './video-poster';
-import { Button, Select } from '@loom/components';
+import {
+  Button,
+  extractModelLabelChannel,
+  formatCleanModelLabel,
+  RichInlineImageChip,
+  RichInlinePillChip,
+  RichInlineSurface,
+} from '@loom/components';
 import type { MediaTaskResumeRequest, ProjectMediaTasksResponse } from '@loom/contracts';
 import { platformFetch, projectFetch, projectFileUrl } from '../platform/api-base';
+import { useCanvasLocale } from '../platform/canvas-locale';
 import { openArtifact } from '../platform/artifact-bridge';
 import { CanvasSendToChatButton, type BasicCanvasNodeData, type CanvasVideoResult } from './BasicCanvasNode';
 import { useRegisterCascadeRunner } from './canvas-cascade-refresh';
 import {
+  classifyCanvasAttachmentMedia,
   extractReadableCanvasAttachmentText,
   linkedAttachmentsFingerprint,
   reorderAttachmentPaths,
 } from './canvas-linked-attachments';
 import { CanvasHostedDialog } from '../platform/ui-host';
 import { Icon } from '../ui/Icon';
-import { CompositionSafeTextarea } from './CompositionSafeField';
 import { CanvasOutputFrame, CanvasOutputNode, CanvasOutputStatus } from './CanvasOutputNode';
 import { excludedCanvasDownstreamKinds } from './canvas-node-catalog';
 import { ImageReferenceResourcePicker } from './ImageReferenceResourcePicker';
 import { getVideoFrameSize, imageAspectFromDimensions, isLegacyVideoFrameSize, VIDEO_FRAME_SIZES } from './video-frame-size';
-import { VIDEO_GENERATION_MODES } from './VideoGenerationOptionControls';
 import { VideoCameraMoveControl } from './VideoCameraMoveControl';
 import { videoCameraMoveInstruction } from './video-camera-move';
+import { CanvasCardComposer } from './CanvasCardComposer';
+import { CanvasSelectionItem } from './CanvasSelectionItem';
+import { cr } from '../locales/canvas-remainder';
 import {
-  CanvasComposerAttachment,
-  CanvasComposerExpandButton,
-  CanvasComposerShell,
-} from './CanvasComposerChrome';
+  useInlineAttachmentEditor,
+  type InlineCanvasAttachmentItem,
+} from './useInlineCanvasTokens';
 
 type VideoModel = {
   id: string;
@@ -86,18 +95,10 @@ function loadSharedVideoMediaMeta(): Promise<{ catalog: MediaCatalog | null; con
   return sharedVideoMetaPromise;
 }
 
-type VideoMode = 't2v' | 'firstlast' | 'omni';
-type OmniMediaEntry = NonNullable<BasicCanvasNodeData['node']['videoReferenceMedia']>[number];
-type OmniMentionItem = {
-  id: string;
-  kind: 'image' | 'video' | 'audio';
-  tag: string;
-  label: string;
-  src?: string;
-  canRemove: boolean;
-  onRemove?: () => void;
+type EffectiveVideoMode = 't2v' | 'i2v' | 'firstlast' | 'omni';
+type OmniMediaEntry = NonNullable<BasicCanvasNodeData['node']['videoReferenceMedia']>[number] & {
+  linked?: boolean;
 };
-type PickingTarget = 'first' | 'last' | 'omni';
 
 const MAX_OMNI_IMAGES = 9;
 const VIDEO_DRAG_CANCEL_DISTANCE = 6;
@@ -108,17 +109,21 @@ type VideoPointerGesture = {
   moved: boolean;
 };
 
-const VIDEO_MODES = VIDEO_GENERATION_MODES;
-function supportsMode(model: VideoModel, mode: VideoMode, hasLastFrame = false): boolean {
-  if (mode === 't2v') return model.caps.includes('t2v');
-  if (mode === 'omni') return model.caps.includes('omni');
-  return hasLastFrame ? model.caps.includes('firstlast') : model.caps.includes('i2v');
+function supportsEffectiveMode(model: VideoModel, mode: EffectiveVideoMode): boolean {
+  return model.caps.includes(mode);
 }
 
-function canEnterMode(model: VideoModel, mode: VideoMode): boolean {
-  if (mode === 't2v') return model.caps.includes('t2v');
-  if (mode === 'omni') return model.caps.includes('omni');
-  return model.caps.includes('i2v') || model.caps.includes('firstlast');
+function effectiveModeLabel(mode: EffectiveVideoMode): string {
+  switch (mode) {
+    case 't2v':
+      return vn().labels.textToVideo;
+    case 'i2v':
+      return vn().labels.imageToVideo;
+    case 'firstlast':
+      return vn().labels.firstLast;
+    case 'omni':
+      return vn().labels.omniRef;
+  }
 }
 
 const FALLBACK_MODEL: VideoModel = {
@@ -142,7 +147,10 @@ function mergeResults(results: readonly CanvasVideoResult[] | undefined, next?: 
 }
 
 async function readTextSources(data: BasicCanvasNodeData): Promise<string[]> {
-  const sources = (data.node.linkedAttachments ?? []).filter(attachment => !attachment.mimeType.startsWith('image/'));
+  const sources = (data.node.linkedAttachments ?? []).filter(attachment => {
+    const kind = classifyCanvasAttachmentMedia(attachment);
+    return kind === 'text' || kind === 'file';
+  });
   const resolved = await Promise.all(sources.map(async attachment => {
     if (attachment.validationError) throw new Error(attachment.validationError);
     const raw = attachment.content !== undefined
@@ -185,35 +193,6 @@ function resultFromLegacyTask(data: BasicCanvasNodeData): CanvasVideoResult | un
   };
 }
 
-const videoVersionPosterCache = new Map<string, string>();
-
-function VideoVersionThumb({ path, index }: { path: string; index: number }) {
-  const src = projectFileUrl(path);
-  const [poster, setPoster] = React.useState<string>(() => videoVersionPosterCache.get(src) || '');
-  React.useEffect(() => {
-    const cached = videoVersionPosterCache.get(src);
-    if (cached) { setPoster(cached); return; }
-    const controller = new AbortController();
-    loadVideoPoster(src, controller.signal).then(image => {
-      videoVersionPosterCache.set(src, image);
-      if (!controller.signal.aborted) setPoster(image);
-    }, () => {});
-    return () => controller.abort();
-  }, [src]);
-  return (
-    <>
-      {poster ? (
-        <img src={poster} alt="" draggable={false} />
-      ) : (
-        <span className="video-version-thumb-fallback" aria-hidden="true">
-          <Icon name="video" size={14} />
-        </span>
-      )}
-      <span>{index + 1}</span>
-    </>
-  );
-}
-
 export function VideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selected?: boolean }) {
   const media = useCanvasMediaCatalog();
   if (media.ready && !media.video.length) {
@@ -250,6 +229,9 @@ export function VideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
 
 function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData; selected?: boolean }) {
   const uiHost = useCanvasUiHost();
+  const renderMenu = requireCanvasMenuRenderer(uiHost);
+  const renderPopover = requireCanvasPopoverRenderer(uiHost);
+  const [openToolbarMenu, setOpenToolbarMenu] = React.useState<'' | 'add' | 'model' | 'params'>('');
   const media = useCanvasMediaCatalog();
   const flushCanvas = useCanvasFlush();
   const submitMedia = useCanvasMediaSubmission();
@@ -288,17 +270,14 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   const [config, setConfig] = React.useState<MediaConfig | null>(null);
   const [catalogReady, setCatalogReady] = React.useState(false);
   const [previewOpen, setPreviewOpen] = React.useState(false);
-  const [pickingTarget, setPickingTarget] = React.useState<PickingTarget | null>(null);
+  const [pickerOpen, setPickerOpen] = React.useState(false);
   const [expanded, setExpanded] = React.useState(false);
   const [urlPopoverOpen, setUrlPopoverOpen] = React.useState(false);
   const [urlDraftKind, setUrlDraftKind] = React.useState<'video' | 'audio'>('video');
   const [urlDraftValue, setUrlDraftValue] = React.useState('');
   const [urlDraftError, setUrlDraftError] = React.useState('');
-  const [mentionQuery, setMentionQuery] = React.useState<{ start: number; end: number; query: string } | null>(null);
-  const [mentionIndex, setMentionIndex] = React.useState(0);
-  const [livePromptDraft, setLivePromptDraft] = React.useState<string | null>(null);
-  const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const mentionBackdropRef = React.useRef<HTMLDivElement | null>(null);
+  const [draggingImagePath, setDraggingImagePath] = React.useState<string | null>(null);
+  const [dropImagePath, setDropImagePath] = React.useState<string | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const videoGestureRef = React.useRef<VideoPointerGesture | null>(null);
   const suppressMediaClickRef = React.useRef(false);
@@ -359,8 +338,6 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   React.useEffect(() => {
     if (playbackRequested) void videoRef.current?.play().catch(() => setPlaybackRequested(false));
   }, [playbackRequested]);
-  const [draggingTextPath, setDraggingTextPath] = React.useState<string | null>(null);
-  const [dropTextPath, setDropTextPath] = React.useState<string | null>(null);
   const currentInputsHash = linkedAttachmentsFingerprint(item.linkedAttachments);
   const upstreamUpdated = Boolean(
     activeResult?.path
@@ -368,17 +345,50 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
     && currentInputsHash
     && item.lastGeneratedInputsHash !== currentInputsHash,
   );
-  const linkedImages = (item.linkedAttachments ?? []).filter(attachment => attachment.mimeType.startsWith('image/'));
-  const manualImages = (item.storyboardVideoFrames ?? item.videoReferenceFrames ?? []).filter(attachment => attachment.mimeType.startsWith('image/'));
-  const imageSources = item.storyboardVideoFrames
-    ? manualImages
-    : [...linkedImages, ...manualImages];
-  const textSources = (item.linkedAttachments ?? []).filter(attachment => !attachment.mimeType.startsWith('image/'));
-  const omniMediaList = item.videoReferenceMedia ?? [];
-  const requestedMode: VideoMode = item.videoMode === 'i2v'
-    ? 'firstlast'
-    : item.videoMode
-      ?? (imageSources.length >= 3 || omniMediaList.length > 0 ? 'omni' : imageSources.length >= 1 ? 'firstlast' : 't2v');
+  const linkedImages = React.useMemo(
+    () => (item.linkedAttachments ?? []).filter(attachment => classifyCanvasAttachmentMedia(attachment) === 'image'),
+    [item.linkedAttachments],
+  );
+  const manualImages = React.useMemo(
+    () => (item.storyboardVideoFrames ?? item.videoReferenceFrames ?? []).filter(attachment => attachment.mimeType.startsWith('image/')),
+    [item.storyboardVideoFrames, item.videoReferenceFrames],
+  );
+  const imageSources = React.useMemo(
+    () => (item.storyboardVideoFrames ? manualImages : [...linkedImages, ...manualImages]),
+    [item.storyboardVideoFrames, linkedImages, manualImages],
+  );
+  const linkedMediaEntries = React.useMemo<OmniMediaEntry[]>(
+    () => (item.linkedAttachments ?? []).flatMap(attachment => {
+      if (attachment.validationError || !attachment.path) return [];
+      const kind = classifyCanvasAttachmentMedia(attachment);
+      if (kind !== 'video' && kind !== 'audio') return [];
+      return [{
+        id: `linked:${attachment.path}`,
+        kind,
+        url: projectFileUrl(attachment.path),
+        label: attachment.name,
+        linked: true,
+      }];
+    }),
+    [item.linkedAttachments],
+  );
+  const textSources = React.useMemo(
+    () => (item.linkedAttachments ?? []).filter(attachment => {
+      const kind = classifyCanvasAttachmentMedia(attachment);
+      return kind === 'text' || kind === 'file';
+    }),
+    [item.linkedAttachments],
+  );
+  const omniMediaList = React.useMemo<OmniMediaEntry[]>(() => {
+    const seenUrls = new Set<string>();
+    const merged: OmniMediaEntry[] = [];
+    for (const entry of [...linkedMediaEntries, ...(item.videoReferenceMedia ?? [])]) {
+      if (!entry.url || seenUrls.has(entry.url)) continue;
+      seenUrls.add(entry.url);
+      merged.push(entry);
+    }
+    return merged;
+  }, [item.videoReferenceMedia, linkedMediaEntries]);
 
   React.useEffect(() => {
     let active = true;
@@ -391,14 +401,18 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
     return () => { active = false; };
   }, []);
 
-  const rawFirst = imageSources[0];
-  const rawLast = imageSources[1];
-  const swapped = requestedMode === 'firstlast' && Boolean(item.videoFramesSwapped && rawFirst && rawLast);
-  const slotFirstSource = swapped ? rawLast : rawFirst;
-  const slotLastSource = swapped ? rawFirst : rawLast;
   const firstFrameUrl = item.videoFirstFrameUrl?.trim() ?? '';
   const lastFrameUrl = item.videoLastFrameUrl?.trim() ?? '';
-  const hasLastFrame = requestedMode === 'firstlast' && Boolean(slotLastSource || lastFrameUrl);
+  const omniImages = React.useMemo(
+    () => imageSources.slice(0, MAX_OMNI_IMAGES),
+    [imageSources],
+  );
+  const baseEffectiveMode: EffectiveVideoMode =
+    omniImages.length >= 2 || omniMediaList.length > 0
+      ? 'omni'
+      : omniImages.length === 1 || Boolean(firstFrameUrl)
+        ? (lastFrameUrl ? 'firstlast' : 'i2v')
+        : 't2v';
 
   const configuredProviders = new Set(media.video.map(model => model.provider));
   // HyperFrames consumes a composition directory rather than this card's
@@ -406,40 +420,194 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   const catalogModels = media.video;
   // Settings and all canvas cards share one configuration-backed model list.
   const visibleModels = catalogModels;
-  const preferredForMode = visibleModels.find(model => configuredProviders.has(model.provider) && model.default && supportsMode(model, requestedMode, hasLastFrame))
-    ?? visibleModels.find(model => configuredProviders.has(model.provider) && supportsMode(model, requestedMode, hasLastFrame))
-    ?? visibleModels.find(model => model.default && supportsMode(model, requestedMode, hasLastFrame))
-    ?? visibleModels.find(model => supportsMode(model, requestedMode, hasLastFrame))
-    ?? visibleModels.find(model => configuredProviders.has(model.provider) && canEnterMode(model, requestedMode))
-    ?? visibleModels.find(model => canEnterMode(model, requestedMode));
+  const preferredForMode = visibleModels.find(model => configuredProviders.has(model.provider) && model.default && supportsEffectiveMode(model, baseEffectiveMode))
+    ?? visibleModels.find(model => configuredProviders.has(model.provider) && supportsEffectiveMode(model, baseEffectiveMode))
+    ?? visibleModels.find(model => model.default && supportsEffectiveMode(model, baseEffectiveMode))
+    ?? visibleModels.find(model => supportsEffectiveMode(model, baseEffectiveMode))
+    ?? visibleModels.find(model => configuredProviders.has(model.provider))
+    ?? visibleModels[0];
   const selectedModel = visibleModels.find(model => model.id === item.videoModel)
     ?? (item.videoModel ? { ...FALLBACK_MODEL, id: item.videoModel, label: vn().errors.modelUnconfigured(item.videoModel), provider: '', caps: [] } : undefined)
     ?? preferredForMode
     ?? FALLBACK_MODEL;
+  // When exactly 2 images are inserted and the chosen model supports first-last frames
+  // (but not omni multi-ref), seamlessly submit as firstlast without nagging the user.
+  const effectiveMode: EffectiveVideoMode =
+    baseEffectiveMode === 'omni'
+    && omniImages.length === 2
+    && omniMediaList.length === 0
+    && !selectedModel.caps.includes('omni')
+    && selectedModel.caps.includes('firstlast')
+      ? 'firstlast'
+      : baseEffectiveMode;
   const selectedProviderReady = media.ready && visibleModels.some(model => model.id === selectedModel.id);
-  const supportsCurrentMode = supportsMode(selectedModel, requestedMode, hasLastFrame);
-  const firstLastUpgradeModel = requestedMode === 'firstlast' && hasLastFrame && !selectedModel.caps.includes('firstlast')
-    ? visibleModels.find(model => configuredProviders.has(model.provider) && model.caps.includes('firstlast'))
+  const supportsCurrentMode = supportsEffectiveMode(selectedModel, effectiveMode);
+  const upgradeModel = !supportsCurrentMode
+    ? (visibleModels.find(model => configuredProviders.has(model.provider) && supportsEffectiveMode(model, effectiveMode))
+      ?? visibleModels.find(model => supportsEffectiveMode(model, effectiveMode)))
     : undefined;
-  const omniImages = imageSources.slice(0, MAX_OMNI_IMAGES);
-  const modeImageSources = requestedMode === 't2v'
-    ? []
-    : requestedMode === 'omni'
-      ? omniImages
-      : [slotFirstSource, slotLastSource].filter((source): source is NonNullable<typeof slotFirstSource> => Boolean(source));
-  const firstFrameAspect = requestedMode === 'firstlast'
-    ? imageAspectFromDimensions(slotFirstSource?.naturalWidth, slotFirstSource?.naturalHeight)
+  const firstFrameAspect = omniImages.length === 1
+    ? imageAspectFromDimensions(omniImages[0]?.naturalWidth, omniImages[0]?.naturalHeight)
     : undefined;
-  const effectiveAspect = requestedMode === 'firstlast'
-    ? item.videoAspect ?? firstFrameAspect ?? '16:9'
-    : item.videoAspect ?? '16:9';
-  const hasRequiredImages = requestedMode === 't2v'
-    || (requestedMode === 'firstlast' && Boolean(slotFirstSource || firstFrameUrl))
-    || (requestedMode === 'omni' && (omniImages.length > 0 || omniMediaList.length > 0));
+  const effectiveAspect = item.videoAspect ?? firstFrameAspect ?? '16:9';
+  const hasRequiredImages = true;
   const canRetrieve = false;
   const hasPromptSource = Boolean(item.text?.trim() || textSources.length);
   const disabled = busy || submitting;
   const lengthOptions = videoGenerationLengths(selectedModel.id, catalog?.videoLengthsSec);  const generationLength = lengthOptions.includes(item.videoLength ?? 5) ? item.videoLength ?? 5 : lengthOptions[0]!;
+
+  const linkedPathSet = React.useMemo(
+    () => new Set(linkedImages.map(img => img.path)),
+    [linkedImages],
+  );
+
+  const updateManualFrames = React.useCallback((nextFrames: typeof manualImages, extraPatch: Record<string, unknown> = {}) => {
+    const node = latestNodeRef.current;
+    patchRef.current(item.id, {
+      ...(node.storyboardVideoFrames ? { storyboardVideoFrames: nextFrames } : { videoReferenceFrames: nextFrames }),
+      ...extraPatch,
+    });
+  }, [item.id]);
+
+  const removeFrameByPath = React.useCallback((targetPath: string) => {
+    const node = latestNodeRef.current;
+    const base = node.storyboardVideoFrames ?? node.videoReferenceFrames ?? [];
+    const next = base.filter(ref => ref.path !== targetPath);
+    updateManualFrames(next, { ...(next.length < 2 ? { videoFramesSwapped: false } : {}) });
+  }, [updateManualFrames]);
+
+  const removeOmniMedia = React.useCallback((id: string) => {
+    const currentList = latestNodeRef.current.videoReferenceMedia ?? [];
+    patchRef.current(item.id, { videoReferenceMedia: currentList.filter(entry => entry.id !== id) });
+  }, [item.id]);
+
+  const imageByTokenId = React.useMemo(() => {
+    const map = new Map<string, (typeof omniImages)[number]>();
+    for (const img of omniImages) map.set(`img:${img.path}`, img);
+    return map;
+  }, [omniImages]);
+
+  const mediaByTokenId = React.useMemo(() => {
+    const map = new Map<string, { entry: OmniMediaEntry; tag: string; shortLabel: string }>();
+    let videoRefCount = 0;
+    let audioRefCount = 0;
+    for (const entry of omniMediaList) {
+      const tag = entry.kind === 'video'
+        ? `${vn().labels.videoRefLabel}${++videoRefCount}`
+        : `${vn().labels.audioRefLabel}${++audioRefCount}`;
+      let shortLabel = entry.label || entry.url;
+      try {
+        const parsed = new URL(entry.url);
+        shortLabel = entry.label || parsed.pathname.split('/').filter(Boolean).at(-1) || parsed.hostname;
+      } catch {
+        // Keep raw label
+      }
+      map.set(`media:${entry.id}`, { entry, tag, shortLabel });
+    }
+    return map;
+  }, [omniMediaList]);
+
+  const isZh = useCanvasLocale() === 'zh-CN';
+  const textByTokenId = React.useMemo(() => {
+    const map = new Map<string, (typeof textSources)[number]>();
+    for (const source of textSources) map.set(`text:${source.path}`, source);
+    return map;
+  }, [textSources]);
+
+  const inlineItems = React.useMemo<InlineCanvasAttachmentItem[]>(() => {
+    const nextItems: InlineCanvasAttachmentItem[] = [];
+    for (const img of omniImages) {
+      const canRemove = Boolean(item.storyboardVideoFrames) || !linkedPathSet.has(img.path);
+      nextItems.push({ id: `img:${img.path}`, kind: 'image', locked: !canRemove });
+    }
+    for (const entry of omniMediaList) {
+      const meta = mediaByTokenId.get(`media:${entry.id}`);
+      nextItems.push({
+        id: `media:${entry.id}`,
+        kind: 'pill',
+        locked: Boolean(entry.linked),
+        serializeTag: meta ? `@${meta.tag}` : undefined,
+      });
+    }
+    for (const source of textSources) {
+      nextItems.push({ id: `text:${source.path}`, kind: 'pill', locked: true });
+    }
+    return nextItems;
+  }, [item.storyboardVideoFrames, linkedPathSet, mediaByTokenId, omniImages, omniMediaList, textSources]);
+
+  const handleVideoTextChange = React.useCallback((nextPlain: string) => {
+    patchRef.current(item.id, { text: nextPlain });
+  }, [item.id]);
+
+  const handleRemoveInlineItem = React.useCallback((tokenId: string) => {
+    if (tokenId.startsWith('img:')) {
+      const targetPath = tokenId.slice('img:'.length);
+      const canRemove = Boolean(latestNodeRef.current.storyboardVideoFrames) || !linkedPathSet.has(targetPath);
+      if (canRemove) removeFrameByPath(targetPath);
+      return;
+    }
+    if (tokenId.startsWith('media:')) {
+      const mediaId = tokenId.slice('media:'.length);
+      if (mediaId.startsWith('linked:')) return;
+      removeOmniMedia(mediaId);
+    }
+  }, [linkedPathSet, removeFrameByPath, removeOmniMedia]);
+
+  const videoInlineEditor = useInlineAttachmentEditor({
+    ownerKey: item.id,
+    externalText: item.text ?? '',
+    items: inlineItems,
+    onTextChange: handleVideoTextChange,
+    onRemoveItem: handleRemoveInlineItem,
+    indexPrefix: vn().labels.imageRefPrefix,
+  });
+
+  const inlineImageOrder = React.useMemo(() => {
+    const order = new Map<string, number>();
+    let n = 0;
+    for (const tok of videoInlineEditor.tokens) {
+      if (tok.kind === 'image') {
+        n += 1;
+        order.set(tok.id, n);
+      }
+    }
+    return order;
+  }, [videoInlineEditor.tokens]);
+
+  const modeImageSources = React.useMemo(() => {
+    const placed: typeof omniImages = [];
+    const seen = new Set<string>();
+    for (const tok of videoInlineEditor.tokens) {
+      if (tok.kind !== 'image') continue;
+      const img = imageByTokenId.get(tok.id);
+      if (img && !seen.has(img.path)) {
+        seen.add(img.path);
+        placed.push(img);
+      }
+    }
+    for (const img of omniImages) {
+      if (!seen.has(img.path)) {
+        seen.add(img.path);
+        placed.push(img);
+      }
+    }
+    return placed;
+  }, [imageByTokenId, omniImages, videoInlineEditor.tokens]);
+
+  const handleSwapInlineImages = React.useCallback((fromPath: string, toPath: string) => {
+    if (fromPath === toPath) return;
+    videoInlineEditor.swapTokenIds(`img:${fromPath}`, `img:${toPath}`);
+    const node = latestNodeRef.current;
+    const manual = node.storyboardVideoFrames ?? node.videoReferenceFrames ?? [];
+    if (manual.some(entry => entry.path === fromPath) && manual.some(entry => entry.path === toPath)) {
+      const nextOrder = reorderAttachmentPaths(manual.map(entry => entry.path), fromPath, toPath);
+      const byPath = new Map(manual.map(entry => [entry.path, entry]));
+      const reordered = nextOrder
+        .map(path => byPath.get(path))
+        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+      updateManualFrames(reordered);
+    }
+  }, [updateManualFrames, videoInlineEditor]);
   const consumedAutoRequest = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     const request = item.videoSubmitRequestId;
@@ -464,12 +632,12 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   }, [item.height, item.id, item.videoAspect, item.width]);
 
   React.useEffect(() => {
-    if (requestedMode !== 'firstlast' || !firstFrameAspect || item.videoAspect) return;
+    if (!firstFrameAspect || item.videoAspect) return;
     patchRef.current(item.id, {
       videoAspect: firstFrameAspect,
       ...(VIDEO_FRAME_SIZES[firstFrameAspect] ?? {}),
     });
-  }, [firstFrameAspect, item.id, item.videoAspect, requestedMode]);
+  }, [firstFrameAspect, item.id, item.videoAspect]);
 
   React.useEffect(() => {
     if (!busy || !task?.id || task.backendOwned) return;
@@ -545,34 +713,55 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
     };
   }, [busy, item.id, task?.id]);
 
-  async function generate(retrieve = false) {
+  async function generate(retrieve = false, cascadeRefresh = false) {
     if (!retrieve && !selectedProviderReady) { setNote(vn().errors.configureModel); return; }
     if (submittingRef.current || disabled || !hasPromptSource || !supportsCurrentMode || !hasRequiredImages) return;
     submittingRef.current = true;
     setSubmitting(true);
     setNote(retrieve ? vn().status.retrieving : vn().status.submitting);
+    let targetNodeId = item.id;
+    let shouldSpawnDerived = false;
     try {
       const prompt = await generationPrompt(data);
       // Reading linked references can outlive deletion/navigation. Before
       // acceptance there is no provider job to recover, so do not start one.
       if (!mountedRef.current || latestNodeRef.current.id !== item.id) return;
+      shouldSpawnDerived =
+        !cascadeRefresh
+        && !retrieve
+        && Boolean(activeResult?.path)
+        && Boolean(data.onSpawnDerivedNode);
+      targetNodeId = shouldSpawnDerived
+        ? (data.onSpawnDerivedNode!(item.id, {
+            projectFilePath: undefined,
+            videoResults: undefined,
+            activeVideoResultId: undefined,
+            videoTask: undefined,
+            text: item.text,
+            videoReferenceFrames: item.videoReferenceFrames,
+            videoReferenceMedia: item.videoReferenceMedia,
+          }) ?? item.id)
+        : item.id;
       await flushCanvas();
       if (!mountedRef.current || latestNodeRef.current.id !== item.id) return;
       const requestId = crypto.randomUUID();
-      const submitVideoMode = requestedMode === 'firstlast'
-        ? (hasLastFrame ? 'firstlast' : 'i2v')
-        : requestedMode;
+      const submitVideoMode = effectiveMode;
       const imagePaths = modeImageSources.map(source => source.path);
-      const imageUrlList = requestedMode === 'firstlast'
-        ? (hasLastFrame && firstFrameUrl && lastFrameUrl ? [firstFrameUrl, lastFrameUrl] : firstFrameUrl ? [firstFrameUrl] : [])
+      const imageUrlList = imagePaths.length === 0
+        ? (firstFrameUrl && lastFrameUrl ? [firstFrameUrl, lastFrameUrl] : firstFrameUrl ? [firstFrameUrl] : [])
         : [];
-      const referenceMedia = requestedMode === 'omni' && omniMediaList.length > 0
+      const referenceMedia = omniMediaList.length > 0
         ? omniMediaList.map(entry => ({ kind: entry.kind, url: entry.url, ...(entry.label ? { label: entry.label } : {}) }))
         : undefined;
       const response = await submitMedia({
           clientRequestId: requestId,
-          canvasDelivery: { nodeId: item.id, kind: 'video', basePath: item.projectFilePath || '', baseVersion: item.activeVideoResultId || '',
-            fileUrl: projectFileUrl(projectLayoutPath(PROJECT_LAYOUT.videos, `${item.id}-${requestId}.mp4`)) },
+          canvasDelivery: {
+            nodeId: targetNodeId,
+            kind: 'video',
+            basePath: shouldSpawnDerived ? '' : (item.projectFilePath || ''),
+            baseVersion: shouldSpawnDerived ? '' : (item.activeVideoResultId || ''),
+            fileUrl: projectFileUrl(projectLayoutPath(PROJECT_LAYOUT.videos, `${targetNodeId}-${requestId}.mp4`)),
+          },
           ...(retrieve ? { resumeTaskId: task!.id } satisfies MediaTaskResumeRequest : {}),
           surface: 'video',
           videoMode: submitVideoMode,
@@ -585,7 +774,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
           ...(imagePaths.length === 0 && imageUrlList.length === 1 ? { imageUrl: imageUrlList[0]! } : {}),
           ...(imagePaths.length === 0 && imageUrlList.length > 1 ? { imageUrls: imageUrlList } : {}),
           ...(referenceMedia ? { referenceMedia } : {}),
-          output: projectLayoutPath(PROJECT_LAYOUT.videos, `${item.id}-${crypto.randomUUID()}.mp4`),
+          output: projectLayoutPath(PROJECT_LAYOUT.videos, `${targetNodeId}-${crypto.randomUUID()}.mp4`),
           lineage: { sourceNodeIds: [item.id] },
       });
       const payload = await response.json();
@@ -595,15 +784,15 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
       if (!mountedRef.current || latestNodeRef.current.id !== item.id) return;
       const inputsHash = linkedAttachmentsFingerprint(item.linkedAttachments);
       if (payload.canvasDeliveryOwned) {
-        if (inputsHash) data.onPatch(item.id, { lastGeneratedInputsHash: inputsHash });
-        setAcceptedTaskId(payload.taskId);
+        if (!shouldSpawnDerived && inputsHash) data.onPatch(item.id, { lastGeneratedInputsHash: inputsHash });
+        if (!shouldSpawnDerived) setAcceptedTaskId(payload.taskId);
         setNote('');
         return;
       }
       const startedAt = Date.now();
       setNote('');
-      data.onPatch(item.id, {
-        ...(inputsHash ? { lastGeneratedInputsHash: inputsHash } : {}),
+      data.onPatch(targetNodeId, {
+        ...(!shouldSpawnDerived && inputsHash ? { lastGeneratedInputsHash: inputsHash } : {}),
         videoTask: {
           id: payload.taskId,
           status: 'running',
@@ -614,10 +803,28 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
           createdAt: startedAt,
           progress: [],
         },
-        videoResults: results,
+        videoResults: shouldSpawnDerived ? [] : results,
       });
     } catch (error) {
-      setNote(error instanceof Error ? error.message : vn().status.submitFailedRetry);
+      const message = error instanceof Error ? error.message : vn().status.submitFailedRetry;
+      if (shouldSpawnDerived && targetNodeId !== item.id) {
+        data.onPatch(targetNodeId, {
+          videoTask: {
+            id: `failed-${Date.now()}`,
+            status: 'failed',
+            error: message,
+            model: selectedModel.id,
+            aspect: effectiveAspect,
+            length: generationLength,
+            resolution: item.videoResolution ?? '720p',
+            createdAt: Date.now(),
+            progress: [],
+          },
+        });
+        setNote('');
+      } else {
+        setNote(message);
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -633,16 +840,8 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
         ? vn().status.genFailed
         : activeResult
           ? vn().status.done
-          : vn().labels[VIDEO_MODES.find(mode => mode.id === requestedMode)!.labelKey];
+          : effectiveModeLabel(effectiveMode);
   const taskError = task?.status === 'failed' && task.error ? localizeDaemonMessage(task.error) : '';
-  const sourceModeError = !supportsCurrentMode
-    ? vn().errors.modeUnsupported(selectedModel.label, vn().labels[VIDEO_MODES.find(mode => mode.id === requestedMode)!.labelKey])
-    : '';
-  const missingFramesHint = supportsCurrentMode && !hasRequiredImages
-    ? requestedMode === 'omni'
-      ? vn().hints.needOmniAsset
-      : vn().hints.needOneImage
-    : '';
   const providerError = media.ready && !selectedProviderReady
     ? vn().errors.providerNotConfigured(providerLabel(catalog, selectedModel))
     : '';
@@ -662,56 +861,15 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   const framePickerResources = (data.canvasMediaResources ?? [])
     .filter(resource => resource.path && (resource.kind === 'image' || (resource.mimeType ?? '').startsWith('image/')));
 
-  const updateManualFrames = (nextFrames: typeof manualImages, extraPatch: Record<string, unknown> = {}) => {
-    const node = latestNodeRef.current;
-    data.onPatch(item.id, {
-      ...(node.storyboardVideoFrames ? { storyboardVideoFrames: nextFrames } : { videoReferenceFrames: nextFrames }),
-      ...extraPatch,
-    });
-  };
-
   const addVideoFrames = (
     refs: Array<{ name: string; path: string; mimeType: string; size: number }>,
-    target: PickingTarget = pickingTarget ?? 'omni',
   ) => {
     if (!refs.length) return;
     const node = latestNodeRef.current;
     const base = node.storyboardVideoFrames ?? node.videoReferenceFrames ?? [];
     const mapped = refs.map(ref => ({ ...ref, sourceNodeId: '' }));
-    if (target === 'first') {
-      const next = [...base];
-      if (node.videoFramesSwapped && next.length >= 2) {
-        next[1] = mapped[0]!;
-      } else {
-        next[0] = mapped[0]!;
-      }
-      updateManualFrames(next.filter(Boolean));
-      return;
-    }
-    if (target === 'last') {
-      const linked = (node.linkedAttachments ?? []).filter(a => a.mimeType.startsWith('image/'));
-      const currentTotal = (node.storyboardVideoFrames ? 0 : linked.length) + base.length;
-      if (currentTotal === 0) {
-        updateManualFrames([mapped[0]!]);
-        return;
-      }
-      const next = [...base];
-      const targetIndex = node.storyboardVideoFrames
-        ? (node.videoFramesSwapped && next.length >= 2 ? 0 : 1)
-        : Math.max(0, 1 - linked.length);
-      next[targetIndex] = mapped[0]!;
-      updateManualFrames(next.filter(Boolean));
-      return;
-    }
     const merged = [...new Map([...base, ...mapped].map(ref => [ref.path, ref])).values()].slice(0, MAX_OMNI_IMAGES);
     updateManualFrames(merged);
-  };
-
-  const removeFrameByPath = (targetPath: string) => {
-    const node = latestNodeRef.current;
-    const base = node.storyboardVideoFrames ?? node.videoReferenceFrames ?? [];
-    const next = base.filter(ref => ref.path !== targetPath);
-    updateManualFrames(next, { ...(next.length < 2 ? { videoFramesSwapped: false } : {}) });
   };
 
   const uploadVideoFrames = async (files: readonly File[]) => {
@@ -719,7 +877,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
       if (!data.onUploadReference) throw new Error(vn().errors.uploadUnsupported);
       if (files.some(file => !file.type.startsWith('image/'))) throw new Error(vn().errors.pickImageRef);
       const refs = await Promise.all(files.map(async file => ({ ...await data.onUploadReference!(file), name: file.name, mimeType: file.type, size: file.size })));
-      addVideoFrames(refs, pickingTarget ?? 'omni');
+      addVideoFrames(refs);
       return true;
     } catch (error) {
       const reason = error instanceof Error ? error : new Error(vn().errors.uploadFailed);
@@ -744,128 +902,6 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
     setUrlPopoverOpen(false);
   };
 
-  const removeOmniMedia = (id: string) => {
-    data.onPatch(item.id, { videoReferenceMedia: omniMediaList.filter(entry => entry.id !== id) });
-  };
-
-  const linkedPathSet = new Set(linkedImages.map(img => img.path));
-  let videoRefCount = 0;
-  let audioRefCount = 0;
-  const omniMentionItems: OmniMentionItem[] = [
-    ...omniImages.map((img, index) => {
-      const canRemove = Boolean(item.storyboardVideoFrames) || !linkedPathSet.has(img.path);
-      return {
-        id: `img:${img.path}`,
-        kind: 'image' as const,
-        tag: `${vn().labels.imageRefPrefix}${index + 1}`,
-        label: img.name || img.path.split('/').at(-1) || `${index + 1}`,
-        src: projectFileUrl(img.path),
-        canRemove,
-        onRemove: canRemove ? () => removeFrameByPath(img.path) : undefined,
-      };
-    }),
-    ...omniMediaList.map((entry) => {
-      const tag = entry.kind === 'video'
-        ? `${vn().labels.videoRefLabel}${++videoRefCount}`
-        : `${vn().labels.audioRefLabel}${++audioRefCount}`;
-      let shortLabel = entry.label || entry.url;
-      try {
-        const parsed = new URL(entry.url);
-        shortLabel = entry.label || parsed.pathname.split('/').filter(Boolean).at(-1) || parsed.hostname;
-      } catch {
-        // Keep raw label
-      }
-      return {
-        id: entry.id,
-        kind: entry.kind,
-        tag,
-        label: shortLabel,
-        canRemove: true,
-        onRemove: () => removeOmniMedia(entry.id),
-      };
-    }),
-  ];
-
-  const filteredMentions = mentionQuery
-    ? omniMentionItems.filter(entry => {
-        const q = mentionQuery.query.toLowerCase();
-        return !q || entry.tag.toLowerCase().includes(q) || entry.label.toLowerCase().includes(q);
-      })
-    : [];
-
-  const validOmniTags = React.useMemo(
-    () => new Set(omniMentionItems.map(entry => `@${entry.tag}`)),
-    [omniMentionItems],
-  );
-  const renderedPromptText = livePromptDraft ?? (item.text ?? '');
-  const promptSegments = React.useMemo(() => {
-    if (!renderedPromptText || requestedMode !== 'omni') return [];
-    const segments: Array<{ text: string; mention: boolean }> = [];
-    const pattern = /@(?:图|视频|音频|文件|Image|Video|Audio|File)\d+/gu;
-    let cursor = 0;
-    for (const match of renderedPromptText.matchAll(pattern)) {
-      const token = match[0];
-      const start = match.index ?? 0;
-      if (validOmniTags.size > 0 && !validOmniTags.has(token)) continue;
-      if (start > cursor) segments.push({ text: renderedPromptText.slice(cursor, start), mention: false });
-      segments.push({ text: token, mention: true });
-      cursor = start + token.length;
-    }
-    if (cursor < renderedPromptText.length) {
-      segments.push({ text: renderedPromptText.slice(cursor), mention: false });
-    }
-    return segments;
-  }, [renderedPromptText, requestedMode, validOmniTags]);
-  const hasPromptMentionTags = requestedMode === 'omni' && promptSegments.some(segment => segment.mention);
-
-  const insertTextWithCursor = (nextText: string, nextCursor: number) => {
-    setLivePromptDraft(null);
-    data.onPatch(item.id, { text: nextText });
-    setMentionQuery(null);
-    requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(nextCursor, nextCursor);
-    });
-  };
-
-  const applyMentionItem = (entry: OmniMentionItem) => {
-    const el = textareaRef.current;
-    const current = el?.value ?? item.text ?? '';
-    const token = `@${entry.tag} `;
-    if (mentionQuery) {
-      const nextText = `${current.slice(0, mentionQuery.start)}${token}${current.slice(mentionQuery.end)}`;
-      insertTextWithCursor(nextText, mentionQuery.start + token.length);
-      return;
-    }
-    const selStart = el?.selectionStart ?? current.length;
-    const selEnd = el?.selectionEnd ?? current.length;
-    const before = current.slice(0, selStart);
-    const needsSpace = before.length > 0 && !/[\s@]$/.test(before);
-    const insertion = `${needsSpace ? ' ' : ''}${token}`;
-    const nextText = `${before}${insertion}${current.slice(selEnd)}`;
-    insertTextWithCursor(nextText, before.length + insertion.length);
-  };
-
-  const syncMentionState = (value: string) => {
-    if (requestedMode !== 'omni' || omniMentionItems.length === 0) {
-      if (mentionQuery) setMentionQuery(null);
-      return;
-    }
-    const cursor = textareaRef.current?.selectionStart ?? value.length;
-    const prefix = value.slice(0, cursor);
-    const match = prefix.match(/(?:^|[\s\n，。、,.!?])@([^\s@]{0,20})$/);
-    if (!match) {
-      if (mentionQuery) setMentionQuery(null);
-      return;
-    }
-    const atIndex = prefix.lastIndexOf('@');
-    if (atIndex < 0) return;
-    setMentionQuery({ start: atIndex, end: cursor, query: match[1] ?? '' });
-    setMentionIndex(0);
-  };
-
   const openVideoDetail = React.useCallback(() => {
     if (!activeResult?.path) return;
     videoRef.current?.pause();
@@ -878,11 +914,11 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   }, [activeResult]);
 
   const videoCanRun = !busy && !submitting && !disabled && hasPromptSource && supportsCurrentMode && hasRequiredImages && (canRetrieve || selectedProviderReady);
-  const videoError = !busy && !submitting ? (providerError || sourceModeError || taskError || note) : '';
+  const videoError = !busy && !submitting ? (providerError || taskError || note) : '';
   const videoFailed = Boolean(!busy && !submitting && (task?.status === 'failed' || videoError));
   useRegisterCascadeRunner(item.id, {
     title: () => item.title || vn().labels.video,
-    trigger: () => generate(canRetrieve),
+    trigger: () => generate(canRetrieve, true),
     isRunning: () => busy || submitting,
     isStale: () => upstreamUpdated,
     canRun: () => videoCanRun,
@@ -890,11 +926,11 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
 
   return (
     <CanvasOutputNode
-      className={`video-asset-node${results.length > 1 ? ' has-multiple-versions' : ''}`}
+      className="video-asset-node"
       excludedNodeKinds={excludedCanvasDownstreamKinds('video')}
       selected={selected}
       upstreamUpdated={upstreamUpdated}
-      onRefreshStale={videoCanRun ? () => { void generate(canRetrieve); } : undefined}
+      onRefreshStale={videoCanRun ? () => { void generate(canRetrieve, true); } : undefined}
       title={item.title || vn().labels.video}
       icon={<Icon name="video" size={16} />}
       minWidth={280}
@@ -1024,7 +1060,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
         ) : (
           <CanvasEmptyCardSurface
             icon={<Icon name="video" size={22} strokeWidth={1.75} />}
-            hint="拖入视频，或点击输入提示词生成"
+            hint={isZh ? '拖入视频，或点击输入提示词生成' : 'Drop a video or enter a prompt below'}
             ariaLabel={vn().ui.previewArea}
           />
         )}
@@ -1039,43 +1075,17 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
         ) : null}
       </CanvasOutputFrame>
 
-      {results.length > 1 && (
-        <div
-          className="storyboard-stack-pages video-version-pages nodrag nopan nowheel"
-          role="group"
-          aria-label={vn().labels.history}
-          onPointerDown={event => event.stopPropagation()}
-          onWheel={event => event.stopPropagation()}
-        >
-          {results.map((result, index) => (
-            <button
-              key={result.id}
-              type="button"
-              aria-label={vn().ui.viewResult(index + 1)}
-              aria-pressed={activeResult?.id === result.id}
-              onClick={() => data.onPatch(item.id, { activeVideoResultId: result.id, projectFilePath: result.path })}
-            >
-              <VideoVersionThumb path={result.path} index={index} />
-            </button>
-          ))}
-        </div>
-      )}
-
-      {!busy && !submitting && missingFramesHint ? (
-        <p className={styles.unconfiguredNotice} role="status">{missingFramesHint}</p>
-      ) : null}
-
-      {pickingTarget ? (
+      {pickerOpen ? (
         <ImageReferenceResourcePicker
           open
-          singleSelection={pickingTarget !== 'omni'}
+          singleSelection={false}
           resources={framePickerResources}
-          onClose={() => setPickingTarget(null)}
+          onClose={() => setPickerOpen(false)}
           onUseCanvas={ids => {
             addVideoFrames(framePickerResources
               .filter(resource => ids.includes(resource.id) && resource.path)
-              .map(resource => ({ name: resource.name, path: resource.path!, mimeType: resource.mimeType || 'image/png', size: 0 })), pickingTarget);
-            setPickingTarget(null);
+              .map(resource => ({ name: resource.name, path: resource.path!, mimeType: resource.mimeType || 'image/png', size: 0 })));
+            setPickerOpen(false);
           }}
           onUseLibrary={files => uploadVideoFrames(files)}
           onUpload={files => uploadVideoFrames(Array.from(files || []))}
@@ -1083,535 +1093,422 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
       ) : null}
 
       {selected && (
-        <CanvasComposerShell
+        <CanvasCardComposer
           ownerId={item.id}
+          variant="video"
           expanded={expanded}
+          onToggleExpand={() => setExpanded(value => !value)}
           className="basic-output-composer image-asset-prompt-composer video-node-composer"
+          dataActionUiId="video-generation-composer"
           onSubmit={event => {
             event.preventDefault();
             void generate(canRetrieve);
           }}
-          data-action-ui-id="video-generation-composer"
-        >
-          <div className={styles.modeHeaderRow}>
-            <div className={styles.modeBar} role="tablist" aria-label={vn().ui.genMode}>
-              {VIDEO_MODES.map(mode => {
-                const capableModel = visibleModels.find(model => configuredProviders.has(model.provider) && canEnterMode(model, mode.id))
-                  ?? visibleModels.find(model => canEnterMode(model, mode.id));
-                return (
-                  <Button
-                    key={mode.id}
-                    type="button"
-                    variant="ghost"
-                    className={styles.modeButton}
-                    role="tab"
-                    aria-selected={requestedMode === mode.id}
-                    disabled={disabled || !capableModel}
-                    title={capableModel
-                      ? configuredProviders.has(capableModel.provider)
-                        ? vn().labels[mode.labelKey]
-                        : vn().errors.modeNeedsProvider(vn().labels[mode.labelKey], providerLabel(catalog, capableModel))
-                      : vn().errors.catalogNoMode(vn().labels[mode.labelKey])}
-                    onClick={() => {
-                      setMentionQuery(null);
-                      setUrlPopoverOpen(false);
-                      const keepCurrent = canEnterMode(selectedModel, mode.id);
-                      data.onPatch(item.id, {
-                        videoMode: mode.id,
-                        ...(!keepCurrent && capableModel ? { videoModel: capableModel.id } : {}),
-                      });
-                    }}
-                  >
-                    {vn().labels[mode.labelKey]}
-                  </Button>
-                );
-              })}
-            </div>
-            <CanvasComposerExpandButton expanded={expanded} onClick={() => setExpanded(value => !value)} />
-          </div>
-
-          {textSources.length > 0 && (
-            <div className="minimax-image-attachments" aria-label={vn().ui.upstreamAssets}>
-              {textSources.map((source, idx) => (
-                <CanvasComposerAttachment
-                  key={`${source.path}-text`}
-                  name={source.name}
-                  mimeType={source.mimeType}
-                  className="is-linked"
-                  indexLabel={textSources.length > 1 ? String(idx + 1) : undefined}
-                  draggable={textSources.length > 1 && !disabled}
-                  dropTarget={dropTextPath === source.path && draggingTextPath !== source.path}
-                  onDragStart={event => {
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('text/plain', source.path);
-                    setDraggingTextPath(source.path);
-                  }}
-                  onDragOver={event => {
-                    if (!draggingTextPath || draggingTextPath === source.path) return;
-                    event.preventDefault();
-                    setDropTextPath(source.path);
-                  }}
-                  onDragLeave={() => setDropTextPath(cur => cur === source.path ? null : cur)}
-                  onDrop={event => {
-                    event.preventDefault();
-                    const fromPath = event.dataTransfer.getData('text/plain') || draggingTextPath;
-                    if (fromPath && fromPath !== source.path) {
-                      const allPaths = (item.linkedAttachments || []).map(a => a.path);
-                      data.onPatch(item.id, { linkedAttachmentOrder: reorderAttachmentPaths(allPaths, fromPath, source.path) });
-                    }
-                    setDraggingTextPath(null);
-                    setDropTextPath(null);
-                  }}
-                  onDragEnd={() => { setDraggingTextPath(null); setDropTextPath(null); }}
-                />
-              ))}
-            </div>
-          )}
-
-          {requestedMode === 'firstlast' && (
-            <div className={styles.frameSlotBar}>
-              <div
-                role="button"
-                tabIndex={disabled ? -1 : 0}
-                className={`${styles.frameSlot}${!slotFirstSource && !firstFrameUrl ? ` ${styles.frameSlotEmpty}` : ''}`}
-                aria-label={vn().labels.firstFrame}
-                onClick={() => { if (!disabled) setPickingTarget('first'); }}
-                onKeyDown={event => {
-                  if (disabled || (event.key !== 'Enter' && event.key !== ' ')) return;
-                  event.preventDefault();
-                  setPickingTarget('first');
-                }}
-              >
-                {slotFirstSource || firstFrameUrl ? (
-                  <>
-                    <img
-                      className={styles.frameSlotThumb}
-                      src={slotFirstSource ? projectFileUrl(slotFirstSource.path) : firstFrameUrl}
-                      alt={vn().labels.firstFrame}
-                      draggable={false}
-                    />
-                    <span className={styles.frameSlotCopy}>
-                      <span className={styles.frameSlotLabel}>{vn().labels.firstFrame}</span>
-                      <span className={styles.frameSlotName}>{slotFirstSource?.name || firstFrameUrl}</span>
-                    </span>
-                    {slotFirstSource && (Boolean(item.storyboardVideoFrames) || !linkedPathSet.has(slotFirstSource.path)) && (
+          topSlot={
+            urlPopoverOpen || !supportsCurrentMode ? (
+              <>
+                {urlPopoverOpen && (
+                  <div className={styles.omniUrlPopover} role="group" aria-label={vn().ui.omniUrlTitle}>
+                    <div className={styles.omniUrlTypeGroup}>
                       <button
                         type="button"
-                        className={styles.frameSlotRemove}
-                        aria-label={`${vn().ui.removeAsset} ${vn().labels.firstFrame}`}
-                        disabled={disabled}
-                        onClick={event => {
-                          event.stopPropagation();
-                          removeFrameByPath(slotFirstSource.path);
-                        }}
+                        className={styles.omniUrlTypeBtn}
+                        aria-pressed={urlDraftKind === 'video'}
+                        onClick={() => setUrlDraftKind('video')}
                       >
-                        ×
+                        {vn().ui.omniUrlVideo}
                       </button>
-                    )}
-                  </>
-                ) : (
-                  <span>+ {vn().labels.firstFrame}</span>
+                      <button
+                        type="button"
+                        className={styles.omniUrlTypeBtn}
+                        aria-pressed={urlDraftKind === 'audio'}
+                        onClick={() => setUrlDraftKind('audio')}
+                      >
+                        {vn().ui.omniUrlAudio}
+                      </button>
+                    </div>
+                    <input
+                      className={styles.omniUrlInput}
+                      type="url"
+                      placeholder={vn().ui.omniUrlPlaceholder}
+                      value={urlDraftValue}
+                      onChange={event => {
+                        setUrlDraftValue(event.target.value);
+                        if (urlDraftError) setUrlDraftError('');
+                      }}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          addOmniMediaUrl();
+                        } else if (event.key === 'Escape') {
+                          event.preventDefault();
+                          setUrlPopoverOpen(false);
+                        }
+                      }}
+                    />
+                    <button type="button" className={styles.omniUrlActionBtn} onClick={addOmniMediaUrl}>
+                      {vn().ui.omniUrlConfirm}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.omniUrlCloseBtn}
+                      aria-label={vn().ui.closePreview}
+                      onClick={() => {
+                        setUrlPopoverOpen(false);
+                        setUrlDraftError('');
+                      }}
+                    >
+                      <X size={12} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                    {urlDraftError && <p className={styles.omniUrlError}>{urlDraftError}</p>}
+                  </div>
                 )}
-              </div>
 
+                {!supportsCurrentMode && (
+                  <div className={styles.modelSwitchHint} role="status">
+                    <span>
+                      {effectiveMode === 'omni'
+                        ? vn().hints.multiRefNeedsModel(formatCleanModelLabel(selectedModel.label))
+                        : vn().errors.modeUnsupported(formatCleanModelLabel(selectedModel.label), effectiveModeLabel(effectiveMode))}
+                    </span>
+                    {upgradeModel && (
+                      <div className={styles.modelSwitchActions}>
+                        <button
+                          type="button"
+                          className={styles.modelSwitchBtn}
+                          onClick={() => {
+                            setNote('');
+                            data.onPatch(item.id, { videoModel: upgradeModel.id });
+                          }}
+                        >
+                          {vn().hints.switchToFirstLast(formatCleanModelLabel(upgradeModel.label))}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : undefined
+          }
+          editor={
+            <RichInlineSurface
+              editorRef={videoInlineEditor.editorRef}
+              value={videoInlineEditor.richValue}
+              tokens={videoInlineEditor.tokens}
+              maxLength={7500}
+              disabled={disabled}
+              ariaLabel={vn().ui.description}
+              className="loom-card-composer-editor"
+              placeholder={textSources.length ? vn().ui.optionalExtra : vn().ui.unifiedPlaceholder}
+              onChange={videoInlineEditor.handleEditorChange}
+              onKeyDown={event => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault();
+                  event.currentTarget.closest('form')?.requestSubmit();
+                }
+              }}
+              renderToken={(token, { focusCaret }) => {
+                const img = imageByTokenId.get(token.id);
+                if (img) {
+                  const idx = inlineImageOrder.get(token.id);
+                  const canRemove = !disabled && (Boolean(item.storyboardVideoFrames) || !linkedPathSet.has(img.path));
+                  const draggable = !disabled && omniImages.length > 1;
+                  return (
+                    <RichInlineImageChip
+                      src={projectFileUrl(img.path)}
+                      alt={img.name || img.path}
+                      badge={idx ? `${vn().labels.imageRefPrefix}${idx}` : undefined}
+                      title={
+                        draggable
+                          ? `${img.name || img.path} · ${cr().dragToReorderInput}`
+                          : (img.name || img.path)
+                      }
+                      draggable={draggable}
+                      dropTarget={dropImagePath === img.path && draggingImagePath !== img.path}
+                      onDragStart={() => setDraggingImagePath(img.path)}
+                      onDragOver={event => {
+                        if (!draggingImagePath || draggingImagePath === img.path) return;
+                        event.preventDefault();
+                        setDropImagePath(img.path);
+                      }}
+                      onDragLeave={() => {
+                        if (dropImagePath === img.path) setDropImagePath(null);
+                      }}
+                      onDrop={event => {
+                        event.preventDefault();
+                        if (draggingImagePath && draggingImagePath !== img.path) {
+                          handleSwapInlineImages(draggingImagePath, img.path);
+                        }
+                        setDraggingImagePath(null);
+                        setDropImagePath(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggingImagePath(null);
+                        setDropImagePath(null);
+                      }}
+                      onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
+                      onRemove={canRemove ? () => videoInlineEditor.removeItemById(token.id) : undefined}
+                      removeLabel={`${vn().ui.removeAsset} ${img.name || ''}`.trim()}
+                    />
+                  );
+                }
+
+                const mediaMeta = mediaByTokenId.get(token.id);
+                if (mediaMeta) {
+                  return (
+                    <RichInlinePillChip
+                      tag={`@${mediaMeta.tag}`}
+                      label={mediaMeta.shortLabel}
+                      icon={
+                        mediaMeta.entry.kind === 'video' ? (
+                          <VideoIcon size={13} strokeWidth={1.75} />
+                        ) : (
+                          <Music size={13} strokeWidth={1.75} />
+                        )
+                      }
+                      onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
+                      onRemove={!disabled && !mediaMeta.entry.linked ? () => videoInlineEditor.removeItemById(token.id) : undefined}
+                      title={mediaMeta.entry.linked ? `${mediaMeta.shortLabel} · ${cr().linkedChipLockedHint}` : mediaMeta.shortLabel}
+                      removeLabel={`${vn().ui.removeAsset} @${mediaMeta.tag}`}
+                    />
+                  );
+                }
+
+                const textSource = textByTokenId.get(token.id);
+                if (textSource) {
+                  return (
+                    <RichInlinePillChip
+                      label={textSource.name}
+                      icon={<FileText size={13} strokeWidth={1.75} />}
+                      title={textSource.name}
+                      onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
+                    />
+                  );
+                }
+                return null;
+              }}
+            />
+          }
+          addControl={renderMenu({
+            open: openToolbarMenu === 'add',
+            onOpenChange: next => {
+              if (next) videoInlineEditor.captureSelection();
+              setOpenToolbarMenu(next ? 'add' : '');
+            },
+            ariaLabel: vn().ui.addReferenceAssets,
+            side: 'top',
+            align: 'start',
+            trigger: (
               <button
                 type="button"
-                className={styles.frameSwapBtn}
-                aria-label={vn().ui.swapFrames}
-                title={vn().ui.swapFrames}
-                disabled={disabled || !rawFirst || !rawLast}
-                onClick={() => {
-                  data.onPatch(item.id, { videoFramesSwapped: !item.videoFramesSwapped });
-                }}
-              >
-                ⇄
-              </button>
-
-              <div
-                role="button"
-                tabIndex={disabled ? -1 : 0}
-                className={`${styles.frameSlot}${!slotLastSource && !lastFrameUrl ? ` ${styles.frameSlotEmpty}` : ''}`}
-                aria-label={vn().labels.lastFrameOptional}
-                onClick={() => { if (!disabled) setPickingTarget('last'); }}
-                onKeyDown={event => {
-                  if (disabled || (event.key !== 'Enter' && event.key !== ' ')) return;
-                  event.preventDefault();
-                  setPickingTarget('last');
-                }}
-              >
-                {slotLastSource || lastFrameUrl ? (
-                  <>
-                    <img
-                      className={styles.frameSlotThumb}
-                      src={slotLastSource ? projectFileUrl(slotLastSource.path) : lastFrameUrl}
-                      alt={vn().labels.lastFrame}
-                      draggable={false}
-                    />
-                    <span className={styles.frameSlotCopy}>
-                      <span className={styles.frameSlotLabel}>{vn().labels.lastFrame}</span>
-                      <span className={styles.frameSlotName}>{slotLastSource?.name || lastFrameUrl}</span>
-                    </span>
-                    {slotLastSource && (Boolean(item.storyboardVideoFrames) || !linkedPathSet.has(slotLastSource.path)) && (
-                      <button
-                        type="button"
-                        className={styles.frameSlotRemove}
-                        aria-label={`${vn().ui.removeAsset} ${vn().labels.lastFrame}`}
-                        disabled={disabled}
-                        onClick={event => {
-                          event.stopPropagation();
-                          removeFrameByPath(slotLastSource.path);
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <span>+ {vn().labels.lastFrameOptional}</span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {requestedMode === 'firstlast' && hasLastFrame && !supportsCurrentMode && (
-            <div className={styles.modelSwitchHint} role="status">
-              <span>{vn().hints.lastFrameNeedsModel(selectedModel.label)}</span>
-              {firstLastUpgradeModel && (
-                <button
-                  type="button"
-                  className={styles.modelSwitchBtn}
-                  onClick={() => {
-                    setNote('');
-                    data.onPatch(item.id, { videoModel: firstLastUpgradeModel.id });
-                  }}
-                >
-                  {vn().hints.switchToFirstLast(firstLastUpgradeModel.label)}
-                </button>
-              )}
-            </div>
-          )}
-
-          {requestedMode === 'omni' && (
-            <>
-              <div className={styles.omniPool} aria-label={vn().ui.upstreamAssets}>
-                {omniMentionItems.map(entry => (
-                  <div
-                    key={entry.id}
-                    role="button"
-                    tabIndex={disabled ? -1 : 0}
-                    className={styles.omniChip}
-                    title={vn().ui.clickToMention(`@${entry.tag}`)}
-                    onClick={() => applyMentionItem(entry)}
-                    onKeyDown={event => {
-                      if (event.key !== 'Enter' && event.key !== ' ') return;
-                      event.preventDefault();
-                      applyMentionItem(entry);
-                    }}
-                  >
-                    {entry.src ? (
-                      <img className={styles.omniChipThumb} src={entry.src} alt={entry.tag} draggable={false} />
-                    ) : (
-                      <span className={styles.omniChipIcon} aria-hidden="true">
-                        <Icon name={entry.kind === 'video' ? 'video' : 'file'} size={14} />
-                      </span>
-                    )}
-                    <span className={styles.omniTag}>@{entry.tag}</span>
-                    <span className={styles.omniName}>{entry.label}</span>
-                    {entry.canRemove && entry.onRemove && (
-                      <button
-                        type="button"
-                        className={styles.frameSlotRemove}
-                        aria-label={`${vn().ui.removeAsset} ${entry.tag}`}
-                        disabled={disabled}
-                        onClick={event => {
-                          event.stopPropagation();
-                          entry.onRemove?.();
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
-                ))}
-                {omniImages.length < MAX_OMNI_IMAGES && (
-                  <button
-                    type="button"
-                    className={styles.omniAddBtn}
-                    disabled={disabled}
-                    onClick={() => setPickingTarget('omni')}
-                  >
-                    {vn().ui.addImageAsset}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={styles.omniAddBtn}
-                  disabled={disabled}
-                  onClick={() => {
-                    setUrlPopoverOpen(value => !value);
-                    setUrlDraftError('');
-                  }}
-                >
-                  {vn().ui.addMediaUrl}
-                </button>
-              </div>
-
-              {urlPopoverOpen && (
-                <div className={styles.omniUrlPopover} role="group" aria-label={vn().ui.omniUrlTitle}>
-                  <div className={styles.omniUrlTypeGroup}>
-                    <button
-                      type="button"
-                      className={styles.omniUrlTypeBtn}
-                      aria-pressed={urlDraftKind === 'video'}
-                      onClick={() => setUrlDraftKind('video')}
-                    >
-                      {vn().ui.omniUrlVideo}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.omniUrlTypeBtn}
-                      aria-pressed={urlDraftKind === 'audio'}
-                      onClick={() => setUrlDraftKind('audio')}
-                    >
-                      {vn().ui.omniUrlAudio}
-                    </button>
-                  </div>
-                  <input
-                    className={styles.omniUrlInput}
-                    type="url"
-                    placeholder={vn().ui.omniUrlPlaceholder}
-                    value={urlDraftValue}
-                    onChange={event => {
-                      setUrlDraftValue(event.target.value);
-                      if (urlDraftError) setUrlDraftError('');
-                    }}
-                    onKeyDown={event => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        addOmniMediaUrl();
-                      } else if (event.key === 'Escape') {
-                        event.preventDefault();
-                        setUrlPopoverOpen(false);
-                      }
-                    }}
-                  />
-                  <button type="button" className={styles.omniUrlActionBtn} onClick={addOmniMediaUrl}>
-                    {vn().ui.omniUrlConfirm}
-                  </button>
-                  {urlDraftError && <p className={styles.omniUrlError}>{urlDraftError}</p>}
-                </div>
-              )}
-            </>
-          )}
-
-          <div className={`minimax-image-prompt-wrap video-node-prompt-wrap ${styles.promptMentionWrap}`}>
-            {mentionQuery && filteredMentions.length > 0 && (
-              <div className={styles.mentionMenu} role="listbox" aria-label={vn().ui.mentionHeader}>
-                <div className={styles.mentionHeader}>{vn().ui.mentionHeader}</div>
-                {filteredMentions.map((entry, idx) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    role="option"
-                    aria-selected={idx === mentionIndex}
-                    className={styles.mentionItem}
-                    onMouseDown={event => {
-                      event.preventDefault();
-                      applyMentionItem(entry);
-                    }}
-                  >
-                    {entry.src ? (
-                      <img className={styles.omniChipThumb} src={entry.src} alt={entry.tag} draggable={false} />
-                    ) : (
-                      <span className={styles.omniChipIcon} aria-hidden="true">
-                        <Icon name={entry.kind === 'video' ? 'video' : 'file'} size={14} />
-                      </span>
-                    )}
-                    <span className={styles.omniTag}>@{entry.tag}</span>
-                    <span className={styles.omniName}>{entry.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <div
-              className={styles.mentionEditor}
-              data-has-mentions={hasPromptMentionTags ? '' : undefined}
-            >
-              {hasPromptMentionTags && (
-                <div ref={mentionBackdropRef} className={styles.mentionBackdrop} aria-hidden="true">
-                  {promptSegments.map((seg, idx) =>
-                    seg.mention ? (
-                      <mark key={idx} className={styles.mentionPill}>
-                        {seg.text}
-                      </mark>
-                    ) : (
-                      <React.Fragment key={idx}>{seg.text}</React.Fragment>
-                    ),
-                  )}
-                  {renderedPromptText.endsWith('\n') ? '\u200b' : ''}
-                </div>
-              )}
-              <CompositionSafeTextarea
-                ref={textareaRef}
-                className={styles.mentionTextarea}
-                aria-label={vn().ui.description}
-                maxLength={7500}
-                placeholder={
-                  textSources.length
-                    ? vn().ui.optionalExtra
-                    : requestedMode === 'omni'
-                      ? vn().ui.omniPlaceholder
-                      : requestedMode === 'firstlast'
-                        ? vn().ui.firstLastPlaceholder
-                        : vn().ui.describePlaceholder
-                }
-                value={item.text ?? ''}
+                className="loom-card-composer-add"
+                aria-label={vn().ui.addReferenceAssets}
+                title={vn().ui.addReferenceAssets}
+                aria-expanded={openToolbarMenu === 'add'}
                 disabled={disabled}
-                onInput={event => setLivePromptDraft(event.currentTarget.value)}
-                onBlur={() => {
-                  setLivePromptDraft(null);
-                  setMentionQuery(null);
-                }}
-                onScroll={event => {
-                  if (mentionBackdropRef.current) {
-                    mentionBackdropRef.current.scrollTop = event.currentTarget.scrollTop;
+                onMouseDown={event => event.preventDefault()}
+                onPointerDown={() => videoInlineEditor.captureSelection()}
+              >
+                <Plus size={15} strokeWidth={2} aria-hidden="true" />
+              </button>
+            ),
+            items: [
+              {
+                id: 'add-image',
+                disabled: omniImages.length >= MAX_OMNI_IMAGES,
+                content: (
+                  <>
+                    <ImagePlus size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{vn().ui.addImageAsset}</span>
+                  </>
+                ),
+                onSelect: () => {
+                  setOpenToolbarMenu('');
+                  setPickerOpen(true);
+                },
+              },
+              {
+                id: 'add-media-url',
+                content: (
+                  <>
+                    <Link2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{vn().ui.addMediaUrl}</span>
+                  </>
+                ),
+                onSelect: () => {
+                  setOpenToolbarMenu('');
+                  setUrlPopoverOpen(true);
+                  setUrlDraftError('');
+                },
+              },
+            ],
+          })}
+          toolbarLeft={
+            <div className="loom-card-composer-video-controls">
+              {renderMenu({
+                open: openToolbarMenu === 'model',
+                onOpenChange: next => setOpenToolbarMenu(next ? 'model' : ''),
+                contentClassName: 'is-model-menu',
+                ariaLabel: vn().labels.videoModel,
+                label: vn().labels.videoModel,
+                side: 'top',
+                align: 'start',
+                selectedValue: selectedModel.id,
+                onSelectedValueChange: nextModel => {
+                  setNote('');
+                  data.onPatch(item.id, { videoModel: nextModel });
+                },
+                trigger: (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="minimax-image-chip is-video-model"
+                    disabled={disabled}
+                    aria-expanded={openToolbarMenu === 'model'}
+                    title={`${selectedModel.hint ?? selectedModel.label} · ${providerLabel(catalog, selectedModel)}`}
+                  >
+                    {uiHost?.renderModelIcon?.({
+                      modelId: selectedModel.id,
+                      provider: selectedModel.provider,
+                      label: selectedModel.label,
+                      kind: 'video',
+                      className: 'minimax-image-model-icon',
+                    }) ?? <Cpu size={14} strokeWidth={1.75} className="minimax-image-model-icon" aria-hidden="true" />}
+                    <span className="loom-model-chip-label">{formatCleanModelLabel(selectedModel.label)}</span>
+                  </Button>
+                ),
+                items: (() => {
+                  const cleanCounts = new Map<string, number>();
+                  for (const model of visibleModels) {
+                    const clean = formatCleanModelLabel(model.label);
+                    cleanCounts.set(clean, (cleanCounts.get(clean) ?? 0) + 1);
                   }
-                }}
-                onValueChange={text => {
-                  setLivePromptDraft(null);
-                  data.onPatch(item.id, { text });
-                  syncMentionState(text);
-                }}
-                onClick={event => syncMentionState(event.currentTarget.value)}
-                onKeyUp={event => {
-                  if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(event.key)) return;
-                  syncMentionState(event.currentTarget.value);
-                }}
-                onKeyDown={event => {
-                  if (mentionQuery && filteredMentions.length > 0) {
-                    if (event.key === 'ArrowDown') {
-                      event.preventDefault();
-                      setMentionIndex(index => (index + 1) % filteredMentions.length);
-                      return;
-                    }
-                    if (event.key === 'ArrowUp') {
-                      event.preventDefault();
-                      setMentionIndex(index => (index - 1 + filteredMentions.length) % filteredMentions.length);
-                      return;
-                    }
-                    if (event.key === 'Enter' || event.key === 'Tab') {
-                      event.preventDefault();
-                      const picked = filteredMentions[mentionIndex] ?? filteredMentions[0];
-                      if (picked) applyMentionItem(picked);
-                      return;
-                    }
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      setMentionQuery(null);
-                      return;
-                    }
-                  }
-                  if (event.key === 'Backspace' && requestedMode === 'omni' && !disabled) {
-                    const el = event.currentTarget;
-                    const start = el.selectionStart;
-                    const end = el.selectionEnd;
-                    if (start === end && start > 0) {
-                      const before = el.value.slice(0, start);
-                      const tagMatch = /(@(?:图|视频|音频|文件|Image|Video|Audio|File)\d+) ?$/u.exec(before);
-                      if (tagMatch && (validOmniTags.size === 0 || validOmniTags.has(tagMatch[1] ?? ''))) {
-                        event.preventDefault();
-                        const cut = start - tagMatch[0].length;
-                        const nextText = `${el.value.slice(0, cut)}${el.value.slice(end)}`;
-                        insertTextWithCursor(nextText, cut);
-                        return;
-                      }
-                    }
-                  }
-                  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                    event.preventDefault();
-                    event.currentTarget.form?.requestSubmit();
-                  }
-                }}
-              />
-            </div>
-            <span className="minimax-image-prompt-count">{(item.text ?? '').length} / 7500</span>
-          </div>
-
-
-
-          <div className="minimax-image-toolbar video-node-toolbar">
-            <div className="minimax-image-toolbar-left video-node-toolbar-left">
-              <label className="minimax-image-chip image-prompt-select-chip video-node-model-chip">
-                <Select
-                  aria-label={vn().labels.videoModel}
-                  value={selectedModel.id}
-                  disabled={disabled}
-                  title={`${selectedModel.hint ?? selectedModel.label} · ${providerLabel(catalog, selectedModel)}`}
-                  onChange={event => {
-                    setNote('');
-                    const nextModel = event.target.value;
-                    data.onPatch(item.id, {
-                      videoModel: nextModel,
-                    });
-                  }}
-                >
-                  {!visibleModels.some(model => model.id === selectedModel.id) && <option value={selectedModel.id} disabled>{selectedModel.label}{vn().ui.unavailable}</option>}
-                  {visibleModels.map(model => (
-                    <option key={model.id} value={model.id}>
-                      {model.label}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+                  const renderIcon = (model: { id: string; provider: string; label: string }) =>
+                    uiHost?.renderModelIcon?.({
+                      modelId: model.id,
+                      provider: model.provider,
+                      label: model.label,
+                      kind: 'video',
+                      className: 'minimax-image-model-icon',
+                    }) ?? <Cpu size={14} strokeWidth={1.75} className="minimax-image-model-icon" aria-hidden="true" />;
+                  return [
+                    ...(!visibleModels.some(model => model.id === selectedModel.id)
+                      ? [{
+                          id: selectedModel.id,
+                          value: selectedModel.id,
+                          disabled: true,
+                          content: <>
+                            {renderIcon(selectedModel)}
+                            <span className="loom-model-menu-name">{formatCleanModelLabel(selectedModel.label)}{vn().ui.unavailable}</span>
+                          </>,
+                        }]
+                      : []),
+                    ...visibleModels.map(model => {
+                      const clean = formatCleanModelLabel(model.label);
+                      const channel = (cleanCounts.get(clean) ?? 0) > 1
+                        ? extractModelLabelChannel(model.label)
+                        : undefined;
+                      return {
+                        id: model.id,
+                        value: model.id,
+                        content: <>
+                          {renderIcon(model)}
+                          <span className="loom-model-menu-name">{clean}</span>
+                          {channel ? <span className="loom-model-menu-channel">{channel}</span> : null}
+                        </>,
+                      };
+                    }),
+                  ];
+                })(),
+              })}
               <VideoCameraMoveControl
                 value={item.videoCameraMove}
                 disabled={disabled}
                 onChange={videoCameraMove => data.onPatch(item.id, { videoCameraMove })}
               />
               <span className="minimax-image-divider" aria-hidden="true" />
-              <label className="minimax-image-chip image-prompt-select-chip is-ratio">
-                <span className="minimax-ratio-icon" aria-hidden="true" style={{ aspectRatio: effectiveAspect.replace(':', ' / ') }} />
-                <Select
-                  aria-label={vn().ui.aspect}
-                  value={effectiveAspect}
-                  disabled={disabled}
-                  title={vn().ui.pickAspect}
-                  onChange={event => {
-                    const aspect = event.target.value;
-                    data.onPatch(item.id, { videoAspect: aspect, ...(VIDEO_FRAME_SIZES[aspect] ?? {}) });
-                  }}
-                >
-                  {[...new Set([effectiveAspect, ...(catalog?.aspects?.length ? catalog.aspects : FALLBACK_ASPECTS)])]
-                    .map(aspect => <option key={aspect}>{aspect}</option>)}
-                </Select>
-              </label>
-              <label className="minimax-image-chip image-prompt-select-chip">
-                <Select aria-label={vn().ui.resolution} value={item.videoResolution ?? '720p'} disabled={disabled} onChange={event => data.onPatch(item.id, { videoResolution: event.target.value })}>
-                  <option value="720p">720p</option>
-                  <option value="1080p">1080p</option>
-                </Select>
-              </label>
-              <label className="minimax-image-chip image-prompt-select-chip">
-                <Select aria-label={vn().ui.duration} value={String(generationLength)} title={item.videoLength !== undefined && generationLength !== item.videoLength ? vn().ui.lengthMismatch(item.videoLength, generationLength) : undefined} disabled={disabled} onChange={event => data.onPatch(item.id, { videoLength: Number(event.target.value) })}>
-                  {lengthOptions.map(length => <option key={length} value={length}>{length} {vn().labels.seconds}</option>)}
-                </Select>
-              </label>
-            </div>            <div className="minimax-image-toolbar-right">
-              <Button
-                type="submit"
-                variant="primary"
-                size="icon"
-                className="minimax-image-submit video-node-generate-button"
-                aria-busy={busy || submitting}
-                aria-label={busy ? vn().status.generatingShort : submitting ? vn().status.submittingShort : canRetrieve ? vn().status.retrieveResult : activeResult ? vn().status.generateAgain : vn().labels.generateVideo}
-                title={busy ? statusText : canRetrieve ? vn().status.retrieveExisting : vn().labels.generateVideo}
-                disabled={disabled || !hasPromptSource || !supportsCurrentMode || !hasRequiredImages || !selectedProviderReady}
-              >
-                {busy || submitting ? <span className="basic-output-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}
-              </Button>
+              {renderPopover({
+                open: openToolbarMenu === 'params',
+                onOpenChange: next => setOpenToolbarMenu(next ? 'params' : ''),
+                contentClassName: 'is-params-menu',
+                ariaLabel: vn().ui.videoParams,
+                side: 'top',
+                align: 'end',
+                trigger: (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="minimax-image-chip is-params"
+                    disabled={disabled}
+                    aria-expanded={openToolbarMenu === 'params'}
+                    title={
+                      item.videoLength !== undefined && generationLength !== item.videoLength
+                        ? vn().ui.lengthMismatch(item.videoLength, generationLength)
+                        : vn().ui.videoParams
+                    }
+                  >
+                    <span className="minimax-ratio-icon" aria-hidden="true" style={{ aspectRatio: effectiveAspect.replace(':', ' / '), width: 'auto' }} />
+                    <span>{effectiveAspect} · {item.videoResolution ?? '720p'} · {generationLength}{vn().labels.seconds}</span>
+                  </Button>
+                ),
+                children: (
+                  <>
+                    <section>
+                      <strong>{vn().ui.aspect}</strong>
+                      <div className="minimax-image-option-grid is-ratio">
+                        {[...new Set([effectiveAspect, ...(catalog?.aspects?.length ? catalog.aspects : FALLBACK_ASPECTS)])].map(aspect => (
+                          <CanvasSelectionItem
+                            key={aspect}
+                            selected={effectiveAspect === aspect}
+                            onClick={() => data.onPatch(item.id, { videoAspect: aspect, ...(VIDEO_FRAME_SIZES[aspect] ?? {}) })}
+                          >
+                            {aspect}
+                          </CanvasSelectionItem>
+                        ))}
+                      </div>
+                    </section>
+                    <section>
+                      <strong>{vn().ui.resolution}</strong>
+                      <div className="minimax-image-option-grid">
+                        {(['720p', '1080p'] as const).map(res => (
+                          <CanvasSelectionItem
+                            key={res}
+                            selected={(item.videoResolution ?? '720p') === res}
+                            onClick={() => data.onPatch(item.id, { videoResolution: res })}
+                          >
+                            {res}
+                          </CanvasSelectionItem>
+                        ))}
+                      </div>
+                    </section>
+                    <section>
+                      <strong>{vn().ui.duration}</strong>
+                      <div className="minimax-image-option-grid is-duration">
+                        {lengthOptions.map(length => (
+                          <CanvasSelectionItem
+                            key={length}
+                            selected={generationLength === length}
+                            onClick={() => data.onPatch(item.id, { videoLength: length })}
+                          >
+                            {length} {vn().labels.seconds}
+                          </CanvasSelectionItem>
+                        ))}
+                      </div>
+                    </section>
+                  </>
+                ),
+              })}
             </div>
-          </div>
-        </CanvasComposerShell>
+          }
+          charCount={videoInlineEditor.visibleCharCount}
+          maxLength={7500}
+          submitDisabled={disabled || !hasPromptSource || !supportsCurrentMode || !hasRequiredImages || !selectedProviderReady}
+          submitBusy={busy || submitting}
+          submitLabel={busy ? vn().status.generatingShort : submitting ? vn().status.submittingShort : canRetrieve ? vn().status.retrieveResult : activeResult ? vn().status.generateAgain : vn().labels.generateVideo}
+          submitTitle={busy ? statusText : canRetrieve ? vn().status.retrieveExisting : vn().labels.generateVideo}
+          submitButtonClassName="minimax-image-submit video-node-generate-button"
+        />
       )}
 
       {previewOpen && activeResult ? (

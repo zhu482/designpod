@@ -1,66 +1,81 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  background: var(--openbot-dialog-overlay);
+  background: var(--openbot-dialog-overlay, rgba(20, 21, 24, 0.34));
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;}
+  padding: 16px;
+  z-index: var(--z-modal, 60);
+}
 
 :where(.dialog) {
-  background: var(--bg-elevated, var(--openbot-bg-surface));
+  background: var(--bg-elevated, var(--openbot-bg-surface, #ffffff));
+  border: 1px solid var(--openbot-border, rgba(230, 231, 235, 0.85));
   -webkit-app-region: no-drag;
-  border-radius: var(--radius-lg, var(--openbot-radius-lg));
-  padding: var(--spacing-22, 22px);
-  width: 520px;
-  max-width: calc(100vw - var(--spacing-32, 32px));
+  border-radius: 16px;
+  padding: 20px;
+  width: 480px;
+  max-width: calc(100vw - 32px);
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12, 12px);
-  box-shadow: var(--shadow-lg);}
+  gap: 16px;
+  box-shadow:
+    0 18px 40px rgba(20, 21, 24, 0.12),
+    0 2px 6px rgba(20, 21, 24, 0.04);
+}
 
 .dialogSectioned {
   padding: 0;
-  gap: 0;}
+  gap: 0;
+}
 
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4, 4px);}
+  gap: 6px;
+}
 
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-12, 12px);}
+  gap: 12px;
+}
 
 .footer {
   display: flex;
   justify-content: flex-end;
-  gap: var(--spacing-8, 8px);}
+  gap: 8px;
+  padding-top: 8px;
+}
 
 .dialogSectioned .header {
-  padding: var(--spacing-22, 22px) var(--spacing-22, 22px) 0;}
+  padding: 20px 20px 0;
+}
 
 .dialogSectioned .body {
-  padding: var(--spacing-16, 16px) var(--spacing-22, 22px) 0;}
+  padding: 16px 20px 0;
+}
 
 .dialogSectioned .footer {
-  padding: var(--spacing-16, 16px) var(--spacing-22, 22px);
-  border-top: var(--stroke-thin, 1px) solid var(--border);
-  margin-top: var(--spacing-16, 16px);}
+  padding: 16px 20px 20px;
+}
 
 .title {
   margin: 0;
-  font-size: var(--font-size-20, 20px);
+  font-size: 18px;
+  line-height: 24px;
   font-weight: 600;
-  letter-spacing: 0;
-  color: var(--text);}
+  letter-spacing: -0.27px;
+  color: var(--text, #141518);
+}
 
 .description {
   margin: 0;
-  font-size: var(--font-size-13, 13px);
-  line-height: 125%;
-  color: var(--text-muted);}
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--text-muted, #5b5e66);
+}

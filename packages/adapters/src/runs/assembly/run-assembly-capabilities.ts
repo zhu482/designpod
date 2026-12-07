@@ -25,7 +25,6 @@ import {
   screenLeaseIdForRun,
   waitForRunComputerLease,
 } from "../../computers/computer-lifecycle.js";
-import { resolveComputerRunModel } from "../../computers/computer-model-settings.js";
 import { checkpointRunComputerWorkspace } from "../../computers/computer-workspace.js";
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
 import { teamWorkspaceInstruction } from "../../computers/screens/computer-support.prompt.js";
@@ -37,7 +36,6 @@ import {
   selectConfiguredModel,
 } from "../../models/model-roles.js";
 import {
-  findConnectedModelCredential,
   PINNED_PROVIDER_NOT_CONNECTED,
   pinnedModelCredentialError,
 } from "../../models/model-selection.js";
@@ -419,12 +417,7 @@ export async function resolveRunCapabilities(
 ) {
   const { browser } = services;
   const { deps, run, runId } = hold;
-  const {
-    checkpointModelResolver,
-    pinnedComputerModels,
-    resolveCheckpointModel,
-    storedTurnCheckpoint,
-  } = parts.saved;
+  const { checkpointModelResolver, pinnedComputerModels } = parts.saved;
   const { bot, messagingChannelRun, nonOwnerChatRun, conversationRun, conversationThread, origin } =
     parts.records;
   const { cloudAgentPromise } = parts.connected;
@@ -490,30 +483,8 @@ export async function resolveRunCapabilities(
     ...(credential ? { connectionId: credential.id } : {}),
     ...resolvedModelRunFields(resolved, thinkingLevel),
   };
-  // Saved identities win on resume, including when the setting was cleared meanwhile.
-  const computerModel =
-    pinnedComputerModels?.computer ??
-    // A paused turn resumes with the models it started with, even one saved before this setting.
-    (scripted || storedTurnCheckpoint || !graphical
-      ? undefined
-      : await resolveComputerRunModel(
-          {
-            prisma: deps.prisma,
-            resolve: resolveCheckpointModel,
-            connectionFor: async (provider, modelId) =>
-              (
-                await findConnectedModelCredential(
-                  deps.prisma,
-                  deps.secretStore,
-                  run,
-                  provider,
-                  modelId,
-                )
-              )?.id,
-          },
-          { userId: run.userId, spaceId: run.spaceId },
-          mainRunModel,
-        ));
+  // Screen tasks run directly on the user's selected main model; only paused legacy checkpoints pin a separate computer model.
+  const computerModel = pinnedComputerModels?.computer;
   const sourceMessage =
     (run.trigger === "user" || run.trigger === "follow_up") && run.sourceMessageId
       ? await deps.prisma.message.findUnique({
@@ -545,8 +516,16 @@ export async function resolveRunCapabilities(
     deps.runtime.describe().capabilities.scripted ||
     modelSeesImages ||
     Boolean(computerModel || checkpointModelResolver);
-  const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
-  const pageBrowserAllowed = graphical && browser.describe().capabilities.page && !heldForTakeover;
+  const sandboxProbe = deps.sandbox as { isAvailable?: () => Promise<boolean> };
+  const sandboxAvailable =
+    deps.sandbox.describe().id === "none"
+      ? false
+      : typeof sandboxProbe.isAvailable === "function"
+        ? await sandboxProbe.isAvailable().catch(() => false)
+        : true;
+  const graphicalToolsAllowed = sandboxAvailable && graphical && acceptsImages && !heldForTakeover;
+  const pageBrowserAllowed =
+    sandboxAvailable && graphical && browser.describe().capabilities.page && !heldForTakeover;
   const disabledBuiltinTools = disabledBuiltinToolSet(bot.disabledBuiltinTools);
   const replyMode = runReplyMode(run.trigger, bot.replyMode, disabledBuiltinTools);
   const emailName = deps.inboundEmailDomain
@@ -629,6 +608,7 @@ export async function resolveRunCapabilities(
     callClientNonceForRun,
     voiceCall,
     acceptsImages,
+    sandboxAvailable,
     graphicalToolsAllowed,
     pageBrowserAllowed,
     disabledBuiltinTools,
@@ -689,6 +669,7 @@ export async function selectRunTools(
     ownerStartedRun,
     pageBrowserAllowed,
     paymentWalletEnabled,
+    sandboxAvailable,
     sourceMessage,
     userComputerScreen,
     userComputerShell,
@@ -753,13 +734,14 @@ export async function selectRunTools(
       meetingTranscriptsAvailable: parts.meetingTranscriptsAvailable,
       graphicalToolsAllowed,
       pageBrowserAllowed,
+      sandboxAvailable,
       groupId: conversationThread.groupId,
       trigger: run.trigger,
       semanticMemoryEnabled,
       semanticMemoryForgets: Boolean(semanticMemory?.forget),
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
-      mediaImagesEnabled: Boolean(deps.artifacts && parts.media.image),
-      mediaVideoEnabled: Boolean(deps.artifacts && parts.media.video),
+      mediaImagesEnabled: !deps.dataDir && Boolean(deps.artifacts && parts.media.image),
+      mediaVideoEnabled: !deps.dataDir && Boolean(deps.artifacts && parts.media.video),
       paidServicesEnabled: Boolean(paidServices),
       cloudAgentEnabled: Boolean(cloudAgent),
       cloudAgentCleanupEnabled,

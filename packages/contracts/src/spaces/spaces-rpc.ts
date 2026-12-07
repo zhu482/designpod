@@ -95,9 +95,9 @@ export const spacesRpc = {
         .output(z.object({ ok: z.literal(true) })),
     },
     invitations: {
-      /** Owner and admins. Inviting the same address again renews its invitation. */
+      /** Owner and admins. Omit `email` to create/reuse an open link invite; provide `email` for a directed invite. */
       create: oc
-        .input(z.object({ organizationId: Id, email: z.email().max(254) }))
+        .input(z.object({ organizationId: Id, email: z.email().max(254).optional() }))
         .output(z.object({ url: z.string().url(), emailed: z.boolean() })),
       cancel: oc
         .input(z.object({ organizationId: Id, invitationId: Id }))

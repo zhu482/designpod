@@ -1,3 +1,5 @@
+import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
+
 export type LoomCanvasJsonPrimitive = string | number | boolean | null;
 
 export type LoomCanvasJsonValue =
@@ -16,6 +18,8 @@ export interface LoomCanvasFileInfo {
   readonly excerpt?: string | undefined;
   readonly isPresentation?: boolean | undefined;
   readonly thumbnailUrl?: string | undefined;
+  readonly contentHash?: string | undefined;
+  readonly dedupKey?: string | undefined;
 }
 
 export interface LoomCanvasFileStatInfo {
@@ -175,6 +179,8 @@ export interface LoomCanvasBackend {
     assets: readonly LoomPersonalAssetItem[];
     spaces: readonly LoomPersonalAssetSpaceItem[];
   }>;
+  readonly listDesignSystems?: () => Promise<readonly DesignSystemAssetSummary[]>;
+  readonly getDesignSystem?: (id: string) => Promise<DesignSystemAsset>;
   readonly listLibraryFiles?: () => Promise<readonly LoomLibraryFileItem[]>;
   readonly createPersonalAsset?: (input: {
     name: string;
@@ -392,6 +398,7 @@ export interface LoomCanvasWorkflowStep {
   attempt: number;
   status: LoomCanvasWorkflowStepStatus;
   output: string | null;
+  outputPath?: string | null;
   branch: string | null;
   error: string | null;
   startedAt: string | null;
@@ -426,6 +433,14 @@ export interface LoomCanvasWorkflowBridge {
   notifySavedAsWorkflow?: (workflowId: string, title: string) => void;
 }
 
+export interface LoomCanvasModelIconProps {
+  modelId?: string;
+  provider?: string;
+  label?: string;
+  kind?: "image" | "video" | "music" | "chat";
+  className?: string;
+}
+
 export interface LoomCanvasHostProps {
   agentId: string;
   serverId?: string | undefined;
@@ -435,6 +450,7 @@ export interface LoomCanvasHostProps {
   locale?: string | null;
   backend: LoomCanvasBackend;
   workflowBridge?: LoomCanvasWorkflowBridge | null;
+  renderModelIcon?: (props: LoomCanvasModelIconProps) => import("react").ReactNode;
   onInteractionActiveChange?: (active: boolean) => void;
   onSubmitAgentTask?: (text: string, display?: LoomAgentTaskDisplay, attachments?: File[]) => Promise<void>;
   onStageChatAttachments?: (attachments: File[]) => Promise<void>;

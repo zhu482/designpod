@@ -448,17 +448,7 @@ const leave = {
   arguments: { summary: "Clicked" },
 };
 function script(tail: ToolCall[] = []) {
-  const steps = [
-    [
-      {
-        type: "toolCall" as const,
-        id: "enter",
-        name: "enter_computer_mode",
-        arguments: { goal: "Click" },
-      },
-    ],
-    [click, ...tail],
-  ];
+  const steps = [[click, ...tail]];
   fake.stream.mockImplementation((target: Model<"openai-completions">) =>
     respond(target, steps.shift()),
   );
@@ -481,6 +471,28 @@ async function paused(tail: ToolCall[] = []) {
   expect(f.browserAct).not.toHaveBeenCalled();
   const checkpoint = f.effects.find((entry) => entry.kind === "runtime_checkpoint");
   expect(checkpoint?.result).toEqual(expect.any(String));
+  const parsed = JSON.parse(checkpoint!.result as string) as Record<string, unknown>;
+  parsed.provider = "anthropic";
+  parsed.model = "computer-c";
+  parsed.executionMode = "sequential";
+  parsed.computerMode = {
+    version: 1,
+    mode: "computer",
+    main: {
+      provider: "openrouter",
+      id: "main-a",
+      connectionId: "main-account",
+      auth: "api-key",
+      thinkingLevel: "high",
+    },
+    computer: {
+      provider: "anthropic",
+      id: "computer-c",
+      connectionId: "computer-account",
+      auth: "api-key",
+    },
+  };
+  checkpoint!.result = JSON.stringify(parsed);
   fake.stream.mockReset();
   return { ...f, effect: effect!, checkpoint: checkpoint! };
 }

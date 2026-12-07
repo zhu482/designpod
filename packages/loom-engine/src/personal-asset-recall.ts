@@ -2,11 +2,12 @@
  * Local personal-library recall for Loom agents.
  *
  * Scores names, tags, style, prompts and 1-hop workflow or shared-entity lineage on this
- * computer. No model call. A search returns at most 10 compact YAML cards.
+ * computer. No model call. A search returns at most 20 compact YAML cards.
  */
 
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
 import { Effect } from "effect";
+import { matchesLoomBotId } from "./atomic-fs.js";
 
 export interface AssetWorkflowLineageInput {
   workflowId: string;
@@ -27,9 +28,11 @@ export interface SearchPersonalAssetsInput {
   query?: string | undefined;
   tags?: readonly string[] | undefined;
   kind?: LoomPersonalAssetKind | undefined;
+  folderId?: string | undefined;
+  spaceId?: string | undefined;
   currentAgentId?: string | undefined;
   onlyCurrentAgent?: boolean | undefined;
-  /** Default 5. Clamped to 1..10. */
+  /** Default 5. Clamped to 1..20. */
   limit?: number | undefined;
   /** Default true. */
   includeLineage?: boolean | undefined;
@@ -290,7 +293,7 @@ export function tokenizeRecallQuery(query: string): string[] {
 
 function clampLimit(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit)) return 5;
-  return Math.min(10, Math.max(1, Math.trunc(limit)));
+  return Math.min(20, Math.max(1, Math.trunc(limit)));
 }
 
 function isLiveAsset(asset: LoomPersonalAsset): boolean {
@@ -361,7 +364,7 @@ function scoreAsset(
     score += EXPLICIT_TAG_BONUS;
     matched.add("tags");
   }
-  const agentMatch = Boolean(currentAgentId) && asset.source.projectId === currentAgentId;
+  const agentMatch = matchesLoomBotId(asset.source.projectId, currentAgentId);
   if (score > 0 || browsing) {
     if (agentMatch) {
       score *= CURRENT_AGENT_BOOST;
@@ -396,7 +399,13 @@ function emptyIndex(): AssetLineageIndex {
   };
 }
 
-function pushCapped<T>(map: Map<string, T[]>, key: string, value: T, cap: number, same: (item: T) => boolean): void {
+function pushCapped<T>(
+  map: Map<string, T[]>,
+  key: string,
+  value: T,
+  cap: number,
+  same: (item: T) => boolean,
+): void {
   const list = map.get(key);
   if (!list) {
     map.set(key, [value]);
@@ -430,7 +439,9 @@ export function buildAssetLineageIndex(
   const workflowSiblingsByAssetId = new Map<string, RecallRelated[]>();
 
   for (const workflow of workflows) {
-    const memberIds = uniqueStrings(workflow.fileIds.map((fileId) => resolve(fileId) ?? "").filter(Boolean));
+    const memberIds = uniqueStrings(
+      workflow.fileIds.map((fileId) => resolve(fileId) ?? "").filter(Boolean),
+    );
     const title = workflow.workflowTitle.trim() || workflow.workflowId;
     for (const assetId of memberIds) {
       pushCapped(
@@ -586,7 +597,10 @@ export function formatAssetRecallYaml(input: {
     appendLine(lines, 2, `usage: ${yamlScalar(hit.usage)}`);
     appendLine(lines, 2, `prompt_hint: ${yamlScalar(hit.promptHint)}`);
     const hasLineage =
-      hit.workflows.length > 0 || hit.derivedFrom.length > 0 || hit.derivedTo.length > 0 || hit.related.length > 0;
+      hit.workflows.length > 0 ||
+      hit.derivedFrom.length > 0 ||
+      hit.derivedTo.length > 0 ||
+      hit.related.length > 0;
     if (!hasLineage) continue;
     appendLine(lines, 2, "lineage:");
     if (hit.workflows.length > 0) {
@@ -618,7 +632,11 @@ export function formatAssetRecallYaml(input: {
   return lines.join("\n");
 }
 
-function toCard(ranked: RankedAsset, index: AssetLineageIndex, includeLineage: boolean): RecallCard {
+function toCard(
+  ranked: RankedAsset,
+  index: AssetLineageIndex,
+  includeLineage: boolean,
+): RecallCard {
   const { asset } = ranked;
   const workflows = includeLineage ? [...(index.workflowsByAssetId.get(asset.id) ?? [])] : [];
   const derivedFrom = includeLineage ? [...(index.derivedFromByAssetId.get(asset.id) ?? [])] : [];
@@ -705,16 +723,33 @@ export async function searchPersonalAssetsWithGraph(
   const browsing = tokens.length === 0 && explicitTags.length === 0;
   const includeLineage = input.includeLineage !== false;
   const limit = clampLimit(input.limit);
+  const folderId = input.folderId?.trim();
+  const spaceId = input.spaceId?.trim();
   const pool = live.filter((asset) => {
     if (input.kind !== undefined && asset.kind !== input.kind) return false;
+    if (folderId) {
+      if (folderId === "root") {
+        if (asset.parentId !== null && asset.parentId !== undefined) return false;
+      } else if (asset.parentId !== folderId) {
+        return false;
+      }
+    }
+    if (spaceId && asset.spaceId !== spaceId) return false;
     if (input.onlyCurrentAgent) {
-      if (!input.currentAgentId || asset.source.projectId !== input.currentAgentId) return false;
+      if (!matchesLoomBotId(asset.source.projectId, input.currentAgentId)) return false;
     }
     return true;
   });
   const semantics = await semanticScores(extras?.semanticScorer, input.query ?? "", pool);
   const ranked = pool.map((asset) =>
-    scoreAsset(asset, tokens, explicitTags, input.currentAgentId, semantics.get(asset.id) ?? 0, browsing),
+    scoreAsset(
+      asset,
+      tokens,
+      explicitTags,
+      input.currentAgentId,
+      semantics.get(asset.id) ?? 0,
+      browsing,
+    ),
   );
   const matched = browsing ? ranked : ranked.filter((item) => item.score > 0);
   matched.sort((left, right) => {
@@ -724,11 +759,14 @@ export async function searchPersonalAssetsWithGraph(
     } else if (left.score !== right.score) {
       return right.score - left.score;
     }
-    if (left.asset.updatedAt !== right.asset.updatedAt) return right.asset.updatedAt - left.asset.updatedAt;
+    if (left.asset.updatedAt !== right.asset.updatedAt)
+      return right.asset.updatedAt - left.asset.updatedAt;
     return compareIds(left.asset.id, right.asset.id);
   });
   const index =
-    includeLineage && matched.length > 0 ? buildAssetLineageIndex(live, extras?.workflows ?? []) : emptyIndex();
+    includeLineage && matched.length > 0
+      ? buildAssetLineageIndex(live, extras?.workflows ?? [])
+      : emptyIndex();
   const cards = matched.slice(0, limit).map((item) => toCard(item, index, includeLineage));
   const durationMs = Math.round((performance.now() - started) * 100) / 100;
   const yaml = formatAssetRecallYaml({
@@ -755,7 +793,8 @@ function isPromiseLike(value: unknown): value is Promise<unknown> {
 }
 
 async function readProduced(value: unknown): Promise<unknown> {
-  if (Effect.isEffect(value)) return Effect.runPromise(value as Effect.Effect<unknown, unknown, never>);
+  if (Effect.isEffect(value))
+    return Effect.runPromise(value as Effect.Effect<unknown, unknown, never>);
   if (isPromiseLike(value)) return value;
   return value;
 }
@@ -788,7 +827,11 @@ function nodeFileIds(node: Record<string, unknown>): string[] {
   ];
   const fields = isRecord(node.fields) ? node.fields : null;
   if (fields) {
-    ids.push(...outputIds(fields.attachmentId), ...outputIds(fields.fileId), ...outputIds(fields.assetId));
+    ids.push(
+      ...outputIds(fields.attachmentId),
+      ...outputIds(fields.fileId),
+      ...outputIds(fields.assetId),
+    );
     if (typeof fields.items === "string") {
       try {
         const parsed = JSON.parse(fields.items) as unknown;
@@ -816,8 +859,17 @@ function parseGraph(value: unknown): LineageGraph {
   const edges: LineageGraph["edges"] = [];
   if (Array.isArray(record?.edges)) {
     for (const edge of record.edges) {
-      if (!isRecord(edge) || typeof edge.from !== "string" || typeof edge.to !== "string") continue;
-      edges.push({ from: edge.from, to: edge.to, type: typeof edge.type === "string" ? edge.type : "" });
+      if (!isRecord(edge)) continue;
+      const from =
+        typeof edge.from === "string"
+          ? edge.from
+          : typeof edge.source === "string"
+            ? edge.source
+            : "";
+      const to =
+        typeof edge.to === "string" ? edge.to : typeof edge.target === "string" ? edge.target : "";
+      if (!from || !to) continue;
+      edges.push({ from, to, type: typeof edge.type === "string" ? edge.type : "" });
     }
   }
   return { nodes, edges };
@@ -828,7 +880,10 @@ function parseSummaries(value: unknown): Array<{ id: string; title: string }> {
   const summaries: Array<{ id: string; title: string }> = [];
   for (const item of value) {
     if (!isRecord(item) || typeof item.id !== "string" || item.id.length === 0) continue;
-    summaries.push({ id: item.id, title: stringField(item, "title") || item.id });
+    summaries.push({
+      id: item.id,
+      title: stringField(item, "title") || stringField(item, "name") || item.id,
+    });
   }
   return summaries;
 }
@@ -837,18 +892,42 @@ interface ParsedStep {
   nodeId: string;
   status: string;
   output: string | null;
+  outputAssetIds?: string[];
 }
 
-function parseSteps(value: unknown): ParsedStep[] {
-  if (!Array.isArray(value)) return [];
+function parseSteps(input: unknown): ParsedStep[] {
   const steps: ParsedStep[] = [];
-  for (const item of value) {
-    if (!isRecord(item) || typeof item.nodeId !== "string") continue;
-    steps.push({
-      nodeId: item.nodeId,
-      status: typeof item.status === "string" ? item.status : "",
-      output: typeof item.output === "string" ? item.output : null,
-    });
+  const rawList = Array.isArray(input)
+    ? input
+    : isRecord(input) && Array.isArray(input.steps)
+      ? input.steps
+      : null;
+  if (rawList) {
+    for (const item of rawList) {
+      if (!isRecord(item) || typeof item.nodeId !== "string") continue;
+      steps.push({
+        nodeId: item.nodeId,
+        status: typeof item.status === "string" ? item.status : "",
+        output: typeof item.output === "string" ? item.output : null,
+      });
+    }
+  }
+  // Support LoomWorkflowStore's real `stepRuns: Record<nodeId, LoomWorkflowStepRun>` format.
+  if (isRecord(input) && isRecord(input.stepRuns)) {
+    for (const [nodeId, rawStep] of Object.entries(input.stepRuns)) {
+      if (!isRecord(rawStep)) continue;
+      const assetIds = Array.isArray(rawStep.outputAssetIds)
+        ? rawStep.outputAssetIds.filter(
+            (id): id is string => typeof id === "string" && id.trim().length > 0,
+          )
+        : [];
+      steps.push({
+        nodeId,
+        status: typeof rawStep.status === "string" ? rawStep.status : "",
+        output: typeof rawStep.outputText === "string" ? rawStep.outputText : null,
+        ...(assetIds.length > 0 ? { outputAssetIds: assetIds } : {}),
+      });
+    }
   }
   return steps;
 }
@@ -858,7 +937,9 @@ function parseSteps(value: unknown): ParsedStep[] {
  * edge is `流程下游`, and a path through non-file nodes (at most 4 hops) is `同流程衍生`.
  * One broken workflow is skipped.
  */
-export async function collectWorkflowLineage(reader: WorkflowLineageReader): Promise<AssetWorkflowLineageInput[]> {
+export async function collectWorkflowLineage(
+  reader: WorkflowLineageReader,
+): Promise<AssetWorkflowLineageInput[]> {
   let summaries: Array<{ id: string; title: string }> = [];
   try {
     summaries = parseSummaries(await readProduced(reader.list())).slice(0, WORKFLOW_SCAN_CAP);
@@ -873,7 +954,7 @@ export async function collectWorkflowLineage(reader: WorkflowLineageReader): Pro
         readProduced(reader.runs({ workflowId: summary.id, limit: WORKFLOW_RUN_CAP })),
       ]);
       const detailRecord = isRecord(detail) ? detail : null;
-      const detailGraph = parseGraph(detailRecord?.graph);
+      const detailGraph = parseGraph(detailRecord?.graph ?? detailRecord);
       const pageRecord = isRecord(page) ? page : null;
       const fileIds = new Set<string>();
       const derivations: Array<{ fromFileId: string; toFileId: string; label: string }> = [];
@@ -885,13 +966,17 @@ export async function collectWorkflowLineage(reader: WorkflowLineageReader): Pro
         derivKeys.add(key);
         derivations.push({ fromFileId, toFileId, label });
       };
-      const runs = Array.isArray(pageRecord?.runs) ? pageRecord.runs : [];
+      const runs = Array.isArray(page)
+        ? page
+        : Array.isArray(pageRecord?.runs)
+          ? pageRecord.runs
+          : [];
       for (const runValue of runs) {
         if (!isRecord(runValue)) continue;
         const nodeToFile = new Map<string, string>();
-        for (const step of parseSteps(runValue.steps)) {
-          if (step.status !== "done") continue;
-          const ids = outputIds(step.output);
+        for (const step of parseSteps(runValue)) {
+          if (step.status !== "done" && step.status !== "succeeded") continue;
+          const ids = uniqueStrings([...(step.outputAssetIds ?? []), ...outputIds(step.output)]);
           if (ids.length === 0) continue;
           for (const id of ids) fileIds.add(id);
           const primary = ids[0];
@@ -918,7 +1003,9 @@ export async function collectWorkflowLineage(reader: WorkflowLineageReader): Pro
         }
         for (const [startNodeId, fromFileId] of nodeToFile) {
           const visited = new Set<string>([startNodeId]);
-          const queue: Array<{ nodeId: string; depth: number }> = [{ nodeId: startNodeId, depth: 0 }];
+          const queue: Array<{ nodeId: string; depth: number }> = [
+            { nodeId: startNodeId, depth: 0 },
+          ];
           while (queue.length > 0) {
             const current = queue.shift();
             if (!current || current.depth >= DERIVATION_HOPS) continue;
@@ -947,8 +1034,9 @@ export async function collectWorkflowLineage(reader: WorkflowLineageReader): Pro
       }
       if (fileIds.size === 0) continue;
       const title =
-        (detailRecord && isRecord(detailRecord.summary) ? stringField(detailRecord.summary, "title") : "") ||
-        summary.title;
+        (detailRecord && isRecord(detailRecord.summary)
+          ? stringField(detailRecord.summary, "title")
+          : "") || summary.title;
       workflows.push({
         workflowId: summary.id,
         workflowTitle: title,

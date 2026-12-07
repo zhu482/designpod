@@ -5,6 +5,7 @@ import {
 } from "@blocksuite/blocks";
 import { DocTitle, PageEditor } from "@blocksuite/presets";
 import { type Doc, Job, Text } from "@blocksuite/store";
+import { pickLocaleText } from "../locale-utils";
 import {
   createBlocksuiteCollection,
   createHostThemeBridge,
@@ -18,6 +19,7 @@ export interface MountBlocksuiteDocOptions {
   onWriteBase64File?: ((path: string, base64: string) => Promise<unknown>) | undefined;
   resolveAssetUrl?: ((relPath: string) => string) | undefined;
   onSaveStateChange?: (state: "idle" | "saving" | "saved" | "error") => void;
+  locale?: string | null;
 }
 
 export interface BlocksuiteDocHandle {
@@ -27,11 +29,11 @@ export interface BlocksuiteDocHandle {
   unmount: () => void;
 }
 
-function titleFromPath(filePath: string): string {
+function titleFromPath(filePath: string, locale?: string | null): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
   const stem = leaf.replace(/\.(md|markdown)$/i, "");
   if (!stem || /^(canvas-)?basic-(text|sketch|page|storyboard|video)-[a-z0-9-]+$/i.test(stem)) {
-    return "未命名文档";
+    return pickLocaleText(locale, "未命名文档", "Untitled");
   }
   return stem;
 }
@@ -137,8 +139,9 @@ async function importMarkdownToDoc(
   filePath: string,
   markdown: string,
   resolveAssetUrl?: (relPath: string) => string,
+  locale?: string | null,
 ): Promise<Doc> {
-  const fallbackTitle = titleFromPath(filePath);
+  const fallbackTitle = titleFromPath(filePath, locale);
   const trimmed = markdown.replace(/\r\n/g, "\n").trim();
 
   if (!trimmed) {
@@ -311,7 +314,7 @@ export function mountBlocksuiteDocEditor(
 
   const themeBridge = createHostThemeBridge(root);
   const collection = createBlocksuiteCollection();
-  const fallbackTitle = titleFromPath(options.filePath);
+  const fallbackTitle = titleFromPath(options.filePath, options.locale);
 
   let disposed = false;
   let currentDoc: Doc | null = null;
@@ -444,7 +447,7 @@ export function mountBlocksuiteDocEditor(
   };
   root.addEventListener("keydown", onKeyDown);
 
-  void importMarkdownToDoc(collection, options.filePath, options.initialMarkdown, options.resolveAssetUrl).then((doc) => {
+  void importMarkdownToDoc(collection, options.filePath, options.initialMarkdown, options.resolveAssetUrl, options.locale).then((doc) => {
     if (disposed) return;
     isApplyingExternal = true;
     try {
@@ -464,7 +467,7 @@ export function mountBlocksuiteDocEditor(
       const normalized = normalizeMarkdownForCompare(nextMarkdown);
       if (normalized === lastSavedNormalized) return;
       lastSavedNormalized = normalized;
-      const nextDoc = await importMarkdownToDoc(collection, options.filePath, nextMarkdown, options.resolveAssetUrl);
+      const nextDoc = await importMarkdownToDoc(collection, options.filePath, nextMarkdown, options.resolveAssetUrl, options.locale);
       if (disposed) return;
       isApplyingExternal = true;
       try {

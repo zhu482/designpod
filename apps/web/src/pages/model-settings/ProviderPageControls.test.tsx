@@ -112,8 +112,8 @@ describe("ProviderPage visibility toggles and connection diagnostic", () => {
 
     try {
       const section = view.container.querySelector('[data-testid="provider-model-visibility"]');
-      expect(section?.textContent).toContain("可用模型开关");
-      expect(section?.textContent).toContain("已启用 2 / 3");
+      expect(section?.textContent).toContain("Enabled models");
+      expect(section?.textContent).toContain("2 / 3 enabled");
 
       const sonnetSwitch = section?.querySelector(
         'button[role="switch"][aria-label="Claude Sonnet 5"]',
@@ -140,7 +140,7 @@ describe("ProviderPage visibility toggles and connection diagnostic", () => {
       expect(onToggle).toHaveBeenCalledWith([], "claude-haiku-5-5");
 
       const enableAllButton = [...(section?.querySelectorAll("button") ?? [])].find((btn) =>
-        btn.textContent?.includes("全部开启"),
+        btn.textContent?.includes("Enable all"),
       );
       expect(enableAllButton).toBeDefined();
       await act(async () => {

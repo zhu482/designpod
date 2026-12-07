@@ -26,6 +26,10 @@ vi.mock("@lingui/react/macro", () => {
 vi.mock("@lingui/core/macro", () => ({
   t: (strings: TemplateStringsArray, ...values: unknown[]) =>
     `«${strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")}»`,
+  msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({
+    id: strings.reduce((text, part, index) => text + part + (values[index] ?? ""), ""),
+    message: strings.reduce((text, part, index) => text + part + (values[index] ?? ""), ""),
+  }),
 }));
 vi.mock("./PdfViewer", () => ({ PdfViewer: () => null }));
 vi.mock("@opendesignbot/chat-ui/web", () => ({

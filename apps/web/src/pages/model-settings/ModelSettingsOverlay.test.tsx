@@ -45,6 +45,7 @@ const loomApiMocks = vi.hoisted(() => ({
   cliSetCredentialEnabled: vi.fn(),
   mediaModels: vi.fn(),
   mediaConfig: vi.fn(),
+  mediaSaveConfig: vi.fn(),
   probeLocal: vi.fn(),
 }));
 
@@ -62,6 +63,7 @@ vi.mock("../../lib/loom/loom-api-client", async (importOriginal) => {
       ...actual.loomMediaApi,
       getModels: loomApiMocks.mediaModels,
       getConfig: loomApiMocks.mediaConfig,
+      saveConfig: loomApiMocks.mediaSaveConfig,
     },
     loomLocalModelsApi: {
       ...actual.loomLocalModelsApi,
@@ -95,8 +97,13 @@ vi.mock("@lingui/react/macro", () => {
       (text, part, index) => `${text}${index > 0 ? String(values[index - 1]) : ""}${part}`,
       "",
     );
+  const i18n = {
+    locale: "en",
+    _: (d: { message?: string; id?: string } | string) =>
+      typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+  };
   return {
-    useLingui: () => ({ t }),
+    useLingui: () => ({ t, i18n }),
     Trans: ({ children }: { children?: ReactNode }) => children,
     Plural: ({ one, other, value }: { one: string; other: string; value: number }) =>
       (value === 1 ? one : other).replace("#", String(value)),
@@ -104,7 +111,13 @@ vi.mock("@lingui/react/macro", () => {
 });
 vi.mock("@opendesignbot/ui-web", async (importOriginal) => {
   const actual = await importOriginal<UiWebModule>();
-  const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  const Pass = ({
+    children,
+    "data-testid": testId,
+  }: {
+    children?: ReactNode;
+    "data-testid"?: string;
+  }) => <div data-testid={testId}>{children}</div>;
   return {
     ...actual,
     AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
@@ -275,7 +288,7 @@ async function confirmDisconnect(container: HTMLElement) {
   await click(answer());
 }
 
-function section(role: "main" | "approval" | "computer") {
+function section(role: "main" | "approval") {
   const found = document.querySelector(`[data-testid="model-role-${role}"]`);
   if (!found) throw new Error(`Missing ${role} model list`);
   return found;
@@ -286,7 +299,7 @@ function pickerOptions() {
   return [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(optionName);
 }
 
-async function openPicker(label: string, role: "main" | "computer" = "main") {
+async function openPicker(label: string, role: "main" = "main") {
   await click(section(role).querySelector(`button[aria-label="${label}"]`));
 }
 
@@ -297,7 +310,7 @@ async function choose(option: string) {
 }
 
 /** Picks a model or a not-connected provider from one of the list's pickers. */
-async function pick(label: string, option: string, role: "main" | "computer" = "main") {
+async function pick(label: string, option: string, role: "main" = "main") {
   await openPicker(label, role);
   await choose(option);
 }
@@ -341,7 +354,7 @@ function testQueryClient() {
 async function renderSettings(
   embedded = true,
   queryClient = testQueryClient(),
-  scope: "account" | "space" = "account",
+  scope: "account" | "space" = "space",
 ) {
   const container = document.createElement("div");
   document.body.append(container);
@@ -372,6 +385,10 @@ async function renderSettings(
       container.remove();
     },
   };
+}
+
+function renderAccountHub(embedded = true, queryClient = testQueryClient()) {
+  return renderSettings(embedded, queryClient, "account");
 }
 
 beforeEach(() => {
@@ -698,11 +715,14 @@ it("shows just the connection action when no model is available", async () => {
   const view = await renderSettings();
   try {
     expect(section("main").querySelector('[data-testid="model-role-default"]')?.textContent).toBe(
-      "Connect a model",
+      "Choose a model",
     );
     expect(view.container.querySelector('[data-testid="model-role-approval"]')).toBeNull();
     expect(view.container.querySelector('[data-testid="model-role-computer"]')).toBeNull();
-    expect(view.container.querySelector('[data-testid="model-providers"]')).toBeNull();
+    expect(
+      view.container.querySelector('[data-testid="provider-section-subscriptions"]'),
+    ).toBeNull();
+    expect(view.container.querySelector('[data-testid="provider-section-apis"]')).toBeNull();
   } finally {
     await view.unmount();
   }
@@ -745,63 +765,40 @@ it("shows the approval model only in Auto", async () => {
   }
 });
 
-it("keeps the computer-use model out of sight while the main model can see", async () => {
-  models.credentials.mockResolvedValue([deepseekCredential]);
-  const view = await renderSettings();
-  try {
-    expect(section("main").textContent).toContain("DeepSeek Chat");
-    expect(view.container.querySelector('[data-testid="model-role-computer"]')).toBeNull();
-    // Someone who wants screen work on another model asks for it from the main model's menu.
-    await click(
-      section("main").querySelector(
-        '[data-testid="model-role-row-1"] button[aria-label$=" options"]',
-      ),
-    );
-    await click(
-      [...document.querySelectorAll('[role="menuitem"]')].find(
-        (entry) => entry.textContent === "Computer-use model…",
-      ),
-    );
-    expect(
-      section("computer").querySelector('[data-testid="model-role-default"]')?.textContent,
-    ).toBe("Same as main model");
-  } finally {
-    await view.unmount();
-  }
-});
-
-it("shows the computer-use model when the server could not tell whether the main model sees", async () => {
+it("never renders a separate computer-use model list even when main cannot read images or legacy computer choices exist", async () => {
   models.credentials.mockResolvedValue([deepseekCredential]);
   const role = models.role.getMockImplementation()!;
   models.role.mockImplementation(async (input: { role: string }) => {
-    const { seesImages: _unknown, ...view } = (await role(input)) as Record<string, unknown>;
-    return view;
+    if (input.role === "computer") {
+      return {
+        primary: { provider: "deepseek", modelId: "deepseek-chat" },
+        backups: [{ provider: "openrouter", modelId: "anthropic/claude-sonnet-4" }],
+        deploymentPrimary: null,
+      };
+    }
+    if (input.role === "main") {
+      return {
+        ...(await role(input)),
+        seesImages: false,
+      };
+    }
+    return role(input);
   });
   const view = await renderSettings();
   try {
-    await vi.waitFor(() =>
-      expect(view.container.querySelector('[data-testid="model-role-computer"]')).not.toBeNull(),
+    await vi.waitFor(() => expect(section("main").textContent).toContain("DeepSeek Chat"));
+    expect(view.container.querySelector('[data-testid="model-role-computer"]')).toBeNull();
+    const menuTrigger = section("main").querySelector(
+      '[data-testid="model-role-row-1"] button[aria-label$=" options"]',
     );
-  } finally {
-    await view.unmount();
-  }
-});
-
-it("shows the computer-use model when the main model cannot read images", async () => {
-  models.credentials.mockResolvedValue([deepseekCredential]);
-  // The server says whether the main model reads images, as runs decide it.
-  const role = models.role.getMockImplementation()!;
-  models.role.mockImplementation(async (input: { role: string }) => ({
-    ...(await role(input)),
-    ...(input.role === "main" ? { seesImages: false } : {}),
-  }));
-  const view = await renderSettings();
-  try {
-    await vi.waitFor(() =>
+    if (menuTrigger) {
+      await click(menuTrigger);
       expect(
-        section("computer").querySelector('[data-testid="model-role-default"]')?.textContent,
-      ).toBe("Choose a model that can see the screen"),
-    );
+        [...document.querySelectorAll('[role="menuitem"]')].some((entry) =>
+          entry.textContent?.includes("Computer-use model"),
+        ),
+      ).toBe(false);
+    }
   } finally {
     await view.unmount();
   }
@@ -857,18 +854,21 @@ it("connects a provider from Add fallback without replacing the main model, then
   }
 });
 
-it("connects the main model from the empty default row as the space default", async () => {
+it("connects the first account provider from the Add Provider modal and makes it default", async () => {
   vi.mocked(rpc.me).mockResolvedValue({
     ...account("deepseek", "deepseek-chat"),
     needsModel: true,
   });
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
-    await pick("Connect a model", "DeepSeek");
-    expect(titles(view.container)).toEqual(["Connect DeepSeek"]);
-    await typeInto(keyField(view.container), "sk-fixture-deepseek");
-    const loads = models.role.mock.calls.length;
-    await click(buttons(view.container, "Connect API key")[0]);
+    await click(view.container.querySelector('[data-testid="add-provider-button"]'));
+    await click(document.querySelector('[data-testid="add-provider-tab-api"]'));
+    await click(document.querySelector('[data-testid="add-provider-option-deepseek"]'));
+    expect(document.querySelector('[data-testid="add-provider-modal"]')?.textContent).toContain(
+      "Connect DeepSeek",
+    );
+    await typeInto(keyField(document.body), "sk-fixture-deepseek");
+    await click(buttons(document.body, "Connect API key")[0]);
     expect(models.connect).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "deepseek",
@@ -877,10 +877,8 @@ it("connects the main model from the empty default row as the space default", as
         scope: "account",
       }),
     );
-    // The connection already made it the main model, so the list reloads instead of writing.
     expect(models.setRole).not.toHaveBeenCalled();
-    expect(models.role.mock.calls.length).toBeGreaterThan(loads);
-    expect(titles(view.container)).toEqual([]);
+    expect(document.querySelector('[data-testid="add-provider-modal"]')).toBeNull();
   } finally {
     await view.unmount();
   }
@@ -1775,26 +1773,36 @@ it("folds the key form behind Or paste an API key once a subscription is signed 
   }
 });
 
-function providersSection() {
-  const found = document.querySelector('[data-testid="model-providers"]');
-  if (!found) throw new Error("Missing Providers section");
+function providerSections() {
+  const subs = document.querySelector('[data-testid="provider-section-subscriptions"]');
+  const apis = document.querySelector('[data-testid="provider-section-apis"]');
+  const found = [subs, apis].filter((entry): entry is HTMLElement => entry !== null);
+  if (found.length === 0) throw new Error("Missing Providers sections");
+  return found;
+}
+
+function apisSection() {
+  const found = document.querySelector('[data-testid="provider-section-apis"]');
+  if (!found) throw new Error("Missing APIs section");
   return found as HTMLElement;
 }
 
-/** The connection names the Providers list shows, in order. */
+/** The connection names across Subscription & API provider lists, in order. */
 function providerNames() {
-  return [...providersSection().querySelectorAll('[data-testid="provider-row-name"]')].map(
-    (entry) => entry.textContent,
+  return providerSections().flatMap((sec) =>
+    [...sec.querySelectorAll('[data-testid="provider-row-name"]')].map(
+      (entry) => entry.textContent,
+    ),
   );
 }
 
-/** Opens a connection's page from the Providers list. */
+/** Opens a connection's page from the Providers lists. */
 async function openProvider(name: string) {
-  await click(
-    [...providersSection().querySelectorAll('[data-testid="provider-row-name"]')]
-      .find((entry) => entry.textContent === name)
-      ?.closest("button"),
-  );
+  const target = providerSections()
+    .flatMap((sec) => [...sec.querySelectorAll('[data-testid="provider-row-name"]')])
+    .find((entry) => entry.textContent === name)
+    ?.closest("button");
+  await click(target);
 }
 
 const workCredential = {
@@ -1806,16 +1814,20 @@ const workCredential = {
 
 it("lists every connection under Providers and adds another for a connected provider", async () => {
   models.credentials.mockResolvedValue([deepseekCredential, workCredential]);
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
     expect(providerNames()).toEqual(["DeepSeek", "DeepSeek (Work)"]);
-    await click(buttons(providersSection() as HTMLElement, "Add provider")[0]);
-    expect(pickerOptions()).toContain("DeepSeek");
-    await choose("DeepSeek");
-    expect(titles(view.container)).toEqual(["Connect DeepSeek"]);
-    expect(keyField(view.container).placeholder).toBe("sk-…");
-    await typeInto(keyField(view.container), "sk-fixture-personal");
-    await click(buttons(view.container, "Connect API key")[0]);
+    await click(view.container.querySelector('[data-testid="add-provider-button"]'));
+    await click(document.querySelector('[data-testid="add-provider-tab-api"]'));
+    const deepseekOption = document.querySelector('[data-testid="add-provider-option-deepseek"]');
+    expect(deepseekOption?.textContent).toContain("DeepSeek");
+    await click(deepseekOption);
+    expect(document.querySelector('[data-testid="add-provider-modal"]')?.textContent).toContain(
+      "Connect DeepSeek",
+    );
+    expect(keyField(document.body).placeholder).toBe("sk-…");
+    await typeInto(keyField(document.body), "sk-fixture-personal");
+    await click(buttons(document.body, "Connect API key")[0]);
     expect(models.connect).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "deepseek",
@@ -1825,7 +1837,7 @@ it("lists every connection under Providers and adds another for a connected prov
       }),
     );
     expect(models.setRole).not.toHaveBeenCalled();
-    expect(titles(view.container)).toEqual([]);
+    expect(document.querySelector('[data-testid="add-provider-modal"]')).toBeNull();
   } finally {
     await view.unmount();
   }
@@ -1839,9 +1851,9 @@ it("opens a connection's page with its models, then a model's page, and goes bac
   models.credentials.mockResolvedValue([
     { ...deepseekCredential, modelSettings: { "deepseek-reasoner": { maxTokens: 2048 } } },
   ]);
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
-    expect(providersSection().textContent).not.toContain("models");
+    expect(apisSection().textContent).not.toContain("models");
     await openProvider("DeepSeek");
     expect(titles(view.container)).toEqual(["DeepSeek"]);
     const rows = [
@@ -1869,9 +1881,9 @@ it("saves a connection opened from Providers without making it the main model", 
     deepseekCredential,
     { ...compatibleCredential, isDefault: false },
   ]);
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
-    const row = [...providersSection().querySelectorAll('[data-testid="provider-row-name"]')]
+    const row = [...apisSection().querySelectorAll('[data-testid="provider-row-name"]')]
       .map((entry) => entry.textContent)
       .find((name) => name?.includes("Local"));
     await openProvider(row ?? "");
@@ -1897,7 +1909,7 @@ it("saves a connection opened from Providers without making it the main model", 
 
 it("replaces one connection's key and disconnects only that connection", async () => {
   models.credentials.mockResolvedValue([deepseekCredential, workCredential]);
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
     await openProvider("DeepSeek (Work)");
     expect(titles(view.container)).toEqual(["DeepSeek (Work)"]);
@@ -1951,7 +1963,7 @@ it("keeps another connection's form when an earlier save finishes", async () => 
 it("renames a connection", async () => {
   models.rename.mockResolvedValue({ ok: true });
   models.credentials.mockResolvedValue([deepseekCredential, workCredential]);
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
     await openProvider("DeepSeek (Work)");
     const input = await renameField(view.container);
@@ -1973,7 +1985,7 @@ it("renames once, holds Save meanwhile, then reads the connections again", async
   const renaming = deferred<{ ok: true }>();
   models.rename.mockReturnValue(renaming.promise);
   models.credentials.mockResolvedValue([deepseekCredential, workCredential]);
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
     await openProvider("DeepSeek (Work)");
     const input = await renameField(view.container);
@@ -2004,7 +2016,7 @@ it("renames once, holds Save meanwhile, then reads the connections again", async
 it("says why a rename failed and offers Save again", async () => {
   models.rename.mockRejectedValue({ code: "INTERNAL_SERVER_ERROR" });
   models.credentials.mockResolvedValue([deepseekCredential, workCredential]);
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
     await openProvider("DeepSeek (Work)");
     const input = await renameField(view.container);
@@ -2026,7 +2038,7 @@ it("says why a rename failed and offers Save again", async () => {
 it("shows what a disconnect left, not a read sent before it", async () => {
   models.credentials.mockResolvedValue([deepseekCredential, workCredential]);
   const queryClient = testQueryClient();
-  const first = await renderSettings(true, queryClient);
+  const first = await renderAccountHub(true, queryClient);
   await first.unmount();
 
   // The revisit's background read still lists Work when the disconnect lands.
@@ -2039,7 +2051,7 @@ it("shows what a disconnect left, not a read sent before it", async () => {
         }),
     )
     .mockResolvedValue([deepseekCredential]);
-  const view = await renderSettings(true, queryClient);
+  const view = await renderAccountHub(true, queryClient);
   try {
     expect(providerNames()).toContain("DeepSeek (Work)");
     await openProvider("DeepSeek (Work)");
@@ -2063,7 +2075,7 @@ it.each([false, true])(
     models.credentials.mockResolvedValue(apiFirst ? [apiKey, signedIn] : [signedIn, apiKey]);
     i18n.load("de", { "Example subscription": "Example Abonnement" });
     i18n.activate("de");
-    const view = await renderSettings();
+    const view = await renderAccountHub();
     try {
       expect(providerNames().sort()).toEqual(["DeepSeek", "Example Abonnement"]);
       for (const name of ["DeepSeek", "Example Abonnement"]) {
@@ -2085,7 +2097,7 @@ it("updates subscription group names when the language changes with the same cat
   models.credentials.mockResolvedValue([{ ...deepseekCredential, authKind: "oauth" }]);
   i18n.load("en", { "Example subscription": "Example subscription" });
   i18n.load("de", { "Example subscription": "Example Abonnement" });
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
     expect(view.container.textContent).toContain("Example subscription");
     await act(async () => {
@@ -2138,52 +2150,75 @@ it("counts a sign-in as replaced when another connection opens over it", async (
 
 it("shows localized errorText guidance instead of raw error.message when saving a media model fails", async () => {
   models.credentials.mockResolvedValue([deepseekCredential]);
-  models.media.mockResolvedValue({
-    image: {
-      options: [
-        {
-          provider: "deepseek",
-          connectionLabel: "DeepSeek",
-          credentialId: deepseekCredential.id,
-          modelId: "image-1",
-          label: "Image One",
-        },
-        {
-          provider: "deepseek",
-          connectionLabel: "DeepSeek",
-          credentialId: deepseekCredential.id,
-          modelId: "image-2",
-          label: "Image Two",
-        },
-      ],
-      selected: { credentialId: deepseekCredential.id, modelId: "image-1" },
-    },
-    video: { options: [], selected: null },
+  loomApiMocks.mediaModels.mockResolvedValue({
+    aspects: ["1:1"],
+    resolutions: ["1K"],
+    providers: [
+      {
+        id: "openai",
+        label: "OpenAI",
+        hint: "GPT Image",
+        transport: "api",
+        integrated: true,
+        capabilities: ["image"],
+        credentialsRequired: true,
+      },
+    ],
+    image: [
+      {
+        id: "gpt-image-2",
+        label: "GPT Image 2",
+        provider: "openai",
+        transport: "api",
+        caps: ["t2i"],
+      },
+    ],
+    video: [],
   });
-  models.setMedia.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  loomApiMocks.mediaConfig.mockResolvedValue({
+    providers: {
+      openai: { configured: true, source: "vault", maskedKey: "sk-***1" },
+    },
+    cliStatus: {
+      codex: { available: false, message: "not installed" },
+      grok: { available: false, message: "not installed" },
+    },
+  });
+  loomApiMocks.mediaSaveConfig.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
-    const mediaTab = view.container.querySelector('[data-testid="provider-hub-tab-media"]');
-    expect(mediaTab).not.toBeNull();
-    await click(mediaTab);
+    const imageTab = view.container.querySelector('[data-testid="provider-hub-tab-image"]');
+    expect(imageTab).not.toBeNull();
+    await click(imageTab);
     await act(flush);
 
-    const imageSection = view.container.querySelector('[data-testid="model-role-image"]');
-    expect(imageSection).not.toBeNull();
-    await click(imageSection!.querySelector('button[aria-label="Change Image model"]'));
-    await choose("Image Two");
+    const mediaSection = view.container.querySelector('[data-testid="loom-media-config-section"]');
+    expect(mediaSection).not.toBeNull();
+    expect(view.container.querySelector('[data-testid="model-role-image"]')).toBeNull();
+    const defaultTrigger = mediaSection!.querySelector<HTMLButtonElement>(
+      '[data-testid="loom-media-default-trigger-image"]',
+    );
+    expect(defaultTrigger).not.toBeNull();
+    await click(defaultTrigger);
     await act(flush);
 
-    const alert = imageSection!.querySelector('[role="alert"]');
-    expect(alert?.textContent).toBe("Could not reach the server");
+    const gptImageOption = document.querySelector<HTMLElement>(
+      '[data-testid="loom-media-option-gpt-image-2"]',
+    );
+    expect(gptImageOption).not.toBeNull();
+    await click(gptImageOption);
+    await act(flush);
+
+    const alert = mediaSection!.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("服务连接暂时中断");
     expect(alert?.textContent).not.toContain("Failed to fetch");
   } finally {
     await view.unmount();
   }
 });
 
-it("organizes account model settings into chat and media tabs while mixing ready CLIs with connected providers", async () => {
+it("splits account providers into subscriptions, APIs, and unified local CLI tiers without main model", async () => {
   const virtualClaudeCred = {
     id: "cli:claude-code",
     provider: "claude-code",
@@ -2193,7 +2228,29 @@ it("organizes account model settings into chat and media tabs while mixing ready
     modelId: "claude-sonnet-4-6",
     enabledModelIds: ["claude-sonnet-4-6"],
   };
+  const oauthCredential = {
+    id: "cred-codex-oauth",
+    provider: "openai-codex",
+    label: "",
+    authKind: "oauth",
+    hasKey: true,
+    isDefault: false,
+    modelId: "gpt-5",
+  };
+  models.list.mockResolvedValue([
+    deepseekEntry,
+    {
+      provider: "openai-codex",
+      providerName: "ChatGPT",
+      subscriptionName: "ChatGPT Plus / Pro",
+      id: "gpt-5",
+      label: "GPT-5",
+      auth: "oauth",
+      signIn: "device-code",
+    },
+  ]);
   models.credentials.mockResolvedValue([
+    oauthCredential,
     { ...deepseekCredential, authKind: "api_key" },
     virtualClaudeCred,
   ]);
@@ -2237,7 +2294,26 @@ it("organizes account model settings into chat and media tabs while mixing ready
     managementEnabled: true,
     activeJobs: [],
     providers: [
-      claudeCliStatus,
+      {
+        id: "devin",
+        name: "Devin CLI",
+        binary: "devin",
+        category: "chat",
+        description: "Cognition CLI",
+        installed: false,
+        enabled: false,
+        runtimeSupported: true,
+        adapterProviderId: "devin-cli",
+        models: [{ id: "default", label: "Devin CLI 默认模型" }],
+        loggedIn: false,
+        authSummary: "未检测到命令",
+        installCommand: "curl devin",
+        loginCommand: "devin auth login",
+        docsUrl: "https://docs.devin.ai",
+        managedInstallSupported: false,
+        envVars: [],
+        advanced: {},
+      },
       {
         id: "codex",
         name: "Codex CLI",
@@ -2258,6 +2334,7 @@ it("organizes account model settings into chat and media tabs while mixing ready
         envVars: [],
         advanced: {},
       },
+      claudeCliStatus,
     ],
   });
   loomApiMocks.cliSaveConfig.mockResolvedValue({
@@ -2271,7 +2348,24 @@ it("organizes account model settings into chat and media tabs while mixing ready
         label: "Codex CLI",
         hint: "本机免 Key",
         transport: "cli",
+        capabilities: ["image"],
         caps: ["t2i"],
+      },
+      {
+        id: "runway",
+        label: "Runway",
+        hint: "视频生成",
+        transport: "api",
+        capabilities: ["video"],
+        caps: ["t2v"],
+      },
+      {
+        id: "elevenlabs",
+        label: "ElevenLabs",
+        hint: "音乐与音效",
+        transport: "api",
+        capabilities: ["music"],
+        caps: ["t2m"],
       },
     ],
     image: [
@@ -2283,71 +2377,105 @@ it("organizes account model settings into chat and media tabs while mixing ready
         caps: ["t2i"],
       },
     ],
-    video: [],
+    video: [
+      {
+        id: "runway/gen4-turbo",
+        label: "Runway Gen-4 Turbo",
+        provider: "runway",
+        transport: "api",
+        caps: ["t2v"],
+      },
+    ],
+    music: [
+      {
+        id: "elevenlabs/music-v1",
+        label: "Eleven Music",
+        provider: "elevenlabs",
+        transport: "api",
+        caps: ["t2m"],
+      },
+    ],
   });
   loomApiMocks.mediaConfig.mockResolvedValue({
-    providers: { codex: { configured: true, source: "cli", cliVersion: "0.98.0" } },
+    providers: {
+      codex: { configured: true, source: "cli", cliVersion: "0.98.0" },
+      runway: { configured: false, source: "none" },
+      elevenlabs: { configured: true, source: "vault", maskedKey: "el-***1" },
+    },
     cliStatus: {
       codex: { available: true, version: "0.98.0", message: "ready" },
       grok: { available: false, message: "not ready" },
     },
   });
 
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
     await act(flush);
 
+    expect(view.container.querySelector('[data-testid="model-role-main"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="add-provider-button"]')).not.toBeNull();
+
     const chatTab = view.container.querySelector('[data-testid="provider-hub-tab-chat"]');
-    const mediaTab = view.container.querySelector('[data-testid="provider-hub-tab-media"]');
+    const imageTab = view.container.querySelector('[data-testid="provider-hub-tab-image"]');
+    const videoTab = view.container.querySelector('[data-testid="provider-hub-tab-video"]');
+    const musicTab = view.container.querySelector('[data-testid="provider-hub-tab-music"]');
     expect(chatTab?.getAttribute("aria-selected")).toBe("true");
-    expect(mediaTab?.getAttribute("aria-selected")).toBe("false");
+    expect(imageTab?.getAttribute("aria-selected")).toBe("false");
+    expect(videoTab?.getAttribute("aria-selected")).toBe("false");
+    expect(musicTab?.getAttribute("aria-selected")).toBe("false");
+    expect(imageTab?.textContent).toContain("1");
+    expect(musicTab?.textContent).toContain("1");
 
-    const providersBox = view.container.querySelector('[data-testid="model-providers"]');
-    expect(providersBox).not.toBeNull();
-    expect(providersBox?.textContent).toContain("DeepSeek");
-    expect(providersBox?.textContent).toContain("API");
+    const subsBox = view.container.querySelector('[data-testid="provider-section-subscriptions"]');
+    const apisBox = view.container.querySelector('[data-testid="provider-section-apis"]');
+    expect(subsBox).not.toBeNull();
+    expect(apisBox).not.toBeNull();
+
     expect(
-      providersBox?.querySelector('[data-testid="model-provider-cli:claude-code"]'),
+      subsBox?.querySelector(`[data-testid="model-provider-${oauthCredential.id}"]`),
+    ).not.toBeNull();
+    expect(subsBox?.textContent).toContain("Subscription");
+    expect(
+      subsBox?.querySelector(`[data-testid="model-provider-${deepseekCredential.id}"]`),
     ).toBeNull();
 
-    const mixedClaudeRow = providersBox?.querySelector(
-      '[data-testid="mixed-cli-provider-claude-code"]',
-    );
-    expect(mixedClaudeRow?.textContent).toContain("Claude Code CLI");
-    expect(mixedClaudeRow?.textContent).toContain("本机 CLI");
-
-    const moreCliSection = view.container.querySelector(
-      '[data-testid="loom-cli-providers-section"]',
-    );
-    expect(moreCliSection?.querySelector('[data-testid="loom-cli-provider-codex"]')).not.toBeNull();
     expect(
-      moreCliSection?.querySelector('[data-testid="loom-cli-provider-claude-code"]'),
+      apisBox?.querySelector(`[data-testid="model-provider-${deepseekCredential.id}"]`),
+    ).not.toBeNull();
+    expect(apisBox?.textContent).toContain("API");
+    expect(
+      apisBox?.querySelector(`[data-testid="model-provider-${oauthCredential.id}"]`),
     ).toBeNull();
-    expect(view.container.querySelector('[data-testid="loom-media-config-section"]')).toBeNull();
+    expect(apisBox?.querySelector('[data-testid="model-provider-cli:claude-code"]')).toBeNull();
 
-    const claudeToggle = mixedClaudeRow?.querySelector('[data-testid="cli-toggle-claude-code"]');
+    // All local CLIs live together in one unified section, sorted by tier with uninstalled collapsed.
+    const cliSection = view.container.querySelector('[data-testid="loom-cli-providers-section"]');
+    expect(cliSection).not.toBeNull();
+    const visibleCliIds = [
+      ...(cliSection?.querySelectorAll<HTMLElement>('[data-testid^="loom-cli-provider-"]') ?? []),
+    ].map((el) => el.getAttribute("data-testid"));
+    expect(visibleCliIds).toEqual(["loom-cli-provider-claude-code", "loom-cli-provider-codex"]);
+    expect(cliSection?.querySelector('[data-testid="loom-cli-provider-devin"]')).toBeNull();
+
+    const uninstalledToggle = cliSection?.querySelector('[data-testid="cli-uninstalled-toggle"]');
+    expect(uninstalledToggle).not.toBeNull();
+    await click(uninstalledToggle);
+    expect(cliSection?.querySelector('[data-testid="loom-cli-provider-devin"]')).not.toBeNull();
+
+    const claudeRow = cliSection?.querySelector('[data-testid="loom-cli-provider-claude-code"]');
+    const claudeToggle = claudeRow?.querySelector('[data-testid="cli-toggle-claude-code"]');
     expect(claudeToggle).not.toBeNull();
     await click(claudeToggle);
     await act(flush);
 
     expect(loomApiMocks.cliSaveConfig).toHaveBeenCalledWith("claude-code", { enabled: false });
-    const stayedClaudeRow = view.container
-      .querySelector('[data-testid="model-providers"]')
-      ?.querySelector('[data-testid="mixed-cli-provider-claude-code"]');
-    expect(stayedClaudeRow).not.toBeNull();
     expect(
-      stayedClaudeRow
+      cliSection
         ?.querySelector('[data-testid="cli-toggle-claude-code"]')
         ?.getAttribute("aria-checked"),
     ).toBe("false");
-    expect(
-      view.container
-        .querySelector('[data-testid="loom-cli-providers-section"]')
-        ?.querySelector('[data-testid="loom-cli-provider-claude-code"]'),
-    ).toBeNull();
 
-    // Unified right-column switch also renders for account credentials (e.g. DeepSeek)
-    const deepseekRow = providersBox?.querySelector(
+    const deepseekRow = apisBox?.querySelector(
       `[data-testid="model-provider-${deepseekCredential.id}"]`,
     );
     const credentialToggle = deepseekRow?.querySelector(
@@ -2356,6 +2484,7 @@ it("organizes account model settings into chat and media tabs while mixing ready
     expect(credentialToggle).not.toBeNull();
     expect(credentialToggle?.getAttribute("aria-checked")).toBe("true");
     models.credentials.mockResolvedValue([
+      oauthCredential,
       { ...deepseekCredential, authKind: "api_key", disabled: true },
     ]);
     await click(credentialToggle);
@@ -2367,24 +2496,66 @@ it("organizes account model settings into chat and media tabs while mixing ready
         ?.getAttribute("aria-checked"),
     ).toBe("false");
 
-    await click(mediaTab);
+    await click(imageTab);
     await act(flush);
 
-    expect(mediaTab?.getAttribute("aria-selected")).toBe("true");
-    expect(view.container.querySelector('[data-testid="model-providers"]')).toBeNull();
+    expect(imageTab?.getAttribute("aria-selected")).toBe("true");
+    expect(view.container.querySelector('[data-testid="provider-section-apis"]')).toBeNull();
     expect(
-      view.container.querySelector('[data-testid="loom-media-config-section"]'),
+      view.container
+        .querySelector('[data-testid="loom-media-config-section"]')
+        ?.getAttribute("data-modality"),
+    ).toBe("image");
+    expect(
+      view.container.querySelector('[data-testid="loom-media-provider-codex"]'),
     ).not.toBeNull();
-    expect(view.container.querySelector('[data-testid="model-role-image"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-testid="loom-media-provider-runway"]')).toBeNull();
+
+    await click(videoTab);
+    await act(flush);
+    expect(videoTab?.getAttribute("aria-selected")).toBe("true");
+    expect(
+      view.container
+        .querySelector('[data-testid="loom-media-config-section"]')
+        ?.getAttribute("data-modality"),
+    ).toBe("video");
+    expect(
+      view.container.querySelector('[data-testid="loom-media-provider-runway"]'),
+    ).not.toBeNull();
+    expect(view.container.querySelector('[data-testid="loom-media-provider-codex"]')).toBeNull();
+
+    await click(musicTab);
+    await act(flush);
+    expect(musicTab?.getAttribute("aria-selected")).toBe("true");
+    expect(
+      view.container
+        .querySelector('[data-testid="loom-media-config-section"]')
+        ?.getAttribute("data-modality"),
+    ).toBe("music");
+    expect(
+      view.container.querySelector('[data-testid="loom-media-provider-elevenlabs"]'),
+    ).not.toBeNull();
+    expect(view.container.querySelector('[data-testid="loom-media-provider-runway"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="model-role-image"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="model-role-video"]')).toBeNull();
   } finally {
     await view.unmount();
   }
 });
 
-it("deduplicates Add provider entries and surfaces 自定义 API at the top", async () => {
+it("opens Add Provider modal with subscription & API tabs, inline 自定义 API button, and preset deduplication", async () => {
   models.credentials.mockResolvedValue([{ ...deepseekCredential, authKind: "api_key" }]);
   models.list.mockResolvedValue([
     deepseekEntry,
+    {
+      provider: "openai-codex",
+      providerName: "ChatGPT",
+      subscriptionName: "ChatGPT Plus / Pro",
+      id: "gpt-5",
+      label: "GPT-5",
+      auth: "oauth",
+      signIn: "device-code",
+    },
     {
       provider: "claude-code",
       providerName: "Claude Code CLI",
@@ -2411,26 +2582,143 @@ it("deduplicates Add provider entries and surfaces 自定义 API at the top", as
     },
   ]);
 
-  const view = await renderSettings();
+  const view = await renderAccountHub();
   try {
-    await click(buttons(providersSection() as HTMLElement, "Add provider")[0]);
-    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(
-      (entry) => entry.textContent ?? "",
-    );
+    await click(view.container.querySelector('[data-testid="add-provider-button"]'));
+    expect(document.querySelector('[data-testid="add-provider-modal"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="add-provider-tabs"]')).not.toBeNull();
 
-    expect(options[0]).toContain("自定义 API（OpenAI / Anthropic 兼容）");
-    expect(options.some((text) => text.includes("火山方舟 Ark"))).toBe(true);
-    expect(options.some((text) => text.includes("DeepSeek API (兼容)"))).toBe(false);
-    expect(options.some((text) => text.includes("Claude Code CLI"))).toBe(false);
+    // Tab 1 defaults to Official Subscriptions and never lists CLI-only runtimes.
+    const subsList = document.querySelector('[data-testid="add-provider-subscription-list"]');
+    expect(subsList?.textContent).toContain("ChatGPT Subscription");
+    expect(subsList?.textContent).not.toContain("Claude Code CLI");
 
-    await click(
-      [...document.querySelectorAll('[role="option"]')].find((entry) =>
-        entry.textContent?.includes("自定义 API（OpenAI / Anthropic 兼容）"),
-      ),
-    );
+    await click(document.querySelector('[data-testid="add-provider-tab-api"]'));
+    const apiList = document.querySelector('[data-testid="add-provider-api-list"]');
+    expect(apiList).not.toBeNull();
+    expect(document.querySelector('[data-testid="add-provider-api-filters"]')).not.toBeNull();
+
+    const apiOptions = [
+      ...(apiList?.querySelectorAll<HTMLElement>('[data-testid^="add-provider-option-"]') ?? []),
+    ].map((entry) => entry.textContent ?? "");
+
+    expect(apiOptions[0]).toContain("Custom API");
+    expect(apiOptions.some((text) => text.includes("火山方舟 Ark"))).toBe(true);
+    expect(apiOptions.some((text) => text.includes("DeepSeek API (兼容)"))).toBe(false);
+    expect(apiOptions.some((text) => text.includes("Claude Code CLI"))).toBe(false);
+
+    await click(document.querySelector('[data-testid="add-provider-option-custom-api"]'));
+    expect(document.querySelector('[data-testid="add-provider-back"]')).not.toBeNull();
+    const modalText =
+      document.querySelector('[data-testid="add-provider-modal"]')?.textContent ?? "";
+    expect(modalText).toContain("OpenAI / Anthropic Compatible");
+    expect(modalText).not.toContain("Custom API");
+    expect(modalText).not.toContain("OpenAI-compatible");
+    expect(document.querySelector('[aria-label="Protocol"]')).not.toBeNull();
     expect(
-      view.container.querySelector('input[aria-label="OpenAI-compatible server URL"]'),
+      document.querySelector('input[aria-label="OpenAI-compatible server URL"]'),
     ).not.toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("hides modal switcher tabs when opened from section buttons and auto-scans on 本地服务 tab", async () => {
+  models.credentials.mockResolvedValue([]);
+  models.list.mockResolvedValue([deepseekEntry, compatibleEntry]);
+  loomApiMocks.probeLocal.mockResolvedValueOnce({
+    servers: [
+      {
+        id: "ollama",
+        name: "Ollama",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        reachable: false,
+        models: [],
+      },
+    ],
+  });
+
+  const view = await renderAccountHub();
+  try {
+    await click(buttons(view.container, "Add subscription")[0]);
+    expect(document.querySelector('[data-testid="add-provider-modal"]')?.textContent).toContain(
+      "Add official subscription",
+    );
+    expect(document.querySelector('[data-testid="add-provider-tabs"]')).toBeNull();
+    await click(document.querySelector('button[aria-label="Close add provider dialog"]'));
+
+    await click(buttons(view.container, "Add API")[0]);
+    expect(document.querySelector('[data-testid="add-provider-modal"]')?.textContent).toContain(
+      "Add API & Plans",
+    );
+    expect(document.querySelector('[data-testid="add-provider-tabs"]')).toBeNull();
+
+    await click(document.querySelector('[data-testid="add-provider-filter-local"]'));
+    await act(flush);
+    expect(loomApiMocks.probeLocal).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-testid="local-model-empty"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="local-model-server-ollama"]')).toBeNull();
+
+    loomApiMocks.probeLocal.mockResolvedValueOnce({
+      servers: [
+        {
+          id: "lmstudio",
+          name: "LM Studio",
+          baseUrl: "http://127.0.0.1:1234/v1",
+          reachable: true,
+          models: ["qwen2.5-coder"],
+        },
+      ],
+    });
+    await click(document.querySelector('[data-testid="local-model-probe-button"]'));
+    await act(flush);
+    expect(document.querySelector('[data-testid="local-model-empty"]')).toBeNull();
+    expect(
+      document.querySelector('[data-testid="local-model-server-lmstudio"]')?.textContent,
+    ).toContain("LM Studio");
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("localizes compatible endpoint preset name, badge, and description in English mode", async () => {
+  models.credentials.mockResolvedValue([]);
+  models.list.mockResolvedValue([
+    {
+      ...compatibleEntry,
+      endpointPresets: [
+        {
+          id: "volcengine-ark",
+          category: "cloud",
+          name: "火山方舟 Ark",
+          nameEn: "Volcengine Ark",
+          badge: "本地",
+          badgeEn: "Local",
+          description: "火山引擎豆包与多模型推理平台",
+          descriptionEn: "Volcengine Doubao & multi-model inference platform",
+          baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+        },
+      ],
+    },
+  ]);
+
+  const view = await renderAccountHub();
+  try {
+    await click(view.container.querySelector('[data-testid="add-provider-button"]'));
+    await click(document.querySelector('[data-testid="add-provider-tab-api"]'));
+    const apiList = document.querySelector('[data-testid="add-provider-api-list"]');
+    expect(apiList?.textContent).toContain("Volcengine Ark");
+    expect(apiList?.textContent).toContain("Local");
+    expect(apiList?.textContent).not.toContain("火山方舟 Ark");
+
+    const presetBtn = apiList?.querySelector<HTMLElement>(
+      '[data-testid="add-provider-option-openai-compatible:preset"]',
+    );
+    await click(presetBtn);
+    const infoText =
+      document.querySelector('[data-testid="compatible-preset-info"]')?.textContent ?? "";
+    expect(infoText).toContain("Volcengine Doubao & multi-model inference platform");
+    expect(infoText).not.toContain("火山引擎豆包");
   } finally {
     await view.unmount();
   }

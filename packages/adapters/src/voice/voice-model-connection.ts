@@ -1,3 +1,4 @@
+import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
 import type { SecretStore } from "@opendesignbot/adapter-kit";
 import { VoiceAccountError } from "@opendesignbot/adapter-kit";
 import type { PrismaClient } from "@opendesignbot/db";
@@ -11,6 +12,7 @@ import {
   modelProviderAllowed,
   modelProviderAllowlist,
 } from "../models/model-provider-allowlist.js";
+import { resolveSharedLoomDataDir } from "../routines/routine-extras-store.js";
 import { isRetiredModelCredentialError } from "../runtime/pi/models/pi-oauth.js";
 import type { SecretCleanupDeps } from "../secrets/secret-cleanup.js";
 import { voiceCatalogEntry } from "./voice-factory.js";
@@ -84,10 +86,11 @@ export async function resolveVoiceKey(
       `Connect ${voiceCatalogEntry(provider)?.name ?? provider} in Models settings.`,
     );
   const owner = { userId: scope.userId };
+  const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
   const credential = link.credentialId
     ? await findModelCredentialById(deps.prisma, owner, link.credentialId, provider)
     : await findModelCredential(deps.prisma, owner, provider);
-  if (!credential) throw missing();
+  if (!credential || disabledIds.has(credential.id)) throw missing();
   return withModelCredentialLock(credential.secretId, async () => {
     const row = await deps.prisma.secret.findFirst({
       where: { id: credential.secretId, userId: scope.userId, spaceId: null },

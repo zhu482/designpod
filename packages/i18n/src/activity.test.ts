@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import type { RunActivityRow } from "@opendesignbot/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import { messages as germanMessages } from "../locales/de/messages.po";
+import { messages as zhCnMessages } from "../locales/zh-CN/messages.po";
 import {
   activityPreview,
   formatRelativeTime,
@@ -9,9 +9,9 @@ import {
   runStatusLabel,
 } from "./activity";
 
-function german() {
-  i18n.load("de", germanMessages);
-  i18n.activate("de");
+function chinese() {
+  i18n.load("zh-CN", zhCnMessages);
+  i18n.activate("zh-CN");
 }
 
 afterEach(() => i18n.activate("en"));
@@ -76,24 +76,22 @@ describe("activityPreview", () => {
         ...overrides,
       });
     expect(preview()).toBe("Update from Maya: Ready");
-    german();
-    expect(preview()).toBe("Update von Maya: Ready");
+    chinese();
+    expect(preview()).toBe("来自 Maya 的更新：Ready");
     expect(preview({ agentMessage: { fromBotName: "Maya", kind: "update", text: "" } })).toBe(
-      "Update von Maya",
+      "来自 Maya 的更新",
     );
     expect(preview({ agentMessage: { fromBotName: " ", kind: "request", text: "Ready" } })).toBe(
-      "Ein anderer Agent fragt: Ready",
+      "其他智能体 问：Ready",
     );
     expect(preview({ agentMessage: { fromBotName: " ", kind: "request", text: "" } })).toBe(
-      "Ein anderer Agent fragt",
+      "其他智能体 问",
     );
     expect(preview({ agentMessage: { fromBotName: "Maya", kind: "request", text: "Ready" } })).toBe(
-      "Maya fragt: Ready",
+      "Maya 问：Ready",
     );
     expect(preview({ agentMessage: null, promptSnippet: "" })).toBe("");
-    expect(preview({ agentMessage: { kind: "unknown" } })).toBe(
-      "Nachricht von einem anderen Agenten",
-    );
+    expect(preview({ agentMessage: { kind: "unknown" } })).toBe("来自其他智能体的消息");
   });
 
   it("preserves composed snippets from older servers without agentMessage", () => {
@@ -128,9 +126,9 @@ describe("routineRunLateLabel", () => {
     expect(routineRunLateLabel({ ...run, lateSince: "2026-01-02T09:30:00Z" })).toBe(
       "Started 2h late",
     );
-    german();
+    chinese();
     expect(routineRunLateLabel({ ...run, lateSince: "2025-12-30T12:00:00Z" })).toBe(
-      "3 T. verspätet gestartet",
+      "延迟 3 天开始",
     );
   });
 });

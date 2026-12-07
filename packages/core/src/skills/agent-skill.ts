@@ -395,21 +395,75 @@ function stripRoutineSkillMention(prompt: string, name: string): string {
   return parts.join("");
 }
 
+/** Extract one or more consecutive composer-forced `/Name` prefixes matching catalog skills. */
+function extractForcedSkills<T extends Pick<SkillRecord, "name">>(
+  prompt: string,
+  skills: readonly T[],
+): { matched: T[]; rest: string } {
+  const matched: T[] = [];
+  const seen = new Set<string>();
+  let remaining = prompt;
+  while (true) {
+    const forced = extractForcedSkillName(remaining);
+    if (!forced) break;
+    const skill = findSkillByName(skills, forced.name);
+    if (!skill) break;
+    const key = skill.name.trim().toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      matched.push(skill);
+    }
+    remaining = forced.rest;
+  }
+  return { matched, rest: remaining };
+}
+
+/** Returns the canonical names of skills expanded from forced `/Name` or routine `@Name` references. */
+export function resolveExpandedSkillNames(
+  prompt: string,
+  skills: readonly Pick<SkillRecord, "name">[],
+): string[] {
+  const forced = extractForcedSkills(prompt, skills);
+  if (forced.matched.length > 0) {
+    return forced.matched.map((skill) => skill.name);
+  }
+  const mentions = extractRoutineSkillMentions(
+    prompt,
+    skills.map((skill) => skill.name),
+  );
+  if (mentions.length === 0) return [];
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const mention of mentions) {
+    const skill = findSkillByName(skills, mention);
+    if (!skill) continue;
+    const key = skill.name.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(skill.name);
+  }
+  return names;
+}
+
 /** Expand forced `/Name` or routine `@Name` mentions into full skill bodies for the task prompt. */
 export function expandSkillReferencesInPrompt(
   prompt: string,
   skills: readonly SkillRecord[],
 ): string {
-  const forced = extractForcedSkillName(prompt);
-  if (forced) {
-    const skill = findSkillByName(skills, forced.name);
-    if (skill) {
-      // Routines expand at fire time into `Use skill: …`; run time expands again — stay idempotent.
-      if (restAlreadyIncludesSkillContent(forced.rest, skill.content)) {
-        return prompt.trimStart();
-      }
-      return formatForcedSkillPrompt(skill.name, skill.content, forced.rest);
+  const forced = extractForcedSkills(prompt, skills);
+  if (forced.matched.length === 1) {
+    const skill = forced.matched[0]!;
+    // Routines expand at fire time into `Use skill: …`; run time expands again — stay idempotent.
+    if (restAlreadyIncludesSkillContent(forced.rest, skill.content)) {
+      return prompt.trimStart();
     }
+    return formatForcedSkillPrompt(skill.name, skill.content, forced.rest);
+  }
+  if (forced.matched.length > 1) {
+    const blocks = forced.matched.map((skill) =>
+      formatForcedSkillPrompt(skill.name, skill.content),
+    );
+    return [...blocks, forced.rest].filter((part) => part.trim()).join("\n\n");
   }
 
   const mentions = extractRoutineSkillMentions(

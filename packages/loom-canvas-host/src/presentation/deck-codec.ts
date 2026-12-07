@@ -1,4 +1,5 @@
-import { DEFAULT_BLANK_SLIDE_BODY } from "./runtime";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
+import { DEFAULT_BLANK_SLIDE_BODY, getDefaultBlankSlideBody } from "./runtime";
 
 export type LoomPresentationAspectRatioId = "16:9" | "4:3" | "16:10" | "1:1" | "3:4" | "9:16";
 
@@ -57,13 +58,13 @@ function escapeText(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function inferSlideTitle(container: Element, index: number, explicit?: string | null): string {
+function inferSlideTitle(container: Element, index: number, explicit?: string | null, locale?: string | null): string {
   const trimmedExplicit = explicit?.trim();
   if (trimmedExplicit) return trimmedExplicit.slice(0, 48);
   const heading = container.querySelector("h1, h2, h3");
   const text = heading?.textContent?.replace(/\s+/g, " ").trim();
   if (text) return text.slice(0, 36);
-  return `第 ${index + 1} 页`;
+  return pickLocaleText(locale, `第 ${index + 1} 页`, `Slide ${index + 1}`);
 }
 
 function collectHeadMarkup(doc: Document): string {
@@ -145,13 +146,14 @@ export function createSlideId(index: number): string {
 
 export function createBlankSlide(
   index: number,
-  bodyHtml = DEFAULT_BLANK_SLIDE_BODY,
+  bodyHtml?: string,
   notes = "",
+  locale?: string | null,
 ): LoomPresentationSlide {
   return {
     id: createSlideId(index),
-    title: `第 ${index + 1} 页`,
-    bodyHtml,
+    title: pickLocaleText(locale, `第 ${index + 1} 页`, `Slide ${index + 1}`),
+    bodyHtml: bodyHtml ?? getDefaultBlankSlideBody(locale),
     styleAttr: "",
     classAttr: "",
     notes,
@@ -165,19 +167,25 @@ function readSpeakerNotes(el: Element): string {
   return aside?.textContent?.trim() ?? "";
 }
 
-export function parsePresentationDeck(rawHtml: string, fallbackTitle = "未命名演示"): LoomPresentationDeck {
+export function parsePresentationDeck(
+  rawHtml: string,
+  fallbackTitle?: string,
+  locale?: string | null,
+): LoomPresentationDeck {
+  const resolvedFallbackTitle = fallbackTitle ?? pickLocaleText(locale, "未命名演示", "Untitled Presentation");
+  const defaultBody = getDefaultBlankSlideBody(locale);
   if (typeof DOMParser === "undefined") {
     return {
-      title: fallbackTitle,
+      title: resolvedFallbackTitle,
       headMarkup: '<script src="https://cdn.tailwindcss.com"></script>',
       aspectRatio: "16:9",
-      slides: [createBlankSlide(0, rawHtml)],
+      slides: [createBlankSlide(0, rawHtml, "", locale)],
     };
   }
 
   const parser = new DOMParser();
   const doc = parser.parseFromString(rawHtml || "", "text/html");
-  const title = doc.title?.trim() || fallbackTitle;
+  const title = doc.title?.trim() || resolvedFallbackTitle;
   const aspectRatio = resolveAspectRatioId(doc);
   const headMarkup = collectHeadMarkup(doc);
   const candidates = detectSlideElements(doc);
@@ -202,8 +210,8 @@ export function parsePresentationDeck(rawHtml: string, fallbackTitle = "未命�
       const bodyHtml = clone instanceof Element ? clone.innerHTML.trim() : "";
       return {
         id: explicitId || createSlideId(index),
-        title: inferSlideTitle(el, index, explicitTitle),
-        bodyHtml: bodyHtml || DEFAULT_BLANK_SLIDE_BODY,
+        title: inferSlideTitle(el, index, explicitTitle, locale),
+        bodyHtml: bodyHtml || defaultBody,
         styleAttr: rawStyle,
         classAttr: rawClass,
         notes,
@@ -216,7 +224,7 @@ export function parsePresentationDeck(rawHtml: string, fallbackTitle = "未命�
   if (bodyClone instanceof Element) {
     const notes = readSpeakerNotes(doc.body);
     stripNavigationChrome(bodyClone);
-    const bodyHtml = bodyClone.innerHTML.trim() || DEFAULT_BLANK_SLIDE_BODY;
+    const bodyHtml = bodyClone.innerHTML.trim() || defaultBody;
     return {
       title,
       headMarkup,
@@ -224,7 +232,7 @@ export function parsePresentationDeck(rawHtml: string, fallbackTitle = "未命�
       slides: [
         {
           id: createSlideId(0),
-          title: inferSlideTitle(bodyClone, 0, null),
+          title: inferSlideTitle(bodyClone, 0, null, locale),
           bodyHtml,
           styleAttr: (doc.body.getAttribute("style") || "").trim(),
           classAttr: (doc.body.getAttribute("class") || "").trim(),
@@ -238,7 +246,7 @@ export function parsePresentationDeck(rawHtml: string, fallbackTitle = "未命�
     title,
     headMarkup,
     aspectRatio,
-    slides: [createBlankSlide(0)],
+    slides: [createBlankSlide(0, DEFAULT_BLANK_SLIDE_BODY, "", locale)],
   };
 }
 
@@ -286,6 +294,7 @@ export function extractSlideFromSingleDocument(
   slideDocHtml: string,
   previous: LoomPresentationSlide,
   index: number,
+  locale?: string | null,
 ): LoomPresentationSlide {
   if (typeof DOMParser === "undefined") {
     return { ...previous, bodyHtml: slideDocHtml };
@@ -308,16 +317,16 @@ export function extractSlideFromSingleDocument(
 
   return {
     id: previous.id,
-    title: inferSlideTitle(doc.body, index, null),
-    bodyHtml: bodyHtml || DEFAULT_BLANK_SLIDE_BODY,
+    title: inferSlideTitle(doc.body, index, null, locale),
+    bodyHtml: bodyHtml || getDefaultBlankSlideBody(locale),
     classAttr,
     styleAttr,
     notes: previous.notes,
   };
 }
 
-export function buildPrintableDeckHtml(deck: LoomPresentationDeck): string {
-  const safeSlides = deck.slides.length > 0 ? deck.slides : [createBlankSlide(0)];
+export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: string | null): string {
+  const safeSlides = deck.slides.length > 0 ? deck.slides : [createBlankSlide(0, undefined, "", locale)];
   const { width, height } = getPresentationAspectRatio(deck.aspectRatio);
   const pages = safeSlides
     .map((slide) => {
@@ -332,11 +341,12 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck): string {
     })
     .join("\n");
 
+  const docLang = isZhLocale(locale) ? "zh-CN" : "en";
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${docLang}">
 <head>
   <meta charset="UTF-8" />
-  <title>${escapeText(deck.title || "未命名演示")}</title>
+  <title>${escapeText(deck.title || pickLocaleText(locale, "未命名演示", "Untitled Presentation"))}</title>
   ${deck.headMarkup}
   <style data-loom-print-runtime="1">
     @page {
@@ -377,11 +387,15 @@ ${pages}
 </html>`;
 }
 
-export function serializePresentationDeck(deck: LoomPresentationDeck): string {
-  const safeSlides = deck.slides.length > 0 ? deck.slides : [createBlankSlide(0)];
+export function serializePresentationDeck(deck: LoomPresentationDeck, locale?: string | null): string {
+  const safeSlides = deck.slides.length > 0 ? deck.slides : [createBlankSlide(0, undefined, "", locale)];
   const total = safeSlides.length;
   const ratio = getPresentationAspectRatio(deck.aspectRatio);
   const { width, height } = ratio;
+  const docLang = isZhLocale(locale) ? "zh-CN" : "en";
+  const controlsAria = pickLocaleText(locale, "幻灯片控制", "Slide controls");
+  const prevLabel = pickLocaleText(locale, "上一页", "Previous");
+  const nextLabel = pickLocaleText(locale, "下一页", "Next");
 
   const slideSections = safeSlides
     .map((slide, index) => {
@@ -400,12 +414,12 @@ export function serializePresentationDeck(deck: LoomPresentationDeck): string {
     .join("\n\n");
 
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${docLang}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="loom-presentation-ratio" content="${ratio.id}" />
-  <title>${escapeText(deck.title || "未命名演示")}</title>
+  <title>${escapeText(deck.title || pickLocaleText(locale, "未命名演示", "Untitled Presentation"))}</title>
   ${deck.headMarkup}
   <style data-loom-deck-runtime="1">
     html, body {
@@ -472,10 +486,10 @@ export function serializePresentationDeck(deck: LoomPresentationDeck): string {
 ${slideSections}
   </main>
 
-  <nav class="loom-deck-controls" aria-label="幻灯片控制">
-    <button type="button" data-deck-prev aria-label="上一页">上一页</button>
+  <nav class="loom-deck-controls" aria-label="${controlsAria}">
+    <button type="button" data-deck-prev aria-label="${prevLabel}">${prevLabel}</button>
     <span data-deck-counter>1 / ${total}</span>
-    <button type="button" data-deck-next aria-label="下一页">下一页</button>
+    <button type="button" data-deck-next aria-label="${nextLabel}">${nextLabel}</button>
   </nav>
 
   <script data-loom-deck-runtime="1">

@@ -20,4 +20,16 @@ describe("cliEnv PATH precedence", () => {
       parts.indexOf("/usr/bin"),
     );
   });
+
+  it("passes ALL_PROXY and all_proxy through to CLI subprocesses while filtering unrelated secrets", () => {
+    const env = cliEnv({
+      HOME: "/Users/tester",
+      ALL_PROXY: "socks5://127.0.0.1:7890",
+      all_proxy: "socks5://127.0.0.1:7890",
+      UNRELATED_SECRET: "should-not-leak",
+    });
+    expect(env.ALL_PROXY).toBe("socks5://127.0.0.1:7890");
+    expect(env.all_proxy).toBe("socks5://127.0.0.1:7890");
+    expect(env.UNRELATED_SECRET).toBeUndefined();
+  });
 });

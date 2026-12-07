@@ -41,6 +41,7 @@ export type ConnectionFormFields = {
   gatewayId: string;
   projectId?: string;
   region?: string;
+  resourceName?: string;
   /** Present only for a provider that can restrict data retention. */
   zeroDataRetention?: boolean;
 };
@@ -89,6 +90,7 @@ export function connectionFormFields(input: {
     | "gatewayId"
     | "projectId"
     | "region"
+    | "resourceName"
     | "zeroDataRetention"
   >;
   /** Prefills a new OpenAI-compatible connection, such as a hosted preset. */
@@ -120,6 +122,11 @@ export function connectionFormFields(input: {
       (entry) => entry.provider === provider && entry.routingFields?.includes("projectId"),
     )
       ? { projectId: credential?.projectId ?? "", region: credential?.region ?? "global" }
+      : {}),
+    ...(catalog.some(
+      (entry) => entry.provider === provider && entry.routingFields?.includes("resourceName"),
+    )
+      ? { resourceName: credential?.resourceName ?? "" }
       : {}),
     ...(catalog.some((entry) => entry.provider === provider && entry.dataRetentionControl)
       ? { zeroDataRetention: credential?.zeroDataRetention === true }
@@ -192,7 +199,10 @@ export function modelConnectRequest(input: {
     ModelCatalogEntry,
     "provider" | "providerName" | "id" | "thinkingLevels" | "routingFields" | "dataRetentionControl"
   >;
-  credential?: Pick<ModelCredential, "modelId" | "thinkingLevel" | "projectId" | "region">;
+  credential?: Pick<
+    ModelCredential,
+    "modelId" | "thinkingLevel" | "projectId" | "region" | "resourceName"
+  >;
   credentialId: string | null;
   settingsOnly?: boolean;
   makeDefault?: { makeDefault: boolean; scope: SettingsScope };

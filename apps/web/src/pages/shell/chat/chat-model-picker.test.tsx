@@ -94,21 +94,18 @@ describe("ChatModelPicker", () => {
     expect(document.querySelector('input[aria-label="Search models"]')).toBeNull();
   });
 
-  it("marks text-only rows and the selected model in a long list", () => {
+  it("omits text-only image-off warning icons on the trigger and model rows", () => {
     const list = choices(11).map((choice) =>
       choice.modelId === "vendor/model-3c" ? { ...choice, images: false } : choice,
     );
     render(list, "openrouter::vendor/model-3c");
     const trigger = container.querySelector<HTMLButtonElement>("button#model")!;
-    expect(trigger.querySelector('[title="Can\'t read images"]')).not.toBeNull();
+    expect(trigger.querySelector('[title="Can\'t read images"]')).toBeNull();
     act(() => trigger.click());
     const marked = options().filter((option) =>
       option.querySelector('[title="Can\'t read images"]'),
     );
-    expect(marked.map((option) => option.textContent)).toEqual(["Model 3"]);
-    expect(marked[0]?.getAttribute("aria-describedby")).toBe(
-      trigger.getAttribute("aria-describedby"),
-    );
+    expect(marked).toHaveLength(0);
   });
 
   it("searches a long list by name or id and picks from it", () => {

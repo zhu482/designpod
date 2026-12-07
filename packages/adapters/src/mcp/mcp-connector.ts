@@ -550,6 +550,23 @@ export class McpConnector implements ConnectorProvider {
               catalogGroup,
             ),
           ];
+        // A pre-installed / newly added remote server awaiting initial OAuth stays quiet
+        // until the user authorizes it, avoiding noisy 401 probes on unrelated chats.
+        if (
+          !live &&
+          server.transport !== "stdio" &&
+          !server.secretId &&
+          server.healthStatus === "unknown" &&
+          server.healthMessage === "Connect this server's account to check it."
+        ) {
+          return [
+            unavailableTool(
+              server,
+              "awaiting OAuth sign-in in Integrations / MCP settings",
+              catalogGroup,
+            ),
+          ];
+        }
         // A server that just failed is not retried on every turn; a live session, a new
         // revision (the user changed it), or a later successful check recorded by any
         // process (e.g. Test connection in the API) ends the wait early.

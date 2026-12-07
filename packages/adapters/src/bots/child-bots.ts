@@ -1,3 +1,4 @@
+import { cleanupLoomBotData, cleanupLoomGroupData } from "@loom/engine/lifecycle-cleanup";
 import type {
   AdapterContext,
   AgentHomeStore,
@@ -520,10 +521,14 @@ export async function destroyBot(
       });
       const meetingRetirements = await deps.meetings?.recordBotRetirements(tx, bot);
       await tx.bot.delete({ where: { id: bot.id } });
+      let removedWebhookSecret: { id: string; ciphertext: string } | null = null;
       if (webhookSecretId) {
-        await tx.secret.deleteMany({
-          where: { id: webhookSecretId, kind: "webhook", spaceId: bot.spaceId },
+        const secretWhere = { id: webhookSecretId, kind: "webhook", spaceId: bot.spaceId };
+        removedWebhookSecret = await tx.secret.findFirst({
+          where: secretWhere,
+          select: { id: true, ciphertext: true },
         });
+        await tx.secret.deleteMany({ where: secretWhere });
       }
       if (dedicated) await tx.computer.delete({ where: { id: dedicated.id } });
       return {
@@ -539,6 +544,7 @@ export async function destroyBot(
         groupMemory: groupCleanup.memory,
         cancelledGroupRuns: groupCleanup.cancelledRuns,
         pageShareSecrets: [...pageShareSecrets, ...groupCleanup.pageShareSecrets],
+        removedWebhookSecret,
       };
     }, THREAD_LOCK_TRANSACTION_OPTIONS),
   );
@@ -620,7 +626,23 @@ export async function destroyBot(
   if (artifactStore) {
     await removeStoredArtifacts(artifactStore, deletion.artifactKeys, context);
   }
-  if (deps.secretStore) await forgetPageShareSecrets(deps.secretStore, deletion.pageShareSecrets);
+  if (deps.secretStore) {
+    await forgetPageShareSecrets(deps.secretStore, deletion.pageShareSecrets);
+    if (deletion.removedWebhookSecret) {
+      await deps.secretStore
+        .delete(deletion.removedWebhookSecret.ciphertext, deletion.removedWebhookSecret.id)
+        .catch(() => undefined);
+    }
+  }
+  cleanupLoomBotData(
+    deps.dataDir,
+    bot.spaceId,
+    bot.id,
+    routines.map((r) => r.id),
+  );
+  for (const groupId of deletion.removedGroupIds) {
+    cleanupLoomGroupData(deps.dataDir, bot.spaceId, groupId);
+  }
   return { removedGroupIds: deletion.removedGroupIds };
 }
 

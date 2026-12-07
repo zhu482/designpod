@@ -1,4 +1,5 @@
-import { canvasNodeCopy } from '../locales/node-catalog';
+import { canvasNodeCopy, resolveCanvasLocale } from '../locales/node-catalog';
+import { getCanvasActiveLocale } from '../platform/canvas-locale';
 export type CanvasNodeCreationKind = 'image' | 'text' | 'sketch' | 'storyboard' | 'video' | 'clip' | 'page' | 'presentation' | 'browser' | 'design-system' | 'table' | 'chart' | 'audio';
 
 /** One-shot host request to create a real node through the canvas state path. */
@@ -105,20 +106,35 @@ export function excludedCanvasDownstreamKinds(sourceKind: CanvasNodeCreationKind
 export function canvasConnectionRejectionReason(
   sourceKind: string | undefined,
   targetKind: string | undefined,
+  locale?: string | null,
 ): string | null {
   if (!targetKind) return null;
+  const isZh = resolveCanvasLocale(locale ?? getCanvasActiveLocale()) === 'zh-CN';
   if (targetKind === 'sketch') {
-    return '白板卡片暂不支持连入上游内容，可从白板向右连出给其他卡片';
+    return isZh
+      ? '白板卡片暂不支持连入上游内容，可从白板向右连出给其他卡片'
+      : 'Whiteboard cards do not accept incoming links; wire from the right handle instead';
   }
   if (targetKind === 'browser') {
-    return '浏览器卡片暂不支持连入上游内容，可从浏览器向右连出给其他卡片';
+    return isZh
+      ? '浏览器卡片暂不支持连入上游内容，可从浏览器向右连出给其他卡片'
+      : 'Browser cards do not accept incoming links; wire from the right handle instead';
+  }
+  if (targetKind === 'design-system') {
+    return isZh
+      ? '设计规范卡暂不支持连入上游内容，可从设计规范向右连出给其他卡片'
+      : 'Design system cards do not accept incoming links; wire from the right handle instead';
   }
   if (!sourceKind) return null;
   if (sourceKind === 'storyboard' && targetKind === 'storyboard') {
-    return '镜头脚本暂不支持连入另一张镜头脚本';
+    return isZh
+      ? '镜头脚本暂不支持连入另一张镜头脚本'
+      : 'Storyboard cards cannot connect to another storyboard';
   }
   if (targetKind === 'clip' && !CLIP_COMPATIBLE_SOURCES.has(sourceKind)) {
-    return '剪辑时间线仅支持连入图片、视频或剪辑成片';
+    return isZh
+      ? '剪辑时间线仅支持连入图片、视频或剪辑成片'
+      : 'Timeline only accepts images, videos, or exported clips';
   }
   return null;
 }

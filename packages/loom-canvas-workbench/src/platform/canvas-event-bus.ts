@@ -53,6 +53,7 @@ export interface LoomCanvasNodeSummary {
   browserUrl?: string;
   browserSessionId?: string;
   filePath?: string;
+  previewUrl?: string;
   textExcerpt?: string;
 }
 
@@ -112,6 +113,53 @@ export interface LoomCanvasToolActionDetail {
   initialText?: string;
 }
 
+export interface LoomCanvasCollabPeer {
+  readonly clientId: string;
+  readonly userId: string;
+  readonly name: string;
+  readonly email?: string;
+  readonly image?: string | null;
+  readonly color: string;
+  readonly selectedNodeIds: readonly string[];
+  readonly editingNodeId: string | null;
+}
+
+export interface LoomCanvasCollabDragNodePosition {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface LoomCanvasCollabLocalCursorDetail {
+  readonly x: number;
+  readonly y: number;
+  readonly visible: boolean;
+}
+
+export interface LoomCanvasCollabLocalDragDetail {
+  readonly active: boolean;
+  readonly nodes: readonly LoomCanvasCollabDragNodePosition[];
+}
+
+export interface LoomCanvasCollabRemoteCursorDetail {
+  readonly clientId: string;
+  readonly name: string;
+  readonly color: string;
+  readonly x: number;
+  readonly y: number;
+  readonly visible: boolean;
+  readonly at: number;
+}
+
+export interface LoomCanvasCollabRemoteDragDetail {
+  readonly clientId: string;
+  readonly name: string;
+  readonly color: string;
+  readonly active: boolean;
+  readonly nodes: readonly LoomCanvasCollabDragNodePosition[];
+  readonly at: number;
+}
+
 export interface LoomCanvasEventMap {
   "loom:canvas-refresh-now": Record<string, unknown> | undefined;
   "loom:canvas-text-delivery-changed": { projectId?: string };
@@ -130,6 +178,12 @@ export interface LoomCanvasEventMap {
   };
   "loom:locate-canvas-card": { cardId: string };
   "loom:canvas-selection-changed": LoomCanvasSelectionChangedDetail;
+  "loom:canvas-collab-presence": { peers: readonly LoomCanvasCollabPeer[] };
+  "loom:canvas-collab-local-cursor": LoomCanvasCollabLocalCursorDetail;
+  "loom:canvas-collab-local-drag": LoomCanvasCollabLocalDragDetail;
+  "loom:canvas-collab-remote-cursor": LoomCanvasCollabRemoteCursorDetail;
+  "loom:canvas-collab-remote-drag": LoomCanvasCollabRemoteDragDetail;
+  "loom:canvas-collab-focus-peer": { clientId: string; nodeId?: string };
   "loom:canvas-send-selection-to-chat": LoomCanvasSendSelectionToChatDetail;
   "loom:canvas-view-state": LoomCanvasViewStateDetail;
   "loom:canvas-view-action": LoomCanvasViewActionDetail;
@@ -146,7 +200,7 @@ export interface LoomCanvasEventMap {
     handled?: boolean;
   };
   "loom:canvas-text-card-edited": Record<string, unknown>;
-  "loom:toggle-project-assets": undefined;
+  "loom:toggle-project-assets": { open?: boolean; focusSearch?: boolean } | undefined;
   "loom:project-assets-state": { open?: boolean };
   "loom:project-file-references": { projectId?: string; references: unknown };
   "loom:request-project-file-references": { projectId?: string } | undefined;

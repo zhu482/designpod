@@ -18,7 +18,12 @@ export function SpacesSettingsPanel({
     <div className="space-y-4" data-testid="settings-spaces">
       {onNewSpace ? (
         <div className="flex items-center justify-end">
-          <Button variant="secondary" size="sm" className={SETTINGS_PILL_BUTTON} onClick={onNewSpace}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className={SETTINGS_PILL_BUTTON}
+            onClick={onNewSpace}
+          >
             <Plus data-icon="inline-start" />
             {t`New private space`}
           </Button>
@@ -35,7 +40,7 @@ export function SpacesSettingsPanel({
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
-              <span className="min-w-0 break-words text-[14px] font-semibold text-foreground">
+              <span className="min-w-0 break-words text-body font-semibold text-foreground">
                 {option.name}
               </span>
             </span>

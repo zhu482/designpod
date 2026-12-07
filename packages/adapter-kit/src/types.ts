@@ -670,6 +670,8 @@ export interface AgentRunModel {
   gatewayId?: string;
   projectId?: string;
   region?: string;
+  /** Azure OpenAI resource name or HTTPS endpoint URL stored with the credential. */
+  resourceName?: string;
   /** Route only to endpoints that keep no prompts or replies, where the provider offers it. */
   zeroDataRetention?: boolean;
   baseUrl?: string;

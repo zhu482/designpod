@@ -17,10 +17,13 @@ import {
   removeComposerSlashQuery,
 } from "@opendesignbot/core";
 import type { RefObject } from "react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { slashActionLabel } from "./composer-mentions";
+import type { InlineTokenBinding } from "./inline-attachments";
+import { findSafeComposerMentionQuery, findSafeComposerSlashQuery } from "./inline-attachments";
 import type { ComposerLoomCommand } from "./loom-composer-ecosystem";
 import { filterLoomSlashCommands } from "./loom-composer-ecosystem";
+import type { ComposerInputElement } from "./rich-inline-editor";
 
 type Composition = { text: string; bindings: ComposerMentionBinding[] };
 
@@ -41,6 +44,7 @@ function mentionKindCategory(kind: ComposerMention["kind"]): Exclude<MentionPick
 export function useComposerTriggers({
   draft,
   mentionBindings,
+  inlineTokens = [],
   selectedMentions,
   mentionTargets,
   agentSkills,
@@ -52,36 +56,62 @@ export function useComposerTriggers({
   onSlashOpen,
   onSlashAction,
   onLoomCommandAction,
+  onSkillPicked,
+  onLoomCommandPicked,
 }: {
   draft: string;
   mentionBindings: ComposerMentionBinding[];
+  inlineTokens?: readonly InlineTokenBinding[];
   selectedMentions: ComposerMention[];
   mentionTargets?: ComposerMention[];
   agentSkills?: AgentSkillCatalogEntry[];
   loomCommands?: readonly ComposerLoomCommand[];
   /** Read when a mention is picked, for the caret it completes at. */
-  getField: () => HTMLTextAreaElement | null;
+  getField: () => ComposerInputElement | null;
   pendingCaret: RefObject<ComposerMentionRange | null>;
   markEdited: () => void;
   commitComposition: (next: Composition) => void;
   onSlashOpen?: () => void;
   onSlashAction?: (action: SlashActionId) => void;
-  onLoomCommandAction?: (command: ComposerLoomCommand) => void;
+  onLoomCommandAction?: (command: ComposerLoomCommand, caret: number) => void;
+  /** Called right after slash query is stripped so composer can anchor the skill inline at `caret`. */
+  onSkillPicked?: (
+    skill: AgentSkillCatalogEntry,
+    next: Composition & { caret: number },
+  ) => void;
+  /** Called right after slash query is stripped so composer can anchor the command inline at `caret`. */
+  onLoomCommandPicked?: (
+    command: ComposerLoomCommand,
+    next: Composition & { caret: number },
+  ) => void;
 }) {
   const [mentionQuery, setMentionQuery] = useState<string | null>(
     () =>
-      composerMentionQuery(draft, draft.length, draft.length, mentionTargets, mentionBindings)
-        ?.query ?? null,
+      findSafeComposerMentionQuery(
+        draft,
+        draft.length,
+        draft.length,
+        mentionTargets,
+        mentionBindings,
+        inlineTokens,
+      )?.query ?? null,
   );
   const [mentionCategory, setMentionCategory] = useState<MentionPickerCategory>("all");
   const [mentionHighlightKey, setMentionHighlightKey] = useState<string | null>(null);
   // The range is kept, so a pick edits the query that opened the menu wherever the caret is now.
   const [slashQuery, setSlashQuery] = useState<ComposerMentionQuery | null>(() =>
-    composerSlashQuery(draft, draft.length, draft.length, mentionBindings),
+    findSafeComposerSlashQuery(draft, draft.length, draft.length, mentionBindings, inlineTokens),
   );
+  const forceSlashOpenRef = useRef(false);
   const [slashCategory, setSlashCategory] = useState<SlashPickerCategory>("all");
-  const [selectedSkill, setSelectedSkill] = useState<AgentSkillCatalogEntry | null>(null);
-  const [selectedLoomCommand, setSelectedLoomCommand] = useState<ComposerLoomCommand | null>(null);
+  const [selectedSkills, setSelectedSkills] = useState<AgentSkillCatalogEntry[]>([]);
+  const selectedSkill = selectedSkills[0] ?? null;
+  const setSelectedSkill = (skill: AgentSkillCatalogEntry | null) =>
+    setSelectedSkills(skill ? [skill] : []);
+  const [selectedLoomCommands, setSelectedLoomCommands] = useState<ComposerLoomCommand[]>([]);
+  const selectedLoomCommand = selectedLoomCommands[0] ?? null;
+  const setSelectedLoomCommand = (command: ComposerLoomCommand | null) =>
+    setSelectedLoomCommands(command ? [command] : []);
   const mentionListboxId = useId();
   const slashListboxId = useId();
 
@@ -92,11 +122,19 @@ export function useComposerTriggers({
     caret: number,
     end: number,
     bindings: ComposerMentionBinding[],
+    tokens: readonly InlineTokenBinding[] = inlineTokens,
   ) {
     setMentionQuery(
-      composerMentionQuery(value, caret, end, knownMentions, bindings)?.query ?? null,
+      findSafeComposerMentionQuery(
+        value,
+        caret,
+        end,
+        knownMentions,
+        bindings,
+        tokens,
+      )?.query ?? null,
     );
-    updateSlashQuery(value, caret, end, bindings);
+    updateSlashQuery(value, caret, end, bindings, tokens);
   }
 
   function updateSlashQuery(
@@ -104,24 +142,34 @@ export function useComposerTriggers({
     start: number,
     end: number,
     bindings: typeof mentionBindings,
+    tokens: readonly InlineTokenBinding[] = inlineTokens,
+    forceOpen = false,
   ) {
-    // One skill or prompt command per message: picking one closes the menu.
-    const next =
-      selectedSkill || selectedLoomCommand ? null : composerSlashQuery(value, start, end, bindings);
+    if (forceOpen) forceSlashOpenRef.current = true;
+    const allowOverride = forceOpen || forceSlashOpenRef.current;
+    // Incremental multi-skill support: `/` always stays available to add more skills.
+    const next = findSafeComposerSlashQuery(value, start, end, bindings, tokens, allowOverride);
+    if (!next) forceSlashOpenRef.current = false;
     // Only a menu opened at the start refreshes skills, so a path typed mid-sentence never refetches.
     if (next?.start === 0 && slashQuery?.start !== 0) onSlashOpen?.();
     setSlashQuery(next);
   }
 
+  function clearSlashQuery() {
+    forceSlashOpenRef.current = false;
+    setSlashQuery(null);
+  }
+
   function insertMention(mention: ComposerMention) {
     const field = getField();
     if (!field) return;
-    const query = composerMentionQuery(
+    const query = findSafeComposerMentionQuery(
       draft,
       field.selectionStart,
       field.selectionEnd,
       knownMentions,
       mentionBindings,
+      inlineTokens,
     );
     if (!query || query.query !== mentionQuery) return;
     markEdited();
@@ -134,31 +182,51 @@ export function useComposerTriggers({
   }
 
   /** Takes the `/query` out of the draft, keeping the words and mentions around it. */
-  function removeSlashQuery(): boolean {
-    if (!slashQuery) return false;
+  function stripSlashQuery(): (Composition & { caret: number }) | null {
+    if (!slashQuery) return null;
     markEdited();
     const removed = removeComposerSlashQuery(draft, slashQuery, mentionBindings);
-    commitComposition({ text: removed.text, bindings: removed.bindings });
+    forceSlashOpenRef.current = false;
     setSlashQuery(null);
+    return { text: removed.text, bindings: removed.bindings, caret: removed.caret };
+  }
+
+  function removeSlashQuery(): boolean {
+    const removed = stripSlashQuery();
+    if (!removed) return false;
+    commitComposition({ text: removed.text, bindings: removed.bindings });
     pendingCaret.current = { start: removed.caret, end: removed.caret };
     return true;
   }
 
   function insertSkill(skill: AgentSkillCatalogEntry) {
-    if (removeSlashQuery()) {
-      setSelectedLoomCommand(null);
-      setSelectedSkill(skill);
+    const removed = stripSlashQuery();
+    if (!removed) return;
+    setSelectedSkills((prev) => [...prev, skill]);
+    if (onSkillPicked) {
+      onSkillPicked(skill, removed);
+    } else {
+      commitComposition({ text: removed.text, bindings: removed.bindings });
+      pendingCaret.current = { start: removed.caret, end: removed.caret };
     }
   }
 
   function insertLoomCommand(command: ComposerLoomCommand) {
-    if (!removeSlashQuery()) return;
+    const removed = stripSlashQuery();
+    if (!removed) return;
     if (command.mode === "action") {
-      onLoomCommandAction?.(command);
+      commitComposition({ text: removed.text, bindings: removed.bindings });
+      pendingCaret.current = { start: removed.caret, end: removed.caret };
+      onLoomCommandAction?.(command, removed.caret);
       return;
     }
-    setSelectedSkill(null);
-    setSelectedLoomCommand(command);
+    setSelectedLoomCommands((prev) => [...prev, command]);
+    if (onLoomCommandPicked) {
+      onLoomCommandPicked(command, removed);
+    } else {
+      commitComposition({ text: removed.text, bindings: removed.bindings });
+      pendingCaret.current = { start: removed.caret, end: removed.caret };
+    }
   }
 
   function runSlashAction(action: SlashActionId) {
@@ -167,25 +235,36 @@ export function useComposerTriggers({
 
   function reopenSlashIfTyped() {
     const field = getField();
-    const query = composerSlashQuery(
+    const query = findSafeComposerSlashQuery(
       draft,
       field?.selectionStart ?? draft.length,
       field?.selectionEnd ?? draft.length,
       mentionBindings,
+      inlineTokens,
     );
     setSlashQuery(query);
     if (query?.start === 0) onSlashOpen?.();
   }
 
-  function removeSkill() {
+  function removeSkill(skillId?: string) {
     markEdited();
-    setSelectedSkill(null);
+    setSelectedSkills((prev) => {
+      if (!skillId) return prev.slice(0, -1);
+      const idx = prev.findIndex((s) => s.id === skillId);
+      if (idx === -1) return prev;
+      return [...prev.slice(0, idx), ...prev.slice(idx + 1)];
+    });
     reopenSlashIfTyped();
   }
 
-  function removeLoomCommand() {
+  function removeLoomCommand(commandId?: string) {
     markEdited();
-    setSelectedLoomCommand(null);
+    setSelectedLoomCommands((prev) => {
+      if (!commandId) return prev.slice(0, -1);
+      const idx = prev.findIndex((cmd) => cmd.id === commandId);
+      if (idx === -1) return prev;
+      return [...prev.slice(0, idx), ...prev.slice(idx + 1)];
+    });
     reopenSlashIfTyped();
   }
 
@@ -348,10 +427,16 @@ export function useComposerTriggers({
     setMentionQuery,
     setMentionHighlightKey,
     setSlashQuery,
+    clearSlashQuery,
+    slashQuery,
     selectedSkill,
+    selectedSkills,
     setSelectedSkill,
+    setSelectedSkills,
     selectedLoomCommand,
+    selectedLoomCommands,
     setSelectedLoomCommand,
+    setSelectedLoomCommands,
     updatePickers,
     updateSlashQuery,
     insertMention,

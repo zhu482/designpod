@@ -3,10 +3,12 @@ import type { CodexLiveCatalog, parseModelSecret } from "@opendesignbot/adapters
 import {
   assertModelProviderAllowed,
   findConnectedModelCredential,
+  isLocalCliProvider,
   validateConnectedModelChoice,
 } from "@opendesignbot/adapters";
 import type { Actor, ModelDisconnectPreview } from "@opendesignbot/contracts";
 import {
+  canonicalPiProviderId,
   MAX_MODEL_DISCONNECT_NAMES,
   OPENAI_COMPATIBLE_PROVIDER_ID,
   usableModelId,
@@ -221,14 +223,28 @@ export async function assertRoutineModel(
   codexCatalog: CodexLiveCatalog,
 ) {
   if (!model.modelProvider || !model.modelId) return;
+  if (isLocalCliProvider(model.modelProvider)) {
+    const activeCli = deps.cliManager ? await deps.cliManager.listActiveChatProviders() : [];
+    const canonical = canonicalPiProviderId(model.modelProvider);
+    const available = activeCli.some(
+      (cli) =>
+        cli.adapterProviderId === canonical &&
+        cli.models.some((entry) => entry.id === model.modelId),
+    );
+    if (!available) {
+      throw new ORPCError("BAD_REQUEST", { message: "Connect that model provider first" });
+    }
+    return;
+  }
   assertModelProviderAllowed(model.modelProvider);
+  const hostedProvider = deps.billing?.modelCreditsEnabled ? deps.env.defaultProvider : undefined;
   const message = await validateConnectedModelChoice(
     deps.prisma,
     deps.secrets,
     actor,
     model.modelProvider,
     model.modelId,
-    { codexCatalog },
+    { codexCatalog, hostedProvider },
   );
   if (message) throw new ORPCError("BAD_REQUEST", { message });
 }

@@ -78,12 +78,12 @@ describe("LocalModelDiscoverySection", () => {
       expect(probeMocks.probe).toHaveBeenCalledTimes(1);
       const ollamaRow = container.querySelector('[data-testid="local-model-server-ollama-local"]');
       const lmStudioRow = container.querySelector('[data-testid="local-model-server-lm-studio"]');
-      expect(ollamaRow?.textContent).toContain("已运行 · 发现 2 个模型");
+      expect(ollamaRow?.textContent).toContain("Running · 2 models found");
       expect(ollamaRow?.textContent).toContain("qwen3:8b");
       expect(lmStudioRow?.textContent).toContain("未检测到运行中的本地服务");
 
       const connectBtn = ollamaRow?.querySelector("button");
-      expect(connectBtn?.textContent).toContain("一键接入");
+      expect(connectBtn?.textContent).toContain("Connect");
       await act(async () => {
         connectBtn?.click();
       });

@@ -1,3 +1,5 @@
+import { getCanvasActiveLocale } from '../platform/canvas-locale';
+
 export type WebpageInteractionMode = 'select' | 'interact';
 export type WebpageViewportPreset = 'desktop' | 'tablet' | 'mobile';
 export type WebpageElementKind = 'text' | 'image' | 'container';
@@ -388,9 +390,12 @@ export function collectElementLayerTree(selectedEl: Element, doc: Document): Web
     cursor = cursor.parentElement;
   }
 
+  const isZh = getCanvasActiveLocale() === 'zh-CN';
   const labelFor = (el: Element, kind: WebpageElementKind): string => {
     const tag = el.tagName.toUpperCase();
-    const kindPrefix = kind === 'text' ? '文本' : kind === 'image' ? '图片' : '容器';
+    const kindPrefix = isZh
+      ? (kind === 'text' ? '文本' : kind === 'image' ? '图片' : '容器')
+      : (kind === 'text' ? 'Text' : kind === 'image' ? 'Image' : 'Container');
     const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
     if (kind === 'text' && text) {
       return `${kindPrefix} · ${tag} ${text.length > 12 ? `${text.slice(0, 12)}…` : text}`;
@@ -596,50 +601,65 @@ export function buildElementAiPrompt(input: {
   instruction: string;
   mode?: 'edit' | 'variants' | 'regenerate-image';
 }): { agentPrompt: string; visiblePrompt: string } {
+  const isZh = getCanvasActiveLocale() === 'zh-CN';
   const { anchor, pagePath, instruction, mode = 'edit' } = input;
   const trimmedInstruction = instruction.trim();
   const lines = [
-    `目标网页文件：${pagePath}`,
-    `目标元素类型：${anchor.kind} (<${anchor.tag}>)`,
-    `定位选择器：${anchor.selector}`,
-    anchor.textPreview ? `当前文案：${anchor.textPreview}` : '',
-    anchor.imageSrc ? `当前图片地址：${anchor.imageSrc}` : '',
-    `当前元素片段：\n${anchor.outerHtmlSnippet}`,
+    isZh ? `目标网页文件：${pagePath}` : `Target webpage: ${pagePath}`,
+    isZh ? `目标元素类型：${anchor.kind} (<${anchor.tag}>)` : `Element type: ${anchor.kind} (<${anchor.tag}>)`,
+    isZh ? `定位选择器：${anchor.selector}` : `Selector: ${anchor.selector}`,
+    anchor.textPreview ? (isZh ? `当前文案：${anchor.textPreview}` : `Current text: ${anchor.textPreview}`) : '',
+    anchor.imageSrc ? (isZh ? `当前图片地址：${anchor.imageSrc}` : `Current image src: ${anchor.imageSrc}`) : '',
+    `${isZh ? '当前元素片段：' : 'Element HTML:'}\n${anchor.outerHtmlSnippet}`,
   ].filter(Boolean);
 
   if (mode === 'regenerate-image') {
-    const request = trimmedInstruction || '根据页面整体视觉风格，重新生成一张更契合该位置的配图并替换当前图片';
+    const request = trimmedInstruction || (isZh
+      ? '根据页面整体视觉风格，重新生成一张更契合该位置的配图并替换当前图片'
+      : 'Generate a better-matching image for this slot aligned with the page visual style and replace it');
     return {
       agentPrompt: [
-        `请只更新网页 ${pagePath} 中指定图片元素，不要改动页面其他结构与文案。`,
+        isZh
+          ? `请只更新网页 ${pagePath} 中指定图片元素，不要改动页面其他结构与文案。`
+          : `Update only the specified image element in ${pagePath}; leave all other structure and copy untouched.`,
         ...lines,
-        `配图要求：${request}`,
-        '请生成或选用高契合度图片保存到项目目录，并直接更新该元素的图片引用地址。',
+        `${isZh ? '配图要求：' : 'Image request: '}${request}`,
+        isZh
+          ? '请生成或选用高契合度图片保存到项目目录，并直接更新该元素的图片引用地址。'
+          : 'Save the new image to the project directory and update this element src reference.',
       ].join('\n\n'),
-      visiblePrompt: `重新生成网页图片：${request}`,
+      visiblePrompt: isZh ? `重新生成网页图片：${request}` : `Regenerate webpage image: ${request}`,
     };
   }
 
   if (mode === 'variants') {
-    const request = trimmedInstruction || '保持内容一致，为该区块提供更精致的布局与视觉层级优化';
+    const request = trimmedInstruction || (isZh
+      ? '保持内容一致，为该区块提供更精致的布局与视觉层级优化'
+      : 'Keep the content consistent while refining layout and visual hierarchy for this section');
     return {
       agentPrompt: [
-        `请针对网页 ${pagePath} 中的指定区块做局部改版，保留页面其余部分不变。`,
+        isZh
+          ? `请针对网页 ${pagePath} 中的指定区块做局部改版，保留页面其余部分不变。`
+          : `Refine only the specified section in ${pagePath}; keep the rest of the page unchanged.`,
         ...lines,
-        `局部改版方向：${request}`,
-        '请直接在目标文件中优化该区块的排版、留白与交互细节，保持与整页设计语言一致。',
+        `${isZh ? '局部改版方向：' : 'Section direction: '}${request}`,
+        isZh
+          ? '请直接在目标文件中优化该区块的排版、留白与交互细节，保持与整页设计语言一致。'
+          : 'Refine layout, spacing, and interaction details directly in the target file while staying consistent with the page design.',
       ].join('\n\n'),
-      visiblePrompt: `局部区块改版（${anchor.selector}）：${request}`,
+      visiblePrompt: isZh ? `局部区块改版（${anchor.selector}）：${request}` : `Refine section (${anchor.selector}): ${request}`,
     };
   }
 
   return {
     agentPrompt: [
-      `请只修改网页 ${pagePath} 中用户选中的这个元素，严禁误改页面其他无关区域。`,
+      isZh
+        ? `请只修改网页 ${pagePath} 中用户选中的这个元素，严禁误改页面其他无关区域。`
+        : `Modify only the selected element in ${pagePath}; do not alter unrelated areas.`,
       ...lines,
-      `修改要求：${trimmedInstruction}`,
+      `${isZh ? '修改要求：' : 'Requested change: '}${trimmedInstruction}`,
     ].join('\n\n'),
-    visiblePrompt: `修改网页元素（${anchor.selector}）：${trimmedInstruction}`,
+    visiblePrompt: isZh ? `修改网页元素（${anchor.selector}）：${trimmedInstruction}` : `Edit webpage element (${anchor.selector}): ${trimmedInstruction}`,
   };
 }
 

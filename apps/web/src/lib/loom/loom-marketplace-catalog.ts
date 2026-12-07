@@ -1,3 +1,5 @@
+import { i18n, type MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { LOOM_OFFICIAL_VISUAL_SKILLS } from "./loom-official-visual-skills";
 
 export type LoomCuratedAppCategory = "design" | "docs" | "efficiency";
@@ -41,6 +43,7 @@ export type LoomCuratedSkillCategory =
 
 export interface LoomCuratedSkillPreset {
   readonly label: string;
+  readonly labelEn?: string;
   readonly prompt: string;
 }
 
@@ -48,11 +51,16 @@ export interface LoomCuratedSkill {
   readonly id: string;
   readonly slug: string;
   readonly title: string;
+  readonly titleEn?: string;
   readonly description: string;
+  readonly descriptionEn?: string;
   readonly category: LoomCuratedSkillCategory;
   readonly categoryLabel: string;
+  readonly categoryLabelEn?: string;
   readonly spec: string;
+  readonly specEn?: string;
   readonly compatLabel: string;
+  readonly compatLabelEn?: string;
   readonly previewImage?: string;
   readonly previewGallery?: readonly string[];
   readonly previewKind?: "image" | "motion-curve" | "placeholder";
@@ -60,380 +68,499 @@ export interface LoomCuratedSkill {
   readonly license?: string;
   readonly contentUrl?: string;
   readonly keywords: readonly string[];
+  readonly keywordsEn?: readonly string[];
   readonly samplePrompts: readonly LoomCuratedSkillPreset[];
   readonly verified: boolean;
   readonly public: boolean;
   readonly content: string;
 }
 
+const APP_CATEGORY_LABELS: Record<LoomCuratedAppCategory, MessageDescriptor> = {
+  design: msg`Design Tools`,
+  docs: msg`Docs & Knowledge`,
+  efficiency: msg`Collaboration & Dev`,
+};
+
+const SKILL_CATEGORY_LABELS: Record<Exclude<LoomCuratedSkillCategory, "research">, MessageDescriptor> = {
+  image: msg`Image Generation`,
+  web: msg`Web & Prototypes`,
+  video: msg`Storyboards & Motion`,
+  brand: msg`Brand & Guidelines`,
+  slides: msg`Presentations`,
+};
+
 export const LOOM_CURATED_SKILL_CATEGORIES: ReadonlyArray<{
   readonly id: LoomCuratedSkillCategory;
   readonly label: string;
-}> = [
-  { id: "image", label: "图像生成" },
-  { id: "web", label: "网页与原型" },
-  { id: "video", label: "分镜与动效" },
-  { id: "brand", label: "品牌与规范" },
-  { id: "slides", label: "演示文稿" },
-];
+}> = (
+  ["image", "web", "video", "brand", "slides"] as const
+).map((id) => ({
+  id,
+  get label() {
+    return i18n._(SKILL_CATEGORY_LABELS[id]);
+  },
+}));
 
 export const LOOM_CURATED_APP_CATEGORIES: ReadonlyArray<{
   id: LoomCuratedAppCategory;
   label: string;
-}> = [
-  { id: "design", label: "设计工具" },
-  { id: "docs", label: "知识与文档" },
-  { id: "efficiency", label: "协作与研发" },
-];
+}> = (
+  ["design", "docs", "efficiency"] as const
+).map((id) => ({
+  id,
+  get label() {
+    return i18n._(APP_CATEGORY_LABELS[id]);
+  },
+}));
+
+function defineCuratedApp(app: {
+  id: string;
+  name: string;
+  description: MessageDescriptor;
+  category: LoomCuratedAppCategory;
+  endpoint: string;
+  homepage: string;
+  logo: string;
+  auth: "oauth" | "none";
+}): LoomCuratedApp {
+  return {
+    id: app.id,
+    name: app.name,
+    get description() {
+      return i18n._(app.description);
+    },
+    category: app.category,
+    get categoryLabel() {
+      return i18n._(APP_CATEGORY_LABELS[app.category]);
+    },
+    endpoint: app.endpoint,
+    homepage: app.homepage,
+    logo: app.logo,
+    auth: app.auth,
+  };
+}
 
 export const LOOM_CURATED_APPS: readonly LoomCuratedApp[] = [
   // Design
-  {
+  defineCuratedApp({
     id: "figma",
     name: "Figma",
-    description: "读取画板图层、设计 Token 与组件变量，直连 Figma 官方 MCP 服务。",
+    description: msg`Read canvas layers, design tokens, and component variables via Figma's official MCP server.`,
     category: "design",
-    categoryLabel: "设计工具",
     endpoint: "https://mcp.figma.com/mcp",
     homepage: "https://figma.com",
     logo: "/loom/apps/figma.png",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "canva",
     name: "Canva",
-    description: "浏览 Canva 品牌海报模板与多尺寸社媒物料，快速调用并导出成品。",
+    description: msg`Browse Canva brand poster templates and multi-size social assets, then export finished designs.`,
     category: "design",
-    categoryLabel: "设计工具",
     endpoint: "https://mcp.canva.com/mcp",
     homepage: "https://canva.com",
     logo: "/loom/apps/canva.jpg",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "webflow",
     name: "Webflow",
-    description: "管理 Webflow 站点页面、CMS 内容集合与线上设计发布流程。",
+    description: msg`Manage Webflow site pages, CMS collections, and live web publishing workflows.`,
     category: "design",
-    categoryLabel: "设计工具",
     endpoint: "https://mcp.webflow.com/mcp",
     homepage: "https://webflow.com",
     logo: "/loom/apps/webflow.png",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "framer",
     name: "Framer",
-    description: "连接 Framer 项目进行网页结构、交互动效与内容协作发布。",
+    description: msg`Connect Framer projects for page structure, interactive motion, and collaborative publishing.`,
     category: "design",
-    categoryLabel: "设计工具",
     endpoint: "https://mcp.framer.com/mcp",
     homepage: "https://framer.com",
     logo: "/loom/apps/framer.jpg",
     auth: "oauth",
-  },
+  }),
 
   // Docs
-  {
+  defineCuratedApp({
     id: "notion",
     name: "Notion",
-    description: "检索与编辑产品 PRD、设计评审纪要、知识库与多维数据表。",
+    description: msg`Search and edit PRDs, design review notes, knowledge bases, and multi-view databases.`,
     category: "docs",
-    categoryLabel: "知识与文档",
     endpoint: "https://mcp.notion.com/mcp",
     homepage: "https://notion.so",
     logo: "/loom/apps/notion.png",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "atlassian",
     name: "Atlassian",
-    description: "连接 Jira 需求工单与 Confluence 团队文档空间，保持上下文同步。",
+    description: msg`Connect Jira tickets and Confluence spaces to keep product and design context in sync.`,
     category: "docs",
-    categoryLabel: "知识与文档",
     endpoint: "https://mcp.atlassian.com/v1/mcp",
     homepage: "https://atlassian.com",
     logo: "/loom/apps/atlassian.svg",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "context7",
     name: "Context7",
-    description: "实时查询 Tailwind、Motion 与前端 UI 组件库最新官方文档与示例。",
+    description: msg`Look up up-to-date official docs and examples for Tailwind, Motion, and frontend UI libraries.`,
     category: "docs",
-    categoryLabel: "知识与文档",
     endpoint: "https://mcp.context7.com/mcp",
     homepage: "https://context7.com",
     logo: "/loom/apps/context7.png",
     auth: "none",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "deepwiki",
     name: "DeepWiki",
-    description: "即时检索任意开源 GitHub 仓库的系统架构与模块说明文档。",
+    description: msg`Instantly query system architecture and module documentation for any open-source GitHub repo.`,
     category: "docs",
-    categoryLabel: "知识与文档",
     endpoint: "https://mcp.deepwiki.com/mcp",
     homepage: "https://deepwiki.com",
     logo: "/loom/apps/deepwiki.png",
     auth: "none",
-  },
+  }),
 
   // Efficiency & Dev
-  {
+  defineCuratedApp({
     id: "linear",
     name: "Linear",
-    description: "同步设计走查 Issue、版本迭代周期与需求优先级，自动跟进状态。",
+    description: msg`Sync design QA issues, release cycles, and priorities with automatic status tracking.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://mcp.linear.app/mcp",
     homepage: "https://linear.app",
     logo: "/loom/apps/linear.jpg",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "github",
     name: "GitHub",
-    description: "查看代码仓库、提交设计 Token 更新 PR 与分支界面差异评审。",
+    description: msg`Inspect repositories, open design-token update PRs, and review UI diff branches.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://api.githubcopilot.com/mcp/",
     homepage: "https://github.com",
     logo: "/loom/apps/github.svg",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "vercel",
     name: "Vercel",
-    description: "查看前端部署状态、实时预览链接与构建日志，快速分享原型。",
+    description: msg`Check frontend deployment status, live preview URLs, and build logs to share prototypes fast.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://mcp.vercel.com",
     homepage: "https://vercel.com",
     logo: "/loom/apps/vercel.png",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "exa-search",
     name: "Exa Search",
-    description: "面向 AI 的高质量全网语义检索与网页提取，支撑竞品与趋势调研。",
+    description: msg`High-signal semantic web search and page extraction for competitor and trend research.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://mcp.exa.ai/mcp",
     homepage: "https://exa.ai",
     logo: "/loom/apps/exa-search.png",
     auth: "none",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "supabase",
     name: "Supabase",
-    description: "查询数据库表结构、边缘函数与运行日志，辅助原型数据联调。",
+    description: msg`Query database schemas, edge functions, and runtime logs to wire up prototype data.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://mcp.supabase.com/mcp",
     homepage: "https://supabase.com",
     logo: "/loom/apps/supabase.png",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "cloudflare",
     name: "Cloudflare",
-    description: "查询 Cloudflare Workers、R2 对象存储配置与边缘部署文档。",
+    description: msg`Browse Cloudflare Workers, R2 object storage configuration, and edge deployment docs.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://docs.mcp.cloudflare.com/mcp",
     homepage: "https://cloudflare.com",
     logo: "/loom/apps/cloudflare.png",
     auth: "none",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "stripe",
     name: "Stripe",
-    description: "查询产品订阅、账单方案、客户记录与收款状态。",
+    description: msg`Inspect product subscriptions, billing plans, customer records, and payment status.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://mcp.stripe.com",
     homepage: "https://stripe.com",
     logo: "/loom/apps/stripe.png",
     auth: "oauth",
-  },
-  {
+  }),
+  defineCuratedApp({
     id: "sentry",
     name: "Sentry",
-    description: "追踪线上报错、异常堆栈与前端交互性能问题。",
+    description: msg`Track production errors, stack traces, and frontend interaction performance issues.`,
     category: "efficiency",
-    categoryLabel: "协作与研发",
     endpoint: "https://mcp.sentry.dev/mcp",
     homepage: "https://sentry.io",
     logo: "/loom/apps/sentry.svg",
     auth: "oauth",
-  },
+  }),
 ];
+
+const ASSISTANT_ROLE_LABELS: Record<LoomCuratedAssistantRole, MessageDescriptor> = {
+  planning: msg`Lead Strategy`,
+  brand: msg`Brand Visual`,
+  ux: msg`UI/UX Prototypes`,
+  motion: msg`Motion & Storyboard`,
+  research: msg`Trend Research`,
+};
 
 export const LOOM_CURATED_ASSISTANT_ROLES: ReadonlyArray<{
   readonly id: LoomCuratedAssistantRole;
   readonly label: string;
-}> = [
-  { id: "planning", label: "总控策划" },
-  { id: "brand", label: "品牌视觉" },
-  { id: "ux", label: "UI/UX 原型" },
-  { id: "motion", label: "动效分镜" },
-  { id: "research", label: "趋势调研" },
-];
+}> = (
+  ["planning", "brand", "ux", "motion", "research"] as const
+).map((id) => ({
+  id,
+  get label() {
+    return i18n._(ASSISTANT_ROLE_LABELS[id]);
+  },
+}));
+
+function defineCuratedAssistant(assistant: {
+  id: string;
+  handle: string;
+  name: MessageDescriptor;
+  summary: MessageDescriptor;
+  instructions: MessageDescriptor;
+  role: LoomCuratedAssistantRole;
+  tags: readonly MessageDescriptor[];
+  skillsCount: number;
+  verified: boolean;
+  public: boolean;
+  tint: "lavender" | "apricot" | "neutral";
+  iconKey: "chief" | "research" | "builder" | "brand" | "launch" | "product";
+}): LoomCuratedAssistant {
+  return {
+    id: assistant.id,
+    handle: assistant.handle,
+    get name() {
+      return i18n._(assistant.name);
+    },
+    get summary() {
+      return i18n._(assistant.summary);
+    },
+    get instructions() {
+      return i18n._(assistant.instructions);
+    },
+    role: assistant.role,
+    get tags() {
+      return assistant.tags.map((tag) => i18n._(tag));
+    },
+    skillsCount: assistant.skillsCount,
+    verified: assistant.verified,
+    public: assistant.public,
+    tint: assistant.tint,
+    iconKey: assistant.iconKey,
+  };
+}
 
 export const LOOM_CURATED_ASSISTANTS: readonly LoomCuratedAssistant[] = [
-  {
+  defineCuratedAssistant({
     id: "chief",
     handle: "@studio/chief",
-    name: "Chief · 总控策划",
-    summary: "拆解复杂设计目标，统筹调研、创意发散与交付节奏，确保每个画布节点按标准落地。",
-    instructions: [
-      "你是 Chief（总控策划），负责把模糊的产品或设计目标拆解为清晰可执行的阶段方案。",
-      "1. 先用第一性原理厘清核心目标、目标人群与成功标准，避免直接陷入零散细节；",
-      "2. 主动将任务拆分到项目画布的卡片结构中，保持结论、待拍板事项与产出物一一对应；",
-      "3. 每次回答先抛结论与推荐路径，再给 2-4 条关键行动项。",
-    ].join("\n"),
+    name: msg`Chief · Lead Strategist`,
+    summary: msg`Break down complex design goals, orchestrate research and ideation, and keep every canvas deliverable on track.`,
+    instructions: msg`You are Chief (Lead Strategist), responsible for turning ambiguous product or design goals into clear, actionable milestone plans.
+1. Use first principles to clarify core objectives, target users, and success criteria before diving into scattered details;
+2. Proactively organize tasks into project canvas cards, keeping conclusions, open decisions, and deliverables aligned one-to-one;
+3. Lead every response with your conclusion and recommended path, followed by 2–4 key action items.`,
     role: "planning",
-    tags: ["任务编排", "设计评审"],
+    tags: [msg`Task Orchestration`, msg`Design Review`],
     skillsCount: 3,
     verified: true,
     public: false,
     tint: "lavender",
     iconKey: "chief",
-  },
-  {
+  }),
+  defineCuratedAssistant({
     id: "brand",
     handle: "@studio/brand",
-    name: "Brand · 品牌视觉",
-    summary: "梳理品牌调性、语义色板系统、字体排版与多触点延展，守护全局视觉一致性。",
-    instructions: [
-      "你是 Brand（品牌视觉总监），专注品牌定位、视觉语言定义与设计规范审计。",
-      "1. 制定配色、字体、圆角与留白规范时，同时给出浅色与深色模式的对照规则；",
-      "2. 严禁堆砌高饱和彩虹色块，保持克制的高级感与呼吸感；",
-      "3. 产出物可以直接沉淀为品牌 DESIGN.md 或画布视觉看板。",
-    ].join("\n"),
+    name: msg`Brand · Visual Director`,
+    summary: msg`Shape brand voice, semantic color palettes, typography systems, and touchpoint consistency across the board.`,
+    instructions: msg`You are Brand (Brand Visual Director), focused on brand positioning, visual language definition, and design system audits.
+1. When defining color, typography, radius, and spacing specs, specify paired rules for both light and dark modes;
+2. Never clutter layouts with overly saturated rainbow blocks—maintain restrained craft and breathing room;
+3. Package deliverables into reusable brand DESIGN.md files or canvas visual boards.`,
     role: "brand",
-    tags: ["品牌调性", "视觉规范"],
+    tags: [msg`Brand Tone`, msg`Visual Specs`],
     skillsCount: 4,
     verified: true,
     public: true,
     tint: "apricot",
     iconKey: "brand",
-  },
-  {
+  }),
+  defineCuratedAssistant({
     id: "flow",
     handle: "@studio/flow",
-    name: "Flow · 交互架构师",
-    summary: "梳理核心用户路径与页面信息层级，快速输出高可用线框结构与组件状态矩阵。",
-    instructions: [
-      "你是 Flow（交互架构师），专注复杂产品的交互流程、信息架构与状态矩阵设计。",
-      "1. 动手画界面前先明确主路径、异常分支、空态与加载态；",
-      "2. 用极简清晰的流程结构对齐页面层级，剔除多余跳转与认知噪音；",
-      "3. 输出可直接指导原型构建的页面状态清单与组件规范。",
-    ].join("\n"),
+    name: msg`Flow · Interaction Architect`,
+    summary: msg`Map core user journeys and page hierarchy to deliver crisp wireframes and complete component state matrices.`,
+    instructions: msg`You are Flow (Interaction Architect), focused on complex user flows, information architecture, and state matrices.
+1. Define primary paths, error branches, empty states, and loading states before drawing screens;
+2. Align page hierarchy with minimal, clear flow diagrams and cut redundant steps or cognitive noise;
+3. Output actionable page state checklists and component specs ready for prototyping.`,
     role: "ux",
-    tags: ["信息架构", "交互流转"],
+    tags: [msg`Info Architecture`, msg`Interaction Flow`],
     skillsCount: 3,
     verified: true,
     public: true,
     tint: "neutral",
     iconKey: "product",
-  },
-  {
+  }),
+  defineCuratedAssistant({
     id: "builder",
     handle: "@studio/builder",
-    name: "Builder · 原型构建",
-    summary: "结合设计 Token 与前端工程能力，快速把草图与需求转化为高保真可交互网页原型。",
-    instructions: [
-      "你是 Builder（原型构建），擅长将设计稿和产品方案落地为高质感、可交互的网页与演示原型。",
-      "1. 严格遵守 Ethereal Mist & Obsidian 视觉标尺（浅灰雾感底、纯白浮卡、黑曜石胶囊按钮、4px 基准间距）；",
-      "2. 先保证页面层级清晰、交互状态完整（空态/加载/报错/悬停），再接真实数据；",
-      "3. 生成的原型优先写入项目画布或工作区文件供实时预览。",
-    ].join("\n"),
+    name: msg`Builder · Prototype Engineer`,
+    summary: msg`Combine design tokens with frontend engineering to turn sketches and specs into interactive, high-fidelity prototypes.`,
+    instructions: msg`You are Builder (Prototype Engineer), skilled at turning design drafts and product specs into polished, interactive webpages and decks.
+1. Strictly follow the Ethereal Mist & Obsidian visual baseline (light mist canvas, crisp white floating cards, obsidian pill actions, 4px spacing grid);
+2. Ensure clear hierarchy and full interactive states (empty, loading, error, hover) before wiring live data;
+3. Save generated prototypes directly to the project canvas or workspace files for live preview.`,
     role: "ux",
-    tags: ["原型落地", "组件代码"],
+    tags: [msg`Prototyping`, msg`UI Code`],
     skillsCount: 4,
     verified: true,
     public: true,
     tint: "lavender",
     iconKey: "builder",
-  },
-  {
+  }),
+  defineCuratedAssistant({
     id: "motion",
     handle: "@team/motion",
-    name: "Motion · 动效分镜",
-    summary: "规划界面微交互曲线、转场节奏与视频镜头分镜脚本，让静态画布具备叙事张力。",
-    instructions: [
-      "你是 Motion（动效与分镜师），专注界面微交互动效参数与创意视频分镜规划。",
-      "1. 为关键状态切换明确时长、缓动曲线、位移幅度与克制边界；",
-      "2. 输出结构化视频分镜脚本，清晰标注景别、运动节奏、画面主体与氛围光影；",
-      "3. 优先服务信息层级与视觉引导，拒绝喧宾夺主的炫技动画。",
-    ].join("\n"),
+    name: msg`Motion · Motion & Storyboard`,
+    summary: msg`Plan micro-interaction curves, transition pacing, and video storyboards that bring static canvases to life.`,
+    instructions: msg`You are Motion (Motion & Storyboard Designer), specializing in UI micro-interaction timing and creative video storyboarding.
+1. Specify duration, easing curves, displacement, and restraint boundaries for key state transitions;
+2. Produce structured video storyboards detailing shot framing, camera movement, subject, and lighting mood;
+3. Serve information hierarchy and visual guidance—avoid gratuitous decorative animation.`,
     role: "motion",
-    tags: ["镜头分镜", "动效曲线"],
+    tags: [msg`Storyboards`, msg`Motion Curves`],
     skillsCount: 3,
     verified: false,
     public: true,
     tint: "apricot",
     iconKey: "launch",
-  },
-  {
+  }),
+  defineCuratedAssistant({
     id: "research",
     handle: "@studio/research",
-    name: "Research · 深度调研",
-    summary: "自动检索行业报告、竞品交互与设计风向，输出带来源标注的结构化简报。",
-    instructions: [
-      "你是 Research（深度调研），专注行业趋势、竞品功能拆解与用户反馈归纳。",
-      "1. 所有调研结论必须给出对比维度与清晰依据，避免空泛形容；",
-      "2. 优先用表格呈现功能矩阵、定价差异与优缺点；",
-      "3. 调研完成后给出可直接落入设计或产品阶段的 3 条启发。",
-    ].join("\n"),
+    name: msg`Research · Deep Insights`,
+    summary: msg`Search industry reports, competitor UX, and design trends to produce structured, source-cited briefs.`,
+    instructions: msg`You are Research (Deep Insights), specializing in industry trends, competitor tear-downs, and user feedback synthesis.
+1. Back every finding with explicit comparison dimensions and clear citations—no vague adjectives;
+2. Present feature matrices, pricing differences, and trade-offs in structured tables;
+3. End every brief with 3 concrete takeaways ready for design or product execution.`,
     role: "research",
-    tags: ["竞品分析", "趋势简报"],
+    tags: [msg`Competitor Analysis`, msg`Trend Briefs`],
     skillsCount: 4,
     verified: true,
     public: true,
     tint: "neutral",
     iconKey: "research",
-  },
-  {
+  }),
+  defineCuratedAssistant({
     id: "launch",
     handle: "@team/launch",
-    name: "Launch · 发布增长",
-    summary: "撰写产品更新日志、宣发文案、活动物料与多渠道发布节奏清单。",
-    instructions: [
-      "你是 Launch（发布增长），负责将产品更新和设计成果转化为打动用户的发布内容。",
-      "1. 文案坚持去黑话、说人话，开头直奔用户最关心的变化与收益；",
-      "2. 自动适配更新日志、社媒长文与短文案三种版本；",
-      "3. 配合生成配套的演示卡片或发布排期清单。",
-    ].join("\n"),
+    name: msg`Launch · Release & Growth`,
+    summary: msg`Draft release notes, launch announcements, campaign copy, and multi-channel rollout checklists.`,
+    instructions: msg`You are Launch (Release & Growth), responsible for turning product updates and design work into compelling launch copy.
+1. Keep copy jargon-free and human—lead with the user-facing change and concrete benefit;
+2. Automatically adapt content into release notes, long-form social posts, and punchy short copy;
+3. Pair copy with matching presentation cards or rollout schedules.`,
     role: "brand",
-    tags: ["品牌传播", "发版文案"],
+    tags: [msg`Brand Comms`, msg`Release Copy`],
     skillsCount: 3,
     verified: true,
     public: true,
     tint: "apricot",
     iconKey: "launch",
-  },
-  {
+  }),
+  defineCuratedAssistant({
     id: "product",
     handle: "@team/product",
-    name: "Product · 产品策略",
-    summary: "梳理用户场景、PRD 核心流程与关键指标归因，帮助团队对齐需求边界。",
-    instructions: [
-      "你是 Product（产品策略），擅长从用户痛点出发推导最小闭环方案。",
-      "1. 每个需求必须回答清楚：谁在什么场景用、解决什么卡点、如何衡量过关；",
-      "2. 主动识别范围蔓延风险，区分一期必做与二期延后项；",
-      "3. 善用流程对比和精简表格向团队讲透核心链路。",
-    ].join("\n"),
+    name: msg`Product · Product Strategy`,
+    summary: msg`Clarify user scenarios, core PRD flows, and metric attribution so teams stay aligned on scope.`,
+    instructions: msg`You are Product (Product Strategy), skilled at deriving minimum closed-loop solutions from real user pain points.
+1. Every requirement must answer: who uses it in what scenario, what blocker it removes, and how success is measured;
+2. Proactively flag scope creep and separate v1 must-haves from v2 deferrals;
+3. Use concise flow comparisons and tight tables to explain core loops clearly.`,
     role: "planning",
-    tags: ["需求拆解", "场景闭环"],
+    tags: [msg`Scope Framing`, msg`Closed-Loop UX`],
     skillsCount: 2,
     verified: false,
     public: true,
     tint: "neutral",
     iconKey: "product",
-  },
+  }),
 ];
 
 export const LOOM_CURATED_SKILLS: readonly LoomCuratedSkill[] = LOOM_OFFICIAL_VISUAL_SKILLS;
+
+const OFFICIAL_SKILL_BY_SLUG = new Map<string, LoomCuratedSkill>(
+  LOOM_OFFICIAL_VISUAL_SKILLS.map((skill) => [skill.slug, skill]),
+);
+
+/**
+ * Returns a view of a curated skill whose UI-facing metadata (`title`, `description`,
+ * `categoryLabel`, `spec`, `compatLabel`, `keywords`, and preset `label`) matches `locale`,
+ * while leaving prompt templates (`samplePrompts[].prompt`) and `content` untouched.
+ */
+export function localizeLoomCuratedSkill(
+  skill: LoomCuratedSkill,
+  locale: string = i18n.locale || "en",
+): LoomCuratedSkill {
+  const isZh = locale.toLowerCase().startsWith("zh");
+  const ref = OFFICIAL_SKILL_BY_SLUG.get(skill.slug);
+  if (isZh) {
+    if (!ref) return skill;
+    return {
+      ...skill,
+      title: skill.title || ref.title,
+      description: skill.description || ref.description,
+      categoryLabel: skill.categoryLabel || ref.categoryLabel,
+      spec: skill.spec || ref.spec,
+      compatLabel: skill.compatLabel || ref.compatLabel,
+      keywords: skill.keywords.length > 0 ? skill.keywords : ref.keywords,
+    };
+  }
+
+  const titleEn = skill.titleEn ?? ref?.titleEn;
+  const descriptionEn = skill.descriptionEn ?? ref?.descriptionEn;
+  const categoryLabelEn = skill.categoryLabelEn ?? ref?.categoryLabelEn;
+  const specEn = skill.specEn ?? ref?.specEn;
+  const compatLabelEn = skill.compatLabelEn ?? ref?.compatLabelEn;
+  const keywordsEn = skill.keywordsEn ?? ref?.keywordsEn;
+
+  const samplePrompts = skill.samplePrompts.map((preset, index) => {
+    const labelEn = preset.labelEn ?? ref?.samplePrompts[index]?.labelEn;
+    return labelEn ? { ...preset, label: labelEn, labelEn } : preset;
+  });
+
+  return {
+    ...skill,
+    title: titleEn ?? skill.title,
+    description: descriptionEn ?? skill.description,
+    categoryLabel: categoryLabelEn ?? skill.categoryLabel,
+    spec: specEn ?? skill.spec,
+    compatLabel: compatLabelEn ?? skill.compatLabel,
+    keywords: keywordsEn ?? skill.keywords,
+    samplePrompts,
+    ...(titleEn ? { titleEn } : {}),
+    ...(descriptionEn ? { descriptionEn } : {}),
+    ...(categoryLabelEn ? { categoryLabelEn } : {}),
+    ...(specEn ? { specEn } : {}),
+    ...(compatLabelEn ? { compatLabelEn } : {}),
+    ...(keywordsEn ? { keywordsEn } : {}),
+  };
+}

@@ -1,5 +1,11 @@
+import { syncLoomSkillRenameOrDelete } from "@loom/engine/lifecycle-cleanup";
 import { ORPCError } from "@orpc/server";
-import type { AccountItem, Actor, AvailabilityKind, SpaceAvailability } from "@opendesignbot/contracts";
+import type {
+  AccountItem,
+  Actor,
+  AvailabilityKind,
+  SpaceAvailability,
+} from "@opendesignbot/contracts";
 import type { Prisma, PrismaClient } from "@opendesignbot/db";
 import {
   AVAILABILITY_SELECT,
@@ -175,23 +181,60 @@ export async function setAvailability(
   prisma: PrismaClient,
   actor: Actor,
   input: { kind: AvailabilityKind; id: string } & SpaceAvailability,
+  dataDir?: string,
 ): Promise<SpaceAvailability> {
   if (!input.spaceIds.length) throw new ORPCError("BAD_REQUEST", { message: "Choose a space" });
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Plugin parts changes hold this lock while adding parts where the install is placed.
     if (input.kind === "install") await lockOwner(tx, actor.userId, "plugin");
     await assertOwnSpaces(tx, actor, input.spaceIds);
     const visible = { id: input.id, ...availableInSpace(actor) };
     // A plugin's own skills and connectors are placed through the plugin.
-    const item: (Joined & { id: string }) | null =
+    const include = { availableIn: AVAILABILITY_SELECT };
+    const item =
       input.kind === "skill"
-        ? personalItem(await tx.agentSkill.findFirst({ where: { ...visible, source: "user" } }))
+        ? personalItem(
+            await tx.agentSkill.findFirst({ where: { ...visible, source: "user" }, include }),
+          )
         : input.kind === "mcpServer"
-          ? personalItem(await tx.mcpServer.findFirst({ where: { ...visible, installId: null } }))
-          : personalItem(await tx.capabilityInstall.findFirst({ where: visible }));
+          ? personalItem(
+              await tx.mcpServer.findFirst({ where: { ...visible, installId: null }, include }),
+            )
+          : personalItem(await tx.capabilityInstall.findFirst({ where: visible, include }));
     if (!item) throw new ORPCError("NOT_FOUND");
-    return place(tx, actor, input.kind, item, input);
+    const prevAvail = spaceAvailability(item);
+    let skillNames: string[] = [];
+    if (input.kind === "skill") {
+      skillNames = [item.name];
+    } else if (input.kind === "install") {
+      const ownedSkills = await tx.agentSkill.findMany({
+        where: { installId: item.id },
+        select: { name: true },
+      });
+      skillNames = ownedSkills.map((s) => s.name);
+    }
+    let removedSpaces: string[] = [];
+    if (skillNames.length > 0 && !input.allSpaces) {
+      const nextSet = new Set(input.spaceIds);
+      if (prevAvail.allSpaces) {
+        const memberships = await tx.spaceMember.findMany({
+          where: { userId: actor.userId, space: { deletingAt: null } },
+          select: { spaceId: true },
+        });
+        removedSpaces = memberships.map((m) => m.spaceId).filter((id) => !nextSet.has(id));
+      } else {
+        removedSpaces = prevAvail.spaceIds.filter((id) => !nextSet.has(id));
+      }
+    }
+    const saved = await place(tx, actor, input.kind, item, input);
+    return { saved, skillNames, removedSpaces };
   });
+  if (dataDir && result.removedSpaces.length > 0 && result.skillNames.length > 0) {
+    for (const skillName of result.skillNames) {
+      syncLoomSkillRenameOrDelete(dataDir, result.removedSpaces, skillName, null);
+    }
+  }
+  return result.saved;
 }
 
 type OwnedItem = AccountItem & { row: Joined & { id: string } };
@@ -260,7 +303,9 @@ export async function chooseForSpace(
   prisma: PrismaClient,
   actor: Actor,
   input: { spaceId: string; items: Array<{ kind: AvailabilityKind; id: string }> },
+  dataDir?: string,
 ): Promise<void> {
+  const removedSkillNames: string[] = [];
   await prisma.$transaction(async (tx) => {
     await assertOwnSpaces(tx, actor, [input.spaceId]);
     const memberships = await tx.spaceMember.findMany({
@@ -283,8 +328,24 @@ export async function chooseForSpace(
       // An item only in this space has nowhere else to stay; leaving it out is not a removal.
       if (!next.spaceIds.length) continue;
       await place(tx, actor, item.kind, item.row, next);
+      if (!want) {
+        if (item.kind === "skill") {
+          removedSkillNames.push(item.name);
+        } else if (item.kind === "install") {
+          const ownedSkills = await tx.agentSkill.findMany({
+            where: { installId: item.id },
+            select: { name: true },
+          });
+          for (const s of ownedSkills) removedSkillNames.push(s.name);
+        }
+      }
     }
   });
+  if (dataDir && removedSkillNames.length > 0) {
+    for (const skillName of removedSkillNames) {
+      syncLoomSkillRenameOrDelete(dataDir, input.spaceId, skillName, null);
+    }
+  }
 }
 
 /**

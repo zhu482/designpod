@@ -1,18 +1,15 @@
 import type {
   Bot,
   BotAvatarSet,
-  LabFeature,
   Me,
   Space,
   SpaceMemoryConfig,
 } from "@opendesignbot/contracts";
-import { parseLabs } from "@opendesignbot/contracts";
 import type { connectedAppMarks } from "@opendesignbot/core";
 import { writeSaved } from "@opendesignbot/core/query";
 import type { RefObject } from "react";
 import { useEffect, useState } from "react";
 import { lazyOverlay } from "../../components/ErrorBoundary";
-import { setLabs } from "../../lib/bootstrap";
 import { invalidateVoiceConsent } from "../../lib/calls/voice-consent";
 import type { SpaceQueries } from "../../lib/query/query";
 import { queryClient } from "../../lib/query/query";
@@ -146,7 +143,7 @@ export function SettingsOverlays({
   leftSpace: (spaceId: string, activeSpaceId: string) => Promise<void>;
   refreshSpaces: () => Promise<void>;
   alive: RefObject<boolean>;
-  user: { name?: string | null; email?: string } | undefined;
+  user: { name?: string | null; email?: string; image?: string | null } | undefined;
   refetchSession: () => Promise<unknown>;
   bootstrapMe: Me | null | undefined;
   setBootstrapMe: (update: (prev: Me | null | undefined) => Me | null | undefined) => void;
@@ -165,86 +162,72 @@ export function SettingsOverlays({
   return (
     <>
       <SettingsOverlay
-      shellRpc={rpc}
-      space={settingsSpace}
-      spaces={spaces}
-      onRenameSpace={renameSpace}
-      onDeleteSpace={async (spaceId) => {
-        await removeSpace(spaceId);
-        if (alive.current) setOverlay(null);
-      }}
-      onLeftSpace={(spaceId, activeSpaceId) => {
-        setOverlay(null);
-        void leftSpace(spaceId, activeSpaceId);
-      }}
-      onOpenSpace={(spaceId) => setOverlay({ ...overlay, section: "space", spaceId })}
-      onNewSpace={() => {
-        setOverlay(null);
-        openNewSpace();
-      }}
-      name={user?.name ?? ""}
-      onNameSaved={async () => {
-        await refetchSession();
-      }}
-      email={user?.email}
-      section={overlay.section}
-      onSectionChange={(section) => setOverlay({ ...overlay, section })}
-      billingEnabled={bootstrapMe?.billingEnabled === true}
-      sandboxProvider={bootstrapMe?.sandboxProvider}
-      computerSettingsEnabled={bootstrapMe?.computerSettingsEnabled === true}
-      canConfigureComputers={bootstrapMe?.isAdmin === true}
-      onSandboxProviderChange={(sandboxProvider) =>
-        setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev))
-      }
-      messagingEnabled={messagingEnabled}
-      paymentWalletProvider={bootstrapMe?.paymentWalletProvider ?? null}
-      timezone={bootstrapMe?.timezone ?? null}
-      onTimezoneChange={async (timezone, client) => {
-        const nextMe = await client.preferences.update({ timezone });
-        setBootstrapMe((prev) => (prev ? { ...prev, timezone: nextMe.timezone } : nextMe));
-      }}
-      botAvatarSet={bootstrapMe?.botAvatarSet}
-      onBotAvatarSetChange={async (botAvatarSet) => {
-        const nextMe = await rpc.preferences.update({ botAvatarSet });
-        setBootstrapMe((prev) =>
-          prev ? { ...prev, botAvatarSet: nextMe.botAvatarSet } : nextMe,
-        );
-        // Unpinned bots were restyled with it. The save already succeeded, so a failed
-        // refresh only waits for the roster's next re-read.
-        void refreshSpaces().catch(() => undefined);
-      }}
-      labs={parseLabs(bootstrapMe?.labs)}
-      labsAvailable={parseLabs(bootstrapMe?.labsAvailable)}
-      onLabsChange={async (labs, client) => {
-        const previous = parseLabs(bootstrapMe?.labs);
-        const apply = (next: LabFeature[]) => {
-          setLabs(next);
-          setBootstrapMe((prev) => (prev ? { ...prev, labs: next } : prev));
-        };
-        apply(labs);
-        try {
-          apply((await client.preferences.update({ labs })).labs);
-        } catch (error) {
-          apply(previous);
-          throw error;
+        shellRpc={rpc}
+        space={settingsSpace}
+        spaces={spaces}
+        onRenameSpace={renameSpace}
+        onDeleteSpace={async (spaceId) => {
+          await removeSpace(spaceId);
+          if (alive.current) setOverlay(null);
+        }}
+        onLeftSpace={(spaceId, activeSpaceId) => {
+          setOverlay(null);
+          void leftSpace(spaceId, activeSpaceId);
+        }}
+        onOpenSpace={(spaceId) => setOverlay({ ...overlay, section: "space", spaceId })}
+        onSelectSpace={(spaceId) => setOverlay({ ...overlay, spaceId })}
+        onNewSpace={() => {
+          setOverlay(null);
+          openNewSpace();
+        }}
+        name={user?.name ?? ""}
+        image={user?.image ?? null}
+        onNameSaved={async () => {
+          await refetchSession();
+        }}
+        email={user?.email}
+        section={overlay.section}
+        onSectionChange={(section) => setOverlay({ ...overlay, section })}
+        billingEnabled={bootstrapMe?.billingEnabled === true}
+        sandboxProvider={bootstrapMe?.sandboxProvider}
+        computerSettingsEnabled={bootstrapMe?.computerSettingsEnabled === true}
+        canConfigureComputers={bootstrapMe?.isAdmin === true}
+        onSandboxProviderChange={(sandboxProvider) =>
+          setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev))
         }
-      }}
-      onAccountImported={refreshSpaces}
-      onImportAgent={() => setImportOpen(true)}
-      memoryConfig={memoryConfig}
-      onMemoryConfigChange={(config) => {
-        void writeSaved(queryClient, queries.memory.providerConfig.queryKey(), () => config);
-      }}
-      onVoiceStatusMaybeChanged={async () => {
-        invalidateVoiceConsent();
-        try {
-          queryClient.setQueryData(voiceStatusKey, await rpc.voice.status());
-        } catch {
-          // Prefer reopening Voice settings over starting a call with stale readiness.
-          void queryClient.resetQueries({ queryKey: voiceStatusKey });
-        }
-      }}
-      onClose={() => setOverlay(null)}
+        messagingEnabled={messagingEnabled}
+        paymentWalletProvider={bootstrapMe?.paymentWalletProvider ?? null}
+        timezone={bootstrapMe?.timezone ?? null}
+        onTimezoneChange={async (timezone, client) => {
+          const nextMe = await client.preferences.update({ timezone });
+          setBootstrapMe((prev) => (prev ? { ...prev, timezone: nextMe.timezone } : nextMe));
+        }}
+        botAvatarSet={bootstrapMe?.botAvatarSet}
+        onBotAvatarSetChange={async (botAvatarSet) => {
+          const nextMe = await rpc.preferences.update({ botAvatarSet });
+          setBootstrapMe((prev) =>
+            prev ? { ...prev, botAvatarSet: nextMe.botAvatarSet } : nextMe,
+          );
+          // Unpinned bots were restyled with it. The save already succeeded, so a failed
+          // refresh only waits for the roster's next re-read.
+          void refreshSpaces().catch(() => undefined);
+        }}
+        onAccountImported={refreshSpaces}
+        onImportAgent={() => setImportOpen(true)}
+        memoryConfig={memoryConfig}
+        onMemoryConfigChange={(config) => {
+          void writeSaved(queryClient, queries.memory.providerConfig.queryKey(), () => config);
+        }}
+        onVoiceStatusMaybeChanged={async () => {
+          invalidateVoiceConsent();
+          try {
+            queryClient.setQueryData(voiceStatusKey, await rpc.voice.status());
+          } catch {
+            // Prefer reopening Voice settings over starting a call with stale readiness.
+            void queryClient.resetQueries({ queryKey: voiceStatusKey });
+          }
+        }}
+        onClose={() => setOverlay(null)}
       />
       {importOpen ? (
         <AgentImportDialog

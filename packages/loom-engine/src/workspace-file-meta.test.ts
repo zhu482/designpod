@@ -131,4 +131,91 @@ describe("workspace-file-meta", () => {
     expect(nextSet.has(nextThumbName)).toBe(true);
     expect(nextSet.has(thumbName)).toBe(false);
   });
+
+  it("computes contentHash for colliding-size/empty files and dedupKey for unmodified starter templates only", async () => {
+    const root = await makeTempDir();
+    const store = new LoomCanvasStore((id) => join(root, id));
+    const agentId = "agent-dedup";
+    const ws = store.getAgentWorkspaceRoot(agentId);
+    await mkdir(join(ws, "outputs/pages"), { recursive: true });
+    await mkdir(join(ws, "outputs/presentations"), { recursive: true });
+    await mkdir(join(ws, "outputs/videos"), { recursive: true });
+    await mkdir(join(ws, "assets"), { recursive: true });
+    await mkdir(join(ws, "inputs/assets"), { recursive: true });
+
+    const starterWebV1 =
+      "<!doctype html><html><body><div>Loom Studio</div><h1>让想法从画布直接生长为真实网页</h1><p>双击任意文本可直接修改文案</p></body></html>";
+    const starterWebV2 =
+      "<!doctype html><html><body><div>L Loom Studio 灵感图集</div><h1>让想法从画布直接生长为真实网页</h1><p>点击任意文字可直接改字或调样式，更多细节示例内容</p></body></html>";
+    const editedWeb =
+      "<!doctype html><html><body><div>Loom Studio</div><h1>让想法从画布直接</h1><p>用户自己改过的标题</p></body></html>";
+    const starterPpt =
+      '<!doctype html><html><body><section class="loom-slide" data-loom-slide="1"><span>PRESENTATION 01 / 03</span><h1>让想法从画布生长<br/>为专业演示文稿</h1><p>点击左侧页面切换并排序</p></section></body></html>';
+    const emptyTimelineA = JSON.stringify({
+      kind: "loom-timeline-manifest",
+      version: 1,
+      title: "未命名剪辑-2",
+      clips: [],
+    });
+    const emptyTimelineB = JSON.stringify({
+      kind: "loom-timeline-manifest",
+      version: 1,
+      title: "未命名剪辑-3",
+      clips: [],
+    });
+    const nonEmptyTimeline = JSON.stringify({
+      kind: "loom-timeline-manifest",
+      version: 1,
+      title: "成片剪辑",
+      clips: [{ id: "clip-1" }],
+    });
+    const sameBytes = Buffer.from("identical-image-payload-bytes-12345");
+    const uniqueBytes = Buffer.from("unique-image-payload-that-only-exists-once-abcdef");
+
+    await Promise.all([
+      writeFile(join(ws, "outputs/pages/未命名网页-2.html"), starterWebV1, "utf8"),
+      writeFile(join(ws, "outputs/pages/未命名网页-12.html"), starterWebV2, "utf8"),
+      writeFile(join(ws, "outputs/pages/未命名网页-11.html"), editedWeb, "utf8"),
+      writeFile(join(ws, "outputs/presentations/未命名演示-2.html"), starterPpt, "utf8"),
+      writeFile(join(ws, "outputs/videos/未命名剪辑-2.timeline.json"), emptyTimelineA, "utf8"),
+      writeFile(join(ws, "outputs/videos/未命名剪辑-3.timeline.json"), emptyTimelineB, "utf8"),
+      writeFile(join(ws, "outputs/videos/成片.timeline.json"), nonEmptyTimeline, "utf8"),
+      writeFile(join(ws, "assets/inspiration-1.png"), sameBytes),
+      writeFile(join(ws, "inputs/assets/写实海报.png"), sameBytes),
+      writeFile(join(ws, "inputs/assets/唯一图片.png"), uniqueBytes),
+      writeFile(join(ws, "未命名文档-1.md"), "", "utf8"),
+      writeFile(join(ws, "未命名文档-2.md"), "", "utf8"),
+    ]);
+
+    const files = await store.listFiles(agentId);
+    const byPath = new Map(files.map((f) => [f.path, f]));
+
+    // Starter templates get canonical semantic dedupKey even when template sizes differ
+    expect(byPath.get("outputs/pages/未命名网页-2.html")?.dedupKey).toBe("starter:webpage");
+    expect(byPath.get("outputs/pages/未命名网页-12.html")?.dedupKey).toBe("starter:webpage");
+    expect(byPath.get("outputs/pages/未命名网页-11.html")?.dedupKey).toBeUndefined();
+    expect(byPath.get("outputs/presentations/未命名演示-2.html")?.dedupKey).toBe(
+      "starter:presentation",
+    );
+    expect(byPath.get("outputs/videos/未命名剪辑-2.timeline.json")?.dedupKey).toBe(
+      "starter:timeline",
+    );
+    expect(byPath.get("outputs/videos/未命名剪辑-3.timeline.json")?.dedupKey).toBe(
+      "starter:timeline",
+    );
+    expect(byPath.get("outputs/videos/成片.timeline.json")?.dedupKey).toBeUndefined();
+
+    // Byte-identical colliding files share exact contentHash; unique-size file skips hashing
+    const imgHashA = byPath.get("assets/inspiration-1.png")?.contentHash;
+    const imgHashB = byPath.get("inputs/assets/写实海报.png")?.contentHash;
+    expect(imgHashA).toBeTruthy();
+    expect(imgHashA).toBe(imgHashB);
+    expect(byPath.get("inputs/assets/唯一图片.png")?.contentHash).toBeUndefined();
+
+    // Empty files share constant SHA-256 prefix
+    expect(byPath.get("未命名文档-1.md")?.contentHash).toBeTruthy();
+    expect(byPath.get("未命名文档-1.md")?.contentHash).toBe(
+      byPath.get("未命名文档-2.md")?.contentHash,
+    );
+  });
 });

@@ -1,3 +1,4 @@
+import { cleanupLoomSpaceData } from "@loom/engine/lifecycle-cleanup";
 import type { AdapterContext } from "@opendesignbot/adapter-kit";
 import {
   destroyBot,
@@ -451,6 +452,14 @@ async function deleteClaimedSpaces(
   for (const spaceId of input.spaceIds) {
     // Teardown abandoned at a deadline that finishes later leaves the rest to the next attempt.
     input.signal?.throwIfAborted();
+    const spaceSecrets = deps.secrets
+      ? await deps.prisma.secret
+          .findMany({
+            where: { spaceId },
+            select: { id: true, ciphertext: true },
+          })
+          .catch(() => [] as Array<{ id: string; ciphertext: string }>)
+      : [];
     const deleted = await deleteClaimedSpace(deps.prisma, {
       spaceId,
       claimId: input.claimId,
@@ -468,7 +477,16 @@ async function deleteClaimedSpaces(
     for (const result of cleanup) {
       if (result.status === "rejected") getLogger().error("space file cleanup", result.reason);
     }
-    if (deps.secrets) await forgetPageShareSecrets(deps.secrets, deleted.pageShareSecrets);
+    if (deps.secrets) {
+      await forgetPageShareSecrets(deps.secrets, deleted.pageShareSecrets);
+      const alreadyHandled = new Set(deleted.pageShareSecrets.map((s) => s.id));
+      await Promise.allSettled(
+        spaceSecrets
+          .filter((s) => !alreadyHandled.has(s.id))
+          .map((s) => deps.secrets!.delete(s.ciphertext, s.id)),
+      );
+    }
+    cleanupLoomSpaceData(deps.dataDir, spaceId);
   }
 }
 

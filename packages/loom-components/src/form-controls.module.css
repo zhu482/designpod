@@ -1,52 +1,200 @@
 .control {
   font-family: var(--openbot-font-sans);
-  font-size: var(--openbot-text-md);
+  font-size: var(--openbot-text-md, 13px);
   color: var(--text, var(--openbot-text-primary));
-  background: var(--bg-panel, var(--openbot-bg-control));
-  border: 1px solid var(--openbot-border-strong);
-  border-radius: var(--openbot-radius-md);
-  min-height: var(--openbot-control-md);
-  padding: var(--spacing-8, 8px) var(--spacing-10, 10px);
+  background: transparent;
+  border: 1px solid var(--input, var(--border, var(--openbot-border-strong)));
+  border-radius: 8px;
+  min-height: 32px;
+  padding: 5px 11px;
   width: 100%;
   transition:
-    border-color var(--duration-faster, 100ms) var(--curve-easy-ease, ease),
-    box-shadow var(--duration-faster, 100ms) var(--curve-easy-ease, ease);}
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    background-color 120ms ease;
+}
+
+:root[data-theme="dark"] .control,
+:root.dark .control {
+  background: color-mix(in srgb, var(--input, #31343b) 30%, transparent);
+}
 
 .control::placeholder {
-  color: var(--text-faint);}
+  color: var(--muted-foreground, var(--text-faint));
+}
 
-.control:focus {
+.control:focus,
+.control:focus-visible {
   outline: none;
-  border-color: var(--openbot-border-focus);
-  box-shadow: none;}
+  border-color: var(--ring, var(--openbot-border-focus));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring, #6c7078) 30%, transparent);
+}
 
-.control[type='search']::-webkit-search-cancel-button,
-.control[type='search']::-webkit-search-decoration {
+.control:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.control[type="search"]::-webkit-search-cancel-button,
+.control[type="search"]::-webkit-search-decoration {
   display: none;
   -webkit-appearance: none;
-  appearance: none;}
+  appearance: none;
+}
 
-.control[type='search']::-ms-clear,
-.control[type='search']::-ms-reveal {
+.control[type="search"]::-ms-clear,
+.control[type="search"]::-ms-reveal {
   display: none;
   width: 0;
-  height: 0;}
+  height: 0;
+}
 
 .textarea {
   resize: vertical;
-  font-family: inherit;}
+  font-family: inherit;
+  min-height: 64px;
+  padding: 8px 11px;
+}
 
 .select {
-  padding-right: 32px;
+  padding-right: 30px;
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2374716b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%235b5e66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
-  background-size: 12px 12px;}
+  background-size: 12px 12px;
+}
 
 .select::-ms-expand {
-  display: none;}
+  display: none;
+}
 
-:root:not([data-openbot-color-scheme="light"]) .select {
-  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239a9690' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E");}
+:root[data-theme="dark"] .select,
+:root.dark .select {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23a1a5ae' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3 5 6 8 9 5'/%3E%3C/svg%3E");
+}
+
+.selectTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.3;
+  user-select: none;
+}
+
+.selectLabel {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectPopover {
+  position: fixed;
+  z-index: var(--z-popover, 70);
+  box-sizing: border-box;
+  min-width: 112px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border, var(--openbot-border-default, rgba(20, 21, 24, 0.12)));
+  background: var(--popover, var(--bg-panel, #ffffff));
+  color: var(--popover-foreground, var(--text, #141518));
+  font-family: var(--openbot-font-sans, system-ui, -apple-system, sans-serif);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.14),
+    0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.selectPopover::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+:root[data-theme="dark"] .selectPopover,
+:root.dark .selectPopover {
+  background: var(--popover, #1c1d22);
+  color: var(--popover-foreground, #f4f4f6);
+  border-color: var(--border, rgba(255, 255, 255, 0.12));
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.selectGroup {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.selectGroupLabel {
+  padding: 6px 8px 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground, var(--text-muted, #6f727a));
+  user-select: none;
+}
+
+.selectOption {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.selectOption:hover:not(:disabled),
+.selectOptionHighlighted:not(:disabled) {
+  background: var(--accent, var(--bg-hover, rgba(20, 21, 24, 0.06)));
+}
+
+:root[data-theme="dark"] .selectOption:hover:not(:disabled),
+:root[data-theme="dark"] .selectOptionHighlighted:not(:disabled),
+:root.dark .selectOption:hover:not(:disabled),
+:root.dark .selectOptionHighlighted:not(:disabled) {
+  background: var(--accent, rgba(255, 255, 255, 0.08));
+}
+
+.selectOptionSelected {
+  font-weight: 500;
+}
+
+.selectOption:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.selectOptionText {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectOptionCheck {
+  flex: 0 0 auto;
+  opacity: 0.85;
+}

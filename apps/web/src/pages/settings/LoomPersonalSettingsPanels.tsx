@@ -16,17 +16,16 @@ import {
   Label,
   OptionSelect,
   Switch,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, PanelRight, Volume2 } from "lucide-react";
+import { Bell, Camera, Loader2, PanelRight, Trash2, Upload, UserRound, Volume2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { AccountAccess, LinkSsoRow } from "../../components/account/AccountAccess";
 import { PasskeySettings } from "../../components/account/PasskeySettings";
 import { DesktopUpdateSection } from "../../components/DesktopUpdates";
 import { ApiKeysSettings } from "../../components/settings/ApiKeysSettings";
+import { LoomMcpAccessCard } from "../../components/settings/LoomMcpAccessCard";
 import { McpClientsSettings } from "../../components/settings/McpClientsSettings";
 import {
   SETTINGS_PILL_BUTTON,
@@ -38,6 +37,10 @@ import { TrustedLinkSitesSettings } from "../../components/settings/TrustedLinkS
 import { authClient } from "../../lib/auth/auth";
 import { fetchAuthCapabilities } from "../../lib/auth/auth-capabilities";
 import { usePasskeysSupported } from "../../lib/auth/passkeys";
+import {
+  PrepareUserAvatarError,
+  prepareUserAvatarFile,
+} from "../../lib/avatar/prepare-user-avatar";
 import { toolActivityPreference } from "../../lib/chat/tool-activity-preference";
 import { composerEnterToSendPreference } from "../../lib/composer/composer-enter-to-send-pref";
 import { getActiveUiLocale, setUiLocale } from "../../lib/locale/i18n";
@@ -45,8 +48,6 @@ import { keepTimezone } from "../../lib/locale/kept-timezone";
 import { timezoneOptions } from "../../lib/locale/local-timezone";
 import type { UiLocale } from "../../lib/locale/ui-locale";
 import { desktopBridge } from "../../lib/platform/desktop";
-import type { BotsSidebarDensity } from "../../lib/preferences/bots-sidebar-density-pref";
-import { botsSidebarDensityPreference } from "../../lib/preferences/bots-sidebar-density-pref";
 import {
   chatPreferencesQuery,
   deviceChatPreferences,
@@ -97,17 +98,17 @@ function SettingLabel({
       {htmlFor ? (
         <Label
           htmlFor={htmlFor}
-          className="text-[14px] leading-[20px] font-semibold tracking-[-0.01em] text-foreground"
+          className="text-body leading-[20px] font-semibold tracking-[-0.01em] text-foreground"
         >
           {title}
         </Label>
       ) : (
-        <div className="text-[14px] leading-[20px] font-semibold tracking-[-0.01em] text-foreground">
+        <div className="text-body leading-[20px] font-semibold tracking-[-0.01em] text-foreground">
           {title}
         </div>
       )}
       {description ? (
-        <p className="text-[12px] leading-[18px] text-muted-foreground">{description}</p>
+        <p className="text-label leading-[18px] text-muted-foreground">{description}</p>
       ) : null}
     </div>
   );
@@ -166,13 +167,13 @@ export function LoomGeneralPanel() {
 
   return (
     <div className="space-y-6" data-testid="loom-general-panel">
-      <SettingsGroup title="对话与输入" meta="7 项偏好">
+      <SettingsGroup title={t`Chat & Input`} meta={t`7 preferences`}>
         <SettingsRow
           label={
             <SettingLabel
               htmlFor={enterId}
-              title="发送快捷键"
-              description="选择在这台设备和浏览器上发送消息的按键。"
+              title={t`Send shortcut`}
+              description={t`Choose which key sends messages on this device and browser.`}
             />
           }
           control={
@@ -183,8 +184,8 @@ export function LoomGeneralPanel() {
               value={enterToSend ? "enter" : "mod_enter"}
               onValueChange={(next) => composerEnterToSendPreference.set(next === "enter")}
               options={[
-                { value: "enter", label: "按 Enter 发送" },
-                { value: "mod_enter", label: "按 ⌘/Ctrl + Enter" },
+                { value: "enter", label: t`Press Enter to send` },
+                { value: "mod_enter", label: t`Press ⌘/Ctrl + Enter` },
               ]}
             />
           }
@@ -194,8 +195,8 @@ export function LoomGeneralPanel() {
           label={
             <SettingLabel
               htmlFor={sortId}
-              title="排序聊天"
-              description="选择侧边栏里助手列表的排列方式。"
+              title={t`Sort chats`}
+              description={t`Choose how bots are ordered in the sidebar.`}
             />
           }
           control={
@@ -206,9 +207,9 @@ export function LoomGeneralPanel() {
               value={chatSort}
               onValueChange={(next) => chatSortPreference.set(next as ChatSortOrder)}
               options={[
-                { value: "unread_first", label: "未读集中显示" },
-                { value: "recent", label: "最近活动" },
-                { value: "manual", label: "手动排序" },
+                { value: "unread_first", label: t`Unread first` },
+                { value: "recent", label: t`Recent activity` },
+                { value: "manual", label: t`Manual order` },
               ]}
             />
           }
@@ -218,8 +219,8 @@ export function LoomGeneralPanel() {
           label={
             <SettingLabel
               htmlFor={stepsId}
-              title="显示助手步骤"
-              description="默认展开每一轮的思考过程、工具调用与记忆变更。"
+              title={t`Show bot steps`}
+              description={t`Expand reasoning, tool calls, and memory changes in each turn by default.`}
             />
           }
           control={
@@ -236,8 +237,8 @@ export function LoomGeneralPanel() {
           label={
             <SettingLabel
               htmlFor={compactId}
-              title="紧凑的消息操作"
-              description="开启时仅在鼠标悬停显示操作；关闭后操作按钮与时间常驻显示在气泡下方。"
+              title={t`Compact message actions`}
+              description={t`Only show actions on hover when enabled; otherwise actions and timestamps remain visible below messages.`}
             />
           }
           control={
@@ -254,8 +255,8 @@ export function LoomGeneralPanel() {
           label={
             <SettingLabel
               htmlFor={streamId}
-              title="流式输出回复"
-              description="助手生成内容时实时逐字显示。"
+              title={t`Stream replies`}
+              description={t`Display assistant responses live as they are generated.`}
             />
           }
           control={
@@ -273,8 +274,8 @@ export function LoomGeneralPanel() {
           label={
             <SettingLabel
               htmlFor={modelPickerId}
-              title="输入框内快速切换模型"
-              description="在聊天输入框底部显示模型选择入口。"
+              title={t`Quick model picker in composer`}
+              description={t`Show the model selector at the bottom of the chat composer.`}
             />
           }
           control={
@@ -292,8 +293,8 @@ export function LoomGeneralPanel() {
           label={
             <SettingLabel
               htmlFor={imagesId}
-              title="自动加载网页图片"
-              description="在对话中自动拉取外部图片预览。"
+              title={t`Auto-load web images`}
+              description={t`Automatically fetch external image previews in chats.`}
             />
           }
           control={
@@ -312,8 +313,8 @@ export function LoomGeneralPanel() {
           label={
             <SettingLabel
               htmlFor={linksId}
-              title="打开外部链接的方式"
-              description="点击对话中的网页链接时是否先经过安全确认弹窗。"
+              title={t`External links`}
+              description={t`Choose whether to confirm before opening links from chats.`}
             />
           }
           control={
@@ -326,8 +327,8 @@ export function LoomGeneralPanel() {
                 externalLinkBehaviorPreference.set(next as ExternalLinkBehavior)
               }
               options={[
-                { value: "ask_untrusted", label: "打开未信任站点前询问" },
-                { value: "browser_direct", label: "直接用默认浏览器打开" },
+                { value: "ask_untrusted", label: t`Ask before opening untrusted sites` },
+                { value: "browser_direct", label: t`Open directly in default browser` },
               ]}
             />
           }
@@ -360,12 +361,10 @@ export function LoomAppearancePanel({
   const [appearance, setAppearance] = useState<AppearancePreference>(() =>
     getUiAppearancePreference(),
   );
-  const sidebarDensity = botsSidebarDensityPreference.use();
   const [locale, setLocale] = useState<UiLocale>(() => getActiveUiLocale());
   const localeRequestRef = useRef(0);
   const [botStyleError, setBotStyleError] = useState<string | null>(null);
 
-  const densityLabelId = useId();
   const botStyleLabelId = useId();
   const timezoneId = useId();
 
@@ -400,9 +399,14 @@ export function LoomAppearancePanel({
 
   return (
     <div className="space-y-7" data-testid="loom-appearance-panel">
-      <SettingsGroup title="界面与主题">
+      <SettingsGroup title={t`Interface & Theme`}>
         <SettingsRow
-          label={<SettingLabel title="外观模式" description="切换浅色、深色或跟随系统主题。" />}
+          label={
+            <SettingLabel
+              title={t`Appearance`}
+              description={t`Switch between light, dark, or system theme.`}
+            />
+          }
           control={
             <AppearancePicker
               value={appearance}
@@ -414,41 +418,17 @@ export function LoomAppearancePanel({
           }
         />
 
-        <SettingsRow
-          label={
-            <SettingLabel
-              title={<span id={densityLabelId}>侧边栏密度</span>}
-              description="调整左侧助手列表的间距与视觉紧凑度。"
-            />
-          }
-          control={
-            <ToggleGroup
-              aria-labelledby={densityLabelId}
-              data-testid="bots-sidebar-density-select"
-              value={[sidebarDensity]}
-              onValueChange={([next]) => {
-                if (next) botsSidebarDensityPreference.set(next as BotsSidebarDensity);
-              }}
-              spacing={1}
-              variant="segmented"
-              className="grid min-w-0 grid-cols-2"
-            >
-              <ToggleGroupItem value="comfortable" data-testid="bots-sidebar-density-comfortable">
-                舒适
-              </ToggleGroupItem>
-              <ToggleGroupItem value="compact" data-testid="bots-sidebar-density-compact">
-                紧凑
-              </ToggleGroupItem>
-            </ToggleGroup>
-          }
-        />
-
         <AppIconPicker />
       </SettingsGroup>
 
-      <SettingsGroup title="语言与时区">
+      <SettingsGroup title={t`Language & timezone`}>
         <SettingsRow
-          label={<SettingLabel title="界面语言" description="影响界面文案与日期时间显示格式。" />}
+          label={
+            <SettingLabel
+              title={t`Interface language`}
+              description={t`Controls interface copy and date/time formatting.`}
+            />
+          }
           control={<UiLocalePicker value={locale} onChange={chooseLocale} />}
         />
 
@@ -457,8 +437,8 @@ export function LoomAppearancePanel({
             <SettingsRow
               label={
                 <SettingLabel
-                  title={<span id={timezoneId}>所在时区</span>}
-                  description="用于用量按天汇总与定时任务触发时间。"
+                  title={<span id={timezoneId}>{t`Timezone`}</span>}
+                  description={t`Used for daily usage summaries and scheduled task triggers.`}
                 />
               }
               control={
@@ -472,7 +452,7 @@ export function LoomAppearancePanel({
                     label: zone.replaceAll("_", " "),
                   }))}
                   onValueChange={chooseTimezone}
-                  className={`w-52 max-w-full font-mono text-[12px] ${SETTINGS_SELECT_PILL}`}
+                  className={`w-52 max-w-full font-mono text-label ${SETTINGS_SELECT_PILL}`}
                 />
               }
             >
@@ -486,7 +466,7 @@ export function LoomAppearancePanel({
                     data-testid="timezone-use-device"
                     onClick={() => chooseTimezone(deviceTimezone)}
                   >
-                    使用设备时区（{deviceTimezone.replaceAll("_", " ")}）
+                    {t`Use device timezone (${deviceTimezone.replaceAll("_", " ")})`}
                   </Button>
                 </div>
               ) : null}
@@ -504,9 +484,11 @@ export function LoomAppearancePanel({
 }
 
 export function LoomNotificationsPanel() {
+  const { t } = useLingui();
   const mode = notificationModePreference.use();
-  const soundOn = notificationSoundPreference.use();
+  const localSoundOn = notificationSoundPreference.use();
   const { me, chatSave, chatSaveDisabled } = useSharedChatPreferences();
+  const soundOn = me?.chatPreferences?.notificationSounds ?? localSoundOn;
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(() =>
     typeof Notification === "undefined" ? "unsupported" : Notification.permission,
   );
@@ -525,31 +507,31 @@ export function LoomNotificationsPanel() {
 
   const permissionLabel =
     permission === "granted"
-      ? { text: "已开启", tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" }
+      ? { text: t`Enabled`, tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" }
       : permission === "denied"
-        ? { text: "已被系统拦截", tone: "bg-destructive/12 text-destructive" }
+        ? { text: t`Blocked by system`, tone: "bg-destructive/12 text-destructive" }
         : permission === "unsupported"
-          ? { text: "当前环境不支持", tone: "bg-secondary text-muted-foreground" }
-          : { text: "未授权", tone: "bg-secondary text-muted-foreground" };
+          ? { text: t`Unsupported`, tone: "bg-secondary text-muted-foreground" }
+          : { text: t`Not authorized`, tone: "bg-secondary text-muted-foreground" };
 
   return (
     <div className="space-y-7" data-testid="loom-notifications-panel">
-      <SettingsGroup title="系统与桌面通知">
+      <SettingsGroup title={t`System & Desktop Notifications`}>
         <SettingsRow
           label={
             <SettingLabel
-              title="系统通知权限"
+              title={t`System notification permission`}
               description={
                 permission === "denied"
-                  ? "已在浏览器或系统设置中被禁止，请前往站点权限重新允许通知。"
-                  : "允许在切到后台或处理其他窗口时接收助手完成与等待确认提醒。"
+                  ? t`Blocked in browser or system settings. Please allow notifications in site permissions.`
+                  : t`Receive alerts when bots finish or need approval while you work in another window.`
               }
             />
           }
           control={
             <div className="flex items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${permissionLabel.tone}`}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-medium ${permissionLabel.tone}`}
               >
                 <Bell className="size-3" />
                 <span>{permissionLabel.text}</span>
@@ -561,7 +543,7 @@ export function LoomNotificationsPanel() {
                   className="rounded-full"
                   onClick={() => void requestSystemPermission()}
                 >
-                  开启通知
+                  {t`Enable notifications`}
                 </Button>
               ) : null}
             </div>
@@ -572,8 +554,8 @@ export function LoomNotificationsPanel() {
           label={
             <SettingLabel
               htmlFor={modeId}
-              title="提醒范围"
-              description="控制哪些助手事件会弹出桌面通知。"
+              title={t`Notification scope`}
+              description={t`Choose which bot events trigger desktop notifications.`}
             />
           }
           control={
@@ -584,9 +566,9 @@ export function LoomNotificationsPanel() {
               value={mode}
               onValueChange={(next) => notificationModePreference.set(next as NotificationMode)}
               options={[
-                { value: "all", label: "全部活动（完成与确认）" },
-                { value: "mentions", label: "仅需我确认或重要提醒" },
-                { value: "dnd", label: "免打扰（暂停弹窗）" },
+                { value: "all", label: t`All activity (completions & approvals)` },
+                { value: "mentions", label: t`Approvals & important alerts only` },
+                { value: "dnd", label: t`Do not disturb (mute popups)` },
               ]}
             />
           }
@@ -596,8 +578,8 @@ export function LoomNotificationsPanel() {
           label={
             <SettingLabel
               htmlFor={soundId}
-              title="通知提示音"
-              description="收到助手提醒时播放轻提示音。"
+              title={t`Notification sound`}
+              description={t`Play a subtle chime when receiving bot alerts.`}
             />
           }
           control={
@@ -610,7 +592,7 @@ export function LoomNotificationsPanel() {
                 onClick={() => playNotificationChime()}
               >
                 <Volume2 className="me-1 size-3.5" />
-                试听
+                {t`Preview`}
               </Button>
               <Switch
                 id={soundId}
@@ -635,20 +617,78 @@ export function LoomNotificationsPanel() {
 export function LoomProfilePanel({
   email,
   name,
+  image,
   onNameSaved,
 }: Pick<
   SettingsGeneralProps,
-  "email" | "name" | "onNameSaved" | "onAccountImported" | "onImportAgent"
+  "email" | "name" | "image" | "onNameSaved" | "onAccountImported" | "onImportAgent"
 >) {
   const { t } = useLingui();
-  const account = accountDisplay({ name, email }, t`You`);
+  const account = accountDisplay({ name, email, image }, t`You`);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null | undefined>(undefined);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const [avatarDragOver, setAvatarDragOver] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const nameId = useId();
   const [accountSecurity, setAccountSecurity] = useState<AccountSecurity | null>(null);
   const [providers, setProviders] = useState<SignInProvider[]>([]);
   const passkeysSupported = usePasskeysSupported();
+
+  // Clear local optimistic override once upstream session prop catches up.
+  useEffect(() => {
+    setAvatarPreview(undefined);
+  }, [image]);
+
+  const shownAvatar = avatarPreview !== undefined ? avatarPreview : account.image;
+
+  const avatarSave = useSave({
+    save: async (nextImage: string | null) => {
+      const result = await authClient.updateUser({ image: nextImage }).catch(() => {
+        throw new Error(t`Could not update avatar`);
+      });
+      if (result.error) throw new Error(authErrorText(result.error, t`Could not update avatar`));
+      setAvatarPreview(nextImage);
+      setFailedImage(null);
+      void Promise.resolve()
+        .then(() => onNameSaved?.())
+        .catch(() => undefined);
+    },
+  });
+  const avatarPending = avatarSave.pending;
+  const shownAvatarError = avatarError ?? avatarSave.error?.message ?? null;
+
+  async function handleAvatarFile(file: File | null | undefined) {
+    if (!file || avatarPending) return;
+    setAvatarError(null);
+    avatarSave.reset();
+    try {
+      const dataUrl = await prepareUserAvatarFile(file);
+      avatarSave.run(dataUrl);
+    } catch (err) {
+      if (err instanceof PrepareUserAvatarError) {
+        if (err.code === "invalid-type") {
+          setAvatarError(t`Please choose a PNG, JPG, WebP, or GIF image.`);
+        } else if (err.code === "file-too-large") {
+          setAvatarError(t`Image file must be 10 MB or smaller.`);
+        } else {
+          setAvatarError(t`Could not process this image. Please try another one.`);
+        }
+      } else {
+        setAvatarError(t`Could not process this image. Please try another one.`);
+      }
+    }
+  }
+
+  function removeAvatar() {
+    if (avatarPending || !shownAvatar) return;
+    setAvatarError(null);
+    avatarSave.reset();
+    avatarSave.run(null);
+  }
 
   const nameSave = useSave({
     save: async (nextName: string) => {
@@ -706,7 +746,115 @@ export function LoomProfilePanel({
 
   return (
     <div className="space-y-7" data-testid="loom-profile-panel">
-      <SettingsGroup title="个人资料" data-testid="account-card">
+      <SettingsGroup title={t`Profile`} data-testid="account-card">
+        <div
+          className="px-6 py-4"
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!avatarPending) setAvatarDragOver(true);
+          }}
+          onDragLeave={() => setAvatarDragOver(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setAvatarDragOver(false);
+            void handleAvatarFile(event.dataTransfer.files?.[0]);
+          }}
+        >
+          <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <button
+                type="button"
+                data-testid="profile-avatar-trigger"
+                disabled={avatarPending}
+                aria-label={shownAvatar ? t`Change avatar` : t`Upload avatar`}
+                onClick={() => avatarInputRef.current?.click()}
+                className={`group relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-full border bg-secondary text-base font-semibold text-secondary-foreground transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+                  avatarDragOver
+                    ? "border-primary ring-2 ring-primary/30"
+                    : "border-border/80 hover:border-foreground/30"
+                }`}
+              >
+                {shownAvatar && failedImage !== shownAvatar ? (
+                  <img
+                    src={shownAvatar}
+                    alt=""
+                    data-testid="profile-avatar-image"
+                    className="size-full object-cover"
+                    onError={() => setFailedImage(shownAvatar)}
+                  />
+                ) : account.initial ? (
+                  <span data-testid="profile-avatar-initial">{account.initial}</span>
+                ) : (
+                  <UserRound className="size-5" aria-hidden="true" />
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-0 flex items-center justify-center bg-black/45 text-white transition-opacity ${
+                    avatarPending ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                  }`}
+                >
+                  {avatarPending ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Camera className="size-4" />
+                  )}
+                </span>
+              </button>
+              <div className="min-w-0">
+                <p className="text-body font-medium text-foreground">
+                  <Trans>Avatar</Trans>
+                </p>
+                <p className="mt-0.5 text-label text-muted-foreground">
+                  <Trans>PNG, JPG, or WebP. Automatically cropped to a circle.</Trans>
+                </p>
+              </div>
+            </div>
+            <div className="flex max-w-full min-w-0 items-center gap-2">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                data-testid="profile-avatar-input"
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  void handleAvatarFile(file);
+                }}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className={SETTINGS_PILL_BUTTON}
+                disabled={avatarPending}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                <Upload className="size-3.5" aria-hidden="true" />
+                {shownAvatar ? <Trans>Change avatar</Trans> : <Trans>Upload avatar</Trans>}
+              </Button>
+              {shownAvatar ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  data-testid="profile-avatar-remove"
+                  className={`${SETTINGS_PILL_BUTTON} text-muted-foreground hover:border-destructive/35 hover:bg-destructive/10 hover:text-destructive`}
+                  disabled={avatarPending}
+                  onClick={removeAvatar}
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  <Trans>Remove</Trans>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+          {shownAvatarError ? (
+            <p role="alert" data-testid="profile-avatar-error" className="mt-2.5 text-body-sm text-destructive">
+              {shownAvatarError}
+            </p>
+          ) : null}
+        </div>
         {editingName ? (
           <form
             className="space-y-3 px-4 py-4"
@@ -716,7 +864,7 @@ export function LoomProfilePanel({
             }}
           >
             <Field>
-              <FieldLabel htmlFor={nameId}>昵称</FieldLabel>
+              <FieldLabel htmlFor={nameId}>{t`Display name`}</FieldLabel>
               <Input
                 id={nameId}
                 autoComplete="name"
@@ -787,7 +935,7 @@ export function LoomProfilePanel({
       </SettingsGroup>
 
       {showPassword || canLinkSso || passkeysSupported || unlinkedProviders.length > 0 ? (
-        <SettingsGroup title="账号安全">
+        <SettingsGroup title={t`Account security`}>
           {showPassword ? <ChangePasswordRow email={email} /> : null}
           {canLinkSso ? (
             <LinkSsoRow
@@ -804,24 +952,31 @@ export function LoomProfilePanel({
         </SettingsGroup>
       ) : null}
 
-      <ApiKeysSettings />
-      <McpClientsSettings />
-
-      <SettingsGroup title="账号安全与注销" data-testid="account-data">
+      <SettingsGroup title={t`Account & Data`} data-testid="account-data">
         <AccountAccess onSecurity={setAccountSecurity} />
       </SettingsGroup>
     </div>
   );
 }
 
-const SHORTCUT_OPTIONS = [
-  { value: "", label: "关闭" },
-  { value: "Alt+Space", label: "⌥ Option + Space" },
-  { value: "CommandOrControl+Shift+L", label: "⌘ / Ctrl + ⇧ + L" },
-  { value: "CommandOrControl+Shift+Space", label: "⌘ / Ctrl + ⇧ + Space" },
-];
+export function LoomApiMcpPanel() {
+  return (
+    <div className="space-y-7" data-testid="loom-api-mcp-panel">
+      <LoomMcpAccessCard />
+      <ApiKeysSettings />
+      <McpClientsSettings />
+    </div>
+  );
+}
 
 export function LoomAppBehaviorPanel() {
+  const { t } = useLingui();
+  const shortcutOptions = [
+    { value: "", label: t`Off` },
+    { value: "Alt+Space", label: "⌥ Option + Space" },
+    { value: "CommandOrControl+Shift+L", label: "⌘ / Ctrl + ⇧ + L" },
+    { value: "CommandOrControl+Shift+Space", label: "⌘ / Ctrl + ⇧ + Space" },
+  ];
   const localBehavior = appBehaviorPreference.use();
   const bridge = desktopBridge()?.appBehavior;
   const [desktopError, setDesktopError] = useState<string | null>(null);
@@ -849,7 +1004,7 @@ export function LoomAppBehaviorPanel() {
       const saved = await bridge.set(patch);
       appBehaviorPreference.set(saved);
     } catch {
-      setDesktopError("桌面端系统设置保存失败，请检查系统权限。");
+      setDesktopError(t`Failed to save desktop settings. Please check system permissions.`);
     }
   }
 
@@ -859,13 +1014,13 @@ export function LoomAppBehaviorPanel() {
 
   return (
     <div className="space-y-6" data-testid="loom-app-behavior-panel">
-      <SettingsGroup title="启动与窗口">
+      <SettingsGroup title={t`Startup & Window`}>
         <SettingsRow
           label={
             <SettingLabel
               htmlFor={launchId}
-              title="开机自动启动"
-              description="登录电脑时在后台自动启动桌面端。"
+              title={t`Launch at login`}
+              description={t`Start the desktop app automatically in the background when you log in.`}
             />
           }
           control={
@@ -882,8 +1037,8 @@ export function LoomAppBehaviorPanel() {
           label={
             <SettingLabel
               htmlFor={trayId}
-              title="关闭窗口时保留后台运行"
-              description="点击关闭按钮时隐藏主窗口并驻留菜单栏/托盘，确保定时任务和消息提醒不中断。"
+              title={t`Keep running in background on close`}
+              description={t`Hide the main window to the menu bar/tray when closed so scheduled tasks and notifications keep running.`}
             />
           }
           control={
@@ -900,18 +1055,18 @@ export function LoomAppBehaviorPanel() {
           label={
             <SettingLabel
               htmlFor={shortcutId}
-              title="全局唤醒快捷键"
-              description="在任意软件中一键把主窗口呼出到最前面。"
+              title={t`Global wake shortcut`}
+              description={t`Bring the main window to the front from any app.`}
             />
           }
           control={
             <OptionSelect
               id={shortcutId}
               data-testid="app-behavior-shortcut-select"
-              className={`w-48 max-w-full font-mono text-[12px] ${SETTINGS_SELECT_PILL}`}
+              className={`w-48 max-w-full font-mono text-label ${SETTINGS_SELECT_PILL}`}
               value={localBehavior.globalShortcut}
               onValueChange={(value) => void updateAppBehavior({ globalShortcut: value })}
-              options={SHORTCUT_OPTIONS}
+              options={shortcutOptions}
             />
           }
         />
@@ -924,12 +1079,12 @@ export function LoomAppBehaviorPanel() {
       ) : null}
 
       {desktopBridge()?.server?.change ? (
-        <SettingsGroup title="服务器连接">
+        <SettingsGroup title={t`Server Connection`}>
           <SettingsRow
             label={
               <SettingLabel
-                title="当前服务器连接"
-                description="在桌面端切换所连接的自托管或本地服务地址。"
+                title={t`Current server connection`}
+                description={t`Switch the self-hosted or local server address used by the desktop app.`}
               />
             }
             control={
@@ -941,7 +1096,7 @@ export function LoomAppBehaviorPanel() {
                 data-testid="app-behavior-switch-server-btn"
                 onClick={() => void desktopBridge()?.server?.change()}
               >
-                切换服务器
+                {t`Switch server`}
               </Button>
             }
           />
@@ -951,13 +1106,13 @@ export function LoomAppBehaviorPanel() {
   );
 }
 
-const DOCK_SHORTCUT_OPTIONS = [
-  { value: "", label: "关闭" },
-  { value: "Alt+D", label: "⌥ Option + D" },
-  { value: "CommandOrControl+Shift+D", label: "⌘ / Ctrl + ⇧ + D" },
-];
-
 export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) {
+  const { t } = useLingui();
+  const dockShortcutOptions = [
+    { value: "", label: t`Off` },
+    { value: "Alt+D", label: "⌥ Option + D" },
+    { value: "CommandOrControl+Shift+D", label: "⌘ / Ctrl + ⇧ + D" },
+  ];
   const dockConfig = agentDockPreference.use();
   const bridge = desktopBridge()?.agentDock;
   const queries = useSpaceQueries();
@@ -998,7 +1153,7 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
       const saved = await bridge.set(desktopPatch);
       agentDockPreference.set({ ...next, ...saved });
     } catch {
-      setSaveError("桌面端停靠栏更新失败，请检查权限设置。");
+      setSaveError(t`Failed to update desktop dock settings. Please check permissions.`);
     }
   }
 
@@ -1048,30 +1203,32 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
             </div>
           )}
           <div className="min-w-0">
-            <div className="text-[14px] font-semibold text-foreground">多助手屏幕边缘停靠栏</div>
-            <p className="text-[12px] leading-[18px] text-muted-foreground">
-              竖排多 BOT 随时点开即聊，支持截图粘贴/拖拽、图片高清预览与桌面端跨应用悬浮。
+            <div className="text-body font-semibold text-foreground">
+              {t`Multi-bot screen-edge dock`}
+            </div>
+            <p className="text-label leading-[18px] text-muted-foreground">
+              {t`Chat with pinned bots anytime, with screenshot paste/drag, HD image preview, and cross-app desktop overlay.`}
             </p>
           </div>
         </div>
         <Button
           type="button"
           size="sm"
-          className="shrink-0 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+          className="shrink-0 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
           data-testid="agent-dock-preview-btn"
           onClick={handleExpandNow}
         >
-          立即展开浮层
+          {t`Open dock now`}
         </Button>
       </div>
 
-      <SettingsGroup title="停靠栏配置">
+      <SettingsGroup title={t`Dock Configuration`}>
         <SettingsRow
           label={
             <SettingLabel
               htmlFor={enabledId}
-              title="启用智能体停靠栏"
-              description="开启后在屏幕边缘显示多助手竖排停靠条，支持桌面端跨应用悬浮或网页端随手唤出。"
+              title={t`Enable agent dock`}
+              description={t`Show a vertical multi-bot dock on the screen edge for quick access across apps or in the web workspace.`}
             />
           }
           control={
@@ -1088,8 +1245,8 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
           label={
             <SettingLabel
               htmlFor={sideId}
-              title="停靠位置"
-              description="选择停靠栏与对话浮层从屏幕哪一侧滑出。"
+              title={t`Dock position`}
+              description={t`Choose which side of the screen the dock slides out from.`}
             />
           }
           control={
@@ -1100,8 +1257,8 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
               value={dockConfig.side}
               onValueChange={(value) => void updateDock({ side: value as "left" | "right" })}
               options={[
-                { value: "right", label: "屏幕右侧" },
-                { value: "left", label: "屏幕左侧" },
+                { value: "right", label: t`Right edge` },
+                { value: "left", label: t`Left edge` },
               ]}
             />
           }
@@ -1111,8 +1268,8 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
           label={
             <SettingLabel
               htmlFor={triggerId}
-              title="展开方式"
-              description="点击助手头像展开对话浮窗，或鼠标贴边悬停自动呼出。"
+              title={t`Expand trigger`}
+              description={t`Click a bot avatar to open, or hover near the screen edge to expand automatically.`}
             />
           }
           control={
@@ -1123,8 +1280,8 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
               value={dockConfig.trigger}
               onValueChange={(value) => void updateDock({ trigger: value as "click" | "hover" })}
               options={[
-                { value: "click", label: "点击头像展开" },
-                { value: "hover", label: "悬停自动展开" },
+                { value: "click", label: t`Click avatar` },
+                { value: "hover", label: t`Hover to expand` },
               ]}
             />
           }
@@ -1134,8 +1291,8 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
           label={
             <SettingLabel
               htmlFor={blurId}
-              title="点击外部时自动收起"
-              description="切回其他工作窗口或点击空白处后自动收起对话浮窗（保留边缘多 BOT 停靠条）。"
+              title={t`Auto-hide on outside click`}
+              description={t`Collapse the chat drawer when clicking outside or switching windows while keeping the edge dock.`}
             />
           }
           control={
@@ -1152,8 +1309,8 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
           label={
             <SettingLabel
               htmlFor={autoHideRailId}
-              title="边缘自动隐藏停靠条"
-              description="开启后空闲时自动缩成屏幕边缘细条，鼠标靠近或助手有动态时再滑出头像列。"
+              title={t`Auto-hide edge rail`}
+              description={t`Shrink into a thin edge strip when idle and slide out on hover or bot activity.`}
             />
           }
           control={
@@ -1170,33 +1327,35 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
           label={
             <SettingLabel
               htmlFor={shortcutId}
-              title="呼出 / 收起快捷键"
-              description="在任意界面一键展开或收起对话浮窗。"
+              title={t`Toggle shortcut`}
+              description={t`Expand or collapse the dock drawer from anywhere.`}
             />
           }
           control={
             <OptionSelect
               id={shortcutId}
               data-testid="agent-dock-shortcut-select"
-              className={`w-48 max-w-full font-mono text-[12px] ${SETTINGS_SELECT_PILL}`}
+              className={`w-48 max-w-full font-mono text-label ${SETTINGS_SELECT_PILL}`}
               value={dockConfig.shortcut}
               onValueChange={(value) => void updateDock({ shortcut: value })}
-              options={DOCK_SHORTCUT_OPTIONS}
+              options={dockShortcutOptions}
             />
           }
         />
       </SettingsGroup>
 
       <SettingsGroup
-        title="停靠栏中的助手"
+        title={t`Bots in Dock`}
         meta={
-          <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-            已固定 {pinnedIds.length} / {bots.length}
+          <span className="font-mono text-label text-muted-foreground tabular-nums">
+            {t`Pinned ${pinnedIds.length} / ${bots.length}`}
           </span>
         }
       >
         {bots.length === 0 ? (
-          <div className="px-5 py-4 text-[12px] text-muted-foreground">当前工作区还没有助手</div>
+          <div className="px-5 py-4 text-label text-muted-foreground">
+            {t`No bots in this workspace yet`}
+          </div>
         ) : (
           bots.map((bot) => {
             const pinned = pinnedIds.includes(bot.id);
@@ -1214,12 +1373,12 @@ export function LoomAgentDockPanel({ onOpenDock }: { onOpenDock?: () => void }) 
                       />
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.01em] text-foreground">
+                      <div className="truncate text-body leading-[20px] font-semibold tracking-[-0.01em] text-foreground">
                         {bot.name}
                       </div>
                       {bot.status ? (
-                        <div className="truncate text-[12px] leading-[18px] text-muted-foreground">
-                          {bot.status === "working" ? "正在处理任务" : "随时待命"}
+                        <div className="truncate text-label leading-[18px] text-muted-foreground">
+                          {bot.status === "working" ? t`Working on a task` : t`Ready`}
                         </div>
                       ) : null}
                     </div>
@@ -1258,12 +1417,13 @@ export function LoomComputerUsePanel({
   hasCloudOrDevices?: boolean;
   children?: ReactNode;
 }) {
+  const { t } = useLingui();
   return (
     <div className="space-y-6" data-testid="loom-computer-use-panel">
       {children}
       {!hasCloudOrDevices ? (
-        <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-[13px] leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
-          请在 Loom 桌面端登录当前账号，完成本机配对后即可在此授权助手控制这台电脑的屏幕与键鼠。
+        <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-body-sm leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
+          {t`Sign in with this account on the Open DesignBot desktop app and pair this computer to authorize bots to control its screen and input.`}
         </div>
       ) : null}
     </div>
@@ -1271,6 +1431,7 @@ export function LoomComputerUsePanel({
 }
 
 export function LoomUpdatesPanel() {
+  const { t } = useLingui();
   const hasDesktopUpdater = Boolean(desktopBridge()?.update);
 
   return (
@@ -1278,8 +1439,8 @@ export function LoomUpdatesPanel() {
       {hasDesktopUpdater ? (
         <DesktopUpdateSection />
       ) : (
-        <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-[13px] leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
-          自动更新仅在 Loom 桌面端正式安装包中可用。
+        <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-body-sm leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
+          {t`Automatic updates are only available in the packaged Open DesignBot desktop app.`}
         </div>
       )}
     </div>

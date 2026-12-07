@@ -17,6 +17,11 @@ const skills = vi.hoisted(() => ({
 vi.mock("../../../lib/query/rpc", () => ({ rpc: { skills, artifacts: { get: vi.fn() } } }));
 
 vi.mock("@lingui/core/macro", () => ({
+  t: (strings: TemplateStringsArray, ...values: unknown[]) => String.raw(strings, ...values),
+  msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({
+    id: String.raw(strings, ...values),
+    message: String.raw(strings, ...values),
+  }),
   plural: (count: number, forms: { one: string; other: string }) =>
     (count === 1 ? forms.one : forms.other).replace("#", String(count)),
 }));

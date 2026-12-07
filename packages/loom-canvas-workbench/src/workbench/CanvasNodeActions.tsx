@@ -7,7 +7,68 @@ import { CopyPlus, Download, Trash2 } from 'lucide-react';
 import { canvasNodeActionChrome } from '../locales/chrome';
 import { useCanvasLocale } from '../platform/canvas-locale';
 
-export const CanvasGroupMemberAction = React.createContext<{ nodeId: string; onRemove: () => void } | null>(null);
+type GroupMemberActionValue = { nodeId: string; onRemove: () => void } | null;
+
+type GroupMemberActionStore = {
+  current: GroupMemberActionValue;
+  listeners: Map<string, Set<() => void>>;
+  subscribe: (nodeId: string, listener: () => void) => () => void;
+  notify: (prevId: string | null, nextId: string | null) => void;
+};
+
+function createGroupMemberActionStore(initial: GroupMemberActionValue): GroupMemberActionStore {
+  const listeners = new Map<string, Set<() => void>>();
+  return {
+    current: initial,
+    listeners,
+    subscribe(nodeId, listener) {
+      let set = listeners.get(nodeId);
+      if (!set) {
+        set = new Set();
+        listeners.set(nodeId, set);
+      }
+      set.add(listener);
+      return () => {
+        set!.delete(listener);
+        if (set!.size === 0) listeners.delete(nodeId);
+      };
+    },
+    notify(prevId, nextId) {
+      if (prevId && prevId !== nextId) {
+        listeners.get(prevId)?.forEach((fn) => fn());
+      }
+      if (nextId) {
+        listeners.get(nextId)?.forEach((fn) => fn());
+      }
+    },
+  };
+}
+
+export const CanvasGroupMemberAction = React.createContext<GroupMemberActionStore | null>(null);
+
+export function CanvasGroupMemberActionProvider({
+  value,
+  children,
+}: {
+  value: GroupMemberActionValue;
+  children: React.ReactNode;
+}) {
+  const store = React.useMemo(() => createGroupMemberActionStore(value), []);
+  const notifiedNodeIdRef = React.useRef<string | null>(value?.nodeId ?? null);
+  store.current = value;
+  const nextNodeId = value?.nodeId ?? null;
+  React.useLayoutEffect(() => {
+    const prevNodeId = notifiedNodeIdRef.current;
+    if (prevNodeId === nextNodeId && !nextNodeId) return;
+    notifiedNodeIdRef.current = nextNodeId;
+    store.notify(prevNodeId, nextNodeId);
+  }, [nextNodeId, store, value]);
+  return (
+    <CanvasGroupMemberAction.Provider value={store}>
+      {children}
+    </CanvasGroupMemberAction.Provider>
+  );
+}
 
 /**
  * 卡片选中时浮出的节点级操作条（复制 / 删除）。
@@ -56,33 +117,55 @@ export function CanvasNodeActions({
   children?: React.ReactNode;
 }) {
   const anchor = React.useRef<HTMLSpanElement>(null);
-  const memberAction = React.useContext(CanvasGroupMemberAction);
+  const memberActionStore = React.useContext(CanvasGroupMemberAction);
   const actionsChrome = canvasNodeActionChrome(useCanvasLocale());
   const resolvedDownloadLabel = downloadLabel ?? actionsChrome.download;
   const resolvedDuplicateLabel = duplicateLabel ?? actionsChrome.duplicateNode;
   const resolvedRemoveLabel = removeLabel ?? actionsChrome.removeNode;
   const [nodeHost, setNodeHost] = React.useState<Element | null>(null);
+  const [hostNodeId, setHostNodeId] = React.useState<string | null>(null);
   const [frameTop, setFrameTop] = React.useState(0);
   const hasActions = Boolean(onDownload || onDuplicate || onRemove || children);
+  const subscribeMemberAction = React.useCallback(
+    (notify: () => void) =>
+      memberActionStore && hostNodeId ? memberActionStore.subscribe(hostNodeId, notify) : () => {},
+    [hostNodeId, memberActionStore],
+  );
+  const activeMemberAction = React.useSyncExternalStore(
+    subscribeMemberAction,
+    () =>
+      memberActionStore && hostNodeId && memberActionStore.current?.nodeId === hostNodeId
+        ? memberActionStore.current
+        : null,
+    () => null,
+  );
   React.useLayoutEffect(() => {
     const node = anchor.current?.closest('.react-flow__node') ?? null;
-    const imageFrame = node?.querySelector<HTMLElement>('.minimax-image-frame, .image-asset-frame');
+    const nodeId = node?.getAttribute('data-id') ?? null;
+    setHostNodeId((prev) => (prev === nodeId ? prev : nodeId));
+    const imageFrame = node?.querySelector<HTMLElement>('.minimax-image-frame, .image-asset-frame') ?? null;
     setNodeHost(placement === 'inside' ? imageFrame ?? node : node);
     // Keep outside actions in the node portal (the generated image clips its
-    // contents), but measure from the visible frame, not the title/padding.
+    // contents), but only attach ResizeObserver / read offsetTop when an image
+    // frame actually exists — non-image cards always have frameTop === 0.
+    if (placement !== 'outside' || !imageFrame) {
+      setFrameTop((prev) => (prev === 0 ? prev : 0));
+      return;
+    }
     const measure = () => {
       let top = 0;
-      let element: HTMLElement | null = imageFrame ?? null;
+      let element: HTMLElement | null = imageFrame;
       while (element && element !== node) {
         top += element.offsetTop;
         element = element.offsetParent as HTMLElement | null;
       }
-      setFrameTop(element === node ? top : 0);
+      const nextTop = element === node ? top : 0;
+      setFrameTop((prev) => (prev === nextTop ? prev : nextTop));
     };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     if (node) observer?.observe(node);
-    if (imageFrame) observer?.observe(imageFrame);
+    observer?.observe(imageFrame);
     return () => observer?.disconnect();
   }, [hasActions, placement]);
   if (!hasActions) return null;
@@ -99,8 +182,8 @@ export function CanvasNodeActions({
       onDoubleClick={event => event.stopPropagation()}
     >
       {children}
-      {memberAction && anchor.current?.closest('.react-flow__node')?.getAttribute('data-id') === memberAction.nodeId
-        ? <Button variant="ghost" onClick={memberAction.onRemove}>{actionsChrome.removeFromGroup}</Button> : null}
+      {activeMemberAction
+        ? <Button variant="ghost" onClick={activeMemberAction.onRemove}>{actionsChrome.removeFromGroup}</Button> : null}
       {onDownload ? (
         <Button variant="ghost" size="icon" aria-label={resolvedDownloadLabel} title={resolvedDownloadLabel}
           disabled={downloadDisabled} onClick={event => { event.stopPropagation(); onDownload(); }}>

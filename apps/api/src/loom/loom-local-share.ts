@@ -1,0 +1,295 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import os from "node:os";
+
+export type LocalShareMode = "lan" | "tunnel";
+export type LocalShareTunnelStatus = "idle" | "starting" | "running" | "error";
+
+export interface LocalShareStatus {
+  readonly enabled: boolean;
+  readonly mode: LocalShareMode;
+  readonly activeOrigin: string;
+  readonly lanOrigin: string | null;
+  readonly tunnelOrigin: string | null;
+  readonly tunnelStatus: LocalShareTunnelStatus;
+  readonly tunnelAvailable: boolean;
+  readonly tunnelError: string | null;
+}
+
+const TRY_CLOUDFLARE_URL_RE = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
+const TUNNEL_START_TIMEOUT_MS = 20_000;
+const IGNORED_IFACE_RE = /^(lo|utun|tun|tap|awdl|llw|bridge|docker|br-|veth|vmnet|vboxnet|tailscale)/i;
+const PREFERRED_IFACE_RE = /^(en0|en1|eth0|wlan0|wlp)/i;
+
+export function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
+export function isPrivateLanIpv4(ip: string): boolean {
+  if (/^10\./.test(ip)) return true;
+  if (/^192\.168\./.test(ip)) return true;
+  const match = /^172\.(\d+)\./.exec(ip);
+  if (match) {
+    const second = Number(match[1]);
+    return second >= 16 && second <= 31;
+  }
+  return false;
+}
+
+export function detectLanIpv4(
+  interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]> = os.networkInterfaces(),
+): string | null {
+  const candidates: Array<{ ip: string; score: number }> = [];
+  for (const [ifaceName, entries] of Object.entries(interfaces)) {
+    if (!entries || IGNORED_IFACE_RE.test(ifaceName)) continue;
+    for (const info of entries) {
+      if (info.internal) continue;
+      const isV4 = info.family === "IPv4" || (info.family as unknown) === 4;
+      if (!isV4 || !info.address || info.address.startsWith("169.254.")) continue;
+      let score = 0;
+      if (isPrivateLanIpv4(info.address)) score += 10;
+      if (PREFERRED_IFACE_RE.test(ifaceName)) score += 5;
+      if (ifaceName === "en0") score += 3;
+      candidates.push({ ip: info.address, score });
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0]?.ip ?? null;
+}
+
+export function resolveCloudflaredBinary(): string | null {
+  const knownPaths = [
+    process.env.CLOUDFLARED_BIN?.trim(),
+    "/opt/homebrew/bin/cloudflared",
+    "/usr/local/bin/cloudflared",
+    "/usr/bin/cloudflared",
+  ].filter((p): p is string => Boolean(p));
+
+  for (const candidate of knownPaths) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function buildLanOrigin(webOrigin: string, lanIp: string | null): string | null {
+  if (!lanIp) return null;
+  try {
+    const parsed = new URL(webOrigin);
+    const portPart = parsed.port ? `:${parsed.port}` : "";
+    return `${parsed.protocol}//${lanIp}${portPart}`;
+  } catch {
+    return null;
+  }
+}
+
+export interface LoomLocalShareOptions {
+  readonly webOrigin: string;
+  readonly detectIp?: () => string | null;
+  readonly resolveBinary?: () => string | null;
+  readonly spawnTunnel?: (binary: string, targetUrl: string) => ChildProcess;
+}
+
+/**
+ * Local-only invite reachability manager.
+ * - Inactive automatically whenever `webOrigin` is a real non-loopback domain.
+ * - In local mode, supports switching invite links between:
+ *   1. `lan`: machine's real LAN IPv4 (e.g. `http://192.168.x.x:5173`)
+ *   2. `tunnel`: managed `cloudflared` quick tunnel (`https://*.trycloudflare.com`)
+ */
+export class LoomLocalShareManager {
+  private readonly webOrigin: string;
+  private readonly enabled: boolean;
+  private readonly detectIp: () => string | null;
+  private readonly resolveBinary: () => string | null;
+  private readonly spawnTunnel: (binary: string, targetUrl: string) => ChildProcess;
+
+  private mode: LocalShareMode = "lan";
+  private tunnelOrigin: string | null = null;
+  private tunnelStatus: LocalShareTunnelStatus = "idle";
+  private tunnelError: string | null = null;
+  private tunnelProc: ChildProcess | null = null;
+  private startingPromise: Promise<LocalShareStatus> | null = null;
+
+  constructor(options: LoomLocalShareOptions) {
+    this.webOrigin = options.webOrigin.replace(/\/+$/, "");
+    this.enabled = isLoopbackOrigin(this.webOrigin);
+    this.detectIp = options.detectIp ?? detectLanIpv4;
+    this.resolveBinary = options.resolveBinary ?? resolveCloudflaredBinary;
+    this.spawnTunnel =
+      options.spawnTunnel ??
+      ((binary, targetUrl) =>
+        spawn(binary, ["tunnel", "--no-autoupdate", "--url", targetUrl], {
+          stdio: ["ignore", "pipe", "pipe"],
+        }));
+  }
+
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  lanOrigin(): string | null {
+    if (!this.enabled) return null;
+    return buildLanOrigin(this.webOrigin, this.detectIp());
+  }
+
+  activeOrigin(): string {
+    if (!this.enabled) return this.webOrigin;
+    if (this.mode === "tunnel" && this.tunnelOrigin) return this.tunnelOrigin;
+    return this.lanOrigin() ?? this.webOrigin;
+  }
+
+  trustedOrigins(): readonly string[] {
+    if (!this.enabled) return [];
+    const origins: string[] = [];
+    const lan = this.lanOrigin();
+    if (lan) origins.push(lan);
+    if (this.tunnelOrigin) origins.push(this.tunnelOrigin);
+    return origins;
+  }
+
+  getStatus(): LocalShareStatus {
+    const lan = this.lanOrigin();
+    const tunnelAvailable = this.enabled && Boolean(this.resolveBinary());
+    return {
+      enabled: this.enabled,
+      mode: this.mode,
+      activeOrigin: this.activeOrigin(),
+      lanOrigin: lan,
+      tunnelOrigin: this.tunnelOrigin,
+      tunnelStatus: this.tunnelStatus,
+      tunnelAvailable,
+      tunnelError: this.tunnelError,
+    };
+  }
+
+  async setMode(nextMode: LocalShareMode): Promise<LocalShareStatus> {
+    if (!this.enabled) return this.getStatus();
+
+    if (nextMode === "lan") {
+      this.mode = "lan";
+      this.tunnelError = null;
+      this.stopTunnelProcess();
+      return this.getStatus();
+    }
+
+    // Tunnel mode
+    this.mode = "tunnel";
+    if (this.tunnelStatus === "running" && this.tunnelOrigin && this.tunnelProc) {
+      return this.getStatus();
+    }
+    if (this.startingPromise) {
+      return this.startingPromise;
+    }
+
+    const binary = this.resolveBinary();
+    if (!binary) {
+      this.mode = "lan";
+      this.tunnelStatus = "error";
+      this.tunnelError = "未检测到 cloudflared，请先运行 brew install cloudflared";
+      return this.getStatus();
+    }
+
+    this.tunnelStatus = "starting";
+    this.tunnelError = null;
+    this.startingPromise = this.startTunnelProcess(binary).finally(() => {
+      this.startingPromise = null;
+    });
+    return this.startingPromise;
+  }
+
+  stop(): void {
+    this.stopTunnelProcess();
+  }
+
+  private stopTunnelProcess(): void {
+    const proc = this.tunnelProc;
+    this.tunnelProc = null;
+    this.tunnelOrigin = null;
+    this.tunnelStatus = "idle";
+    if (!proc) return;
+    try {
+      proc.kill("SIGTERM");
+    } catch {
+      // Ignore already-exited child.
+    }
+  }
+
+  private startTunnelProcess(binary: string): Promise<LocalShareStatus> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(this.getStatus());
+      };
+
+      let proc: ChildProcess;
+      try {
+        proc = this.spawnTunnel(binary, this.webOrigin);
+      } catch (error) {
+        this.mode = "lan";
+        this.tunnelStatus = "error";
+        this.tunnelError = error instanceof Error ? error.message : "启动内网穿透失败";
+        finish();
+        return;
+      }
+
+      this.tunnelProc = proc;
+
+      const onOutput = (chunk: Buffer | string) => {
+        if (this.tunnelProc !== proc) return;
+        const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
+        const match = TRY_CLOUDFLARE_URL_RE.exec(text);
+        if (match && !this.tunnelOrigin) {
+          this.tunnelOrigin = match[0].toLowerCase();
+          this.tunnelStatus = "running";
+          this.tunnelError = null;
+          finish();
+        }
+      };
+
+      proc.stdout?.on("data", onOutput);
+      proc.stderr?.on("data", onOutput);
+
+      proc.once("error", (error) => {
+        if (this.tunnelProc !== proc) return;
+        this.tunnelProc = null;
+        this.tunnelOrigin = null;
+        this.mode = "lan";
+        this.tunnelStatus = "error";
+        this.tunnelError = error.message || "启动内网穿透失败";
+        finish();
+      });
+
+      proc.once("exit", (code) => {
+        if (this.tunnelProc !== proc) return;
+        this.tunnelProc = null;
+        this.tunnelOrigin = null;
+        if (this.mode === "tunnel") {
+          this.mode = "lan";
+          this.tunnelStatus = "error";
+          this.tunnelError = `内网穿透已断开 (code ${code ?? "unknown"})`;
+        } else {
+          this.tunnelStatus = "idle";
+        }
+        finish();
+      });
+
+      const timer = setTimeout(() => {
+        if (this.tunnelProc !== proc || this.tunnelOrigin) return;
+        this.stopTunnelProcess();
+        this.mode = "lan";
+        this.tunnelStatus = "error";
+        this.tunnelError = "连接内网穿透超时，请检查当前网络后重试";
+        finish();
+      }, TUNNEL_START_TIMEOUT_MS);
+    });
+  }
+}

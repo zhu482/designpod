@@ -1,3 +1,4 @@
+import { msg, t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   LoomCliActionKind,
@@ -15,6 +16,7 @@ import {
   humanizeUiError,
   InlineFieldError,
   Input,
+  ListSearchInput,
   Select,
   SelectContent,
   SelectGroup,
@@ -24,15 +26,7 @@ import {
   SelectValue,
   Spinner,
 } from "@opendesignbot/ui-web";
-import {
-  ArrowLeft,
-  Copy,
-  Download,
-  ExternalLink,
-  RefreshCw,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Copy, Download, ExternalLink, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FoundModelPicker } from "../../components/models/FoundModelPicker";
 import { ModelHeadersEditor } from "../../components/models/ModelHeadersEditor";
@@ -48,19 +42,18 @@ import type { OnboardingModel } from "./use-onboarding-model";
 const CUSTOM_MODEL_OPTION = "__odb_custom_model__";
 type ModelTab = "cli" | "subscription" | "api";
 
+const HIDDEN_CLI_IDS = new Set<LoomCliProviderId>(["gemini-cli", "antigravity", "pi"]);
+
 const FEATURED_CLI_IDS: readonly LoomCliProviderId[] = [
   "claude-code",
-  "gemini-cli",
+  "codex",
+  "cursor-agent",
   "opencode",
   "kimi",
   "grok",
   "hermes",
-  "antigravity",
   "trae-cli",
-  "codex",
-  "cursor-agent",
   "deepseek-cli",
-  "pi",
   "devin",
 ];
 
@@ -80,11 +73,20 @@ const CLI_DISPLAY_NAME: Partial<Record<LoomCliProviderId, string>> = {
   "trae-cli": "Trae CLI",
 };
 
+function isCliUsable(
+  item: Pick<LoomCliProviderStatus, "installed" | "loggedIn" | "authOptional">,
+): boolean {
+  return item.installed && (item.loggedIn || item.authOptional === true);
+}
+
 function isChatCapableCli(
-  item: Pick<LoomCliProviderStatus, "runtimeSupported" | "adapterProviderId" | "models">,
+  item: Pick<LoomCliProviderStatus, "id" | "runtimeSupported" | "adapterProviderId" | "models">,
 ): boolean {
   return (
-    item.runtimeSupported !== false && Boolean(item.adapterProviderId) && item.models.length > 0
+    !HIDDEN_CLI_IDS.has(item.id) &&
+    item.runtimeSupported !== false &&
+    Boolean(item.adapterProviderId) &&
+    item.models.length > 0
   );
 }
 
@@ -94,15 +96,20 @@ interface CliJobProgressView {
   readonly detail: string;
 }
 
-function computeCliJobProgress(job: LoomCliJobRecord, nowMs: number): CliJobProgressView {
+function computeCliJobProgress(
+  job: LoomCliJobRecord,
+  nowMs: number,
+): CliJobProgressView {
   const lastLog = job.logs.length > 0 ? (job.logs[job.logs.length - 1] ?? "") : "";
   const isInstall = job.action === "install" || job.action === "update";
 
   if (job.status === "succeeded") {
     return {
       percent: 100,
-      stage: isInstall ? "下载与安装完成" : "账号授权已完成",
-      detail: lastLog || (isInstall ? "已完成本机程序安装，正在更新状态…" : "登录成功，正在启用…"),
+      stage: isInstall ? coreT`Download & install complete` : coreT`Account authorized`,
+      detail:
+        lastLog ||
+        (isInstall ? coreT`Local program installed, updating status…` : coreT`Signed in, enabling…`),
     };
   }
 
@@ -113,42 +120,43 @@ function computeCliJobProgress(job: LoomCliJobRecord, nowMs: number): CliJobProg
     if (job.verificationUrl || job.deviceCode) {
       return {
         percent: 68,
-        stage: "等待浏览器完成登录授权…",
-        detail: lastLog || "请在打开的网页中确认授权，完成后将自动接入",
+        stage: coreT`Waiting for browser sign-in…`,
+        detail:
+          lastLog || coreT`Confirm authorization in the opened page; it will connect automatically`,
       };
     }
     const percent = Math.min(56, Math.round(18 + elapsedSec * 5));
     return {
       percent,
-      stage: "正在拉起本机 CLI 登录流程…",
-      detail: lastLog || "正在获取本机授权链接与验证码…",
+      stage: coreT`Starting local CLI sign-in…`,
+      detail: lastLog || coreT`Fetching authorization link and verification code…`,
     };
   }
 
   const joinedLogs = job.logs.join("\n").toLowerCase();
-  let stage = "正在连接软件源…";
+  let stage = coreT`Connecting to package source…`;
   let floor = 12;
   if (
     /(?:added \d+ package|changed \d+ package|installed successfully|done!|linked)/i.test(
       joinedLogs,
     )
   ) {
-    stage = "正在校验安装结果…";
+    stage = coreT`Verifying installation…`;
     floor = 90;
   } else if (/(?:extract|reify|unpack|build|installing|setting up)/i.test(joinedLogs)) {
-    stage = "正在解包并安装本机程序…";
+    stage = coreT`Unpacking and installing local program…`;
     floor = 64;
   } else if (/(?:http|fetch|download|curl|tar|resolving|%|getting)/i.test(joinedLogs)) {
-    stage = "正在下载安装包…";
+    stage = coreT`Downloading package…`;
     floor = 34;
   } else if (elapsedSec >= 18) {
-    stage = "正在配置本机命令行工具…";
+    stage = coreT`Configuring local CLI tool…`;
     floor = 76;
   } else if (elapsedSec >= 7) {
-    stage = "正在下载安装包与依赖…";
+    stage = coreT`Downloading package and dependencies…`;
     floor = 46;
   } else if (elapsedSec >= 2) {
-    stage = "正在解析最新版本…";
+    stage = coreT`Resolving latest version…`;
     floor = 24;
   }
 
@@ -159,7 +167,7 @@ function computeCliJobProgress(job: LoomCliJobRecord, nowMs: number): CliJobProg
   return {
     percent,
     stage,
-    detail: lastLog || `${stage}（后台直接安装，无需手动复制命令）`,
+    detail: lastLog || coreT`${stage} (installing in background, no manual commands needed)`,
   };
 }
 
@@ -167,15 +175,71 @@ const SUBSCRIPTION_CARDS = [
   {
     optionValue: "openai-codex",
     providerId: "openai-codex",
-    title: "ChatGPT 订阅",
-    subtitle: "浏览器一键授权 Plus / Pro 账号",
+    title: msg`ChatGPT Subscription`,
+    subtitle: msg`Authorize Plus / Pro account in browser, no key needed`,
     primary: true,
   },
   {
     optionValue: "anthropic:sign-in",
     providerId: "anthropic",
-    title: "Claude 订阅",
-    subtitle: "直接使用 Claude Pro / Max 额度",
+    title: msg`Claude Subscription`,
+    subtitle: msg`Use Claude Pro / Max quota directly`,
+    primary: false,
+  },
+  {
+    optionValue: "kimi-coding",
+    providerId: "kimi-coding",
+    title: msg`Kimi Code Subscription`,
+    subtitle: msg`Authorize Kimi Code plan without typing a key`,
+    primary: false,
+  },
+  {
+    optionValue: "minimax-cn",
+    providerId: "minimax-cn",
+    title: msg`MiniMax CN Subscription`,
+    subtitle: msg`Authorize MiniMax China Coding plan`,
+    primary: false,
+  },
+  {
+    optionValue: "openrouter",
+    providerId: "openrouter",
+    title: msg`OpenRouter One-Click Auth`,
+    subtitle: msg`Connect 400+ models with one account via OAuth`,
+    primary: false,
+  },
+  {
+    optionValue: "github-copilot",
+    providerId: "github-copilot",
+    title: msg`GitHub Copilot`,
+    subtitle: msg`Use your GitHub Copilot subscription quota`,
+    primary: false,
+  },
+  {
+    optionValue: "xai",
+    providerId: "xai",
+    title: msg`SuperGrok / X Subscription`,
+    subtitle: msg`Authorize SuperGrok or X Premium account`,
+    primary: false,
+  },
+  {
+    optionValue: "minimax",
+    providerId: "minimax",
+    title: msg`MiniMax (Global)`,
+    subtitle: msg`Authorize MiniMax Global Coding plan`,
+    primary: false,
+  },
+  {
+    optionValue: "meta",
+    providerId: "meta",
+    title: msg`Meta Muse Subscription`,
+    subtitle: msg`Authorize Meta model subscription account`,
+    primary: false,
+  },
+  {
+    optionValue: "radius",
+    providerId: "radius",
+    title: msg`Radius`,
+    subtitle: msg`Authorize Radius gateway subscription account`,
     primary: false,
   },
 ] as const;
@@ -193,7 +257,7 @@ export function ModelStep({
   onContinue: () => void;
   onBack?: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const [activeTab, setActiveTab] = useState<ModelTab>("cli");
   const [cliSnapshot, setCliSnapshot] = useState<LoomCliCatalogSnapshot | null>(null);
   const [cliLoading, setCliLoading] = useState(true);
@@ -245,13 +309,13 @@ export function ModelStep({
       }
       return snapshot;
     } catch (err) {
-      setCliError(errorText(err, "无法读取本机 CLI 状态，请点击重新扫描"));
+      setCliError(errorText(err, t`Could not read local CLI status. Click Rescan to retry.`));
       return null;
     } finally {
       setCliLoading(false);
       setCliRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void Promise.all([loadCliProviders(false), loadAccountModelState()]);
@@ -270,7 +334,9 @@ export function ModelStep({
         const adapterProvider = updated?.adapterProviderId ?? provider.adapterProviderId;
         const firstModel = updated?.models[0] ?? provider.models[0];
         if (!adapterProvider || !firstModel?.id) {
-          setCliError("该本机 CLI 暂不支持作为对话主模型，请选择其他 CLI 或改用订阅服务。");
+          setCliError(
+            t`This local CLI cannot be used as the primary chat model yet. Please pick another CLI or use a subscription.`,
+          );
           return;
         }
         if (rpc.models?.setRole) {
@@ -291,16 +357,16 @@ export function ModelStep({
         }
         setCliNoticeByProvider((prev) => ({
           ...prev,
-          [provider.id]: "已设为默认对话模型",
+          [provider.id]: t`Set as default chat model`,
         }));
         await Promise.all([loadCliProviders(false), loadAccountModelState()]);
       } catch (err) {
-        setCliError(errorText(err, "设置本机 CLI 模型失败"));
+        setCliError(errorText(err, t`Failed to configure local CLI model`));
       } finally {
         setSavingCliId(null);
       }
     },
-    [loadAccountModelState, loadCliProviders],
+    [loadAccountModelState, loadCliProviders, t],
   );
 
   const hasRunningCliJob = useMemo(
@@ -335,17 +401,21 @@ export function ModelStep({
               const refreshed = await loadCliProviders(false);
               if (latest.status === "succeeded" && refreshed) {
                 const target = refreshed.providers.find((item) => item.id === latest.providerId);
-                if (target?.installed && target.loggedIn && isChatCapableCli(target)) {
+                if (target && isCliUsable(target) && isChatCapableCli(target)) {
                   await applyCliAsMainModel(target);
-                } else if (target?.installed && !target.loggedIn && latest.action === "install") {
+                } else if (
+                  target?.installed &&
+                  !isCliUsable(target) &&
+                  latest.action === "install"
+                ) {
                   setCliNoticeByProvider((prev) => ({
                     ...prev,
-                    [target.id]: "下载安装完成，点击「去登录」即可自动启用",
+                    [target.id]: t`Installed. Click Sign in to enable automatically.`,
                   }));
                 } else if (target?.installed && latest.action === "install") {
                   setCliNoticeByProvider((prev) => ({
                     ...prev,
-                    [target.id]: "下载安装完成",
+                    [target.id]: t`Download & install complete`,
                   }));
                 }
               }
@@ -410,12 +480,12 @@ export function ModelStep({
       const bRunning = Number(activeJobByProvider[b.id]?.status === "running");
       if (aRunning !== bRunning) return bRunning - aRunning;
 
-      const aReady = Number(a.installed && a.loggedIn && isChatCapableCli(a));
-      const bReady = Number(b.installed && b.loggedIn && isChatCapableCli(b));
+      const aReady = Number(isCliUsable(a) && isChatCapableCli(a));
+      const bReady = Number(isCliUsable(b) && isChatCapableCli(b));
       if (aReady !== bReady) return bReady - aReady;
 
-      const aNeedsLogin = Number(a.installed && !a.loggedIn && isChatCapableCli(a));
-      const bNeedsLogin = Number(b.installed && !b.loggedIn && isChatCapableCli(b));
+      const aNeedsLogin = Number(a.installed && !isCliUsable(a) && isChatCapableCli(a));
+      const bNeedsLogin = Number(b.installed && !isCliUsable(b) && isChatCapableCli(b));
       if (aNeedsLogin !== bNeedsLogin) return bNeedsLogin - aNeedsLogin;
 
       const aDirectInstall = Number(
@@ -432,9 +502,8 @@ export function ModelStep({
 
   const readyCliCount = useMemo(
     () =>
-      (cliSnapshot?.providers ?? []).filter(
-        (item) => item.installed && item.loggedIn && isChatCapableCli(item),
-      ).length,
+      (cliSnapshot?.providers ?? []).filter((item) => isCliUsable(item) && isChatCapableCli(item))
+        .length,
     [cliSnapshot?.providers],
   );
 
@@ -507,22 +576,27 @@ export function ModelStep({
         if (job.status === "succeeded") {
           const refreshed = await loadCliProviders(false);
           const target = refreshed?.providers.find((item) => item.id === providerId);
-          if (target?.installed && target.loggedIn && isChatCapableCli(target)) {
+          if (target && isCliUsable(target) && isChatCapableCli(target)) {
             await applyCliAsMainModel(target);
-          } else if (target?.installed && !target.loggedIn && action === "install") {
+          } else if (target?.installed && !isCliUsable(target) && action === "install") {
             setCliNoticeByProvider((prev) => ({
               ...prev,
-              [target.id]: "下载安装完成，点击「去登录」即可自动启用",
+              [target.id]: t`Installed. Click Sign in to enable automatically.`,
             }));
           }
         }
       } catch (err) {
         setCliError(
-          errorText(err, action === "install" ? "启动下载安装失败" : "启动本机 CLI 登录失败"),
+          errorText(
+            err,
+            action === "install"
+              ? t`Failed to start download & install`
+              : t`Failed to start local CLI sign-in`,
+          ),
         );
       }
     },
-    [applyCliAsMainModel, loadCliProviders],
+    [applyCliAsMainModel, loadCliProviders, t],
   );
 
   const handleCancelCliJob = useCallback(async (job: LoomCliJobRecord) => {
@@ -552,12 +626,12 @@ export function ModelStep({
         });
         setMainPrimary(nextRole.primary ?? nextRole.deploymentPrimary ?? null);
       } catch (err) {
-        model.setError(errorText(err, "切换订阅模型失败"));
+        model.setError(errorText(err, t`Failed to switch subscription model`));
       } finally {
         setSavingSubProvider(null);
       }
     },
-    [model],
+    [model, t],
   );
 
   const handlePrimaryContinue = async () => {
@@ -571,7 +645,9 @@ export function ModelStep({
       );
       if (attemptedApiInput) {
         if (!model.canSaveModel) {
-          model.setError("请补全服务商、默认模型和密钥后再保存，或清空后直接跳过。");
+          model.setError(
+            t`Please complete provider, default model, and API key before saving, or clear inputs to skip.`,
+          );
           return;
         }
         setSubmitting(true);
@@ -590,8 +666,8 @@ export function ModelStep({
     <OnboardingSplitCard artwork="engine" surface="onboarding">
       {/* Top Bar */}
       <div className="flex shrink-0 items-center justify-between">
-        <span className="text-[12px] leading-[16px] font-medium text-muted-foreground">
-          步骤 2 / 3
+        <span className="text-label leading-[16px] font-medium text-muted-foreground">
+          {t`Step 2 of 3`}
         </span>
         <button
           type="button"
@@ -599,9 +675,9 @@ export function ModelStep({
             if (model.oauthPending) model.cancelOAuthAttempt("replaced");
             onSkip();
           }}
-          className="h-8 rounded-full px-3.5 text-[12px] leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="h-8 rounded-full px-3.5 text-label leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
-          跳过
+          {t`Skip`}
         </button>
       </div>
 
@@ -609,27 +685,27 @@ export function ModelStep({
       <div className="my-4 flex min-h-0 flex-1 flex-col gap-3.5 overflow-hidden">
         <div className="shrink-0">
           <h1 className="text-[24px] leading-[30px] font-semibold tracking-[-0.4px] text-foreground">
-            配置 AI 模型
+            {t`Configure AI models`}
           </h1>
-          <p className="mt-1 text-[12px] leading-[18px] text-muted-foreground">
-            任选一种方式接入，可随时在设置中修改
+          <p className="mt-1 text-label leading-[18px] text-muted-foreground">
+            {t`Pick any connection method — you can change it anytime in Settings`}
           </p>
         </div>
 
         {/* Segmented Tabs — 1:1 pill container, text-only */}
         <div
           role="tablist"
-          aria-label="AI 接入方式"
+          aria-label={t`AI connection methods`}
           className="grid shrink-0 grid-cols-3 gap-1 rounded-full bg-secondary p-1"
         >
           {(
             [
               {
                 id: "cli",
-                label: readyCliCount > 0 ? `本机 CLI (${readyCliCount})` : "本机 CLI",
+                label: readyCliCount > 0 ? t`Local CLI (${readyCliCount})` : t`Local CLI`,
               },
-              { id: "subscription", label: "订阅服务" },
-              { id: "api", label: "配置 API" },
+              { id: "subscription", label: t`Subscriptions` },
+              { id: "api", label: t`API Keys` },
             ] as const
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -640,7 +716,7 @@ export function ModelStep({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleTabChange(tab.id)}
-                className={`h-8 rounded-full text-[12px] leading-[16px] font-medium transition-colors ${
+                className={`h-8 rounded-full text-label leading-[16px] font-medium transition-colors ${
                   active
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -657,61 +733,47 @@ export function ModelStep({
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
             {/* Local CLI Search & Rescan Bar (wired to provider hub capability) */}
             <div className="flex shrink-0 items-center gap-2 px-0.5">
-              <div className="relative flex-1">
-                <Search
-                  className="pointer-events-none absolute top-1/2 start-3 size-3.5 -translate-y-1/2 text-faint-foreground"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={cliSearchQuery}
-                  onChange={(event) => setCliSearchQuery(event.target.value)}
-                  aria-label="搜索本机 CLI"
-                  placeholder="搜索本机 CLI、工具名或模型…"
-                  autoComplete="off"
-                  className="h-9 w-full rounded-full border border-border bg-card ps-9 pe-8 text-[12px] text-foreground placeholder:text-faint-foreground transition-colors focus:border-foreground/55 focus:outline-none"
-                />
-                {cliSearchQuery ? (
-                  <button
-                    type="button"
-                    aria-label="清空搜索"
-                    onClick={() => setCliSearchQuery("")}
-                    className="absolute top-1/2 end-2.5 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                ) : null}
-              </div>
+              <ListSearchInput
+                query={cliSearchQuery}
+                setQuery={setCliSearchQuery}
+                label={t`Search local CLIs`}
+                placeholder={t`Search local CLIs, tools, or models…`}
+                clearLabel={t`Clear search`}
+                shape="pill"
+                size="default"
+                surface="card"
+                className="flex-1"
+              />
               <button
                 type="button"
                 disabled={cliLoading || cliRefreshing}
                 onClick={() => void loadCliProviders(true)}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
               >
                 <RefreshCw
                   className={`size-3.5 ${cliLoading || cliRefreshing ? "animate-spin" : ""}`}
                 />
-                <span>{cliLoading || cliRefreshing ? "扫描中" : "重新扫描"}</span>
+                <span>{cliLoading || cliRefreshing ? t`Scanning` : t`Rescan`}</span>
               </button>
             </div>
 
             <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-0.5 pb-1">
               {cliLoading && !cliSnapshot ? (
-                <div className="flex items-center justify-center gap-2.5 rounded-[16px] border border-border bg-card px-4 py-8 text-[12px] text-muted-foreground">
+                <div className="flex items-center justify-center gap-2.5 rounded-[16px] border border-border bg-card px-4 py-8 text-label text-muted-foreground">
                   <Spinner className="size-4" />
-                  <span>正在扫描本机已安装的 CLI 程序与登录状态…</span>
+                  <span>{t`Scanning installed local CLI tools and login status…`}</span>
                 </div>
               ) : !cliSnapshot ? (
                 <FailureStateCard
                   variant="card"
-                  title="未能获取本机 CLI 列表"
-                  error={cliError || "未能获取本机 CLI 列表"}
-                  reason={humanizeUiError(cliError, "未能获取本机 CLI 列表")}
+                  title={t`Could not load local CLI list`}
+                  error={cliError || t`Could not load local CLI list`}
+                  reason={humanizeUiError(cliError, t`Could not load local CLI list`)}
                   primaryAction={{
                     label: (
                       <>
                         <RefreshCw className="size-3.5" />
-                        <span>重新扫描</span>
+                        <span>{t`Rescan`}</span>
                       </>
                     ),
                     onClick: () => void loadCliProviders(false),
@@ -719,15 +781,15 @@ export function ModelStep({
                 />
               ) : cliList.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 rounded-[16px] border border-border bg-card px-4 py-6 text-center">
-                  <p className="text-[12px] text-muted-foreground">
-                    未找到匹配「{cliSearchQuery.trim()}」的本机 CLI
+                  <p className="text-label text-muted-foreground">
+                    {t`No local CLIs matching "${cliSearchQuery.trim()}"`}
                   </p>
                   <button
                     type="button"
                     onClick={() => setCliSearchQuery("")}
-                    className="h-7 rounded-full border border-border bg-card px-3 text-[12px] font-medium text-foreground hover:bg-secondary"
+                    className="h-7 rounded-full border border-border bg-card px-3 text-label font-medium text-foreground hover:bg-secondary"
                   >
-                    清空搜索
+                    {t`Clear search`}
                   </button>
                 </div>
               ) : (
@@ -742,8 +804,8 @@ export function ModelStep({
                       (jobSucceeded && job.action === "install" && !provider.installed))
                       ? computeCliJobProgress(job, progressNowMs)
                       : null;
-                  const isReady = provider.installed && provider.loggedIn;
-                  const needsLogin = provider.installed && !provider.loggedIn;
+                  const isReady = isCliUsable(provider);
+                  const needsLogin = provider.installed && !isReady;
                   const matchesMainRole = Boolean(
                     activeCliAdapterId && provider.adapterProviderId === activeCliAdapterId,
                   );
@@ -755,16 +817,16 @@ export function ModelStep({
                   );
 
                   const descText = jobRunning
-                    ? (progressView?.stage ?? "正在执行本机 CLI 任务…")
+                    ? (progressView?.stage ?? t`Running local CLI task…`)
                     : cardNotice
                       ? cardNotice
                       : isReady
-                        ? `${provider.authSummary || "已检测到本机安装并登录，直接可用"}${provider.version ? ` · v${provider.version}` : ""}`
+                        ? `${provider.authSummary || t`Installed and signed in locally, ready to use`}${provider.version ? ` · v${provider.version}` : ""}`
                         : needsLogin
-                          ? `${provider.version ? `v${provider.version} · ` : ""}已检测到本机程序，点击登录即可接入`
+                          ? `${provider.version ? `v${provider.version} · ` : ""}${t`Detected locally. Sign in to connect`}`
                           : provider.managedInstallSupported
-                            ? "未检测到本机程序，点击即可在应用内直接下载安装"
-                            : "未检测到本机程序，需通过官方安装包安装";
+                            ? t`Not installed yet. Click to download and install in-app`
+                            : t`Not installed yet. Install via the official installer`;
 
                   return (
                     <article
@@ -784,28 +846,28 @@ export function ModelStep({
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[14px] leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
+                              <span className="text-body leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
                                 {displayName}
                               </span>
                               {jobRunning ? (
-                                <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] leading-[15px] font-medium text-foreground">
-                                  {job.action === "install" ? "下载安装中" : "登录授权中"}
+                                <span className="rounded-full bg-secondary px-2 py-0.5 text-caption leading-[15px] font-medium text-foreground">
+                                  {job.action === "install" ? t`Installing` : t`Signing in`}
                                 </span>
                               ) : isReady ? (
-                                <span className="rounded-full bg-success/10 px-2 py-0.5 text-[11px] leading-[15px] font-medium text-success">
-                                  已就绪
+                                <span className="rounded-full bg-success/10 px-2 py-0.5 text-caption leading-[15px] font-medium text-success">
+                                  {t`Ready`}
                                 </span>
                               ) : needsLogin ? (
-                                <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] leading-[15px] font-medium text-muted-foreground">
-                                  待登录
+                                <span className="rounded-full bg-secondary px-2 py-0.5 text-caption leading-[15px] font-medium text-muted-foreground">
+                                  {t`Sign in needed`}
                                 </span>
                               ) : (
-                                <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] leading-[15px] font-medium text-faint-foreground">
-                                  未安装
+                                <span className="rounded-full bg-secondary px-2 py-0.5 text-caption leading-[15px] font-medium text-faint-foreground">
+                                  {t`Not installed`}
                                 </span>
                               )}
                             </div>
-                            <p className="mt-0.5 truncate text-[12px] leading-[18px] text-muted-foreground">
+                            <p className="mt-0.5 truncate text-label leading-[18px] text-muted-foreground">
                               {descText}
                             </p>
                           </div>
@@ -816,58 +878,58 @@ export function ModelStep({
                             <button
                               type="button"
                               onClick={() => void handleCancelCliJob(job)}
-                              className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-3 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                              className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-3 text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                             >
                               <X className="size-3" />
-                              取消
+                              {t`Cancel`}
                             </button>
                           ) : isReady ? (
                             <button
                               type="button"
                               disabled={savingCliId === provider.id}
                               onClick={() => void applyCliAsMainModel(provider)}
-                              className={`h-8 shrink-0 rounded-full px-4 text-[12px] leading-[16px] font-medium transition-colors disabled:opacity-50 ${
+                              className={`h-8 shrink-0 rounded-full px-4 text-label leading-[16px] font-medium transition-colors disabled:opacity-50 ${
                                 isSelected
                                   ? "bg-primary text-primary-foreground"
                                   : "border border-border bg-card text-foreground hover:bg-secondary"
                               }`}
                             >
                               {savingCliId === provider.id
-                                ? "设置中…"
+                                ? t`Applying…`
                                 : isSelected
-                                  ? "已选用"
-                                  : "选用"}
+                                  ? t`Selected`
+                                  : t`Use`}
                             </button>
                           ) : needsLogin ? (
                             <button
                               type="button"
                               disabled={!cliSnapshot.managementEnabled}
                               onClick={() => void handleCliAction(provider.id, "login")}
-                              className={`h-8 shrink-0 rounded-full px-4 text-[12px] leading-[16px] font-medium transition-colors disabled:opacity-50 ${
+                              className={`h-8 shrink-0 rounded-full px-4 text-label leading-[16px] font-medium transition-colors disabled:opacity-50 ${
                                 justInstalledNeedsLogin
                                   ? "bg-primary text-primary-foreground hover:bg-primary/90"
                                   : "border border-border bg-card text-foreground hover:bg-secondary"
                               }`}
                             >
-                              去登录
+                              {t`Sign in`}
                             </button>
                           ) : provider.managedInstallSupported && cliSnapshot.managementEnabled ? (
                             <button
                               type="button"
                               onClick={() => void handleCliAction(provider.id, "install")}
-                              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12px] leading-[16px] font-medium text-foreground transition-colors hover:bg-secondary"
+                              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-label leading-[16px] font-medium text-foreground transition-colors hover:bg-secondary"
                             >
                               <Download className="size-3.5" />
-                              {jobFailed ? "重试下载" : "点击下载"}
+                              {jobFailed ? t`Retry download` : t`Install`}
                             </button>
                           ) : (
                             <a
                               href={provider.docsUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-border bg-card px-3.5 text-[12px] leading-[16px] font-medium text-foreground transition-colors hover:bg-secondary"
+                              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-border bg-card px-3.5 text-label leading-[16px] font-medium text-foreground transition-colors hover:bg-secondary"
                             >
-                              官网安装
+                              {t`Install guide`}
                               <ExternalLink className="size-3" />
                             </a>
                           )}
@@ -880,7 +942,7 @@ export function ModelStep({
                           data-testid={`onboarding-cli-progress-${provider.id}`}
                           className="flex flex-col gap-1.5 rounded-[12px] border border-border bg-secondary/40 px-3 py-2.5"
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <div className="flex items-center justify-between gap-2 text-caption">
                             <span className="truncate font-medium text-foreground">
                               {progressView.stage}
                             </span>
@@ -890,7 +952,7 @@ export function ModelStep({
                           </div>
                           <div
                             role="progressbar"
-                            aria-label={`${displayName}进度`}
+                            aria-label={t`${displayName} progress`}
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={progressView.percent}
@@ -901,7 +963,7 @@ export function ModelStep({
                               className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
                             />
                           </div>
-                          <p className="truncate font-mono text-[11px] text-muted-foreground">
+                          <p className="truncate font-mono text-caption text-muted-foreground">
                             {progressView.detail}
                           </p>
                         </div>
@@ -910,19 +972,19 @@ export function ModelStep({
                       {/* Inline error recovery when an install/login job fails */}
                       {jobFailed && job.error ? (
                         <InlineFieldError
-                          className="text-[11.5px]"
-                          message={`${job.action === "install" ? "下载安装失败：" : "登录失败："}${humanizeUiError(job.error)}`}
+                          className="text-label"
+                          message={`${job.action === "install" ? t`Install failed: ` : t`Sign-in failed: `}${humanizeUiError(job.error)}`}
                         />
                       ) : null}
 
                       {/* Browser OAuth / Device code prompt during CLI login */}
                       {jobRunning && (job.verificationUrl || job.deviceCode) ? (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border bg-card px-3 py-2 text-[12px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-border bg-card px-3 py-2 text-label">
                           <div className="flex items-center gap-2 text-muted-foreground">
                             <span>
                               {job.deviceCode
-                                ? `授权码：${job.deviceCode}`
-                                : "请在浏览器完成授权登录"}
+                                ? t`Code: ${job.deviceCode}`
+                                : t`Complete authorization in your browser`}
                             </span>
                             {job.deviceCode ? (
                               <button
@@ -931,10 +993,10 @@ export function ModelStep({
                                   void navigator.clipboard?.writeText(job.deviceCode ?? "");
                                   setCopiedCodeId(job.jobId);
                                 }}
-                                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-secondary"
+                                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-caption font-medium text-foreground hover:bg-secondary"
                               >
                                 <Copy className="size-3" />
-                                {copiedCodeId === job.jobId ? "已复制" : "复制"}
+                                {copiedCodeId === job.jobId ? t`Copied` : t`Copy`}
                               </button>
                             ) : null}
                           </div>
@@ -945,7 +1007,7 @@ export function ModelStep({
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 font-medium text-foreground underline"
                             >
-                              打开授权页
+                              {t`Open auth page`}
                               <ExternalLink className="size-3" />
                             </a>
                           ) : null}
@@ -957,7 +1019,7 @@ export function ModelStep({
               )}
 
               {cliError && cliSnapshot ? (
-                <p role="alert" className="text-[12px] text-destructive">
+                <p role="alert" className="text-label text-destructive">
                   {cliError}
                 </p>
               ) : null}
@@ -969,6 +1031,8 @@ export function ModelStep({
         {activeTab === "subscription" ? (
           <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-0.5 pb-1">
             {SUBSCRIPTION_CARDS.map((card) => {
+              const cardTitle = i18n._(card.title);
+              const cardSubtitle = i18n._(card.subtitle);
               const active = model.provider === card.providerId && model.subscriptionSignIn;
               const isCardAuthorizing = active && (model.oauthPending || Boolean(model.oauth));
               const existingCred = connectedSubCredentials.get(card.providerId);
@@ -989,17 +1053,19 @@ export function ModelStep({
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[14px] leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
-                          {card.title}
+                        <span className="text-body leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
+                          {cardTitle}
                         </span>
                         {existingCred ? (
-                          <span className="rounded-full bg-success/10 px-2 py-0.5 text-[12px] leading-[16px] font-medium text-success">
-                            已连接
+                          <span className="rounded-full bg-success/10 px-2 py-0.5 text-label leading-[16px] font-medium text-success">
+                            {t`Connected`}
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] leading-[18px] text-muted-foreground">
-                        {existingCred?.label ? `已授权连接：${existingCred.label}` : card.subtitle}
+                      <p className="mt-0.5 truncate text-label leading-[18px] text-muted-foreground">
+                        {existingCred?.label
+                          ? t`Connected: ${existingCred.label}`
+                          : cardSubtitle}
                       </p>
                     </div>
 
@@ -1008,36 +1074,36 @@ export function ModelStep({
                         type="button"
                         disabled={savingSubProvider === card.providerId}
                         onClick={() => void handleUseConnectedSub(existingCred)}
-                        className={`h-8 shrink-0 rounded-full px-4 text-[12px] leading-[16px] font-medium transition-colors disabled:opacity-50 ${
+                        className={`h-8 shrink-0 rounded-full px-4 text-label leading-[16px] font-medium transition-colors disabled:opacity-50 ${
                           isMainDefault
                             ? "bg-primary text-primary-foreground"
                             : "border border-border bg-card text-foreground hover:bg-secondary"
                         }`}
                       >
-                        {isMainDefault ? "已选用" : "选用"}
+                        {isMainDefault ? t`Selected` : t`Use`}
                       </button>
                     ) : isCardAuthorizing ? (
                       <button
                         type="button"
                         onClick={() => model.cancelOAuthAttempt("replaced")}
-                        className="h-8 shrink-0 rounded-full border border-border bg-card px-4 text-[12px] leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                        className="h-8 shrink-0 rounded-full border border-border bg-card px-4 text-label leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                       >
-                        取消授权
+                        {t`Cancel sign-in`}
                       </button>
                     ) : (
                       <button
                         type="button"
                         disabled={!availableInCatalog}
                         onClick={() =>
-                          model.startSubscriptionProvider(card.optionValue, card.title)
+                          model.startSubscriptionProvider(card.optionValue, cardTitle)
                         }
-                        className={`h-8 shrink-0 rounded-full px-4 text-[12px] leading-[16px] font-medium transition-colors disabled:opacity-50 ${
+                        className={`h-8 shrink-0 rounded-full px-4 text-label leading-[16px] font-medium transition-colors disabled:opacity-50 ${
                           card.primary || active
                             ? "bg-primary text-primary-foreground hover:bg-primary/90"
                             : "border border-border bg-card text-foreground hover:bg-secondary"
                         }`}
                       >
-                        授权登录
+                        {t`Authorize`}
                       </button>
                     )}
                   </div>
@@ -1048,7 +1114,7 @@ export function ModelStep({
               );
             })}
             {model.error ? (
-              <p role="alert" className="text-[12px] text-destructive">
+              <p role="alert" className="text-label text-destructive">
                 {model.error}
               </p>
             ) : null}
@@ -1063,9 +1129,9 @@ export function ModelStep({
                 {connectedApiCredentials.map((cred) => (
                   <span
                     key={cred.id}
-                    className="inline-flex items-center rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-medium text-success"
+                    className="inline-flex items-center rounded-full bg-success/10 px-2.5 py-0.5 text-caption font-medium text-success"
                   >
-                    已连接 · {cred.label || cred.provider}
+                    {t`Connected · ${cred.label || cred.provider}`}
                   </span>
                 ))}
               </div>
@@ -1084,10 +1150,10 @@ export function ModelStep({
               if (model.oauthPending) model.cancelOAuthAttempt("replaced");
               onBack();
             }}
-            className="inline-flex h-10 items-center gap-1 rounded-full px-4 text-[12px] leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="inline-flex h-10 items-center gap-1 rounded-full px-4 text-label leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            上一步
+            {t`Back`}
           </button>
         ) : (
           <span />
@@ -1096,9 +1162,9 @@ export function ModelStep({
           type="button"
           disabled={submitting}
           onClick={() => void handlePrimaryContinue()}
-          className="h-10 rounded-full bg-primary px-6 text-[14px] leading-[20px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="h-10 rounded-full bg-primary px-6 text-body leading-[20px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
-          {submitting ? "验证并保存中…" : "继续"}
+          {submitting ? t`Verifying & saving…` : t`Continue`}
         </button>
       </div>
     </OnboardingSplitCard>
@@ -1106,7 +1172,7 @@ export function ModelStep({
 }
 
 const softInputClass =
-  "h-11 w-full rounded-[12px] border border-border bg-card px-4 text-[14px] text-foreground placeholder:text-faint-foreground transition-colors focus:border-foreground/55 focus:bg-card focus:outline-none focus:ring-0 focus-visible:border-foreground/55 focus-visible:outline-none focus-visible:ring-0";
+  "h-11 w-full rounded-[12px] border border-border bg-card px-4 text-body text-foreground placeholder:text-faint-foreground transition-colors focus:border-foreground/55 focus:bg-card focus:outline-none focus:ring-0 focus-visible:border-foreground/55 focus-visible:outline-none focus-visible:ring-0";
 
 function ApiConfigurationPanel({
   model,
@@ -1131,12 +1197,14 @@ function ApiConfigurationPanel({
     gatewayId,
     projectId,
     region,
+    resourceName,
     isOpenAiCompatible,
     modelId,
     modelItems,
     modelsForProvider,
     needsGateway,
     needsProject,
+    needsResourceName,
     needsRouting,
     notice,
     provider,
@@ -1146,6 +1214,7 @@ function ApiConfigurationPanel({
     setGatewayId,
     setProjectId,
     setRegion,
+    setResourceName,
     setModelId,
     setThinkingLevel,
     updateApiKey,
@@ -1160,8 +1229,8 @@ function ApiConfigurationPanel({
     <div className="flex flex-col gap-3">
       <div className={showSideBySideModel ? "grid grid-cols-2 gap-3" : "flex flex-col gap-3"}>
         <div className="flex flex-col gap-1">
-          <span className="text-[12px] leading-[16px] font-medium text-muted-foreground">
-            服务商
+          <span className="text-label leading-[16px] font-medium text-muted-foreground">
+            {t`Provider`}
           </span>
           <Select
             value={selectedApiValue}
@@ -1173,9 +1242,9 @@ function ApiConfigurationPanel({
           >
             <SelectTrigger
               aria-label={t`Provider`}
-              className="h-11 w-full rounded-[12px] border border-border bg-card px-4 text-[14px] focus-visible:border-foreground/55 focus-visible:outline-none focus-visible:ring-0"
+              className="h-11 w-full rounded-[12px] border border-border bg-card px-4 text-body focus-visible:border-foreground/55 focus-visible:outline-none focus-visible:ring-0"
             >
-              <SelectValue placeholder="选择服务商" />
+              <SelectValue placeholder={t`Select a provider`} />
             </SelectTrigger>
             <SelectContent
               alignItemWithTrigger={false}
@@ -1207,8 +1276,8 @@ function ApiConfigurationPanel({
 
         {showSideBySideModel ? (
           <div className="flex flex-col gap-1">
-            <span className="text-[12px] leading-[16px] font-medium text-muted-foreground">
-              默认模型
+            <span className="text-label leading-[16px] font-medium text-muted-foreground">
+              {t`Default model`}
             </span>
             <Select
               value={selected?.id ?? modelId}
@@ -1223,7 +1292,7 @@ function ApiConfigurationPanel({
             >
               <SelectTrigger
                 aria-label={t`Model`}
-                className="h-11 w-full rounded-[12px] border border-border bg-card px-4 font-mono text-[12px] focus-visible:border-foreground/55 focus-visible:outline-none focus-visible:ring-0"
+                className="h-11 w-full rounded-[12px] border border-border bg-card px-4 font-mono text-label focus-visible:border-foreground/55 focus-visible:outline-none focus-visible:ring-0"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -1253,17 +1322,36 @@ function ApiConfigurationPanel({
             <CompatibleServerUrl model={model} fieldId={fieldId} />
           ) : null}
           {needsRouting && acceptsKey ? (
-            <div className="grid grid-cols-2 gap-3">
+            <div
+              className={
+                needsGateway || needsProject ? "grid grid-cols-2 gap-3" : "flex flex-col gap-3"
+              }
+            >
               <label
                 htmlFor={`${fieldId}-account-id`}
-                className="flex flex-col gap-1 text-[12px] font-medium text-muted-foreground"
+                className="flex flex-col gap-1 text-label font-medium text-muted-foreground"
               >
-                {needsProject ? <Trans>Project ID</Trans> : <Trans>Account ID</Trans>}
+                {needsResourceName ? (
+                  <Trans>Azure resource or URL</Trans>
+                ) : needsProject ? (
+                  <Trans>Project ID</Trans>
+                ) : (
+                  <Trans>Account ID</Trans>
+                )}
                 <Input
                   id={`${fieldId}-account-id`}
-                  value={needsProject ? projectId : accountId}
+                  value={needsResourceName ? resourceName : needsProject ? projectId : accountId}
+                  placeholder={
+                    needsResourceName
+                      ? t`my-resource or https://my-resource.openai.azure.com`
+                      : undefined
+                  }
                   onChange={(event) =>
-                    (needsProject ? setProjectId : setAccountId)(event.target.value)
+                    (needsResourceName
+                      ? setResourceName
+                      : needsProject
+                        ? setProjectId
+                        : setAccountId)(event.target.value)
                   }
                   autoComplete="off"
                   spellCheck={false}
@@ -1273,7 +1361,7 @@ function ApiConfigurationPanel({
               {needsGateway || needsProject ? (
                 <label
                   htmlFor={`${fieldId}-gateway-id`}
-                  className="flex flex-col gap-1 text-[12px] font-medium text-muted-foreground"
+                  className="flex flex-col gap-1 text-label font-medium text-muted-foreground"
                 >
                   {needsProject ? <Trans>Region</Trans> : <Trans>Gateway ID</Trans>}
                   <Input
@@ -1293,7 +1381,7 @@ function ApiConfigurationPanel({
           {acceptsKey ? (
             isOpenAiCompatible ? (
               <CompatibleKeyField
-                className="flex flex-col gap-1 text-[12px] font-medium text-muted-foreground"
+                className="flex flex-col gap-1 text-label font-medium text-muted-foreground"
                 keyRequired={compatibleKeyRequired}
               >
                 <Input
@@ -1301,16 +1389,16 @@ function ApiConfigurationPanel({
                   value={apiKey}
                   onChange={(e) => updateApiKey(e.target.value)}
                   required={compatibleKeyRequired}
-                  placeholder={compatibleKeyRequired ? "sk-..." : "可选"}
+                  placeholder={compatibleKeyRequired ? "sk-..." : t`Optional`}
                   type="password"
                   autoComplete="new-password"
-                  className={`${softInputClass} font-mono text-[12px]`}
+                  className={`${softInputClass} font-mono text-label`}
                 />
               </CompatibleKeyField>
             ) : (
               <label
                 htmlFor={`${fieldId}-api-key`}
-                className="flex flex-col gap-1 text-[12px] font-medium text-muted-foreground"
+                className="flex flex-col gap-1 text-label font-medium text-muted-foreground"
               >
                 API Key
                 <Input
@@ -1320,7 +1408,7 @@ function ApiConfigurationPanel({
                   placeholder="sk-..."
                   type="password"
                   autoComplete="new-password"
-                  className={`${softInputClass} font-mono text-[12px]`}
+                  className={`${softInputClass} font-mono text-label`}
                 />
               </label>
             )
@@ -1329,12 +1417,12 @@ function ApiConfigurationPanel({
         </>
       ) : null}
       {notice ? (
-        <p className="text-[12px] text-success" role="status">
+        <p className="text-label text-success" role="status">
           {notice}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-[12px] text-destructive">
+        <p role="alert" className="text-label text-destructive">
           {error}
         </p>
       ) : null}
@@ -1343,13 +1431,13 @@ function ApiConfigurationPanel({
 }
 
 function CompatibleServerUrl({ model, fieldId }: { model: OnboardingModel; fieldId: string }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   return (
     <label
       htmlFor={`${fieldId}-base-url`}
-      className="flex flex-col gap-1 text-[12px] font-medium text-muted-foreground"
+      className="flex flex-col gap-1 text-label font-medium text-muted-foreground"
     >
-      接口地址（Base URL）
+      {t`Base URL`}
       <Input
         id={`${fieldId}-base-url`}
         value={model.baseUrl}
@@ -1357,14 +1445,14 @@ function CompatibleServerUrl({ model, fieldId }: { model: OnboardingModel; field
         aria-label={t`OpenAI-compatible server URL`}
         placeholder="http://127.0.0.1:8000/v1"
         autoComplete="off"
-        className={`${softInputClass} font-mono text-[12px]`}
+        className={`${softInputClass} font-mono text-label`}
       />
     </label>
   );
 }
 
 function CompatibleModelSelection({ model }: { model: OnboardingModel }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const {
     endpointPreset,
     headerRows,
@@ -1381,9 +1469,9 @@ function CompatibleModelSelection({ model }: { model: OnboardingModel }) {
   } = model;
 
   return (
-    <div className="flex flex-col gap-1.5 text-[12px] text-foreground">
+    <div className="flex flex-col gap-1.5 text-label text-foreground">
       <div className="flex flex-col gap-1">
-        <span className="font-medium text-muted-foreground">默认模型</span>
+        <span className="font-medium text-muted-foreground">{t`Default model`}</span>
         {probeModels.length && !manualModelId ? (
           <FoundModelPicker
             models={probeModels}
@@ -1403,7 +1491,7 @@ function CompatibleModelSelection({ model }: { model: OnboardingModel }) {
             }}
             aria-label={t`Model id`}
             placeholder="exact-model-id"
-            className={`${softInputClass} font-mono text-[12px]`}
+            className={`${softInputClass} font-mono text-label`}
           />
         )}
         {probeModels.length && manualModelId ? (
@@ -1441,7 +1529,7 @@ function CompatibleModelSelection({ model }: { model: OnboardingModel }) {
         </div>
       ) : null}
       {endpointPreset ? null : (
-        <Disclosure className="mt-1 text-[12px] text-muted-foreground" summary={t`Advanced`}>
+        <Disclosure className="mt-1 text-label text-muted-foreground" summary={t`Advanced`}>
           <ModelHeadersEditor
             rows={headerRows}
             onChange={(rows) => {

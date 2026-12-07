@@ -70,6 +70,7 @@ export async function createReplyState(
     narrationStatusShowing: false,
     pendingToolNames: [],
     toolCalls: [],
+    activatedSkills: [],
     toolOutcomes: new Map(),
     toolStepCalls: new Map(),
     keptResultChars: 0,
@@ -190,6 +191,38 @@ export function flushPendingTools(reply: ReplyState) {
   reply.pendingToolNames = [];
 }
 
+/** Records a verified active skill name on this reply, deduplicated case-insensitively. */
+export function recordActivatedSkill(reply: ReplyState, name: string | undefined) {
+  const clean = name?.trim();
+  if (!clean) return;
+  const list = (reply.activatedSkills ??= []);
+  const key = clean.toLowerCase();
+  if (list.some((existing) => existing.trim().toLowerCase() === key)) return;
+  list.push(clean);
+}
+
+/**
+ * Attaches verified active skills onto the first `steps` block, or prepends a lightweight
+ * metadata-only `steps` block when the reply used skills without invoking any tools.
+ */
+export function withActivatedSkills(
+  blocks: readonly MessageBlock[],
+  activatedSkills: readonly string[] | undefined,
+): MessageBlock[] {
+  const skills = (activatedSkills ?? []).map((s) => s.trim()).filter(Boolean);
+  if (skills.length === 0 || blocks.length === 0) return [...blocks];
+  const stepIdx = blocks.findIndex((block) => block.kind === "steps");
+  if (stepIdx >= 0) {
+    const target = blocks[stepIdx]!;
+    if (target.kind !== "steps") return [...blocks];
+    const merged = Array.from(new Set([...(target.activatedSkills ?? []), ...skills]));
+    const next = [...blocks];
+    next[stepIdx] = { ...target, activatedSkills: merged };
+    return next;
+  }
+  return [{ kind: "steps", steps: [], activatedSkills: skills }, ...blocks];
+}
+
 /**
  * The reply's steps with how each call ended. Calls with no result yet count as `unfinished`
  * when given (a stopped run), otherwise they carry no outcome.
@@ -200,10 +233,12 @@ export function withReplyToolOutcomes(
 ): MessageBlock[] {
   return withToolStepOutcomes(
     reply.messageSegments,
-    reply.toolCalls.map(({ label, executionId, tool }) => ({
+    reply.toolCalls.map(({ label, executionId, tool, category, source }) => ({
       label,
       outcome: reply.toolOutcomes.get(executionId) ?? unfinished,
       tool,
+      category,
+      source,
       call: reply.toolStepCalls.get(executionId),
     })),
   );

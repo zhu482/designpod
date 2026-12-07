@@ -18,7 +18,11 @@ import type {
   AgentUsage,
   ModelCallObserver,
 } from "@opendesignbot/adapter-kit";
-import { ModelAccountError, ModelOutputError, TransientModelError } from "@opendesignbot/adapter-kit";
+import {
+  ModelAccountError,
+  ModelOutputError,
+  TransientModelError,
+} from "@opendesignbot/adapter-kit";
 import {
   MISSING_TOOL_FINAL_RESPONSE_ERROR,
   MODEL_IMAGE_INPUT_ERROR,
@@ -1414,7 +1418,9 @@ export class PiAgentRuntime implements AgentRuntime {
           }
         }
         if (budgetExceeded) {
-          const budgetMessage = toolCallBudgetExceededMessage(host.toolCallBudget.limit);
+          const budgetMessage =
+            host.toolCallBudget.exceededReason ??
+            toolCallBudgetExceededMessage(host.toolCallBudget.limit);
           if (streamed.trim()) {
             const suffix = `\n\n${budgetMessage}`;
             queue.push({ type: "text", text: suffix });

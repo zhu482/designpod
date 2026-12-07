@@ -18,6 +18,12 @@ import {
   type NewsFeedSourceStat,
   type ReportItem,
 } from "@loom/contracts/inspiration";
+import {
+  isLoomZhLocale,
+  type LoomLocale,
+  pickLoomText,
+  resolveLoomLocale,
+} from "../../locale-utils.js";
 import { fetchAllSources } from "./fetcher.js";
 import { NativeAiDigestManager } from "./native-ai-digest.js";
 import {
@@ -32,7 +38,7 @@ import {
   selectTopItems,
   tagDesignAiCrossover,
 } from "./pipeline.js";
-import { assembleReport, isValidReportDate, todayInShanghai } from "./report.js";
+import { assembleReport, isValidReportDate, localizeDailyReport, todayInShanghai } from "./report.js";
 import {
   applySourceConfig,
   describeSourcesForKind,
@@ -45,9 +51,19 @@ import {
   setDailyReportKindEnabled,
   setDisabledForKind,
 } from "./source-config.js";
-import { AI_SELECT_LIMIT, DAILY_REPORT_TIMEZONE, dailyReportSources, DESIGN_SELECT_LIMIT } from "./sources.js";
+import {
+  AI_SELECT_LIMIT,
+  DAILY_REPORT_TIMEZONE,
+  dailyReportSources,
+  DESIGN_SELECT_LIMIT,
+} from "./sources.js";
 import { attachThumbnails, type ThumbDeps, thumbsDir } from "./thumbs.js";
-import { TRANSLATE_KEY_ENV, translateReportEditorial, translateReportItems } from "./translate.js";
+import {
+  isChineseText,
+  TRANSLATE_KEY_ENV,
+  translateReportEditorial,
+  translateReportItems,
+} from "./translate.js";
 import type { SourceFetchResult } from "./types.js";
 
 export const LEGACY_VERSION_ID = "legacy";
@@ -66,7 +82,8 @@ export function versionIdToIso(id: string): string {
   return m ? `${m[1]}:${m[2]}:${m[3]}.${m[4]}Z` : "";
 }
 
-const THUMB_REF_RE = /loom-file:\/\/daily-report-thumb\/([0-9a-f]{40}\.(?:jpg|jpeg|png|webp|gif|avif))/g;
+const THUMB_REF_RE =
+  /loom-file:\/\/daily-report-thumb\/([0-9a-f]{40}\.(?:jpg|jpeg|png|webp|gif|avif))/g;
 
 export function thumbRefs(report: DailyReport): Set<string> {
   const out = new Set<string>();
@@ -76,7 +93,9 @@ export function thumbRefs(report: DailyReport): Set<string> {
 
 export class DailyReportBusyError extends Error {
   constructor(date: string, kind?: DailyReportKind) {
-    super(`a ${kind ?? "combined"} daily report for ${date} is being generated; retry when the job finishes`);
+    super(
+      `a ${kind ?? "combined"} daily report for ${date} is being generated; retry when the job finishes`,
+    );
     this.name = "DailyReportBusyError";
   }
 }
@@ -121,6 +140,7 @@ export interface GenerateOptions {
   kind?: DailyReportKind;
   date?: string;
   force?: boolean;
+  locale?: string | null;
 }
 
 export interface LoomDailyReportLogFields {
@@ -144,7 +164,6 @@ let dailyReportLogger: LoomDailyReportLogger = consoleDailyReportLogger;
 export function setDailyReportLogger(logger: LoomDailyReportLogger): void {
   dailyReportLogger = logger;
 }
-
 
 const SCHEDULE_HOUR_SHANGHAI = 6;
 const DEFAULT_STARTUP_DELAY_MS = 10_000;
@@ -187,7 +206,8 @@ function mergeDuplicateNewsItems(a: NewsFeedItem, b: NewsFeedItem): NewsFeedItem
   const scoreA = newsItemRichnessScore(a);
   const scoreB = newsItemRichnessScore(b);
   const primary =
-    scoreA > scoreB || (scoreA === scoreB && (a.publishedAt || a.fetchedAt) >= (b.publishedAt || b.fetchedAt))
+    scoreA > scoreB ||
+    (scoreA === scoreB && (a.publishedAt || a.fetchedAt) >= (b.publishedAt || b.fetchedAt))
       ? a
       : b;
   const secondary = primary === a ? b : a;
@@ -201,7 +221,8 @@ function mergeDuplicateNewsItems(a: NewsFeedItem, b: NewsFeedItem): NewsFeedItem
     ...(primary.thumbnail ? {} : secondary.thumbnail ? { thumbnail: secondary.thumbnail } : {}),
     ...(primary.kicker ? {} : secondary.kicker ? { kicker: secondary.kicker } : {}),
     ...(primary.translated || secondary.translated ? { translated: true } : {}),
-    publishedAt: Math.max(primary.publishedAt || 0, secondary.publishedAt || 0) || primary.publishedAt,
+    publishedAt:
+      Math.max(primary.publishedAt || 0, secondary.publishedAt || 0) || primary.publishedAt,
   };
 }
 
@@ -220,7 +241,8 @@ function dedupeNewsFeedItems(items: readonly NewsFeedItem[]): NewsFeedItem[] {
     let existingIdx: number | undefined;
     if (idKey && byId.has(idKey)) existingIdx = byId.get(idKey);
     if (existingIdx === undefined && urlKey && byUrl.has(urlKey)) existingIdx = byUrl.get(urlKey);
-    if (existingIdx === undefined && titleKey && byTitle.has(titleKey)) existingIdx = byTitle.get(titleKey);
+    if (existingIdx === undefined && titleKey && byTitle.has(titleKey))
+      existingIdx = byTitle.get(titleKey);
 
     if (existingIdx !== undefined) {
       const merged = mergeDuplicateNewsItems(out[existingIdx]!, item);
@@ -257,16 +279,37 @@ function cleanNewsExcerpt(raw: string | undefined): string {
     .slice(0, 420);
 }
 
+const HAN_CHAR_RE = /[\u4e00-\u9fff]/;
+
+function localizeKickerEn(kicker: string | undefined): string | undefined {
+  if (kicker === "行业") return "AI";
+  if (kicker === "设计") return "Design";
+  if (kicker === "资讯") return "News";
+  return kicker;
+}
+
+function isCjkNewsTitle(item: NewsFeedItem): boolean {
+  return isChineseText(item.title) || (item.lang === "zh" && HAN_CHAR_RE.test(item.title));
+}
+
+function localizeListHeadlineEn(headline: string, headlineEn?: string): string {
+  if (headline === "今日暂无可摘录的资讯") return "No articles to highlight today";
+  if (headlineEn && !isChineseText(headlineEn)) return headlineEn;
+  return headline;
+}
+
 export class DailyReportService {
   private readonly dir: string;
   private readonly cacheDir: string;
   private readonly nativeAiDigest: NativeAiDigestManager;
   private readonly jobs = new Map<string, Job>();
   private readonly inflight = new Map<string, Promise<DailyReport>>();
-  private newsFeedInflight: Promise<void> | null = null;
-  private newsFeedFileCache: { mtimeMs: number; size: number; data: StoredNewsFeedFile } | null = null;
+  private newsFeedInflight = new Map<string, Promise<void>>();
+  private newsFeedFileCache: { mtimeMs: number; size: number; data: StoredNewsFeedFile } | null =
+    null;
   private reportOverlayCache: {
     at: number;
+    locale: LoomLocale;
     value: { byUrl: Map<string, ReportItem>; fallbackItems: NewsFeedItem[] };
   } | null = null;
   private llmPromptRunner: ((prompt: string) => Promise<string>) | null | undefined;
@@ -356,18 +399,27 @@ export class DailyReportService {
         report: { ...legacy, version: LEGACY_VERSION_ID },
       });
     }
-    return out.sort((a, b) => (a.generatedAt < b.generatedAt ? 1 : a.generatedAt > b.generatedAt ? -1 : 0));
+    return out.sort((a, b) =>
+      a.generatedAt < b.generatedAt ? 1 : a.generatedAt > b.generatedAt ? -1 : 0,
+    );
   }
 
-  readReport(date: string, kind?: DailyReportKind, version?: string): DailyReport | null {
+  readReport(
+    date: string,
+    kind?: DailyReportKind,
+    version?: string,
+    locale?: string | null,
+  ): DailyReport | null {
     const versions = this.listVersions(date, kind);
-    if (!version) return versions[0]?.report ?? null;
-    return versions.find((v) => v.id === version)?.report ?? null;
+    const report = !version
+      ? (versions[0]?.report ?? null)
+      : (versions.find((v) => v.id === version)?.report ?? null);
+    return report ? localizeDailyReport(report, locale) : null;
   }
 
-  latestReport(kind?: DailyReportKind): DailyReport | null {
+  latestReport(kind?: DailyReportKind, locale?: string | null): DailyReport | null {
     const latest = this.listReports(1, kind)[0];
-    return latest ? this.readReport(latest.date, kind ?? latest.kind) : null;
+    return latest ? this.readReport(latest.date, kind ?? latest.kind, undefined, locale) : null;
   }
 
   private seenItemIdsBefore(date: string, kind?: DailyReportKind): Set<string> {
@@ -406,8 +458,13 @@ export class DailyReportService {
     return [...dates].sort().reverse();
   }
 
-  private listReportsForScope(limit: number, kind?: DailyReportKind): DailyReportListEntry[] {
+  private listReportsForScope(
+    limit: number,
+    kind?: DailyReportKind,
+    locale?: string | null,
+  ): DailyReportListEntry[] {
     const out: DailyReportListEntry[] = [];
+    const isZh = isLoomZhLocale(locale);
     const sourceCfg = loadSourceConfig(this.dir);
     for (const date of this.storedDates(kind)) {
       if (out.length >= Math.max(1, limit)) break;
@@ -419,14 +476,17 @@ export class DailyReportService {
         ...(effectiveKind ? { kind: effectiveKind } : {}),
         date: report.date,
         issue: report.issue,
-        headline: report.headline,
+        headline: isZh ? report.headline : localizeListHeadlineEn(report.headline, report.headlineEn),
         ...(report.headlineEn ? { headlineEn: report.headlineEn } : {}),
-        itemCount: report.sections.reduce((n, s) => n + s.items.length, 0) + report.highlights.length,
+        itemCount:
+          report.sections.reduce((n, s) => n + s.items.length, 0) + report.highlights.length,
         degraded: report.meta?.degraded === true,
         versions: versions.map((v) => ({
           id: v.id,
           generatedAt: v.generatedAt,
-          headline: v.report.headline,
+          headline: isZh
+            ? v.report.headline
+            : localizeListHeadlineEn(v.report.headline, v.report.headlineEn),
           ...(v.report.headlineEn ? { headlineEn: v.report.headlineEn } : {}),
         })),
         ...(effectiveKind ? { sourcesDisabled: disabledIdsForKind(sourceCfg, effectiveKind) } : {}),
@@ -436,13 +496,17 @@ export class DailyReportService {
     return out;
   }
 
-  listReports(limit = 30, kind?: DailyReportKind): DailyReportListEntry[] {
+  listReports(
+    limit = 30,
+    kind?: DailyReportKind,
+    locale?: string | null,
+  ): DailyReportListEntry[] {
     const cap = Math.max(1, limit);
-    if (kind) return this.listReportsForScope(cap, kind);
+    if (kind) return this.listReportsForScope(cap, kind, locale);
     const kindOrder: Record<string, number> = { "": 0, design: 1, ai: 2 };
     const merged: DailyReportListEntry[] = [
-      ...this.listReportsForScope(cap, undefined),
-      ...DAILY_REPORT_KINDS.flatMap((k) => this.listReportsForScope(cap, k)),
+      ...this.listReportsForScope(cap, undefined, locale),
+      ...DAILY_REPORT_KINDS.flatMap((k) => this.listReportsForScope(cap, k, locale)),
     ];
     merged.sort((a, b) => {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
@@ -457,7 +521,11 @@ export class DailyReportService {
     return this.inflight.has(`${kind ?? "combined"}:${date}`);
   }
 
-  deleteReport(options: { date: string; kind?: DailyReportKind; version?: string }): DailyReportDeleteResult | null {
+  deleteReport(options: {
+    date: string;
+    kind?: DailyReportKind;
+    version?: string;
+  }): DailyReportDeleteResult | null {
     const { date, kind, version } = options;
     if (!isValidReportDate(date)) return null;
     if (version !== undefined && !isValidVersionId(version)) return null;
@@ -555,7 +623,13 @@ export class DailyReportService {
       optedIn = options.optedIn;
     } else if (options.sourcesMap) {
       const config = loadSourceConfig(this.dir);
-      const mapped = overridesFromSourcesMap(kind, options.sourcesMap, config, process.env, this.now());
+      const mapped = overridesFromSourcesMap(
+        kind,
+        options.sourcesMap,
+        config,
+        process.env,
+        this.now(),
+      );
       if (!mapped.ok) return { ok: false, message: mapped.message };
       disabled = mapped.disabled;
       optedIn = mapped.optedIn;
@@ -588,14 +662,15 @@ export class DailyReportService {
     if (!this.isEnabled(options.kind)) throw new DailyReportDisabledError(options.kind);
     const date = this.resolveDate(options.date);
     const kind = options.kind;
+    const locale = options.locale;
     const existing = this.readReport(date, kind);
-    if (existing && !options.force) return existing;
+    if (existing && !options.force) return localizeDailyReport(existing, locale);
 
     const key = `${kind ?? "combined"}:${date}`;
     const running = this.inflight.get(key);
-    if (running) return running;
+    if (running) return running.then((r) => localizeDailyReport(r, locale));
 
-    const promise = this.generateNow(date, existing, kind).finally(() => {
+    const promise = this.generateNow(date, existing, kind, locale).finally(() => {
       this.inflight.delete(key);
     });
     this.inflight.set(key, promise);
@@ -606,6 +681,7 @@ export class DailyReportService {
     date: string,
     existing: DailyReport | null,
     kind?: DailyReportKind,
+    locale?: string | null,
   ): Promise<DailyReport> {
     const config = loadSourceConfig(this.dir);
     const sources = applySourceConfig(dailyReportSources(process.env, this.now()), config, kind);
@@ -671,6 +747,7 @@ export class DailyReportService {
       now: this.now(),
       llm,
       ...(kind ? { kind } : {}),
+      ...(locale !== undefined ? { locale } : {}),
     });
 
     if (stats.aiCount > 0 && report.meta) {
@@ -683,7 +760,11 @@ export class DailyReportService {
     const version = this.newVersionId(date, kind);
     fs.mkdirSync(this.issueDir(date, kind), { recursive: true });
     const { version: _drop, ...body } = report;
-    fs.writeFileSync(this.versionPath(date, version, kind), `${JSON.stringify(body, null, 2)}\n`, "utf8");
+    fs.writeFileSync(
+      this.versionPath(date, version, kind),
+      `${JSON.stringify(body, null, 2)}\n`,
+      "utf8",
+    );
     return { ...report, version };
   }
 
@@ -753,9 +834,6 @@ export class DailyReportService {
         ...(report.worthALook ? { worthALook: worth } : {}),
         sections: report.sections.map((s, i) => ({ ...s, items: secs[i] ?? s.items })),
       };
-      if (/[\u4e00-\u9fa5]/.test(withItems.headline)) {
-        return withItems;
-      }
       return await translateReportEditorial(withItems, opts);
     } catch {
       return report;
@@ -766,9 +844,28 @@ export class DailyReportService {
     if (!this.isEnabled(options.kind)) throw new DailyReportDisabledError(options.kind);
     const date = this.resolveDate(options.date);
     const kind = options.kind;
-    const job: Job = { jobId: `drj-${randomUUID()}`, ...(kind ? { kind } : {}), date, status: "running" };
+    const job: Job = {
+      jobId: `drj-${randomUUID()}`,
+      ...(kind ? { kind } : {}),
+      date,
+      status: "running",
+    };
     this.jobs.set(job.jobId, job);
-    this.generate({ ...(kind ? { kind } : {}), date, force: options.force === true })
+    // Keep at most 40 recent completed jobs in memory to prevent unbounded growth.
+    if (this.jobs.size > 40) {
+      for (const [id, entry] of this.jobs.entries()) {
+        if (this.jobs.size <= 40) break;
+        if (entry.status !== "running" && id !== job.jobId) {
+          this.jobs.delete(id);
+        }
+      }
+    }
+    this.generate({
+      ...(kind ? { kind } : {}),
+      date,
+      force: options.force === true,
+      ...(options.locale !== undefined ? { locale: options.locale } : {}),
+    })
       .then((report) => {
         job.status = "succeeded";
         job.report = report;
@@ -898,9 +995,13 @@ export class DailyReportService {
       if (!parsed || !Array.isArray(parsed.items)) return null;
       const data: StoredNewsFeedFile = {
         updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
-        items: parsed.items.filter(
-          (item): item is NewsFeedItem =>
-            Boolean(item && typeof item === "object" && typeof item.id === "string" && typeof item.url === "string"),
+        items: parsed.items.filter((item): item is NewsFeedItem =>
+          Boolean(
+            item &&
+              typeof item === "object" &&
+              typeof item.id === "string" &&
+              typeof item.url === "string",
+          ),
         ),
         sourceStatus:
           parsed.sourceStatus && typeof parsed.sourceStatus === "object" ? parsed.sourceStatus : {},
@@ -927,12 +1028,17 @@ export class DailyReportService {
     }
   }
 
-  private collectReportOverlay(): {
+  private collectReportOverlay(locale?: string | null): {
     byUrl: Map<string, ReportItem>;
     fallbackItems: NewsFeedItem[];
   } {
     const nowMs = this.now();
-    if (this.reportOverlayCache && nowMs - this.reportOverlayCache.at < 30_000) {
+    const resolvedLocale = resolveLoomLocale(locale);
+    if (
+      this.reportOverlayCache &&
+      this.reportOverlayCache.locale === resolvedLocale &&
+      nowMs - this.reportOverlayCache.at < 30_000
+    ) {
       return this.reportOverlayCache.value;
     }
     const byUrl = new Map<string, ReportItem>();
@@ -945,7 +1051,8 @@ export class DailyReportService {
       for (const date of this.storedDates(kind).slice(0, 10)) {
         const report = this.listVersions(date, kind)[0]?.report;
         if (!report) continue;
-        const parsedDateMs = Date.parse(report.generatedAt || `${report.date}T08:00:00+08:00`);
+        const isoCandidate = report.meta?.generatedAt || `${report.date}T08:00:00+08:00`;
+        const parsedDateMs = Date.parse(isoCandidate);
         const baseTs = Number.isFinite(parsedDateMs) ? parsedDateMs : nowMs;
         const items: ReportItem[] = [
           ...(report.highlights ?? []),
@@ -959,19 +1066,35 @@ export class DailyReportService {
           }
           if (normUrl && !seenFallback.has(normUrl)) {
             seenFallback.add(normUrl);
+            const isZh = resolvedLocale === "zh-CN";
             const matchedSrc = sourceByName.get((item.source || "").toLowerCase());
             const srcMeta = report.sources?.[item.source];
+            const cleanTitleEn =
+              item.titleEn && !isChineseText(item.titleEn) ? item.titleEn : undefined;
+            const rawSummaryEn = cleanNewsExcerpt(item.summaryEn || "");
+            const cleanSummaryEn =
+              rawSummaryEn && !isChineseText(rawSummaryEn) ? rawSummaryEn : undefined;
+            const rawFallbackSummary = cleanNewsExcerpt(item.summary || item.take || "");
+            const takeEnFallback = cleanNewsExcerpt(item.takeEn || "");
+            const cleanKicker = !isZh ? localizeKickerEn(item.kicker) : item.kicker;
             fallbackItems.push({
               id: item.id || `report-${normUrl}`,
-              title: item.titleEn || item.headline,
+              title: isZh ? item.titleZh || item.headline : cleanTitleEn ?? item.headline,
               ...(item.titleZh ? { titleZh: item.titleZh } : {}),
               ...(item.titleEn ? { titleEn: item.titleEn } : {}),
-              summary: cleanNewsExcerpt(item.summaryEn || item.summary || item.take || ""),
+              summary: isZh
+                ? cleanNewsExcerpt(item.summaryZh || item.summary || item.take || "")
+                : cleanSummaryEn ??
+                  (isChineseText(rawFallbackSummary) && takeEnFallback && !isChineseText(takeEnFallback)
+                    ? takeEnFallback
+                    : rawFallbackSummary),
               ...(item.summaryZh ? { summaryZh: cleanNewsExcerpt(item.summaryZh) } : {}),
               ...(item.summaryEn ? { summaryEn: cleanNewsExcerpt(item.summaryEn) } : {}),
               url: item.href || "",
-              sourceId: matchedSrc?.id ?? (item.source || "unknown").toLowerCase().replace(/\s+/g, "-"),
-              sourceName: matchedSrc?.name ?? item.source ?? "资讯源",
+              sourceId:
+                matchedSrc?.id ?? (item.source || "unknown").toLowerCase().replace(/\s+/g, "-"),
+              sourceName:
+                matchedSrc?.name ?? (item.source || pickLoomText(locale, "资讯源", "News source")),
               sourceMark: matchedSrc?.mark ?? srcMeta?.mark ?? (item.source?.slice(0, 2) || "NW"),
               sourceBg: matchedSrc?.bg ?? srcMeta?.bg ?? "#141518",
               sourceFg: matchedSrc?.fg ?? srcMeta?.fg ?? "#ffffff",
@@ -980,7 +1103,7 @@ export class DailyReportService {
               publishedAt: baseTs,
               fetchedAt: baseTs,
               ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
-              ...(item.kicker ? { kicker: item.kicker } : {}),
+              ...(cleanKicker ? { kicker: cleanKicker } : {}),
               ...(item.translated ? { translated: true } : {}),
             });
           }
@@ -988,7 +1111,7 @@ export class DailyReportService {
       }
     }
     const value = { byUrl, fallbackItems };
-    this.reportOverlayCache = { at: nowMs, value };
+    this.reportOverlayCache = { at: nowMs, locale: resolvedLocale, value };
     return value;
   }
 
@@ -1047,7 +1170,9 @@ export class DailyReportService {
         const cleanedTitle = cleanNewsExcerpt(tagged.title).slice(0, 220);
         const cleanedSummary = cleanNewsExcerpt(tagged.summary);
         const publishedAt =
-          typeof tagged.publishedAt === "number" && Number.isFinite(tagged.publishedAt) && tagged.publishedAt > 0
+          typeof tagged.publishedAt === "number" &&
+          Number.isFinite(tagged.publishedAt) &&
+          tagged.publishedAt > 0
             ? Math.min(tagged.publishedAt, nowMs + 60_000)
             : (prev?.publishedAt ?? nowMs);
         const isZh = tagged.lang === "zh" || /[\u4e00-\u9fa5]/.test(cleanedTitle);
@@ -1079,7 +1204,9 @@ export class DailyReportService {
           lang: tagged.lang,
           publishedAt,
           fetchedAt: prev?.fetchedAt ?? nowMs,
-          ...(tagged.image || prev?.thumbnail ? { thumbnail: tagged.image || prev?.thumbnail } : {}),
+          ...(tagged.image || prev?.thumbnail
+            ? { thumbnail: tagged.image || prev?.thumbnail }
+            : {}),
           ...(prev?.kicker ? { kicker: prev.kicker } : {}),
           ...(prev?.translated ? { translated: true } : {}),
           ...(typeof tagged.points === "number" ? { points: tagged.points } : {}),
@@ -1110,75 +1237,148 @@ export class DailyReportService {
     });
   }
 
-  async refreshNewsFeed(input: {
-    category?: "all" | DailyReportKind | undefined;
-    sourceId?: string | undefined;
-    q?: string | undefined;
-    limit?: number | undefined;
-  } = {}): Promise<NewsFeedResponse> {
+  async refreshNewsFeed(
+    input: {
+      category?: "all" | DailyReportKind | undefined;
+      sourceId?: string | undefined;
+      q?: string | undefined;
+      limit?: number | undefined;
+      locale?: string | null | undefined;
+    } = {},
+    options: { locale?: string | null } = {},
+  ): Promise<NewsFeedResponse> {
     const fetchCategory =
       input.category === "design" || input.category === "ai" ? input.category : undefined;
-    if (!this.newsFeedInflight) {
-      this.newsFeedInflight = this.runNewsFeedRefresh(fetchCategory).finally(() => {
-        this.newsFeedInflight = null;
+    const inflightKey = fetchCategory ?? "all";
+    let inflight = this.newsFeedInflight.get(inflightKey) ?? this.newsFeedInflight.get("all");
+    if (!inflight) {
+      inflight = this.runNewsFeedRefresh(fetchCategory).finally(() => {
+        if (this.newsFeedInflight.get(inflightKey) === inflight) {
+          this.newsFeedInflight.delete(inflightKey);
+        }
       });
+      this.newsFeedInflight.set(inflightKey, inflight);
     }
     try {
-      await this.newsFeedInflight;
+      await inflight;
     } catch (error) {
       dailyReportLogger.warn("News feed refresh failed.", { cause: error });
     }
-    return this.getNewsFeed(input, { triggerAutoRefresh: false });
+    return this.getNewsFeed(input, {
+      triggerAutoRefresh: false,
+      locale: options.locale ?? input.locale,
+    });
   }
 
   getNewsFeed(
-    input: NewsFeedQueryInput = {},
-    options: { triggerAutoRefresh?: boolean } = {},
+    input: NewsFeedQueryInput & { readonly locale?: string | null } = {},
+    options: { triggerAutoRefresh?: boolean; locale?: string | null } = {},
   ): NewsFeedResponse {
+    const locale = options.locale ?? input.locale;
+    const isZh = isLoomZhLocale(locale);
     const stored = this.readNewsFeedFile();
-    const { byUrl, fallbackItems } = this.collectReportOverlay();
+    const { byUrl, fallbackItems } = this.collectReportOverlay(locale);
     const allSources = this.activeSourcesForFeed();
     const enabledSourceIds = new Set(allSources.filter((s) => s.enabled).map((s) => s.id));
 
     const updatedMs = stored?.updatedAt ? Date.parse(stored.updatedAt) : NaN;
-    const isStale = !stored || !Number.isFinite(updatedMs) || this.now() - updatedMs > NEWS_FEED_STALE_MS;
-    if (options.triggerAutoRefresh !== false && isStale && !this.newsFeedInflight) {
-      this.newsFeedInflight = this.runNewsFeedRefresh()
+    const isStale =
+      !stored || !Number.isFinite(updatedMs) || this.now() - updatedMs > NEWS_FEED_STALE_MS;
+    if (options.triggerAutoRefresh !== false && isStale && !this.newsFeedInflight.has("all")) {
+      const autoRefresh = this.runNewsFeedRefresh()
         .catch((error) => {
           dailyReportLogger.warn("Background news feed refresh failed.", { cause: error });
         })
         .finally(() => {
-          this.newsFeedInflight = null;
+          if (this.newsFeedInflight.get("all") === autoRefresh) {
+            this.newsFeedInflight.delete("all");
+          }
         });
+      this.newsFeedInflight.set("all", autoRefresh);
     }
 
     const baseItems = stored?.items.length ? stored.items : fallbackItems;
     const enriched: NewsFeedItem[] = dedupeNewsFeedItems(
       baseItems
-        .filter((item) => enabledSourceIds.size === 0 || enabledSourceIds.has(item.sourceId) || !allSources.some((s) => s.id === item.sourceId))
+        .filter(
+          (item) =>
+            enabledSourceIds.size === 0 ||
+            enabledSourceIds.has(item.sourceId) ||
+            !allSources.some((s) => s.id === item.sourceId),
+        )
         .map((item) => {
           const rep = byUrl.get(normalizeNewsUrl(item.url));
-          if (!rep) return item;
+          const localizedSourceName =
+            !isZh && item.sourceName === "资讯源" ? "News source" : item.sourceName;
+          if (!rep) {
+            const localizedKicker = !isZh ? localizeKickerEn(item.kicker) : item.kicker;
+            if (localizedSourceName === item.sourceName && localizedKicker === item.kicker) {
+              return item;
+            }
+            return {
+              ...item,
+              sourceName: localizedSourceName,
+              ...(localizedKicker ? { kicker: localizedKicker } : {}),
+            };
+          }
+          const repTitleEn = rep.titleEn;
+          const nextTitleEn =
+            repTitleEn && !isChineseText(repTitleEn)
+              ? repTitleEn
+              : item.titleEn && !isChineseText(item.titleEn)
+                ? item.titleEn
+                : (repTitleEn ?? item.titleEn);
+          const repSummaryEn = rep.summaryEn ? cleanNewsExcerpt(rep.summaryEn) : undefined;
+          const nextSummaryEn =
+            repSummaryEn && !isChineseText(repSummaryEn)
+              ? repSummaryEn
+              : item.summaryEn && !isChineseText(item.summaryEn)
+                ? item.summaryEn
+                : (repSummaryEn ?? item.summaryEn);
+          const rawKicker = rep.kicker ?? item.kicker;
+          const localizedKicker = !isZh ? localizeKickerEn(rawKicker) : rawKicker;
           return {
             ...item,
+            sourceName: localizedSourceName,
             ...(rep.titleZh ? { titleZh: rep.titleZh } : {}),
-            ...(rep.titleEn ? { titleEn: rep.titleEn } : {}),
+            ...(nextTitleEn ? { titleEn: nextTitleEn } : {}),
             ...(rep.summaryZh ? { summaryZh: cleanNewsExcerpt(rep.summaryZh) } : {}),
-            ...(rep.summaryEn ? { summaryEn: cleanNewsExcerpt(rep.summaryEn) } : {}),
+            ...(nextSummaryEn ? { summaryEn: nextSummaryEn } : {}),
             ...(rep.thumbnail ? { thumbnail: rep.thumbnail } : {}),
-            ...(rep.kicker ? { kicker: rep.kicker } : {}),
+            ...(localizedKicker ? { kicker: localizedKicker } : {}),
             ...(rep.translated ? { translated: true } : {}),
           };
         }),
     ).sort((a, b) => (b.publishedAt || b.fetchedAt) - (a.publishedAt || a.fetchedAt));
 
-    const designCount = enriched.filter((i) => i.category === "design").length;
-    const aiCount = enriched.filter((i) => i.category === "ai").length;
+    const localized: NewsFeedItem[] = !isZh
+      ? enriched.map((item) => {
+          const nextTitle =
+            !isChineseText(item.titleEn ?? "") && item.titleEn ? item.titleEn : item.title;
+          const nextSummary =
+            !isChineseText(item.summaryEn ?? "") && item.summaryEn ? item.summaryEn : item.summary;
+          const nextKicker = localizeKickerEn(item.kicker);
+          return {
+            ...item,
+            title: nextTitle,
+            summary: nextSummary,
+            ...(nextKicker ? { kicker: nextKicker } : {}),
+          };
+        })
+      : enriched;
+
+    const nonCjk = !isZh ? localized.filter((item) => !isCjkNewsTitle(item)) : localized;
+    const visibleEnriched = !isZh && nonCjk.length >= 10 ? nonCjk : localized;
+
+    const designCount = visibleEnriched.filter((i) => i.category === "design").length;
+    const aiCount = visibleEnriched.filter((i) => i.category === "ai").length;
 
     const categoryFilter =
       input.category === "design" || input.category === "ai" ? input.category : "all";
     const categoryFiltered =
-      categoryFilter === "all" ? enriched : enriched.filter((i) => i.category === categoryFilter);
+      categoryFilter === "all"
+        ? visibleEnriched
+        : visibleEnriched.filter((i) => i.category === categoryFilter);
 
     const countBySource = new Map<string, number>();
     for (const item of categoryFiltered) {
@@ -1233,22 +1433,24 @@ export class DailyReportService {
       items: filtered.slice(0, limit),
       total: filtered.length,
       categoryCounts: {
-        all: enriched.length,
+        all: visibleEnriched.length,
         design: designCount,
         ai: aiCount,
       },
       sources: sourcesStats,
       updatedAt: stored?.updatedAt || null,
-      refreshing: this.newsFeedInflight !== null,
+      refreshing: this.newsFeedInflight.size > 0,
     };
   }
 
-  getNativeAiDigest(date?: string): NativeAiDailyDigestResponse {
-    return this.nativeAiDigest.get(date);
+  getNativeAiDigest(date?: string, locale?: string | null): NativeAiDailyDigestResponse {
+    return this.nativeAiDigest.get(date, { locale });
   }
 
-  refreshNativeAiDigest(date?: string): Promise<NativeAiDailyDigestResponse> {
-    return this.nativeAiDigest.refresh(date);
+  refreshNativeAiDigest(
+    date?: string,
+    locale?: string | null,
+  ): Promise<NativeAiDailyDigestResponse> {
+    return this.nativeAiDigest.refresh(date, locale);
   }
 }
-

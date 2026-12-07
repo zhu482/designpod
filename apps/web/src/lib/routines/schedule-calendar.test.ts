@@ -1,19 +1,33 @@
+import { i18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import type { Routine, RoutineRun } from "@opendesignbot/contracts";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   addDaysToKey,
   buildCronFromConfig,
   buildUpcomingEntries,
+  formatDayMonthLabel,
   formatRangeTitle,
+  formatRelativeDate,
+  formatRoutineSchedule,
+  formatSingleCron,
   getMonthGridDays,
   getRangeBounds,
   getWeekDateKeys,
+  getWeekdayChipOptions,
+  getWeekdayShortLabels,
   parseConfigFromRoutine,
   previewNextCronRuns,
   projectCalendarEntries,
   shiftAnchorKey,
   startOfWeekMondayKey,
+  WEEKDAY_SHORT_DESCRIPTORS,
 } from "./schedule-calendar";
+
+beforeEach(() => {
+  i18n.load("en", {});
+  i18n.activate("en");
+});
 
 function makeRoutine(overrides: Partial<Routine> = {}): Routine {
   return {
@@ -91,13 +105,50 @@ describe("schedule-calendar date & grid helpers", () => {
     expect(cells[6]?.dateKey).toBe("2026-11-01");
   });
 
-  it("shifts anchors and formats Chinese range titles correctly", () => {
+  it("shifts anchors and formats locale-aware range titles correctly", () => {
     expect(addDaysToKey("2026-11-30", 2)).toBe("2026-12-02");
     expect(shiftAnchorKey("week", "2026-12-01", 1)).toBe("2026-12-08");
     expect(shiftAnchorKey("month", "2026-01-31", 1)).toBe("2026-02-28");
+    expect(formatRangeTitle("day", "2026-12-01", "2026-12-01")).toBe("Dec 1 Tue");
+    expect(formatRangeTitle("week", "2026-12-01", "2026-12-01")).toBe("Nov 30 – Dec 6");
+    expect(formatRangeTitle("month", "2026-12-01", "2026-12-01")).toBe("December 2026");
+    expect(formatDayMonthLabel("2026-12-01")).toBe("Dec 1");
+    expect(getWeekdayShortLabels()).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+    expect(getWeekdayChipOptions().map((o) => o.label)).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun",
+    ]);
+
+    const todayMsg = msg`Today`;
+    i18n.load("zh-CN", {
+      [WEEKDAY_SHORT_DESCRIPTORS[1]!.id ?? "Tue"]: "周二",
+      [todayMsg.id ?? "Today"]: "今天",
+    });
+    i18n.activate("zh-CN");
     expect(formatRangeTitle("day", "2026-12-01", "2026-12-01")).toBe("12月1日 周二");
     expect(formatRangeTitle("week", "2026-12-01", "2026-12-01")).toBe("11月30日 – 12月6日");
     expect(formatRangeTitle("month", "2026-12-01", "2026-12-01")).toBe("2026年12月");
+    expect(formatRelativeDate("2026-12-01", "2026-12-01")).toBe("今天");
+  });
+
+  it("formats cron and routine schedules using active locale", () => {
+    expect(formatSingleCron("30 8 * * *")).toBe("Daily 08:30");
+    expect(formatSingleCron("0 9 * * 1-5")).toBe("Weekdays 09:00");
+    expect(formatSingleCron("0 10 * * 1,3")).toBe("Weekly (Mon, Wed) 10:00");
+    expect(
+      formatRoutineSchedule(
+        makeRoutine({
+          crons: [],
+          watch: { kind: "http", url: "https://example.com", everyMinutes: 5, loud: false },
+        }),
+      ),
+    ).toBe("Watch condition");
+    expect(formatRoutineSchedule(makeRoutine({ crons: [] }))).toBe("No trigger configured");
   });
 });
 
@@ -336,9 +387,9 @@ describe("projectCalendarEntries & buildUpcomingEntries", () => {
     const upcoming = buildUpcomingEntries([r2, r1, rPaused], now, tz, 6);
     expect(upcoming.length).toBeGreaterThanOrEqual(4);
     expect(upcoming[0]?.routineId).toBe("r1");
-    expect(upcoming[0]?.relativeLabel).toBe("今天 08:30");
+    expect(upcoming[0]?.relativeLabel).toBe("Today 08:30");
     expect(upcoming[1]?.routineId).toBe("r2");
-    expect(upcoming[1]?.relativeLabel).toBe("今天 09:00");
+    expect(upcoming[1]?.relativeLabel).toBe("Today 09:00");
     expect(upcoming.some((item) => item.routineId === "r3")).toBe(false);
   });
 });

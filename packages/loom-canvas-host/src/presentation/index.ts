@@ -33,6 +33,8 @@ export {
   DEFAULT_BLANK_SLIDE_BODY,
   DEFAULT_NEW_PRESENTATION_HTML,
   dispatchPresentationSaved,
+  getDefaultBlankSlideBody,
+  getDefaultNewPresentationHtml,
   isPresentationFilePath,
   LOOM_PRESENTATION_SAVED_EVENT,
   type LoomPresentationSavedDetail,

@@ -33,6 +33,56 @@ vi.mock("@opendesignbot/ui-web", () => ({
   >) => <div {...props}>{children}</div>,
   DialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
   DialogDescription: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+  ListSearchInput: ({
+    query,
+    setQuery,
+    label,
+    placeholder,
+    clearLabel,
+    onKeyDown,
+    "data-testid": dataTestId,
+  }: {
+    query: string;
+    setQuery: (next: string) => void;
+    label: string;
+    placeholder: string;
+    clearLabel?: string;
+    onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+    "data-testid"?: string;
+  }) => (
+    <div>
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={placeholder}
+        value={query}
+        data-testid={dataTestId}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      {query ? (
+        <button type="button" aria-label={clearLabel ?? "清空搜索"} onClick={() => setQuery("")} />
+      ) : null}
+    </div>
+  ),
+  OptionSelect: ({
+    value,
+    onValueChange,
+    options,
+    ...props
+  }: {
+    value: string | null;
+    onValueChange: (val: string) => void;
+    options: readonly { value: string; label: string }[];
+  } & React.ComponentProps<"select">) => (
+    <select value={value ?? ""} onChange={(e) => onValueChange(e.target.value)} {...props}>
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  ),
 }));
 
 vi.mock("./AccountSettingsOverlay", () => ({
@@ -42,6 +92,7 @@ vi.mock("./AccountSettingsOverlay", () => ({
 }));
 vi.mock("./LoomPersonalSettingsPanels", () => ({
   LoomAgentDockPanel: () => null,
+  LoomApiMcpPanel: () => <div data-testid="loom-api-mcp-panel" />,
   LoomAppBehaviorPanel: () => null,
   LoomAppearancePanel: () => null,
   LoomComputerUsePanel: ({ children }: { children?: ReactNode }) => (
@@ -54,19 +105,48 @@ vi.mock("./LoomPersonalSettingsPanels", () => ({
 }));
 vi.mock("./LoomWorkspaceSettingsPanels", () => ({
   LoomAuditLogDirectPanel: () => <div data-testid="loom-audit-log-direct" />,
-  LoomBotDefaultsPanel: () => <div data-testid="loom-bot-defaults-panel" />,
+  LoomBotDefaultsPanel: ({
+    spaceId,
+    showChatModelOverride,
+  }: {
+    spaceId?: string | null;
+    showChatModelOverride?: boolean;
+  }) => (
+    <div
+      data-testid="loom-bot-defaults-panel"
+      data-space-id={spaceId ?? ""}
+      data-chat-override={showChatModelOverride ? "true" : "false"}
+    />
+  ),
   LoomBrowserProfilesPanel: () => <div data-testid="loom-browser-profiles-panel" />,
   LoomMembersDirectPanel: () => <div data-testid="loom-members-direct" />,
   LoomMigrationPanel: () => <div data-testid="loom-migration-panel" />,
+  LoomNotificationChannelsPanel: () => <div data-testid="loom-notification-channels" />,
   LoomPersonalityPanel: () => <div data-testid="loom-personality-panel" />,
   LoomRemoteDesktopPanel: ({ children }: { children?: ReactNode }) => (
     <div data-testid="loom-remote-desktop-panel">{children}</div>
   ),
   LoomSitesSettingsPanel: () => <div data-testid="loom-sites-panel" />,
   LoomStorageSettingsPanel: () => <div data-testid="loom-storage-panel" />,
-  LoomWorkspaceGeneralPanel: () => <div data-testid="loom-workspace-general-panel" />,
+  LoomWorkspaceGeneralPanel: ({
+    space,
+    onDeleteSpace,
+  }: {
+    space?: { id: string; name: string } | null;
+    onDeleteSpace?: (id: string) => Promise<void>;
+  }) => (
+    <button
+      type="button"
+      data-testid="loom-workspace-general-panel"
+      data-space-id={space?.id ?? ""}
+      onClick={() => space && void onDeleteSpace?.(space.id)}
+    >
+      {space?.name ?? "Workspace"}
+    </button>
+  ),
 }));
 
+vi.mock("../../components/billing/PlanUsage", () => ({ PlanUsage: () => null }));
 vi.mock("./UsageSettingsPanel", () => ({ UsageSettingsPanel: () => null }));
 const { memoryConfigs, memoryConfigChange, providerConfig, updaterStatus } = vi.hoisted(() => ({
   memoryConfigs: [] as unknown[],
@@ -135,7 +215,6 @@ vi.mock("../../components/settings/ApprovalRulesSettings", () => ({
   ApprovalRulesSettings: recordScope("confirmations"),
 }));
 vi.mock("../../components/vault/VaultSettings", () => ({ VaultSettings: recordScope("vault") }));
-vi.mock("./LabsSettingsPanel", () => ({ LabsSettingsPanel: () => null }));
 vi.mock("./OrganizationSettingsPanel", () => ({
   OrganizationOptionsMenu: ({ onActivityLog }: { onActivityLog: () => void }) => (
     <button type="button" aria-label="Organization options" onClick={onActivityLog} />
@@ -190,9 +269,6 @@ async function render(props: Partial<React.ComponentProps<typeof SettingsOverlay
             name="Jamie"
             timezone={null}
             onTimezoneChange={async () => undefined}
-            labs={[]}
-            labsAvailable={["board"]}
-            onLabsChange={async () => undefined}
             memoryConfig={null}
             onMemoryConfigChange={() => undefined}
             onClose={() => undefined}
@@ -225,62 +301,128 @@ function button(container: HTMLElement, label: string) {
   return match;
 }
 
-it("lists the spaces under Spaces and opens the one picked", async () => {
-  const onOpenSpace = vi.fn();
-  const { container, cleanup } = await render({ spaces, onOpenSpace, section: "spaces" });
-  try {
-    const list = container.querySelector('[data-testid="settings-spaces"]');
-    expect(list?.textContent).toContain("Acme");
-    expect(list?.textContent).toContain("Beta");
-    await act(async () => button(container, "Manage Beta").click());
-    expect(onOpenSpace).toHaveBeenCalledWith("space-b");
-  } finally {
-    await cleanup();
-  }
-});
-
-it("lists a lone space by name and opens its own page", async () => {
-  const onOpenSpace = vi.fn();
+it("renders all standalone global and workspace sections in one unified sidebar without dual-scope toggles", async () => {
+  const onSectionChange = vi.fn();
   const { container, cleanup } = await render({
     space: acme,
-    spaces: [acme],
-    onOpenSpace,
-    section: "spaces",
+    spaces,
+    section: "general",
+    onSectionChange,
   });
   try {
-    expect(container.querySelector('[data-testid="settings-spaces"]')?.textContent).toContain(
-      "Acme",
+    expect(container.querySelector('[data-testid="settings-open-workspace"]')).toBeNull();
+    expect(container.querySelector('[data-testid="settings-bottom-personal"]')).toBeNull();
+
+    // Unmerged Global items across AI & Credentials, Core, Account, and Device
+    for (const id of [
+      "models",
+      "confirmations",
+      "vault",
+      "general",
+      "appearance",
+      "notifications",
+      "voice",
+      "profile",
+      "usage",
+      "app-behavior",
+      "agent-dock",
+      "screenshot",
+      "computer",
+      "updates",
+    ]) {
+      expect(
+        container.querySelector(`[data-testid="settings-nav-${id}"]`),
+        `Expected global nav item ${id}`,
+      ).not.toBeNull();
+    }
+
+    // Unmerged Workspace-scoped items below the workspace switcher
+    for (const id of [
+      "workspace-general",
+      "bot-defaults",
+      "memory",
+      "browser-profiles",
+      "messaging",
+      "members",
+      "audit-log",
+      "storage",
+      "migration",
+    ]) {
+      expect(
+        container.querySelector(`[data-testid="settings-nav-${id}"]`),
+        `Expected workspace nav item ${id}`,
+      ).not.toBeNull();
+    }
+
+    // Verify the 4-block DOM order: AI & Security -> Workspace -> Personal -> Device
+    const orderedIds = [...container.querySelectorAll('[data-testid^="settings-nav-"]')].map((el) =>
+      el.getAttribute("data-testid")?.replace("settings-nav-", ""),
     );
-    expect(container.querySelector('[data-testid="space-members"]')).toBeNull();
-    await act(async () => button(container, "Manage Acme").click());
-    expect(onOpenSpace).toHaveBeenCalledWith("space-a");
+    expect(orderedIds.indexOf("models")).toBeLessThan(orderedIds.indexOf("workspace-general"));
+    expect(orderedIds.indexOf("workspace-general")).toBeLessThan(
+      orderedIds.indexOf("bot-defaults"),
+    );
+    expect(orderedIds.indexOf("bot-defaults")).toBeLessThan(orderedIds.indexOf("general"));
+    expect(orderedIds.indexOf("general")).toBeLessThan(orderedIds.indexOf("app-behavior"));
+
+    const searchInput = container.querySelector<HTMLInputElement>(
+      '[data-testid="settings-search-input"]',
+    )!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(searchInput, "Vault");
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="settings-nav-vault"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="settings-nav-appearance"]')).toBeNull();
   } finally {
     await cleanup();
   }
 });
 
-it("titles a space's page with its name and leads back to Spaces", async () => {
+it("shows a read-only workspace badge without a switcher dropdown and enables chat model override inside bot defaults", async () => {
+  const { container, cleanup } = await render({
+    space: acme,
+    spaces,
+    section: "bot-defaults",
+  });
+  try {
+    expect(container.querySelector('[data-testid="settings-workspace-select"]')).toBeNull();
+    expect(
+      container.querySelector('[data-testid="settings-workspace-name-badge"]')?.textContent,
+    ).toBe("Acme");
+    expect(
+      container.querySelector('[data-testid="settings-workspace-scope-badge"]')?.textContent,
+    ).toBe("Scope: Acme");
+
+    const botDefaults = container.querySelector('[data-testid="loom-bot-defaults-panel"]');
+    expect(botDefaults?.getAttribute("data-space-id")).toBe("space-a");
+    expect(botDefaults?.getAttribute("data-chat-override")).toBe("true");
+  } finally {
+    await cleanup();
+  }
+});
+
+it("routes legacy section deep links into their merged unified sections", async () => {
   const onDeleteSpace = vi.fn(async () => undefined);
-  const onSectionChange = vi.fn();
   const { container, cleanup } = await render({
     space: { ...acme, canDelete: true },
     spaces,
     onDeleteSpace,
-    onSectionChange,
     section: "space",
   });
   try {
-    expect(container.querySelector("h2")?.textContent).toBe("Acme");
+    expect(container.querySelector("h2")?.textContent).toBe("Workspace Overview");
     expect(
       container
         .querySelector('[data-testid="settings-nav-workspace-general"]')
         ?.getAttribute("aria-current"),
     ).toBe("page");
-    const panel = container.querySelector<HTMLButtonElement>('[data-testid="space-settings"]');
+    const panel = container.querySelector<HTMLButtonElement>(
+      '[data-testid="loom-workspace-general-panel"]',
+    );
     await act(async () => panel?.click());
     expect(onDeleteSpace).toHaveBeenCalledWith("space-a");
-    await act(async () => button(container, "Back").click());
-    expect(onSectionChange).toHaveBeenCalledWith("spaces");
   } finally {
     await cleanup();
   }
@@ -310,12 +452,15 @@ it("opens a linked billing section once billing turns out to be on", async () =>
     expect(shown()).toBe("general");
     await rerender({ section: "billing", billingEnabled: true });
     expect(shown()).toBe("billing");
+    expect(
+      container.querySelector('[data-testid="settings-nav-billing"]')?.getAttribute("aria-current"),
+    ).toBe("page");
   } finally {
     await cleanup();
   }
 });
 
-it("edits the account's models, voice, confirmations, and vault", async () => {
+it("edits the account's standalone models, voice, confirmations, and vault", async () => {
   scopes.length = 0;
   const props = { space: acme, spaces };
   const { container, rerender, cleanup } = await render({ ...props, section: "models" });
@@ -401,31 +546,16 @@ it("offers Wallet only when the deployment has a wallet provider", async () => {
   }
 });
 
-it("hides Labs when the deployment turns every feature on", async () => {
-  const { container, rerender, cleanup } = await render({ section: "labs", labsAvailable: [] });
-  const shown = () =>
-    container.querySelector("[data-settings-section]")?.getAttribute("data-settings-section");
-  try {
-    expect(container.querySelector('[data-testid="settings-nav-labs"]')).toBeNull();
-    expect(shown()).toBe("general");
-    await rerender({ section: "labs", labsAvailable: ["board"] });
-    expect(container.querySelector('[data-testid="settings-nav-labs"]')).not.toBeNull();
-    expect(shown()).toBe("labs");
-  } finally {
-    await cleanup();
-  }
-});
-
 it("says what a page is for only where its name does not", async () => {
-  const general = await render({ section: "general" });
+  const notifications = await render({ section: "notifications" });
   try {
-    expect(general.container.querySelector("h2 + p")).toBeNull();
+    expect(notifications.container.querySelector('[data-testid="settings-header"] p')).toBeNull();
   } finally {
-    await general.cleanup();
+    await notifications.cleanup();
   }
   const voice = await render({ section: "voice" });
   try {
-    expect(voice.container.querySelector("h2 + p")?.textContent).toBe(
+    expect(voice.container.querySelector('[data-testid="settings-header"] p')?.textContent).toBe(
       "Calls, dictation, and replies read aloud.",
     );
   } finally {
@@ -459,87 +589,39 @@ it("offers Computer Use unconditionally and shows cloud/paired computers once co
   }
 });
 
-it("keeps the organization options in the page header, on the main Organization page only", async () => {
-  const { container, rerender, cleanup } = await render({ section: "organization" });
-  const header = () => container.querySelector('[data-testid="settings-header"]')!;
-  const options = () => header().querySelector('button[aria-label="Organization options"]');
-  const page = () =>
-    container.querySelector('[data-testid="organization-page"]')?.getAttribute("data-page");
+it("keeps audit-log standalone and maps organization into Workspace Overview", async () => {
+  const { container, rerender, cleanup } = await render({
+    space: acme,
+    spaces,
+    section: "audit-log",
+  });
   try {
-    expect(options()).not.toBeNull();
-
-    await act(async () =>
-      header()
-        .querySelector<HTMLButtonElement>("button[aria-label='Organization options']")!
-        .click(),
-    );
-    expect(page()).toBe("log");
-    expect(options()).toBeNull();
-
-    // Leaving the section resets the page, so coming back shows the main page and its menu.
-    await rerender({ section: "general" });
-    expect(options()).toBeNull();
-    await rerender({ section: "organization" });
-    expect(page()).toBe("main");
-    expect(options()).not.toBeNull();
-
-    await act(async () =>
+    expect(
       container
-        .querySelector<HTMLButtonElement>('[data-testid="organization-page"] button')!
-        .click(),
-    );
-    expect(page()).toBe("members");
-    expect(options()).toBeNull();
+        .querySelector('[data-testid="settings-nav-audit-log"]')
+        ?.getAttribute("aria-current"),
+    ).toBe("page");
+    expect(container.querySelector('[data-testid="loom-audit-log-direct"]')).not.toBeNull();
+
+    await rerender({ space: acme, spaces, section: "organization" });
+    expect(
+      container
+        .querySelector('[data-testid="settings-nav-workspace-general"]')
+        ?.getAttribute("aria-current"),
+    ).toBe("page");
+    expect(container.querySelector('[data-testid="loom-workspace-general-panel"]')).not.toBeNull();
   } finally {
     await cleanup();
   }
 });
 
-it("switches between Personal and Workspace scopes and searches across all settings", async () => {
-  const onSectionChange = vi.fn();
-  const { container, rerender, cleanup } = await render({ section: "general", onSectionChange });
+it("exposes API & MCP as its own global settings tab", async () => {
+  const { container, cleanup } = await render({ section: "api-mcp" });
   try {
-    expect(container.querySelector('[data-testid="settings-nav-appearance"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-notifications"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-profile"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-app-behavior"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-computer"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-updates"]')).not.toBeNull();
-
-    const workspaceBtn = container.querySelector<HTMLButtonElement>(
-      '[data-testid="settings-open-workspace"]',
-    )!;
-    await act(async () => workspaceBtn.click());
-    expect(onSectionChange).toHaveBeenCalledWith("models");
-
-    await rerender({ section: "models", onSectionChange });
-    expect(
-      container.querySelector('[data-testid="settings-nav-workspace-general"]'),
-    ).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-models"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-personality"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-bot-defaults"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-members"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-audit-log"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-storage"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-labs"]')).not.toBeNull();
-
-    const backBottomBtn = container.querySelector<HTMLButtonElement>(
-      '[data-testid="settings-bottom-personal"]',
-    )!;
-    await act(async () => backBottomBtn.click());
-    expect(onSectionChange).toHaveBeenCalledWith("general");
-
-    const searchInput = container.querySelector<HTMLInputElement>(
-      '[data-testid="settings-search-input"]',
-    )!;
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(searchInput, "Vault");
-      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(container.querySelector('[data-testid="settings-nav-vault"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="settings-nav-appearance"]')).toBeNull();
+    const navButton = container.querySelector('[data-testid="settings-nav-api-mcp"]');
+    expect(navButton?.textContent).toBe("API & MCP");
+    expect(navButton?.getAttribute("aria-current")).toBe("page");
+    expect(container.querySelector('[data-testid="loom-api-mcp-panel"]')).not.toBeNull();
   } finally {
     await cleanup();
   }

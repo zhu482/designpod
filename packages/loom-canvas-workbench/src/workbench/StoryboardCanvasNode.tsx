@@ -13,7 +13,7 @@ import {
 } from '../locales/storyboard-enums';
 
 import React from 'react';
-import { ArrowUp } from 'lucide-react';
+import { FileText, Link2, Palette } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { CanvasSegmentedControl } from './CanvasSegmentedControl';
 import { storyboardTableViewportHeight } from './storyboard-table-layout';
@@ -25,21 +25,22 @@ import { storyboardFrame, storyboardShotImages, selectedStoryboardShotImage } fr
 import { ImageReferenceResourcePicker } from './ImageReferenceResourcePicker';
 import { relatedStoryboardShots } from './storyboard-relations';
 import { resolveStoryboardAsset, type StoryboardAssetLibrary, type StoryboardShotVideoState } from './storyboard-assets';
-import { Button, Select } from '@loom/components';
+import { Button, RichInlineImageChip, RichInlinePillChip, RichInlineSurface, Select } from '@loom/components';
 import {
   requireCanvasMenuRenderer,
   useCanvasUiHost,
   useCanvasNodeOverlayPortalContainer,
 } from '../platform/ui-host';
 import { Icon } from '../ui/Icon';
-import type { CanvasLinkedAttachment } from './canvas-linked-attachments';
-import {
-  CanvasComposerAttachment,
-  CanvasComposerHeader,
-  CanvasComposerShell,
-  openCanvasProjectAssets,
-} from './CanvasComposerChrome';
+import { reorderAttachmentPaths, type CanvasLinkedAttachment } from './canvas-linked-attachments';
+import { openCanvasProjectAssets } from './CanvasComposerChrome';
+import { CanvasCardComposer } from './CanvasCardComposer';
 import { CanvasNodeStarter } from './CanvasNodeStarter';
+import { cr } from '../locales/canvas-remainder';
+import {
+  useInlineAttachmentEditor,
+  type InlineCanvasAttachmentItem,
+} from './useInlineCanvasTokens';
 import { CompositionSafeInput, CompositionSafeTextarea } from './CompositionSafeField';
 import { VideoCameraMoveControl } from './VideoCameraMoveControl';
 import {
@@ -113,14 +114,15 @@ export function StoryboardEntryBody({
   onChooseEdit: () => void;
   onChooseGenerate: () => void;
 }) {
+  const isZh = useCanvasLocale() === 'zh-CN';
   const sb = useStoryboardCopy();
   return (
     <CanvasNodeStarter
       icon="storyboard"
-      title="空白镜头脚本"
-      subtitle="点击自由编写，或选用下方方式生成"
-      actionsLabel="快捷指令"
-      onHeaderClick={event => {
+      title={isZh ? '空白镜头脚本' : 'Blank storyboard'}
+      subtitle={isZh ? '双击自由编写，或在下方输入生成' : 'Double-click to write, or generate below'}
+      actionsLabel={isZh ? '快捷指令' : 'Quick actions'}
+      onHeaderDoubleClick={event => {
         event.stopPropagation();
         onChooseEdit();
       }}
@@ -136,73 +138,213 @@ export function StoryboardGenerationComposer({
   generationType,
   generation,
   linkedAttachments,
+  versions,
   onGenerationTypeChange,
   onGenerate,
   onPromptChange,
+  onRemoveReference: _onRemoveReference,
+  onRemoveLocalAttachment,
+  onReorderReferences,
   ownerId,
   prompt,
 }: {
   generationType: StoryboardGenerationType;
   generation?: { status: 'running' | 'succeeded' | 'failed' | 'canceled'; error?: string };
   linkedAttachments: readonly CanvasLinkedAttachment[];
+  versions?: React.ReactNode;
   onGenerationTypeChange: (value: StoryboardGenerationType) => void;
   onGenerate: () => void;
   onPromptChange: (value: string) => void;
+  onRemoveReference?: (targetId: string, sourceId: string) => void;
+  onRemoveLocalAttachment?: (path: string) => void;
+  onReorderReferences?: (nextOrder: string[]) => void;
   ownerId: string;
   prompt: string;
 }) {
   const sb = useStoryboardCopy();
   const [expanded, setExpanded] = React.useState(false);
   const [typeMenuOpen, setTypeMenuOpen] = React.useState(false);
+  const [draggingAttachmentPath, setDraggingAttachmentPath] = React.useState<string | null>(null);
+  const [dropAttachmentPath, setDropAttachmentPath] = React.useState<string | null>(null);
   const uiHost = useCanvasUiHost();
   const renderMenu = requireCanvasMenuRenderer(uiHost);
-  const linkedSources = linkedAttachments.filter(attachment => !attachment.validationError);
+  const linkedSources = React.useMemo(
+    () => linkedAttachments.filter(attachment => !attachment.validationError),
+    [linkedAttachments],
+  );
   const running = generation?.status === 'running';
   const canGenerate = !running && Boolean(linkedSources.length || prompt.trim());
 
+  const sourceByTokenId = React.useMemo(() => {
+    const map = new Map<string, CanvasLinkedAttachment>();
+    for (const source of linkedSources) {
+      map.set(`att:${source.sourceNodeId ? 'link' : 'local'}:${source.path}`, source);
+    }
+    return map;
+  }, [linkedSources]);
+
+  const inlineItems = React.useMemo<InlineCanvasAttachmentItem[]>(
+    () => linkedSources.map(source => ({
+      id: `att:${source.sourceNodeId ? 'link' : 'local'}:${source.path}`,
+      kind: source.mimeType.startsWith('image/') ? 'image' : 'pill',
+      locked: Boolean(source.sourceNodeId),
+    })),
+    [linkedSources],
+  );
+
+  const handleRemoveInlineItem = React.useCallback((tokenId: string) => {
+    const target = sourceByTokenId.get(tokenId);
+    if (!target || target.sourceNodeId) return;
+    onRemoveLocalAttachment?.(target.path);
+  }, [onRemoveLocalAttachment, sourceByTokenId]);
+
+  const isZh = useCanvasLocale() === 'zh-CN';
+  const storyboardInlineEditor = useInlineAttachmentEditor({
+    ownerKey: ownerId,
+    externalText: prompt,
+    items: inlineItems,
+    onTextChange: onPromptChange,
+    onRemoveItem: handleRemoveInlineItem,
+    indexPrefix: isZh ? '图' : 'Image',
+  });
+
+  const inlineImageOrder = React.useMemo(() => {
+    const order = new Map<string, number>();
+    let n = 0;
+    for (const tok of storyboardInlineEditor.tokens) {
+      if (tok.kind === 'image') {
+        n += 1;
+        order.set(tok.id, n);
+      }
+    }
+    return order;
+  }, [storyboardInlineEditor.tokens]);
+
+  const handleSwapAttachments = React.useCallback((fromPath: string, toPath: string) => {
+    if (fromPath === toPath) return;
+    const fromSource = linkedSources.find(entry => entry.path === fromPath);
+    const toSource = linkedSources.find(entry => entry.path === toPath);
+    if (fromSource && toSource) {
+      storyboardInlineEditor.swapTokenIds(
+        `att:${fromSource.sourceNodeId ? 'link' : 'local'}:${fromSource.path}`,
+        `att:${toSource.sourceNodeId ? 'link' : 'local'}:${toSource.path}`,
+      );
+    }
+    const nextOrder = reorderAttachmentPaths(
+      linkedSources.map(entry => entry.path),
+      fromPath,
+      toPath,
+    );
+    onReorderReferences?.(nextOrder);
+  }, [linkedSources, onReorderReferences, storyboardInlineEditor]);
+
   return (
-    <CanvasComposerShell
+    <CanvasCardComposer
       ownerId={ownerId}
+      variant="web"
       expanded={expanded}
+      onToggleExpand={() => setExpanded(current => !current)}
       className="basic-output-composer storyboard-output-composer"
-      aria-label={sb.panel.scriptPanel}
-      onSubmit={event => { event.preventDefault(); if (canGenerate) onGenerate(); }}
-    >
-      <CanvasComposerHeader
-        attachmentsLabel={sb.panel.linkedText}
-        addLabel={sb.panel.addReference}
-        onAdd={openCanvasProjectAssets}
-        expanded={expanded}
-        onExpand={() => setExpanded(current => !current)}
-      >
-        {linkedSources.map(source => (
-          <CanvasComposerAttachment
-            key={`${source.sourceNodeId}:${source.path}`}
-            name={source.name}
-            mimeType={source.mimeType}
-            src={source.mimeType.startsWith('image/') ? projectFileUrl(source.path) : undefined}
-            className="is-linked"
-          />
-        ))}
-      </CanvasComposerHeader>
-      <div className="minimax-image-prompt-wrap basic-output-prompt-wrap">
-        <CompositionSafeTextarea
-          aria-label={sb.panel.extraInfo}
-          value={prompt}
+      ariaLabel={sb.panel.scriptPanel}
+      dataActionUiId="storyboard-generation-composer"
+      onSubmit={event => {
+        event.preventDefault();
+        if (canGenerate) onGenerate();
+      }}
+      topSlot={versions}
+      editor={
+        <RichInlineSurface
+          editorRef={storyboardInlineEditor.editorRef}
+          value={storyboardInlineEditor.richValue}
+          tokens={storyboardInlineEditor.tokens}
           maxLength={7500}
           disabled={running}
-          onValueChange={onPromptChange}
-          onKeyDown={event => {
-            if (event.key !== 'Enter' || event.shiftKey) return;
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }}
+          className="loom-card-composer-editor"
+          ariaLabel={sb.panel.extraInfo}
           placeholder={sb.panel.extraPlaceholder}
+          onChange={storyboardInlineEditor.handleEditorChange}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault();
+              if (canGenerate) onGenerate();
+            }
+          }}
+          renderToken={(token, { focusCaret }) => {
+            const source = sourceByTokenId.get(token.id);
+            if (!source) return null;
+            const isLinkedEdge = Boolean(source.sourceNodeId);
+            const canRemove = !running && !isLinkedEdge;
+            if (source.mimeType.startsWith('image/')) {
+              const idx = inlineImageOrder.get(token.id);
+              const draggable = linkedSources.length > 1 && !running;
+              const chipTitle = [
+                source.name,
+                isLinkedEdge ? cr().linkedChipLockedHint : '',
+                draggable ? cr().dragToReorderInput : '',
+              ].filter(Boolean).join(' · ');
+              return (
+                <RichInlineImageChip
+                  src={projectFileUrl(source.path)}
+                  alt={source.name}
+                  badge={idx ? (isZh ? `图${idx}` : `Image${idx}`) : undefined}
+                  title={chipTitle}
+                  draggable={draggable}
+                  dropTarget={dropAttachmentPath === source.path && draggingAttachmentPath !== source.path}
+                  onDragStart={() => setDraggingAttachmentPath(source.path)}
+                  onDragOver={event => {
+                    if (!draggingAttachmentPath || draggingAttachmentPath === source.path) return;
+                    event.preventDefault();
+                    setDropAttachmentPath(source.path);
+                  }}
+                  onDragLeave={() => {
+                    if (dropAttachmentPath === source.path) setDropAttachmentPath(null);
+                  }}
+                  onDrop={event => {
+                    event.preventDefault();
+                    if (draggingAttachmentPath && draggingAttachmentPath !== source.path) {
+                      handleSwapAttachments(draggingAttachmentPath, source.path);
+                    }
+                    setDraggingAttachmentPath(null);
+                    setDropAttachmentPath(null);
+                  }}
+                  onDragEnd={() => {
+                    setDraggingAttachmentPath(null);
+                    setDropAttachmentPath(null);
+                  }}
+                  onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
+                  onRemove={canRemove ? () => storyboardInlineEditor.removeItemById(token.id) : undefined}
+                  removeLabel={source.name}
+                />
+              );
+            }
+            const isDesignSystem = /-DESIGN\.md$/i.test(source.path);
+            return (
+              <RichInlinePillChip
+                label={source.name}
+                icon={isDesignSystem ? <Palette size={13} strokeWidth={1.75} /> : isLinkedEdge ? <Link2 size={13} strokeWidth={1.75} /> : <FileText size={13} strokeWidth={1.75} />}
+                title={isLinkedEdge ? `${source.name} · ${cr().linkedChipLockedHint}` : source.name}
+                onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
+                onRemove={canRemove ? () => storyboardInlineEditor.removeItemById(token.id) : undefined}
+                removeLabel={source.name}
+              />
+            );
+          }}
         />
-        <span className="minimax-image-prompt-count">{prompt.length} / 7500</span>
-      </div>
-      <div className="minimax-image-toolbar basic-output-toolbar">
-        <div className="minimax-image-toolbar-left">
+      }
+      showAddButton
+      addLabel={sb.panel.addReference}
+      addDisabled={running}
+      onAddPointerDown={() => storyboardInlineEditor.captureSelection()}
+      onAdd={() => {
+        if (uiHost?.selectTextReference) {
+          uiHost.selectTextReference(ownerId);
+        } else {
+          openCanvasProjectAssets();
+        }
+      }}
+      toolbarLeft={
+        <div className="basic-output-options">
           {renderMenu({
             open: typeMenuOpen,
             onOpenChange: setTypeMenuOpen,
@@ -231,13 +373,14 @@ export function StoryboardGenerationComposer({
             ],
           })}
         </div>
-        <div className="minimax-image-toolbar-right">
-          <Button type="submit" variant="primary" size="icon" className="minimax-image-submit basic-output-submit" disabled={!canGenerate} aria-label={running ? sb.panel.generatingScript : sb.panel.generateScript} aria-busy={running}>
-            {running ? <span className="basic-output-spinner" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}
-          </Button>
-        </div>
-      </div>
-    </CanvasComposerShell>
+      }
+      charCount={storyboardInlineEditor.visibleCharCount}
+      maxLength={7500}
+      submitDisabled={!canGenerate}
+      submitBusy={running}
+      submitLabel={running ? sb.panel.generatingScript : sb.panel.generateScript}
+      submitButtonClassName="minimax-image-submit basic-output-submit"
+    />
   );
 }
 

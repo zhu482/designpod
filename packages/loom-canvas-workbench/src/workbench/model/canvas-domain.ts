@@ -388,6 +388,7 @@ export type WorkbenchCardData = {
   primaryImage?: WorkbenchImage;
   primaryImagePromptOpen?: boolean;
   primaryImageCropSaving?: boolean;
+  primaryImageCutoutBusy?: boolean;
   primaryImageActions: {
     onRetry?: (id: string) => void;
     onReplace: (id: string, file: File) => void;

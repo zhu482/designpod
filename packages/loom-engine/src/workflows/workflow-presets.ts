@@ -1,7 +1,12 @@
-import type { LoomWorkflowCreateInput } from "@loom/contracts/workflow-graph";
+import type {
+  LoomWorkflowCreateInput,
+  LoomWorkflowDefinition,
+  LoomWorkflowEdge,
+  LoomWorkflowNode,
+} from "@loom/contracts/workflow-graph";
+import { isLoomZhLocale } from "../locale-utils.js";
 
-/** Built-in Loom workflow starter templates seeded on first workspace launch. */
-export function createDefaultPresetWorkflows(): LoomWorkflowCreateInput[] {
+function buildZhPresetWorkflows(): LoomWorkflowCreateInput[] {
   return [
     {
       name: "新品主视觉海报",
@@ -163,4 +168,392 @@ export function createDefaultPresetWorkflows(): LoomWorkflowCreateInput[] {
       ],
     },
   ];
+}
+
+function buildEnPresetWorkflows(): LoomWorkflowCreateInput[] {
+  return [
+    {
+      name: "Product Key Visual Poster",
+      description:
+        "Start from a product brief and reference assets, run AI creative direction and human approval, then generate the key visual poster onto the canvas and send a completion notice.",
+      icon: "hub",
+      nodes: [
+        {
+          id: "node-trigger",
+          kind: "trigger",
+          title: "Trigger",
+          subtitle: "Form Input",
+          position: { x: 80, y: 80 },
+          config: {
+            triggerType: "manual",
+            defaultInput:
+              "Generate key visual and multi-scene posters for the new Aurora Travel Coffee Tumbler",
+          },
+        },
+        {
+          id: "node-asset",
+          kind: "asset",
+          title: "Reference Assets",
+          subtitle: "Product Brief",
+          position: { x: 80, y: 476 },
+          config: {
+            assetIds: [],
+            text: "Product: Aurora Travel Coffee Tumbler\nMaterial & Finish: Matte moonstone white + light walnut lid",
+          },
+        },
+        {
+          id: "node-llm",
+          kind: "llm",
+          title: "AI Creative Direction",
+          subtitle: "Concept Strategy",
+          position: { x: 512, y: 240 },
+          config: {
+            system:
+              "You are a senior brand visual director skilled at distilling product character into clear, shoot-ready key visual directions.",
+            prompt:
+              "Based on the product brief and reference assets below, propose 3 distinct key visual directions (including framing, lighting/palette, and core mood keywords):\n\n{{input}}",
+          },
+        },
+        {
+          id: "node-approval",
+          kind: "approval",
+          title: "User Approval",
+          subtitle: "Human Decision Gate",
+          position: { x: 980, y: 180 },
+          config: {
+            mode: "ai",
+            questionPrompt:
+              "Based on the creative directions above, generate 2 concise single-choice approval questions (1. Which key visual direction to pursue; 2. Lighting mood preference), with 2–3 short options each.",
+            questions: [
+              {
+                id: "q-direction",
+                title: "1. Which key visual direction should we pick first?",
+                options: [
+                  "Direction A · Morning Window",
+                  "Direction B · Commute Moment",
+                  "Direction C · Cool Twilight",
+                ],
+              },
+              {
+                id: "q-lighting",
+                title: "2. Lighting mood preference?",
+                options: ["Soft Morning Window 5200K", "Overcast Diffused"],
+              },
+            ],
+          },
+        },
+        {
+          id: "node-media",
+          kind: "media",
+          title: "Canvas Output · Image",
+          subtitle: "Key Visual Gen",
+          position: { x: 1476, y: 80 },
+          config: {
+            surface: "image",
+            aspect: "1:1",
+            prompt:
+              "Matte moonstone white Aurora travel coffee tumbler with light walnut lid, {{input}}",
+          },
+        },
+        {
+          id: "node-notify",
+          kind: "notify",
+          title: "Notify & Sync",
+          subtitle: "Completion Notice",
+          position: { x: 1476, y: 520 },
+          config: {
+            channel: "workspace",
+            message:
+              '"Product Key Visual Poster" workflow completed and outputs are synced to the canvas.',
+          },
+        },
+      ],
+      edges: [
+        { id: "e-trigger-llm", source: "node-trigger", target: "node-llm" },
+        { id: "e-asset-llm", source: "node-asset", target: "node-llm" },
+        { id: "e-llm-approval", source: "node-llm", target: "node-approval" },
+        { id: "e-approval-media", source: "node-approval", target: "node-media" },
+        { id: "e-approval-notify", source: "node-approval", target: "node-notify" },
+      ],
+    },
+    {
+      name: "Short-Video Script Planner",
+      description:
+        "Turn product highlights into a 3-part short-video script, validate completeness via conditional branching, and save directly to a canvas document.",
+      icon: "film",
+      nodes: [
+        {
+          id: "s-trigger",
+          kind: "trigger",
+          title: "Trigger",
+          subtitle: "Form Input",
+          position: { x: 80, y: 240 },
+          config: {
+            triggerType: "manual",
+            defaultInput:
+              "30-second autumn coffee tumbler promo short video highlighting heat retention and portability",
+          },
+        },
+        {
+          id: "s-llm",
+          kind: "llm",
+          title: "AI Topic & Storyboard",
+          subtitle: "Script Writing",
+          position: { x: 512, y: 210 },
+          config: {
+            prompt:
+              "Write a tight 30-second short-video storyboard script around the topic (including a 3-second opening hook, shot framing, voiceover copy, and caption pacing):\n\n{{input}}",
+          },
+        },
+        {
+          id: "s-condition",
+          kind: "condition",
+          title: "Condition",
+          subtitle: "Completeness Check",
+          position: { x: 980, y: 240 },
+          config: {
+            rule: "Check whether the upstream script already includes a clear opening hook, middle feature demo, and closing call-to-action; return yes if complete, otherwise return no.",
+          },
+        },
+        {
+          id: "s-artifact",
+          kind: "artifact",
+          title: "Canvas Output · Save Script",
+          subtitle: "Markdown Doc",
+          position: { x: 1412, y: 80 },
+          config: {
+            kind: "document",
+            title: "Short-Video Storyboard Script",
+          },
+        },
+        {
+          id: "s-notify",
+          kind: "notify",
+          title: "Notify & Sync",
+          subtitle: "Completion Prompt",
+          position: { x: 1412, y: 520 },
+          config: {
+            channel: "workspace",
+            message:
+              "The script is missing key structural elements. Add more product highlights and run again.",
+          },
+        },
+      ],
+      edges: [
+        { id: "se-1", source: "s-trigger", target: "s-llm" },
+        { id: "se-2", source: "s-llm", target: "s-condition" },
+        { id: "se-3", source: "s-condition", target: "s-artifact", branch: "yes", label: "Pass" },
+        {
+          id: "se-4",
+          source: "s-condition",
+          target: "s-notify",
+          branch: "no",
+          label: "Needs Details",
+        },
+      ],
+    },
+  ];
+}
+
+/** Built-in Loom workflow starter templates seeded on first workspace launch. */
+export function createDefaultPresetWorkflows(locale?: string | null): LoomWorkflowCreateInput[] {
+  return isLoomZhLocale(locale) ? buildZhPresetWorkflows() : buildEnPresetWorkflows();
+}
+
+const PRESET_LOCALIZABLE_CONFIG_KEYS = [
+  "defaultInput",
+  "text",
+  "system",
+  "prompt",
+  "questionPrompt",
+  "rule",
+  "title",
+  "message",
+] as const;
+
+function arrayEqualsString(a: unknown, b: unknown): boolean {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  return a.every((v, idx) => typeof v === "string" && v === b[idx]);
+}
+
+interface PresetQuestionLike {
+  id?: unknown;
+  title?: unknown;
+  options?: unknown;
+}
+
+function localizePresetNode(
+  node: LoomWorkflowNode,
+  zhNode: LoomWorkflowNode,
+  enNode: LoomWorkflowNode,
+  targetNode: LoomWorkflowNode,
+): LoomWorkflowNode {
+  const title =
+    node.title === zhNode.title || node.title === enNode.title ? targetNode.title : node.title;
+  const subtitle =
+    node.subtitle === zhNode.subtitle || node.subtitle === enNode.subtitle
+      ? targetNode.subtitle
+      : node.subtitle;
+
+  let configChanged = false;
+  const nextConfig: Record<string, unknown> = { ...node.config };
+
+  for (const key of PRESET_LOCALIZABLE_CONFIG_KEYS) {
+    const curVal = node.config[key];
+    const zhVal = zhNode.config[key];
+    const enVal = enNode.config[key];
+    const targetVal = targetNode.config[key];
+    if (
+      typeof curVal === "string" &&
+      typeof targetVal === "string" &&
+      (curVal === zhVal || curVal === enVal) &&
+      curVal !== targetVal
+    ) {
+      nextConfig[key] = targetVal;
+      configChanged = true;
+    }
+  }
+
+  if (
+    Array.isArray(node.config.questions) &&
+    Array.isArray(zhNode.config.questions) &&
+    Array.isArray(enNode.config.questions) &&
+    Array.isArray(targetNode.config.questions)
+  ) {
+    const zhQMap = new Map(
+      (zhNode.config.questions as PresetQuestionLike[])
+        .filter((q) => typeof q.id === "string")
+        .map((q) => [q.id as string, q]),
+    );
+    const enQMap = new Map(
+      (enNode.config.questions as PresetQuestionLike[])
+        .filter((q) => typeof q.id === "string")
+        .map((q) => [q.id as string, q]),
+    );
+    const targetQMap = new Map(
+      (targetNode.config.questions as PresetQuestionLike[])
+        .filter((q) => typeof q.id === "string")
+        .map((q) => [q.id as string, q]),
+    );
+    let questionsChanged = false;
+    const nextQuestions = (node.config.questions as PresetQuestionLike[]).map((q) => {
+      if (typeof q.id !== "string") return q;
+      const zhQ = zhQMap.get(q.id);
+      const enQ = enQMap.get(q.id);
+      const targetQ = targetQMap.get(q.id);
+      if (!zhQ || !enQ || !targetQ) return q;
+      const nextTitle =
+        q.title === zhQ.title || q.title === enQ.title ? targetQ.title : q.title;
+      const nextOptions =
+        arrayEqualsString(q.options, zhQ.options) || arrayEqualsString(q.options, enQ.options)
+          ? targetQ.options
+          : q.options;
+      if (nextTitle !== q.title || nextOptions !== q.options) {
+        questionsChanged = true;
+        return { ...q, title: nextTitle, options: nextOptions };
+      }
+      return q;
+    });
+    if (questionsChanged) {
+      nextConfig.questions = nextQuestions;
+      configChanged = true;
+    }
+  }
+
+  if (title === node.title && subtitle === node.subtitle && !configChanged) {
+    return node;
+  }
+  return {
+    ...node,
+    title,
+    ...(subtitle !== undefined ? { subtitle } : {}),
+    config: nextConfig,
+  };
+}
+
+function localizePresetEdge(
+  edge: LoomWorkflowEdge,
+  zhEdge: LoomWorkflowEdge,
+  enEdge: LoomWorkflowEdge,
+  targetEdge: LoomWorkflowEdge,
+): LoomWorkflowEdge {
+  if (
+    targetEdge.label !== undefined &&
+    (edge.label === zhEdge.label || edge.label === enEdge.label) &&
+    edge.label !== targetEdge.label
+  ) {
+    return { ...edge, label: targetEdge.label };
+  }
+  return edge;
+}
+
+/**
+ * Localize a built-in preset workflow definition (including records already seeded into SQLite)
+ * while preserving any fields customized by the user.
+ */
+export function localizePresetWorkflow<T extends LoomWorkflowCreateInput | LoomWorkflowDefinition>(
+  wf: T,
+  locale?: string | null,
+): T {
+  const zhPresets = buildZhPresetWorkflows();
+  const enPresets = buildEnPresetWorkflows();
+  const targetPresets = isLoomZhLocale(locale) ? zhPresets : enPresets;
+
+  for (let i = 0; i < zhPresets.length; i += 1) {
+    const zhPreset = zhPresets[i]!;
+    const enPreset = enPresets[i]!;
+    const targetPreset = targetPresets[i]!;
+
+    const zhNodeMap = new Map((zhPreset.nodes ?? []).map((n) => [n.id, n]));
+    const enNodeMap = new Map((enPreset.nodes ?? []).map((n) => [n.id, n]));
+    const targetNodeMap = new Map((targetPreset.nodes ?? []).map((n) => [n.id, n]));
+
+    const wfNodes = wf.nodes ?? [];
+    const canonicalNodeHits = wfNodes.filter((n) => zhNodeMap.has(n.id)).length;
+    const matchesPreset =
+      wf.name === zhPreset.name ||
+      wf.name === enPreset.name ||
+      wf.description === zhPreset.description ||
+      wf.description === enPreset.description ||
+      canonicalNodeHits >= 2;
+
+    if (!matchesPreset) continue;
+
+    const nextName =
+      wf.name === zhPreset.name || wf.name === enPreset.name ? targetPreset.name : wf.name;
+    const nextDescription =
+      wf.description === zhPreset.description || wf.description === enPreset.description
+        ? (targetPreset.description ?? "")
+        : wf.description;
+
+    const nextNodes = wfNodes.map((node) => {
+      const zhNode = zhNodeMap.get(node.id);
+      const enNode = enNodeMap.get(node.id);
+      const targetNode = targetNodeMap.get(node.id);
+      if (!zhNode || !enNode || !targetNode) return node;
+      return localizePresetNode(node, zhNode, enNode, targetNode);
+    });
+
+    const zhEdgeMap = new Map((zhPreset.edges ?? []).map((e) => [e.id, e]));
+    const enEdgeMap = new Map((enPreset.edges ?? []).map((e) => [e.id, e]));
+    const targetEdgeMap = new Map((targetPreset.edges ?? []).map((e) => [e.id, e]));
+
+    const nextEdges = (wf.edges ?? []).map((edge) => {
+      const zhEdge = zhEdgeMap.get(edge.id);
+      const enEdge = enEdgeMap.get(edge.id);
+      const targetEdge = targetEdgeMap.get(edge.id);
+      if (!zhEdge || !enEdge || !targetEdge) return edge;
+      return localizePresetEdge(edge, zhEdge, enEdge, targetEdge);
+    });
+
+    return {
+      ...wf,
+      name: nextName,
+      description: nextDescription,
+      ...(wf.nodes !== undefined ? { nodes: nextNodes } : {}),
+      ...(wf.edges !== undefined ? { edges: nextEdges } : {}),
+    };
+  }
+
+  return wf;
 }

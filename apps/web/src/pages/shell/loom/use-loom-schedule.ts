@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import type {
   Bot,
   Routine,
@@ -73,10 +74,10 @@ function resolveOneShotIso(onceDate: string, time: string, timezone: string): st
   const timePart = /^\d{1,2}:\d{2}$/.test(time.trim()) ? time.trim().padStart(5, "0") : "09:00";
   const zoned = zonedDateTime(`${datePart}T${timePart}:00`, timezone);
   if (!zoned || !Number.isFinite(zoned.getTime())) {
-    throw new Error("请选择有效的执行日期与时间");
+    throw new Error(t`Please select a valid execution date and time`);
   }
   if (zoned.getTime() <= Date.now()) {
-    throw new Error("单次任务的执行时间必须在未来");
+    throw new Error(t`One-time task execution time must be in the future`);
   }
   return zoned.toISOString();
 }
@@ -217,8 +218,8 @@ export function useLoomSchedule({
 
   const createTask = useCallback(
     async (input: ScheduleTaskSubmitInput): Promise<Routine> => {
-      const name = input.name.trim() || "未命名日程";
-      const prompt = input.prompt.trim() || "请按计划执行此自动化任务。";
+      const name = input.name.trim() || t`Untitled schedule`;
+      const prompt = input.prompt.trim() || t`Please run this automated task as scheduled.`;
       const watchResult = input.watch ? watchFromDraft(input.watch) : null;
       if (watchResult && "error" in watchResult) {
         throw new Error(watchResult.error);
@@ -228,7 +229,7 @@ export function useLoomSchedule({
       const eventTriggered = routineEventTriggered(input);
 
       if (crons.length === 0 && !eventTriggered && !watch) {
-        throw new Error("请至少配置一种触发方式（定时周期或事件触发）");
+        throw new Error(t`Please configure at least one trigger (recurring schedule or event)`);
       }
 
       await ensureWebhookIfNeeded(input.botId, input.webhookEnabled || input.githubEnabled);
@@ -327,8 +328,8 @@ export function useLoomSchedule({
 
   const updateTask = useCallback(
     async (routine: Routine, input: ScheduleTaskSubmitInput): Promise<Routine> => {
-      const name = input.name.trim() || "未命名日程";
-      const prompt = input.prompt.trim() || "请按计划执行此自动化任务。";
+      const name = input.name.trim() || t`Untitled schedule`;
+      const prompt = input.prompt.trim() || t`Please run this automated task as scheduled.`;
       const watchResult = input.watch ? watchFromDraft(input.watch) : null;
       if (watchResult && "error" in watchResult) {
         throw new Error(watchResult.error);
@@ -338,7 +339,7 @@ export function useLoomSchedule({
       const eventTriggered = routineEventTriggered(input);
 
       if (crons.length === 0 && !eventTriggered && !watch) {
-        throw new Error("请至少配置一种触发方式（定时周期或事件触发）");
+        throw new Error(t`Please configure at least one trigger (recurring schedule or event)`);
       }
 
       setBusy(routine.id, true);

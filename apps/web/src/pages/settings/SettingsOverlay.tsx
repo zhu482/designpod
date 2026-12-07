@@ -1,14 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@opendesignbot/chat-ui/hooks";
-import type { BotAvatarSet, LabFeature, SpaceMemoryConfig } from "@opendesignbot/contracts";
-import { Button } from "@opendesignbot/ui-web";
+import type { BotAvatarSet, SpaceMemoryConfig } from "@opendesignbot/contracts";
+import { Button, ListSearchInput } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronLeft as CaretLeft,
   ChevronRight as CaretRight,
   Search as MagnifyingGlass,
-  Layers as Stack,
-  User,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -37,10 +35,10 @@ import type { SettingsSpace } from "../shell/create-delete-dialogs";
 import type { SettingsSection } from "../shell/shell-overlay-url";
 import { ShellTopBarSlot, useShellTopBar } from "../shell/shell-topbar-context";
 import { ComputerSettingsPanel } from "./AccountSettingsOverlay";
-import { LabsSettingsPanel } from "./LabsSettingsPanel";
 import { LoomNotificationChannelsPanel } from "./LoomNotificationChannelsPanel";
 import {
   LoomAgentDockPanel,
+  LoomApiMcpPanel,
   LoomAppBehaviorPanel,
   LoomAppearancePanel,
   LoomComputerUsePanel,
@@ -64,12 +62,14 @@ import {
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 import { MessagingSettingsPanel } from "./MessagingSettingsPanel";
 import type { OrganizationPage } from "./OrganizationSettingsPanel";
-import { OrganizationOptionsMenu, OrganizationSettingsPanel } from "./OrganizationSettingsPanel";
+import { OrganizationOptionsMenu } from "./OrganizationSettingsPanel";
 import { PaymentWalletSettingsPanel } from "./PaymentWalletSettingsPanel";
-import { SpaceSettingsPanel } from "./SpaceSettingsPanel";
-import { SpacesSettingsPanel } from "./SpacesSettingsPanel";
 import type { SettingsNavItem } from "./settings-nav";
-import { settingsScopeForSection, useSettingsNavItems } from "./settings-nav";
+import {
+  normalizeSettingsSection,
+  settingsScopeForSection,
+  useSettingsNavItems,
+} from "./settings-nav";
 import { UsageSettingsPanel } from "./UsageSettingsPanel";
 import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
 
@@ -77,11 +77,13 @@ export function SettingsOverlay({
   space,
   spaces = [],
   onOpenSpace,
+  onSelectSpace,
   onNewSpace,
   onRenameSpace,
   onDeleteSpace,
   email,
   name,
+  image,
   section: requestedSection,
   onSectionChange,
   onNameSaved,
@@ -91,9 +93,6 @@ export function SettingsOverlay({
   onBotAvatarSetChange,
   onAccountImported,
   onImportAgent,
-  labs,
-  labsAvailable,
-  onLabsChange,
   billingEnabled = false,
   sandboxProvider,
   onSandboxProviderChange,
@@ -112,11 +111,13 @@ export function SettingsOverlay({
   space?: SettingsSpace | null;
   spaces?: { id: string; name: string }[];
   onOpenSpace?: (spaceId: string) => void;
+  onSelectSpace?: (spaceId: string) => void;
   onNewSpace?: () => void;
   onRenameSpace?: (spaceId: string, name: string, client: RpcClient) => Promise<void>;
   onDeleteSpace?: (spaceId: string) => Promise<void>;
   email?: string | null;
   name: string;
+  image?: string | null;
   section: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
   onNameSaved?: () => Promise<void>;
@@ -126,10 +127,6 @@ export function SettingsOverlay({
   onBotAvatarSetChange?: (set: BotAvatarSet) => Promise<void>;
   onAccountImported?: () => Promise<void>;
   onImportAgent?: () => void;
-  labs: readonly LabFeature[];
-  /** The Labs features this account can switch; Labs is hidden when there are none. */
-  labsAvailable: readonly LabFeature[];
-  onLabsChange: (labs: LabFeature[], client: RpcClient) => Promise<void>;
   billingEnabled?: boolean;
   sandboxProvider?: string | null;
   onSandboxProviderChange?: (sandboxProvider: string) => void;
@@ -185,14 +182,34 @@ export function SettingsOverlay({
   // A section that isn't available yet (billing before its flag loads) shows General until it is.
   const section =
     (requestedSection === "billing" && !billingEnabled) ||
-    (requestedSection === "wallet" && !paymentWalletProvider) ||
-    (requestedSection === "labs" && labsAvailable.length === 0)
+    (requestedSection === "wallet" && !paymentWalletProvider)
       ? "general"
       : requestedSection;
   const panelBusy = memoryBusy || voiceBusy;
-  // Only a space's own page binds to it; every other section, memory included, acts on the
-  // space the app is showing.
-  const spaceId = section === "space" ? (space?.id ?? null) : undefined;
+  const normalizedSection = normalizeSettingsSection(section);
+  const navScope = settingsScopeForSection(normalizedSection);
+  const effectiveSpaceId = space?.id ?? spaces[0]?.id ?? null;
+
+  const resolvedSettingsSpace: SettingsSpace | null = useMemo(() => {
+    if (!effectiveSpaceId) return space ?? null;
+    if (space && space.id === effectiveSpaceId) return space;
+    const listed = spaces.find((candidate) => candidate.id === effectiveSpaceId);
+    if (!listed) return space ?? null;
+    return {
+      id: listed.id,
+      name: listed.name,
+      canRename: false,
+      canDelete: false,
+    };
+  }, [effectiveSpaceId, space, spaces]);
+
+  const activeSpaceName =
+    resolvedSettingsSpace?.name ??
+    spaces.find((candidate) => candidate.id === effectiveSpaceId)?.name ??
+    null;
+
+  // Bind workspace RPC scope whenever the user opens a workspace-scoped section.
+  const spaceId = navScope === "workspace" ? (effectiveSpaceId ?? undefined) : undefined;
   const releaseComputerRecovery = useCallback(() => setRecoveryHold(null), []);
   const holdComputerRecovery = useCallback(() => setRecoveryHold({}), []);
   useTimeout(releaseComputerRecovery, recoveryHold ? 4000 : null, recoveryHold);
@@ -207,20 +224,19 @@ export function SettingsOverlay({
   }, [section]);
 
   useEffect(() => {
-    if (section === "usage") usageRef.current?.focus({ preventScroll: true });
+    if (section === "usage") {
+      usageRef.current?.focus({ preventScroll: true });
+    }
   }, [section]);
 
   const navItems = useSettingsNavItems({
     messaging: messagingEnabled,
     wallet: Boolean(paymentWalletProvider),
     computer: showComputer,
-    billing: false,
+    billing: billingEnabled,
     updates: showUpdates,
-    labs: labsAvailable.length > 0,
   });
-  const isZh = i18n.locale.startsWith("zh");
   const [searchQuery, setSearchQuery] = useState("");
-  const navScope = settingsScopeForSection(section);
   const trimmedSearch = searchQuery.trim().toLowerCase();
 
   const filteredSearchItems = useMemo(() => {
@@ -233,43 +249,19 @@ export function SettingsOverlay({
     });
   }, [navItems, trimmedSearch]);
 
-  const personalCoreItems = useMemo(
-    () => navItems.filter((item) => item.group === "core"),
-    [navItems],
-  );
-  const personalAccountItems = useMemo(
-    () => navItems.filter((item) => item.group === "account"),
-    [navItems],
-  );
-  const personalDeviceItems = useMemo(
-    () => navItems.filter((item) => item.group === "device"),
-    [navItems],
-  );
-  const workspaceTopItems = useMemo(
-    () => navItems.filter((item) => item.group === "workspace_top"),
-    [navItems],
-  );
-  const workspaceBotItems = useMemo(
-    () => navItems.filter((item) => item.group === "workspace_bots"),
-    [navItems],
-  );
-  const workspacePeopleItems = useMemo(
-    () => navItems.filter((item) => item.group === "workspace_people"),
-    [navItems],
-  );
-  const workspaceSystemItems = useMemo(
-    () => navItems.filter((item) => item.group === "workspace_system"),
+  const globalAiItems = useMemo(
+    () => navItems.filter((item) => item.group === "global_ai"),
     [navItems],
   );
   const workspaceItems = useMemo(
-    () => [
-      ...workspaceTopItems,
-      ...workspaceBotItems,
-      ...workspacePeopleItems,
-      ...workspaceSystemItems,
-    ],
-    [workspaceTopItems, workspaceBotItems, workspacePeopleItems, workspaceSystemItems],
+    () => navItems.filter((item) => item.group === "workspace"),
+    [navItems],
   );
+  const personalItems = useMemo(
+    () => navItems.filter((item) => item.group === "personal"),
+    [navItems],
+  );
+  const deviceItems = useMemo(() => navItems.filter((item) => item.group === "device"), [navItems]);
 
   const measureNav = () => {
     if (!nav) return;
@@ -309,14 +301,11 @@ export function SettingsOverlay({
     nav.scrollBy({ left: nav.clientWidth * 0.75 * direction * (rtl ? -1 : 1), behavior: "smooth" });
   }
 
+  const activeNavItem = navItems.find((item) => item.id === normalizedSection);
   const sectionTitle =
-    section === "space"
-      ? (space?.name ?? t`Space`)
-      : (navItems.find((item) => item.id === section)?.label ??
-        (section === "general" ? t`General` : t`Settings`));
+    activeNavItem?.label ?? (normalizedSection === "general" ? t`General` : t`Settings`);
 
-  const sectionDescription =
-    section === "space" ? undefined : navItems.find((item) => item.id === section)?.description;
+  const sectionDescription = activeNavItem?.description;
 
   const closeLabel =
     section === "models"
@@ -342,27 +331,10 @@ export function SettingsOverlay({
     leaveSettings(onClose);
   }
 
-  const scopeItemCount = useMemo(
-    () =>
-      navScope === "workspace"
-        ? workspaceItems.length
-        : personalCoreItems.length + personalAccountItems.length + personalDeviceItems.length,
-    [
-      navScope,
-      workspaceItems.length,
-      personalCoreItems.length,
-      personalAccountItems.length,
-      personalDeviceItems.length,
-    ],
-  );
+  const scopeItemCount = navItems.length;
 
   function renderNavButton(item: SettingsNavItem) {
     const Icon = item.icon;
-    // Legacy/nested sections map cleanly to their top-level parent item in the nav.
-    const normalizedSection =
-      section === "space" || section === "spaces" || section === "organization"
-        ? "workspace-general"
-        : section;
     const active = item.id === normalizedSection;
     return (
       <button
@@ -372,7 +344,7 @@ export function SettingsOverlay({
         aria-current={active ? "page" : undefined}
         disabled={panelBusy}
         onClick={() => onSectionChange(item.id)}
-        className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-start text-[12px] transition-colors duration-120 disabled:pointer-events-none disabled:opacity-50 ${
+        className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-start text-label transition-colors duration-120 disabled:pointer-events-none disabled:opacity-50 ${
           active
             ? "border border-border/60 bg-card font-medium text-foreground shadow-xs dark:bg-accent dark:shadow-none"
             : "border border-transparent font-normal text-muted-foreground hover:bg-card/70 hover:text-foreground dark:hover:bg-accent/60"
@@ -384,15 +356,8 @@ export function SettingsOverlay({
     );
   }
 
-  const activeModelsDetail = section === "models" ? modelsDetail : null;
-  const scopeHeading =
-    navScope === "workspace" && !trimmedSearch
-      ? isZh
-        ? "工作区设置"
-        : "Workspace"
-      : isZh
-        ? "个人设置"
-        : t`Settings`;
+  const activeModelsDetail = normalizedSection === "models" ? modelsDetail : null;
+  const scopeHeading = t`Settings`;
   const topbarSubtitle = activeModelsDetail
     ? `${sectionTitle} · ${activeModelsDetail.title}`
     : sectionTitle;
@@ -403,16 +368,14 @@ export function SettingsOverlay({
       className="mx-auto flex w-full max-w-3xl items-start justify-between gap-4"
     >
       <div className="flex min-w-0 items-center gap-2">
-        {section === "space" || activeModelsDetail ? (
+        {activeModelsDetail ? (
           <Button
             variant="ghost"
             size="icon-sm"
             className="-ms-2 shrink-0 rounded-full"
             aria-label={t`Back`}
             disabled={panelBusy}
-            onClick={() =>
-              activeModelsDetail ? activeModelsDetail.onBack() : onSectionChange("spaces")
-            }
+            onClick={() => activeModelsDetail.onBack()}
           >
             <CaretLeft className="size-4 rtl:rotate-180" />
           </Button>
@@ -421,7 +384,7 @@ export function SettingsOverlay({
           {activeModelsDetail ? (
             <h2
               data-testid="settings-provider-breadcrumb"
-              className="flex min-w-0 flex-wrap items-center gap-1.5 text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-foreground"
+              className="flex min-w-0 flex-wrap items-center gap-1.5 text-heading2 leading-[28px] font-semibold tracking-[-0.02em] text-foreground"
             >
               <button
                 type="button"
@@ -437,12 +400,22 @@ export function SettingsOverlay({
               <span className="min-w-0 truncate text-foreground">{activeModelsDetail.title}</span>
             </h2>
           ) : (
-            <h2 className="break-words text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-foreground">
-              {sectionTitle}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="break-words text-heading2 leading-[28px] font-semibold tracking-[-0.02em] text-foreground">
+                {sectionTitle}
+              </h2>
+              {navScope === "workspace" && activeSpaceName ? (
+                <span
+                  data-testid="settings-workspace-scope-badge"
+                  className="inline-flex shrink-0 items-center rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 text-caption font-medium text-muted-foreground"
+                >
+                  {t`Scope: ${activeSpaceName}`}
+                </span>
+              ) : null}
+            </div>
           )}
           {sectionDescription && !activeModelsDetail ? (
-            <p className="mt-0.5 text-[12px] leading-[18px] text-muted-foreground">
+            <p className="mt-0.5 text-label leading-[18px] text-muted-foreground">
               {sectionDescription}
             </p>
           ) : null}
@@ -450,9 +423,9 @@ export function SettingsOverlay({
       </div>
       {!shellTopBar ? (
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 text-[12px] font-medium text-muted-foreground shadow-xs sm:inline-flex dark:shadow-none">
+          <span className="hidden items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 text-label font-medium text-muted-foreground shadow-xs sm:inline-flex dark:shadow-none">
             <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-            <span>{isZh ? "已自动保存" : t`Auto-saved`}</span>
+            <span>{t`Auto-saved`}</span>
           </span>
           {section === "organization" && organizationPage === "main" ? (
             <OrganizationOptionsMenu onActivityLog={() => setOrganizationPage("log")} />
@@ -485,18 +458,18 @@ export function SettingsOverlay({
       {shellTopBar ? (
         <ShellTopBarSlot owner="settings">
           <div className="app-no-drag flex min-w-0 items-center gap-3">
-            <span className="shrink-0 text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
+            <span className="shrink-0 text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
               {scopeHeading}
             </span>
-            <span className="truncate text-[12px] text-muted-foreground whitespace-nowrap">
+            <span className="truncate text-label text-muted-foreground whitespace-nowrap">
               {topbarSubtitle}
             </span>
           </div>
 
           <div className="app-no-drag flex shrink-0 items-center gap-2">
-            <span className="hidden h-7 items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 text-[12px] font-medium text-muted-foreground whitespace-nowrap sm:inline-flex">
+            <span className="hidden h-7 items-center gap-1.5 rounded-full bg-secondary/80 px-2.5 text-label font-medium text-muted-foreground whitespace-nowrap sm:inline-flex">
               <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-              <span>{isZh ? "已自动保存" : t`Auto-saved`}</span>
+              <span>{t`Auto-saved`}</span>
             </span>
             {section === "organization" && organizationPage === "main" ? (
               <OrganizationOptionsMenu onActivityLog={() => setOrganizationPage("log")} />
@@ -540,43 +513,29 @@ export function SettingsOverlay({
                 <span className="truncate text-[16px] leading-[22px] font-semibold tracking-[-0.015em] text-foreground">
                   {scopeHeading}
                 </span>
-                <span className="rounded-full border border-border/60 bg-card px-2 py-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
+                <span className="rounded-full border border-border/60 bg-card px-2 py-0.5 font-mono text-label text-muted-foreground tabular-nums">
                   {scopeItemCount}
                 </span>
               </div>
             ) : null}
 
-            <div className="flex h-8 w-full items-center gap-2 rounded-full border border-border/70 bg-card px-3 transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border">
-              <MagnifyingGlass
-                className="size-3.5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                aria-label={isZh ? "搜索设置项" : "Search settings"}
-                value={searchQuery}
-                data-testid="settings-search-input"
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && searchQuery) {
-                    event.preventDefault();
-                    setSearchQuery("");
-                  }
-                }}
-                placeholder={isZh ? "搜索设置项..." : "Search settings..."}
-                className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[12px] text-foreground placeholder:text-muted-foreground/80 outline-none"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  aria-label={isZh ? "清除搜索" : "Clear search"}
-                  onClick={() => setSearchQuery("")}
-                  className="flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
-                >
-                  <X className="size-3" />
-                </button>
-              ) : null}
-            </div>
+            <ListSearchInput
+              query={searchQuery}
+              setQuery={setSearchQuery}
+              label={t`Search settings`}
+              placeholder={t`Search settings...`}
+              clearLabel={t`Clear search`}
+              data-testid="settings-search-input"
+              shape="pill"
+              size="sm"
+              surface="card"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && searchQuery) {
+                  event.preventDefault();
+                  setSearchQuery("");
+                }
+              }}
+            />
           </div>
 
           <div className="rk-scroll flex min-h-0 flex-row gap-1 md:flex-1 md:flex-col md:overflow-y-auto md:pe-0.5">
@@ -585,115 +544,62 @@ export function SettingsOverlay({
                 filteredSearchItems.map(renderNavButton)
               ) : (
                 <div className="hidden px-3 py-6 text-center text-body-sm text-muted-foreground md:block">
-                  {isZh ? "没有匹配的设置项" : "No matching settings"}
+                  {t`No matching settings`}
                 </div>
               )
-            ) : navScope === "workspace" ? (
-              <>
-                <div className="flex flex-row gap-1 md:flex-col">
-                  {workspaceTopItems.map(renderNavButton)}
-                </div>
-
-                {workspaceBotItems.length > 0 ? (
-                  <div className="contents md:mt-4 md:flex md:flex-col md:gap-0.5">
-                    <div className="hidden px-2.5 pb-1 text-[12px] font-medium text-muted-foreground md:block">
-                      {isZh ? "助手" : "Assistants"}
-                    </div>
-                    {workspaceBotItems.map(renderNavButton)}
-                  </div>
-                ) : null}
-
-                {workspacePeopleItems.length > 0 ? (
-                  <div className="contents md:mt-4 md:flex md:flex-col md:gap-0.5">
-                    <div className="hidden px-2.5 pb-1 text-[12px] font-medium text-muted-foreground md:block">
-                      {isZh ? "人员" : "People"}
-                    </div>
-                    {workspacePeopleItems.map(renderNavButton)}
-                  </div>
-                ) : null}
-
-                {workspaceSystemItems.length > 0 ? (
-                  <div className="contents md:mt-4 md:flex md:flex-col md:gap-0.5">
-                    <div className="hidden px-2.5 pb-1 text-[12px] font-medium text-muted-foreground md:block">
-                      {isZh ? "工作区" : "Workspace"}
-                    </div>
-                    {workspaceSystemItems.map(renderNavButton)}
-                  </div>
-                ) : null}
-              </>
             ) : (
               <>
-                <div className="flex flex-row gap-1 md:flex-col">
-                  <div className="hidden px-2.5 pb-1 text-[12px] font-medium text-muted-foreground md:block">
-                    {isZh ? "基础偏好" : "Core"}
-                  </div>
-                  {personalCoreItems.map(renderNavButton)}
-                </div>
-
-                {personalAccountItems.length > 0 ? (
-                  <div className="contents md:mt-4 md:flex md:flex-col md:gap-0.5">
-                    <div className="hidden px-2.5 pb-1 text-[12px] font-medium text-muted-foreground md:block">
-                      {isZh ? "账号与配额" : "Account & Quota"}
+                {globalAiItems.length > 0 ? (
+                  <div className="contents md:flex md:flex-col md:gap-0.5">
+                    <div className="hidden px-2.5 pb-1 text-caption font-medium text-muted-foreground md:block">
+                      {t`AI & Security (Global)`}
                     </div>
-                    {personalAccountItems.map(renderNavButton)}
+                    {globalAiItems.map(renderNavButton)}
                   </div>
                 ) : null}
 
-                {personalDeviceItems.length > 0 ? (
-                  <div className="contents md:mt-4 md:flex md:flex-col md:gap-0.5">
-                    <div className="hidden px-2.5 pb-1 text-[12px] font-medium text-muted-foreground md:block">
-                      {isZh ? "这台电脑" : "This computer"}
+                {workspaceItems.length > 0 ? (
+                  <div className="contents md:mt-3.5 md:flex md:flex-col md:gap-0.5 md:border-t md:border-border/50 md:pt-3">
+                    <div
+                      data-testid="settings-workspace-header"
+                      className="hidden items-center justify-between gap-1.5 px-2.5 pb-1.5 md:flex"
+                    >
+                      <span className="shrink-0 text-caption font-medium text-muted-foreground">
+                        {t`Workspace`}
+                      </span>
+                      {activeSpaceName ? (
+                        <span
+                          data-testid="settings-workspace-name-badge"
+                          className="truncate rounded-full bg-muted/60 px-2 py-0.5 text-caption font-medium text-foreground"
+                        >
+                          {activeSpaceName}
+                        </span>
+                      ) : null}
                     </div>
-                    {personalDeviceItems.map(renderNavButton)}
+                    {workspaceItems.map(renderNavButton)}
+                  </div>
+                ) : null}
+
+                {personalItems.length > 0 ? (
+                  <div className="contents md:mt-3.5 md:flex md:flex-col md:gap-0.5 md:border-t md:border-border/50 md:pt-3">
+                    <div className="hidden px-2.5 pb-1 text-caption font-medium text-muted-foreground md:block">
+                      {t`Personal & Preferences`}
+                    </div>
+                    {personalItems.map(renderNavButton)}
+                  </div>
+                ) : null}
+
+                {deviceItems.length > 0 ? (
+                  <div className="contents md:mt-3.5 md:flex md:flex-col md:gap-0.5 md:border-t md:border-border/50 md:pt-3">
+                    <div className="hidden px-2.5 pb-1 text-caption font-medium text-muted-foreground md:block">
+                      {t`Device & System`}
+                    </div>
+                    {deviceItems.map(renderNavButton)}
                   </div>
                 ) : null}
               </>
             )}
           </div>
-
-          {!trimmedSearch ? (
-            <div className="mt-3 hidden pt-2 md:block">
-              {navScope === "personal" ? (
-                <button
-                  type="button"
-                  data-testid="settings-open-workspace"
-                  disabled={panelBusy}
-                  onClick={() => onSectionChange("models")}
-                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2.5 text-start shadow-[0_2px_8px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-secondary/60 dark:shadow-none"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Stack className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate text-[13px] font-medium text-foreground">
-                      {space?.name
-                        ? isZh
-                          ? `${space.name} · 工作区设置`
-                          : `${space.name} Settings`
-                        : isZh
-                          ? "工作区设置"
-                          : "Workspace settings"}
-                    </span>
-                  </span>
-                  <CaretRight className="size-4 shrink-0 text-muted-foreground" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="settings-bottom-personal"
-                  disabled={panelBusy}
-                  onClick={() => onSectionChange("general")}
-                  className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2.5 text-start shadow-[0_2px_8px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-secondary/60 dark:shadow-none"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <User className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate text-[13px] font-medium text-foreground">
-                      {isZh ? "个人设置" : "Personal settings"}
-                    </span>
-                  </span>
-                  <CaretRight className="size-4 shrink-0 text-muted-foreground" />
-                </button>
-              )}
-            </div>
-          ) : null}
         </nav>
         <Button
           variant="ghost"
@@ -722,19 +628,18 @@ export function SettingsOverlay({
                 : "rk-scroll overflow-y-auto overscroll-contain bg-transparent px-6 py-6 pb-14 sm:px-8"
             }`}
           >
-            {section !== "memory" ? <div className="mb-5">{headerContent}</div> : null}
-            {/* Memory scrolls its own body and applies the same width there; Usage's table needs the room. */}
+            {normalizedSection !== "memory" ? <div className="mb-5">{headerContent}</div> : null}
             <div
               className={
-                section === "memory"
+                normalizedSection === "memory"
                   ? "contents"
-                  : section === "usage"
+                  : normalizedSection === "usage" || normalizedSection === "billing"
                     ? "mx-auto w-full max-w-3xl space-y-4"
                     : SETTINGS_CONTENT_WIDTH
               }
             >
-              {section === "general" ? <LoomGeneralPanel /> : null}
-              {section === "appearance" ? (
+              {normalizedSection === "general" ? <LoomGeneralPanel /> : null}
+              {normalizedSection === "appearance" ? (
                 <LoomAppearancePanel
                   timezone={timezone}
                   onTimezoneChange={onTimezoneChange}
@@ -742,19 +647,25 @@ export function SettingsOverlay({
                   onBotAvatarSetChange={onBotAvatarSetChange}
                 />
               ) : null}
-              {section === "notifications" ? <LoomNotificationsPanel /> : null}
-              {section === "profile" ? (
+              {normalizedSection === "notifications" ? <LoomNotificationsPanel /> : null}
+              {normalizedSection === "profile" ? (
                 <LoomProfilePanel
                   email={email}
                   name={name}
+                  image={image}
                   onNameSaved={onNameSaved}
                   onAccountImported={onAccountImported}
                   onImportAgent={onImportAgent}
                 />
               ) : null}
-              {section === "app-behavior" ? <LoomAppBehaviorPanel /> : null}
-              {section === "screenshot" ? <LoomScreenshotSettingsPanel /> : null}
-              {section === "agent-dock" ? (
+              {normalizedSection === "usage" || normalizedSection === "billing" ? (
+                <>
+                  <PlanUsage />
+                  <UsageSettingsPanel panelRef={usageRef} />
+                </>
+              ) : null}
+              {normalizedSection === "app-behavior" ? <LoomAppBehaviorPanel /> : null}
+              {normalizedSection === "agent-dock" ? (
                 <LoomAgentDockPanel
                   onOpenDock={() => {
                     requestClose();
@@ -764,18 +675,47 @@ export function SettingsOverlay({
                   }}
                 />
               ) : null}
-              {section === "workspace-general" ? (
-                <LoomWorkspaceGeneralPanel onBusyChange={setVoiceBusy} />
+              {normalizedSection === "screenshot" ? <LoomScreenshotSettingsPanel /> : null}
+              {normalizedSection === "workspace-general" ? (
+                <LoomWorkspaceGeneralPanel
+                  space={resolvedSettingsSpace}
+                  spaces={spaces}
+                  onOpenSpace={onOpenSpace}
+                  onNewSpace={onNewSpace && (() => leaveSettings(onNewSpace))}
+                  onRenameSpace={onRenameSpace}
+                  onDeleteSpace={
+                    effectiveSpaceId && onDeleteSpace
+                      ? () => onDeleteSpace(effectiveSpaceId)
+                      : undefined
+                  }
+                  onClose={requestClose}
+                  onBusyChange={setVoiceBusy}
+                />
               ) : null}
-              {section === "personality" || section === "bot-defaults" ? (
-                <LoomBotDefaultsPanel />
+              {normalizedSection === "bot-defaults" ? (
+                <LoomBotDefaultsPanel
+                  spaceId={effectiveSpaceId}
+                  showChatModelOverride={Boolean(resolvedSettingsSpace)}
+                  onClose={requestClose}
+                  onBusyChange={setVoiceBusy}
+                />
               ) : null}
-              {section === "browser-profiles" ? <LoomBrowserProfilesPanel /> : null}
-              {section === "sites" ? <LoomSitesSettingsPanel /> : null}
-              {section === "members" ? <LoomMembersDirectPanel /> : null}
-              {section === "audit-log" ? <LoomAuditLogDirectPanel /> : null}
-              {section === "storage" ? <LoomStorageSettingsPanel /> : null}
-              {section === "remote-desktop" ? (
+              {normalizedSection === "browser-profiles" ? (
+                <LoomBrowserProfilesPanel spaceId={effectiveSpaceId} />
+              ) : null}
+              {normalizedSection === "sites" ? <LoomSitesSettingsPanel /> : null}
+              {normalizedSection === "members" ? <LoomMembersDirectPanel /> : null}
+              {normalizedSection === "audit-log" ? <LoomAuditLogDirectPanel /> : null}
+              {normalizedSection === "storage" ? (
+                <LoomStorageSettingsPanel spaceId={effectiveSpaceId} />
+              ) : null}
+              {normalizedSection === "migration" ? (
+                <LoomMigrationPanel
+                  onAccountImported={onAccountImported}
+                  onImportAgent={onImportAgent}
+                />
+              ) : null}
+              {normalizedSection === "remote-desktop" ? (
                 <LoomRemoteDesktopPanel showComputer={showComputer}>
                   {showComputer ? (
                     <>
@@ -799,58 +739,21 @@ export function SettingsOverlay({
                   ) : null}
                 </LoomRemoteDesktopPanel>
               ) : null}
-              {section === "migration" ? (
-                <LoomMigrationPanel
-                  onAccountImported={onAccountImported}
-                  onImportAgent={onImportAgent}
-                />
+              {normalizedSection === "confirmations" ? (
+                <ApprovalRulesSettings scope="account" />
               ) : null}
-              {section === "spaces" ? (
-                <SpacesSettingsPanel
-                  spaces={spaces}
-                  onOpenSpace={(spaceId) => onOpenSpace?.(spaceId)}
-                  onNewSpace={onNewSpace && (() => leaveSettings(onNewSpace))}
-                />
-              ) : null}
-              {section === "space" && space ? (
-                <SpaceSettingsPanel
-                  key={space.id}
-                  space={space}
-                  lone={spaces.length <= 1}
-                  onRename={(name, client) =>
-                    onRenameSpace?.(space.id, name, client) ?? Promise.resolve()
-                  }
-                  onDelete={() => onDeleteSpace?.(space.id) ?? Promise.resolve()}
-                  onLeft={(activeSpaceId) => onLeftSpace?.(space.id, activeSpaceId)}
-                  onClose={requestClose}
-                  onBusyChange={setVoiceBusy}
-                />
-              ) : null}
-              {section === "organization" ? (
-                <OrganizationSettingsPanel
-                  page={organizationPage}
-                  onPageChange={setOrganizationPage}
-                  onBusyChange={setVoiceBusy}
-                />
-              ) : null}
-              {section === "confirmations" ? <ApprovalRulesSettings scope="account" /> : null}
-              {section === "vault" ? <VaultSettings scope="account" /> : null}
-              {section === "messaging" ? (
+              {normalizedSection === "vault" ? <VaultSettings scope="account" /> : null}
+              {normalizedSection === "api-mcp" ? <LoomApiMcpPanel /> : null}
+              {normalizedSection === "messaging" ? (
                 <div className="space-y-8">
-                  <LoomNotificationChannelsPanel />
+                  <LoomNotificationChannelsPanel spaceId={effectiveSpaceId} />
                   {messagingEnabled ? <MessagingSettingsPanel /> : null}
                 </div>
               ) : null}
-              {section === "wallet" && paymentWalletProvider ? (
+              {normalizedSection === "wallet" && paymentWalletProvider ? (
                 <PaymentWalletSettingsPanel provider={paymentWalletProvider} />
               ) : null}
-              {section === "usage" ? (
-                <>
-                  <PlanUsage />
-                  <UsageSettingsPanel panelRef={usageRef} />
-                </>
-              ) : null}
-              {section === "computer" ? (
+              {normalizedSection === "computer" ? (
                 <LoomComputerUsePanel hasCloudOrDevices={showComputer}>
                   {showComputer ? (
                     <>
@@ -874,15 +777,8 @@ export function SettingsOverlay({
                   ) : null}
                 </LoomComputerUsePanel>
               ) : null}
-              {section === "labs" ? (
-                <LabsSettingsPanel
-                  labs={labs}
-                  available={labsAvailable}
-                  onLabsChange={onLabsChange}
-                />
-              ) : null}
-              {section === "updates" ? <LoomUpdatesPanel /> : null}
-              {section === "models" ? (
+              {normalizedSection === "updates" ? <LoomUpdatesPanel /> : null}
+              {normalizedSection === "models" ? (
                 <ModelSettingsOverlay
                   embedded
                   scope="account"
@@ -890,7 +786,7 @@ export function SettingsOverlay({
                   onDetailChange={setModelsDetail}
                 />
               ) : null}
-              {section === "memory" ? (
+              {normalizedSection === "memory" ? (
                 <MemorySettingsOverlay
                   embedded
                   onClose={requestClose}
@@ -899,7 +795,7 @@ export function SettingsOverlay({
                   onBusyChange={setMemoryBusy}
                 />
               ) : null}
-              {section === "voice" ? (
+              {normalizedSection === "voice" ? (
                 <VoiceSettingsOverlay
                   embedded
                   scope="account"

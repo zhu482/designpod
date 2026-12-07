@@ -1,10 +1,13 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import type {
   InspirationItem,
   PromptGalleryItem,
   PromptGalleryListItem,
 } from "@loom/contracts/inspiration";
 import type { LoomPersonalAssetSpace } from "@loom/contracts/ipc";
-import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
+import { humanizeUiError, InlineFieldError, OptionSelect } from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
   Bookmark as BookmarkCheck,
@@ -13,7 +16,7 @@ import {
   Copy,
   ExternalLink,
   EyeOff,
-  Loader2,
+  LoaderCircle,
   PlusSquare,
   Sparkles,
   Star,
@@ -33,13 +36,13 @@ import {
   LoomAssetPreviewModal,
 } from "./LoomAssetPreviewModal";
 
-const SOURCE_DISPLAY: Record<string, string> = {
-  "sref-archive": "Sref Archive",
-  designhint: "DesignHint",
-  kajimelo: "Kajimelo",
-  promptsgalleryai: "PromptsGallery",
-  "east-asian-graphics-archive": "东亚平面档案",
-  jimeng: "即梦",
+const SOURCE_DISPLAY: Record<string, MessageDescriptor> = {
+  "sref-archive": msg`Sref Archive`,
+  designhint: msg`DesignHint`,
+  kajimelo: msg`Kajimelo`,
+  promptsgalleryai: msg`PromptsGallery`,
+  "east-asian-graphics-archive": msg`East Asian Graphics Archive`,
+  jimeng: msg`Jimeng`,
 };
 
 function formatAspectLabel(aspect: string | null | undefined): string {
@@ -50,7 +53,12 @@ function formatAspectLabel(aspect: string | null | undefined): string {
   const h = Number(match[2]);
   if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return aspect;
   const ratio = w / h;
-  const orient = ratio >= 0.95 && ratio <= 1.05 ? "方图" : ratio < 1 ? "竖版" : "横版";
+  const orient =
+    ratio >= 0.95 && ratio <= 1.05
+      ? coreT`Square`
+      : ratio < 1
+        ? coreT`Portrait`
+        : coreT`Landscape`;
   if (w > 64 && h > 64) {
     return orient;
   }
@@ -98,6 +106,7 @@ export function LoomInspirationDetailModal({
   onSaveToLibrary: (payload: InspirationActionPayload) => Promise<void>;
   onAddToCanvas: (payload: InspirationActionPayload) => Promise<void>;
 }) {
+  const { t, i18n } = useLingui();
   const [detailItem, setDetailItem] = useState<PromptGalleryItem | InspirationItem | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -175,35 +184,29 @@ export function LoomInspirationDetailModal({
 
   const title =
     (jimengFull?.title || fullLocal?.title || item.title || "").trim() ||
-    (item.prompt ? item.prompt.slice(0, 32) : "灵感作品");
+    (item.prompt ? item.prompt.slice(0, 32) : t`Inspiration Work`);
   const promptText = jimengFull?.prompt ?? fullLocal?.prompt ?? item.prompt ?? "";
   const descriptionText = fullLocal?.description?.trim() || "";
-  const sourceLabel = SOURCE_DISPLAY[item.source] ?? item.source;
+  const sourceDescriptor = SOURCE_DISPLAY[item.source];
+  const sourceLabel = sourceDescriptor ? i18n._(sourceDescriptor) : item.source;
   const modelLabel = jimengFull?.model || fullLocal?.model || item.model || "";
   const authorLabel = jimengFull?.author?.name || fullLocal?.author || item.author || "";
-  const categoryBadge = [item.style, item.purpose].filter(Boolean).join(" · ") || "灵感参考";
+  const categoryBadge = [item.style, item.purpose].filter(Boolean).join(" · ") || t`Reference`;
   const tags = fullLocal?.tags?.length ? fullLocal.tags : item.tags;
   const rawImageUrl =
-    jimengFull?.images?.[0]?.url ||
-    fullLocal?.imageUrls?.[0] ||
-    item.thumbnailUrl ||
-    "";
+    jimengFull?.images?.[0]?.url || fullLocal?.imageUrls?.[0] || item.thumbnailUrl || "";
   const previewSrc = resolveInspirationImageUrl(item.thumbnailUrl || rawImageUrl);
   const externalUrl = jimengFull?.sourceUrl || fullLocal?.url || item.url;
 
   const imgW = jimengFull?.images?.[0]?.width || naturalDim?.w || null;
   const imgH = jimengFull?.images?.[0]?.height || naturalDim?.h || null;
   const dimLabel =
-    imgW && imgH
-      ? `${imgW} × ${imgH}`
-      : item.aspect
-        ? item.aspect.replace(":", " × ")
-        : undefined;
+    imgW && imgH ? `${imgW} × ${imgH}` : item.aspect ? item.aspect.replace(":", " × ") : undefined;
 
   const stageBadgeLeft = [sourceLabel, modelLabel].filter(Boolean).join(" · ");
   const subtitleSpecs = [
     formatAspectLabel(item.aspect),
-    authorLabel ? `作者 ${authorLabel}` : "",
+    authorLabel ? t`by ${authorLabel}` : "",
     item.style && item.purpose ? item.style : "",
   ].filter(Boolean);
 
@@ -212,9 +215,9 @@ export function LoomInspirationDetailModal({
     const prefillDesc =
       descriptionText ||
       [
-        `来源：${sourceLabel}`,
-        authorLabel ? `作者：${authorLabel}` : "",
-        modelLabel ? `模型：${modelLabel}` : "",
+        t`Source: ${sourceLabel}`,
+        authorLabel ? t`Author: ${authorLabel}` : "",
+        modelLabel ? t`Model: ${modelLabel}` : "",
       ]
         .filter(Boolean)
         .join(" · ");
@@ -270,7 +273,9 @@ export function LoomInspirationDetailModal({
       setSavedLibrary(true);
       setPanelMode("detail");
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "保存到素材库失败，请稍后重试");
+      setSaveError(
+        err instanceof Error ? err.message : t`Failed to save to library, please try again later`,
+      );
     } finally {
       setSavingLibrary(false);
     }
@@ -289,20 +294,24 @@ export function LoomInspirationDetailModal({
     <LoomAssetPreviewModal
       open
       itemKey={item.id}
-      title={isSaveMode ? "保存到个人素材库" : title}
+      title={isSaveMode ? t`Save to Personal Library` : title}
       subtitleSpecs={
         isSaveMode
-          ? [sourceLabel, dimLabel || formatAspectLabel(item.aspect), "已自动预填元数据"].filter(Boolean)
+          ? [
+              sourceLabel,
+              dimLabel || formatAspectLabel(item.aspect),
+              t`Metadata pre-filled`,
+            ].filter(Boolean)
           : subtitleSpecs
       }
-      categoryBadge={isSaveMode ? "保存表单" : categoryBadge}
+      categoryBadge={isSaveMode ? t`Save form` : categoryBadge}
       stageBadgeLeft={stageBadgeLeft}
       stageBadgeRight={dimLabel}
       stageMode="image"
       onPrev={isSaveMode ? undefined : onPrev}
       onNext={isSaveMode ? undefined : onNext}
-      prevLabel="上一张灵感 (←)"
-      nextLabel="下一张灵感 (→)"
+      prevLabel={t`Previous inspiration (←)`}
+      nextLabel={t`Next inspiration (→)`}
       onClose={onClose}
       stageContent={
         previewSrc ? (
@@ -320,7 +329,7 @@ export function LoomInspirationDetailModal({
           />
         ) : (
           <div className="flex h-64 w-80 items-center justify-center text-body-sm text-muted-foreground">
-            暂无预览图
+            {t`No preview available`}
           </div>
         )
       }
@@ -336,11 +345,11 @@ export function LoomInspirationDetailModal({
       }
       topRightActions={
         isSaveMode ? (
-          <AssetIconButton label="返回灵感详情" onClick={() => setPanelMode("detail")}>
+          <AssetIconButton label={t`Back to details`} onClick={() => setPanelMode("detail")}>
             <ArrowLeft className="size-[18px]" />
           </AssetIconButton>
         ) : (
-          <AssetIconButton label="不感兴趣 / 隐藏" onClick={() => onHide(item)}>
+          <AssetIconButton label={t`Not interested / Hide`} onClick={() => onHide(item)}>
             <EyeOff className="size-[18px]" />
           </AssetIconButton>
         )
@@ -359,11 +368,11 @@ export function LoomInspirationDetailModal({
             }}
           >
             {remixing ? (
-              <Loader2 className="size-4 animate-spin" />
+              <LoaderCircle className="size-4 animate-spin" />
             ) : (
               <Sparkles className="size-4" />
             )}
-            <span>{remixing ? "正在做同款…" : "做同款"}</span>
+            <span>{remixing ? t`Remixing…` : t`Remix Style`}</span>
           </AssetPrimaryButton>
         )
       }
@@ -380,20 +389,30 @@ export function LoomInspirationDetailModal({
                   await onAddToCanvas(buildPayload());
                   setAddedCanvas(true);
                 } catch (err) {
-                  setSaveError(err instanceof Error ? err.message : "加入画布失败，请稍后重试");
+                  setSaveError(
+                    err instanceof Error
+                      ? err.message
+                      : t`Failed to add to canvas, please try again later`,
+                  );
                 } finally {
                   setAddingCanvas(false);
                 }
               }}
             >
               {addingCanvas ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <LoaderCircle className="size-3.5 animate-spin" />
               ) : addedCanvas ? (
-                <Check className="size-3.5 text-[#2E9E5B]" />
+                <Check className="size-3.5 text-success" />
               ) : (
                 <PlusSquare className="size-3.5" />
               )}
-              <span>{addingCanvas ? "正在加入画布…" : addedCanvas ? "已加入画布" : "加入画布"}</span>
+              <span>
+                {addingCanvas
+                  ? t`Adding to canvas…`
+                  : addedCanvas
+                    ? t`Added to canvas`
+                    : t`Add to canvas`}
+              </span>
             </AssetSecondaryButton>
             <AssetSecondaryButton
               active={savedLibrary}
@@ -401,34 +420,38 @@ export function LoomInspirationDetailModal({
               onClick={openSaveForm}
             >
               {savedLibrary ? (
-                <BookmarkCheck className="size-3.5 text-[#2E9E5B]" />
+                <BookmarkCheck className="size-3.5 text-success" />
               ) : (
                 <BookmarkPlus className="size-3.5" />
               )}
-              <span>{savedLibrary ? "已保存到素材库" : "保存到素材库"}</span>
+              <span>{savedLibrary ? t`Saved to library` : t`Save to library`}</span>
             </AssetSecondaryButton>
           </>
         )
       }
-      footerLeft={isSaveMode ? "保存后可在左侧「资料库」随时复用" : `外部灵感来源 · ${sourceLabel}`}
+      footerLeft={
+        isSaveMode
+          ? t`Access anytime in the Library from the left sidebar`
+          : t`External source · ${sourceLabel}`
+      }
       footerRight={
         isSaveMode ? (
           <button
             type="button"
             onClick={() => setPanelMode("detail")}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center gap-1 text-label font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" />
-            <span>返回详情</span>
+            <span>{t`Back to details`}</span>
           </button>
         ) : externalUrl ? (
           <a
             href={externalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground transition-colors hover:underline"
+            className="inline-flex items-center gap-1 text-label font-medium text-foreground transition-colors hover:underline"
           >
-            <span>在原站点查看</span>
+            <span>{t`View on original site`}</span>
             <ExternalLink className="size-3.5" />
           </a>
         ) : null
@@ -443,20 +466,20 @@ export function LoomInspirationDetailModal({
           className="flex flex-col gap-3.5"
         >
           <AssetEditorialCard
-            title="素材档案信息"
+            title={t`Asset Details`}
             action={
               <div className="flex items-center gap-0.5">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <button
                     key={star}
                     type="button"
-                    aria-label={`${star} 星`}
+                    aria-label={t`${star} stars`}
                     onClick={() => setRatingDraft(ratingDraft === star ? 0 : star)}
                     className="p-0.5 text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <Star
                       className={`size-3.5 ${
-                        star <= ratingDraft ? "fill-[#F0B699] text-[#C47000]" : ""
+                        star <= ratingDraft ? "fill-[#F0B699] text-warning" : ""
                       }`}
                     />
                   </button>
@@ -466,92 +489,89 @@ export function LoomInspirationDetailModal({
           >
             <div className="flex flex-col gap-2.5">
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">素材名称</span>
+                <span className="text-caption font-medium text-muted-foreground">{t`Asset name`}</span>
                 <input
                   type="text"
                   required
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value)}
-                  placeholder="给这张参考图起个好找的名字"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`Give this reference a memorable name`}
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">视觉风格</span>
+                  <span className="text-caption font-medium text-muted-foreground">{t`Visual style`}</span>
                   <input
                     type="text"
                     value={styleDraft}
                     onChange={(e) => setStyleDraft(e.target.value)}
-                    placeholder="如：复古·印刷"
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                    placeholder={t`e.g. Vintage · Print`}
+                    className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">适用用途</span>
+                  <span className="text-caption font-medium text-muted-foreground">{t`Use case`}</span>
                   <input
                     type="text"
                     value={usageDraft}
                     onChange={(e) => setUsageDraft(e.target.value)}
-                    placeholder="如：海报·品牌"
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                    placeholder={t`e.g. Poster · Brand`}
+                    className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </label>
               </div>
 
               {spaces.length > 1 ? (
-                <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">存入空间</span>
-                  <select
-                    value={spaceIdDraft}
-                    onChange={(e) => setSpaceIdDraft(e.target.value)}
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
-                  >
-                    <option value="">默认空间</option>
-                    {spaces.map((sp) => (
-                      <option key={sp.id} value={sp.id}>
-                        {sp.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="flex flex-col gap-1">
+                  <span className="text-caption font-medium text-muted-foreground">{t`Target space`}</span>
+                  <OptionSelect
+                    aria-label={t`Target space`}
+                    value={spaceIdDraft || "__default__"}
+                    options={[
+                      { value: "__default__", label: t`Default Space` },
+                      ...spaces.map((sp) => ({ value: sp.id, label: sp.name })),
+                    ]}
+                    onValueChange={(next) => setSpaceIdDraft(next === "__default__" ? "" : next)}
+                  />
+                </div>
               ) : null}
 
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  标签（逗号分隔）
+                <span className="text-caption font-medium text-muted-foreground">
+                  {t`Tags (comma-separated)`}
                 </span>
                 <input
                   type="text"
                   value={tagsDraft}
                   onChange={(e) => setTagsDraft(e.target.value)}
-                  placeholder="平面设计, 海报, 构图参考"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`Graphic design, poster, layout`}
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">说明 / 备注</span>
+                <span className="text-caption font-medium text-muted-foreground">{t`Notes`}</span>
                 <textarea
                   rows={2}
                   value={descDraft}
                   onChange={(e) => setDescDraft(e.target.value)}
-                  placeholder="记录为什么收藏这张图，方便以后检索…"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`Note why you saved this image for easier search later…`}
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  提示词 Prompt（将同步保存为复刻提示词）
+                <span className="text-caption font-medium text-muted-foreground">
+                  {t`Prompt (saved as remix prompt)`}
                 </span>
                 <textarea
                   rows={3}
                   value={promptDraft}
                   onChange={(e) => setPromptDraft(e.target.value)}
-                  placeholder="可留空或编辑提示词…"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[12.5px] leading-relaxed text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`Optional: edit or add prompt…`}
+                  className="rounded-lg border border-input bg-card px-3 py-1.5 text-body-sm leading-relaxed text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
             </div>
@@ -562,18 +582,18 @@ export function LoomInspirationDetailModal({
           <div className="flex flex-col gap-2">
             <AssetPrimaryButton type="submit" disabled={savingLibrary}>
               {savingLibrary ? (
-                <Loader2 className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" />
               ) : (
                 <BookmarkPlus className="size-4" />
               )}
-              <span>{savingLibrary ? "正在保存原图与档案…" : "确认保存到素材库"}</span>
+              <span>{savingLibrary ? t`Saving image & details…` : t`Confirm Save to Library`}</span>
             </AssetPrimaryButton>
             <AssetSecondaryButton
               disabled={savingLibrary}
               onClick={() => setPanelMode("detail")}
               className="w-full"
             >
-              <span>取消并返回详情</span>
+              <span>{t`Cancel and return`}</span>
             </AssetSecondaryButton>
           </div>
         </form>
@@ -584,28 +604,30 @@ export function LoomInspirationDetailModal({
           {/* Editorial Prompt Card */}
           <AssetEditorialCard
             title={
-              item.source === "east-asian-graphics-archive" ? "策展说明 / 摘要" : "提示词 Prompt"
+              item.source === "east-asian-graphics-archive"
+                ? t`Curatorial Note / Summary`
+                : t`Prompt`
             }
             action={
               <button
                 type="button"
                 disabled={!promptText}
                 onClick={handleCopyPrompt}
-                className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[12px] font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] transition-colors hover:bg-muted disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-label font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] transition-colors hover:bg-muted disabled:opacity-40"
               >
                 {copied ? (
-                  <Check className="size-3.5 text-[#2E9E5B]" />
+                  <Check className="size-3.5 text-success" />
                 ) : (
                   <Copy className="size-3.5" />
                 )}
-                <span>{copied ? "已复制" : "复制"}</span>
+                <span>{copied ? t`Copied` : t`Copy`}</span>
               </button>
             }
           >
-            <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-[13.5px] leading-relaxed text-muted-foreground text-pretty">
+            <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-body leading-relaxed text-muted-foreground text-pretty">
               {loadingDetail && !promptText
-                ? "正在加载提示词…"
-                : promptText || "该灵感暂未附带文字提示词"}
+                ? t`Loading prompt…`
+                : promptText || t`No text prompt attached to this inspiration`}
             </p>
           </AssetEditorialCard>
 

@@ -1,3 +1,4 @@
+import { pickLocaleText } from "../locale-utils";
 import { dispatchWebPageSaved } from "./runtime";
 
 export interface LoomWebSelectionContext {
@@ -213,11 +214,12 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
   let saveSeq = 0;
   let dirtyPending = false;
   let versionCounter = 1;
+  let currentLocale = options.locale;
 
   container.innerHTML = "";
   const iframe = document.createElement("iframe");
   iframe.src = resolveWindcraftEmbedUrl();
-  iframe.title = options.title || "网页可视化编辑器";
+  iframe.title = options.title || pickLocaleText(options.locale, "网页可视化编辑器", "Webpage Visual Editor");
   iframe.style.width = "100%";
   iframe.style.height = "100%";
   iframe.style.border = "0";
@@ -290,7 +292,7 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
     }
     if (method === "createComponent") {
       const htmlCode = readStringField(args[0], "htmlCode") ?? "";
-      const title = readStringField(args[0], "title") ?? "新画板";
+      const title = readStringField(args[0], "title") ?? pickLocaleText(currentLocale, "新画板", "New Board");
       if (options.onCreateSiblingPage) {
         return options.onCreateSiblingPage({ title, htmlCode });
       }
@@ -318,7 +320,7 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
       postToEditor({
         t: "init",
         theme: options.theme ?? "light",
-        locale: options.locale ?? "zh-CN",
+        locale: options.locale ?? "en",
         tailwind: false,
         unifiedToolbar: true,
         ui: { panels: true, nav: true, tools: ["move", "interact", "shape", "text", "add"] },
@@ -340,7 +342,7 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
           description: "",
           tags: [],
           project: { id: options.agentId, name: "Open DesignBot" },
-          categories: [{ group: "Pages", items: [{ slug: "demo", name: "网页" }] }],
+          categories: [{ group: "Pages", items: [{ slug: "demo", name: pickLocaleText(options.locale, "网页", "Pages") }] }],
           plane: (options.siblingPages ?? []).map((item) => ({
             id: item.id,
             title: item.title,
@@ -458,6 +460,7 @@ export function mountLoomWebEditor(container: HTMLElement, options: MountLoomWeb
       postToEditor({ t: "setTheme", theme });
     },
     setLocale: (locale: string) => {
+      currentLocale = locale;
       postToEditor({ t: "setLocale", locale });
     },
     setTool: (tool) => {

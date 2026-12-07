@@ -189,4 +189,46 @@ describe("canvas-clipboard snapshot cut/copy/paste", () => {
     expect(pasted.images[0]).toMatchObject({ x: 16, y: 24 });
     expect(pasted.images[1]).toMatchObject({ x: 200, y: 24 });
   });
+
+  it("captures and remaps internal edges between copied nodes while ignoring external/pending edges", () => {
+    const n1: Node = {
+      id: "b-1",
+      type: "basicCanvas",
+      position: { x: 100, y: 100 },
+      data: { node: makeBasicNode({ id: "b-1", x: 100, y: 100 }) },
+    };
+    const n2: Node = {
+      id: "b-2",
+      type: "basicCanvas",
+      position: { x: 520, y: 100 },
+      data: { node: makeBasicNode({ id: "b-2", x: 520, y: 100 }) },
+    };
+    const edges = [
+      { id: "e-internal", source: "b-1", target: "b-2", type: "reference", data: { connectedAt: 123, role: "style" } },
+      { id: "e-external", source: "b-2", target: "outside-node", type: "reference" },
+      { id: "pending-1", source: "b-1", target: "b-2", type: "reference" },
+    ];
+
+    const snapshot = captureCanvasClipboardSnapshot([n1, n2], "copy", { edges });
+    expect(snapshot?.edges).toHaveLength(1);
+    expect(snapshot?.edges?.[0]).toMatchObject({
+      source: "b-1",
+      target: "b-2",
+      data: { role: "style" },
+    });
+    expect(snapshot?.edges?.[0]?.data).not.toHaveProperty("connectedAt");
+
+    let seq = 0;
+    const pasted = materializeCanvasClipboardPaste(snapshot!, {
+      cascadeStep: 0,
+      idFactory: (prefix) => `${prefix}-${++seq}`,
+    });
+    expect(pasted.basicNodes).toHaveLength(2);
+    expect(pasted.edges).toHaveLength(1);
+    expect(pasted.edges[0]?.source).toBe(pasted.basicNodes[0]?.id);
+    expect(pasted.edges[0]?.target).toBe(pasted.basicNodes[1]?.id);
+    expect(pasted.edges[0]?.source).not.toBe("b-1");
+    expect(pasted.edges[0]?.target).not.toBe("b-2");
+    expect(pasted.basicNodes[0]).toMatchObject({ x: 100, y: 100 });
+  });
 });

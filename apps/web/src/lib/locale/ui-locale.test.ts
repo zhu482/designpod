@@ -5,37 +5,43 @@ describe("resolveUiLocale", () => {
   it("prefers the saved choice over env and navigator", () => {
     expect(
       resolveUiLocale({
-        stored: "ko",
-        envDefault: "de",
+        stored: "zh-CN",
+        envDefault: "en",
         navigatorLanguage: "en-US",
       }),
-    ).toBe("ko");
+    ).toBe("zh-CN");
   });
 
   it("uses the environment setting ahead of the browser language", () => {
     expect(
       resolveUiLocale({
         stored: null,
-        env: { VITE_DEFAULT_UI_LOCALE: " pl-PL " },
-        navigatorLanguage: "ko-KR",
+        env: { VITE_DEFAULT_UI_LOCALE: " zh-Hans-CN " },
+        navigatorLanguage: "en-US",
       }),
-    ).toBe("pl");
+    ).toBe("zh-CN");
   });
 
-  it("uses the browser language when available and English otherwise", () => {
+  it("uses the browser language when supported and English otherwise", () => {
     const stored = null;
     const envDefault = null;
     expect(
+      resolveUiLocale({ stored, envDefault, navigator: { language: "zh-CN", languages: [] } }),
+    ).toBe("zh-CN");
+    expect(
       resolveUiLocale({ stored, envDefault, navigator: { language: "zh-Hant-HK", languages: [] } }),
-    ).toBe("zh-TW");
+    ).toBe("en");
+    expect(
+      resolveUiLocale({ stored, envDefault, navigator: { language: "pl-PL", languages: [] } }),
+    ).toBe("en");
     expect(resolveUiLocale({ stored, envDefault, navigatorLanguage: null })).toBe("en");
   });
 
   it("reads localStorage via the storage helper", () => {
     const storage = {
-      getItem: (key: string) => (key === UI_LOCALE_STORAGE_KEY ? "de" : null),
+      getItem: (key: string) => (key === UI_LOCALE_STORAGE_KEY ? "zh-CN" : null),
     };
-    expect(resolveUiLocale({ storage, envDefault: null, navigatorLanguage: null })).toBe("de");
+    expect(resolveUiLocale({ storage, envDefault: null, navigatorLanguage: null })).toBe("zh-CN");
   });
 });
 
@@ -53,19 +59,19 @@ describe("blocked storage", () => {
         throw new DOMException("Access is denied for this document.", "SecurityError");
       },
     });
-    expect(resolveUiLocale({ envDefault: null, navigatorLanguage: "de-DE" })).toBe("de");
-    expect(() => persistUiLocale("de")).not.toThrow();
+    expect(resolveUiLocale({ envDefault: null, navigatorLanguage: "zh-CN" })).toBe("zh-CN");
+    expect(() => persistUiLocale("zh-CN")).not.toThrow();
   });
 });
 
 describe("persistUiLocale", () => {
   it("writes the storage key", () => {
     const store = new Map<string, string>();
-    persistUiLocale("ko", {
+    persistUiLocale("zh-CN", {
       setItem: (key, value) => {
         store.set(key, value);
       },
     });
-    expect(store.get(UI_LOCALE_STORAGE_KEY)).toBe("ko");
+    expect(store.get(UI_LOCALE_STORAGE_KEY)).toBe("zh-CN");
   });
 });

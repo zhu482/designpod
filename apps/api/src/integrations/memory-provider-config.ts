@@ -14,7 +14,12 @@ import {
 } from "@opendesignbot/adapters";
 import type { Actor } from "@opendesignbot/contracts";
 import type { PrismaClient } from "@opendesignbot/db";
-import { findSpaceMemoryConfig, Prisma, requireSpaceOwner, withTransactionRetry } from "@opendesignbot/db";
+import {
+  findSpaceMemoryConfig,
+  Prisma,
+  requireSpaceOwner,
+  withTransactionRetry,
+} from "@opendesignbot/db";
 import { getLogger } from "@opendesignbot/logging";
 
 export interface MemoryProviderConfigDeps {
@@ -326,16 +331,24 @@ export function serializeSpaceMemoryConfig(config: {
 
 export async function disconnectMemoryProvider(deps: MemoryProviderConfigDeps, actor: Actor) {
   await requireSpaceOwner(deps.prisma, actor);
-  await withTransactionRetry(() =>
+  const removed = await withTransactionRetry(() =>
     deps.prisma.$transaction(
       async (tx) => {
         const existing = await findSpaceMemoryConfig(tx, actor.spaceId);
-        if (!existing) return;
+        if (!existing) return null;
+        const secret = await tx.secret.findUnique({
+          where: { id: existing.secretId },
+          select: { id: true, ciphertext: true },
+        });
         await tx.spaceMemoryConfig.delete({ where: { id: existing.id } });
         await tx.secret.deleteMany({ where: { id: existing.secretId } });
+        return secret;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),
   );
+  if (removed) {
+    await deleteStoredSecret(deps, removed);
+  }
   return { ok: true as const };
 }

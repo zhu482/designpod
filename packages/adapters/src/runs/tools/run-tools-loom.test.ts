@@ -10,6 +10,7 @@ import {
   cleanupUnresolvedPrecreatedCanvasCards,
   getLoomServices,
   precreateLoomCanvasCardForStream,
+  resolveSmartCardTitle,
   upsertNodeOnCanvas,
 } from "./run-tools-loom-shared.js";
 
@@ -611,6 +612,37 @@ describe("loomToolHandlers canvas schema alignment", () => {
       title: "雨停的那一站",
       text: storyBody,
       projectFilePath: "outputs/stories/雨停的那一站.md",
+    });
+  });
+
+  it("localizes default card titles, stream previews, and interrupted errors when locale is 'en'", async () => {
+    expect(resolveSmartCardTitle({ kind: "webpage" })).toBe("网页成果");
+    expect(resolveSmartCardTitle({ kind: "webpage", locale: "en" })).toBe("Webpage Artifact");
+    expect(resolveSmartCardTitle({ kind: "presentation", locale: "en" })).toBe("Presentation");
+    expect(resolveSmartCardTitle({ kind: "clip", locale: "en" })).toBe("Video Timeline");
+
+    const dataDir = makeDataDir();
+    const ctx = Object.assign(fakeContext(dataDir), { locale: "en" });
+    await precreateLoomCanvasCardForStream(ctx, {
+      executionId: "exec-en-1",
+      name: "loom_write_file",
+      args: { kind: "webpage", title: "Landing" },
+    });
+
+    const readBefore = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const nodesBefore = (readBefore.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    expect(nodesBefore[0]).toMatchObject({
+      title: "Landing",
+      generation: { status: "running", detail: "Designing webpage…" },
+    });
+
+    await cleanupUnresolvedPrecreatedCanvasCards(ctx);
+    const readAfter = await runTool("loom_read_canvas", ctx, { project_id: "default" });
+    const nodesAfter = (readAfter.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    expect(nodesAfter[0]).toMatchObject({
+      generation: { status: "failed", error: "Generation interrupted" },
     });
   });
 });

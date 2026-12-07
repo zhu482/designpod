@@ -1,4 +1,4 @@
-import { Button, Textarea } from "@loom/components";
+import { Button, Textarea, useConfirm } from "@loom/components";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Check,
@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
 import {
   buildLayoutSlideBody,
   buildSingleSlideDocument,
@@ -71,7 +72,9 @@ const PRESENTATION_SHAPE_ITEMS = [
   { id: "line", label: "直线", labelEn: "Line", shortcut: "L" },
 ] as const;
 
-const PRESENTATION_SHAPE_TOOL_IDS = new Set<string>(PRESENTATION_SHAPE_ITEMS.map((item) => item.id));
+const PRESENTATION_SHAPE_TOOL_IDS = new Set<string>(
+  PRESENTATION_SHAPE_ITEMS.map((item) => item.id),
+);
 
 const PRESENTATION_BLOCK_ITEMS = [
   {
@@ -79,42 +82,49 @@ const PRESENTATION_BLOCK_ITEMS = [
     label: "主标题",
     labelEn: "Heading",
     html: '<h2 style="margin:0;font-size:44px;font-weight:700;line-height:1.2;color:#0f172a;">输入页面主标题</h2>',
+    htmlEn: '<h2 style="margin:0;font-size:44px;font-weight:700;line-height:1.2;color:#0f172a;">Enter slide headline</h2>',
   },
   {
     id: "paragraph",
     label: "正文段落",
     labelEn: "Paragraph",
     html: '<p style="margin:0;font-size:20px;line-height:1.65;color:#475569;">在这里输入核心观点或补充说明。</p>',
+    htmlEn: '<p style="margin:0;font-size:20px;line-height:1.65;color:#475569;">Enter key takeaways or supporting details here.</p>',
   },
   {
     id: "bullets",
     label: "要点列表",
     labelEn: "Bullet List",
     html: '<ul style="margin:0;padding-left:24px;font-size:20px;line-height:1.75;color:#334155;"><li>关键要点一</li><li>关键要点二</li><li>关键要点三</li></ul>',
+    htmlEn: '<ul style="margin:0;padding-left:24px;font-size:20px;line-height:1.75;color:#334155;"><li>Key point one</li><li>Key point two</li><li>Key point three</li></ul>',
   },
   {
     id: "card",
     label: "内容卡片",
     labelEn: "Content Card",
     html: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:22px;font-weight:600;color:#0f172a;">卡片标题</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">简要阐述这部分内容的核心结论。</p></div>',
+    htmlEn: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:22px;font-weight:600;color:#0f172a;">Card Title</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Summarize the key takeaway for this section.</p></div>',
   },
   {
     id: "metric",
     label: "数据指标卡",
     labelEn: "Metric Card",
     html: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:44px;font-weight:700;line-height:1.1;color:#0f172a;">98.6%</div><div style="margin-top:8px;font-size:15px;color:#64748b;">核心指标说明</div></div>',
+    htmlEn: '<div style="padding:24px 28px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><div style="font-size:44px;font-weight:700;line-height:1.1;color:#0f172a;">98.6%</div><div style="margin-top:8px;font-size:15px;color:#64748b;">Metric description</div></div>',
   },
   {
     id: "columns",
     label: "两栏内容",
     labelEn: "Two Columns",
     html: '<div style="display:flex;gap:24px;width:100%;"><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">左侧栏</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">填写第一栏内容。</p></div><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">右侧栏</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">填写第二栏内容。</p></div></div>',
+    htmlEn: '<div style="display:flex;gap:24px;width:100%;"><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">Left Column</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Enter first column copy.</p></div><div style="flex:1;padding:24px;border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;"><h3 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#0f172a;">Right Column</h3><p style="margin:0;font-size:16px;line-height:1.6;color:#475569;">Enter second column copy.</p></div></div>',
   },
   {
     id: "divider",
     label: "分隔线",
     labelEn: "Divider",
     html: '<hr style="border:0;border-top:1px solid #cbd5e1;width:100%;margin:16px 0;" />',
+    htmlEn: '<hr style="border:0;border-top:1px solid #cbd5e1;width:100%;margin:16px 0;" />',
   },
 ] as const;
 
@@ -199,12 +209,16 @@ export function formatSlideSelectionPrompt(
   slideIndex: number,
   totalSlides: number,
   selection: { tag: string; label: string; text: string; html: string },
+  locale?: string | null,
 ): string {
+  const zh = isZhLocale(locale);
   const snippet = selection.html.trim();
   const excerpt = selection.text.trim();
   return [
-    `[演示文稿元素：${fileName} (${filePath}) · 第 ${slideIndex + 1}/${totalSlides} 页 · <${selection.tag}> ${selection.label}]`,
-    excerpt ? `元素文本：${excerpt}` : "",
+    zh
+      ? `[演示文稿元素：${fileName} (${filePath}) · 第 ${slideIndex + 1}/${totalSlides} 页 · <${selection.tag}> ${selection.label}]`
+      : `[Presentation element: ${fileName} (${filePath}) · Slide ${slideIndex + 1}/${totalSlides} · <${selection.tag}> ${selection.label}]`,
+    excerpt ? `${zh ? "元素文本：" : "Element text: "}${excerpt}` : "",
     snippet ? `\`\`\`html\n${snippet}\n\`\`\`` : "",
   ]
     .filter(Boolean)
@@ -220,22 +234,34 @@ export function buildPresentationScopedPrompt(input: {
   outline?: string;
   userPrompt: string;
   selections?: readonly LoomWebSelectionContext[];
+  locale?: string | null;
 }): string {
-  const pageTitlePart = input.slideTitle ? `（${input.slideTitle}）` : "";
+  const zh = isZhLocale(input.locale);
+  const pageTitlePart = input.slideTitle
+    ? zh
+      ? `（${input.slideTitle}）`
+      : ` (${input.slideTitle})`
+    : "";
   const sections: string[] = [
-    `[当前演示文稿编辑指令 · 第 ${input.slideIndex + 1}/${Math.max(1, input.totalSlides)} 页${pageTitlePart} · ${input.fileName} (${input.filePath})]`,
-    "作用域要求：请仅针对当前这一个演示文稿文件进行修改和回写，保持整套视觉主题、色调与 16:9 构图规范；务必将更新后的完整 HTML 直接写回该文件路径（add_to_canvas=false），不要新建其他文件或改动其他画布卡片。",
+    zh
+      ? `[当前演示文稿编辑指令 · 第 ${input.slideIndex + 1}/${Math.max(1, input.totalSlides)} 页${pageTitlePart} · ${input.fileName} (${input.filePath})]`
+      : `[Presentation Edit Instruction · Slide ${input.slideIndex + 1}/${Math.max(1, input.totalSlides)}${pageTitlePart} · ${input.fileName} (${input.filePath})]`,
+    zh
+      ? "作用域要求：请仅针对当前这一个演示文稿文件进行修改和回写，保持整套视觉主题、色调与 16:9 构图规范；务必将更新后的完整 HTML 直接写回该文件路径（add_to_canvas=false），不要新建其他文件或改动其他画布卡片。"
+      : "Scope: Modify and write back ONLY this presentation file while keeping the visual theme, color palette, and 16:9 layout consistent. Write the complete updated HTML directly to this path (add_to_canvas=false); do not create new files or alter other canvas cards.",
   ];
   if (input.outline) {
-    sections.push(`当前目录参考：${input.outline}`);
+    sections.push(`${zh ? "当前目录参考：" : "Deck outline: "}${input.outline}`);
   }
   if (input.selections && input.selections.length > 0) {
     const blocks = input.selections.map((sel, index) => {
       const snippet = sel.html.trim();
       const excerpt = sel.text.trim();
       return [
-        `选中元素 ${index + 1}：${formatWebSelectionChipLabel(sel)}（DOM 路径：${sel.path || "root"}）`,
-        excerpt ? `元素文本：${excerpt}` : "",
+        zh
+          ? `选中元素 ${index + 1}：${formatWebSelectionChipLabel(sel)}（DOM 路径：${sel.path || "root"}）`
+          : `Selected element ${index + 1}: ${formatWebSelectionChipLabel(sel)} (DOM path: ${sel.path || "root"})`,
+        excerpt ? `${zh ? "元素文本：" : "Element text: "}${excerpt}` : "",
         snippet ? `\`\`\`html\n${snippet}\n\`\`\`` : "",
       ]
         .filter(Boolean)
@@ -243,7 +269,7 @@ export function buildPresentationScopedPrompt(input: {
     });
     sections.push(blocks.join("\n\n"));
   }
-  sections.push(`修改要求：\n${input.userPrompt.trim()}`);
+  sections.push(`${zh ? "修改要求：" : "Requested changes:"}\n${input.userPrompt.trim()}`);
   return sections.join("\n\n");
 }
 
@@ -257,7 +283,11 @@ function cloneDeckState(deck: LoomPresentationDeck): LoomPresentationDeck {
 }
 
 function inferImageExtension(file: File): string {
-  const typeExt = file.type.split("/")[1]?.toLowerCase().replace("jpeg", "jpg").replace("svg+xml", "svg");
+  const typeExt = file.type
+    .split("/")[1]
+    ?.toLowerCase()
+    .replace("jpeg", "jpg")
+    .replace("svg+xml", "svg");
   if (typeExt && /^[a-z0-9]{2,5}$/.test(typeExt)) return typeExt;
   const nameExt = file.name.split(".").at(-1)?.toLowerCase();
   if (nameExt && /^[a-z0-9]{2,5}$/.test(nameExt)) return nameExt;
@@ -333,10 +363,15 @@ export interface LoomPresentationDetailWorkspaceProps {
 }
 
 export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWorkspaceProps) {
-  const isEn = (props.locale ?? "zh-CN").toLowerCase().startsWith("en");
+  const isEn = !isZhLocale(props.locale);
 
   const initialParsed = React.useMemo(
-    () => parsePresentationDeck(props.initialHtml, presentationDisplayName(props.filePath)),
+    () =>
+      parsePresentationDeck(
+        props.initialHtml,
+        presentationDisplayName(props.filePath, props.locale),
+        props.locale,
+      ),
     // Intentionally seeded once; subsequent prop updates synchronize via effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -354,7 +389,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const lastSelfWriteAtRef = React.useRef(0);
 
   const [deck, setDeck] = React.useState<LoomPresentationDeck>(() => cloneDeckState(initialParsed));
-  const [activeSlideId, setActiveSlideId] = React.useState<string>(() => initialParsed.slides[0]?.id ?? "slide-1");
+  const [activeSlideId, setActiveSlideId] = React.useState<string>(
+    () => initialParsed.slides[0]?.id ?? "slide-1",
+  );
   const [internalRawMode, setInternalRawMode] = React.useState(false);
   const [railCollapsed, setRailCollapsed] = React.useState(false);
   const [notesOpen, setNotesOpen] = React.useState(false);
@@ -439,7 +476,12 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     if (index < 0) return;
     const current = workingDeckRef.current.slides[index];
     if (!current) return;
-    workingDeckRef.current.slides[index] = extractSlideFromSingleDocument(docHtml, current, index);
+    workingDeckRef.current.slides[index] = extractSlideFromSingleDocument(
+      docHtml,
+      current,
+      index,
+      propsRef.current.locale,
+    );
   }, []);
 
   const commitDeckSignal = React.useCallback(() => {
@@ -456,7 +498,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       if (!dirtyRef.current) return;
     }
     syncActiveHtmlIntoWorkingDeck();
-    const serialized = serializePresentationDeck(workingDeckRef.current);
+    const serialized = serializePresentationDeck(workingDeckRef.current, propsRef.current.locale);
     dirtyRef.current = false;
 
     if (serialized === lastSavedDeckHtmlRef.current) {
@@ -466,7 +508,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
 
     const latest = propsRef.current;
     if (latest.readOnly) {
-      latest.toast?.error?.("当前为只读权限，无法修改共享演示文稿");
+      latest.toast?.error?.(
+        pickLocaleText(latest.locale, "当前为只读权限，无法修改共享演示文稿", "Read-only permission: cannot modify shared presentation"),
+      );
       setSaveState("error");
       return;
     }
@@ -542,7 +586,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const saveImageFileToWorkspace = React.useCallback(async (file: File): Promise<string> => {
     const latest = propsRef.current;
     if (latest.readOnly) {
-      latest.toast?.error?.("当前为只读权限，无法上传图片到共享演示文稿");
+      latest.toast?.error?.(
+        pickLocaleText(latest.locale, "当前为只读权限，无法上传图片到共享演示文稿", "Read-only permission: cannot upload images to shared presentation"),
+      );
       throw new Error("read-only");
     }
     const ext = inferImageExtension(file);
@@ -627,9 +673,10 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         thumbTimerRef.current = null;
       }
 
-      const displayName = presentationDisplayName(filePath);
-      const parsedDeck = cloneDeckState(parsePresentationDeck(initialHtml, displayName));
-      const firstSlide = parsedDeck.slides[0] ?? createBlankSlide(0);
+      const locale = propsRef.current.locale;
+      const displayName = presentationDisplayName(filePath, locale);
+      const parsedDeck = cloneDeckState(parsePresentationDeck(initialHtml, displayName, locale));
+      const firstSlide = parsedDeck.slides[0] ?? createBlankSlide(0, undefined, "", locale);
       if (parsedDeck.slides.length === 0) {
         parsedDeck.slides = [firstSlide];
       }
@@ -671,13 +718,15 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
               await persistDeck();
             }
             const latest = propsRef.current;
-            const en = (latest.locale ?? "zh-CN").toLowerCase().startsWith("en");
+            const en = !isZhLocale(latest.locale);
             if (latest.onAttachSelection) {
               latest.onAttachSelection(targetSelection);
             } else {
               const currentIdx = Math.max(
                 0,
-                workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
+                workingDeckRef.current.slides.findIndex(
+                  (slide) => slide.id === activeSlideIdRef.current,
+                ),
               );
               latest.onStageText(
                 formatSlideSelectionPrompt(
@@ -686,10 +735,13 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                   currentIdx,
                   workingDeckRef.current.slides.length || 1,
                   targetSelection,
+                  latest.locale,
                 ),
               );
             }
-            latest.toast?.success?.(en ? "Element added to input below" : "已将所选元素填入下方输入框");
+            latest.toast?.success?.(
+              en ? "Element added to input below" : "已将所选元素填入下方输入框",
+            );
           })();
         },
         onSlideHtmlChange: (nextSlideHtml) => {
@@ -744,8 +796,8 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
     );
     const insertAt = currentIndex + 1;
-    const bodyHtml = buildLayoutSlideBody(layoutId, workingDeckRef.current.aspectRatio);
-    const nextSlideItem = createBlankSlide(insertAt, bodyHtml);
+    const bodyHtml = buildLayoutSlideBody(layoutId, workingDeckRef.current.aspectRatio, props.locale);
+    const nextSlideItem = createBlankSlide(insertAt, bodyHtml, "", props.locale);
     workingDeckRef.current.slides.splice(insertAt, 0, nextSlideItem);
     const nextDoc = buildSingleSlideDocument(workingDeckRef.current, nextSlideItem);
     activeSlideDocHtmlRef.current = nextDoc;
@@ -787,7 +839,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     if (index < 0) return;
     const source = workingDeckRef.current.slides[index];
     if (!source) return;
-    const copy = createBlankSlide(index + 1, source.bodyHtml, source.notes);
+    const copy = createBlankSlide(index + 1, source.bodyHtml, source.notes, props.locale);
     copy.classAttr = source.classAttr;
     copy.styleAttr = source.styleAttr;
     workingDeckRef.current.slides.splice(index + 1, 0, copy);
@@ -802,17 +854,30 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     void persistDeck();
   };
 
-  const deleteSlide = (slideId: string) => {
+  const { confirm, dialog: confirmDialog } = useConfirm(isEn ? "Cancel" : "取消", props.locale);
+
+  const deleteSlide = async (slideId: string) => {
     if (workingDeckRef.current.slides.length <= 1) return;
-    syncActiveHtmlIntoWorkingDeck();
     const index = workingDeckRef.current.slides.findIndex((slide) => slide.id === slideId);
     if (index < 0) return;
-    workingDeckRef.current.slides.splice(index, 1);
+    const ok = await confirm({
+      title: isEn ? `Delete slide ${index + 1}?` : `删除第 ${index + 1} 页幻灯片？`,
+      description: isEn
+        ? "This slide will be permanently removed from the presentation and cannot be undone."
+        : "删除后该页内容将从演示文稿中永久移除，无法撤销。",
+      confirmLabel: isEn ? "Delete" : "确认删除",
+    });
+    if (!ok) return;
+    syncActiveHtmlIntoWorkingDeck();
+    const currentIndex = workingDeckRef.current.slides.findIndex((slide) => slide.id === slideId);
+    if (currentIndex < 0) return;
+    workingDeckRef.current.slides.splice(currentIndex, 1);
     workingDeckRef.current.slides = workingDeckRef.current.slides.map((slide) => ({ ...slide }));
     if (slideId === activeSlideIdRef.current) {
       const fallback =
-        workingDeckRef.current.slides[Math.min(index, workingDeckRef.current.slides.length - 1)] ??
-        workingDeckRef.current.slides[0];
+        workingDeckRef.current.slides[
+          Math.min(currentIndex, workingDeckRef.current.slides.length - 1)
+        ] ?? workingDeckRef.current.slides[0];
       if (fallback) {
         const nextDoc = buildSingleSlideDocument(workingDeckRef.current, fallback);
         activeSlideDocHtmlRef.current = nextDoc;
@@ -881,7 +946,11 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   }, []);
 
   React.useEffect(() => {
-    mountEditorForDeck(propsRef.current.agentId, propsRef.current.filePath, propsRef.current.initialHtml);
+    mountEditorForDeck(
+      propsRef.current.agentId,
+      propsRef.current.filePath,
+      propsRef.current.initialHtml,
+    );
 
     let railObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined" && railListRef.current) {
@@ -929,8 +998,8 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       getCurrentContent: () => lastSavedDeckHtmlRef.current,
       onExternalContent: (freshHtml) => {
         const latest = propsRef.current;
-        const displayName = presentationDisplayName(latest.filePath);
-        const parsed = cloneDeckState(parsePresentationDeck(freshHtml, displayName));
+        const displayName = presentationDisplayName(latest.filePath, latest.locale);
+        const parsed = cloneDeckState(parsePresentationDeck(freshHtml, displayName, latest.locale));
         if (parsed.slides.length === 0) return;
         const prevIdx = Math.max(
           0,
@@ -1007,7 +1076,13 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     lastSavedDeckHtmlRef.current = props.initialHtml;
     const prevSlideId = activeSlideIdRef.current;
     const prevIndex = workingDeckRef.current.slides.findIndex((slide) => slide.id === prevSlideId);
-    const reparsed = cloneDeckState(parsePresentationDeck(props.initialHtml, presentationDisplayName(props.filePath)));
+    const reparsed = cloneDeckState(
+      parsePresentationDeck(
+        props.initialHtml,
+        presentationDisplayName(props.filePath, props.locale),
+        props.locale,
+      ),
+    );
     workingDeckRef.current = reparsed;
     const nextSlideItem =
       reparsed.slides.find((slide) => slide.id === prevSlideId) ??
@@ -1125,7 +1200,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         ? `Refine slide ${idx + 1} (${slide.title}) layout and visual hierarchy while keeping the deck theme consistent.`
         : `优化第 ${idx + 1} 页（${slide.title}）的排版与视觉层次，突出核心重点，保持整套风格一致。`,
     );
-    props.toast?.success?.(isEn ? "Refine prompt staged to input below" : "已将当前页优化指令填入下方输入框");
+    props.toast?.success?.(
+      isEn ? "Refine prompt staged to input below" : "已将当前页优化指令填入下方输入框",
+    );
   };
 
   const handleAiContinueNextSlide = async () => {
@@ -1137,7 +1214,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         ? `Add slide ${idx + 2} right after slide ${idx + 1} (${current?.title ?? ""}), continuing the same visual style and layout rhythm.`
         : `在当前第 ${idx + 1} 页（${current?.title ?? ""}）之后，延续相同视觉风格与排版节奏续写第 ${idx + 2} 页。`,
     );
-    props.toast?.success?.(isEn ? "Next-slide prompt staged to input below" : "已将续写下一页指令填入下方输入框");
+    props.toast?.success?.(
+      isEn ? "Next-slide prompt staged to input below" : "已将续写下一页指令填入下方输入框",
+    );
   };
 
   const handleExportPdf = async () => {
@@ -1254,11 +1333,15 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                               style={{ width: `${previewW}px`, height: `${previewH}px` }}
                             />
                           </span>
-                          <span className="loom-subtab-menu-label">{isEn ? ratio.labelEn : ratio.label}</span>
+                          <span className="loom-subtab-menu-label">
+                            {isEn ? ratio.labelEn : ratio.label}
+                          </span>
                         </span>
                         <span className="loom-ppt-ratio-item-right">
                           <span className="loom-ppt-ratio-code">{ratio.id}</span>
-                          {isSelected ? <Check size={13} className="loom-ppt-ratio-check" aria-hidden="true" /> : null}
+                          {isSelected ? (
+                            <Check size={13} className="loom-ppt-ratio-check" aria-hidden="true" />
+                          ) : null}
                         </span>
                       </DropdownMenu.Item>
                     );
@@ -1289,7 +1372,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                     >
                       <span className="loom-ppt-tool-menu-left">
                         {renderShapeToolIcon(shape.id)}
-                        <span className="loom-subtab-menu-label">{isEn ? shape.labelEn : shape.label}</span>
+                        <span className="loom-subtab-menu-label">
+                          {isEn ? shape.labelEn : shape.label}
+                        </span>
                       </span>
                       <span className="loom-ppt-tool-kbd">{shape.shortcut}</span>
                     </DropdownMenu.Item>
@@ -1328,9 +1413,11 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                     <DropdownMenu.Item
                       key={block.id}
                       className="loom-subtab-menu-item"
-                      onSelect={() => handleRef.current?.insertBlock(block.html)}
+                      onSelect={() => handleRef.current?.insertBlock(isEn ? block.htmlEn : block.html)}
                     >
-                      <span className="loom-subtab-menu-label">{isEn ? block.labelEn : block.label}</span>
+                      <span className="loom-subtab-menu-label">
+                        {isEn ? block.labelEn : block.label}
+                      </span>
                     </DropdownMenu.Item>
                   ))}
                 </DropdownMenu.Content>
@@ -1368,21 +1455,47 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                 <button
                   type="button"
                   className="loom-ppt-header-btn"
-                  title={exportingKind !== null ? (isEn ? "Exporting…" : "导出中…") : isEn ? "Export" : "导出"}
+                  title={
+                    exportingKind !== null
+                      ? isEn
+                        ? "Exporting…"
+                        : "导出中…"
+                      : isEn
+                        ? "Export"
+                        : "导出"
+                  }
                   aria-label={isEn ? "Export" : "导出"}
                   disabled={exportingKind !== null}
                 >
                   <Download size={14} aria-hidden="true" />
-                  <span>{exportingKind !== null ? (isEn ? "Exporting…" : "导出中…") : isEn ? "Export" : "导出"}</span>
+                  <span>
+                    {exportingKind !== null
+                      ? isEn
+                        ? "Exporting…"
+                        : "导出中…"
+                      : isEn
+                        ? "Export"
+                        : "导出"}
+                  </span>
                 </button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
                 <DropdownMenu.Content className="loom-ppt-menu" align="end" sideOffset={6}>
-                  <DropdownMenu.Item className="loom-subtab-menu-item" onSelect={() => void handleExportPdf()}>
-                    <span className="loom-subtab-menu-label">{isEn ? "Export PDF" : "导出 PDF"}</span>
+                  <DropdownMenu.Item
+                    className="loom-subtab-menu-item"
+                    onSelect={() => void handleExportPdf()}
+                  >
+                    <span className="loom-subtab-menu-label">
+                      {isEn ? "Export PDF" : "导出 PDF"}
+                    </span>
                   </DropdownMenu.Item>
-                  <DropdownMenu.Item className="loom-subtab-menu-item" onSelect={() => void handleExportPptx()}>
-                    <span className="loom-subtab-menu-label">{isEn ? "Export PowerPoint (.pptx)" : "导出 PPTX"}</span>
+                  <DropdownMenu.Item
+                    className="loom-subtab-menu-item"
+                    onSelect={() => void handleExportPptx()}
+                  >
+                    <span className="loom-subtab-menu-label">
+                      {isEn ? "Export PowerPoint (.pptx)" : "导出 PPTX"}
+                    </span>
                   </DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
@@ -1402,7 +1515,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       ) : null}
 
       <div className="loom-detail-body loom-ppt-workspace" hidden={rawMode}>
-        <aside className={railCollapsed ? "loom-ppt-rail loom-ppt-rail--collapsed" : "loom-ppt-rail"}>
+        <aside
+          className={railCollapsed ? "loom-ppt-rail loom-ppt-rail--collapsed" : "loom-ppt-rail"}
+        >
           <div className="loom-ppt-rail-head">
             <span className="loom-ppt-rail-title">{isEn ? "Slides" : "幻灯片"}</span>
             <div className="loom-ppt-rail-head-actions">
@@ -1435,10 +1550,16 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                           className="loom-ppt-layout-item"
                           onSelect={() => addSlideWithLayout(layout.id)}
                         >
-                          <span className="loom-ppt-layout-thumb" data-layout={layout.id} aria-hidden="true">
+                          <span
+                            className="loom-ppt-layout-thumb"
+                            data-layout={layout.id}
+                            aria-hidden="true"
+                          >
                             <span className="loom-ppt-layout-wire" />
                           </span>
-                          <span className="loom-ppt-layout-name">{isEn ? layout.nameEn : layout.name}</span>
+                          <span className="loom-ppt-layout-name">
+                            {isEn ? layout.nameEn : layout.name}
+                          </span>
                         </DropdownMenu.Item>
                       ))}
                     </div>
@@ -1609,7 +1730,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
             className="loom-ppt-editor-wrap"
             aria-label={props.fileName}
             onDragOver={(event) => {
-              if (Array.from(event.dataTransfer?.items ?? []).some((item) => item.kind === "file")) {
+              if (
+                Array.from(event.dataTransfer?.items ?? []).some((item) => item.kind === "file")
+              ) {
                 event.preventDefault();
                 setDropActive(true);
               }
@@ -1637,7 +1760,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
             }}
           >
             <div className="loom-detail-editor-mount" ref={mountRef} />
-            {!rawMode && !presentMode && (activeTool === "text" || PRESENTATION_SHAPE_TOOL_IDS.has(activeTool)) ? (
+            {!rawMode &&
+            !presentMode &&
+            (activeTool === "text" || PRESENTATION_SHAPE_TOOL_IDS.has(activeTool)) ? (
               <div className="loom-ppt-tool-hint" role="status" aria-live="polite">
                 <span>
                   {activeTool === "text"
@@ -1710,7 +1835,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                   <Textarea
                     className="loom-ppt-notes-input"
                     rows={3}
-                    placeholder={isEn ? "Add speaker notes for this slide…" : "输入本页演讲者注释或提词…"}
+                    placeholder={
+                      isEn ? "Add speaker notes for this slide…" : "输入本页演讲者注释或提词…"
+                    }
                     value={activeSlide?.notes ?? ""}
                     onChange={(event) => updateActiveSlideNotes(event.target.value)}
                   />
@@ -1732,7 +1859,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       {presentMode && typeof document !== "undefined"
         ? createPortal(
             <div
-              className={presenterView ? "loom-ppt-player loom-ppt-player--presenter" : "loom-ppt-player"}
+              className={
+                presenterView ? "loom-ppt-player loom-ppt-player--presenter" : "loom-ppt-player"
+              }
               role="dialog"
               aria-modal="true"
               aria-label={props.fileName}
@@ -1746,13 +1875,31 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                       variant="ghost"
                       size="icon-xs"
                       className="loom-ppt-player-btn"
-                      title={timerRunning ? (isEn ? "Pause Timer" : "暂停计时") : isEn ? "Resume Timer" : "继续计时"}
+                      title={
+                        timerRunning
+                          ? isEn
+                            ? "Pause Timer"
+                            : "暂停计时"
+                          : isEn
+                            ? "Resume Timer"
+                            : "继续计时"
+                      }
                       aria-label={
-                        timerRunning ? (isEn ? "Pause Timer" : "暂停计时") : isEn ? "Resume Timer" : "继续计时"
+                        timerRunning
+                          ? isEn
+                            ? "Pause Timer"
+                            : "暂停计时"
+                          : isEn
+                            ? "Resume Timer"
+                            : "继续计时"
                       }
                       onClick={() => setTimerRunning((prev) => !prev)}
                     >
-                      {timerRunning ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+                      {timerRunning ? (
+                        <Pause size={14} aria-hidden="true" />
+                      ) : (
+                        <Play size={14} aria-hidden="true" />
+                      )}
                     </Button>
                     <Button
                       type="button"
@@ -1795,7 +1942,9 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                 {presenterView ? (
                   <aside className="loom-ppt-presenter-side">
                     <div className="loom-ppt-presenter-next-card">
-                      <div className="loom-ppt-presenter-card-label">{isEn ? "Next Slide" : "下一页预览"}</div>
+                      <div className="loom-ppt-presenter-card-label">
+                        {isEn ? "Next Slide" : "下一页预览"}
+                      </div>
                       <div className="loom-ppt-presenter-next-stage" ref={nextPreviewRef}>
                         {nextSlide ? (
                           <div
@@ -1819,15 +1968,20 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                             />
                           </div>
                         ) : (
-                          <div className="loom-ppt-presenter-last">{isEn ? "End of presentation" : "已是最后一页"}</div>
+                          <div className="loom-ppt-presenter-last">
+                            {isEn ? "End of presentation" : "已是最后一页"}
+                          </div>
                         )}
                       </div>
                     </div>
 
                     <div className="loom-ppt-presenter-notes-card">
-                      <div className="loom-ppt-presenter-card-label">{isEn ? "Speaker Notes" : "演讲者注释"}</div>
+                      <div className="loom-ppt-presenter-card-label">
+                        {isEn ? "Speaker Notes" : "演讲者注释"}
+                      </div>
                       <div className="loom-ppt-presenter-notes-body">
-                        {activeSlide?.notes.trim() || (isEn ? "No speaker notes for this slide." : "本页暂无演讲者注释")}
+                        {activeSlide?.notes.trim() ||
+                          (isEn ? "No speaker notes for this slide." : "本页暂无演讲者注释")}
                       </div>
                     </div>
                   </aside>
@@ -1874,7 +2028,13 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                 >
                   <LayoutGrid size={14} aria-hidden="true" />
                   <span>
-                    {presenterView ? (isEn ? "Cinema View" : "全屏放映") : isEn ? "Presenter View" : "演讲者视图"}
+                    {presenterView
+                      ? isEn
+                        ? "Cinema View"
+                        : "全屏放映"
+                      : isEn
+                        ? "Presenter View"
+                        : "演讲者视图"}
                   </span>
                 </Button>
 
@@ -1895,6 +2055,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
             document.body,
           )
         : null}
+      {confirmDialog}
     </>
   );
 }

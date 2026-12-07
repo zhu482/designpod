@@ -3,7 +3,7 @@
 import React from 'react';
 import { Map as MapIcon, Maximize2, Minus } from 'lucide-react';
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from '../platform/canvas-event-bus';
-import { useReactFlow, useStore, type Node } from '@xyflow/react';
+import { useReactFlow, useStore, useStoreApi, type Node } from '@xyflow/react';
 import { useCanvasLocale } from '../platform/canvas-locale';
 import {
   computeMiniMapGeometry,
@@ -75,11 +75,15 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
   onCollapse: () => void;
 }) {
   const { setViewport } = useReactFlow();
-  const transform = useStore(state => state.transform);
+  const storeApi = useStoreApi();
   const flowWidth = useStore(state => state.width);
   const flowHeight = useStore(state => state.height);
   const svgRef = React.useRef<SVGSVGElement | null>(null);
+  const viewportRectRef = React.useRef<SVGRectElement | null>(null);
   const draggingRef = React.useRef(false);
+  const [committedTransform, setCommittedTransform] = React.useState<[number, number, number]>(
+    () => storeApi.getState().transform,
+  );
 
   const visibleNodes = React.useMemo(
     () => nodes.filter(node => !node.hidden && node.type !== 'promptCard'),
@@ -95,19 +99,79 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
 
   const viewport = React.useMemo(
     () => ({
-      x: transform[0],
-      y: transform[1],
-      zoom: transform[2],
+      x: committedTransform[0],
+      y: committedTransform[1],
+      zoom: committedTransform[2],
       width: flowWidth || 1200,
       height: flowHeight || 800,
     }),
-    [flowHeight, flowWidth, transform],
+    [committedTransform, flowHeight, flowWidth],
   );
 
   const geometry = React.useMemo(
     () => computeMiniMapGeometry(boxes, viewport, MAP_WIDTH, MAP_HEIGHT, 10),
     [boxes, viewport],
   );
+  const geometryRef = React.useRef(geometry);
+  geometryRef.current = geometry;
+
+  // Track live pan/zoom imperatively on the single viewport <rect> at 120fps
+  // with zero React re-renders while the viewport stays within the current world bounds.
+  React.useEffect(() => {
+    let rafId = 0;
+    let rescaleTimer: number | null = null;
+    let lastT = storeApi.getState().transform;
+
+    const applyImperativeViewport = (t: [number, number, number]) => {
+      const geo = geometryRef.current;
+      const rectEl = viewportRectRef.current;
+      if (!rectEl) return;
+      const safeZoom = Math.max(0.02, t[2] || 1);
+      const vpWorldX = -t[0] / safeZoom;
+      const vpWorldY = -t[1] / safeZoom;
+      const vpWorldW = Math.max(100, (flowWidth || 1200) / safeZoom);
+      const vpWorldH = Math.max(100, (flowHeight || 800) / safeZoom);
+      const outside =
+        vpWorldX < geo.worldMinX ||
+        vpWorldY < geo.worldMinY ||
+        vpWorldX + vpWorldW > geo.worldMinX + geo.worldWidth ||
+        vpWorldY + vpWorldH > geo.worldMinY + geo.worldHeight;
+      if (outside) {
+        if (rescaleTimer === null) {
+          rescaleTimer = window.setTimeout(() => {
+            rescaleTimer = null;
+            setCommittedTransform(storeApi.getState().transform);
+          }, 66);
+        }
+        return;
+      }
+      const rx = geo.offsetX + (vpWorldX - geo.worldMinX) * geo.scale;
+      const ry = geo.offsetY + (vpWorldY - geo.worldMinY) * geo.scale;
+      const rw = Math.max(10, vpWorldW * geo.scale);
+      const rh = Math.max(8, vpWorldH * geo.scale);
+      rectEl.setAttribute('x', rx.toFixed(2));
+      rectEl.setAttribute('y', ry.toFixed(2));
+      rectEl.setAttribute('width', rw.toFixed(2));
+      rectEl.setAttribute('height', rh.toFixed(2));
+    };
+
+    const unsub = storeApi.subscribe((state) => {
+      const nextT = state.transform;
+      if (nextT[0] === lastT[0] && nextT[1] === lastT[1] && nextT[2] === lastT[2]) return;
+      lastT = nextT;
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        applyImperativeViewport(lastT);
+      });
+    });
+
+    return () => {
+      unsub();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (rescaleTimer !== null) window.clearTimeout(rescaleTimer);
+    };
+  }, [flowHeight, flowWidth, storeApi]);
 
   const panToClientPoint = React.useCallback(
     (clientX: number, clientY: number) => {
@@ -117,10 +181,18 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
       if (rect.width <= 0 || rect.height <= 0) return;
       const mapX = ((clientX - rect.left) / rect.width) * MAP_WIDTH;
       const mapY = ((clientY - rect.top) / rect.height) * MAP_HEIGHT;
-      const next = miniMapPointToViewport(mapX, mapY, geometry, viewport);
+      const liveT = storeApi.getState().transform;
+      const liveViewport = {
+        x: liveT[0],
+        y: liveT[1],
+        zoom: liveT[2],
+        width: flowWidth || 1200,
+        height: flowHeight || 800,
+      };
+      const next = miniMapPointToViewport(mapX, mapY, geometryRef.current, liveViewport);
       void setViewport(next);
     },
-    [geometry, setViewport, viewport],
+    [flowHeight, flowWidth, setViewport, storeApi],
   );
 
   return (
@@ -203,6 +275,7 @@ const CanvasMiniMapExpanded = React.memo(function CanvasMiniMapExpanded({
         })}
 
         <rect
+          ref={viewportRectRef}
           className="canvas-minimap-viewport"
           x={geometry.viewportRect.x}
           y={geometry.viewportRect.y}

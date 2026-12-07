@@ -11,6 +11,7 @@
    :root (apps/web/src/styles/tokens.css). Keep in sync with the KEEP_GLOBAL
    list in the historical stylesheet scoping script, which no longer exempts :root. */
 .canvas-workbench {
+  overscroll-behavior: none;
   /* Type — align with OpenBot host UI */
   font-family: var(--openbot-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'ss01';
@@ -253,6 +254,20 @@
 .canvas-workbench .xy-flow-host[data-canvas-tone='lavender'] { background: #f3f0fb; }
 .canvas-workbench .xy-flow-host[data-canvas-tone='blush'] { background: #fcf1f2; }
 .canvas-workbench .xy-flow-host[data-canvas-tone='sand'] { background: #f8f1e7; }
+[data-theme="dark"] .canvas-workbench .xy-flow-host[data-canvas-tone='cool-gray'],
+.dark .canvas-workbench .xy-flow-host[data-canvas-tone='cool-gray'] { background: #14171c; }
+[data-theme="dark"] .canvas-workbench .xy-flow-host[data-canvas-tone='paper'],
+.dark .canvas-workbench .xy-flow-host[data-canvas-tone='paper'] { background: #1a1815; }
+[data-theme="dark"] .canvas-workbench .xy-flow-host[data-canvas-tone='sage'],
+.dark .canvas-workbench .xy-flow-host[data-canvas-tone='sage'] { background: #131a16; }
+[data-theme="dark"] .canvas-workbench .xy-flow-host[data-canvas-tone='mist-blue'],
+.dark .canvas-workbench .xy-flow-host[data-canvas-tone='mist-blue'] { background: #13181d; }
+[data-theme="dark"] .canvas-workbench .xy-flow-host[data-canvas-tone='lavender'],
+.dark .canvas-workbench .xy-flow-host[data-canvas-tone='lavender'] { background: #17151f; }
+[data-theme="dark"] .canvas-workbench .xy-flow-host[data-canvas-tone='blush'],
+.dark .canvas-workbench .xy-flow-host[data-canvas-tone='blush'] { background: #1d1517; }
+[data-theme="dark"] .canvas-workbench .xy-flow-host[data-canvas-tone='sand'],
+.dark .canvas-workbench .xy-flow-host[data-canvas-tone='sand'] { background: #1c1814; }
 .canvas-workbench .flow-canvas:active,
 .canvas-workbench .xy-flow-host.mode-pointer .react-flow,
 .canvas-workbench .xy-flow-host.mode-pointer .react-flow__pane { cursor: default; }
@@ -299,21 +314,11 @@
   border-radius: 0;
 }
 /*
- * Suspend decorative work while dragging. Do not explicitly promote even the
- * active node: it may be a region containing many images and large editors.
+ * Suspend floating handle hit-testing while dragging without triggering
+ * universal `*` style recalcs/shadow invalidations across card descendants.
  */
 .canvas-workbench .xy-flow-host .react-flow__node.dragging {
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-  will-change: auto;
-}
-.canvas-workbench .xy-flow-host .react-flow__node.dragging *,
-.canvas-workbench .xy-flow-host .react-flow__node.dragging *::before,
-.canvas-workbench .xy-flow-host .react-flow__node.dragging *::after {
-  animation-play-state: paused !important;
-  transition-duration: 0s !important;
+  will-change: transform;
 }
 .canvas-workbench .xy-flow-host .react-flow__node.dragging :is(
   .node-handle,
@@ -358,7 +363,7 @@
 }
 .canvas-workbench .node-handle-plus {
   background: var(--plan-accent) !important;
-  border-color: #fff !important;
+  border-color: var(--bg-surface, #ffffff) !important;
   cursor: pointer;
 }
 .canvas-workbench .node-handle-plus:hover,

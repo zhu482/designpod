@@ -75,6 +75,7 @@ const ZH_EXACT = new Map([
   ["Add to the frame", "插入到画板"],
   ["Custom", "自定义"],
   ["Auto", "自动"],
+  ["auto", "自动"],
   ["Loading…", "加载中…"],
   ["Hover", "悬停"],
   ["Focus", "聚焦"],
@@ -132,11 +133,24 @@ const ZH_EXACT = new Map([
   ["Oval", "圆形"],
   ["Arrow", "箭头"],
   ["Line", "直线"],
+  ["Main heading", "主标题"],
+  ["Body paragraph", "正文段落"],
+  ["Bullet list", "要点列表"],
+  ["Local image…", "本地图片…"],
+  ["Placeholder image", "占位配图"],
+  ["Content card", "内容卡片"],
+  ["Metric card", "数据指标卡"],
+  ["Two columns", "两栏内容"],
+  ["Divider", "分隔线"],
+  ["Shape", "图形"],
+  ["List", "列表"],
+  ["Card / Container", "卡片 / 容器"],
   ["Element code", "元素代码"],
   ["Padding", "内边距"],
   ["Margin", "外边距"],
   ["Border", "边框"],
   ["Corner radius", "圆角"],
+  ["Corners", "圆角"],
   ["Transform", "变换"],
   ["Font", "字体"],
   ["Alignment", "对齐"],
@@ -149,6 +163,8 @@ const ZH_EXACT = new Map([
   ["State", "状态"],
   ["All", "全部"],
   ["Base", "基础"],
+  ["Back", "返回"],
+  ["Back to all", "返回全部"],
   ["Frame details…", "画板详情…"],
   ["More shapes", "更多图形"],
   ["Untitled frame", "未命名画板"],
@@ -162,6 +178,7 @@ const ZH_EXACT = new Map([
   ["Blend", "混合模式"],
   ["Cursor", "鼠标指针"],
   ["Drag to resize", "拖拽调整大小"],
+  ["Send to AI", "发给 AI"],
   ["Duplicate", "复制副本"],
   ["Move earlier", "上移一层"],
   ["Move later", "下移一层"],
@@ -176,8 +193,52 @@ const ZH_EXACT = new Map([
   ["Auto layout", "自动布局"],
   ["Space across", "水平均分"],
   ["Space down", "垂直均分"],
+  ["Update from Figma", "从 Figma 更新"],
+  ["Update from Figma · new", "从 Figma 更新 · 新版"],
+  ["Updating…", "更新中…"],
+  ["Spin", "旋转"],
+  ["Tilt to pointer", "跟随指针倾斜"],
+  ["Float", "悬浮漂浮"],
+  ["Slow", "慢"],
+  ["Medium", "中"],
+  ["Fast", "快"],
+  ["Soft", "轻柔"],
+  ["Strong", "强烈"],
+  ["Small", "小"],
+  ["Large", "大"],
+  ["Off", "关闭"],
+  ["Component details", "组件详情"],
+  ["Name and save your component", "命名并保存组件"],
+  ["Create component", "创建组件"],
+  ["Save details", "保存详情"],
+  ["Title", "标题"],
+  ["Category", "分类"],
+  ["Select a category", "选择分类"],
+  ["This is a page", "这是一个页面"],
+  ["This is a component", "这是一个组件"],
+  ["Description (optional)", "描述（可选）"],
+  ["Tags", "标签"],
+  ["Tags help you, AI and coding agents find it.", "标签可帮助你、AI 和代码助手更快找到它。"],
+  ["Public in the gallery", "在画廊中公开"],
+  ["Use as AI reference", "作为 AI 参考"],
+  ["AI tools may use this design as a style reference.", "AI 工具可将该设计作为风格参考。"],
+  ["Ask AI about this element", "向 AI 提问修改此元素"],
+  ["Apply to this element", "应用到此元素"],
+  ["Generate with AI", "AI 生成页面"],
+  ["Generate", "生成"],
+  ["Working...", "处理中…"],
+  ["No project", "无项目"],
+  ["Elements", "元素"],
+  ["Auto-create elements", "自动提取元素"],
+  ["Gallery", "画廊"],
+  ["Publish all frames", "公开全部画板"],
+  ["Flex item", "弹性子项"],
+  ["Grid item", "网格子项"],
+  ["Grow", "拉伸"],
+  ["Shrink", "收缩"],
   ["No frame selected. Click a frame on the canvas, or a frame in the list above, to see its layers.", "当前未选中画板。点击画布或上方列表中的画板查看图层。"],
   ["Click to select. Double-click text to edit it. Alt-drag to place freely. Scroll to pan, Ctrl/Cmd + scroll to zoom.", "单击选中元素 · 双击文本直接改字 · Alt 拖拽自由定位 · 滚轮平移 · Ctrl/Cmd + 滚轮缩放"],
+  ["Click to select · Double-click text to edit · Alt+drag to move freely · Ctrl/Cmd + scroll to zoom", "点选对象编辑 · 双击文字直接改字 · Alt+拖拽自由摆放 · Ctrl/Cmd + 滚轮缩放"],
   ["Interact: hover, click, type and scroll as on the device. Press Esc or V to edit again.", "实时交互试玩中：可直接点击、输入、滚动。按 Esc 或 V 返回编辑模式。"],
 ]);
 
@@ -204,6 +265,24 @@ const ZH_TITLES = new Map([
   ["Line (L)", "直线 (L)"],
   ["Button (B)", "插入按钮 (B)"],
   ["Image (I)", "插入图片 (I)"],
+  ["Desktop (1280px)", "桌面端 (1280px)"],
+  ["Tablet (768px)", "平板 (768px)"],
+  ["Mobile (390px)", "手机端 (390px)"],
+  ["Fill window", "铺满窗口"],
+  ["Back", "返回"],
+  ["Open the project board", "打开项目看板"],
+  ["Frame details and project", "画板详情与项目"],
+  ["Name, category, tags and visibility", "名称、分类、标签与可见性"],
+  ["Show the frames of one group", "筛选分组画板"],
+  ["Convert this design again from the Figma data kept with it", "使用保存的 Figma 数据重新转换此设计"],
+  ["A newer converter is available: convert this design again from its Figma data", "有新版转换器可用：使用保存的 Figma 数据重新转换此设计"],
+  ["This script has an error", "此脚本存在错误"],
+  ["Go to the line", "跳转到对应行"],
+  ["Save (Ctrl/Cmd+S)", "保存 (Ctrl/Cmd+S)"],
+  ["Unsaved changes", "有未保存的修改"],
+  ["Not saved yet", "尚未保存"],
+  ["Saved", "已保存"],
+  ["Save failed", "保存失败"],
   ["Drag to resize, double-click to reset", "拖拽调整宽度 · 双击恢复默认"],
   ["Drag to resize", "拖拽调整高度"],
   ["Show properties panel", "显示属性面板"],
@@ -212,6 +291,7 @@ const ZH_TITLES = new Map([
   ["Copy this element's HTML", "复制当前元素 HTML"],
   ["Tidy the indentation (one undo step)", "格式化代码"],
   ["Find and replace (Ctrl/Cmd+F)", "查找与替换"],
+  ["Toggle replace", "切换替换"],
   // Floating element toolbar (#ftb)
   ["Font", "字体"],
   ["Size", "字号"],
@@ -230,6 +310,7 @@ const ZH_TITLES = new Map([
   ["Padding and margin", "内边距与外边距"],
   ["Layouts and designs for this element", "套用版式与组件"],
   ["More", "更多操作"],
+  ["Send to AI to refine", "发给 AI 精修"],
   ["None", "无边框"],
   ["Solid", "实线"],
   ["Dashed", "虚线"],
@@ -240,6 +321,15 @@ const ZH_TITLES = new Map([
   ["Box: border, corners and spacing", "盒模型：边框、圆角与间距"],
   ["Border width", "边框宽度"],
   ["Border colour (every side)", "边框颜色（四边）"],
+  ["Leave empty to grow with the content", "留空将随内容自适应高度"],
+  ["Slow", "慢"],
+  ["Medium", "中"],
+  ["Fast", "快"],
+  ["Soft", "轻柔"],
+  ["Strong", "强烈"],
+  ["Small", "小"],
+  ["Large", "大"],
+  ["Off", "关闭"],
   // Inspector layout & position
   ["Block: children stack in the page flow", "块级流式布局（纵向堆叠）"],
   ["Row (flex)", "横向弹性布局（Flex 行）"],
@@ -324,6 +414,8 @@ const ZH_TITLES = new Map([
   ["Lock (Ctrl/Cmd+Shift+L)", "锁定图层 (Ctrl/Cmd+Shift+L)"],
   ["Unlock (Ctrl/Cmd+Shift+L)", "解锁图层 (Ctrl/Cmd+Shift+L)"],
   ["Double-click to rename", "双击重命名"],
+  ["Frame details: name, category, tags, visibility", "画板详情：名称、分类、标签、可见性"],
+  ["Delete this frame", "删除此画板"],
   // Nine-dot alignment titles
   ["Top left", "左上对齐"],
   ["Top centre", "顶居中对齐"],
@@ -338,6 +430,41 @@ const ZH_TITLES = new Map([
   ["Ctrl/Cmd+G", "编组 (Ctrl/Cmd+G)"],
   ["Ctrl/Cmd+Shift+G", "取消编组 (Ctrl/Cmd+Shift+G)"],
   ["Shift+A: line them up in a row or column with even spacing", "自动布局：均匀排列子元素 (Shift+A)"],
+]);
+
+const ZH_ATTRS = new Map([
+  ["Viewport presets", "视口预设"],
+  ["Design canvas", "设计画布"],
+  ["Show properties panel", "显示属性面板"],
+  ["Close the code", "关闭源码"],
+  ["Gradient hero section", "渐变首屏区块"],
+  ["What it is and when to use it", "说明它是什么以及何时使用"],
+  ["hero, dark, saas (comma separated)", "hero, dark, saas（逗号分隔）"],
+  ["e.g. make this a dark card with a larger title", "例如：改成深色卡片并放大标题"],
+  ["e.g. a pricing section with three tiers and a highlighted middle plan", "例如：三栏定价区块，中间套餐高亮"],
+  ["Search animations", "搜索动效"],
+  ["Frame name", "画板名称"],
+  ["Hex colour", "十六进制颜色"],
+  ["Config files", "配置文件"],
+  ["Config file", "配置文件"],
+  ["Checks", "检查结果"],
+  ["Groups", "分组"],
+  ["Animations", "动效"],
+  ["Preview and settings", "预览与设置"],
+  ["Free 3D models", "免费 3D 模型"],
+  ["Prototype", "原型预览"],
+  ["Close preview", "关闭预览"],
+  ["Previous frame", "上一画板"],
+  ["Next frame", "下一画板"],
+  ["Minimize the toolbar", "收起工具栏"],
+  ["Show the toolbar", "展开工具栏"],
+  ["Saving", "保存中"],
+  ["Replace", "替换"],
+  ["class name", "类名"],
+  ["Paste an image address…", "粘贴图片地址…"],
+  ["Add a class…", "添加类名…"],
+  ["Add classes (hover:bg-red-500)…", "添加类名 (如 hover:bg-red-500)…"],
+  ["Type here", "在此输入"],
 ]);
 
 const FIELD_PREFIXES = [
@@ -366,17 +493,125 @@ const FIELD_PREFIXES = [
   ["overflow", "溢出处理"],
 ];
 
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+const EN_EXACT = new Map([
+  ["图层结构", "Layers"],
+  ["图层", "Layers"],
+  ["属性", "Properties"],
+  ["画板", "Frame"],
+  ["适应宽度", "Fit width"],
+  ["默认", "Default"],
+  ["边框", "Border"],
+  ["圆角", "Corner radius"],
+  ["颜色", "Color"],
+  ["间距", "Gap"],
+  ["直线", "Line"],
+  ["字体", "Font"],
+  ["文本", "Text"],
+  ["样式", "Style"],
+  ["发给 AI", "Send to AI"],
+  ["复制副本", "Duplicate"],
+  ["上移一层", "Move earlier"],
+  ["下移一层", "Move later"],
+  ["置于顶层", "Bring to front"],
+  ["置于底层", "Send to back"],
+  ["自由定位", "Free position"],
+  ["恢复文档流", "Back to page flow"],
+  ["编组", "Group"],
+  ["取消编组", "Ungroup"],
+  ["全部属性", "All properties"],
+  ["删除", "Delete"],
+]);
+for (const [en, zh] of ZH_EXACT) {
+  if (!EN_EXACT.has(zh)) EN_EXACT.set(zh, en);
+}
+
+const EN_TITLES = new Map([
+  ["发给 AI 精修", "Send to AI to refine"],
+]);
+for (const [en, zh] of ZH_TITLES) {
+  if (!EN_TITLES.has(zh)) EN_TITLES.set(zh, en);
+}
+
+const EN_ATTRS = new Map();
+for (const [en, zh] of [...ZH_EXACT, ...ZH_TITLES, ...ZH_ATTRS]) {
+  if (!EN_ATTRS.has(zh)) EN_ATTRS.set(zh, en);
+}
+
 let activeLocale = "en";
 let observer = null;
 let rafScheduled = false;
+const TEXT_ORIG = new WeakMap();
+const ATTR_ORIG = {
+  placeholder: new WeakMap(),
+  "aria-label": new WeakMap(),
+};
+
+export function getLoomLocale() {
+  return activeLocale;
+}
+
+export function isLoomZh(locale = activeLocale) {
+  return String(locale || "en").toLowerCase().startsWith("zh");
+}
+
+export function loomT(zh, en) {
+  return isLoomZh() ? zh : en;
+}
+
+function translateTextToZh(text) {
+  const exact = ZH_EXACT.get(text);
+  if (exact) return exact;
+  if (CJK_RE.test(text)) return text;
+  if (text.startsWith("Inside this ")) {
+    return `插入 ${text.slice("Inside this ".length)} 内`;
+  }
+  if (text.startsWith("Add to this ")) {
+    return `添加到 ${text.slice("Add to this ".length)}`;
+  }
+  const selMatch = /^(\d+) selected$/.exec(text);
+  if (selMatch) return `已选 ${selMatch[1]} 项`;
+  const savedVMatch = /^Saved as v(\d+)$/.exec(text);
+  if (savedVMatch) return `已保存为 v${savedVMatch[1]}`;
+  const savedDesignsMatch = /^Saved (\d+) designs$/.exec(text);
+  if (savedDesignsMatch) return `已保存 ${savedDesignsMatch[1]} 个设计`;
+  return text;
+}
+
+function translateTextToEn(text) {
+  if (!CJK_RE.test(text)) return text;
+  const exact = EN_EXACT.get(text);
+  if (exact) return exact;
+  const insideMatch = /^插入 (.+) 内$/.exec(text);
+  if (insideMatch) return `Inside this ${insideMatch[1]}`;
+  const addMatch = /^添加到 (.+)$/.exec(text);
+  if (addMatch) return `Add to this ${addMatch[1]}`;
+  const selMatch = /^已选 (\d+) 项$/.exec(text);
+  if (selMatch) return `${selMatch[1]} selected`;
+  const savedVMatch = /^已保存为 v(\d+)$/.exec(text);
+  if (savedVMatch) return `Saved as v${savedVMatch[1]}`;
+  const savedDesignsMatch = /^已保存 (\d+) 个设计$/.exec(text);
+  if (savedDesignsMatch) return `Saved ${savedDesignsMatch[1]} designs`;
+  return text;
+}
 
 function translateTitle(raw) {
   const text = String(raw || "").trim();
   if (!text) return "";
-  if (!activeLocale.toLowerCase().startsWith("zh")) return text;
+  if (!isLoomZh()) {
+    if (!CJK_RE.test(text)) return text;
+    return EN_TITLES.get(text) || EN_EXACT.get(text) || translateTextToEn(text);
+  }
 
-  const exact = ZH_TITLES.get(text);
+  if (CJK_RE.test(text)) return text;
+  const exact = ZH_TITLES.get(text) || ZH_EXACT.get(text);
   if (exact) return exact;
+
+  const savedVMatch = /^Saved as v(\d+)$/.exec(text);
+  if (savedVMatch) return `已保存为 v${savedVMatch[1]}`;
+  const savedDesignsMatch = /^Saved (\d+) designs$/.exec(text);
+  if (savedDesignsMatch) return `已保存 ${savedDesignsMatch[1]} 个设计`;
 
   const layoutSuffix = " (set by the parent's layout)";
   if (text.endsWith(layoutSuffix)) {
@@ -405,6 +640,37 @@ function translateTitle(raw) {
   return text;
 }
 
+function translateAttrToZh(text) {
+  if (CJK_RE.test(text)) return text;
+  return ZH_ATTRS.get(text) || ZH_EXACT.get(text) || ZH_TITLES.get(text) || translateTextToZh(text);
+}
+
+function translateAttrToEn(text) {
+  if (!CJK_RE.test(text)) return text;
+  return EN_ATTRS.get(text) || EN_EXACT.get(text) || EN_TITLES.get(text) || translateTextToEn(text);
+}
+
+function translateAttr(el, attr) {
+  if (!(el instanceof Element) || !el.hasAttribute(attr)) return;
+  if (el.closest(".cm-content, #codeConfig, pre, code, .elcode")) return;
+  const raw = el.getAttribute(attr) || "";
+  const trimmed = raw.trim();
+  if (!trimmed) return;
+  const store = ATTR_ORIG[attr];
+  let rec = store.get(el);
+  if (!rec || trimmed !== rec.lastSet) {
+    rec = { orig: trimmed, lastSet: trimmed };
+    store.set(el, rec);
+  }
+  const target = isLoomZh() ? translateAttrToZh(rec.orig) : translateAttrToEn(rec.orig);
+  if (target && target !== trimmed) {
+    rec.lastSet = target;
+    el.setAttribute(attr, target);
+  } else {
+    rec.lastSet = trimmed;
+  }
+}
+
 // ── Doop-style instant hover tooltip ──────────────────────────────────────────
 let tipEl = null;
 let tipReady = false;
@@ -426,13 +692,23 @@ function claimTitle(el) {
   if (!(el instanceof Element)) return "";
   if (el.hasAttribute("title")) {
     const raw = el.getAttribute("title") || "";
-    const translated = translateTitle(raw);
-    if (translated) {
-      el.dataset.loomTip = translated;
+    if (raw) {
+      el.dataset.loomTipSrc = raw;
     } else {
-      delete el.dataset.loomTip;
+      delete el.dataset.loomTipSrc;
     }
     el.removeAttribute("title");
+  }
+  const src = el.dataset.loomTipSrc || "";
+  if (!src) {
+    delete el.dataset.loomTip;
+    return "";
+  }
+  const translated = translateTitle(src);
+  if (translated) {
+    el.dataset.loomTip = translated;
+  } else {
+    delete el.dataset.loomTip;
   }
   return el.dataset.loomTip || "";
 }
@@ -487,7 +763,7 @@ function initLoomTooltip() {
     "pointerover",
     (e) => {
       if (!(e.target instanceof Element)) return;
-      const target = e.target.closest("[data-loom-tip], [title]");
+      const target = e.target.closest("[data-loom-tip], [data-loom-tip-src], [title]");
       if (!target || target.closest("#canvas > iframe")) {
         if (activeTarget) hideTip();
         return;
@@ -520,7 +796,7 @@ function initLoomTooltip() {
     "pointerout",
     (e) => {
       if (!activeTarget) return;
-      const next = e.relatedTarget instanceof Element ? e.relatedTarget.closest("[data-loom-tip], [title]") : null;
+      const next = e.relatedTarget instanceof Element ? e.relatedTarget.closest("[data-loom-tip], [data-loom-tip-src], [title]") : null;
       if (next === activeTarget) return;
       if (!next) hideTip();
     },
@@ -534,71 +810,70 @@ function initLoomTooltip() {
   window.addEventListener("blur", hideTip);
 }
 
-const EN_EXACT = new Map([
-  ["图层结构", "Layers"],
-  ["图层", "Layers"],
-  ["发给 AI", "Send to AI"],
-  ["复制副本", "Duplicate"],
-  ["上移一层", "Move earlier"],
-  ["下移一层", "Move later"],
-  ["置于顶层", "Bring to front"],
-  ["置于底层", "Send to back"],
-  ["自由定位", "Free position"],
-  ["恢复文档流", "Back to page flow"],
-  ["编组", "Group"],
-  ["取消编组", "Ungroup"],
-  ["全部属性", "All properties"],
-  ["删除", "Delete"],
-]);
-
 function translateSubtree(root) {
-  if (!root) return;
-  const zh = activeLocale.toLowerCase().startsWith("zh");
-  const dict = zh ? ZH_EXACT : EN_EXACT;
+  if (!root || typeof document === "undefined") return;
+  const zh = isLoomZh();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node;
   while ((node = walker.nextNode())) {
     const parent = node.parentElement;
-    if (!parent || parent.closest("#codeMount, #codeConfig, pre, code, textarea, .elcode")) continue;
+    if (!parent || parent.closest("#codeMount, #codeConfig, #saveState, pre, code, textarea, .elcode")) continue;
     const raw = node.nodeValue || "";
     const trimmed = raw.trim();
     if (!trimmed) continue;
-    const translated = dict.get(trimmed);
-    if (translated && translated !== trimmed) {
-      node.nodeValue = raw.replace(trimmed, translated);
-    } else if (zh && trimmed.startsWith("Inside this ")) {
-      node.nodeValue = raw.replace(trimmed, `插入 ${trimmed.slice("Inside this ".length)} 内`);
-    } else if (zh && trimmed.startsWith("Add to this ")) {
-      node.nodeValue = raw.replace(trimmed, `添加到 ${trimmed.slice("Add to this ".length)}`);
+    let rec = TEXT_ORIG.get(node);
+    if (!rec || trimmed !== rec.lastSet) {
+      rec = { orig: trimmed, lastSet: trimmed };
+      TEXT_ORIG.set(node, rec);
+    }
+    const target = zh ? translateTextToZh(rec.orig) : translateTextToEn(rec.orig);
+    if (target && target !== trimmed) {
+      node.nodeValue = raw.replace(trimmed, target);
+      rec.lastSet = target;
+    } else {
+      rec.lastSet = trimmed;
     }
   }
   if (root instanceof Element) {
-    const els = [root, ...root.querySelectorAll("[title]")];
-    for (const el of els) {
-      if (el.hasAttribute("title")) claimTitle(el);
+    const titleEls = [root, ...root.querySelectorAll("[title], [data-loom-tip-src]")];
+    for (const el of titleEls) {
+      if (el.hasAttribute("title") || el.hasAttribute("data-loom-tip-src")) claimTitle(el);
+    }
+    for (const attr of ["placeholder", "aria-label"]) {
+      const attrEls = [root, ...root.querySelectorAll(`[${attr}]`)];
+      for (const el of attrEls) {
+        if (el.hasAttribute(attr)) translateAttr(el, attr);
+      }
     }
   }
 }
 
 export function applyLoomLocale(locale) {
   activeLocale = String(locale || "en");
-  initLoomTooltip();
-  translateSubtree(document.body);
-  if (!observer && typeof MutationObserver !== "undefined") {
-    observer = new MutationObserver(() => {
-      if (rafScheduled) return;
-      rafScheduled = true;
-      requestAnimationFrame(() => {
-        rafScheduled = false;
-        translateSubtree(document.body);
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = isLoomZh() ? "zh-CN" : "en";
+    hideTip();
+    initLoomTooltip();
+    translateSubtree(document.body);
+    if (!observer && typeof MutationObserver !== "undefined" && document.body) {
+      observer = new MutationObserver(() => {
+        if (rafScheduled) return;
+        rafScheduled = true;
+        requestAnimationFrame(() => {
+          rafScheduled = false;
+          translateSubtree(document.body);
+        });
       });
-    });
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ["title"],
-    });
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ["title", "placeholder", "aria-label"],
+      });
+    }
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("loom-locale-change", { detail: { locale: activeLocale, zh: isLoomZh() } }));
   }
 }

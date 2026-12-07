@@ -47,7 +47,11 @@ describe("LOOM_STUDIO_SYSTEM_PROMPT", () => {
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("<precedence_and_persona>");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("botInstructions");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Enhance vague briefs before generating");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("platform & page type");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("[Subject] + [Action/State]");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("[Cinematography/Camera Move]");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Vocalize your visual direction");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("Never echo internal XML markers");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("DESIGN.md");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_generate_artifact");
     expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_search_library_assets");
@@ -75,11 +79,7 @@ describe("LOOM_STUDIO_SYSTEM_PROMPT", () => {
 
     expect(blocks[0]).toBe(LOOM_STUDIO_SYSTEM_PROMPT);
     expect(blocks[1]).toBe("Custom persona");
-    expect(
-      blocks.filter((entry) => entry.includes("<loom-canvas-map>")),
-    ).toHaveLength(1);
-    expect(
-      blocks.filter((entry) => entry.includes("loom_search_library_assets")),
-    ).toHaveLength(1);
+    expect(blocks.filter((entry) => entry.includes("<loom-canvas-map>"))).toHaveLength(1);
+    expect(blocks.filter((entry) => entry.includes("loom_search_library_assets"))).toHaveLength(1);
   });
 });

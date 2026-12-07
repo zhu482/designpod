@@ -1,15 +1,19 @@
+import { useLingui } from "@lingui/react/macro";
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
-import { Button, FailureStateCard, humanizeUiError, Spinner } from "@opendesignbot/ui-web";
 import {
-  FileText,
-  Image as ImageIcon,
-  Search,
-  Trash2,
-  Upload,
-  Video,
-} from "lucide-react";
+  Button,
+  FailureStateCard,
+  humanizeUiError,
+  ListSearchInput,
+  Spinner,
+} from "@opendesignbot/ui-web";
+import { FileText, Image as ImageIcon, Search, Trash2, Upload, Video } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { loomPersonalAssetsApi } from "../../lib/loom/loom-api-client";
+import { useConfirm } from "../../components/ConfirmDialog";
+import {
+  LOOM_PERSONAL_ASSETS_CHANGED_EVENT,
+  loomPersonalAssetsApi,
+} from "../../lib/loom/loom-api-client";
 
 function inferAssetKind(file: File): LoomPersonalAssetKind {
   if (file.type.startsWith("image/")) return "image";
@@ -37,6 +41,7 @@ function fileToBase64(file: File): Promise<string> {
  * Connects directly to /api/loom/personal-assets and /api/loom/files/personal-asset/:id.
  */
 export function LoomPersonalAssetsView() {
+  const { t } = useLingui();
   const [assets, setAssets] = useState<readonly LoomPersonalAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -51,7 +56,7 @@ export function LoomPersonalAssetsView() {
       const res = await loomPersonalAssetsApi.list();
       setAssets(res.assets.filter((a) => !a.deletedAt && a.kind !== "folder"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载个人素材库失败");
+      setError(err instanceof Error ? err.message : t`Failed to load personal assets`);
     } finally {
       setLoading(false);
     }
@@ -59,6 +64,11 @@ export function LoomPersonalAssetsView() {
 
   useEffect(() => {
     void load();
+    const onChanged = () => {
+      void load();
+    };
+    window.addEventListener(LOOM_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(LOOM_PERSONAL_ASSETS_CHANGED_EVENT, onChanged);
   }, [load]);
 
   const filtered = useMemo(() => {
@@ -89,34 +99,42 @@ export function LoomPersonalAssetsView() {
       }
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "上传素材失败");
+      setError(err instanceof Error ? err.message : t`Failed to upload asset`);
     } finally {
       setUploading(false);
     }
   }
 
-  async function handleDelete(id: string) {
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
+  async function handleDelete(asset: LoomPersonalAsset) {
+    const ok = await confirm({
+      title: t`Delete asset "${asset.name}"?`,
+      description: t`This will permanently remove it from your personal assets and cannot be undone.`,
+      confirmLabel: t`Delete`,
+    });
+    if (!ok) return;
     try {
-      await loomPersonalAssetsApi.remove([id]);
-      setAssets((prev) => prev.filter((item) => item.id !== id));
+      await loomPersonalAssetsApi.remove([asset.id]);
+      setAssets((prev) => prev.filter((item) => item.id !== asset.id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "删除素材失败");
+      setError(err instanceof Error ? err.message : t`Failed to delete asset`);
     }
   }
 
   return (
     <div className="rk-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex h-9 w-72 max-w-full items-center gap-2 rounded-full border border-border bg-card px-3.5 text-muted-foreground shadow-[0_2px_8px_rgba(20,21,24,0.03)]">
-          <Search className="size-3.5 shrink-0 opacity-70" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索个人素材、标签或说明…"
-            className="min-w-0 flex-1 bg-transparent text-body-sm text-foreground placeholder:text-faint-foreground outline-none"
-          />
-        </div>
+        <ListSearchInput
+          query={query}
+          setQuery={setQuery}
+          label={t`Search personal assets`}
+          placeholder={t`Search personal assets, tags, or descriptions…`}
+          shape="pill"
+          size="default"
+          surface="card"
+          className="w-72 max-w-full"
+        />
 
         <div>
           <input
@@ -136,7 +154,7 @@ export function LoomPersonalAssetsView() {
             className="h-9 gap-1.5 rounded-full px-4 shadow-[0_4px_14px_rgba(20,21,24,0.12)]"
           >
             <Upload className="size-3.5" />
-            <span>{uploading ? "上传中…" : "上传素材到个人库"}</span>
+            <span>{uploading ? t`Uploading…` : t`Upload to personal library`}</span>
           </Button>
         </div>
       </div>
@@ -153,7 +171,7 @@ export function LoomPersonalAssetsView() {
 
       {loading ? (
         <div className="grid flex-1 place-items-center text-body-sm text-muted-foreground">
-          <Spinner aria-label="正在加载素材…" />
+          <Spinner aria-label={t`Loading assets…`} />
         </div>
       ) : filtered.length === 0 ? (
         <div className="grid flex-1 place-items-center py-16 text-center">
@@ -161,9 +179,9 @@ export function LoomPersonalAssetsView() {
             <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
               <ImageIcon className="size-5" />
             </div>
-            <h2 className="text-body-lg font-semibold text-foreground">暂无个人素材</h2>
+            <h2 className="text-body-lg font-semibold text-foreground">{t`No personal assets yet`}</h2>
             <p className="mt-1 text-body-sm text-muted-foreground">
-              上传参考图、品牌素材或文档到这里，在任意 Loom 画布中都可以一键插入或作为生图参考。
+              {t`Upload reference images, brand assets, or documents here to insert or reference them in any canvas.`}
             </p>
           </div>
         </div>
@@ -194,8 +212,8 @@ export function LoomPersonalAssetsView() {
                   )}
                   <button
                     type="button"
-                    aria-label={`删除 ${asset.name}`}
-                    onClick={() => void handleDelete(asset.id)}
+                    aria-label={t`Delete ${asset.name}`}
+                    onClick={() => void handleDelete(asset)}
                     className="absolute end-2 top-2 flex size-7 items-center justify-center rounded-full bg-card/90 text-muted-foreground opacity-0 shadow-xs backdrop-blur-sm transition-all hover:bg-destructive hover:text-destructive-foreground group-hover:opacity-100"
                   >
                     <Trash2 className="size-3.5" />
@@ -215,7 +233,7 @@ export function LoomPersonalAssetsView() {
                       {asset.tags.slice(0, 3).map((tag) => (
                         <span
                           key={tag}
-                          className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+                          className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground"
                         >
                           {tag}
                         </span>
@@ -228,6 +246,7 @@ export function LoomPersonalAssetsView() {
           })}
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

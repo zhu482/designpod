@@ -47,7 +47,7 @@ describe("loom design-system HTTP routes", () => {
       assets: Array<{ id: string; isPreset: boolean; auditPassed: boolean }>;
     };
     expect(listJson.ok).toBe(true);
-    expect(listJson.assets.length).toBe(4);
+    expect(listJson.assets.length).toBe(16);
     expect(listJson.assets.every((a) => a.auditPassed)).toBe(true);
 
     // 2. Get preset detail
@@ -177,7 +177,12 @@ describe("loom design-system HTTP routes", () => {
     expect(snapRes.status).toBe(201);
     const snapJson = (await snapRes.json()) as {
       ok: boolean;
-      asset: { id: string; name: string; isPreset: boolean; audit: { gates: { allPassed: boolean } } };
+      asset: {
+        id: string;
+        name: string;
+        isPreset: boolean;
+        audit: { gates: { allPassed: boolean } };
+      };
     };
     expect(snapJson.ok).toBe(true);
     expect(snapJson.asset.isPreset).toBe(false);

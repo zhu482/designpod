@@ -50,7 +50,7 @@ function DesktopAppIconPicker({ bridge }: { bridge: NonNullable<OdbDesktop["appI
               if (isAppIcon(next) && next !== saved) change.run(next);
             }}
             spacing={1}
-            className="grid grid-cols-6"
+            className={APP_ICONS.length > 1 ? "grid grid-cols-6" : "inline-flex"}
           >
             {APP_ICONS.map((option) => (
               <ToggleGroupItem
@@ -64,7 +64,7 @@ function DesktopAppIconPicker({ bridge }: { bridge: NonNullable<OdbDesktop["appI
                   alt=""
                   width={40}
                   height={40}
-                  className="rounded-[22%]"
+                  className="rounded-[22%] border border-black/10 dark:border-white/15"
                 />
               </ToggleGroupItem>
             ))}

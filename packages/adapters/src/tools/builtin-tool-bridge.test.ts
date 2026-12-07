@@ -41,14 +41,19 @@ describe("built-in tool bridge", () => {
       "connect_app",
       "find_tool",
       "list_files",
+      "loom_browser",
       "loom_design_system",
       "loom_edit_canvas",
       "loom_generate_artifact",
       "loom_generate_media",
+      "loom_inspiration",
       "loom_read_canvas",
       "loom_read_file",
+      "loom_save_workflow",
       "loom_search_library_assets",
       "loom_upsert_canvas_card",
+      "loom_use_library_asset",
+      "loom_user_chrome",
       "loom_write_file",
       "message_bot",
       "message_user",
@@ -69,17 +74,19 @@ describe("built-in tool bridge", () => {
       "web_search",
       "write_file",
     ]);
-    // Core Loom canvas/creation/library/design-system tools + high-frequency daily tools stay eager;
-    // low-frequency specialty tools (asset staging/management, loom_browser, preferences, email) defer to find_tool.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(58_000);
+    // Core Loom canvas/creation/library/design-system/browser tools + high-frequency daily tools stay eager;
+    // low-frequency specialty tools (asset staging/management, preferences, email) defer to find_tool.
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(68_000);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "render_plot",
         "create_space",
         "generate_secret",
         "scratchpad_add",
-        "loom_use_library_asset",
-        "loom_browser",
+        "loom_browser_open",
+        "loom_browser_snapshot",
+        "loom_browser_act",
+        "loom_browser_collect",
         "update_preferences",
       ]),
     );
@@ -87,6 +94,75 @@ describe("built-in tool bridge", () => {
 
   it("names only real built-ins as core", () => {
     for (const name of CORE_BUILTIN_TOOL_NAMES) expect(BUILTIN_AGENT_TOOL_NAMES).toContain(name);
+  });
+
+  it("hides sandbox-only tools when sandboxAvailable is false while keeping Loom and web tools", () => {
+    const noSandbox = selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      pageBrowserAllowed: false,
+      sandboxAvailable: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      historyRetrievalEnabled: true,
+    });
+    const names = new Set(noSandbox.map((tool) => tool.name));
+    for (const removed of [
+      "shell",
+      "read_file",
+      "write_file",
+      "list_files",
+      "attach_file",
+      "open_path",
+      "launch_app",
+      "request_takeover",
+      "computer_observe",
+      "computer_act",
+      "browser_navigate",
+      "browser_snapshot",
+      "browser_act",
+    ]) {
+      expect(names.has(removed)).toBe(false);
+    }
+    for (const kept of [
+      "loom_read_canvas",
+      "loom_write_file",
+      "loom_browser",
+      "loom_user_chrome",
+      "web_search",
+      "web_fetch",
+    ]) {
+      expect(names.has(kept)).toBe(true);
+    }
+    const partitioned = partitionTools(noSandbox);
+    const listedNames = new Set(partitioned.listed.map((t) => t.name));
+    expect(listedNames.has("loom_browser")).toBe(true);
+    expect(listedNames.has("loom_browser_open")).toBe(false);
+  });
+
+  it("exposes user computer screen tools directly when a desktop with screen control is paired", () => {
+    const paired = selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      userComputer: true,
+      userComputerScreen: true,
+    });
+    const { listed, deferred } = partitionTools(paired);
+    expect(listed.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining([
+        "user_computer_list",
+        "user_computer_shell",
+        "user_computer_observe",
+        "user_computer_act",
+      ]),
+    );
+    expect(deferred.map((tool) => tool.name)).not.toEqual(
+      expect.arrayContaining(["user_computer_observe", "user_computer_act"]),
+    );
   });
 
   it("lists every tool when none is deferred", () => {

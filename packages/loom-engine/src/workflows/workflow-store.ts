@@ -13,7 +13,9 @@ import type {
   LoomWorkflowSummary,
   LoomWorkflowUpdateInput,
 } from "@loom/contracts/workflow-graph";
-import { createDefaultPresetWorkflows } from "./workflow-presets.js";
+import { isProcessAlive } from "../atomic-fs.js";
+import { pickLoomText } from "../locale-utils.js";
+import { createDefaultPresetWorkflows, localizePresetWorkflow } from "./workflow-presets.js";
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -33,6 +35,7 @@ export class LoomWorkflowStore {
     this.#db.exec("PRAGMA journal_mode = WAL;");
     this.#db.exec("PRAGMA busy_timeout = 5000;");
     this.#initSchema();
+    this.markInterruptedRunsOnStartup();
     this.#seedPresetsIfNeeded();
   }
 
@@ -61,6 +64,7 @@ export class LoomWorkflowStore {
         trigger_input TEXT,
         agent_id TEXT,
         project_id TEXT,
+        skip_canvas_delivery INTEGER NOT NULL DEFAULT 0,
         waiting_node_id TEXT,
         step_runs_json TEXT NOT NULL,
         started_at INTEGER NOT NULL,
@@ -71,6 +75,63 @@ export class LoomWorkflowStore {
       CREATE INDEX IF NOT EXISTS idx_workflow_runs_wf_started
         ON workflow_runs(workflow_id, started_at DESC);
     `);
+
+    const cols = this.#db.prepare("PRAGMA table_info(workflow_runs)").all() as Array<{
+      name?: string;
+    }>;
+    if (!cols.some((c) => c.name === "skip_canvas_delivery")) {
+      this.#db.exec(
+        "ALTER TABLE workflow_runs ADD COLUMN skip_canvas_delivery INTEGER NOT NULL DEFAULT 0;",
+      );
+    }
+    if (!cols.some((c) => c.name === "owner_pid")) {
+      this.#db.exec("ALTER TABLE workflow_runs ADD COLUMN owner_pid INTEGER;");
+    }
+  }
+
+  markInterruptedRunsOnStartup(reason?: string, locale?: string | null): number {
+    const effectiveReason =
+      reason ??
+      pickLoomText(
+        locale,
+        "服务重启，工作流执行已中断，可点击重跑继续",
+        "Service restarted; workflow execution was interrupted. Click Run Again to resume.",
+      );
+    const rows = this.#db
+      .prepare("SELECT * FROM workflow_runs WHERE status = 'running'")
+      .all() as Array<Record<string, unknown>>;
+    if (rows.length === 0) return 0;
+    const now = Date.now();
+    let recovered = 0;
+    for (const row of rows) {
+      // Never kill a workflow currently running in another live OS process (e.g. API vs Worker).
+      const ownerPid = typeof row.owner_pid === "number" ? row.owner_pid : null;
+      if (ownerPid !== null && ownerPid !== process.pid && isProcessAlive(ownerPid)) {
+        continue;
+      }
+      const run = this.#rowToRun(row);
+      const nextSteps: Record<string, LoomWorkflowStepRun> = { ...run.stepRuns };
+      for (const [nodeId, step] of Object.entries(nextSteps)) {
+        if (step.status === "running") {
+          nextSteps[nodeId] = {
+            ...step,
+            status: "failed",
+            finishedAt: now,
+            error: effectiveReason,
+          };
+        }
+      }
+      this.saveRun({
+        ...run,
+        status: "failed",
+        waitingNodeId: null,
+        stepRuns: nextSteps,
+        finishedAt: now,
+        error: effectiveReason,
+      });
+      recovered += 1;
+    }
+    return recovered;
   }
 
   #seedPresetsIfNeeded(): void {
@@ -113,6 +174,7 @@ export class LoomWorkflowStore {
       ...(typeof row.trigger_input === "string" ? { triggerInput: row.trigger_input } : {}),
       ...(typeof row.agent_id === "string" ? { agentId: row.agent_id } : {}),
       ...(typeof row.project_id === "string" ? { projectId: row.project_id } : {}),
+      ...(Number(row.skip_canvas_delivery) === 1 ? { skipCanvasDelivery: true } : {}),
       ...(row.waiting_node_id !== null && row.waiting_node_id !== undefined
         ? { waitingNodeId: String(row.waiting_node_id) }
         : { waitingNodeId: null }),
@@ -123,21 +185,36 @@ export class LoomWorkflowStore {
     };
   }
 
-  list(): LoomWorkflowDefinition[] {
+  list(locale?: string | null): LoomWorkflowDefinition[] {
     const rows = this.#db
       .prepare("SELECT * FROM workflows ORDER BY updated_at DESC")
       .all() as Array<Record<string, unknown>>;
-    return rows.map((row) => this.#rowToWorkflow(row));
+    const shouldLocalize = typeof locale === "string" && locale.trim().length > 0;
+    return rows.map((row) => {
+      const wf = this.#rowToWorkflow(row);
+      return shouldLocalize ? localizePresetWorkflow(wf, locale) : wf;
+    });
   }
 
-  get(id: string): LoomWorkflowDefinition | null {
-    const row = this.#db
-      .prepare("SELECT * FROM workflows WHERE id = ?")
-      .get(id) as Record<string, unknown> | undefined;
-    return row ? this.#rowToWorkflow(row) : null;
+  get(id: string, locale?: string | null): LoomWorkflowDefinition | null {
+    const row = this.#db.prepare("SELECT * FROM workflows WHERE id = ?").get(id) as
+      | Record<string, unknown>
+      | undefined;
+    if (!row) return null;
+    const wf = this.#rowToWorkflow(row);
+    const shouldLocalize = typeof locale === "string" && locale.trim().length > 0;
+    return shouldLocalize ? localizePresetWorkflow(wf, locale) : wf;
   }
 
-  create(input: LoomWorkflowCreateInput): LoomWorkflowDefinition {
+  listWorkflows(locale?: string | null): LoomWorkflowDefinition[] {
+    return this.list(locale);
+  }
+
+  getWorkflow(id: string, locale?: string | null): LoomWorkflowDefinition | null {
+    return this.get(id, locale);
+  }
+
+  create(input: LoomWorkflowCreateInput, locale?: string | null): LoomWorkflowDefinition {
     const now = Date.now();
     const id = `wf-${randomUUID().slice(0, 10)}`;
     const defaultNodes: LoomWorkflowNode[] =
@@ -147,16 +224,16 @@ export class LoomWorkflowStore {
             {
               id: `node-${randomUUID().slice(0, 6)}`,
               kind: "trigger",
-              title: "触发器",
-              subtitle: "表单入口",
+              title: pickLoomText(locale, "触发器", "Trigger"),
+              subtitle: pickLoomText(locale, "表单入口", "Form Input"),
               position: { x: 100, y: 200 },
               config: { triggerType: "manual", defaultInput: "" },
             },
             {
               id: `node-${randomUUID().slice(0, 6)}`,
               kind: "llm",
-              title: "AI 执行",
-              subtitle: "创意处理",
+              title: pickLoomText(locale, "AI 执行", "AI Run"),
+              subtitle: pickLoomText(locale, "创意处理", "Creative Processing"),
               position: { x: 440, y: 200 },
               config: { prompt: "{{input}}" },
             },
@@ -181,7 +258,7 @@ export class LoomWorkflowStore {
       )
       .run(
         id,
-        input.name.trim() || "未命名工作流",
+        input.name.trim() || pickLoomText(locale, "未命名工作流", "Untitled Workflow"),
         input.description?.trim() ?? "",
         input.icon ?? "hub",
         JSON.stringify(defaultNodes),
@@ -190,10 +267,14 @@ export class LoomWorkflowStore {
         now,
       );
 
-    return this.get(id)!;
+    return this.get(id, locale)!;
   }
 
-  update(id: string, patch: LoomWorkflowUpdateInput): LoomWorkflowDefinition {
+  update(
+    id: string,
+    patch: LoomWorkflowUpdateInput,
+    locale?: string | null,
+  ): LoomWorkflowDefinition {
     const existing = this.get(id);
     if (!existing) {
       throw new Error(`Workflow not found: ${id}`);
@@ -212,17 +293,9 @@ export class LoomWorkflowStore {
          SET name = ?, description = ?, icon = ?, nodes_json = ?, edges_json = ?, updated_at = ?
          WHERE id = ?`,
       )
-      .run(
-        name,
-        description,
-        icon ?? null,
-        JSON.stringify(nodes),
-        JSON.stringify(edges),
-        now,
-        id,
-      );
+      .run(name, description, icon ?? null, JSON.stringify(nodes), JSON.stringify(edges), now, id);
 
-    return this.get(id)!;
+    return this.get(id, locale)!;
   }
 
   delete(id: string): boolean {
@@ -241,9 +314,9 @@ export class LoomWorkflowStore {
   }
 
   getRun(runId: string): LoomWorkflowRun | null {
-    const row = this.#db
-      .prepare("SELECT * FROM workflow_runs WHERE id = ?")
-      .get(runId) as Record<string, unknown> | undefined;
+    const row = this.#db.prepare("SELECT * FROM workflow_runs WHERE id = ?").get(runId) as
+      | Record<string, unknown>
+      | undefined;
     return row ? this.#rowToRun(row) : null;
   }
 
@@ -251,8 +324,8 @@ export class LoomWorkflowStore {
     this.#db
       .prepare(
         `INSERT OR REPLACE INTO workflow_runs
-         (id, workflow_id, status, trigger_input, agent_id, project_id, waiting_node_id, step_runs_json, started_at, finished_at, error)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, workflow_id, status, trigger_input, agent_id, project_id, skip_canvas_delivery, waiting_node_id, step_runs_json, started_at, finished_at, error, owner_pid)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         run.id,
@@ -261,20 +334,24 @@ export class LoomWorkflowStore {
         run.triggerInput ?? null,
         run.agentId ?? null,
         run.projectId ?? null,
+        run.skipCanvasDelivery ? 1 : 0,
         run.waitingNodeId ?? null,
         JSON.stringify(run.stepRuns),
         run.startedAt,
         run.finishedAt ?? null,
         run.error ?? null,
+        run.status === "running" ? process.pid : null,
       );
     return run;
   }
 
-  listSummaries(): LoomWorkflowSummary[] {
-    const workflows = this.list();
+  listSummaries(locale?: string | null): LoomWorkflowSummary[] {
+    const workflows = this.list(locale);
     return workflows.map((workflow) => {
       const latestRow = this.#db
-        .prepare("SELECT * FROM workflow_runs WHERE workflow_id = ? ORDER BY started_at DESC LIMIT 1")
+        .prepare(
+          "SELECT * FROM workflow_runs WHERE workflow_id = ? ORDER BY started_at DESC LIMIT 1",
+        )
         .get(workflow.id) as Record<string, unknown> | undefined;
       const countRow = this.#db
         .prepare("SELECT COUNT(*) as cnt FROM workflow_runs WHERE workflow_id = ?")

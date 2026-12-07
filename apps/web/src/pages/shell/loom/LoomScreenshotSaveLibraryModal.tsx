@@ -1,5 +1,12 @@
-import { humanizeUiError, InlineFieldError, toast } from "@opendesignbot/ui-web";
-import { Bookmark as BookmarkPlus, Loader2, Star } from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
+import {
+  Checkbox,
+  humanizeUiError,
+  InlineFieldError,
+  OptionSelect,
+  toast,
+} from "@opendesignbot/ui-web";
+import { Bookmark as BookmarkPlus, LoaderCircle, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import {
@@ -26,6 +33,7 @@ export function LoomScreenshotSaveLibraryModal({
   draft,
   onClose,
 }: LoomScreenshotSaveLibraryModalProps) {
+  const { t } = useLingui();
   const [name, setName] = useState("");
   const [style, setStyle] = useState("");
   const [usage, setUsage] = useState("");
@@ -72,7 +80,10 @@ export function LoomScreenshotSaveLibraryModal({
     setError(null);
     try {
       const base64 = draft.dataUrl.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
-      const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
+      const stamp = new Date()
+        .toISOString()
+        .replace(/[-:T.Z]/g, "")
+        .slice(0, 14);
       const tags = tagsText
         .split(/[,，、\s]+/)
         .map((t) => t.trim())
@@ -92,11 +103,15 @@ export function LoomScreenshotSaveLibraryModal({
         skipAutoAnalyze: !autoAnalyze,
       });
       toast.success(
-        autoAnalyze ? "截图已存入资料库（AI 正在提炼标签与摘要）" : "截图已存入资料库",
+        autoAnalyze
+          ? t`Screenshot saved to Library (AI is extracting tags and summary)`
+          : t`Screenshot saved to Library`,
       );
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "存入资料库失败，请稍后重试");
+      setError(
+        err instanceof Error ? err.message : t`Failed to save to Library. Please try again later.`,
+      );
     } finally {
       setSaving(false);
     }
@@ -106,13 +121,13 @@ export function LoomScreenshotSaveLibraryModal({
     <LoomAssetPreviewModal
       open
       itemKey={draft.defaultName}
-      title="保存到个人资料库"
+      title={t`Save to Personal Library`}
       subtitleSpecs={[
         draft.width > 0 && draft.height > 0 ? `${draft.width} × ${draft.height}` : "",
-        "屏幕截图",
+        t`Screenshot`,
       ].filter(Boolean)}
-      categoryBadge="保存表单"
-      stageBadgeLeft="屏幕截图"
+      categoryBadge={t`Save Form`}
+      stageBadgeLeft={t`Screenshot`}
       stageBadgeRight={
         draft.width > 0 && draft.height > 0 ? `${draft.width} × ${draft.height}` : undefined
       }
@@ -138,25 +153,23 @@ export function LoomScreenshotSaveLibraryModal({
           className="block max-h-[88vh] max-w-[90vw] rounded-xl object-contain shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
         />
       }
-      footerLeft="保存后可在左侧「资料库」随时复用"
+      footerLeft={t`Saved items can be reused anytime from Library in the left sidebar`}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3.5">
         <AssetEditorialCard
-          title="素材档案信息"
+          title={t`Asset Details`}
           action={
             <div className="flex items-center gap-0.5">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
                   key={star}
                   type="button"
-                  aria-label={`${star} 星`}
+                  aria-label={t`${star} stars`}
                   onClick={() => setRating((prev) => (prev === star ? 0 : star))}
                   className="p-0.5 text-muted-foreground transition-colors hover:text-foreground"
                 >
                   <Star
-                    className={`size-3.5 ${
-                      star <= rating ? "fill-amber-400 text-amber-500" : ""
-                    }`}
+                    className={`size-3.5 ${star <= rating ? "fill-amber-400 text-amber-500" : ""}`}
                   />
                 </button>
               ))}
@@ -165,90 +178,85 @@ export function LoomScreenshotSaveLibraryModal({
         >
           <div className="flex flex-col gap-2.5">
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-muted-foreground">素材名称</span>
+              <span className="text-caption font-medium text-muted-foreground">{t`Asset Name`}</span>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="给这张截图起个好找的名字"
-                className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                placeholder={t`Give this screenshot a memorable name`}
+                className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">视觉风格</span>
+                <span className="text-caption font-medium text-muted-foreground">{t`Visual Style`}</span>
                 <input
                   type="text"
                   value={style}
                   onChange={(e) => setStyle(e.target.value)}
-                  placeholder="如：极简·界面"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`e.g. Minimal · UI`}
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">适用用途</span>
+                <span className="text-caption font-medium text-muted-foreground">{t`Intended Use`}</span>
                 <input
                   type="text"
                   value={usage}
                   onChange={(e) => setUsage(e.target.value)}
-                  placeholder="如：UI参考·问题反馈"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`e.g. UI Reference · Bug Report`}
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
             </div>
 
             {spaces.length > 0 ? (
-              <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">存入空间</span>
-                <select
-                  value={spaceId}
-                  onChange={(e) => setSpaceId(e.target.value)}
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
-                >
-                  <option value="">默认空间</option>
-                  {spaces.map((sp) => (
-                    <option key={sp.id} value={sp.id}>
-                      {sp.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="flex flex-col gap-1">
+                <span className="text-caption font-medium text-muted-foreground">{t`Save to Space`}</span>
+                <OptionSelect
+                  aria-label={t`Save to Space`}
+                  value={spaceId || "__default__"}
+                  options={[
+                    { value: "__default__", label: t`Default Space` },
+                    ...spaces.map((sp) => ({ value: sp.id, label: sp.name })),
+                  ]}
+                  onValueChange={(next) => setSpaceId(next === "__default__" ? "" : next)}
+                />
+              </div>
             ) : null}
 
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-muted-foreground">
-                标签（逗号分隔）
+              <span className="text-caption font-medium text-muted-foreground">
+                {t`Tags (comma-separated)`}
               </span>
               <input
                 type="text"
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
-                placeholder="截图, 界面参考, 待修改"
-                className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                placeholder={t`screenshot, UI reference, todo`}
+                className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
               />
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium text-muted-foreground">说明 / 备注</span>
+              <span className="text-caption font-medium text-muted-foreground">{t`Notes / Description`}</span>
               <textarea
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="记录这张截图的背景或想法，方便以后检索…"
-                className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                placeholder={t`Note the context or ideas for this screenshot to find it later…`}
+                className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
               />
             </label>
 
-            <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-[12px] text-foreground">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-label text-foreground">
+              <Checkbox
                 checked={autoAnalyze}
-                onChange={(e) => setAutoAnalyze(e.target.checked)}
-                className="size-3.5 rounded accent-primary"
+                onCheckedChange={(checked) => setAutoAnalyze(Boolean(checked))}
               />
-              <span>保存后自动开启 AI 分析（自动补全标签与视觉提示词）</span>
+              <span>{t`Auto-run AI analysis after saving (generates tags & visual prompts)`}</span>
             </label>
           </div>
         </AssetEditorialCard>
@@ -258,14 +266,14 @@ export function LoomScreenshotSaveLibraryModal({
         <div className="flex flex-col gap-2">
           <AssetPrimaryButton type="submit" disabled={saving}>
             {saving ? (
-              <Loader2 className="size-4 animate-spin" />
+              <LoaderCircle className="size-4 animate-spin" />
             ) : (
               <BookmarkPlus className="size-4" />
             )}
-            <span>{saving ? "正在保存到资料库…" : "确认保存到资料库"}</span>
+            <span>{saving ? t`Saving to Library…` : t`Save to Library`}</span>
           </AssetPrimaryButton>
           <AssetSecondaryButton disabled={saving} onClick={onClose} className="w-full">
-            <span>取消</span>
+            <span>{t`Cancel`}</span>
           </AssetSecondaryButton>
         </div>
       </form>

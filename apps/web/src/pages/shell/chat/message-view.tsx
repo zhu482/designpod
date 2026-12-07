@@ -19,7 +19,7 @@ import {
   otherAuthor,
 } from "@opendesignbot/core";
 import { BotAvatar, cn, resolvePersonaColorDef } from "@opendesignbot/ui-web";
-import { Check, User as UserRound } from "lucide-react";
+import { ArrowRight, Check, User as UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useCallback, useMemo } from "react";
 import { CollaborationMarker } from "../../../components/ai/CollaborationMarker";
@@ -27,12 +27,22 @@ import { BuiCard } from "../../../components/ai/primitives";
 import { ComputerCard } from "../../../components/computers/ComputerCard";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { AskCard } from "../../../components/messages/AskCard";
+import {
+  ChatEntityPill,
+  entityPrefixLabel,
+  type ChatEntityKind,
+} from "../../../components/messages/ChatEntityPill";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
+import {
+  deriveExecutionReceipts,
+  ExecutionReceiptStrip,
+} from "../../../components/messages/ExecutionReceiptStrip";
 import { LoomCanvasCardInlinePreview } from "../../../components/messages/LoomCanvasCardInlinePreview";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
+  countFailedSteps,
   LIVE_TOOL_STEP_WINDOW,
   StandaloneToolActivity,
   ToolActivityDisclosure,
@@ -49,7 +59,11 @@ import {
   toolStepCount,
 } from "../../../lib/chat/tool-activity-view";
 import { messageProviderLabel } from "../../../lib/integrations/messaging";
-import { parseUserMessageDisplay } from "../../../lib/loom/chat-message-display";
+import {
+  parseInlineUserMentions,
+  parseUserMessageDisplay,
+  type UserMessageContextTagKind,
+} from "../../../lib/loom/chat-message-display";
 import {
   useLoomCanvasContext,
   useSendToCanvas,
@@ -214,6 +228,8 @@ export const MessageView = memo(function MessageView({
     </div>
   ) : null;
   const visibleNarrationBlocks = renderableMessageBlocks(blocks, showToolActivity);
+  const hasBotReceipts =
+    message.role === "bot" && deriveExecutionReceipts(message.blocks, isLive).length > 0;
   const renderMention = useCallback(
     (id: string) => {
       const block = mentions?.find((bot) => bot.botId === id);
@@ -303,12 +319,15 @@ export const MessageView = memo(function MessageView({
     />
   );
   if (isNarration) {
-    if (visibleNarrationBlocks.length === 0) return null;
+    if (visibleNarrationBlocks.length === 0 && !hasBotReceipts) return null;
     if (isToolOnlyNarration(message.blocks, showToolActivity)) {
       return (
         <>
           {messageContext}
-          <div className="relative">
+          <div className="relative flex flex-col gap-1.5">
+            {hasBotReceipts ? (
+              <ExecutionReceiptStrip blocks={message.blocks} live={isLive} className="ps-1" />
+            ) : null}
             <ToolOnlyNarration blocks={visibleNarrationBlocks} live={isLive} />
             {hoverActions}
           </div>
@@ -325,6 +344,9 @@ export const MessageView = memo(function MessageView({
               className="max-w-full space-y-2.5 rounded-2xl bg-muted px-4 py-2.5 text-body-lg text-foreground"
               dir="auto"
             >
+              {hasBotReceipts ? (
+                <ExecutionReceiptStrip blocks={message.blocks} live={isLive} />
+              ) : null}
               {visibleNarrationBlocks.map((block, i) => {
                 if (block.kind === "steps") {
                   return (
@@ -332,6 +354,7 @@ export const MessageView = memo(function MessageView({
                       key={i}
                       live={isLive}
                       stepCount={toolStepCount(block.steps)}
+                      failedCount={countFailedSteps(block.steps)}
                       durationMs={block.durationMs}
                     >
                       <ToolSteps
@@ -380,6 +403,9 @@ export const MessageView = memo(function MessageView({
           message.role === "user" && !peerReceipt && "items-end",
         )}
       >
+        {hasBotReceipts ? (
+          <ExecutionReceiptStrip blocks={message.blocks} live={isLive} />
+        ) : null}
         {blocks.map((block, i) => {
           if (block.kind === "steps" && shouldRenderToolCard(block, showToolActivity)) {
             return (
@@ -399,12 +425,26 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
-                className="flex items-center justify-center gap-2 py-1 text-body text-muted-foreground"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-border/75 bg-[#F5F5F7] px-3.5 py-2 text-[13px] text-foreground dark:bg-muted/75"
               >
-                <span>
-                  ↪ {to} ← {from}
-                </span>
-                <span>{block.text}</span>
+                <span className="font-medium">{from}</span>
+                <ArrowRight
+                  size={13}
+                  strokeWidth={1.6}
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="text-[12px] text-muted-foreground">{t`handoff`}</span>
+                <ArrowRight
+                  size={13}
+                  strokeWidth={1.6}
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="font-medium">{to}</span>
+                {block.text ? (
+                  <span className="truncate text-[12px] text-muted-foreground">{block.text}</span>
+                ) : null}
               </div>
             );
           }
@@ -669,44 +709,32 @@ export const MessageView = memo(function MessageView({
           }
           if (block.kind === "text" && message.role === "user") {
             const parsed = parseUserMessageDisplay(block.text);
+            const bodySegments = parseInlineUserMentions(parsed.body);
             // User bubbles stay literal text on web and mobile. Only explicit URLs,
             // email addresses and page links are links, so a sent address is tappable
             // without formatting bold or headings.
             return (
-              <div key={i} className="flex max-w-full flex-col items-end gap-1">
+              <div key={i} className="flex max-w-full flex-col items-end gap-1.5">
                 {parsed.tags.length > 0 ? (
                   <div
                     data-testid="user-message-context-tags"
-                    className="flex max-w-full flex-wrap justify-end gap-1"
+                    className="flex max-w-full flex-wrap justify-end gap-1.5"
                   >
                     {parsed.tags.map((tag, tagIdx) => {
-                      const isLavender =
-                        tag.kind === "side" ||
-                        tag.kind === "task" ||
-                        tag.kind === "canvas" ||
-                        tag.kind === "figma";
+                      const entityKind = mapContextTagToEntityKind(tag.kind);
+                      const prefix =
+                        tag.kind === "focus" || tag.kind === "side" || tag.kind === "scope"
+                          ? undefined
+                          : entityPrefixLabel(entityKind);
                       return (
-                        <span
+                        <ChatEntityPill
                           key={`${tag.kind}:${tag.label}:${tagIdx}`}
-                          className={cn(
-                            "inline-flex max-w-[260px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium",
-                            isLavender
-                              ? "border-[#C7BEDB]/60 bg-[#F4F2F7] text-foreground/85 dark:border-[#C7BEDB]/30 dark:bg-[#C7BEDB]/16 dark:text-foreground"
-                              : tag.kind === "focus"
-                                ? "border-border/75 bg-white/95 text-foreground/85 shadow-[0_1px_3px_rgba(20,21,24,0.06)] dark:border-border dark:bg-card dark:text-foreground"
-                                : "border-border/65 bg-muted/80 text-muted-foreground",
-                          )}
-                        >
-                          {tag.kind === "focus" ? (
-                            <span
-                              aria-hidden="true"
-                              className="size-1.5 shrink-0 rounded-full bg-[#2E9E5B]"
-                            />
-                          ) : null}
-                          <span dir="auto" className="truncate">
-                            {tag.label}
-                          </span>
-                        </span>
+                          kind={entityKind}
+                          surface="message-top"
+                          prefix={prefix}
+                          label={tag.label}
+                          className="max-w-[280px]"
+                        />
                       );
                     })}
                   </div>
@@ -723,7 +751,26 @@ export const MessageView = memo(function MessageView({
                     )}
                     dir="auto"
                   >
-                    <LinkifiedText onOpenPage={openPage}>{parsed.body}</LinkifiedText>
+                    {bodySegments.map((segment, segIdx) =>
+                      segment.type === "mention" ? (
+                        <span
+                          key={segIdx}
+                          data-testid="user-inline-mention"
+                          className={cn(
+                            "mx-0.5 inline-flex items-center rounded-full px-2 py-0.5 align-baseline text-[12px] font-medium",
+                            author
+                              ? "border border-border/80 bg-card text-foreground"
+                              : "border border-white/20 bg-white/14 text-current",
+                          )}
+                        >
+                          {segment.text}
+                        </span>
+                      ) : (
+                        <LinkifiedText key={segIdx} onOpenPage={openPage}>
+                          {segment.text}
+                        </LinkifiedText>
+                      ),
+                    )}
                   </div>
                   {i === hoverAnchorIndex ? hoverActions : null}
                 </div>
@@ -829,6 +876,38 @@ export const MessageView = memo(function MessageView({
     </>
   );
 });
+
+function mapContextTagToEntityKind(kind: UserMessageContextTagKind): ChatEntityKind {
+  switch (kind) {
+    case "skill":
+      return "skill";
+    case "command":
+      return "command";
+    case "mcp":
+      return "mcp";
+    case "design-system":
+      return "design-system";
+    case "workflow":
+      return "workflow";
+    case "web":
+    case "scope":
+      return "web";
+    case "canvas":
+      return "canvas";
+    case "selection":
+      return "selection";
+    case "figma":
+      return "figma";
+    case "attachment":
+      return "file";
+    case "focus":
+      return "focus";
+    case "side":
+      return "side";
+    default:
+      return "tool";
+  }
+}
 
 /** A bot named inline in its color. A deleted, archived, or missing bot keeps only its name. */
 function BotMention({

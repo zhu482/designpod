@@ -358,7 +358,12 @@ export function threadsRoutes(ctx: RouterContext) {
               archivedAt: null,
               thread: { id: target.threadId },
             },
-            include: { members: { orderBy: [{ createdAt: "asc" }, { botId: "asc" }] } },
+            include: {
+              members: {
+                where: { bot: { archivedAt: null } },
+                orderBy: [{ createdAt: "asc" }, { botId: "asc" }],
+              },
+            },
           });
           const botId = group?.members[0]?.botId;
           if (!botId) throw new IsolationError();

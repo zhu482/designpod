@@ -22,6 +22,7 @@ import {
 import type React from "react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { getCanvasHostContext } from "../platform/api-base";
+import { useCanvasLocale } from "../platform/canvas-locale";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { notifyCanvasToast } from "../platform/canvas-toast";
 import type { BasicCanvasNodeData, CanvasBasicNode } from "./BasicCanvasNode";
@@ -37,8 +38,10 @@ export const BROWSER_CARD_DEFAULT_HEIGHT = 460;
 
 interface BrowserQuickSite {
   readonly name: string;
+  readonly nameEn?: string;
   readonly url: string;
   readonly badge: string;
+  readonly badgeEn?: string;
   readonly color: string;
 }
 
@@ -47,10 +50,10 @@ const QUICK_SITES: readonly BrowserQuickSite[] = [
   { name: "Behance", url: "https://www.behance.net", badge: "Bē", color: "#1769ff" },
   { name: "Pinterest", url: "https://www.pinterest.com", badge: "P", color: "#e60023" },
   { name: "Mobbin", url: "https://mobbin.com", badge: "Mb", color: "#171717" },
-  { name: "花瓣", url: "https://huaban.com", badge: "花", color: "#f43f5e" },
+  { name: "花瓣", nameEn: "Huaban", url: "https://huaban.com", badge: "花", badgeEn: "Hb", color: "#f43f5e" },
   { name: "Awwwards", url: "https://www.awwwards.com", badge: "W.", color: "#262626" },
   { name: "Godly", url: "https://godly.website", badge: "G", color: "#6366f1" },
-  { name: "小红书", url: "https://www.xiaohongshu.com", badge: "红", color: "#ff2442" },
+  { name: "小红书", nameEn: "RedNote", url: "https://www.xiaohongshu.com", badge: "红", badgeEn: "R", color: "#ff2442" },
 ];
 
 interface BrowserAiCursor {
@@ -85,18 +88,18 @@ interface BrowserSessionState {
   aiActivity?: BrowserAiActivity | null;
 }
 
-function cursorGestureTag(gesture?: BrowserAiCursor["gesture"]): string {
+function cursorGestureTag(gesture: BrowserAiCursor["gesture"] | undefined, isZh: boolean): string {
   switch (gesture) {
     case "click":
-      return "AI · 正在点击";
+      return isZh ? "AI · 正在点击" : "AI · Clicking";
     case "type":
-      return "AI · 正在输入";
+      return isZh ? "AI · 正在输入" : "AI · Typing";
     case "scroll":
-      return "AI · 正在滑动";
+      return isZh ? "AI · 正在滑动" : "AI · Scrolling";
     case "scan":
-      return "AI · 正在识别";
+      return isZh ? "AI · 正在识别" : "AI · Scanning";
     default:
-      return "AI 操作中";
+      return isZh ? "AI 操作中" : "AI acting";
   }
 }
 
@@ -200,6 +203,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
   selected?: boolean;
 }) {
   const item: CanvasBasicNode = data.node;
+  const isZh = useCanvasLocale() === "zh-CN";
   const { nearby } = useCanvasRenderDetail();
   const [pageVisible, setPageVisible] = useState(() =>
     typeof document === "undefined" ? true : document.visibilityState === "visible",
@@ -335,7 +339,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         );
         const payload = (await res.json()) as BrowserSessionState & { error?: string };
         if (!res.ok) {
-          throw new Error(payload.error || "浏览器导航失败");
+          throw new Error(payload.error || (isZh ? "浏览器导航失败" : "Browser navigation failed"));
         }
         serverUrlRef.current = payload.url || "";
         if (
@@ -366,11 +370,11 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         }
       } catch (err) {
         if (options?.silentSyncOnly) return;
-        const msg = err instanceof Error ? err.message : "浏览器加载失败";
+        const msg = err instanceof Error ? err.message : (isZh ? "浏览器加载失败" : "Browser failed to load");
         setState((prev) => ({ ...prev, loading: false, loadError: msg }));
       }
     },
-    [item.id, nativeBrowser, sessionId],
+    [isZh, item.id, nativeBrowser, sessionId],
   );
 
   // Apply external sync from Detail Tab (URL + title + real Electron WebContentsView screenshot!)
@@ -683,16 +687,16 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         error?: string;
       };
       if (!res.ok || !payload.ok || !payload.file?.path) {
-        throw new Error(payload.error || "截屏失败");
+        throw new Error(payload.error || (isZh ? "截屏失败" : "Screenshot failed"));
       }
       emitLoomCanvasEvent("loom:browser-spawn-image", {
         sourceNodeId: item.id,
         path: payload.file.path,
-        title: state.title || "网页截屏",
+        title: state.title || (isZh ? "网页截屏" : "Web screenshot"),
       });
-      flashNotice("已截屏并生成画布图片卡");
+      flashNotice(isZh ? "已截屏并生成画布图片卡" : "Captured screenshot to canvas");
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : "截屏失败");
+      flashNotice(err instanceof Error ? err.message : (isZh ? "截屏失败" : "Screenshot failed"));
     } finally {
       setCapturing(false);
     }
@@ -775,7 +779,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           error?: string;
         };
         if (!sniffRes.ok || !sniffPayload.ok) {
-          throw new Error(sniffPayload.error || "提取规范失败");
+          throw new Error(sniffPayload.error || (isZh ? "提取规范失败" : "Failed to extract design system"));
         }
         const snapRes = await fetch("/api/loom/design-systems/extract", {
           method: "POST",
@@ -800,7 +804,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           error?: string;
         };
         if (!snapRes.ok || !snapPayload.ok || !snapPayload.asset) {
-          throw new Error(snapPayload.error || "提取规范失败");
+          throw new Error(snapPayload.error || (isZh ? "提取规范失败" : "Failed to extract design system"));
         }
         return snapPayload.asset;
       };
@@ -852,9 +856,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           },
         },
       });
-      flashNotice("已提取设计规范、存入「我的提取」并打开画布卡片");
+      flashNotice(isZh ? "已提取设计规范、存入「我的提取」并打开画布卡片" : "Design system extracted and added to canvas");
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : "提取规范失败");
+      flashNotice(err instanceof Error ? err.message : (isZh ? "提取规范失败" : "Failed to extract design system"));
     } finally {
       setExtracting(false);
     }
@@ -879,17 +883,17 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         error?: string;
       };
       if (!res.ok || !payload.ok || !payload.state) {
-        throw new Error(payload.error || "切换控制权失败");
+        throw new Error(payload.error || (isZh ? "切换控制权失败" : "Failed to switch control"));
       }
       setState(payload.state);
       if (mode === "user") {
         stageRef.current?.focus();
-        flashNotice("已接管浏览器，可直接点击或输入");
+        flashNotice(isZh ? "已接管浏览器，可直接点击或输入" : "Took over browser — click or type directly");
       } else {
-        flashNotice("已交回 AI 控制权");
+        flashNotice(isZh ? "已交回 AI 控制权" : "Returned control to AI");
       }
     } catch (err) {
-      flashNotice(err instanceof Error ? err.message : "切换控制权失败");
+      flashNotice(err instanceof Error ? err.message : (isZh ? "切换控制权失败" : "Failed to switch control"));
     } finally {
       setTakingOver(false);
     }
@@ -950,7 +954,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           <span
             className={`basic-browser-ai-tag${flipX ? " is-flip-x" : ""}${flipY ? " is-flip-y" : ""}`}
           >
-            {cursorGestureTag(cursor.gesture)}
+            {cursorGestureTag(cursor.gesture, isZh)}
           </span>
         </div>
       </div>
@@ -966,11 +970,11 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
       activeEl.blur();
     }
   }, [isAiControlling, state.url]);
-  const visibleTitle = state.title || item.title || "浏览器";
+  const visibleTitle = state.title || item.title || (isZh ? "浏览器" : "Browser");
   const metaBadge =
     state.viewportMode === "mobile"
-      ? `手机 · ${state.viewportWidth}×${state.viewportHeight}`
-      : `桌面 · ${state.viewportWidth}×${state.viewportHeight}`;
+      ? `${isZh ? "手机" : "Mobile"} · ${state.viewportWidth}×${state.viewportHeight}`
+      : `${isZh ? "桌面" : "Desktop"} · ${state.viewportWidth}×${state.viewportHeight}`;
 
   return (
     <CanvasOutputNode
@@ -983,12 +987,12 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
           {isAiControlling ? (
             <span className="basic-browser-ai-header-badge is-ai">
               <span className="basic-browser-ai-dot" aria-hidden="true" />
-              <span>AI 操作中</span>
+              <span>{isZh ? "AI 操作中" : "AI acting"}</span>
             </span>
           ) : isUserTakenOver ? (
             <span className="basic-browser-ai-header-badge is-user">
               <span className="basic-browser-ai-dot" aria-hidden="true" />
-              <span>已接管</span>
+              <span>{isZh ? "已接管" : "In control"}</span>
             </span>
           ) : null}
           <span className="basic-output-meta-badge">{metaBadge}</span>
@@ -1015,15 +1019,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label="浏览器操作"
+          aria-label={isZh ? "浏览器操作" : "Browser actions"}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <Button
             type="button"
             variant="ghost"
             className="basic-output-open loom-tooltip"
-            data-tooltip="在大屏标签页中打开"
-            aria-label="大屏"
+            data-tooltip={isZh ? "在大屏标签页中打开" : "Open in full tab"}
+            aria-label={isZh ? "大屏" : "Expand"}
             onClick={() =>
               emitLoomCanvasEvent("loom:open-browser-tab", {
                 sessionId,
@@ -1035,31 +1039,31 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             }
           >
             <Maximize2 size={14} strokeWidth={1.75} />
-            <span>大屏</span>
+            <span>{isZh ? "大屏" : "Expand"}</span>
           </Button>
           <Button
             type="button"
             variant="ghost"
             className="basic-output-open loom-tooltip"
             disabled={!hasPage || capturing}
-            data-tooltip="截屏生成图片卡"
-            aria-label="截屏"
+            data-tooltip={isZh ? "截屏生成图片卡" : "Capture screenshot card"}
+            aria-label={isZh ? "截屏" : "Screenshot"}
             onClick={() => void handleCaptureToCanvas()}
           >
             <Camera size={14.5} strokeWidth={1.75} />
-            <span>截屏</span>
+            <span>{isZh ? "截屏" : "Capture"}</span>
           </Button>
           <Button
             type="button"
             variant="ghost"
             className="basic-output-open loom-tooltip"
             disabled={!hasPage || extracting}
-            data-tooltip="提取页面设计规范并入画布"
-            aria-label="提取规范"
+            data-tooltip={isZh ? "提取页面设计规范并入画布" : "Extract design system to canvas"}
+            aria-label={isZh ? "提取规范" : "Extract style"}
             onClick={() => void handleExtractSpecsToCanvas()}
           >
             <Pipette size={14.5} strokeWidth={1.75} />
-            <span>提取规范</span>
+            <span>{isZh ? "提取规范" : "Extract"}</span>
           </Button>
           <span className="basic-output-primary-divider" aria-hidden="true" />
           <CanvasSendToChatButton node={item} />
@@ -1069,13 +1073,13 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             extraItems={[
               {
                 id: "copy-url",
-                label: "复制链接",
+                label: isZh ? "复制链接" : "Copy link",
                 icon: <Link2 size={14} strokeWidth={1.75} aria-hidden="true" />,
                 disabled: !hasPage,
                 onSelect: () => {
                   if (!state.url) return;
                   void navigator.clipboard?.writeText(state.url);
-                  flashNotice("已复制页面链接");
+                  flashNotice(isZh ? "已复制页面链接" : "Copied page URL");
                 },
               },
             ]}
@@ -1097,7 +1101,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             type="button"
             className="basic-browser-icon-btn"
             disabled={isAiControlling || !state.canGoBack}
-            title="后退"
+            title={isZh ? "后退" : "Back"}
             onClick={() => void navigate("back")}
           >
             <ArrowLeft size={13} />
@@ -1106,7 +1110,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             type="button"
             className="basic-browser-icon-btn"
             disabled={isAiControlling || !state.canGoForward}
-            title="前进"
+            title={isZh ? "前进" : "Forward"}
             onClick={() => void navigate("forward")}
           >
             <ArrowRight size={13} />
@@ -1115,7 +1119,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             type="button"
             className="basic-browser-icon-btn"
             disabled={isAiControlling || !hasPage}
-            title="刷新"
+            title={isZh ? "刷新" : "Reload"}
             onClick={() => void navigate("reload")}
           >
             <RefreshCw size={12.5} className={state.loading ? "basic-browser-spin" : undefined} />
@@ -1128,8 +1132,8 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               value={addressDraft}
               readOnly={isAiControlling}
               disabled={isAiControlling}
-              placeholder="输入网址或关键词，回车直达…"
-              aria-label="浏览器地址栏"
+              placeholder={isZh ? "输入网址或关键词，回车直达…" : "Enter URL or search…"}
+              aria-label={isZh ? "浏览器地址栏" : "Browser address bar"}
               onKeyDown={(e) => {
                 // Prevent React Flow / canvas shortcuts from swallowing Enter, Backspace, Delete, or arrows
                 e.stopPropagation();
@@ -1164,7 +1168,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             type="button"
             className={`basic-browser-icon-btn${state.viewportMode === "mobile" ? " is-active" : ""}`}
             disabled={isAiControlling}
-            title={state.viewportMode === "mobile" ? "切换桌面视图" : "切换手机视图"}
+            title={
+              state.viewportMode === "mobile"
+                ? isZh
+                  ? "切换桌面视图"
+                  : "Switch to desktop view"
+                : isZh
+                  ? "切换手机视图"
+                  : "Switch to mobile view"
+            }
             onClick={() =>
               void navigate("set-mode", {
                 mode: state.viewportMode === "mobile" ? "desktop" : "mobile",
@@ -1179,7 +1191,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               type="button"
               className="basic-browser-icon-btn"
               disabled={isAiControlling}
-              title="在系统浏览器中打开"
+              title={isZh ? "在系统浏览器中打开" : "Open in system browser"}
               onClick={() => window.open(state.url, "_blank", "noopener,noreferrer")}
             >
               <ExternalLink size={12.5} />
@@ -1233,7 +1245,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                   <Compass size={20} strokeWidth={1.75} />
                 </div>
                 <p className="basic-browser-empty-hint">
-                  输入网址或点选常用灵感站，支持直接交互与 AI 协作操控
+                  {isZh
+                    ? "输入网址或点选常用灵感站，支持直接交互与 AI 协作操控"
+                    : "Enter a URL or pick a site below for live browsing and AI control"}
                 </p>
                 <div className="basic-browser-quick-grid">
                   {QUICK_SITES.map((site) => (
@@ -1245,9 +1259,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                       onClick={() => void navigate("load", { url: site.url })}
                     >
                       <span className="basic-browser-site-dot" style={{ background: site.color }}>
-                        {site.badge}
+                        {isZh ? site.badge : (site.badgeEn ?? site.badge)}
                       </span>
-                      <span>{site.name}</span>
+                      <span>{isZh ? site.name : (site.nameEn ?? site.name)}</span>
                     </button>
                   ))}
                 </div>
@@ -1255,14 +1269,14 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
             </div>
           ) : state.loadError ? (
             <div className="basic-browser-error">
-              <strong>页面加载失败</strong>
+              <strong>{isZh ? "页面加载失败" : "Page failed to load"}</strong>
               <p>{state.loadError}</p>
               <button
                 type="button"
                 disabled={isAiControlling}
                 onClick={() => void navigate("reload")}
               >
-                重试
+                {isZh ? "重试" : "Retry"}
               </button>
             </div>
           ) : liveFrame ? (
@@ -1340,7 +1354,9 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
               {aiCursor ? renderAiCursorLayer(aiCursor) : null}
             </div>
           ) : (
-            <div className="basic-browser-loading">正在启动内置浏览器画面…</div>
+            <div className="basic-browser-loading">
+              {isZh ? "正在启动内置浏览器画面…" : "Starting browser view…"}
+            </div>
           )}
 
           {aiCursor && !liveFrame ? renderAiCursorLayer(aiCursor) : null}
@@ -1353,7 +1369,11 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 selectSelfOnInteract(e);
                 e.preventDefault();
                 e.stopPropagation();
-                flashNotice("AI 正在操作中，悬停卡片并点击「接管」即可编辑");
+                flashNotice(
+                  isZh
+                    ? "AI 正在操作中，悬停卡片并点击「接管」即可编辑"
+                    : "AI is controlling this view — click Take over to interact",
+                );
               }}
               onWheel={(e) => {
                 if (!selected || e.ctrlKey || e.metaKey) return;
@@ -1387,13 +1407,15 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                 ) : null}
                 <span className="basic-browser-ai-hud-text">
                   {isAiControlling
-                    ? state.aiActivity?.label || "AI 正在操作页面…"
-                    : "已由你接管 · 可点击与编辑"}
+                    ? state.aiActivity?.label || (isZh ? "AI 正在操作页面…" : "AI is controlling the page…")
+                    : isZh
+                      ? "已由你接管 · 可点击与编辑"
+                      : "You are in control · click or type"}
                 </span>
               </div>
               {isAiControlling ? (
                 <>
-                  <span className="basic-browser-ai-readonly-pill">只读观看</span>
+                  <span className="basic-browser-ai-readonly-pill">{isZh ? "只读观看" : "Read-only"}</span>
                   <div className="basic-browser-ai-takeover-wrap">
                     <button
                       type="button"
@@ -1402,7 +1424,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                       onClick={() => void handleControlMode("user")}
                     >
                       <Hand size={12.5} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{takingOver ? "切换中…" : "接管"}</span>
+                      <span>{takingOver ? (isZh ? "切换中…" : "Switching…") : isZh ? "接管" : "Take over"}</span>
                     </button>
                   </div>
                 </>
@@ -1414,7 +1436,7 @@ export const BrowserCanvasNode = memo(function BrowserCanvasNode({
                   onClick={() => void handleControlMode("idle")}
                 >
                   <Play size={12} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{takingOver ? "切换中…" : "交回 AI"}</span>
+                  <span>{takingOver ? (isZh ? "切换中…" : "Switching…") : isZh ? "交回 AI" : "Return to AI"}</span>
                 </button>
               )}
             </div>

@@ -1,13 +1,30 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { StaticHtmlThumb } from "@loom/canvas-host/workspace";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
   LoomPersonalAssetKind,
 } from "@loom/contracts/ipc";
-import type { LibraryGraphLineageData } from "@loom/contracts/library";
-import { StaticHtmlThumb } from "@loom/canvas-host/workspace";
+import {
+  classifyLibraryModality,
+  classifyLibrarySubkind,
+  LOOM_LIBRARY_MODALITY_FILTERS,
+  type LibraryGraphLineageData,
+  type LoomLibraryModalityFilter,
+  resolvePersonalAssetBotId as resolvePersonalAssetBotIdFromIds,
+} from "@loom/contracts/library";
 import type { Bot } from "@opendesignbot/contracts";
-import { BotAvatar, humanizeUiError, toast } from "@opendesignbot/ui-web";
+import {
+  BotAvatar,
+  Checkbox,
+  humanizeUiError,
+  ListSearchInput,
+  toast,
+} from "@opendesignbot/ui-web";
 import {
   AudioLines,
   Check,
@@ -18,7 +35,7 @@ import {
   Inbox,
   LayoutGrid,
   List,
-  Loader2,
+  LoaderCircle,
   MessageSquare,
   Monitor,
   Ellipsis as MoreHorizontal,
@@ -37,6 +54,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import { loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import { LoomDesignAssetsView } from "../../space/LoomDesignAssetsView";
 import { ShellTopBarSlot } from "../shell-topbar-context";
@@ -46,29 +64,6 @@ import { LoomLibraryGraphView } from "./LoomLibraryGraphView";
 
 type LibraryViewMode = "masonry" | "list" | "graph";
 type CollectionFilter = "all" | "recent" | "starred" | "unarchived";
-
-const STARRED_STORAGE_KEY = "loom:library-starred-keys";
-
-function loadStarredKeys(): Set<string> {
-  try {
-    const raw = localStorage.getItem(STARRED_STORAGE_KEY);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? new Set(parsed.filter((x): x is string => typeof x === "string"))
-      : new Set();
-  } catch {
-    return new Set();
-  }
-}
-
-function saveStarredKeys(keys: Set<string>): void {
-  try {
-    localStorage.setItem(STARRED_STORAGE_KEY, JSON.stringify([...keys]));
-  } catch {
-    // ignore storage quota
-  }
-}
 
 function inferUploadKind(file: File): LoomPersonalAssetKind {
   const lower = file.name.toLowerCase();
@@ -125,12 +120,12 @@ function formatDateBucketLabel(ms: number): string {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diffDays = Math.round((todayStart - dayStart) / 86_400_000);
-  if (diffDays === 0) return "今天";
-  if (diffDays === 1) return "昨天";
+  if (diffDays === 0) return coreT`Today`;
+  if (diffDays === 1) return coreT`Yesterday`;
   if (d.getFullYear() === now.getFullYear()) {
-    return `${d.getMonth() + 1}月${d.getDate()}日`;
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   }
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 function formatTimeHHmm(ms: number): string {
@@ -144,132 +139,71 @@ function getFileExtBadge(item: LibraryItem): string {
   if (item.extLabel && item.extLabel !== "FILE") return item.extLabel;
   switch (item.modality) {
     case "doc":
-      return "文本";
+      return coreT`Text`;
     case "audio":
-      return "音频";
+      return coreT`Audio`;
     case "table":
-      return "表格";
+      return coreT`Table`;
     case "code":
-      return "代码";
+      return coreT`Code`;
     case "video":
-      return item.subkind === "clip" ? "剪辑" : "视频";
+      return item.subkind === "clip" ? coreT`Clip` : coreT`Video`;
     case "webpage":
-      return "网页";
+      return coreT`Web`;
     case "presentation":
       return "PPT";
     case "whiteboard":
-      return "白板";
+      return coreT`Board`;
     default:
-      return "文件";
+      return coreT`File`;
   }
 }
 
-function classifyModality(
-  name: string,
-  mime: string,
-  kind?: LoomPersonalAssetKind,
-): LibraryModality {
-  const lower = name.toLowerCase();
-  if (kind === "image" || mime.startsWith("image/")) return "image";
-  if (kind === "audio" || mime.startsWith("audio/")) return "audio";
-  if (
-    kind === "video" ||
-    kind === "motion" ||
-    kind === "script" ||
-    mime.startsWith("video/") ||
-    /\.(timeline|opencut|storyboard)\.json$/i.test(lower)
-  ) {
-    return "video";
-  }
-  if (/\.(reasoning|sketch)\.json$/i.test(lower) || /\.excalidraw$/i.test(lower)) {
-    return "whiteboard";
-  }
-  if (
-    kind === "slides" ||
-    /\.(pptx?|key|odp|ppt\.html)$/i.test(lower) ||
-    /(?:^|\/)(?:presentations?|decks?|slides?|ppt)\//i.test(lower) ||
-    /canvas-ppt-/i.test(lower)
-  ) {
-    return "presentation";
-  }
-  if (kind === "webpage" || mime === "text/html" || /\.html?$/i.test(lower)) {
-    return "webpage";
-  }
-  if (
-    mime.includes("csv") ||
-    mime.includes("spreadsheet") ||
-    mime.includes("excel") ||
-    /\.(csv|tsv|xlsx|xls)$/i.test(lower)
-  ) {
-    return "table";
-  }
-  if (
-    mime.includes("json") ||
-    mime.includes("javascript") ||
-    mime.includes("typescript") ||
-    /\.(log|ts|tsx|js|jsx|py|json|yaml|yml|css|sh|sql|go|rs)$/i.test(lower)
-  ) {
-    return "code";
-  }
-  return "doc";
+const MODALITY_FILTER_LABELS: Partial<Record<LibraryModalityFilter, MessageDescriptor>> = {
+  all: msg`All`,
+  image: msg`Images`,
+  video: msg`Videos`,
+  webpage: msg`Webpages`,
+  presentation: msg`Slides`,
+  whiteboard: msg`Whiteboards`,
+  doc: msg`Docs`,
+  audio: msg`Audio`,
+  table: msg`Tables`,
+  code: msg`Code`,
+  "design-systems": msg`Design Specs`,
+};
+
+function resolvePersonalAssetBotId(asset: LoomPersonalAsset, bots: readonly Bot[]): string | null {
+  return resolvePersonalAssetBotIdFromIds(
+    asset.source?.projectId,
+    bots.map((b) => b.id),
+  );
 }
 
-function classifySubkind(
-  name: string,
-  kind?: LoomPersonalAssetKind,
-): "clip" | "storyboard" | undefined {
-  const lower = name.toLowerCase();
-  if (/\.(timeline|opencut)\.json$/i.test(lower)) return "clip";
-  if (/\.storyboard\.json$/i.test(lower) || kind === "script") return "storyboard";
-  return undefined;
-}
+type LibraryModalityFilter = LoomLibraryModalityFilter;
 
-function resolvePersonalAssetBotId(
-  asset: LoomPersonalAsset,
-  bots: readonly Bot[],
-): string | null {
-  const raw = asset.source?.projectId?.trim();
-  if (!raw) return null;
-  for (const bot of bots) {
-    if (
-      raw === bot.id ||
-      raw.endsWith(`:${bot.id}`) ||
-      raw.endsWith(`/${bot.id}`) ||
-      raw.endsWith(`__${bot.id}`)
-    ) {
-      return bot.id;
-    }
-  }
-  return null;
-}
-
-type LibraryModalityFilter = "all" | LibraryModality | "design-systems";
-
-const MODALITY_FILTERS: ReadonlyArray<{ id: LibraryModalityFilter; label: string }> = [
-  { id: "all", label: "全部" },
-  { id: "image", label: "图片" },
-  { id: "video", label: "视频" },
-  { id: "webpage", label: "网页" },
-  { id: "presentation", label: "演示文稿" },
-  { id: "whiteboard", label: "白板" },
-  { id: "doc", label: "文档" },
-  { id: "audio", label: "音频" },
-  { id: "table", label: "表格" },
-  { id: "code", label: "代码" },
-  { id: "design-systems", label: "设计资产" },
-];
+const MODALITY_FILTERS = LOOM_LIBRARY_MODALITY_FILTERS;
 
 export function LoomLibraryView({
   active = true,
   bots,
   onUseInChat,
   onAddToCanvas,
+  onBrowseDesignSystemMarket,
+  onUseDesignSystem,
 }: {
   active?: boolean;
   bots: readonly Bot[];
   onUseInChat: (items: readonly LibraryItem[]) => void | Promise<void>;
   onAddToCanvas: (items: readonly LibraryItem[]) => Promise<void>;
+  onBrowseDesignSystemMarket?: () => void;
+  onUseDesignSystem?: (asset: {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+  }) => void;
 }) {
+  const { t, i18n } = useLingui();
   const [viewMode, setViewMode] = useState<LibraryViewMode>("masonry");
   const [collection, setCollection] = useState<CollectionFilter>("all");
   const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
@@ -288,7 +222,6 @@ export function LoomLibraryView({
 
   const [batchMode, setBatchMode] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
-  const [starredKeys, setStarredKeys] = useState<Set<string>>(() => loadStarredKeys());
   const [activeItemKey, setActiveItemKey] = useState<string | null>(null);
   const setActiveItem = useCallback((item: LibraryItem | null) => {
     setActiveItemKey(item?.key ?? null);
@@ -297,11 +230,11 @@ export function LoomLibraryView({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  const showToast = useCallback((msg: string) => {
-    if (/失败|错误|异常|未能|超时|无法/.test(msg)) {
-      toast.error(humanizeUiError(msg));
+  const showToast = useCallback((msgText: string) => {
+    if (/fail|error|unable|timeout|失败|错误|异常|未能|超时|无法/i.test(msgText)) {
+      toast.error(humanizeUiError(msgText));
     } else {
-      toast.success(msg);
+      toast.success(msgText);
     }
   }, []);
 
@@ -314,7 +247,7 @@ export function LoomLibraryView({
         if (res.settings) setAutoAnalyzeOnSave(res.settings.autoAnalyzeOnSave);
         setAnalysisStates(res.analysisByAssetId ?? {});
       } catch (err) {
-        if (!silent) showToast(err instanceof Error ? err.message : "加载个人素材库失败");
+        if (!silent) showToast(err instanceof Error ? err.message : coreT`Failed to load personal library`);
       } finally {
         if (!silent) setLoadingPersonal(false);
       }
@@ -347,6 +280,14 @@ export function LoomLibraryView({
     }
     wasActiveRef.current = active;
   }, [active, loadPersonalAssets]);
+
+  useEffect(() => {
+    const onChanged = () => {
+      void loadPersonalAssets(true);
+    };
+    window.addEventListener("loom:personal-assets-changed", onChanged);
+    return () => window.removeEventListener("loom:personal-assets-changed", onChanged);
+  }, [loadPersonalAssets]);
 
   useEffect(() => {
     if (!active) return;
@@ -397,15 +338,15 @@ export function LoomLibraryView({
       const fileHint = latest?.filename || asset.source?.filename || asset.name;
       const previewUrl = loomPersonalAssetsApi.fileUrl(asset.id, latest?.id);
       const mergedTags = Array.from(new Set([...asset.tags, ...(asset.aiTags ?? [])]));
-      const modality = classifyModality(fileHint, mimeType, asset.kind);
-      const subkind = classifySubkind(fileHint, asset.kind);
+      const modality = classifyLibraryModality(fileHint, mimeType, asset.kind);
+      const subkind = classifyLibrarySubkind(fileHint, asset.kind);
       const extLabel =
         modality === "whiteboard"
-          ? "白板"
+          ? t`Board`
           : subkind === "clip"
-            ? "剪辑"
+            ? t`Clip`
             : subkind === "storyboard"
-              ? "分镜"
+              ? t`Storyboard`
               : modality === "presentation"
                 ? "PPT"
                 : extFromName(fileHint, mimeType);
@@ -433,7 +374,7 @@ export function LoomLibraryView({
     }
 
     return out.sort((a, b) => b.createdAtMs - a.createdAtMs);
-  }, [bots, personalAssets]);
+  }, [bots, personalAssets, t]);
 
   const activeItem = useMemo(
     () => (activeItemKey ? (allItems.find((i) => i.key === activeItemKey) ?? null) : null),
@@ -441,19 +382,33 @@ export function LoomLibraryView({
   );
 
   const isStarred = useCallback(
-    (item: LibraryItem) => starredKeys.has(item.key) || (item.rating !== null && item.rating >= 4),
-    [starredKeys],
+    (item: LibraryItem) =>
+      Boolean(item.personalAsset?.favorite) || (item.rating !== null && item.rating >= 4),
+    [],
   );
 
-  const toggleStar = useCallback((item: LibraryItem) => {
-    setStarredKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(item.key)) next.delete(item.key);
-      else next.add(item.key);
-      saveStarredKeys(next);
-      return next;
-    });
-  }, []);
+  const toggleStar = useCallback(
+    (item: LibraryItem) => {
+      const asset = item.personalAsset;
+      if (!asset) return;
+      const nextFavorite = !asset.favorite;
+      setPersonalAssets((prev) =>
+        prev.map((a) => (a.id === asset.id ? { ...a, favorite: nextFavorite } : a)),
+      );
+      void loomPersonalAssetsApi
+        .patch(asset.id, { favorite: nextFavorite, revision: asset.revision })
+        .then((updated) => {
+          setPersonalAssets((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+        })
+        .catch((err) => {
+          setPersonalAssets((prev) =>
+            prev.map((a) => (a.id === asset.id ? { ...a, favorite: asset.favorite } : a)),
+          );
+          showToast(err instanceof Error ? err.message : coreT`Failed to update favorite state`);
+        });
+    },
+    [showToast],
+  );
 
   const collectionFiltered = useMemo(() => {
     const now = Date.now();
@@ -477,14 +432,24 @@ export function LoomLibraryView({
 
   useEffect(() => {
     let mounted = true;
-    void loomDesignSystemsApi
-      .list()
-      .then((res) => {
-        if (mounted) setDesignSystemCount(res.assets.length);
-      })
-      .catch(() => {});
+    const refreshPersonalDesignSystemCount = () => {
+      void loomDesignSystemsApi
+        .list()
+        .then((res) => {
+          if (mounted) {
+            setDesignSystemCount(res.assets.filter((a) => !a.isPreset).length);
+          }
+        })
+        .catch(() => {});
+    };
+    refreshPersonalDesignSystemCount();
+    const unsubscribe = onLoomCanvasEvent(
+      "loom:design-systems-updated",
+      refreshPersonalDesignSystemCount,
+    );
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 
@@ -565,9 +530,9 @@ export function LoomLibraryView({
         });
       }
       await loadPersonalAssets();
-      showToast(`已上传 ${files.length} 个资料`);
+      showToast(t`Uploaded ${files.length} asset(s)`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "上传资料失败");
+      showToast(err instanceof Error ? err.message : t`Failed to upload assets`);
     } finally {
       setUploading(false);
     }
@@ -579,7 +544,11 @@ export function LoomLibraryView({
     try {
       const res = await loomPersonalAssetsApi.updateSettings({ autoAnalyzeOnSave: next });
       setAutoAnalyzeOnSave(res.settings.autoAnalyzeOnSave);
-      showToast(next ? "已开启 AI 自动总结（上传后自动识别摘要与标签）" : "已关闭 AI 自动总结");
+      showToast(
+        next
+          ? t`AI auto-summary enabled (extracts summaries & tags on upload)`
+          : t`AI auto-summary disabled`,
+      );
     } catch {
       setAutoAnalyzeOnSave(!next);
     }
@@ -590,10 +559,12 @@ export function LoomLibraryView({
       const res = await loomPersonalAssetsApi.analyzePending();
       await loadPersonalAssets(true);
       showToast(
-        res.queued > 0 ? `已将 ${res.queued} 项资料加入 AI 分析队列` : "当前资料已全部完成分析",
+        res.queued > 0
+          ? t`Queued ${res.queued} asset(s) for AI analysis`
+          : t`All assets are already analyzed`,
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "启动 AI 分析失败");
+      showToast(err instanceof Error ? err.message : t`Failed to start AI analysis`);
     }
   };
 
@@ -604,14 +575,29 @@ export function LoomLibraryView({
     try {
       await loomPersonalAssetsApi.analyze(assetId, kind);
       await loadPersonalAssets(true);
-      showToast(kind === "prompt" ? "已提交 AI 反推提示词" : "已提交 AI 自动总结");
+      showToast(
+        kind === "prompt" ? t`Submitted AI prompt extraction` : t`Submitted AI auto-summary`,
+      );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "AI 分析启动失败");
+      showToast(err instanceof Error ? err.message : t`Failed to start AI analysis`);
     }
   };
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
   const handleDeleteItems = async (targets: readonly LibraryItem[]) => {
-    const personalIds = targets.filter((t) => t.sourceType === "personal").map((t) => t.id);
+    if (targets.length === 0) return;
+    const firstName = targets[0]?.name ?? "";
+    const ok = await confirm({
+      title:
+        targets.length === 1
+          ? t`Delete asset "${firstName}"?`
+          : t`Delete ${targets.length} selected assets?`,
+      description: t`This will permanently remove them from your personal library and cannot be undone (copies already placed on canvas are unaffected).`,
+      confirmLabel: t`Confirm Delete`,
+    });
+    if (!ok) return;
+    const personalIds = targets.filter((it) => it.sourceType === "personal").map((it) => it.id);
 
     if (personalIds.length > 0) {
       await loomPersonalAssetsApi.remove(personalIds);
@@ -620,7 +606,7 @@ export function LoomLibraryView({
     setActiveItem(null);
     setSelectedKeys(new Set());
     setBatchMode(false);
-    showToast(`已删除 ${targets.length} 项资料`);
+    showToast(t`Deleted ${targets.length} asset(s)`);
   };
 
   const toggleSelectKey = (key: string) => {
@@ -661,7 +647,7 @@ export function LoomLibraryView({
     const cardSelectOverlay = batchMode ? (
       <button
         type="button"
-        aria-label={`选择 ${item.name}`}
+        aria-label={t`Select ${item.name}`}
         onClick={(e) => {
           e.stopPropagation();
           toggleSelectKey(item.key);
@@ -697,13 +683,13 @@ export function LoomLibraryView({
                 className="block max-h-72 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
               />
             ) : (
-              <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-[#F4F2F7] via-card to-[#F0B699]/20 p-4 text-center text-body-sm font-medium text-foreground/80">
+              <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-muted via-card to-[#F0B699]/20 p-4 text-center text-body-sm font-medium text-foreground/80">
                 {item.name}
               </div>
             )}
             <button
               type="button"
-              aria-label="更多操作"
+              aria-label={t`More actions`}
               onClick={(e) => {
                 e.stopPropagation();
                 setActiveItem(item);
@@ -721,18 +707,18 @@ export function LoomLibraryView({
                 }}
                 className="pointer-events-auto rounded-full bg-primary/90 px-4 py-1 text-label font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.22)] hover:bg-primary"
               >
-                使用
+                {t`Use`}
               </button>
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
                 {item.extLabel}
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
               {formatLibraryBytes(item.sizeBytes)}
             </span>
           </div>
@@ -754,7 +740,7 @@ export function LoomLibraryView({
           }`}
         >
           {cardSelectOverlay}
-          <div className="relative flex h-36 w-full items-center justify-center overflow-hidden bg-[#141518]/[0.05] dark:bg-muted/60">
+          <div className="relative flex h-36 w-full items-center justify-center overflow-hidden bg-foreground/[0.05] dark:bg-muted/60">
             {!isClip && !isStoryboard && item.previewUrl ? (
               <video
                 src={item.previewUrl}
@@ -765,29 +751,25 @@ export function LoomLibraryView({
             ) : (
               <div className="flex flex-col items-center gap-2 px-4 text-center">
                 <div className="flex size-10 items-center justify-center rounded-2xl bg-card/90 text-foreground shadow-xs ring-1 ring-border/50">
-                  {isClip ? (
-                    <Scissors className="size-4" />
-                  ) : (
-                    <Film className="size-4" />
-                  )}
+                  {isClip ? <Scissors className="size-4" /> : <Film className="size-4" />}
                 </div>
-                <span className="line-clamp-2 text-[12px] font-medium text-foreground/85">
+                <span className="line-clamp-2 text-label font-medium text-foreground/85">
                   {item.name}
                 </span>
               </div>
             )}
-            <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-[#141518]/75 px-2 py-0.5 text-[10.5px] font-medium text-white backdrop-blur-xs">
-              {isClip ? "剪辑工程" : isStoryboard ? "分镜" : "视频"}
+            <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-[#141518]/75 px-2 py-0.5 text-caption font-medium text-white backdrop-blur-xs">
+              {isClip ? t`Edit Project` : isStoryboard ? t`Storyboard` : t`Video`}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#F0B699]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+              <span className="shrink-0 rounded-sm bg-[#F0B699]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
                 {getFileExtBadge(item)}
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
               {formatLibraryBytes(item.sizeBytes)}
             </span>
           </div>
@@ -799,28 +781,28 @@ export function LoomLibraryView({
       const isPpt = item.modality === "presentation";
       const revision = item.personalAsset?.revision ?? 1;
       const fallbackCover = (
-        <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-[#F4F2F7] via-card to-[#E8EBF4]/70 p-3.5 dark:from-muted/60 dark:to-muted/20">
+        <div className="flex h-full w-full flex-col justify-between bg-gradient-to-br from-muted via-card to-[#E8EBF4]/70 p-3.5 dark:from-muted/60 dark:to-muted/20">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50">
+            <span className="inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-caption font-medium text-foreground shadow-2xs ring-1 ring-border/50">
               {isPpt ? (
                 <Monitor className="size-3 text-muted-foreground" />
               ) : (
                 <Globe className="size-3 text-muted-foreground" />
               )}
-              <span>{isPpt ? "演示文稿" : "网页"}</span>
+              <span>{isPpt ? t`Presentation` : t`Webpage`}</span>
             </span>
             {item.projectTitle ? (
-              <span className="max-w-[110px] truncate text-[10.5px] text-muted-foreground">
+              <span className="max-w-[110px] truncate text-caption text-muted-foreground">
                 {item.projectTitle}
               </span>
             ) : null}
           </div>
           <div className="flex flex-col gap-1">
-            <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-foreground">
+            <p className="line-clamp-2 text-body font-semibold leading-snug text-foreground">
               {item.name}
             </p>
             {item.description ? (
-              <p className="line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p>
+              <p className="line-clamp-1 text-caption text-muted-foreground">{item.description}</p>
             ) : null}
           </div>
         </div>
@@ -853,23 +835,23 @@ export function LoomLibraryView({
               }`}
               fallback={fallbackCover}
             />
-            <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50 backdrop-blur-xs">
+            <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-card/90 px-2 py-0.5 text-caption font-medium text-foreground shadow-2xs ring-1 ring-border/50 backdrop-blur-xs">
               {isPpt ? (
                 <Monitor className="size-3 text-muted-foreground" />
               ) : (
                 <Globe className="size-3 text-muted-foreground" />
               )}
-              <span>{isPpt ? "演示文稿" : "网页"}</span>
+              <span>{isPpt ? t`Presentation` : t`Webpage`}</span>
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
                 {getFileExtBadge(item)}
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
               {formatLibraryBytes(item.sizeBytes)}
             </span>
           </div>
@@ -897,28 +879,28 @@ export function LoomLibraryView({
             }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-[10.5px] font-medium text-foreground shadow-2xs ring-1 ring-border/50">
+              <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-caption font-medium text-foreground shadow-2xs ring-1 ring-border/50">
                 <Workflow className="size-3 text-muted-foreground" />
-                <span>思考白板</span>
+                <span>{t`Whiteboard`}</span>
               </span>
               {item.projectTitle ? (
-                <span className="max-w-[110px] truncate text-[10.5px] text-muted-foreground">
+                <span className="max-w-[110px] truncate text-caption text-muted-foreground">
                   {item.projectTitle}
                 </span>
               ) : null}
             </div>
-            <p className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-foreground">
+            <p className="line-clamp-2 text-body font-semibold leading-snug text-foreground">
               {item.name}
             </p>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/30 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
-                白板
+              <span className="shrink-0 rounded-sm bg-[#C7BEDB]/30 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
+                {t`Board`}
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
               {formatLibraryBytes(item.sizeBytes)}
             </span>
           </div>
@@ -943,7 +925,7 @@ export function LoomLibraryView({
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                aria-label={playing ? "暂停音频" : "播放音频"}
+                aria-label={playing ? t`Pause audio` : t`Play audio`}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleToggleAudio(item);
@@ -970,12 +952,12 @@ export function LoomLibraryView({
           </div>
           <div className="flex items-center justify-between gap-2 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#F0B699]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+              <span className="shrink-0 rounded-sm bg-[#F0B699]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
                 {item.extLabel}
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
               {formatLibraryBytes(item.sizeBytes)}
             </span>
           </div>
@@ -996,28 +978,28 @@ export function LoomLibraryView({
         >
           {cardSelectOverlay}
           <div className="p-2.5">
-            <p className="mb-1.5 truncate text-[11px] font-medium text-muted-foreground">
-              {item.description || "数据表格"}
+            <p className="mb-1.5 truncate text-caption font-medium text-muted-foreground">
+              {item.description || t`Data Table`}
             </p>
-            <div className="overflow-hidden rounded-lg border border-border/60 text-[11px]">
-              <div className="grid grid-cols-2 bg-[#2E9E5B]/10 px-2.5 py-1 font-medium text-foreground">
-                <span>字段</span>
-                <span>数值</span>
+            <div className="overflow-hidden rounded-lg border border-border/60 text-caption">
+              <div className="grid grid-cols-2 bg-success/10 px-2.5 py-1 font-medium text-foreground">
+                <span>{t`Field`}</span>
+                <span>{t`Value`}</span>
               </div>
               <div className="grid grid-cols-2 border-t border-border/40 px-2.5 py-1 text-muted-foreground">
                 <span className="truncate">{item.name.replace(/\.[^.]+$/, "")}</span>
-                <span className="text-foreground">已就绪</span>
+                <span className="text-foreground">{t`Ready`}</span>
               </div>
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-[#2E9E5B]/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#242424] dark:text-foreground">
+              <span className="shrink-0 rounded-sm bg-success/15 px-1.5 py-0.5 font-mono text-caption font-medium text-[#242424] dark:text-foreground">
                 {item.extLabel}
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
               {formatLibraryBytes(item.sizeBytes)}
             </span>
           </div>
@@ -1037,7 +1019,7 @@ export function LoomLibraryView({
           }`}
         >
           {cardSelectOverlay}
-          <div className="m-2 rounded-lg bg-muted/60 p-2.5 font-mono text-[11px] leading-relaxed text-foreground">
+          <div className="m-2 rounded-lg bg-muted/60 p-2.5 font-mono text-caption leading-relaxed text-foreground">
             <p className="truncate">
               <span className="mr-1.5 text-muted-foreground">1</span>
               {item.name}
@@ -1049,12 +1031,12 @@ export function LoomLibraryView({
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+              <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
                 {item.extLabel}
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
               {formatLibraryBytes(item.sizeBytes)}
             </span>
           </div>
@@ -1076,14 +1058,14 @@ export function LoomLibraryView({
           {cardSelectOverlay}
           <div className="m-2 flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
             <div className="flex items-center justify-between">
-              <span className="rounded-sm bg-destructive/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-destructive">
+              <span className="rounded-sm bg-destructive/15 px-1.5 py-0.5 font-mono text-caption font-medium text-destructive">
                 PDF
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 {formatLibraryBytes(item.sizeBytes)}
               </span>
             </div>
-            <p className="truncate text-[13px] font-semibold text-foreground">
+            <p className="truncate text-body-sm font-semibold text-foreground">
               {item.name.replace(/\.pdf$/i, "")}
             </p>
             <div className="flex flex-col gap-1.5">
@@ -1093,7 +1075,7 @@ export function LoomLibraryView({
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 rounded-sm bg-destructive/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-destructive">
+              <span className="shrink-0 rounded-sm bg-destructive/15 px-1.5 py-0.5 font-mono text-caption font-medium text-destructive">
                 PDF
               </span>
               <span className="truncate text-body-sm text-foreground">{item.name}</span>
@@ -1114,7 +1096,7 @@ export function LoomLibraryView({
       >
         {cardSelectOverlay}
         <div className="flex flex-col gap-1.5 p-3.5">
-          <h3 className="truncate text-[14px] font-semibold text-foreground">{item.name}</h3>
+          <h3 className="truncate text-body font-semibold text-foreground">{item.name}</h3>
           {item.description ? (
             <p className="line-clamp-3 text-body-sm leading-relaxed text-muted-foreground">
               {item.description}
@@ -1123,12 +1105,12 @@ export function LoomLibraryView({
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+            <span className="shrink-0 rounded-sm bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption font-medium text-foreground">
               {item.extLabel}
             </span>
             <span className="truncate text-body-sm text-foreground">{item.name}</span>
           </div>
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
             {formatLibraryBytes(item.sizeBytes)}
           </span>
         </div>
@@ -1162,19 +1144,19 @@ export function LoomLibraryView({
       <ShellTopBarSlot owner="library">
         {/* Left: Title + View Mode Segmented Switcher */}
         <div className="app-no-drag flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
-            资料库
+          <span className="shrink-0 text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
+            {t`Library`}
           </span>
           <div
             role="tablist"
-            aria-label="资料视图切换"
+            aria-label={t`Library view switcher`}
             className="flex h-8 items-center gap-0.5 rounded-full bg-secondary/90 p-0.5"
           >
             {(
               [
-                { id: "masonry", label: "瀑布流", icon: LayoutGrid },
-                { id: "list", label: "列表", icon: List },
-                { id: "graph", label: "图谱", icon: Waypoints },
+                { id: "masonry", label: t`Masonry`, icon: LayoutGrid },
+                { id: "list", label: t`List`, icon: List },
+                { id: "graph", label: t`Graph`, icon: Waypoints },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -1186,7 +1168,7 @@ export function LoomLibraryView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setViewMode(tab.id)}
-                  className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-label font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     active
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -1207,15 +1189,17 @@ export function LoomLibraryView({
             role="switch"
             aria-checked={autoAnalyzeOnSave}
             onClick={() => void handleToggleAutoAnalyze()}
-            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary/80 px-3 text-[12px] font-medium text-foreground transition-colors duration-120 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary/80 px-3 text-label font-medium text-foreground transition-colors duration-120 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {activeAnalysisCount > 0 ? (
-              <Loader2 className="size-3.5 animate-spin text-primary" />
+              <LoaderCircle className="size-3.5 animate-spin text-primary" />
             ) : (
               <Sparkles className="size-3.5 text-foreground/80" />
             )}
             <span>
-              {activeAnalysisCount > 0 ? `AI 总结中 (${activeAnalysisCount})` : "AI 自动总结"}
+              {activeAnalysisCount > 0
+                ? t`AI Summarizing (${activeAnalysisCount})`
+                : t`AI Auto-Summary`}
             </span>
             <span
               aria-hidden="true"
@@ -1231,14 +1215,14 @@ export function LoomLibraryView({
               setBatchMode((prev) => !prev);
               setSelectedKeys(new Set());
             }}
-            className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               batchMode
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             }`}
           >
             <CheckSquare className="size-3.5" />
-            <span>{batchMode ? "退出多选" : "批量选择"}</span>
+            <span>{batchMode ? t`Done selecting` : t`Select`}</span>
           </button>
 
           <input
@@ -1255,14 +1239,14 @@ export function LoomLibraryView({
             type="button"
             disabled={uploading}
             onClick={() => uploadInputRef.current?.click()}
-            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {uploading ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <LoaderCircle className="size-3.5 animate-spin" />
             ) : (
               <Upload className="size-3.5" />
             )}
-            <span>{uploading ? "上传中…" : "上传资料"}</span>
+            <span>{uploading ? t`Uploading…` : t`Upload`}</span>
           </button>
         </div>
       </ShellTopBarSlot>
@@ -1271,29 +1255,25 @@ export function LoomLibraryView({
       <aside className="relative flex w-56 shrink-0 flex-col justify-between border-e border-border/50 bg-card/65 p-3 backdrop-blur-md">
         <div className="rk-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
           {/* Search Pill */}
-          <form
-            role="search"
-            onSubmit={(e) => e.preventDefault()}
-            className="flex h-8 items-center gap-2 rounded-full border border-border/70 bg-card px-3 transition-colors focus-within:border-foreground/25 focus-within:ring-1 focus-within:ring-border"
-          >
-            <Search className="size-3.5 shrink-0 text-muted-foreground" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="搜索资料名称或标签"
-              placeholder="搜索资料名称、标签..."
-              className="w-full bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground outline-none"
+          <form role="search" onSubmit={(e) => e.preventDefault()}>
+            <ListSearchInput
+              query={searchQuery}
+              setQuery={setSearchQuery}
+              label={t`Search assets or tags`}
+              placeholder={t`Search name, tags...`}
+              shape="pill"
+              size="sm"
+              surface="card"
             />
           </form>
 
           {/* Primary Collections */}
           <div className="flex flex-col gap-1">
             {[
-              { id: "all" as const, label: "全部资料", icon: Package, count: stats.total },
-              { id: "recent" as const, label: "最近", icon: Clock, count: stats.recent },
-              { id: "starred" as const, label: "星标收藏", icon: Star, count: undefined },
-              { id: "unarchived" as const, label: "未归档", icon: Inbox, count: stats.unarchived },
+              { id: "all" as const, label: t`All Assets`, icon: Package, count: stats.total },
+              { id: "recent" as const, label: t`Recent`, icon: Clock, count: stats.recent },
+              { id: "starred" as const, label: t`Starred`, icon: Star, count: undefined },
+              { id: "unarchived" as const, label: t`Unarchived`, icon: Inbox, count: stats.unarchived },
             ].map((entry) => {
               const Icon = entry.icon;
               const active = collection === entry.id && !selectedBotId;
@@ -1312,12 +1292,12 @@ export function LoomLibraryView({
                       : "border border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground"
                   }`}
                 >
-                  <span className="inline-flex items-center gap-2 text-[12px]">
+                  <span className="inline-flex items-center gap-2 text-label">
                     <Icon className="size-3.5" />
                     <span>{entry.label}</span>
                   </span>
                   {entry.count !== undefined ? (
-                    <span className="font-mono text-[12px] tabular-nums">{entry.count}</span>
+                    <span className="font-mono text-label tabular-nums">{entry.count}</span>
                   ) : null}
                 </button>
               );
@@ -1327,7 +1307,7 @@ export function LoomLibraryView({
           {/* Bots */}
           <div className="flex flex-col gap-1.5 pt-1">
             <div className="flex items-center justify-between px-2">
-              <span className="text-label font-medium text-muted-foreground">智能体</span>
+              <span className="text-label font-medium text-muted-foreground">{t`Assistants`}</span>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -1358,7 +1338,7 @@ export function LoomLibraryView({
                       <span className="truncate text-body-sm text-foreground">{bot.name}</span>
                     </span>
                     {count > 0 ? (
-                      <span className="font-mono text-[12px] tabular-nums text-muted-foreground">
+                      <span className="font-mono text-label tabular-nums text-muted-foreground">
                         {count}
                       </span>
                     ) : null}
@@ -1372,11 +1352,9 @@ export function LoomLibraryView({
         {/* Bottom Storage Summary */}
         <div className="pt-2">
           <div className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-card p-2.5">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="text-muted-foreground">云端素材空间</span>
-              <span className="font-mono text-[12px] tabular-nums text-foreground">
-                {usedMb} MB
-              </span>
+            <div className="flex items-center justify-between text-label">
+              <span className="text-muted-foreground">{t`Cloud Asset Storage`}</span>
+              <span className="font-mono text-label tabular-nums text-foreground">{usedMb} MB</span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
@@ -1403,7 +1381,7 @@ export function LoomLibraryView({
             onUseInChat={(item) => onUseInChat([item])}
             onAddToCanvas={async (item) => {
               await onAddToCanvas([item]);
-              showToast(`已将「${item.name}」加入画布`);
+              showToast(t`Added "${item.name}" to canvas`);
             }}
           />
         ) : (
@@ -1412,12 +1390,14 @@ export function LoomLibraryView({
             <div className="flex items-center justify-between gap-3">
               <div
                 role="tablist"
-                aria-label="模态筛选"
+                aria-label={t`Filter by format`}
                 className="flex flex-wrap items-center gap-1.5"
               >
                 {MODALITY_FILTERS.map((mod) => {
                   const active = modalityFilter === mod.id;
                   const count = modalityCounts[mod.id];
+                  const modDescriptor = MODALITY_FILTER_LABELS[mod.id];
+                  const modLabel = modDescriptor ? i18n._(modDescriptor) : mod.label;
                   return (
                     <button
                       key={mod.id}
@@ -1431,47 +1411,55 @@ export function LoomLibraryView({
                           : "border border-white/80 bg-card/90 text-muted-foreground hover:text-foreground dark:border-border"
                       }`}
                     >
-                      {mod.label} {count}
+                      {modLabel} {count}
                     </button>
                   );
                 })}
               </div>
-              <span className="hidden shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums sm:inline">
-                按时间倒序
+              <span className="hidden shrink-0 font-mono text-label text-muted-foreground tabular-nums sm:inline">
+                {t`Newest first`}
               </span>
             </div>
 
             {modalityFilter === "design-systems" ? (
-              <LoomDesignAssetsView embedded onCountChange={setDesignSystemCount} />
+              <LoomDesignAssetsView
+                embedded
+                scope="library"
+                onCountChange={setDesignSystemCount}
+                onBrowseMarket={onBrowseDesignSystemMarket}
+                onUseInChat={onUseDesignSystem}
+              />
             ) : loadingPersonal && allItems.length === 0 ? (
               <div className="flex flex-1 items-center justify-center py-20 text-body-sm text-muted-foreground">
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                <span>正在加载资料库…</span>
+                <LoaderCircle className="mr-2 size-4 animate-spin" />
+                <span>{t`Loading library…`}</span>
               </div>
             ) : visibleItems.length === 0 ? (
               <div className="flex flex-1 items-center justify-center p-6">
                 <section className="flex w-full max-w-[440px] flex-col items-start gap-5">
-                  <span className="font-mono text-[12px] tracking-wide text-muted-foreground">
-                    创作资料库 · 暂无匹配
+                  <span className="font-mono text-label tracking-wide text-muted-foreground">
+                    {t`Asset Library · No Matches`}
                   </span>
                   <div className="flex flex-col gap-2">
-                    <h2 className="text-[22px] font-semibold leading-[28px] tracking-[-0.44px] text-foreground">
-                      {allItems.length === 0 ? "资料库还没有文件" : "当前筛选下没有资料"}
-                    </h2>
-                    <p className="text-[14px] leading-relaxed text-muted-foreground">
+                    <h2 className="text-heading2 font-semibold leading-[28px] tracking-[-0.44px] text-foreground">
                       {allItems.length === 0
-                        ? "可直接拖拽或点击上传图片、音频、文档、表格与代码，随时发给助手或加入画布。"
-                        : "可以重置筛选条件查看全部资料，或继续上传新的参考文件。"}
+                        ? t`Your library has no files yet`
+                        : t`No assets match current filters`}
+                    </h2>
+                    <p className="text-body leading-relaxed text-muted-foreground">
+                      {allItems.length === 0
+                        ? t`Drag and drop or click to upload images, audio, documents, spreadsheets, and code to reuse with assistants or on the canvas.`
+                        : t`Reset filters to view all assets, or upload new reference files.`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => uploadInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-[13px] font-medium text-primary-foreground shadow-[0_4px_14px_rgba(20,21,24,0.16)] transition-colors hover:bg-primary/90"
+                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground shadow-[0_4px_14px_rgba(20,21,24,0.16)] transition-colors hover:bg-primary/90"
                     >
                       <Upload className="size-4" />
-                      <span>上传资料</span>
+                      <span>{t`Upload`}</span>
                     </button>
                     {allItems.length > 0 ? (
                       <button
@@ -1482,9 +1470,9 @@ export function LoomLibraryView({
                           setSelectedBotId(null);
                           setModalityFilter("all");
                         }}
-                        className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-5 py-2 text-[13px] font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                        className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-5 py-2 text-body-sm font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
                       >
-                        <span>重置筛选</span>
+                        <span>{t`Reset Filters`}</span>
                       </button>
                     ) : null}
                   </div>
@@ -1495,11 +1483,11 @@ export function LoomLibraryView({
                 {groupedListItems.map((group) => (
                   <section key={group.label} className="flex flex-col gap-2">
                     <div className="flex items-center justify-between px-1">
-                      <h2 className="text-[12px] font-medium text-muted-foreground">
+                      <h2 className="text-label font-medium text-muted-foreground">
                         {group.label}
                       </h2>
-                      <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-                        {group.items.length} 项
+                      <span className="font-mono text-label text-muted-foreground tabular-nums">
+                        {t`${group.items.length} items`}
                       </span>
                     </div>
 
@@ -1520,13 +1508,11 @@ export function LoomLibraryView({
                           >
                             <div className="flex min-w-0 flex-1 items-center gap-3">
                               {batchMode ? (
-                                <input
-                                  type="checkbox"
-                                  aria-label={`选择 ${item.name}`}
+                                <Checkbox
+                                  aria-label={t`Select ${item.name}`}
                                   checked={checked}
-                                  onChange={() => toggleSelectKey(item.key)}
+                                  onCheckedChange={() => toggleSelectKey(item.key)}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="size-4 shrink-0 rounded-[6px] border-border accent-primary"
                                 />
                               ) : null}
 
@@ -1547,7 +1533,7 @@ export function LoomLibraryView({
                                   <Monitor className="size-[18px]" />
                                 </div>
                               ) : item.modality === "whiteboard" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#F4F2F7] text-foreground dark:bg-muted">
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-muted text-foreground">
                                   <Workflow className="size-[18px]" />
                                 </div>
                               ) : item.modality === "video" ? (
@@ -1559,35 +1545,35 @@ export function LoomLibraryView({
                                   )}
                                 </div>
                               ) : item.modality === "doc" ? (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-[12px] font-medium text-foreground">
-                                  {extBadge === "FILE" ? "文本" : extBadge}
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-[#C7BEDB]/40 bg-[#C7BEDB]/25 text-label font-medium text-foreground">
+                                  {extBadge === "FILE" ? t`TEXT` : extBadge}
                                 </div>
                               ) : item.modality === "audio" ? (
                                 <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-muted text-foreground">
                                   <AudioLines className="size-[18px]" />
                                 </div>
                               ) : (
-                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-muted font-mono text-[11px] font-medium text-foreground">
+                                <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-muted font-mono text-caption font-medium text-foreground">
                                   {extBadge}
                                 </div>
                               )}
 
                               <div className="flex min-w-0 flex-col gap-0.5">
                                 <div className="flex min-w-0 items-center gap-2">
-                                  <span className="truncate text-[14px] font-semibold leading-5 tracking-[-0.14px] text-foreground">
+                                  <span className="truncate text-body font-semibold leading-5 tracking-[-0.14px] text-foreground">
                                     {item.name}
                                   </span>
                                   {primaryTag ? (
-                                    <span className="shrink-0 rounded-full bg-[#F4F2F7] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:bg-muted">
+                                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption font-medium text-muted-foreground dark:bg-muted">
                                       #{primaryTag}
                                     </span>
                                   ) : item.modality === "image" || item.modality === "doc" ? (
-                                    <span className="shrink-0 rounded-[6px] bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                                    <span className="shrink-0 rounded-[6px] bg-[#C7BEDB]/35 px-1.5 py-0.5 font-mono text-caption text-foreground">
                                       {extBadge}
                                     </span>
                                   ) : null}
                                 </div>
-                                <p className="truncate text-[12px] leading-[18px] text-muted-foreground tabular-nums">
+                                <p className="truncate text-label leading-[18px] text-muted-foreground tabular-nums">
                                   {formatLibraryBytes(item.sizeBytes)}
                                   {item.description ? ` · ${item.description}` : ""}
                                 </p>
@@ -1596,7 +1582,7 @@ export function LoomLibraryView({
 
                             <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
                               {bot ? (
-                                <span className="hidden items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground sm:inline-flex">
+                                <span className="hidden items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-0.5 text-label font-medium text-muted-foreground sm:inline-flex">
                                   <BotAvatar
                                     avatarSet={bot.avatarSet}
                                     color={bot.color}
@@ -1608,7 +1594,7 @@ export function LoomLibraryView({
                                 </span>
                               ) : null}
 
-                              <span className="w-11 text-right font-mono text-[12px] text-muted-foreground tabular-nums">
+                              <span className="w-11 text-right font-mono text-label text-muted-foreground tabular-nums">
                                 {formatTimeHHmm(item.createdAtMs)}
                               </span>
 
@@ -1618,33 +1604,30 @@ export function LoomLibraryView({
                                   e.stopPropagation();
                                   onUseInChat([item]);
                                 }}
-                                className="rounded-full bg-primary px-3 py-1 text-[12px] font-medium text-primary-foreground opacity-0 transition-opacity duration-150 hover:bg-primary/90 group-hover:opacity-100"
+                                className="rounded-full bg-primary px-3 py-1 text-label font-medium text-primary-foreground opacity-0 transition-opacity duration-150 hover:bg-primary/90 group-hover:opacity-100"
                               >
-                                使用
+                                {t`Use`}
                               </button>
 
                               <button
                                 type="button"
-                                aria-label={starred ? "取消星标" : "星标收藏"}
+                                aria-label={starred ? t`Unstar` : t`Star`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   toggleStar(item);
                                 }}
                                 className={`flex size-8 items-center justify-center rounded-full transition-all duration-150 hover:bg-muted ${
                                   starred
-                                    ? "text-[#C47000] opacity-100"
+                                    ? "text-warning opacity-100"
                                     : "text-muted-foreground opacity-0 group-hover:opacity-100"
                                 }`}
                               >
-                                <Star
-                                  className="size-4"
-                                  fill={starred ? "currentColor" : "none"}
-                                />
+                                <Star className="size-4" fill={starred ? "currentColor" : "none"} />
                               </button>
 
                               <button
                                 type="button"
-                                aria-label="更多操作"
+                                aria-label={t`More actions`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setActiveItem(item);
@@ -1676,7 +1659,7 @@ export function LoomLibraryView({
         {batchMode && selectedItems.length > 0 ? (
           <div className="pointer-events-auto fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/80 bg-card/95 px-4 py-2 shadow-[0_12px_36px_rgba(20,21,24,0.16)] backdrop-blur-md dark:border-border">
             <span className="px-2 text-label font-medium text-foreground tabular-nums">
-              已选 {selectedItems.length} 项
+              {t`${selectedItems.length} selected`}
             </span>
             <button
               type="button"
@@ -1684,7 +1667,7 @@ export function LoomLibraryView({
               className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-label font-medium text-primary-foreground"
             >
               <MessageSquare className="size-3.5" />
-              <span>发到对话</span>
+              <span>{t`Send to chat`}</span>
             </button>
             <button
               type="button"
@@ -1692,12 +1675,12 @@ export function LoomLibraryView({
                 await onAddToCanvas(selectedItems);
                 setBatchMode(false);
                 setSelectedKeys(new Set());
-                showToast(`已将 ${selectedItems.length} 项加入画布`);
+                showToast(t`Added ${selectedItems.length} item(s) to canvas`);
               }}
               className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground hover:bg-muted/80"
             >
               <PlusSquare className="size-3.5" />
-              <span>加入画布</span>
+              <span>{t`Add to canvas`}</span>
             </button>
             <button
               type="button"
@@ -1705,11 +1688,11 @@ export function LoomLibraryView({
               className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-3 py-1 text-label font-medium text-destructive hover:bg-destructive/20"
             >
               <Trash2 className="size-3.5" />
-              <span>删除</span>
+              <span>{t`Delete`}</span>
             </button>
             <button
               type="button"
-              aria-label="取消多选"
+              aria-label={t`Cancel selection`}
               onClick={() => {
                 setBatchMode(false);
                 setSelectedKeys(new Set());
@@ -1760,21 +1743,22 @@ export function LoomLibraryView({
         }}
         onAddToCanvas={async (item) => {
           await onAddToCanvas([item]);
-          showToast(`已将「${item.name}」加入画布`);
+          showToast(t`Added "${item.name}" to canvas`);
         }}
         onDelete={async (item) => {
           await handleDeleteItems([item]);
         }}
         onPersonalAssetUpdated={(updated) => {
           setPersonalAssets((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
-          showToast("素材档案已保存");
+          showToast(t`Asset details saved`);
         }}
         onAnalyzeAsset={handleAnalyzeAsset}
         onSavedArtifact={() => {
           void loadPersonalAssets(true);
-          showToast("已存入个人资料库");
+          showToast(t`Saved to personal library`);
         }}
       />
+      {confirmDialog}
     </div>
   );
 }

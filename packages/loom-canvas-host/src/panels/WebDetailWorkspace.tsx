@@ -1,5 +1,6 @@
 import { Monitor, PanelLeft, PanelRight, Smartphone, Tablet } from "lucide-react";
 import React from "react";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
 import {
   type LoomWebEditorHandle,
   type LoomWebEditorUiState,
@@ -39,12 +40,16 @@ export function formatWebSelectionPrompt(
   filePath: string,
   fileName: string,
   selection: LoomWebSelectionContext,
+  locale?: string | null,
 ): string {
+  const zh = isZhLocale(locale);
   const snippet = selection.html.trim();
   const excerpt = selection.text.trim();
   return [
-    `[网页元素：${fileName} (${filePath}) · <${selection.tag}> ${selection.label}]`,
-    excerpt ? `元素文本：${excerpt}` : "",
+    zh
+      ? `[网页元素：${fileName} (${filePath}) · <${selection.tag}> ${selection.label}]`
+      : `[Webpage element: ${fileName} (${filePath}) · <${selection.tag}> ${selection.label}]`,
+    excerpt ? `${zh ? "元素文本：" : "Element text: "}${excerpt}` : "",
     snippet ? `\`\`\`html\n${snippet}\n\`\`\`` : "",
   ]
     .filter(Boolean)
@@ -56,18 +61,26 @@ export function buildWebPageScopedPrompt(input: {
   fileName: string;
   userPrompt: string;
   selections?: readonly LoomWebSelectionContext[];
+  locale?: string | null;
 }): string {
+  const zh = isZhLocale(input.locale);
   const sections: string[] = [
-    `[当前网页编辑指令 · 仅修改当前页面：${input.fileName} (${input.filePath})]`,
-    "作用域要求：请仅针对当前这一个网页文件进行修改和回写，保持页面整体风格与其余区块协调；务必将更新后的完整 HTML 直接写回该文件路径（add_to_canvas=false），不要新建其他页面或改动其他画布卡片。",
+    zh
+      ? `[当前网页编辑指令 · 仅修改当前页面：${input.fileName} (${input.filePath})]`
+      : `[Webpage Edit Instruction · Current page only: ${input.fileName} (${input.filePath})]`,
+    zh
+      ? "作用域要求：请仅针对当前这一个网页文件进行修改和回写，保持页面整体风格与其余区块协调；务必将更新后的完整 HTML 直接写回该文件路径（add_to_canvas=false），不要新建其他页面或改动其他画布卡片。"
+      : "Scope: Modify and write back ONLY this webpage file while preserving overall style and other sections. Write the complete updated HTML directly to this path (add_to_canvas=false); do not create new pages or alter other canvas cards.",
   ];
   if (input.selections && input.selections.length > 0) {
     const blocks = input.selections.map((sel, index) => {
       const snippet = sel.html.trim();
       const excerpt = sel.text.trim();
       return [
-        `选中区块 ${index + 1}：${formatWebSelectionChipLabel(sel)}（DOM 路径：${sel.path || "root"}）`,
-        excerpt ? `区块文本：${excerpt}` : "",
+        zh
+          ? `选中区块 ${index + 1}：${formatWebSelectionChipLabel(sel)}（DOM 路径：${sel.path || "root"}）`
+          : `Selected block ${index + 1}: ${formatWebSelectionChipLabel(sel)} (DOM path: ${sel.path || "root"})`,
+        excerpt ? `${zh ? "区块文本：" : "Block text: "}${excerpt}` : "",
         snippet ? `\`\`\`html\n${snippet}\n\`\`\`` : "",
       ]
         .filter(Boolean)
@@ -75,7 +88,7 @@ export function buildWebPageScopedPrompt(input: {
     });
     sections.push(blocks.join("\n\n"));
   }
-  sections.push(`修改要求：\n${input.userPrompt.trim()}`);
+  sections.push(`${zh ? "修改要求：" : "Requested changes:"}\n${input.userPrompt.trim()}`);
   return sections.join("\n\n");
 }
 
@@ -115,7 +128,7 @@ const DEFAULT_WEB_UI_STATE: LoomWebEditorUiState = {
 };
 
 export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
-  const isEn = (props.locale ?? "zh-CN").toLowerCase().startsWith("en");
+  const isEn = !isZhLocale(props.locale);
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [currentHtml, setCurrentHtml] = React.useState(props.initialHtml);
   const [editorUi, setEditorUi] = React.useState<LoomWebEditorUiState>(DEFAULT_WEB_UI_STATE);
@@ -145,7 +158,7 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
     setCurrentHtml(initialHtml);
     setEditorUi(DEFAULT_WEB_UI_STATE);
 
-    const displayName = webPageDisplayName(filePath);
+    const displayName = webPageDisplayName(filePath, propsRef.current.locale);
     handleRef.current = mountLoomWebEditor(el, {
       agentId,
       filePath,
@@ -171,12 +184,12 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
         void (async () => {
           await handleRef.current?.flushSave();
           const latest = propsRef.current;
-          const en = (latest.locale ?? "zh-CN").toLowerCase().startsWith("en");
+          const en = !isZhLocale(latest.locale);
           if (targetSelection) {
             if (latest.onAttachSelection) {
               latest.onAttachSelection(targetSelection);
             } else {
-              latest.onStageText(formatWebSelectionPrompt(filePath, latest.fileName, targetSelection));
+              latest.onStageText(formatWebSelectionPrompt(filePath, latest.fileName, targetSelection, latest.locale));
             }
             latest.toast?.success?.(en ? "Section added to input below" : "已将所选区块填入下方输入框");
           }
@@ -186,7 +199,9 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
       onWriteHtml: async (path, html) => {
         const latest = propsRef.current;
         if (latest.readOnly) {
-          latest.toast?.error?.("当前为只读权限，无法修改共享网页");
+          latest.toast?.error?.(
+            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享网页", "Read-only permission: cannot modify shared webpage"),
+          );
           throw new Error("read-only");
         }
         setCurrentHtml(html);

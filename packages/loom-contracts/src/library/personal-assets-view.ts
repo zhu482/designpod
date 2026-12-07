@@ -54,8 +54,15 @@ export function personalAssetToStoredRow(
   const mime = version?.mime || defaultMimeForKind(asset.kind);
   const displayName = version?.filename || asset.name;
   const previewKind = personalAssetPreviewKind(asset, mime, displayName);
-  const ownerAgentId = asset.source.projectId?.trim() || null;
-  const ownerAgentName = ownerAgentId ? agentNameById.get(ownerAgentId) : undefined;
+  const rawProjectId = asset.source.projectId?.trim() || null;
+  const bareBotId =
+    rawProjectId && rawProjectId.includes("::")
+      ? rawProjectId.slice(rawProjectId.lastIndexOf("::") + 2).trim() || rawProjectId
+      : rawProjectId;
+  const ownerAgentId = bareBotId;
+  const ownerAgentName = rawProjectId
+    ? (agentNameById.get(rawProjectId) ?? (bareBotId ? agentNameById.get(bareBotId) : undefined))
+    : undefined;
   return {
     id: asset.id,
     name: asset.name || displayName,
@@ -181,7 +188,9 @@ export function mergeLibraryRows<TRow extends LoomStoredFileRow = LoomStoredFile
     }
   }
 
-  const mergedRows = [...standaloneRows, ...chatFiles].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const mergedRows = [...standaloneRows, ...chatFiles].sort(
+    (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+  );
   return {
     mergedRows,
     metadataByRowId,

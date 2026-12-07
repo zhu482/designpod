@@ -7,8 +7,12 @@ import {
   openAiCompatibleConnectReady,
   providerDisplayName,
 } from "@opendesignbot/contracts";
-import { connectionFormFields, pickCatalogModelId, popularModelProvidersFirst } from "@opendesignbot/core";
-import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+import {
+  connectionFormFields,
+  pickCatalogModelId,
+  popularModelProvidersFirst,
+} from "@opendesignbot/core";
+import { localizeEndpointPreset, localizeModelEntry } from "@opendesignbot/i18n/model-provider";
 import { useMemo, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
@@ -27,9 +31,15 @@ type ProviderAuth = "sign-in" | "key";
 const MAIN_PROVIDER_OPTIONS: ReadonlyArray<{ provider: string; auth?: ProviderAuth }> = [
   { provider: "openai-codex" },
   { provider: "anthropic", auth: "sign-in" },
+  { provider: "kimi-coding", auth: "sign-in" },
+  { provider: "minimax-cn", auth: "sign-in" },
+  { provider: "openrouter", auth: "sign-in" },
+  { provider: "github-copilot" },
+  { provider: "xai", auth: "sign-in" },
+  { provider: "minimax", auth: "sign-in" },
   { provider: "openai" },
   { provider: "anthropic", auth: "key" },
-  { provider: "openrouter" },
+  { provider: "openrouter", auth: "key" },
   { provider: "google" },
 ];
 
@@ -52,7 +62,7 @@ export function useOnboardingModel({
   billingEnabled: boolean;
   onConnected: () => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const [providerAuth, setProviderAuth] = useState<ProviderAuth | undefined>();
   const [credits, setCredits] = useState(false);
   const [manualModelId, setManualModelId] = useState(false);
@@ -78,6 +88,7 @@ export function useOnboardingModel({
     gatewayId,
     projectId,
     region,
+    resourceName,
     headerRows,
     isOpenAiCompatible,
     modelId,
@@ -161,7 +172,7 @@ export function useOnboardingModel({
             item,
             ...(entry.endpointPresets ?? []).map((preset) => ({
               value: `${ENDPOINT_PRESET_OPTION}${preset.baseUrl}`,
-              label: preset.name,
+              label: localizeEndpointPreset(preset, i18n.locale).name,
             })),
           ];
         }),
@@ -169,8 +180,8 @@ export function useOnboardingModel({
       (option) => option.label,
     );
     return { main, rest };
-  }, [billingEnabled, providers, t]);
-  // API-only options for the dedicated "配置 API" tab (excludes OAuth-only subscription and local CLI entries).
+  }, [billingEnabled, i18n.locale, providers, t]);
+  // API-only options for the dedicated API configuration tab (excludes OAuth-only subscription and local CLI entries).
   const apiProviderOptions = useMemo(() => {
     const byId = new Map(providers.map((entry) => [entry.provider, entry]));
     const isExcludedApiOption = (value: string) => {
@@ -178,7 +189,7 @@ export function useOnboardingModel({
       if (value.endsWith(":sign-in")) return true;
       const entry = byId.get(value);
       if (entry?.auth === "oauth") return true;
-      if (entry?.billing === "本机 CLI") return true;
+      if (entry?.billing === "本机 CLI" || entry?.billing === "Local CLI") return true;
       if (entry?.credentialIds?.every((id) => id.startsWith("cli:"))) return true;
       return false;
     };
@@ -272,6 +283,7 @@ export function useOnboardingModel({
             gatewayId,
             projectId,
             region,
+            resourceName,
           }),
           modelId,
           label: selected?.providerName ?? provider,
@@ -319,7 +331,9 @@ export function useOnboardingModel({
     );
     chooseProvider(optionValue);
     if (!entry?.id) {
-      setError("当前服务目录未启用该订阅服务，请检查本地服务配置或改用本机 CLI / API Key。");
+      setError(
+        t`This subscription is not enabled in the current catalog. Check your local config or use a local CLI / API key.`,
+      );
       return;
     }
     void startSubscriptionSignIn({

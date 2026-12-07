@@ -106,6 +106,52 @@ export function createClient(config: CliConfig, fetchImpl: typeof fetch = fetch)
       }
       throw new ApiError(502, "The reply stopped before it finished");
     },
+    /** Calls the remote Streamable HTTP `/api/mcp` endpoint with JSON or SSE fallback. */
+    async mcpRequest<T = unknown>(
+      method: string,
+      params?: Record<string, unknown>,
+    ): Promise<T> {
+      const mcpUrl = `${config.url}/api/mcp`;
+      const response = await fetchImpl(mcpUrl, {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          authorization: `Bearer ${config.key}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method,
+          ...(params !== undefined ? { params } : {}),
+        }),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
+        throw new ApiError(response.status, payload?.error?.message ?? response.statusText);
+      }
+      const ctype = response.headers.get("content-type")?.toLowerCase() ?? "";
+      type McpRpcPayload = { result?: T; error?: { code?: number; message?: string } };
+      let rpc: McpRpcPayload | null = null;
+      if (ctype.includes("text/event-stream") && response.body) {
+        for await (const ev of readEvents(response.body)) {
+          if (!ev.data || ev.data === "[DONE]") continue;
+          const parsed = JSON.parse(ev.data) as McpRpcPayload;
+          rpc = parsed;
+          if ("result" in parsed || "error" in parsed) break;
+        }
+      } else {
+        rpc = (await response.json()) as McpRpcPayload;
+      }
+      if (!rpc) throw new ApiError(502, "Empty MCP response");
+      if (rpc.error) {
+        throw new ApiError(400, rpc.error.message ?? `MCP error (${rpc.error.code ?? -32000})`);
+      }
+      return rpc.result as T;
+    },
   };
 }
 

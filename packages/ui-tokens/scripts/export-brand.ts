@@ -1,32 +1,70 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { darkTokens } from "../src/index.ts";
 
 const root = new URL("../../../", import.meta.url);
 const path = (name: string) => fileURLToPath(new URL(name, root));
-const source = path("packages/ui-tokens/assets/Rakazo.icon/Assets/orange-bot.png");
+const source = path("packages/ui-tokens/assets/app-icons/default.png");
 
-// Match the Icon Composer portrait: the character sits 90 points below center.
-const portrait = await sharp(source).resize(1024, 1024).png().toBuffer();
-async function framed(background: string) {
-  return sharp({ create: { width: 1024, height: 1114, channels: 4, background } })
-    .composite([{ input: portrait, top: 90, left: 0 }])
-    .extract({ left: 0, top: 0, width: 1024, height: 1024 })
-    .png()
-    .toBuffer();
-}
+const square = await sharp(source).resize(1024, 1024).png().toBuffer();
+
 const mask = Buffer.from(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" rx="200" fill="white"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" rx="224" fill="white"/></svg>',
 );
+const subtleRim = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect x="4" y="4" width="1016" height="1016" rx="220" fill="none" stroke="rgba(15,23,42,0.12)" stroke-width="8"/></svg>',
+);
+
 async function roundedCorners(input: Buffer) {
   return sharp(input)
-    .composite([{ input: mask, blend: "dest-in" }])
+    .composite([
+      { input: subtleRim, blend: "over" },
+      { input: mask, blend: "dest-in" },
+    ])
     .png()
     .toBuffer();
 }
-const square = await framed(darkTokens.background);
+
+// Pre-Tahoe macOS Dock plate (1024px canvas, 824px rounded plate inset by 100px with soft drop shadow & subtle rim).
+const MAC_SIZE = 1024;
+const MAC_PLATE = 824;
+const MAC_INSET = (MAC_SIZE - MAC_PLATE) / 2;
+const macMask = Buffer.from(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${MAC_PLATE}" height="${MAC_PLATE}"><rect width="${MAC_PLATE}" height="${MAC_PLATE}" rx="184" fill="white"/></svg>`,
+);
+const macRim = Buffer.from(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${MAC_PLATE}" height="${MAC_PLATE}"><rect x="2" y="2" width="${MAC_PLATE - 4}" height="${MAC_PLATE - 4}" rx="182" fill="none" stroke="rgba(15,23,42,0.10)" stroke-width="4"/></svg>`,
+);
+const macShadow = await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${MAC_SIZE}" height="${MAC_SIZE}"><rect x="${MAC_INSET}" y="${MAC_INSET + 12}" width="${MAC_PLATE}" height="${MAC_PLATE}" rx="184" fill="black" fill-opacity="0.34"/></svg>`,
+  ),
+)
+  .blur(16)
+  .png()
+  .toBuffer();
+
+async function macOsIcon(input: Buffer) {
+  const plate = await sharp(input)
+    .resize(MAC_PLATE, MAC_PLATE)
+    .composite([
+      { input: macRim, blend: "over" },
+      { input: macMask, blend: "dest-in" },
+    ])
+    .png()
+    .toBuffer();
+  return sharp(macShadow)
+    .composite([{ input: plate, top: MAC_INSET, left: MAC_INSET }])
+    .png()
+    .toBuffer();
+}
+
 const rounded = await roundedCorners(square);
+const macIcon1024 = await macOsIcon(square);
 
 async function png(input: Buffer, name: string, size: number) {
   await sharp(input).resize(size, size).png().toFile(path(name));
@@ -54,6 +92,7 @@ async function ico(input: Buffer, name: string, sizes: number[]) {
 
 for (const app of ["web", "www"]) {
   const publicDir = `apps/${app}/public`;
+  if (!existsSync(path(publicDir))) continue;
   await png(rounded, `${publicDir}/favicon-16x16.png`, 16);
   await png(rounded, `${publicDir}/favicon-32x32.png`, 32);
   await png(rounded, `${publicDir}/favicon.png`, 128);
@@ -62,31 +101,36 @@ for (const app of ["web", "www"]) {
   await png(square, `${publicDir}/icon-512.png`, 512);
   await ico(rounded, `${publicDir}/favicon.ico`, [16, 32, 48]);
 }
-await mkdir(path("apps/www/public/brand"), { recursive: true });
-await png(rounded, "apps/www/public/brand/odb-mark.png", 256);
-// The site header shows the mark at 36px; 72px covers 2x screens.
-await sharp(rounded)
-  .resize(72, 72)
-  .webp({ quality: 90 })
-  .toFile(path("apps/www/public/brand/odb-mark-72.webp"));
-await png(rounded, "apps/mobile/assets/favicon.png", 128);
-await png(square, "apps/desktop/assets/icon.png", 1024);
-await ico(rounded, "apps/desktop/assets/icon.ico", [16, 32, 48, 64, 128, 256]);
 
-// The splash shows the character alone, with no plate, so it sits on either splash colour.
-// Keep the existing transparent padding so its visual size stays stable.
-await sharp(await roundedCorners(await framed("transparent")))
-  .resize(620, 620)
-  .extend({ top: 202, bottom: 202, left: 202, right: 202, background: "transparent" })
-  .png()
-  .toFile(path("apps/mobile/assets/splash-icon.png"));
-
-// Android notification icons must be white alpha silhouettes, with transparent eyes.
-const silhouette = await sharp(path("apps/mobile/assets/monochrome-icon.png"))
-  .resize(72, 72)
-  .extractChannel("alpha")
-  .toBuffer();
-await sharp({ create: { width: 72, height: 72, channels: 3, background: "white" } })
-  .joinChannel(silhouette)
-  .png()
-  .toFile(path("apps/mobile/assets/notification-icon.png"));
+if (existsSync(path("apps/desktop/assets"))) {
+  await png(square, "apps/desktop/assets/icon.png", 1024);
+  await png(macIcon1024, "apps/desktop/assets/icon-macos.png", 1024);
+  await ico(rounded, "apps/desktop/assets/icon.ico", [16, 32, 48, 64, 128, 256]);
+  if (process.platform === "darwin") {
+    const tmp = await mkdtemp(nodePath.join(tmpdir(), "odb-icns-"));
+    try {
+      const iconset = nodePath.join(tmp, "icon.iconset");
+      await mkdir(iconset, { recursive: true });
+      const entries: ReadonlyArray<readonly [string, number]> = [
+        ["icon_16x16.png", 16],
+        ["icon_16x16@2x.png", 32],
+        ["icon_32x32.png", 32],
+        ["icon_32x32@2x.png", 64],
+        ["icon_128x128.png", 128],
+        ["icon_128x128@2x.png", 256],
+        ["icon_256x256.png", 256],
+        ["icon_256x256@2x.png", 512],
+        ["icon_512x512.png", 512],
+        ["icon_512x512@2x.png", 1024],
+      ];
+      await Promise.all(
+        entries.map(([file, size]) =>
+          sharp(macIcon1024).resize(size, size).png().toFile(nodePath.join(iconset, file)),
+        ),
+      );
+      execFileSync("iconutil", ["-c", "icns", iconset, "-o", path("apps/desktop/assets/icon.icns")]);
+    } finally {
+      await rm(tmp, { recursive: true, force: true });
+    }
+  }
+}

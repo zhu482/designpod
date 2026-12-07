@@ -85,7 +85,7 @@ export function LoomNewsSourceIcon({
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex items-center justify-center rounded-lg font-mono text-[10px] font-semibold ${className}`}
+      className={`inline-flex items-center justify-center rounded-lg font-mono text-caption font-semibold ${className}`}
       style={{
         backgroundColor: bg || "var(--secondary)",
         color: fg || "var(--foreground)",

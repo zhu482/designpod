@@ -35,7 +35,7 @@ export function ComposerError({
   onOpenBilling: () => void;
   onDismissError: () => void;
   onRetryRun?: () => void;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  textareaRef: RefObject<HTMLElement | null>;
 }) {
   const { t } = useLingui();
   const billing = useBilling().status;

@@ -1,4 +1,8 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
+import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type {
   DailyReport,
   DailyReportKind,
@@ -9,7 +13,7 @@ import type {
 } from "@loom/contracts/inspiration";
 import type { Bot } from "@opendesignbot/contracts";
 import type { connectedAppMarks } from "@opendesignbot/core";
-import { humanizeUiError, toast } from "@opendesignbot/ui-web";
+import { humanizeUiError, ListSearchInput, toast } from "@opendesignbot/ui-web";
 import {
   LayoutGrid as Blocks,
   Bot as BotIcon,
@@ -20,9 +24,10 @@ import {
   Copy,
   GripVertical,
   LayoutGrid,
-  Loader2,
+  LoaderCircle,
   Newspaper,
   Pause,
+  Plus,
   RefreshCw,
   Search,
   Shuffle,
@@ -32,11 +37,26 @@ import {
   X,
 } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useConfirm } from "../../../components/ConfirmDialog";
+import {
+  computeDesignSystemFilterCounts,
+  countActiveDesignSystemFilters,
+  DESIGN_SYSTEM_DOMAIN_OPTIONS,
+  DESIGN_SYSTEM_FONT_OPTIONS,
+  DESIGN_SYSTEM_HUE_OPTIONS,
+  DESIGN_SYSTEM_LAYOUT_OPTIONS,
+  DESIGN_SYSTEM_STYLE_OPTIONS,
+  DESIGN_SYSTEM_TONE_OPTIONS,
+  type DesignSystemFilterState,
+  EMPTY_DESIGN_SYSTEM_FILTERS,
+  hasActiveDesignSystemFilters,
+} from "../../../components/design-system/design-system-filters";
 import {
   loomDesignSystemsApi,
   loomInspirationApi,
   resolveInspirationImageUrl,
 } from "../../../lib/loom/loom-api-client";
+import { LoomDesignAssetsView } from "../../space/LoomDesignAssetsView";
 import { ShellTopBarSlot } from "../shell-topbar-context";
 import type { DailyReportChatPayload, NewsActionItem } from "./LoomDailyReportView";
 import { LoomDailyReportView } from "./LoomDailyReportView";
@@ -72,19 +92,44 @@ export interface InspirationMarketplaceProps {
 }
 
 const VISIBLE_TABS_STORAGE_KEY = "loom:inspiration-visible-tabs";
-const TAB_ORDER_STORAGE_KEY = "loom:inspiration-tab-order";
+const TAB_ORDER_STORAGE_KEY = "loom:inspiration-tab-order:v2";
 
 const HUB_CHANNELS: readonly {
   id: InspirationHubTab;
-  label: string;
-  desc: string;
+  label: MessageDescriptor;
+  desc: MessageDescriptor;
   icon: typeof LayoutGrid;
 }[] = [
-  { id: "skills", label: "技能", desc: "可装配的创作与分析能力", icon: Wand2 },
-  { id: "gallery", label: "画廊", desc: "视觉参考与风格词", icon: LayoutGrid },
-  { id: "daily", label: "新闻", desc: "实时资讯流与 AI 日报总结", icon: Newspaper },
-  { id: "assistants", label: "助手", desc: "开箱即用的专业角色", icon: BotIcon },
-  { id: "apps", label: "应用", desc: "外部设计工具与服务连接", icon: Blocks },
+  {
+    id: "gallery",
+    label: msg`Gallery`,
+    desc: msg`Visual references & style prompts`,
+    icon: LayoutGrid,
+  },
+  {
+    id: "daily",
+    label: msg`News`,
+    desc: msg`Live news stream & AI daily briefing`,
+    icon: Newspaper,
+  },
+  {
+    id: "skills",
+    label: msg`Skills`,
+    desc: msg`Installable creation & analysis abilities`,
+    icon: Wand2,
+  },
+  {
+    id: "assistants",
+    label: msg`Assistants`,
+    desc: msg`Ready-to-use domain specialists`,
+    icon: BotIcon,
+  },
+  {
+    id: "apps",
+    label: msg`Apps`,
+    desc: msg`External design tools & connections`,
+    icon: Blocks,
+  },
 ];
 
 const HUB_CHANNEL_MAP = new Map(HUB_CHANNELS.map((ch) => [ch.id, ch] as const));
@@ -162,31 +207,55 @@ function loadVisibleTabs(
   }
 }
 
-const DEFAULT_PURPOSES = [
-  "海报·品牌",
-  "电商·产品",
-  "人像·时尚",
-  "角色·IP",
-  "场景·空间",
-  "自然·静物",
-  "图形·元素",
-] as const;
+const PURPOSE_BUCKET_LABELS: Record<string, MessageDescriptor> = {
+  "海报·品牌": msg`Poster · Brand`,
+  "电商·产品": msg`E-commerce · Product`,
+  "人像·时尚": msg`Portrait · Fashion`,
+  "角色·IP": msg`Character · IP`,
+  "场景·空间": msg`Scene · Space`,
+  "自然·静物": msg`Nature · Still Life`,
+  "图形·元素": msg`Graphics · Elements`,
+  "图标·UI": msg`Icons · UI`,
+  "其他": msg`Other`,
+};
 
-const DEFAULT_STYLES = [
-  "摄影写实",
-  "3D·CG",
-  "插画·绘画",
-  "动漫·卡通",
-  "国风·东方",
-  "平面·极简",
-  "复古·印刷",
-  "奇幻·科幻",
-] as const;
+const STYLE_BUCKET_LABELS: Record<string, MessageDescriptor> = {
+  "摄影写实": msg`Photorealistic`,
+  "3D·CG": msg`3D · CG`,
+  "插画·绘画": msg`Illustration`,
+  "动漫·卡通": msg`Anime · Cartoon`,
+  "国风·东方": msg`Eastern · Ink`,
+  "平面·极简": msg`Flat · Minimal`,
+  "复古·印刷": msg`Vintage · Print`,
+  "奇幻·科幻": msg`Fantasy · Sci-Fi`,
+  "其他": msg`Other`,
+};
+
+const DEFAULT_PURPOSES: readonly { value: string; label: MessageDescriptor }[] = [
+  { value: "海报·品牌", label: PURPOSE_BUCKET_LABELS["海报·品牌"]! },
+  { value: "电商·产品", label: PURPOSE_BUCKET_LABELS["电商·产品"]! },
+  { value: "人像·时尚", label: PURPOSE_BUCKET_LABELS["人像·时尚"]! },
+  { value: "角色·IP", label: PURPOSE_BUCKET_LABELS["角色·IP"]! },
+  { value: "场景·空间", label: PURPOSE_BUCKET_LABELS["场景·空间"]! },
+  { value: "自然·静物", label: PURPOSE_BUCKET_LABELS["自然·静物"]! },
+  { value: "图形·元素", label: PURPOSE_BUCKET_LABELS["图形·元素"]! },
+];
+
+const DEFAULT_STYLES: readonly { value: string; label: MessageDescriptor }[] = [
+  { value: "摄影写实", label: STYLE_BUCKET_LABELS["摄影写实"]! },
+  { value: "3D·CG", label: STYLE_BUCKET_LABELS["3D·CG"]! },
+  { value: "插画·绘画", label: STYLE_BUCKET_LABELS["插画·绘画"]! },
+  { value: "动漫·卡通", label: STYLE_BUCKET_LABELS["动漫·卡通"]! },
+  { value: "国风·东方", label: STYLE_BUCKET_LABELS["国风·东方"]! },
+  { value: "平面·极简", label: STYLE_BUCKET_LABELS["平面·极简"]! },
+  { value: "复古·印刷", label: STYLE_BUCKET_LABELS["复古·印刷"]! },
+  { value: "奇幻·科幻", label: STYLE_BUCKET_LABELS["奇幻·科幻"]! },
+];
 
 const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横图">[] = [
   {
     id: "方图",
-    label: "方图",
+    label: msg`Square`,
     icon: (
       <svg
         className="size-3.5 shrink-0"
@@ -202,7 +271,7 @@ const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横
   },
   {
     id: "竖图",
-    label: "竖图",
+    label: msg`Portrait`,
     icon: (
       <svg
         className="size-3.5 shrink-0"
@@ -218,7 +287,7 @@ const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横
   },
   {
     id: "横图",
-    label: "横图",
+    label: msg`Landscape`,
     icon: (
       <svg
         className="size-3.5 shrink-0"
@@ -234,13 +303,13 @@ const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横
   },
 ];
 
-const SOURCE_LABELS: Record<string, string> = {
-  "sref-archive": "Sref Archive",
-  designhint: "DesignHint",
-  kajimelo: "Kajimelo",
-  promptsgalleryai: "PromptsGallery",
-  "east-asian-graphics-archive": "东亚平面档案",
-  jimeng: "即梦",
+const SOURCE_LABELS: Record<string, MessageDescriptor> = {
+  "sref-archive": msg`Sref Archive`,
+  designhint: msg`DesignHint`,
+  kajimelo: msg`Kajimelo`,
+  promptsgalleryai: msg`PromptsGallery`,
+  "east-asian-graphics-archive": msg`East Asian Graphics Archive`,
+  jimeng: msg`Jimeng`,
 };
 
 const GALLERY_PAGE_SIZE = 60;
@@ -281,13 +350,23 @@ const GalleryCard = memo(function GalleryCard({
   onRemix: (item: PromptGalleryListItem) => void;
   onCopyPrompt: (item: PromptGalleryListItem) => void;
 }) {
+  const { t, i18n } = useLingui();
   const [broken, setBroken] = useState(false);
   const thumbSrc = useMemo(
     () => resolveInspirationImageUrl(item.thumbnailUrl),
     [item.thumbnailUrl],
   );
   const { cssRatio, heightWeight } = useMemo(() => parseAspectMeta(item.aspect), [item.aspect]);
-  const title = item.title || item.prompt || "灵感作品";
+  const title = item.title || item.prompt || t`Inspiration Work`;
+  const sourceDescriptor = SOURCE_LABELS[item.source];
+  const styleDescriptor = item.style ? STYLE_BUCKET_LABELS[item.style] : undefined;
+  const purposeDescriptor = item.purpose ? PURPOSE_BUCKET_LABELS[item.purpose] : undefined;
+  const localizedStyle = styleDescriptor ? i18n._(styleDescriptor) : item.style;
+  const localizedPurpose = purposeDescriptor ? i18n._(purposeDescriptor) : item.purpose;
+  const fallbackBadge =
+    localizedStyle ||
+    localizedPurpose ||
+    (sourceDescriptor ? i18n._(sourceDescriptor) : t`Inspiration`);
   const intrinsicHeight = Math.round(260 * heightWeight);
 
   return (
@@ -319,9 +398,9 @@ const GalleryCard = memo(function GalleryCard({
           />
         </div>
       ) : (
-        <div className="flex h-48 w-full flex-col justify-between bg-gradient-to-br from-[#F4F2F7] via-card to-[#F0B699]/20 p-4 dark:from-[#26282E] dark:via-card dark:to-[#2E2623]">
-          <span className="w-fit rounded-full bg-card/85 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {item.style || item.purpose || SOURCE_LABELS[item.source] || "灵感"}
+        <div className="flex h-48 w-full flex-col justify-between bg-gradient-to-br from-muted via-card to-[#F0B699]/20 p-4 dark:from-[#26282E] dark:via-card dark:to-[#2E2623]">
+          <span className="w-fit rounded-full bg-card/85 px-2.5 py-0.5 text-caption font-medium text-muted-foreground">
+            {fallbackBadge}
           </span>
           <p className="line-clamp-3 text-body-sm font-medium leading-relaxed text-foreground/85">
             {title}
@@ -331,7 +410,7 @@ const GalleryCard = memo(function GalleryCard({
 
       <button
         type="button"
-        aria-label="隐藏"
+        aria-label={t`Hide`}
         onClick={(e) => {
           e.stopPropagation();
           onHide(item);
@@ -352,14 +431,14 @@ const GalleryCard = memo(function GalleryCard({
               e.stopPropagation();
               onRemix(item);
             }}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-3 py-1 text-label font-medium text-[#141518] shadow-[0_2px_8px_rgba(20,21,24,0.16)] transition-colors hover:bg-[#F5F5F7]"
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-card px-3 py-1 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.16)] transition-colors hover:bg-card/90"
           >
             <Sparkles className="size-3.5" />
-            <span>做同款</span>
+            <span>{t`Remix Style`}</span>
           </button>
           <button
             type="button"
-            aria-label="复制提示词"
+            aria-label={t`Copy prompt`}
             onClick={(e) => {
               e.stopPropagation();
               onCopyPrompt(item);
@@ -411,9 +490,12 @@ const MasonryColumn = memo(function MasonryColumn({
   );
 });
 
+let cachedVisualGalleryEnabled: boolean | null = null;
+
 export function LoomInspirationView({
   active = true,
   initialTab,
+  initialGalleryChannel,
   marketplaceProps,
   onRemix,
   onSaveToLibrary,
@@ -421,9 +503,11 @@ export function LoomInspirationView({
   onChatAboutReportItem,
   onAddNewsToCanvas,
   onSaveNewsToLibrary,
+  onUseDesignSystem,
 }: {
   active?: boolean;
   initialTab?: InspirationHubTab;
+  initialGalleryChannel?: GalleryChannel;
   marketplaceProps?: InspirationMarketplaceProps;
   onRemix: (payload: InspirationActionPayload) => Promise<void> | void;
   onSaveToLibrary: (payload: InspirationActionPayload) => Promise<void>;
@@ -431,7 +515,13 @@ export function LoomInspirationView({
   onChatAboutReportItem: (payload: DailyReportChatPayload) => void;
   onAddNewsToCanvas?: (items: readonly NewsActionItem[]) => Promise<void> | void;
   onSaveNewsToLibrary?: (items: readonly NewsActionItem[]) => Promise<void> | void;
+  onUseDesignSystem?: (asset: {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+  }) => void;
 }) {
+  const { t, i18n } = useLingui();
   const [tabOrder, setTabOrder] = useState<InspirationHubTab[]>(() => loadHubTabOrder());
   const [visibleTabs, setVisibleTabs] = useState<InspirationHubTab[]>(() =>
     loadVisibleTabs(loadHubTabOrder()),
@@ -445,22 +535,99 @@ export function LoomInspirationView({
       (id) => Boolean(marketplaceProps) || id === "gallery" || id === "daily",
     );
     if (initialTab) return initialTab;
-    return available[0] ?? saved[0] ?? (marketplaceProps ? "skills" : "gallery");
+    return available[0] ?? saved[0] ?? "gallery";
   });
   const [channelMenuOpen, setChannelMenuOpen] = useState(false);
   const channelMenuRef = useRef<HTMLDivElement | null>(null);
 
-  // Gallery sub-channel: 视觉图像 vs 网页
-  const [galleryChannel, setGalleryChannel] = useState<GalleryChannel>("visual");
+  // Gallery sub-channel: 视觉图像 (opt-in via LOOM_VISUAL_GALLERY_ENABLED) vs 网页灵感 vs 品牌宣发 vs 设计规范
+  const [visualGalleryEnabled, setVisualGalleryEnabled] = useState<boolean>(
+    () => cachedVisualGalleryEnabled === true,
+  );
+  const userPickedChannelRef = useRef(Boolean(initialGalleryChannel));
+  const [galleryChannel, setGalleryChannel] = useState<GalleryChannel>(() => {
+    if (initialGalleryChannel && (initialGalleryChannel !== "visual" || cachedVisualGalleryEnabled === true)) {
+      return initialGalleryChannel;
+    }
+    return cachedVisualGalleryEnabled === true ? "visual" : "design-system";
+  });
+  const handleSelectGalleryChannel = useCallback(
+    (next: GalleryChannel) => {
+      if (next === "visual" && !visualGalleryEnabled) return;
+      userPickedChannelRef.current = true;
+      setGalleryChannel(next);
+    },
+    [visualGalleryEnabled],
+  );
+  const visibleGalleryChannels = useMemo(
+    () =>
+      visualGalleryEnabled
+        ? GALLERY_CHANNEL_OPTIONS
+        : GALLERY_CHANNEL_OPTIONS.filter((ch) => ch.id !== "visual"),
+    [visualGalleryEnabled],
+  );
   const [webSearchInput, setWebSearchInput] = useState("");
   const [webSort, setWebSort] = useState<"latest" | "random">("latest");
   const [webSeed, setWebSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
   const [webRefreshSignal, setWebRefreshSignal] = useState(0);
   const [webRefreshing, setWebRefreshing] = useState(false);
 
+  // Design System Market filters (灵感 → 画廊 → 设计规范)
+  const [dsSearchInput, setDsSearchInput] = useState("");
+  const [dsFilters, setDsFilters] = useState<DesignSystemFilterState>(EMPTY_DESIGN_SYSTEM_FILTERS);
+  const [dsMarketAssets, setDsMarketAssets] = useState<readonly DesignSystemAssetSummary[]>([]);
+  const [dsCreateModalSignal, setDsCreateModalSignal] = useState(0);
+
+  const dsActiveCount = useMemo(() => countActiveDesignSystemFilters(dsFilters), [dsFilters]);
+  const dsHasAnyFilter = useMemo(
+    () => hasActiveDesignSystemFilters(dsFilters, dsSearchInput),
+    [dsFilters, dsSearchInput],
+  );
+  const dsFilterCounts = useMemo(
+    () => computeDesignSystemFilterCounts(dsMarketAssets, dsFilters, dsSearchInput),
+    [dsMarketAssets, dsFilters, dsSearchInput],
+  );
+  const resetDsFilters = useCallback(() => {
+    setDsFilters(EMPTY_DESIGN_SYSTEM_FILTERS);
+    setDsSearchInput("");
+  }, []);
+
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    if (!initialGalleryChannel) return;
+    if (initialGalleryChannel === "visual" && !visualGalleryEnabled) return;
+    userPickedChannelRef.current = true;
+    setGalleryChannel(initialGalleryChannel);
+  }, [initialGalleryChannel, visualGalleryEnabled]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loomInspirationApi
+      .getCapabilities()
+      .then((caps) => {
+        if (cancelled) return;
+        const enabled = Boolean(caps?.visualGalleryEnabled);
+        cachedVisualGalleryEnabled = enabled;
+        setVisualGalleryEnabled(enabled);
+        if (enabled && !userPickedChannelRef.current) {
+          setGalleryChannel("visual");
+        } else if (!enabled) {
+          setGalleryChannel((curr) => (curr === "visual" ? "design-system" : curr));
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        cachedVisualGalleryEnabled = false;
+        setVisualGalleryEnabled(false);
+        setGalleryChannel((curr) => (curr === "visual" ? "design-system" : curr));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!channelMenuOpen) return;
@@ -479,7 +646,8 @@ export function LoomInspirationView({
         .map((id) => HUB_CHANNEL_MAP.get(id))
         .filter(
           (ch): ch is (typeof HUB_CHANNELS)[number] =>
-            ch !== undefined && (Boolean(marketplaceProps) || ch.id === "gallery" || ch.id === "daily"),
+            ch !== undefined &&
+            (Boolean(marketplaceProps) || ch.id === "gallery" || ch.id === "daily"),
         ),
     [tabOrder, marketplaceProps],
   );
@@ -560,11 +728,11 @@ export function LoomInspirationView({
     }
   }, []);
 
-  const showToast = useCallback((msg: string) => {
-    if (/失败|错误|异常|未能|超时|无法/.test(msg)) {
-      toast.error(humanizeUiError(msg));
+  const showToast = useCallback((msgText: string) => {
+    if (/fail|error|unable|timeout|失败|错误|异常|未能|超时|无法/i.test(msgText)) {
+      toast.error(humanizeUiError(msgText));
     } else {
-      toast.success(msg);
+      toast.success(msgText);
     }
   }, []);
 
@@ -680,7 +848,7 @@ export function LoomInspirationView({
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         if (append) setLoadMoreError(true);
-        showToast(err instanceof Error ? err.message : "加载灵感画廊失败");
+        showToast(err instanceof Error ? err.message : coreT`Failed to load inspiration gallery`);
       } finally {
         if (seq === requestSeqRef.current) {
           setLoadingGallery(false);
@@ -693,15 +861,17 @@ export function LoomInspirationView({
   );
 
   useEffect(() => {
+    if (!visualGalleryEnabled) return;
     void fetchGallery(false);
-  }, [fetchGallery]);
+  }, [fetchGallery, visualGalleryEnabled]);
 
   useEffect(() => {
+    if (!visualGalleryEnabled) return;
     loomInspirationApi
       .getCollectStatus()
       .then((res) => setCollectStatus(res))
       .catch(() => undefined);
-  }, []);
+  }, [visualGalleryEnabled]);
 
   // Responsive masonry column count synced to container width
   useEffect(() => {
@@ -815,7 +985,7 @@ export function LoomInspirationView({
           setDailyReport(null);
         }
       } catch (err) {
-        showToast(err instanceof Error ? err.message : "加载日报失败");
+        showToast(err instanceof Error ? err.message : coreT`Failed to load daily report`);
       } finally {
         setLoadingDaily(false);
       }
@@ -847,19 +1017,27 @@ export function LoomInspirationView({
           setDailyKind(kind);
           setDailyDate(status.date);
           await loadDailyData(kind, status.date);
-          showToast(kind === "ai" ? "AI 日报已更新" : "设计日报已更新");
+          showToast(kind === "ai" ? t`AI daily report updated` : t`Design daily report updated`);
         } else {
-          showToast(status.error || "日报生成失败");
+          showToast(status.error || t`Daily report generation failed`);
         }
       };
       window.setTimeout(() => void poll(), 1200);
     } catch (err) {
       setGeneratingDaily(false);
-      showToast(err instanceof Error ? err.message : "触发日报生成失败");
+      showToast(err instanceof Error ? err.message : t`Failed to trigger daily report generation`);
     }
   };
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
   const handleDeleteDaily = async (kind: DailyReportKind, date: string) => {
+    const ok = await confirm({
+      title: t`Delete daily report for ${date}?`,
+      description: t`This will remove all versions and cached thumbnails for this issue. This cannot be undone.`,
+      confirmLabel: t`Confirm Delete`,
+    });
+    if (!ok) return;
     try {
       await loomInspirationApi.deleteDailyReport({ kind, date });
       const remaining = dailyIssues.filter(
@@ -879,9 +1057,9 @@ export function LoomInspirationView({
           setDailyReport(null);
         }
       }
-      showToast("已删除该期日报");
+      showToast(t`Daily report deleted`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "删除日报失败");
+      showToast(err instanceof Error ? err.message : t`Failed to delete daily report`);
     }
   };
 
@@ -903,22 +1081,25 @@ export function LoomInspirationView({
   }, [columnCount, items]);
 
   const toActionPayload = useCallback(
-    (item: PromptGalleryListItem): InspirationActionPayload => ({
-      id: item.id,
-      title: item.title || item.prompt?.slice(0, 28) || "灵感作品",
-      prompt: item.prompt || "",
-      source: item.source,
-      sourceLabel: SOURCE_LABELS[item.source] ?? item.source,
-      style: item.style,
-      purpose: item.purpose,
-      aspect: item.aspect ?? undefined,
-      tags: item.tags,
-      imageUrl: resolveInspirationImageUrl(item.thumbnailUrl),
-      originalUrl: item.thumbnailUrl || "",
-      itemId: item.source === "jimeng" ? item.id.replace(/^jimeng:/, "") : undefined,
-      itemType: item.itemType,
-    }),
-    [],
+    (item: PromptGalleryListItem): InspirationActionPayload => {
+      const sourceDescriptor = SOURCE_LABELS[item.source];
+      return {
+        id: item.id,
+        title: item.title || item.prompt?.slice(0, 28) || coreT`Inspiration Work`,
+        prompt: item.prompt || "",
+        source: item.source,
+        sourceLabel: sourceDescriptor ? i18n._(sourceDescriptor) : item.source,
+        style: item.style,
+        purpose: item.purpose,
+        aspect: item.aspect ?? undefined,
+        tags: item.tags,
+        imageUrl: resolveInspirationImageUrl(item.thumbnailUrl),
+        originalUrl: item.thumbnailUrl || "",
+        itemId: item.source === "jimeng" ? item.id.replace(/^jimeng:/, "") : undefined,
+        itemType: item.itemType,
+      };
+    },
+    [i18n],
   );
 
   const handleSelectItem = useCallback((item: PromptGalleryListItem) => {
@@ -936,12 +1117,12 @@ export function LoomInspirationView({
   const handleCopyCardPrompt = useCallback(
     (item: PromptGalleryListItem) => {
       if (!item.prompt) {
-        showToast("该条目暂无提示词");
+        showToast(coreT`This item has no prompt`);
         return;
       }
       navigator.clipboard?.writeText(item.prompt).catch(() => undefined);
       setCopiedId(item.id);
-      showToast("提示词已复制");
+      showToast(coreT`Prompt copied`);
       window.setTimeout(() => setCopiedId((cur) => (cur === item.id ? null : cur)), 1600);
     },
     [showToast],
@@ -954,9 +1135,9 @@ export function LoomInspirationView({
         queryCacheRef.current.clear();
         setItems((prev) => prev.filter((x) => x.id !== item.id));
         setSelectedIdx(null);
-        showToast("已隐藏该灵感");
+        showToast(coreT`Inspiration hidden`);
       } catch (err) {
-        showToast(err instanceof Error ? err.message : "隐藏失败");
+        showToast(err instanceof Error ? err.message : coreT`Failed to hide item`);
       }
     },
     [showToast],
@@ -967,14 +1148,14 @@ export function LoomInspirationView({
       if (collectStatus?.state === "running") {
         const next = await loomInspirationApi.pauseCollect();
         setCollectStatus(next);
-        showToast("已暂停采集");
+        showToast(t`Collection paused`);
       } else {
         const next = await loomInspirationApi.startCollect();
         setCollectStatus(next);
-        showToast("已启动灵感采集");
+        showToast(t`Inspiration collection started`);
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "操作采集任务失败");
+      showToast(err instanceof Error ? err.message : t`Failed to update collection task`);
     }
   };
 
@@ -986,12 +1167,12 @@ export function LoomInspirationView({
       <ShellTopBarSlot owner="inspiration">
         {/* Left: Title + Segmented Sub-Tabs + Channel Customization */}
         <div className="app-no-drag flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
-            灵感发现
+          <span className="shrink-0 text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
+            {t`Inspiration`}
           </span>
           <nav
             role="tablist"
-            aria-label="灵感与应用频道切换"
+            aria-label={t`Switch between inspiration and apps channels`}
             className="flex h-8 items-center gap-0.5 rounded-full bg-secondary/90 p-0.5"
           >
             {orderedChannels
@@ -1033,7 +1214,7 @@ export function LoomInspirationView({
                       setDraggingTabId(null);
                       setDragOverTabId(null);
                     }}
-                    className={`inline-flex h-7 items-center whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`inline-flex h-7 items-center whitespace-nowrap rounded-full px-3 text-label font-medium transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       selected
                         ? "bg-card text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
@@ -1041,7 +1222,7 @@ export function LoomInspirationView({
                       draggingTabId === ch.id ? "opacity-55" : ""
                     }`}
                   >
-                    <span>{ch.label}</span>
+                    <span>{i18n._(ch.label)}</span>
                   </button>
                 );
               })}
@@ -1051,8 +1232,8 @@ export function LoomInspirationView({
             <button
               type="button"
               onClick={() => setChannelMenuOpen((v) => !v)}
-              title="自定义显示与排序"
-              aria-label="自定义显示与排序"
+              title={t`Customize visibility & order`}
+              aria-label={t`Customize visibility & order`}
               aria-expanded={channelMenuOpen}
               data-testid="inspiration-channel-customize"
               className={`inline-flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
@@ -1070,19 +1251,19 @@ export function LoomInspirationView({
                 className="absolute start-0 top-9 z-50 w-72 rounded-2xl border border-border/70 bg-card/98 p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.12)] backdrop-blur-xl"
               >
                 <div className="mb-1 flex items-center justify-between px-1.5 py-0.5">
-                  <span className="text-label font-semibold text-foreground">频道显示与排序</span>
+                  <span className="text-label font-semibold text-foreground">{t`Channel Visibility & Order`}</span>
                   {visibleTabs.length < DEFAULT_HUB_TAB_ORDER.length || !isDefaultOrder ? (
                     <button
                       type="button"
                       onClick={resetChannelPrefs}
-                      className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                      className="text-caption font-medium text-muted-foreground hover:text-foreground"
                     >
-                      恢复默认
+                      {t`Reset`}
                     </button>
                   ) : null}
                 </div>
-                <p className="mb-2 px-1.5 text-[11px] text-muted-foreground">
-                  拖拽左侧手柄或点击箭头调整顺序，自动记住
+                <p className="mb-2 px-1.5 text-caption text-muted-foreground">
+                  {t`Drag the handle or use arrows to reorder; saved automatically`}
                 </p>
                 <div className="flex flex-col gap-0.5">
                   {orderedChannels.map((ch, idx) => {
@@ -1140,15 +1321,13 @@ export function LoomInspirationView({
                           onClick={() => toggleVisibleTab(ch.id)}
                           className="flex min-w-0 flex-1 items-center gap-2 text-start disabled:opacity-50"
                         >
-                          <Icon
-                            className="size-3.5 shrink-0 text-muted-foreground"
-                          />
+                          <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                           <span className="min-w-0 flex-1">
                             <span className="block text-body-sm font-medium text-foreground">
-                              {ch.label}
+                              {i18n._(ch.label)}
                             </span>
-                            <span className="block truncate text-[11px] text-muted-foreground">
-                              {ch.desc}
+                            <span className="block truncate text-caption text-muted-foreground">
+                              {i18n._(ch.desc)}
                             </span>
                           </span>
                         </button>
@@ -1156,7 +1335,10 @@ export function LoomInspirationView({
                           <button
                             type="button"
                             disabled={isFirst}
-                            aria-label={`上移 ${ch.label}`}
+                            aria-label={(() => {
+                              const label = i18n._(ch.label);
+                              return t`Move ${label} up`;
+                            })()}
                             onClick={() => handleMoveTab(ch.id, -1)}
                             className="inline-flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-25"
                           >
@@ -1165,7 +1347,10 @@ export function LoomInspirationView({
                           <button
                             type="button"
                             disabled={isLast}
-                            aria-label={`下移 ${ch.label}`}
+                            aria-label={(() => {
+                              const label = i18n._(ch.label);
+                              return t`Move ${label} down`;
+                            })()}
                             onClick={() => handleMoveTab(ch.id, 1)}
                             className="inline-flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:opacity-25"
                           >
@@ -1175,7 +1360,10 @@ export function LoomInspirationView({
                         <button
                           type="button"
                           disabled={locked}
-                          aria-label={checked ? `隐藏 ${ch.label}` : `显示 ${ch.label}`}
+                          aria-label={(() => {
+                            const label = i18n._(ch.label);
+                            return checked ? t`Hide ${label}` : t`Show ${label}`;
+                          })()}
                           aria-pressed={checked}
                           onClick={() => toggleVisibleTab(ch.id)}
                           className={`ms-0.5 flex size-4 shrink-0 items-center justify-center rounded-md border transition-colors disabled:opacity-50 ${
@@ -1204,33 +1392,32 @@ export function LoomInspirationView({
                 e.preventDefault();
                 setCommittedQuery(searchInput.trim());
               }}
-              className="flex h-8 w-52 items-center gap-1.5 rounded-full bg-secondary/90 px-3 transition-colors focus-within:bg-card focus-within:ring-1 focus-within:ring-border"
+              className="w-52"
             >
-              <Search className="size-3.5 shrink-0 text-muted-foreground" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => {
-                  const val = e.target.value;
+              <ListSearchInput
+                query={searchInput}
+                setQuery={(val) => {
                   setSearchInput(val);
                   if (!val) setCommittedQuery("");
                 }}
-                aria-label="搜索关键词或 --sref"
-                placeholder="搜索关键词或 --sref"
-                className="w-full border-0 bg-transparent p-0 text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+                label={t`Search keywords or --sref`}
+                placeholder={t`Search keywords or --sref`}
+                shape="pill"
+                size="sm"
+                surface="muted"
               />
             </form>
             <button
               type="button"
               onClick={() => setSort("latest")}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 ${
+              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
                 sort === "latest"
                   ? "bg-secondary text-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               <Clock className="size-3.5" />
-              <span>最新</span>
+              <span>{t`Latest`}</span>
             </button>
             <button
               type="button"
@@ -1238,65 +1425,64 @@ export function LoomInspirationView({
                 setSort("random");
                 setSeed(Math.floor(Math.random() * 100000));
               }}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 ${
+              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
                 sort === "random"
                   ? "bg-secondary text-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               <Shuffle className="size-3.5" />
-              <span>随缘</span>
+              <span>{t`Shuffle`}</span>
             </button>
             <button
               type="button"
               onClick={() => void handleToggleCollect()}
-              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
             >
               {collectStatus?.state === "running" ? (
                 <>
                   <Pause className="size-3.5" />
-                  <span>采集中…</span>
+                  <span>{t`Collecting…`}</span>
                 </>
               ) : (
                 <>
                   <RefreshCw className="size-3.5" />
-                  <span>采集</span>
+                  <span>{t`Collect`}</span>
                 </>
               )}
             </button>
           </div>
         ) : activeTab === "gallery" && (galleryChannel === "web" || galleryChannel === "brand") ? (
           <div className="app-no-drag flex shrink-0 items-center gap-2">
-            <div className="flex h-8 w-56 items-center gap-1.5 rounded-full bg-secondary/90 px-3 transition-colors focus-within:bg-card focus-within:ring-1 focus-within:ring-border">
-              <Search className="size-3.5 shrink-0 text-muted-foreground" />
-              <input
-                type="search"
-                value={webSearchInput}
-                onChange={(e) => setWebSearchInput(e.target.value)}
-                aria-label={
-                  galleryChannel === "brand"
-                    ? "搜索品牌、新品发布、海报、OG 卡片"
-                    : "搜索网页、Hero、404、定价页、风格"
-                }
-                placeholder={
-                  galleryChannel === "brand"
-                    ? "搜索品牌、新品发布、OG 卡…"
-                    : "搜索网页、Hero、404、定价页…"
-                }
-                className="w-full border-0 bg-transparent p-0 text-[12px] text-foreground placeholder:text-muted-foreground focus:outline-none"
-              />
-            </div>
+            <ListSearchInput
+              query={webSearchInput}
+              setQuery={setWebSearchInput}
+              label={
+                galleryChannel === "brand"
+                  ? t`Search brands, launches, posters, OG cards`
+                  : t`Search websites, hero, 404, pricing, styles`
+              }
+              placeholder={
+                galleryChannel === "brand"
+                  ? t`Search brands, launches, OG cards…`
+                  : t`Search websites, hero, 404, pricing…`
+              }
+              shape="pill"
+              size="sm"
+              surface="muted"
+              className="w-56"
+            />
             <button
               type="button"
               onClick={() => setWebSort("latest")}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 ${
+              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
                 webSort === "latest"
                   ? "bg-secondary text-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               <Clock className="size-3.5" />
-              <span>推荐</span>
+              <span>{t`Featured`}</span>
             </button>
             <button
               type="button"
@@ -1304,27 +1490,48 @@ export function LoomInspirationView({
                 setWebSort("random");
                 setWebSeed(Math.floor(Math.random() * 100000));
               }}
-              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 ${
+              className={`inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
                 webSort === "random"
                   ? "bg-secondary text-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               <Shuffle className="size-3.5" />
-              <span>随缘</span>
+              <span>{t`Shuffle`}</span>
             </button>
             <button
               type="button"
               disabled={webRefreshing}
               onClick={() => setWebRefreshSignal((n) => n + 1)}
-              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60"
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60"
             >
               {webRefreshing ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <LoaderCircle className="size-3.5 animate-spin" />
               ) : (
                 <RefreshCw className="size-3.5" />
               )}
-              <span>{webRefreshing ? "同步中…" : "同步"}</span>
+              <span>{webRefreshing ? t`Syncing…` : t`Sync`}</span>
+            </button>
+          </div>
+        ) : activeTab === "gallery" && galleryChannel === "design-system" ? (
+          <div className="app-no-drag flex shrink-0 items-center gap-2">
+            <ListSearchInput
+              query={dsSearchInput}
+              setQuery={setDsSearchInput}
+              label={t`Search design systems, styles, fonts, or tags`}
+              placeholder={t`Search design systems, fonts, tags…`}
+              shape="pill"
+              size="sm"
+              surface="muted"
+              className="w-60"
+            />
+            <button
+              type="button"
+              onClick={() => setDsCreateModalSignal((n) => n + 1)}
+              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+            >
+              <Plus className="size-3.5" />
+              <span>{t`Extract Spec`}</span>
             </button>
           </div>
         ) : (
@@ -1333,15 +1540,212 @@ export function LoomInspirationView({
       </ShellTopBarSlot>
 
       {/* Main Content */}
-      {activeTab === "gallery" && (galleryChannel === "web" || galleryChannel === "brand") ? (
+      {activeTab === "gallery" && galleryChannel === "design-system" ? (
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <LoomExploreFilterSidebar ariaLabel={t`Design systems filter sidebar`}>
+            <ExploreChannelGroup
+              title={t`Content Type`}
+              ariaLabel={t`Content Type`}
+              options={visibleGalleryChannels}
+              activeId="design-system"
+              onSelect={handleSelectGalleryChannel}
+            />
+
+            <ExploreFilterSection
+              title={t`Color Polarity`}
+              actionLabel={
+                dsHasAnyFilter
+                  ? dsActiveCount > 0
+                    ? t`Reset (${dsActiveCount})`
+                    : t`Reset`
+                  : undefined
+              }
+              onAction={resetDsFilters}
+            >
+              <ExploreSegmentedBar
+                ariaLabel={t`Color Polarity`}
+                options={DESIGN_SYSTEM_TONE_OPTIONS}
+                activeId={dsFilters.tone}
+                onSelect={(tone) => setDsFilters((prev) => ({ ...prev, tone }))}
+              />
+            </ExploreFilterSection>
+
+            <ExploreFilterSection title={t`Brand Hue`}>
+              <div
+                role="group"
+                aria-label={t`Brand Hue`}
+                className="flex items-center justify-between px-1 py-0.5"
+              >
+                {DESIGN_SYSTEM_HUE_OPTIONS.map((hue) => {
+                  const active = dsFilters.colorHue === hue.id;
+                  const hueLabel = i18n._(hue.label);
+                  const count = dsFilterCounts.colorHue[hue.id] ?? 0;
+                  return (
+                    <button
+                      key={hue.id}
+                      type="button"
+                      title={
+                        dsMarketAssets.length > 0 ? `${hueLabel} (${count})` : hueLabel
+                      }
+                      aria-label={hueLabel}
+                      aria-pressed={active}
+                      onClick={() =>
+                        setDsFilters((prev) => ({
+                          ...prev,
+                          colorHue: active ? "" : hue.id,
+                        }))
+                      }
+                      style={
+                        hue.id === "neutral"
+                          ? { background: "linear-gradient(135deg, #141518 50%, #F5F5F7 50%)" }
+                          : { backgroundColor: hue.hex }
+                      }
+                      className={`size-6 shrink-0 rounded-full transition-transform duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        active
+                          ? "scale-110 ring-2 ring-primary ring-offset-2 ring-offset-card"
+                          : "ring-1 ring-border/70 hover:scale-105"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </ExploreFilterSection>
+
+            <ExploreFilterSection title={t`Industry`}>
+              <ExploreFilterGrid>
+                {DESIGN_SYSTEM_DOMAIN_OPTIONS.map((opt) => {
+                  const active = dsFilters.domain === opt.id;
+                  const optLabel = i18n._(opt.label);
+                  const count = dsFilterCounts.domain[opt.id] ?? 0;
+                  return (
+                    <ExploreFilterPill
+                      key={opt.id}
+                      title={
+                        dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel
+                      }
+                      active={active}
+                      onClick={() =>
+                        setDsFilters((prev) => ({
+                          ...prev,
+                          domain: active ? "" : opt.id,
+                        }))
+                      }
+                    >
+                      <span className="truncate">{optLabel}</span>
+                    </ExploreFilterPill>
+                  );
+                })}
+              </ExploreFilterGrid>
+            </ExploreFilterSection>
+
+            <ExploreFilterSection title={t`Visual Style`}>
+              <ExploreFilterGrid>
+                {DESIGN_SYSTEM_STYLE_OPTIONS.map((opt) => {
+                  const active = dsFilters.style === opt.id;
+                  const optLabel = i18n._(opt.label);
+                  const count = dsFilterCounts.style[opt.id] ?? 0;
+                  return (
+                    <ExploreFilterPill
+                      key={opt.id}
+                      title={
+                        dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel
+                      }
+                      active={active}
+                      onClick={() =>
+                        setDsFilters((prev) => ({
+                          ...prev,
+                          style: active ? "" : opt.id,
+                        }))
+                      }
+                    >
+                      <span className="truncate">{optLabel}</span>
+                    </ExploreFilterPill>
+                  );
+                })}
+              </ExploreFilterGrid>
+            </ExploreFilterSection>
+
+            <ExploreFilterSection title={t`Layout Structure`}>
+              <ExploreFilterGrid>
+                {DESIGN_SYSTEM_LAYOUT_OPTIONS.map((opt) => {
+                  const active = dsFilters.layout === opt.id;
+                  const optLabel = i18n._(opt.label);
+                  const count = dsFilterCounts.layout[opt.id] ?? 0;
+                  return (
+                    <ExploreFilterPill
+                      key={opt.id}
+                      title={
+                        dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel
+                      }
+                      active={active}
+                      onClick={() =>
+                        setDsFilters((prev) => ({
+                          ...prev,
+                          layout: active ? "" : opt.id,
+                        }))
+                      }
+                    >
+                      <span className="truncate">{optLabel}</span>
+                    </ExploreFilterPill>
+                  );
+                })}
+              </ExploreFilterGrid>
+            </ExploreFilterSection>
+
+            <ExploreFilterSection title={t`Typography`}>
+              <ExploreSegmentedBar
+                ariaLabel={t`Typography`}
+                columns={3}
+                options={DESIGN_SYSTEM_FONT_OPTIONS.map((opt) => ({
+                  id: opt.id,
+                  label: opt.label,
+                  title:
+                    dsMarketAssets.length > 0
+                      ? `${i18n._(opt.label)} (${dsFilterCounts.fontStyle[opt.id] ?? 0})`
+                      : i18n._(opt.label),
+                }))}
+                activeId={dsFilters.fontStyle || undefined}
+                onSelect={(next) =>
+                  setDsFilters((prev) => ({
+                    ...prev,
+                    fontStyle: prev.fontStyle === next ? "" : next,
+                  }))
+                }
+              />
+            </ExploreFilterSection>
+          </LoomExploreFilterSidebar>
+
+          <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            <LoomDesignAssetsView
+              embedded
+              scope="market"
+              hideToolbar
+              externalQuery={dsSearchInput}
+              externalFilters={dsFilters}
+              onAssetsLoaded={setDsMarketAssets}
+              onClearExternalFilters={resetDsFilters}
+              onRemoveExternalFilter={(key) =>
+                setDsFilters((prev) => ({
+                  ...prev,
+                  [key]: key === "tone" ? "all" : "",
+                }))
+              }
+              createModalSignal={dsCreateModalSignal}
+              onSelectTag={(tag) => setDsSearchInput(tag)}
+              onUseInChat={onUseDesignSystem}
+            />
+          </div>
+        </div>
+      ) : activeTab === "gallery" && (galleryChannel === "web" || galleryChannel === "brand") ? (
         <LoomWebInspirationView
           key={galleryChannel}
           mode={galleryChannel}
+          visualGalleryEnabled={visualGalleryEnabled}
           searchQuery={webSearchInput}
           sort={webSort}
           seed={webSeed}
           refreshSignal={webRefreshSignal}
-          onSwitchChannel={setGalleryChannel}
+          onSwitchChannel={handleSelectGalleryChannel}
           onRefreshingChange={setWebRefreshing}
           onExtractDesignSystem={async (webItem: WebInspirationItem) => {
             const hasLiveUrl = Boolean(webItem.liveUrl && /^https?:\/\//i.test(webItem.liveUrl));
@@ -1350,9 +1754,10 @@ export function LoomInspirationView({
               webItem.thumbnailUrl && /^https?:\/\//i.test(webItem.thumbnailUrl)
                 ? webItem.thumbnailUrl
                 : undefined;
-            const channelTag = galleryChannel === "brand" ? "品牌宣发" : "网页灵感";
+            const channelTag =
+              galleryChannel === "brand" ? t`Brand Launch` : t`Web Inspiration`;
             const tags = [channelTag, webItem.category, ...webItem.styles].filter(Boolean);
-            const toastId = toast.loading(`正在提取「${webItem.title}」设计规范…`);
+            const toastId = toast.loading(t`Extracting design system for "${webItem.title}"…`);
             try {
               const res = await loomDesignSystemsApi.extract({
                 mode: useLiveUrlMode ? "url" : "image",
@@ -1363,11 +1768,16 @@ export function LoomInspirationView({
                 tags,
               });
               emitLoomCanvasEvent("loom:design-systems-updated", { assetId: res.asset.id });
-              toast.success(`已提取「${res.asset.name}」设计规范（DESIGN.md），已存入设计规范库`, {
+              toast.success(
+                t`Extracted "${res.asset.name}" design system (DESIGN.md) and saved to library`,
+                {
+                  id: toastId,
+                },
+              );
+            } catch (err) {
+              toast.error(humanizeUiError(err, t`Failed to extract design system`), {
                 id: toastId,
               });
-            } catch (err) {
-              toast.error(humanizeUiError(err, "提取设计规范失败"), { id: toastId });
             }
           }}
           onAddToCanvas={(webItem: WebInspirationItem) => {
@@ -1394,20 +1804,20 @@ export function LoomInspirationView({
       ) : activeTab === "gallery" ? (
         <div className="flex min-h-0 flex-1">
           {/* Unified Filter Sidebar (w-64, studio hierarchy & borderless mist pills) */}
-          <LoomExploreFilterSidebar ariaLabel="灵感发现筛选栏">
+          <LoomExploreFilterSidebar ariaLabel={t`Inspiration filter sidebar`}>
             {/* 1. Scalable Content-Type Navigation */}
             <ExploreChannelGroup
-              title="内容类型"
-              ariaLabel="内容类型"
-              options={GALLERY_CHANNEL_OPTIONS}
+              title={t`Content Type`}
+              ariaLabel={t`Content Type`}
+              options={visibleGalleryChannels}
               activeId={galleryChannel}
-              onSelect={setGalleryChannel}
+              onSelect={handleSelectGalleryChannel}
             />
 
-            {/* 2. 场景题材 (Equal-Width 2-Column Borderless Mist Pills) */}
+            {/* 2. Scene / Purpose (Equal-Width 2-Column Borderless Mist Pills) */}
             <ExploreFilterSection
-              title="场景题材"
-              actionLabel={purpose || style || aspect ? "重置" : undefined}
+              title={t`Subject`}
+              actionLabel={purpose || style || aspect ? t`Reset` : undefined}
               onAction={() => {
                 setPurpose(undefined);
                 setStyle(undefined);
@@ -1419,47 +1829,49 @@ export function LoomInspirationView({
                   active={purpose === undefined}
                   onClick={() => setPurpose(undefined)}
                 >
-                  <span className="truncate">全部灵感</span>
+                  <span className="truncate">{t`All Inspiration`}</span>
                 </ExploreFilterPill>
                 {DEFAULT_PURPOSES.map((bucket) => {
-                  const active = purpose === bucket;
+                  const active = purpose === bucket.value;
+                  const bucketLabel = i18n._(bucket.label);
                   return (
                     <ExploreFilterPill
-                      key={bucket}
-                      title={bucket}
+                      key={bucket.value}
+                      title={bucketLabel}
                       active={active}
-                      onClick={() => setPurpose(active ? undefined : bucket)}
+                      onClick={() => setPurpose(active ? undefined : bucket.value)}
                     >
-                      <span className="truncate">{bucket}</span>
+                      <span className="truncate">{bucketLabel}</span>
                     </ExploreFilterPill>
                   );
                 })}
               </ExploreFilterGrid>
             </ExploreFilterSection>
 
-            {/* 3. 视觉风格 (Equal-Width 2-Column Borderless Mist Pills) */}
-            <ExploreFilterSection title="视觉风格">
+            {/* 3. Visual Style (Equal-Width 2-Column Borderless Mist Pills) */}
+            <ExploreFilterSection title={t`Visual Style`}>
               <ExploreFilterGrid>
                 {DEFAULT_STYLES.map((bucket) => {
-                  const active = style === bucket;
+                  const active = style === bucket.value;
+                  const bucketLabel = i18n._(bucket.label);
                   return (
                     <ExploreFilterPill
-                      key={bucket}
-                      title={bucket}
+                      key={bucket.value}
+                      title={bucketLabel}
                       active={active}
-                      onClick={() => setStyle(active ? undefined : bucket)}
+                      onClick={() => setStyle(active ? undefined : bucket.value)}
                     >
-                      <span className="truncate">{bucket}</span>
+                      <span className="truncate">{bucketLabel}</span>
                     </ExploreFilterPill>
                   );
                 })}
               </ExploreFilterGrid>
             </ExploreFilterSection>
 
-            {/* 4. 画幅比例 (Unified Segmented Geometric Bar) */}
-            <ExploreFilterSection title="画幅比例">
+            {/* 4. Aspect Ratio (Unified Segmented Geometric Bar) */}
+            <ExploreFilterSection title={t`Aspect Ratio`}>
               <ExploreSegmentedBar
-                ariaLabel="画幅比例"
+                ariaLabel={t`Aspect Ratio`}
                 options={ASPECT_OPTIONS}
                 activeId={aspect as "方图" | "竖图" | "横图" | undefined}
                 onSelect={(id) => setAspect(aspect === id ? undefined : id)}
@@ -1474,21 +1886,21 @@ export function LoomInspirationView({
           >
             {loadingGallery && items.length === 0 ? (
               <div className="flex flex-1 items-center justify-center py-20 text-body-sm text-muted-foreground">
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                <span>正在加载灵感画廊…</span>
+                <LoaderCircle className="mr-2 size-4 animate-spin" />
+                <span>{t`Loading inspiration gallery…`}</span>
               </div>
             ) : items.length === 0 ? (
               <div className="flex flex-1 items-center justify-center p-6">
                 <section className="flex w-full max-w-[440px] flex-col items-start gap-5">
-                  <span className="font-mono text-[12px] tracking-wide text-muted-foreground">
-                    灵感画廊 · 暂无匹配
+                  <span className="font-mono text-label tracking-wide text-muted-foreground">
+                    {t`Inspiration Gallery · No Matches`}
                   </span>
                   <div className="flex flex-col gap-2">
-                    <h2 className="text-[22px] font-semibold leading-[28px] tracking-[-0.44px] text-foreground">
-                      当前筛选下没有灵感作品
+                    <h2 className="text-heading2 font-semibold leading-[28px] tracking-[-0.44px] text-foreground">
+                      {t`No inspiration matches your filters`}
                     </h2>
-                    <p className="text-[14px] leading-relaxed text-muted-foreground">
-                      可以放宽分类、画幅或关键词条件，或者点击「随缘逛逛」切换随机推荐。
+                    <p className="text-body leading-relaxed text-muted-foreground">
+                      {t`Try broadening category, aspect ratio, or keywords, or click "Surprise Me" for random picks.`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 pt-1">
@@ -1501,9 +1913,9 @@ export function LoomInspirationView({
                         setStyle(undefined);
                         setAspect(undefined);
                       }}
-                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-[13px] font-medium text-primary-foreground shadow-[0_4px_14px_rgba(20,21,24,0.16)] transition-colors hover:bg-primary/90"
+                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground shadow-[0_4px_14px_rgba(20,21,24,0.16)] transition-colors hover:bg-primary/90"
                     >
-                      <span>重置筛选</span>
+                      <span>{t`Reset Filters`}</span>
                     </button>
                     <button
                       type="button"
@@ -1516,10 +1928,10 @@ export function LoomInspirationView({
                         setSort("random");
                         setSeed(Math.floor(Math.random() * 100000));
                       }}
-                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-5 py-2 text-[13px] font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
+                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-5 py-2 text-body-sm font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
                     >
                       <Shuffle className="size-3.5 text-muted-foreground" />
-                      <span>随缘逛逛</span>
+                      <span>{t`Surprise Me`}</span>
                     </button>
                   </div>
                 </section>
@@ -1551,8 +1963,8 @@ export function LoomInspirationView({
                 >
                   {loadingMore ? (
                     <span className="inline-flex items-center gap-2">
-                      <Loader2 className="size-3.5 animate-spin" />
-                      <span>正在自动加载更多灵感…</span>
+                      <LoaderCircle className="size-3.5 animate-spin" />
+                      <span>{t`Loading more inspiration…`}</span>
                     </span>
                   ) : loadMoreError && nextCursor ? (
                     <button
@@ -1561,10 +1973,10 @@ export function LoomInspirationView({
                       className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.04)] transition-colors hover:bg-card"
                     >
                       <RefreshCw className="size-3.5" />
-                      <span>加载失败，点击重试</span>
+                      <span>{t`Failed to load, click to retry`}</span>
                     </button>
                   ) : !nextCursor ? (
-                    <span>已展示全部 {items.length} 条灵感</span>
+                    <span>{t`Showing all ${items.length} inspirations`}</span>
                   ) : null}
                 </div>
               </>
@@ -1643,6 +2055,7 @@ export function LoomInspirationView({
           void loadDailyData(dailyKind, dailyDate);
         }}
       />
+      {confirmDialog}
     </div>
   );
 }

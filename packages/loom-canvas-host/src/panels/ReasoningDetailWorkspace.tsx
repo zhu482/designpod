@@ -8,6 +8,7 @@ import {
   registerActiveReasoningHandle,
   setBlocksuiteLocale,
 } from "../blocksuite";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
 import { formatReasoningChatTag } from "../workspace/chat-tags";
 import {
   type LoomWorkspaceFileSyncPort,
@@ -45,7 +46,7 @@ export interface LoomReasoningDetailWorkspaceProps {
 }
 
 export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspaceProps) {
-  const isEn = (props.locale ?? "zh-CN").toLowerCase().startsWith("en");
+  const isEn = !isZhLocale(props.locale);
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [selectionCount, setSelectionCount] = React.useState(0);
   const [sendingToAi, setSendingToAi] = React.useState(false);
@@ -82,10 +83,13 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
       agentId,
       filePath,
       initialRawContent,
+      locale: propsRef.current.locale,
       onWriteTextFile: async (path, text) => {
         const latest = propsRef.current;
         if (latest.readOnly) {
-          latest.toast?.error?.("当前为只读权限，无法修改共享白板");
+          latest.toast?.error?.(
+            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享白板", "Read-only permission: cannot modify shared whiteboard"),
+          );
           throw new Error("read-only");
         }
         if (path === filePath) {
@@ -106,7 +110,9 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
       onWriteBase64File: async (path, base64) => {
         const latest = propsRef.current;
         if (latest.readOnly) {
-          latest.toast?.error?.("当前为只读权限，无法修改共享白板");
+          latest.toast?.error?.(
+            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享白板", "Read-only permission: cannot modify shared whiteboard"),
+          );
           throw new Error("read-only");
         }
         await latest.fileSyncPort.writeBase64File({
@@ -144,7 +150,9 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
       getCurrentContent: () => currentRawRef.current,
       onExternalContent: (nextContent) => {
         mountBoard(propsRef.current.agentId, propsRef.current.filePath, nextContent);
-        propsRef.current.toast?.success?.("思考白板已同步 AI 最新修改");
+        propsRef.current.toast?.success?.(
+          pickLocaleText(propsRef.current.locale, "思考白板已同步 AI 最新修改", "Synced latest AI changes to whiteboard"),
+        );
       },
     });
 
@@ -187,8 +195,8 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
           detail: {
             id: `whiteboard:${exported.tagRefId}`,
             kind: "canvas",
-            label: `白板 · ${label}`,
-            hiddenContext: formatReasoningChatTag(label, exported.tagRefId),
+            label: isEn ? `Whiteboard · ${label}` : `白板 · ${label}`,
+            hiddenContext: formatReasoningChatTag(label, exported.tagRefId, props.locale),
             openChat: true,
           },
         }),
@@ -209,7 +217,7 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
     }
   };
 
-  const displayTitle = reasoningDisplayName(props.filePath);
+  const displayTitle = reasoningDisplayName(props.filePath, props.locale);
   const statusLabel = resolveSaveStatusLabel(saveState, undefined, isEn);
 
   return (

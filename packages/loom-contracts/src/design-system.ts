@@ -189,8 +189,55 @@ export interface DesignSystemAuditReport {
   readonly totalScore: number;
 }
 
+export interface DesignSystemPreviewFrame {
+  readonly url: string;
+  readonly label: string;
+  readonly scrollRatio?: number;
+}
+
+export interface DesignSystemFacets {
+  readonly domain?: readonly string[];
+  readonly style?: readonly string[];
+  readonly layout?: readonly string[];
+  readonly mood?: readonly string[];
+  readonly pageType?: readonly string[];
+}
+
+export interface DesignSystemV3Blueprint {
+  readonly schema: "loom.design-system/v3" | "loom.design-system/v4";
+  readonly tagline?: string;
+  readonly liveUrl?: string;
+  readonly polarity: "light" | "dark";
+  readonly motionTier: 0 | 1 | 2 | 3;
+  readonly facets: DesignSystemFacets;
+  readonly tags: readonly string[];
+  readonly firstImpression?: string;
+  readonly aestheticDna: Readonly<Record<string, string>>;
+  readonly visualSignatures: readonly string[];
+  readonly colorRatio?: string;
+  readonly heroGradient?: string;
+  readonly typographyVoice?: string;
+  readonly cjkGuidance?: string;
+  readonly navPattern?: string;
+  readonly heroArchetype?: string;
+  readonly sectionCadence: readonly string[];
+  readonly imageryMedium?: string;
+  readonly imageryStyle?: string;
+  readonly mediaPlacement: Readonly<Record<string, string>>;
+  readonly imagePromptDna?: string;
+  readonly motionCharacter?: string;
+  readonly motionRules: Readonly<Record<string, string>>;
+  readonly dos: readonly string[];
+  readonly donts: readonly string[];
+  readonly voiceRules?: string;
+  readonly microCraft?: readonly string[];
+  readonly responsiveSummary?: readonly string[];
+  readonly knownGaps?: readonly string[];
+  readonly tokenRefErrors?: readonly string[];
+}
+
 /**
- * Normalized visualizer-ready data parsed directly from a v2.4 flat-core DESIGN.md.
+ * Normalized visualizer-ready data parsed directly from a v3.0 (or legacy v2.4) DESIGN.md.
  * Drives both the Design Assets Library page and the Interactive Canvas Design Asset Card.
  */
 export interface DesignSystemParsedView {
@@ -210,6 +257,7 @@ export interface DesignSystemParsedView {
   readonly craft: Readonly<Record<string, unknown>>;
   readonly motion: Readonly<Record<string, DesignSystemMotionToken>>;
   readonly components: readonly string[];
+  readonly v3?: DesignSystemV3Blueprint;
 }
 
 export interface DesignSystemVersionSnapshot {
@@ -225,11 +273,17 @@ export interface DesignSystemAsset {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  readonly descriptionEn?: string;
   readonly source: string;
+  readonly liveUrl?: string;
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0";
   readonly modality: DesignSystemModality;
   readonly density: DesignSystemDensity;
   readonly confidence: number;
   readonly tags: readonly string[];
+  readonly tagsEn?: readonly string[];
+  readonly facets?: DesignSystemFacets;
+  readonly motionTier?: 0 | 1 | 2 | 3;
   readonly isPreset: boolean;
   readonly currentVersionId: string;
   readonly versionCount: number;
@@ -237,6 +291,7 @@ export interface DesignSystemAsset {
   readonly coverImageUrl?: string;
   readonly brandIconUrl?: string;
   readonly previewImages?: readonly string[];
+  readonly previewFrames?: readonly DesignSystemPreviewFrame[];
   readonly markdown: string;
   readonly tokensCss: string;
   readonly parsed: DesignSystemParsedView;
@@ -249,16 +304,23 @@ export interface DesignSystemAssetSummary {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  readonly descriptionEn?: string;
   readonly source: string;
+  readonly liveUrl?: string;
+  readonly schemaVersion?: "2.4" | "3.0" | "4.0";
   readonly modality: DesignSystemModality;
   readonly density: DesignSystemDensity;
   readonly confidence: number;
   readonly tags: readonly string[];
+  readonly tagsEn?: readonly string[];
+  readonly facets?: DesignSystemFacets;
+  readonly motionTier?: 0 | 1 | 2 | 3;
   readonly isPreset: boolean;
   readonly currentVersionId: string;
   readonly versionCount: number;
   readonly coverImageUrl?: string;
   readonly brandIconUrl?: string;
+  readonly previewFrames?: readonly DesignSystemPreviewFrame[];
   readonly previewSwatches: readonly {
     readonly key: string;
     readonly label: string;
@@ -293,7 +355,11 @@ export interface DesignSystemBrowserSnapshotInput {
   readonly url: string;
   readonly title?: string;
   readonly viewportWidth?: number;
-  readonly colors?: readonly { readonly hex: string; readonly role: string; readonly count: number }[];
+  readonly colors?: readonly {
+    readonly hex: string;
+    readonly role: string;
+    readonly count: number;
+  }[];
   readonly fonts?: readonly {
     readonly role: string;
     readonly family: string;
@@ -323,7 +389,12 @@ export interface DesignSystemImportInput {
   readonly markdown: string;
   readonly name?: string;
   readonly source?: string;
+  readonly liveUrl?: string;
   readonly tags?: readonly string[];
+  readonly facets?: DesignSystemFacets;
+  readonly coverImageUrl?: string;
+  readonly brandIconUrl?: string;
+  readonly previewFrames?: readonly DesignSystemPreviewFrame[];
 }
 
 export interface DesignSystemPatchInput {

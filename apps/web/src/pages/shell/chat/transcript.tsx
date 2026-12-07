@@ -348,12 +348,12 @@ export const Transcript = memo(function Transcript({
     return () => window.clearInterval(timer);
   }, [showWorkingGlyph]);
   const stagedIdleLabel = !running
-    ? "正在发送并连接模型…"
+    ? t`Sending and connecting to model…`
     : waitElapsedSec < 2
-      ? "正在读取上下文…"
+      ? t`Reading context…`
       : waitElapsedSec < 5
-        ? "正在连接模型…"
-        : "正在构思回复…";
+        ? t`Connecting to model…`
+        : t`Thinking…`;
   const workingLabel =
     liveActivityLine(messages) ??
     (workingRoutine ? t`Running ${workingRoutine}…` : stagedIdleLabel);

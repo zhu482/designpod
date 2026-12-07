@@ -22,6 +22,9 @@ export interface WebpageAuditIssue {
     | "placeholder-text"
     | "empty-svg"
     | "console-error"
+    | "low-contrast-text"
+    | "slop-rounded-card-wall"
+    | "weak-type-hierarchy"
     | "slop-purple-blue-gradient"
     | "slop-gradient-text"
     | "slop-colored-neon-glow"
@@ -30,7 +33,7 @@ export interface WebpageAuditIssue {
     | "slop-invented-metrics"
     | "slop-emoji-chrome";
   readonly message: string;
-  readonly viewport: "desktop" | "mobile";
+  readonly viewport: "desktop" | "tablet" | "mobile";
 }
 
 /**
@@ -78,7 +81,8 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
     issues.push({
       severity: "warning",
       code: "slop-gradient-text",
-      message: "检测到渐变文字（background-clip: text）；顶级反 AI 味规范要求大标题使用纯色主文字。",
+      message:
+        "检测到渐变文字（background-clip: text）；顶级反 AI 味规范要求大标题使用纯色主文字。",
       viewport: "desktop",
     });
   }
@@ -123,8 +127,9 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
 
   // 6. Cliché invented vanity metrics
   const inventedHits =
-    markupOnly.match(/\b(?:10,000\+|100,000\+|99\.99?%\s*(?:satisfaction|客户满意)|10x\s+faster)\b/gi) ??
-    [];
+    markupOnly.match(
+      /\b(?:10,000\+|100,000\+|99\.99?%\s*(?:satisfaction|客户满意)|10x\s+faster)\b/gi,
+    ) ?? [];
   if (inventedHits.length > 0) {
     issues.push({
       severity: "warning",
@@ -141,7 +146,8 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
     issues.push({
       severity: "warning",
       code: "slop-emoji-chrome",
-      message: "检测到标题/按钮/导航中使用 Emoji 充当 UI 图标；请替换为统一线宽的单家族开源图标或纯文字。",
+      message:
+        "检测到标题/按钮/导航中使用 Emoji 充当 UI 图标；请替换为统一线宽的单家族开源图标或纯文字。",
       viewport: "desktop",
     });
   }
@@ -153,6 +159,7 @@ export interface WebpageAuditReport {
   readonly passed: boolean;
   readonly issues: readonly WebpageAuditIssue[];
   readonly desktopScreenshotPath?: string;
+  readonly tabletScreenshotPath?: string;
   readonly mobileScreenshotPath?: string;
   readonly elapsedMs: number;
   readonly skippedReason?: string;
@@ -178,7 +185,9 @@ const AUDIT_DOM_SCRIPT = `(() => {
       message: "存在 " + brokenImgs.length + " 张加载失败的裂图 (" + (brokenImgs[0].getAttribute("src") || "empty") + ")",
     });
   }
-  const unhydrated = document.querySelectorAll("[data-loom-icon], [data-icon]").length;
+  const unhydrated = Array.from(document.querySelectorAll("[data-loom-icon], [data-icon]")).filter(
+    (el) => !el.hasAttribute("data-loom-icon-resolved") && !el.querySelector("svg"),
+  ).length;
   if (unhydrated > 0) {
     issues.push({
       severity: "error",
@@ -229,6 +238,121 @@ const AUDIT_DOM_SCRIPT = `(() => {
       message: "存在 " + emptySvgs.length + " 个宽高为 0 的 SVG 元素",
     });
   }
+  // WCAG 2.1 real rendered foreground vs effective background contrast check (catches white-on-light invisible text!)
+  const parseRgba = (str) => {
+    const m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)$/i.exec(str || "");
+    if (!m) return null;
+    return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+  };
+  const blendOver = (fg, bg) => {
+    const a = fg[3];
+    return [
+      fg[0] * a + bg[0] * (1 - a),
+      fg[1] * a + bg[1] * (1 - a),
+      fg[2] * a + bg[2] * (1 - a),
+      1,
+    ];
+  };
+  const relLum = (rgb) => {
+    const c = rgb.slice(0, 3).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const contrastRatio = (c1, c2) => {
+    const l1 = relLum(c1);
+    const l2 = relLum(c2);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const effectiveBg = (el, rect) => {
+    const layers = [];
+    const cx = Math.min(vw - 2, Math.max(2, Math.round(rect.left + rect.width / 2)));
+    const cy = Math.min(window.innerHeight - 2, Math.max(2, Math.round(rect.top + rect.height / 2)));
+    const stack = rect.top >= 0 && rect.top < window.innerHeight ? document.elementsFromPoint(cx, cy) : [];
+    const visibleBackdrops = Array.from(document.querySelectorAll("section, [class*='slide'], [class*='hero'], [class*='stage']")).filter((node) => {
+      const s = getComputedStyle(node);
+      if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) < 0.5) return false;
+      const r = node.getBoundingClientRect();
+      return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom && node !== el;
+    });
+    const stackNonRoot = stack.filter((n) => n !== document.body && n !== document.documentElement);
+    const chain = [...stackNonRoot, ...visibleBackdrops.reverse(), document.body, document.documentElement];
+    for (const cur of chain) {
+      if (!cur || cur.nodeType !== 1) continue;
+      const style = getComputedStyle(cur);
+      const bg = parseRgba(style.backgroundColor);
+      if (bg && bg[3] > 0.02) {
+        layers.push(bg);
+        if (bg[3] >= 0.99) break;
+      } else if (style.backgroundImage && style.backgroundImage !== "none") {
+        const gm = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/i.exec(style.backgroundImage);
+        if (gm) {
+          const ga = gm[4] === undefined ? 1 : Number(gm[4]);
+          if (ga > 0.2) {
+            layers.push([Number(gm[1]), Number(gm[2]), Number(gm[3]), ga]);
+            if (ga >= 0.95) break;
+          }
+        }
+      }
+    }
+    let acc = [255, 255, 255, 1];
+    for (let i = layers.length - 1; i >= 0; i--) {
+      acc = blendOver(layers[i], acc);
+    }
+    return acc;
+  };
+  const lowContrastSamples = [];
+  for (const el of Array.from(document.querySelectorAll("h1, h2, h3, p, button, a, label, th, span")).slice(0, 220)) {
+    const cs = getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.25) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 12 || rect.height < 10 || rect.top > 2400) continue;
+    const directText = Array.from(el.childNodes)
+      .filter((n) => n.nodeType === 3)
+      .map((n) => (n.textContent || "").trim())
+      .join(" ")
+      .trim();
+    if (!directText || directText.length < 2) continue;
+    // Skip oversized decorative ghost watermarks (fontSize >= 100px or pointer-events:none aria-hidden)
+    const fs = parseFloat(cs.fontSize) || 14;
+    if (fs >= 96 || el.getAttribute("aria-hidden") === "true") continue;
+    const fgRaw = parseRgba(cs.color);
+    if (!fgRaw || fgRaw[3] < 0.35) continue;
+    const bg = effectiveBg(el, rect);
+    const fg = blendOver(fgRaw, bg);
+    const ratio = contrastRatio(fg, bg);
+    const threshold = fs >= 22 ? 2.6 : 3.2;
+    if (ratio < threshold) {
+      lowContrastSamples.push(directText.slice(0, 16) + "(" + ratio.toFixed(1) + ":1)");
+    }
+  }
+  if (lowContrastSamples.length > 0) {
+    issues.push({
+      severity: "error",
+      code: "low-contrast-text",
+      message: "存在 " + lowContrastSamples.length + " 处严重低对比度不可读文字（如浅底白字/深底黑字）: " + lowContrastSamples.slice(0, 4).join("、"),
+    });
+  }
+  // Check rounded-card-wall monotony (new AI slop signature)
+  let roundedBorderedBoxes = 0;
+  for (const el of Array.from(document.querySelectorAll("div, article, section")).slice(0, 220)) {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (r.width < 160 || r.height < 80 || r.width > vw * 0.92) continue;
+    const rad = parseFloat(cs.borderTopLeftRadius) || 0;
+    const bw = parseFloat(cs.borderTopWidth) || 0;
+    if (rad >= 12 && bw >= 0.5 && cs.borderTopStyle !== "none") {
+      roundedBorderedBoxes++;
+    }
+  }
+  if (roundedBorderedBoxes >= 12) {
+    issues.push({
+      severity: "warning",
+      code: "slop-rounded-card-wall",
+      message: "页面存在 " + roundedBorderedBoxes + " 个圆角细线边框盒子，视觉容易趋同成 AI 卡片墙；建议部分区块改用无框留白、分割线或满出血色带。",
+    });
+  }
   return issues;
 })()`;
 
@@ -236,7 +360,9 @@ export async function auditRenderedWebpageHtml(
   html: string,
   options?: {
     desktopScreenshotPath?: string;
+    tabletScreenshotPath?: string;
     mobileScreenshotPath?: string;
+    checkTablet?: boolean;
     checkMobile?: boolean;
     baseDir?: string;
   },
@@ -247,7 +373,10 @@ export async function auditRenderedWebpageHtml(
   const sessionId = `loom-audit-${Date.now().toString(36)}`;
   const auditHtml =
     options?.baseDir && !/<base\b/i.test(html)
-      ? html.replace(/<head\b[^>]*>/i, (m) => `${m}<base href="file://${options.baseDir!.replace(/\/+$/, "")}/" />`)
+      ? html.replace(
+          /<head\b[^>]*>/i,
+          (m) => `${m}<base href="file://${options.baseDir!.replace(/\/+$/, "")}/" />`,
+        )
       : html;
   writeFileSync(htmlPath, auditHtml, "utf8");
 
@@ -304,6 +433,37 @@ export async function auditRenderedWebpageHtml(
       await run(["screenshot", "--full", options.desktopScreenshotPath]);
     }
 
+    if (options?.checkTablet) {
+      await run(["set", "viewport", "768", "1024"]);
+      await run(["wait", "300"]);
+      const evalTablet = await run(["eval", `JSON.stringify(${AUDIT_DOM_SCRIPT})`]);
+      if (evalTablet.ok && evalTablet.stdout.trim()) {
+        try {
+          const raw = evalTablet.stdout.trim();
+          const outer = raw.startsWith('"') ? JSON.parse(raw) : raw;
+          const arr = (typeof outer === "string" ? JSON.parse(outer) : outer) as Array<{
+            severity: "error" | "warning";
+            code: WebpageAuditIssue["code"];
+            message: string;
+          }>;
+          for (const item of arr || []) {
+            if (
+              item.code === "horizontal-overflow" ||
+              item.code === "wrapped-short-control" ||
+              item.code === "broken-image"
+            ) {
+              issues.push({ ...item, viewport: "tablet" });
+            }
+          }
+        } catch {
+          // Ignore parse failure
+        }
+      }
+      if (options?.tabletScreenshotPath) {
+        await run(["screenshot", "--full", options.tabletScreenshotPath]);
+      }
+    }
+
     if (options?.checkMobile !== false) {
       await run(["set", "viewport", "390", "844"]);
       await run(["wait", "300"]);
@@ -336,6 +496,7 @@ export async function auditRenderedWebpageHtml(
       passed: !hasError,
       issues,
       desktopScreenshotPath: options?.desktopScreenshotPath,
+      tabletScreenshotPath: options?.tabletScreenshotPath,
       mobileScreenshotPath: options?.mobileScreenshotPath,
       elapsedMs: Date.now() - start,
     };

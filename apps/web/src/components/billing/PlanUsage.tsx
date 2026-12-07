@@ -35,26 +35,23 @@ export function useUsageHint(): string | null {
 
 function WindowUsage({ window, compact = false }: { window: PlanLimitWindow; compact?: boolean }) {
   const { t, i18n } = useLingui();
-  const isZh = i18n.locale.startsWith("zh");
   const label = { session: t`Session`, week: t`Weekly`, month: t`Monthly` }[window.period];
   const used = Math.round(window.usedPercent);
   const remaining = Math.max(0, 100 - used);
   const reset = formatTimeUntil(window.resetsAt, i18n.locale);
   return (
     <div className="min-w-0 space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-[12px]">
+      <div className="flex items-center justify-between gap-2 text-label">
         {compact ? (
           <span className="text-muted-foreground">
-            {isZh
-              ? `已使用 ${used}% · 剩余 ${remaining}% 额度`
-              : `${used}% used · ${remaining}% left`}
+            {t`${used}% used · ${remaining}% left`}
           </span>
         ) : (
           <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground">
             {label}
           </span>
         )}
-        <span className="font-mono text-[12px] tabular-nums text-foreground">{used}%</span>
+        <span className="font-mono text-label tabular-nums text-foreground">{used}%</span>
       </div>
       <Progress
         value={used}
@@ -62,7 +59,7 @@ function WindowUsage({ window, compact = false }: { window: PlanLimitWindow; com
         className="h-1.5 rounded-full bg-secondary [&_[data-slot=progress-indicator]]:bg-primary"
       />
       {reset ? (
-        <p className="truncate text-[12px] text-muted-foreground">{t`Resets in ${reset}`}</p>
+        <p className="truncate text-label text-muted-foreground">{t`Resets in ${reset}`}</p>
       ) : null}
     </div>
   );
@@ -84,17 +81,17 @@ export function PlanUsageRows() {
           <div key={plan.credentialId} data-testid="plan-limits" className="space-y-3 px-6 py-5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+                <span className="text-body font-semibold tracking-[-0.01em] text-foreground">
                   {plan.name}
                 </span>
                 {singleLabel ? (
-                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-label font-medium text-muted-foreground">
                     {singleLabel}
                   </span>
                 ) : null}
               </div>
               {plan.label !== plan.name ? (
-                <span className="min-w-0 truncate font-mono text-[12px] text-muted-foreground">
+                <span className="min-w-0 truncate font-mono text-label text-muted-foreground">
                   {plan.label}
                 </span>
               ) : null}
@@ -116,8 +113,8 @@ export function PlanUsageRows() {
           data-testid="credit-balance"
           className="flex items-baseline justify-between gap-3 px-6 py-4"
         >
-          <span className="text-[14px] font-semibold text-foreground">{t`Credits`}</span>
-          <span className="font-mono text-[13px] tabular-nums text-foreground">
+          <span className="text-body font-semibold text-foreground">{t`Credits`}</span>
+          <span className="font-mono text-body-sm tabular-nums text-foreground">
             {t`${usd(creditsUsd)} left`}
           </span>
         </div>
@@ -127,8 +124,8 @@ export function PlanUsageRows() {
           data-testid="media-balance"
           className="flex items-baseline justify-between gap-3 px-6 py-4"
         >
-          <span className="text-[14px] font-semibold text-foreground">{t`Images and video`}</span>
-          <span className="font-mono text-[13px] tabular-nums text-foreground">
+          <span className="text-body font-semibold text-foreground">{t`Images and video`}</span>
+          <span className="font-mono text-body-sm tabular-nums text-foreground">
             {t`${usd(media.leftCents / 100)} of ${usd(media.limitCents / 100)} left`}
           </span>
         </div>

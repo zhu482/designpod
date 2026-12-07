@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useCanvasLocale } from '../platform/canvas-locale';
 import {
   PROGRESSIVE_IFRAME_SHELL_HTML,
   morphProgressiveDocument,
@@ -45,6 +46,7 @@ export function ProgressiveWebpagePreview({
   onContentHeightChange?: (naturalHeight: number) => void;
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const isZh = useCanvasLocale() === 'zh-CN';
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const [frameReady, setFrameReady] = React.useState(false);
   React.useEffect(() => {
@@ -133,7 +135,7 @@ export function ProgressiveWebpagePreview({
       <iframe
         ref={frameRef}
         srcDoc={PROGRESSIVE_IFRAME_SHELL_HTML}
-        title={title || '正在实时生成预览'}
+        title={title || (isZh ? '正在实时生成预览' : 'Generating live preview')}
         className="basic-output-live-preview nodrag nopan"
         sandbox="allow-scripts allow-same-origin"
         onLoad={() => setFrameReady(true)}

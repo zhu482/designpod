@@ -20,6 +20,7 @@ const DEFAULT_MAX_TOKENS = 32_000;
 interface ClaudeCodeProviderOptions {
   modelId: string;
   accessCheck?: PersonalCliAccessCheck;
+  resolveCliEnv?: (adapterProviderId: string) => Promise<Record<string, string>>;
 }
 
 /** The CLI takes Anthropic's model ids, so Pi's card for the same id supplies the limits. */
@@ -56,7 +57,10 @@ export function claudeCodeProvider(models: Models, options: ClaudeCodeProviderOp
   ) =>
     lazyStream(model, async () => {
       const { streamClaudeCode } = await import("./stream.js");
-      return streamClaudeCode(model, context, { ...streamOptions, assertAllowed });
+      const extraCliEnv = options.resolveCliEnv
+        ? await options.resolveCliEnv(CLAUDE_CODE_PROVIDER_ID).catch(() => ({}))
+        : undefined;
+      return streamClaudeCode(model, context, { ...streamOptions, assertAllowed, extraCliEnv });
     });
   return createProvider({
     id: CLAUDE_CODE_PROVIDER_ID,

@@ -1,7 +1,7 @@
 import { deferred } from "@opendesignbot/core/test-async";
 import { describe, expect, it, vi } from "vitest";
-import type { CuaToolClient, CuaToolResult } from "./cua-host-screen.js";
-import { createCuaHostScreen } from "./cua-host-screen.js";
+import type { CuaHostScreenOptions, CuaToolClient, CuaToolResult } from "./cua-host-screen.js";
+import { countActionableTreeElements, createCuaHostScreen } from "./cua-host-screen.js";
 import { HostScreenError } from "./host-screen.js";
 
 const scope = { botId: "bot-1", signal: new AbortController().signal };
@@ -18,7 +18,13 @@ const windowState: CuaToolResult = {
 };
 
 /** A driver that answers from `handlers` and records every call. */
-function driver(handlers: Record<string, (args: Record<string, unknown>) => CuaToolResult>) {
+function driver(
+  handlers: Record<string, (args: Record<string, unknown>) => CuaToolResult>,
+  extra?: {
+    reopenApp?: (app: { name: string; bundleId?: string }) => Promise<void>;
+    ocr?: CuaHostScreenOptions["ocr"];
+  },
+) {
   const calls: Array<[string, Record<string, unknown>]> = [];
   const client: CuaToolClient = {
     call: async (name, args) => {
@@ -30,8 +36,16 @@ function driver(handlers: Record<string, (args: Record<string, unknown>) => CuaT
   };
   const connect = vi.fn(async () => client);
   const permissions = vi.fn(async () => undefined);
-  const screen = createCuaHostScreen({ connect, permissions, selfPid: 99, idleMs: 60_000 });
-  return { screen, calls, client, connect, permissions };
+  const reopenApp = vi.fn(extra?.reopenApp ?? (async () => undefined));
+  const screen = createCuaHostScreen({
+    connect,
+    permissions,
+    selfPid: 99,
+    idleMs: 60_000,
+    reopenApp,
+    ...(extra?.ocr ? { ocr: extra.ocr } : {}),
+  });
+  return { screen, calls, client, connect, permissions, reopenApp };
 }
 
 const runningTextEdit = {
@@ -64,6 +78,110 @@ describe("Cua host screen", () => {
     ]);
     await screen.observe(scope, "TextEdit");
     expect(connect).toHaveBeenCalledOnce();
+  });
+
+  it("prefers the frontmost window (smaller z_index) when multiple windows share visibility", async () => {
+    const { screen, calls } = driver({
+      ...runningTextEdit,
+      list_windows: () => ({
+        structuredContent: {
+          windows: [
+            {
+              window_id: 49706,
+              pid: 41,
+              layer: 0,
+              is_on_screen: false,
+              on_current_space: true,
+              z_index: 111,
+              bounds: { width: 280, height: 380 },
+              title: "WeChat",
+            },
+            {
+              window_id: 49721,
+              pid: 41,
+              layer: 0,
+              is_on_screen: false,
+              on_current_space: true,
+              z_index: 78,
+              bounds: { width: 941, height: 755 },
+              title: "WeChat",
+            },
+          ],
+        },
+      }),
+    });
+    await screen.observe(scope, "TextEdit");
+    expect(calls.at(-1)).toEqual([
+      "get_window_state",
+      expect.objectContaining({ pid: 41, window_id: 49721 }),
+    ]);
+  });
+
+  it("reopens off-screen windows and escalates clicks and keys to foreground delivery", async () => {
+    let attempts = 0;
+    let visible = false;
+    const { screen, calls, reopenApp } = driver(
+      {
+        ...runningTextEdit,
+        list_windows: () => ({
+          structuredContent: {
+            windows: [{ window_id: 49721, pid: 41, layer: 0, is_on_screen: visible, z_index: 78 }],
+          },
+        }),
+        click: (args) => {
+          attempts += 1;
+          return { structuredContent: { ok: true, mode: args.delivery_mode } };
+        },
+      },
+      {
+        reopenApp: async () => {
+          visible = true;
+        },
+      },
+    );
+    const result = await screen.act(scope, "TextEdit", [
+      { kind: "click", x: 100, y: 200 },
+      { kind: "key", key: "f", modifiers: ["cmd"] },
+    ]);
+    expect(result.error).toBeUndefined();
+    expect(attempts).toBe(1);
+    expect(reopenApp).toHaveBeenCalledWith(
+      { name: "TextEdit", bundleId: "com.apple.TextEdit" },
+      expect.any(AbortSignal),
+    );
+    expect(calls.find(([name]) => name === "bring_to_front")?.[1]).toEqual({
+      pid: 41,
+      window_id: 49721,
+    });
+    expect(calls.find(([name]) => name === "click")?.[1]).toMatchObject({
+      pid: 41,
+      window_id: 49721,
+      x: 100,
+      y: 200,
+      delivery_mode: "foreground",
+    });
+    expect(calls.find(([name]) => name === "hotkey")?.[1]).toMatchObject({
+      pid: 41,
+      keys: ["cmd", "f"],
+    });
+  });
+
+  it("carries a preceding pixel click's coordinates into type_text so focus does not bounce on Qt/Electron fields", async () => {
+    const { screen, calls } = driver(runningTextEdit);
+    const result = await screen.act(scope, "TextEdit", [
+      { kind: "click", x: 185, y: 32 },
+      { kind: "type", text: "文件传输助手" },
+    ]);
+    expect(result.error).toBeUndefined();
+    expect(result.completed).toBe(2);
+    expect(calls.find(([name]) => name === "type_text")?.[1]).toEqual({
+      pid: 41,
+      window_id: 8,
+      x: 185,
+      y: 32,
+      text: "文件传输助手",
+      delivery_mode: "foreground",
+    });
   });
 
   it("refuses a permission the OS has not granted without starting the driver", async () => {
@@ -281,5 +399,56 @@ describe("Cua host screen", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("runs OCR fallback on sparse accessibility trees and prioritizes query matches", async () => {
+    const ocr = vi.fn(async () => [
+      { text: "通讯录", x: 30, y: 120 },
+      { text: "文件传输助手", x: 142, y: 238 },
+      { text: "发送", x: 820, y: 410 },
+    ]);
+    const { screen } = driver(runningTextEdit, { ocr });
+    const observed = await screen.observe(scope, "TextEdit", { query: "发送" });
+
+    expect(ocr).toHaveBeenCalledOnce();
+    expect(observed.tree).toContain("## OCR Text Targets");
+    const sendPos = observed.tree.indexOf('"发送" @(820, 410)');
+    const filePos = observed.tree.indexOf('"文件传输助手" @(142, 238)');
+    expect(sendPos).toBeGreaterThan(-1);
+    expect(filePos).toBeGreaterThan(sendPos);
+  });
+
+  it("skips OCR when the accessibility tree already has rich actionable elements", async () => {
+    const richTree = Array.from({ length: 15 }, (_, i) => `- [${i}] AXButton "Btn ${i}"`).join(
+      "\n",
+    );
+    expect(countActionableTreeElements(richTree)).toBe(15);
+    const ocr = vi.fn(async () => [{ text: "Ignored", x: 10, y: 10 }]);
+    const { screen } = driver(
+      {
+        ...runningTextEdit,
+        get_window_state: () => ({
+          ...windowState,
+          structuredContent: { ...windowState.structuredContent, tree_markdown: richTree },
+        }),
+      },
+      { ocr },
+    );
+    const observed = await screen.observe(scope, "TextEdit");
+
+    expect(ocr).not.toHaveBeenCalled();
+    expect(observed.tree).not.toContain("## OCR Text Targets");
+  });
+
+  it("degrades gracefully when the OCR helper throws", async () => {
+    const ocr = vi.fn(async () => {
+      throw new Error("vision failed");
+    });
+    const { screen } = driver(runningTextEdit, { ocr });
+    const observed = await screen.observe(scope, "TextEdit");
+
+    expect(ocr).toHaveBeenCalledOnce();
+    expect(observed.app).toBe("TextEdit");
+    expect(observed.tree).toContain("AXTextArea");
   });
 });

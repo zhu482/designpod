@@ -154,6 +154,13 @@ export const modelProviders = {
     },
     deployment: { keyEnv: "OPENROUTER_API_KEY", defaultModel: "anthropic/claude-haiku-5.5" },
     dataRetentionControl: true,
+    signIn: {
+      mode: "auth-url",
+      loginLabel: "Sign in with OpenRouter",
+      hint: "OpenRouter OAuth / key",
+      billing:
+        "Sign in with OpenRouter (PKCE) to connect automatically, or paste an OpenRouter API key. Open DesignBot does not pay.",
+    },
     media: {
       images: openRouterImages,
       video: openRouterVideo,
@@ -202,7 +209,56 @@ export const modelProviders = {
     recommendedModel: "openai/gpt-oss-120b",
     unservedModels: ["llama-3.1-8b-instant", "llama-3.3-70b-versatile"],
   },
-  minimax: { recommendedModel: "MiniMax-M3", unservedModels: ["MiniMax-M2.7"] },
+  minimax: {
+    recommendedModel: "MiniMax-M3",
+    unservedModels: ["MiniMax-M2.7"],
+    signIn: {
+      mode: "device-code",
+      loginLabel: "Sign in with MiniMax",
+      hint: "MiniMax / key",
+      billing:
+        "Sign in with your MiniMax Coding Plan subscription, or paste a MiniMax API key. Open DesignBot does not pay.",
+    },
+  },
+  "minimax-cn": {
+    recommendedModel: "MiniMax-M3",
+    unservedModels: ["MiniMax-M2.7"],
+    signIn: {
+      mode: "device-code",
+      loginLabel: "Sign in with MiniMax CN",
+      hint: "MiniMax CN / key",
+      billing:
+        "Sign in with your MiniMax CN Coding Plan subscription, or paste a MiniMax CN API key. Open DesignBot does not pay.",
+    },
+  },
+  "kimi-coding": {
+    recommendedModel: "kimi-for-coding",
+    subscriptionName: "Kimi Code subscription",
+    signIn: {
+      mode: "device-code",
+      loginLabel: "Sign in with Kimi Code",
+      hint: "Kimi Code / key",
+      billing:
+        "Sign in with your Kimi Code subscription, or paste a Kimi API key. Open DesignBot does not pay.",
+    },
+  },
+  meta: {
+    signIn: {
+      mode: "device-code",
+      loginLabel: "Sign in with Meta",
+      hint: "Meta Muse / key",
+      billing:
+        "Sign in with Meta (Muse subscription), or paste a Meta API key. Open DesignBot does not pay.",
+    },
+  },
+  radius: {
+    signIn: {
+      mode: "device-code",
+      loginLabel: "Sign in with Radius",
+      hint: "Radius / key",
+      billing: "Sign in with Radius, or paste a Radius API key. Open DesignBot does not pay.",
+    },
+  },
   "github-copilot": {
     // "Not available for integrator", the Copilot integration the registry identifies as.
     unservedModels: ["gemini-3.7-flash", "grok-4.5", "mai-code-1-flash-picker"],
@@ -210,7 +266,8 @@ export const modelProviders = {
       mode: "device-code",
       loginLabel: "Sign in with GitHub Copilot",
       hint: "Copilot",
-      billing: "Sign in with GitHub Copilot. Uses your Copilot subscription. Open DesignBot does not pay.",
+      billing:
+        "Sign in with GitHub Copilot. Uses your Copilot subscription. Open DesignBot does not pay.",
     },
   },
   xai: {
@@ -218,7 +275,8 @@ export const modelProviders = {
       mode: "device-code",
       loginLabel: "Sign in with SuperGrok or X Premium",
       hint: "SuperGrok / key",
-      billing: "Sign in with SuperGrok or X Premium, or paste an xAI API key. Open DesignBot does not pay.",
+      billing:
+        "Sign in with SuperGrok or X Premium, or paste an xAI API key. Open DesignBot does not pay.",
     },
   },
   deepseek: {
@@ -226,7 +284,7 @@ export const modelProviders = {
     deployment: { keyEnv: "DEEPSEEK_API_KEY", defaultModel: "deepseek-flash" },
   },
   "cloudflare-workers-ai": { recommendedModel: "@cf/openai/gpt-oss-20b" },
-  azure: { displayName: "Azure OpenAI" },
+  azure: { displayName: "Azure OpenAI", routingFields: ["resourceName"] },
   // Also resolves EC2 instance roles through IMDS at request time.
   "amazon-bedrock": { hostCredentials: { source: "AWS IAM", resolvedAtRequest: true } },
   [CLAUDE_CODE_PROVIDER_ID]: {
@@ -243,6 +301,10 @@ export const modelProviders = {
   "kimi-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
   "hermes-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
   "trae-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "devin-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "codex-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "cursor-agent-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
+  "deepseek-cli": { hostCredentials: { source: "CLI", resolvedAtRequest: true } },
 } satisfies Record<string, ModelProviderDefinition>;
 
 export function modelProviderDefinition(id: string): ModelProviderDefinition | undefined {

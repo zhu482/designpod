@@ -1,8 +1,8 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
 import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
 import type { Bot } from "@opendesignbot/contracts";
-import { DEFAULT_NEW_BOT_AVATAR_SET, hasLab } from "@opendesignbot/contracts";
+import { DEFAULT_NEW_BOT_AVATAR_SET } from "@opendesignbot/contracts";
 import { chatWoke, liveActivityLine } from "@opendesignbot/core";
 import { bestEffort } from "@opendesignbot/logging/best-effort";
 import { BotAvatar, Button, toast } from "@opendesignbot/ui-web";
@@ -10,7 +10,16 @@ import { useIsMobile } from "@opendesignbot/ui-web/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Maximize2, Plus } from "lucide-react";
 import type { Ref, RefObject } from "react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useParams } from "react-router-dom";
 import { ActiveBotGlyph } from "../components/ai/CollaborationMarker";
 import { CallCard } from "../components/call/CallCard";
@@ -47,6 +56,7 @@ import {
 import { useChatCanvasSync } from "../lib/loom/use-chat-canvas-sync";
 import { PagesProvider, usePagesForChat } from "../lib/pages/pages";
 import { desktopBridge } from "../lib/platform/desktop";
+import { connectMcpOauth } from "../lib/integrations/mcp-connect";
 import { usePreloadRecoveryState } from "../lib/platform/preload-recovery";
 import { botsSidebarDensityPreference } from "../lib/preferences/bots-sidebar-density-pref";
 import { chatPreferencesQuery, useChatPreferences } from "../lib/preferences/chat-preferences";
@@ -58,7 +68,7 @@ import { SpaceRpcProvider } from "../lib/query/space-rpc";
 import { InboundOriginProvider } from "../lib/routines/inbound-url";
 import type { CreateBotDialogInput } from "./shell/bots/create-bot-dialog";
 import { useTeaching } from "./shell/bots/use-teaching";
-import { ChatColumn } from "./shell/chat/chat-column";
+import { ChatColumn, type FloatingDrawerController } from "./shell/chat/chat-column";
 import { useChatMenu } from "./shell/chat/chat-context-menu";
 import type { WorkspaceMode } from "./shell/chat/chat-header";
 import { ChatHeader } from "./shell/chat/chat-header";
@@ -70,8 +80,6 @@ import { useReadAloud } from "./shell/chat/use-read-aloud";
 import { useThreadState } from "./shell/chat/use-thread-state";
 import { useThreadSync } from "./shell/chat/use-thread-sync";
 import { useTranscriptView } from "./shell/chat/use-transcript-view";
-import type { FocusedCanvasCard } from "./shell/composer/canvas-focus-context";
-import { parseFocusedCanvasCards } from "./shell/composer/canvas-focus-context";
 import type { CanvasDetailComposerScope } from "./shell/composer/chat-composer-area";
 import { ChatComposerArea } from "./shell/composer/chat-composer-area";
 import { useComposerActions } from "./shell/composer/use-composer-actions";
@@ -86,6 +94,7 @@ import { LoomAgentDockOverlay } from "./shell/loom/LoomAgentDock";
 import type { InspirationHubTab } from "./shell/loom/LoomInspirationView";
 import type { ScreenshotActionKind } from "./shell/loom/LoomScreenshotOverlay";
 import type { ScreenshotLibraryDraft } from "./shell/loom/LoomScreenshotSaveLibraryModal";
+import type { GalleryChannel } from "./shell/loom/LoomWebInspirationView";
 import { useLoomProjects } from "./shell/loom/use-loom-projects";
 import { rightPanelStorageKey } from "./shell/right-panel-state";
 import { ShellDialogs, useShellDialogs } from "./shell/shell-dialogs";
@@ -173,6 +182,7 @@ export function ShellPage() {
 }
 
 function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement> }) {
+  const { t } = useLingui();
   const { botId, groupId } = useParams();
   const [shellSpaceId] = useState(selectedSpaceId);
   const [rpc] = useState(() => createSpaceRpc(shellSpaceId));
@@ -244,16 +254,59 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const workspaceMode = workspaceModePreference.use();
   const [inspirationOpen, setInspirationOpen] = useState(false);
   const [inspirationTab, setInspirationTab] = useState<InspirationHubTab | undefined>(undefined);
+  const [inspirationGalleryChannel, setInspirationGalleryChannel] = useState<
+    GalleryChannel | undefined
+  >(undefined);
   const [figmaImportOpen, setFigmaImportOpen] = useState(false);
+  const figmaEnsuredSpacesRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!userId || !shellSpaceId) return;
+    const ensureKey = `${userId}:${shellSpaceId}`;
+    if (figmaEnsuredSpacesRef.current.has(ensureKey)) return;
+    figmaEnsuredSpacesRef.current.add(ensureKey);
+    void loomFigmaApi
+      .ensureMcp()
+      .then((result) => {
+        if (result?.created) {
+          void queryClient.invalidateQueries({ queryKey: queries.mcp.servers.list.key() });
+        }
+      })
+      .catch(() => {
+        figmaEnsuredSpacesRef.current.delete(ensureKey);
+      });
+  }, [queries, shellSpaceId, userId]);
+  const handleListFigmaMcpServers = useCallback(async () => {
+    await loomFigmaApi.ensureMcp().catch(() => undefined);
+    const rows = await rpc.mcp.servers.list();
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      command: row.command ?? "",
+      args: [],
+      url: row.endpoint ?? "",
+      enabled: row.enabled,
+      oauthStatus: row.oauthStatus,
+      healthStatus: row.health.status,
+    }));
+  }, [rpc]);
+  const handleConnectFigmaMcpServer = useCallback(
+    async (serverId: string) => {
+      const result = await connectMcpOauth(serverId, shellSpaceId);
+      await queryClient.invalidateQueries({ queryKey: queries.mcp.servers.list.key() });
+      if (result === "cancelled") {
+        toast.info(t`Figma authorization cancelled. You can authorize again anytime.`);
+      } else {
+        toast.success(t`Figma official MCP connected`);
+      }
+    },
+    [queries, shellSpaceId],
+  );
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [canvasDetailTabOpen, setCanvasDetailTabOpen] = useState(false);
   const [canvasDetailScope, setCanvasDetailScope] = useState<CanvasDetailComposerScope | null>(
     null,
   );
-  const [selectedCanvasCards, setSelectedCanvasCards] = useState<FocusedCanvasCard[]>([]);
-  const [dismissedCanvasCardIds, setDismissedCanvasCardIds] = useState<string[]>([]);
-  const prevSelectedCardKeyRef = useRef("");
-  const [canvasChatOpen, setCanvasChatOpen] = useState(false);
+  const floatingDrawerControllerRef = useRef<FloatingDrawerController | null>(null);
   const canvasTranscriptScrollRef = useRef<HTMLDivElement | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduleInitialRoutineId, setScheduleInitialRoutineId] = useState<string | null>(null);
@@ -265,6 +318,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [marketplaceTab, setMarketplaceTab] = useState<"apps" | "assistants" | "skills">("apps");
   const [workflowsOpen, setWorkflowsOpen] = useState(false);
+  const [workflowsInitialId, setWorkflowsInitialId] = useState<string | null>(null);
   const [topbarSlotEl, setTopbarSlotEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (overlay) {
@@ -293,6 +347,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       setLibraryMounted(true);
     }
   }, [libraryOpen, libraryMounted]);
+  const workspaceModeRef = useRef(workspaceMode);
+  workspaceModeRef.current = workspaceMode;
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
   const lastPanelBeforeCanvasRef = useRef<typeof panel>(workspaceMode === "canvas" ? null : panel);
   useEffect(() => {
     if (workspaceMode === "canvas" && panel !== null) {
@@ -302,7 +360,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   }, [workspaceMode, panel, setPanel]);
   const handleWorkspaceModeChange = useCallback(
     (nextMode: WorkspaceMode) => {
-      if (nextMode === workspaceMode) {
+      if (nextMode === workspaceModeRef.current) {
         if (nextMode === "canvas") {
           emitLoomCanvasEvent("loom:canvas-focus-main");
         }
@@ -311,13 +369,15 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       workspaceModePreference.set(nextMode);
       if (nextMode === "canvas") {
         setCanvasMounted(true);
-        lastPanelBeforeCanvasRef.current = panel;
-        setPanel(null);
-      } else {
+        lastPanelBeforeCanvasRef.current = panelRef.current;
+        if (panelRef.current !== null) {
+          setPanel(null);
+        }
+      } else if (lastPanelBeforeCanvasRef.current !== panelRef.current) {
         setPanel(lastPanelBeforeCanvasRef.current);
       }
     },
-    [panel, setPanel, workspaceMode],
+    [setPanel],
   );
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -363,10 +423,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const loomAgentId = activeGroup ? `group-${activeGroup.id}` : (active?.id ?? "default");
   const loom = useLoomProjects(loomAgentId);
   useEffect(() => {
-    if (workspaceMode === "chat" && canvasMounted) {
+    if (workspaceMode !== "chat" || !canvasMounted) return;
+    if (loom.projects.length === 0) {
       void loom.refreshProjects();
     }
-  }, [workspaceMode, canvasMounted, loom.refreshProjects]);
+  }, [workspaceMode, canvasMounted, loom.projects.length, loom.refreshProjects]);
   const [projectFocusDismissed, setProjectFocusDismissed] = useState(false);
   useEffect(() => {
     setProjectFocusDismissed(false);
@@ -392,7 +453,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const handleOpenCanvasCard = useCallback(
     async (ref: CanvasCardRef) => {
       setCanvasMounted(true);
-      setCanvasChatOpen(false);
+      floatingDrawerControllerRef.current?.setOpen(false);
       handleWorkspaceModeChange("canvas");
       if (ref.projectId && ref.projectId !== "active" && ref.projectId !== loom.activeProjectId) {
         await loom.selectProject(ref.projectId);
@@ -605,10 +666,16 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     }
   }, [composerRunning, loom.refreshProjects]);
   useEffect(() => {
-    if (workspaceMode === "chat" && panel === "workspace") {
+    if (workspaceMode !== "chat" || panel !== "workspace") return;
+    if (loom.projects.length === 0) {
       void loom.refreshProjects();
+      return;
     }
-  }, [workspaceMode, panel, loom.refreshProjects]);
+    const timer = window.setTimeout(() => {
+      void loom.refreshProjects();
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [workspaceMode, panel, loom.projects.length, loom.refreshProjects]);
   const { composerMentionTargets, footerLogos, setFooterLogos } = useComposerMentions({
     rpc,
     queries,
@@ -813,7 +880,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
 
   async function createBot(input: CreateBotDialogInput, client: RpcClient) {
     const isFirstBot = botsRef.current.length === 0;
-    const bot = await client.bots.create({ ...input, notifyOnFinish: true });
+    const bot = await client.bots.create({ ...input });
     openCreatedBot(bot);
     dialogs.setCreateBotOpen(false);
     await composer.startFocusPrompt(bot.id, isFirstBot);
@@ -858,22 +925,22 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       const retryDetail = { cardId: target.cardId, handled: false };
       emitLoomCanvasEvent("loom:canvas-retry-card", retryDetail);
       if (retryDetail.handled) {
-        toast.success("已提交重新生成");
+        toast.success(t`Regeneration submitted`);
         return;
       }
       const label = target.title?.trim() || target.cardId;
       const accepted = await composer.sendMessage(
-        `请重新生成画布卡片「${label}」（node_id: ${target.cardId}），沿用原卡片意图并更新到画布。`,
+        t`Regenerate canvas card "${label}" (node_id: ${target.cardId}) while preserving its original intent and updating the canvas.`,
         [],
         crypto.randomUUID(),
       );
       if (accepted) {
-        toast.success("已发送重新生成请求");
+        toast.success(t`Regeneration request sent`);
       } else {
-        toast.error("当前对话忙碌中，请稍后重试");
+        toast.error(t`Chat is busy right now. Try again later.`);
       }
     },
-    [composer],
+    [composer, t],
   );
 
   const handleRestoreCanvasCard = useCallback(
@@ -881,45 +948,18 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       const ok = await restoreCanvasCard(ref.cardId);
       if (ok) {
         await handleOpenCanvasCard(ref);
-        toast.success("已恢复到画布");
+        toast.success(t`Restored to canvas`);
       } else {
-        toast.error("该卡片暂无可恢复的源文件");
+        toast.error(t`No restorable source file found for this card`);
       }
       return ok;
     },
-    [handleOpenCanvasCard, restoreCanvasCard],
+    [handleOpenCanvasCard, restoreCanvasCard, t],
   );
 
   useEffect(() => {
-    return onLoomCanvasEvent("loom:canvas-selection-changed", (detail) => {
-      const nextCards = parseFocusedCanvasCards(detail?.selectedNodes);
-      const idsKey = nextCards.map((c) => c.id).join(",");
-      if (idsKey !== prevSelectedCardKeyRef.current) {
-        prevSelectedCardKeyRef.current = idsKey;
-        setDismissedCanvasCardIds([]);
-      }
-      setSelectedCanvasCards((prev) => {
-        if (
-          prev.length === nextCards.length &&
-          prev.every(
-            (card, idx) =>
-              card.id === nextCards[idx]?.id &&
-              card.title === nextCards[idx]?.title &&
-              card.kind === nextCards[idx]?.kind &&
-              card.browserUrl === nextCards[idx]?.browserUrl &&
-              card.filePath === nextCards[idx]?.filePath,
-          )
-        ) {
-          return prev;
-        }
-        return nextCards;
-      });
-    });
-  }, []);
-
-  useEffect(() => {
     const offSendToChat = onLoomCanvasEvent("loom:canvas-send-selection-to-chat", () => {
-      setCanvasChatOpen(true);
+      floatingDrawerControllerRef.current?.setOpen(true);
       window.setTimeout(() => focusComposer(), 60);
     });
     const offStageContext = onLoomCanvasEvent("loom:stage-composer-context", (detail) => {
@@ -932,12 +972,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       offStageContext();
     };
   }, [focusComposer, handleWorkspaceModeChange]);
-
-  useEffect(() => {
-    prevSelectedCardKeyRef.current = "";
-    setSelectedCanvasCards([]);
-    setDismissedCanvasCardIds([]);
-  }, [loom.activeProjectId, loomAgentId]);
 
   const composerRef = useRef(composer);
   composerRef.current = composer;
@@ -955,15 +989,26 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       attachments,
     );
     if (!accepted) {
-      throw new Error("当前对话正在运行中或未能发送指令，请稍后重试");
+      throw new Error(t`Chat is currently running or could not send command. Try again later.`);
     }
-  }, []);
+  }, [t]);
   const handleCanvasStageAttachments = useCallback((files: readonly File[]) => {
     composerRef.current.onAttachmentPick(files);
   }, []);
   const handleCanvasSwitchToChat = useCallback(() => {
     handleWorkspaceModeChange("chat");
   }, [handleWorkspaceModeChange]);
+  const handleOpenIntegrations = useCallback(() => {
+    setOverlay({ kind: "integrations" });
+  }, []);
+  const handleOpenWorkflowsFromCanvas = useCallback((workflowId?: string) => {
+    setWorkflowsInitialId(workflowId ?? null);
+    setInspirationOpen(false);
+    setLibraryOpen(false);
+    setScheduleOpen(false);
+    setMarketplaceOpen(false);
+    setWorkflowsOpen(true);
+  }, []);
 
   // Avoid re-rendering hidden LoomCanvasStage on every streaming token while in Chat mode.
   // Pending canvas text tasks still reconcile the moment streaming finishes or Canvas becomes active.
@@ -978,10 +1023,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   }
   const canvasTranscriptProp = stableCanvasTranscriptRef.current;
 
-  const visibleFocusedCanvasCards =
-    workspaceMode === "canvas" && !canvasDetailTabOpen && !canvasDetailScope
-      ? selectedCanvasCards.filter((card) => !dismissedCanvasCardIds.includes(card.id))
-      : [];
+  const handleTranscriptCallBack = useMemo(
+    () => (bootstrapMe?.phoneCallsEnabled && !inGroup && active ? () => callBot(active) : undefined),
+    [active, bootstrapMe?.phoneCallsEnabled, callBot, inGroup],
+  );
 
   const renderSharedTranscript = (scrollRef: RefObject<HTMLDivElement | null>) => (
     <Transcript
@@ -997,9 +1042,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       unreadAfterSeq={read.unreadAfterSeq}
       loadingOlder={loadingOlder}
       userBubble={userBubble}
-      onCallBack={
-        bootstrapMe?.phoneCallsEnabled && !inGroup && active ? () => callBot(active) : undefined
-      }
+      onCallBack={handleTranscriptCallBack}
       onLoadOlder={loadOlder}
       onOpenBot={openBot}
       onAnswer={composer.answerMessage}
@@ -1041,39 +1084,39 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 />
               </span>
             ) : null}
-            <span className="truncate text-[13.5px] font-semibold text-foreground">
-              {active?.name || activeGroup?.name || "AI 助手"}
+            <span className="truncate text-body font-semibold text-foreground">
+              {active?.name || activeGroup?.name || t`AI Bot`}
             </span>
             {loom.activeProject?.title ? (
-              <span className="truncate text-[12px] text-muted-foreground">
+              <span className="truncate text-label text-muted-foreground">
                 · {loom.activeProject.title}
               </span>
             ) : null}
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4F2F7] px-2 py-0.5 text-[11px] font-medium text-foreground dark:bg-muted">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4F2F7] px-2 py-0.5 text-caption font-medium text-foreground dark:bg-muted">
               <span
                 className={`size-1.5 rounded-full bg-[#2E9E5B] ${composerRunning ? "animate-pulse" : ""}`}
               />
-              <span>{composerRunning ? "正在回复…" : "聚焦画布"}</span>
+              <span>{composerRunning ? t`Replying…` : t`Focused canvas`}</span>
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => {
-                setCanvasChatOpen(false);
+                floatingDrawerControllerRef.current?.setOpen(false);
                 handleWorkspaceModeChange("chat");
               }}
-              title="展开全屏对话"
-              aria-label="展开全屏对话"
+              title={t`Expand full chat`}
+              aria-label={t`Expand full chat`}
               className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#F5F5F7] hover:text-foreground dark:hover:bg-muted"
             >
               <Maximize2 className="size-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => setCanvasChatOpen(false)}
-              title="收起为输入框"
-              aria-label="收起为输入框"
+              onClick={() => floatingDrawerControllerRef.current?.setOpen(false)}
+              title={t`Collapse to input`}
+              aria-label={t`Collapse to input`}
               className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#F5F5F7] hover:text-foreground dark:hover:bg-muted"
             >
               <ChevronDown className="size-4" />
@@ -1134,7 +1177,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           width: result.width ?? window.innerWidth,
           height: result.height ?? window.innerHeight,
         });
-      } else if (result.error && result.error !== "已取消截图") {
+      } else if (
+        result.error &&
+        result.error !== "已取消截图" &&
+        result.error !== "Screenshot cancelled"
+      ) {
         toast.error(result.error);
       }
     },
@@ -1155,7 +1202,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     const offAction = desktopBridge()?.screenshot?.onAction?.((payload) => {
       if (!payload?.action) return;
       if (payload.action === "copy") {
-        toast.success("已复制截图到剪贴板");
+        toast.success(t`Copied screenshot to clipboard`);
         return;
       }
       if (!payload.dataUrl) return;
@@ -1171,7 +1218,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       offCaptured?.();
       offAction?.();
     };
-  }, [openScreenshotResult]);
+  }, [openScreenshotResult, t]);
 
   const triggerScreenshotCapture = useCallback(async () => {
     const now = Date.now();
@@ -1179,12 +1226,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     lastScreenshotTriggerRef.current = now;
     const cfg = screenshotConfigRef.current;
     if (!cfg.enabled) {
-      toast.info("截图功能已关闭，可在「设置 → 截图」中开启");
+      toast.info(t`Screenshot is disabled. Enable it in Settings → Screenshot.`);
       return;
     }
     const result = await captureScreenForOverlay({ hideWindow: cfg.hideWindowOnCapture });
     openScreenshotResult(result);
-  }, [openScreenshotResult]);
+  }, [openScreenshotResult, t]);
 
   useEffect(() => {
     const onTriggerEvent = () => {
@@ -1222,8 +1269,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       if (action === "copy") {
         const ok = await copyScreenshotDataUrl(rendered.dataUrl);
         setScreenshotSession(null);
-        if (ok) toast.success("已复制截图到剪贴板");
-        else toast.error("复制失败，请检查剪贴板权限");
+        if (ok) toast.success(t`Copied screenshot to clipboard`);
+        else toast.error(t`Failed to copy. Check clipboard permissions.`);
         return;
       }
 
@@ -1241,7 +1288,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         setMarketplaceOpen(false);
         setWorkflowsOpen(false);
         if (workspaceMode === "canvas") {
-          setCanvasChatOpen(true);
+          floatingDrawerControllerRef.current?.setOpen(true);
         } else {
           handleWorkspaceModeChange("chat");
         }
@@ -1255,7 +1302,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
         } else {
           window.setTimeout(() => focusComposer(), 80);
         }
-        toast.success("截图已填入对话框，输入指令即可发给 AI");
+        toast.success(t`Screenshot added to composer`);
         return;
       }
 
@@ -1269,7 +1316,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           dataUrl: rendered.dataUrl,
           width: rendered.width,
           height: rendered.height,
-          defaultName: `屏幕截图 ${hh}:${mm}:${ss}`,
+          defaultName: t`Screenshot ${hh}:${mm}:${ss}`,
           autoAnalyze: cfg.autoAiSummary,
         });
         return;
@@ -1293,14 +1340,16 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           setWorkflowsOpen(false);
           handleWorkspaceModeChange("canvas");
           window.setTimeout(() => {
+            const stampHh = stamp.slice(8, 10);
+            const stampMm = stamp.slice(10, 12);
             emitLoomCanvasEvent("loom:browser-spawn-image", {
               path: relPath,
-              title: `截图 ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`,
+              title: t`Screenshot ${stampHh}:${stampMm}`,
             });
           }, 120);
-          toast.success("截图已添加到当前画布");
+          toast.success(t`Screenshot added to canvas`);
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : "添加到画布失败");
+          toast.error(err instanceof Error ? err.message : t`Failed to add to canvas`);
         }
       }
     },
@@ -1314,6 +1363,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       loomAgentId,
       openBot,
       setOverlay,
+      t,
       workspaceMode,
     ],
   );
@@ -1351,10 +1401,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           />
         </div>
 
-        {/* Unified 48px Full-Width Frosted macOS Titlebar */}
+        {/* Unified 48px Full-Width macOS Titlebar (solid mist surface avoids full-width GPU backdrop resampling during canvas pan/zoom) */}
         <header
           data-testid="shell-topbar"
-          className="app-drag relative z-40 flex h-12 w-full shrink-0 items-center border-b border-border/50 bg-card/85 pr-4 backdrop-blur-md"
+          className="app-drag relative z-40 flex h-12 w-full shrink-0 items-center border-b border-border/60 bg-card/98 pr-4"
         >
           <ShellTrafficZone />
           <div
@@ -1425,7 +1475,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
               setBots((current) => current.map((bot) => (bot.id === updated.id ? updated : bot)))
             }
             user={session.data?.user}
-            boardEnabled={hasLab(bootstrapMe?.labs, "board")}
             navLinks={desktopBridge() ? [] : (bootstrapMe?.navLinks ?? [])}
             navigate={navigate}
             openSettings={openSettings}
@@ -1490,17 +1539,514 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             {inspirationMounted ? (
               <div className={inspirationOpen ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
                 <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
-                <LoomInspirationView
-                  active={inspirationOpen}
-                  initialTab={inspirationTab}
-                marketplaceProps={{
-                  activeBotId: active?.id,
-                  bots,
-                  onConnectedAppsChange: setFooterLogos,
-                  onOpenCustomMcp: (add?: boolean) =>
-                    setOverlay(add ? { kind: "mcp", add: true } : { kind: "mcp" }),
-                  onCreateSkillWithAi: () => {
-                    setInspirationOpen(false);
+                  <LoomInspirationView
+                    active={inspirationOpen}
+                    initialTab={inspirationTab}
+                    initialGalleryChannel={inspirationGalleryChannel}
+                    marketplaceProps={{
+                      activeBotId: active?.id,
+                      bots,
+                      onConnectedAppsChange: setFooterLogos,
+                      onOpenCustomMcp: (add?: boolean) =>
+                        setOverlay(add ? { kind: "mcp", add: true } : { kind: "mcp" }),
+                      onCreateSkillWithAi: () => {
+                        setInspirationOpen(false);
+                        handleWorkspaceModeChange("chat");
+                        refreshAgentSkills();
+                        window.setTimeout(() => {
+                          emitLoomCanvasEvent("loom:select-composer-skill", {
+                            skillName: "Open DesignBot Skill Creator",
+                            description:
+                              "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                          });
+                          focusComposer();
+                        }, 60);
+                        toast.success(
+                          t`Switched to chat with "Open DesignBot Skill Creator" selected`,
+                        );
+                      },
+                      onEditSkillWithAi: (skill) => {
+                        setInspirationOpen(false);
+                        handleWorkspaceModeChange("chat");
+                        refreshAgentSkills();
+                        window.setTimeout(() => {
+                          emitLoomCanvasEvent("loom:select-composer-skill", {
+                            skillName: "Open DesignBot Skill Creator",
+                            description:
+                              "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                          });
+                          emitLoomCanvasEvent("loom:stage-composer-context", {
+                            id: `skill-edit:${skill.name}`,
+                            kind: "canvas",
+                            label: t`Edit skill · ${skill.name.slice(0, 20)}`,
+                            hiddenContext: `请先调用 skill_read({ name: "${skill.name}" }) 读取当前技能内容，再按我的要求调用 skill_update 修改并保存。当前描述：${skill.description || "无"}`,
+                          });
+                          focusComposer();
+                        }, 60);
+                        toast.success(
+                          t`Selected "Open DesignBot Skill Creator" with skill "${skill.name}" attached`,
+                        );
+                      },
+                      onCreateBot: () => dialogs.setCreateBotOpen(true),
+                      onOpenBot: (bot) => {
+                        setInspirationOpen(false);
+                        openCreatedBot(bot);
+                      },
+                      onUseSkill: (payload) => {
+                        setInspirationOpen(false);
+                        handleWorkspaceModeChange("chat");
+                        refreshAgentSkills();
+                        window.setTimeout(() => {
+                          if (payload.installed) {
+                            emitLoomCanvasEvent("loom:select-composer-skill", {
+                              skillName: payload.name,
+                              description: payload.description,
+                            });
+                            if (payload.prompt) {
+                              emitLoomCanvasEvent("loom:stage-composer-context", {
+                                id: `skill-prompt:${payload.name}`,
+                                kind: "canvas",
+                                label: t`Example · ${payload.title.slice(0, 18)}`,
+                                hiddenContext: `参考示例方向：${payload.prompt}`,
+                                suggestedInput: payload.prompt,
+                              });
+                            }
+                          } else {
+                            emitLoomCanvasEvent("loom:stage-composer-context", {
+                              id: `skill-use:${payload.name}`,
+                              kind: "canvas",
+                              label: t`Skill · ${payload.title.slice(0, 20)}`,
+                              hiddenContext: [
+                                `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
+                                payload.prompt ? `参考方向：${payload.prompt}` : "",
+                                payload.content ? `\n技能规范参考：\n${payload.content}` : "",
+                              ]
+                                .filter(Boolean)
+                                .join("\n"),
+                              ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
+                            });
+                          }
+                          focusComposer();
+                        }, 60);
+                        toast.success(t`Loaded skill "${payload.title}" into chat`);
+                      },
+                    }}
+                    onRemix={async (payload) => {
+                      let attachedFile: File | null = null;
+                      let stagedPath: string | null = null;
+                      try {
+                        const added = await loomInspirationApi.addToCanvas({
+                          agentId: loomAgentId,
+                          projectId: loom.activeProjectId,
+                          url: payload.originalUrl,
+                          fallbackUrl: payload.thumbnailRawUrl,
+                          itemId: payload.itemId,
+                          itemType: payload.itemType,
+                          title: payload.title,
+                          prompt: payload.prompt,
+                          source: payload.sourceLabel,
+                        });
+                        stagedPath = added.relPath ?? null;
+                        emitLoomCanvasEvent("loom:canvas-refresh-now");
+                        if (added.src) {
+                          const ext = extensionFromMime(added.contentType ?? "image/webp");
+                          const filename = `inspiration-ref-${Date.now()}.${ext}`;
+                          const blobRes = await fetch(added.src, { credentials: "include" });
+                          if (blobRes.ok) {
+                            const blob = await blobRes.blob();
+                            attachedFile = new File([blob], filename, {
+                              type: added.contentType || blob.type || "image/webp",
+                            });
+                          }
+                        }
+                      } catch {
+                        // Continue with text-only draft if reference image fetch fails
+                      }
+                      setInspirationOpen(false);
+                      handleWorkspaceModeChange("chat");
+                      if (attachedFile) {
+                        composer.onAttachmentPick([attachedFile]);
+                      }
+                      const hiddenDetails = [
+                        `参考灵感「${payload.title}」（来源：${payload.sourceLabel}${payload.aspect ? `，比例：${payload.aspect}` : ""}）`,
+                        stagedPath ? `工作区参考图路径：${stagedPath}` : "",
+                        payload.prompt ? `原始提示词：${payload.prompt}` : "",
+                      ]
+                        .filter(Boolean)
+                        .join("\n");
+                      emitLoomCanvasEvent("loom:stage-composer-context", {
+                        id: `inspiration:${payload.itemId || payload.title}`,
+                        kind: "canvas",
+                        label: t`Inspiration · ${payload.title.slice(0, 24)}`,
+                        hiddenContext: hiddenDetails,
+                      });
+                      window.setTimeout(() => focusComposer(), 60);
+                      toast.success(t`Added to canvas and attached to composer`);
+                    }}
+                    onSaveToLibrary={async (payload) => {
+                      const imgData = await loomInspirationApi.fetchOriginalImage({
+                        url: payload.originalUrl,
+                        itemId: payload.itemId,
+                        itemType: payload.itemType,
+                      });
+                      const ext = extensionFromMime(imgData.contentType);
+                      const created = await loomPersonalAssetsApi.create({
+                        name: payload.title.slice(0, 60) || t`Inspiration image`,
+                        kind: "image",
+                        description: payload.description || payload.prompt || undefined,
+                        style: payload.style,
+                        usage: payload.purpose,
+                        tags: payload.tags,
+                        ...(payload.rating ? { rating: payload.rating } : {}),
+                        ...(payload.spaceId ? { spaceId: payload.spaceId } : {}),
+                        base64: imgData.base64,
+                        mime: imgData.contentType,
+                        filename: `inspiration-${Date.now()}.${ext}`,
+                        source: { url: payload.originalUrl },
+                        skipAutoAnalyze: true,
+                      });
+                      if (payload.prompt?.trim()) {
+                        await loomPersonalAssetsApi
+                          .patch(created.id, {
+                            prompt: {
+                              text: payload.prompt.trim(),
+                              versionId: created.versions[0]?.id ?? "v1",
+                              generatedAt: Date.now(),
+                            },
+                          })
+                          .catch(() => undefined);
+                      }
+                      toast.success(t`Saved to personal assets`);
+                    }}
+                    onAddToCanvas={async (payload) => {
+                      const added = await loomInspirationApi.addToCanvas({
+                        agentId: loomAgentId,
+                        projectId: loom.activeProjectId,
+                        url: payload.originalUrl,
+                        fallbackUrl: payload.thumbnailRawUrl,
+                        cardKind: payload.cardKind,
+                        browserUrl: payload.browserUrl,
+                        itemId: payload.itemId,
+                        itemType: payload.itemType,
+                        title: payload.title,
+                        prompt: payload.prompt,
+                        source: payload.sourceLabel,
+                      });
+                      setInspirationOpen(false);
+                      await handleOpenCanvasCard({
+                        projectId: loom.activeProjectId || "active",
+                        cardId: added.cardId,
+                      });
+                      emitLoomCanvasEvent("loom:canvas-refresh-now");
+                      if (added.cardKind === "browser") {
+                        toast.success(t`Added browser card to canvas`);
+                      } else if (payload.cardKind === "image") {
+                        toast.success(t`Added image reference card to canvas`);
+                      } else {
+                        toast.success(t`Added to canvas with prompt prefilled`);
+                      }
+                    }}
+                    onUseDesignSystem={(asset) => {
+                      setInspirationOpen(false);
+                      handleWorkspaceModeChange("chat");
+                      window.setTimeout(() => {
+                        emitLoomCanvasEvent("loom:stage-composer-context", {
+                          id: `design-system:${asset.id}`,
+                          kind: "canvas",
+                          label: t`Design Spec · ${asset.name.slice(0, 24)}`,
+                          hiddenContext: `[引用设计规范：name: ${asset.name}, design_system_id: ${asset.id}${asset.description ? `, summary: ${asset.description}` : ""}（调用 loom_generate_artifact 时直接绑定 design_system_id="${asset.id}"，或调用 loom_design_system(action="get", asset_id="${asset.id}") 读取完整 DESIGN.md）]`,
+                        });
+                        focusComposer();
+                      }, 60);
+                      toast.success(t`Attached design system "${asset.name}" to chat`);
+                    }}
+                    onChatAboutReportItem={(payload) => {
+                      setInspirationOpen(false);
+                      handleWorkspaceModeChange("chat");
+                      let chipLabel: string;
+                      let hiddenContext: string;
+                      if (
+                        payload.mode === "topic-summary" &&
+                        payload.items &&
+                        payload.items.length > 1
+                      ) {
+                        const listLines = payload.items
+                          .map((item, idx) =>
+                            [
+                              `${idx + 1}. ${item.title}（来源：${item.source}）`,
+                              item.summary ? `   摘要：${item.summary}` : "",
+                              item.href ? `   原文：${item.href}` : "",
+                            ]
+                              .filter(Boolean)
+                              .join("\n"),
+                          )
+                          .join("\n\n");
+                        chipLabel = t`Topic digest · ${payload.items.length}`;
+                        hiddenContext = `参考以下 ${payload.items.length} 条行业资讯：\n\n${listLines}`;
+                      } else {
+                        const kindLabel =
+                          payload.kind === "ai" ? t`AI & model news` : t`Design & creative news`;
+                        const metaLines = [
+                          `- 标题：${payload.headline}`,
+                          payload.source ? `- 来源：${payload.source}` : "",
+                          payload.href ? `- 原文链接：${payload.href}` : "",
+                          payload.summary ? `- 摘要：${payload.summary}` : "",
+                        ].filter(Boolean);
+                        const headlineOrKind = (payload.headline || kindLabel).slice(0, 24);
+                        chipLabel = t`News · ${headlineOrKind}`;
+                        hiddenContext = `参考这篇来自「${kindLabel}」的报道：\n\n${metaLines.join("\n")}`;
+                      }
+                      emitLoomCanvasEvent("loom:stage-composer-context", {
+                        id: `news:${chipLabel}`,
+                        kind: "canvas",
+                        label: chipLabel,
+                        hiddenContext,
+                      });
+                      window.setTimeout(() => focusComposer(), 60);
+                      toast.success(t`Added news reference to composer`);
+                    }}
+                    onAddNewsToCanvas={async (items) => {
+                      const { cardIds } = await appendNewsNotesToCanvas({
+                        agentId: loomAgentId,
+                        projectId: loom.activeProjectId,
+                        items: items.map((item) => ({
+                          title: item.title,
+                          summary: item.summary,
+                          source: item.source,
+                          href: item.href,
+                          category: item.category,
+                          timeLabel: item.timeLabel,
+                        })),
+                      });
+                      setInspirationOpen(false);
+                      if (cardIds[0]) {
+                        await handleOpenCanvasCard({
+                          projectId: loom.activeProjectId || "active",
+                          cardId: cardIds[0],
+                        });
+                      }
+                      emitLoomCanvasEvent("loom:canvas-refresh-now");
+                      toast.success(
+                        items.length > 1
+                          ? t`Added ${items.length} news notes to canvas`
+                          : t`Added news note to canvas`,
+                      );
+                    }}
+                    onSaveNewsToLibrary={async (items) => {
+                      const encoder = new TextEncoder();
+                      for (const item of items) {
+                        const md = [
+                          `# ${item.title}`,
+                          `> ${t`Source:`} ${item.source}${item.timeLabel ? ` · ${item.timeLabel}` : ""}`,
+                          item.summary || "",
+                          item.href ? `${t`Original link:`} ${item.href}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join("\n\n");
+                        const bytes = encoder.encode(md);
+                        let binary = "";
+                        const chunk = 0x8000;
+                        for (let i = 0; i < bytes.length; i += chunk) {
+                          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+                        }
+                        await loomPersonalAssetsApi.create({
+                          name: item.title.slice(0, 60) || t`Industry news note`,
+                          kind: "text",
+                          description:
+                            item.summary.slice(0, 240) || t`News from ${item.source}`,
+                          usage: item.category === "ai" ? t`AI news` : t`Design news`,
+                          tags: [
+                            item.category === "ai" ? t`AI news` : t`Design news`,
+                            item.source,
+                            ...(item.kicker ? [item.kicker] : []),
+                          ].filter(Boolean),
+                          base64: btoa(binary),
+                          mime: "text/markdown",
+                          filename: `news-${Date.now()}-${Math.random().toString(36).slice(2, 5)}.md`,
+                          ...(item.href ? { source: { url: item.href } } : {}),
+                          skipAutoAnalyze: true,
+                        });
+                      }
+                      toast.success(
+                        items.length > 1
+                          ? t`Saved ${items.length} news notes to library`
+                          : t`Saved to personal library`,
+                      );
+                    }}
+                  />
+                </Suspense>
+              </div>
+            ) : null}
+            {libraryMounted ? (
+              <div className={libraryOpen ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
+                <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
+                  <LoomLibraryView
+                    active={libraryOpen}
+                    bots={bots}
+                    onBrowseDesignSystemMarket={() => {
+                      setLibraryOpen(false);
+                      setInspirationTab("gallery");
+                      setInspirationGalleryChannel("design-system");
+                      setInspirationOpen(true);
+                    }}
+                    onUseDesignSystem={(asset) => {
+                      setLibraryOpen(false);
+                      handleWorkspaceModeChange("chat");
+                      window.setTimeout(() => {
+                        emitLoomCanvasEvent("loom:stage-composer-context", {
+                          id: `design-system:${asset.id}`,
+                          kind: "canvas",
+                          label: t`Design Spec · ${asset.name.slice(0, 24)}`,
+                          hiddenContext: `[引用设计规范：name: ${asset.name}, design_system_id: ${asset.id}${asset.description ? `, summary: ${asset.description}` : ""}（调用 loom_generate_artifact 时直接绑定 design_system_id="${asset.id}"，或调用 loom_design_system(action="get", asset_id="${asset.id}") 读取完整 DESIGN.md）]`,
+                        });
+                        focusComposer();
+                      }, 60);
+                      toast.success(t`Attached design system "${asset.name}" to chat`);
+                    }}
+                    onUseInChat={async (selected) => {
+                      setLibraryOpen(false);
+                      handleWorkspaceModeChange("chat");
+                      const filesToAttach: File[] = [];
+                      const unattachedItems: Array<{
+                        id: string;
+                        name: string;
+                        extLabel: string;
+                        description: string;
+                        stagedPath?: string;
+                      }> = [];
+
+                      for (const item of selected) {
+                        let stagedPath: string | undefined;
+                        let attached = false;
+                        if (item.sourceType === "personal") {
+                          try {
+                            const used = await loomPersonalAssetsApi.useInWorkspace({
+                              assetId: item.id,
+                              agentId: loomAgentId,
+                            });
+                            stagedPath = used.file.path;
+                          } catch {
+                            // Workspace staging is best-effort; still attach the binary file below.
+                          }
+                          if (item.previewUrl) {
+                            try {
+                              const resp = await fetch(item.previewUrl, { credentials: "include" });
+                              if (resp.ok) {
+                                const blob = await resp.blob();
+                                filesToAttach.push(
+                                  new File([blob], item.name, {
+                                    type: item.mimeType || blob.type || "application/octet-stream",
+                                  }),
+                                );
+                                attached = true;
+                              }
+                            } catch {
+                              // Ignore fetch error for individual attachment
+                            }
+                          }
+                        }
+                        if (!attached) {
+                          unattachedItems.push({
+                            id: item.id,
+                            name: item.name,
+                            extLabel: item.extLabel,
+                            description: item.description,
+                            stagedPath,
+                          });
+                        }
+                      }
+
+                      if (filesToAttach.length > 0) {
+                        composer.onAttachmentPick(filesToAttach);
+                      }
+                      for (const item of unattachedItems) {
+                        const contextLines = [
+                          `引用资料库文件：${item.name} [${item.extLabel}]`,
+                          item.description ? `说明：${item.description}` : "",
+                          item.stagedPath ? `工作区路径：${item.stagedPath}` : "",
+                        ].filter(Boolean);
+                        emitLoomCanvasEvent("loom:stage-composer-context", {
+                          id: `library:${item.id}`,
+                          kind: "file",
+                          label: item.name,
+                          hiddenContext: contextLines.join("\n"),
+                        });
+                      }
+                      focusComposer();
+                      toast.success(
+                        filesToAttach.length > 0
+                          ? t`Added ${filesToAttach.length} library items to composer`
+                          : t`Added library references to composer`,
+                      );
+                    }}
+                    onAddToCanvas={async (selected) => {
+                      await appendLibraryItemsToCanvas({
+                        agentId: loomAgentId,
+                        projectId: loom.activeProjectId,
+                        items: selected,
+                      });
+                      void loom.refreshProjects();
+                    }}
+                  />
+                </Suspense>
+              </div>
+            ) : null}
+            {scheduleOpen ? (
+              <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
+                <LoomScheduleView
+                  bots={bots}
+                  groups={groups}
+                  rpc={rpc}
+                  viewerTimezone={bootstrapMe?.timezone}
+                  activeBotId={active?.id}
+                  messageProviders={messagingProviders}
+                  inboundOrigin={bootstrapMe?.inboundOrigin}
+                  initialRoutineId={scheduleInitialRoutineId}
+                  onConsumeInitialRoutine={() => setScheduleInitialRoutineId(null)}
+                  initialDraft={scheduleInitialDraft}
+                  onConsumeInitialDraft={() => setScheduleInitialDraft(null)}
+                  onOpenBotChat={(targetBotId, messageId) => {
+                    setScheduleOpen(false);
+                    navigate(
+                      messageId
+                        ? `/app/${encodeURIComponent(targetBotId)}?m=${encodeURIComponent(messageId)}`
+                        : `/app/${encodeURIComponent(targetBotId)}`,
+                    );
+                  }}
+                  onOpenGroupChat={(targetGroupId, messageId) => {
+                    setScheduleOpen(false);
+                    navigate(
+                      messageId
+                        ? `/app/g/${encodeURIComponent(targetGroupId)}?m=${encodeURIComponent(messageId)}`
+                        : `/app/g/${encodeURIComponent(targetGroupId)}`,
+                    );
+                  }}
+                  onBotUpdated={(targetBotId, patch) => {
+                    setBots((current) =>
+                      current.map((item) =>
+                        item.id === targetBotId ? { ...item, ...patch } : item,
+                      ),
+                    );
+                  }}
+                  onRoutineMutated={(targetBotId) => {
+                    if (active?.id === targetBotId && !inGroup) {
+                      void refreshThread(targetBotId);
+                    }
+                  }}
+                />
+              </Suspense>
+            ) : marketplaceOpen ? (
+              <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
+                <LoomMarketplaceView
+                  activeBotId={active?.id}
+                  bots={bots}
+                  initialTab={marketplaceTab}
+                  onConnectedAppsChange={setFooterLogos}
+                  onOpenCustomMcp={(add?: boolean) =>
+                    setOverlay(add ? { kind: "mcp", add: true } : { kind: "mcp" })
+                  }
+                  onCreateSkillWithAi={() => {
+                    setMarketplaceOpen(false);
                     handleWorkspaceModeChange("chat");
                     refreshAgentSkills();
                     window.setTimeout(() => {
@@ -1511,10 +2057,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       });
                       focusComposer();
                     }, 60);
-                    toast.success("已切到助手对话并选中「Open DesignBot Skill Creator」，输入想创建的技能即可");
-                  },
-                  onEditSkillWithAi: (skill) => {
-                    setInspirationOpen(false);
+                    toast.success(
+                      t`Switched to chat with "Open DesignBot Skill Creator" selected`,
+                    );
+                  }}
+                  onEditSkillWithAi={(skill) => {
+                    setMarketplaceOpen(false);
                     handleWorkspaceModeChange("chat");
                     refreshAgentSkills();
                     window.setTimeout(() => {
@@ -1526,20 +2074,22 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       emitLoomCanvasEvent("loom:stage-composer-context", {
                         id: `skill-edit:${skill.name}`,
                         kind: "canvas",
-                        label: `修改技能 · ${skill.name.slice(0, 20)}`,
+                        label: t`Edit skill · ${skill.name.slice(0, 20)}`,
                         hiddenContext: `请先调用 skill_read({ name: "${skill.name}" }) 读取当前技能内容，再按我的要求调用 skill_update 修改并保存。当前描述：${skill.description || "无"}`,
                       });
                       focusComposer();
                     }, 60);
-                    toast.success(`已选中「Open DesignBot Skill Creator」并挂载技能「${skill.name}」，直接说明想改的地方即可`);
-                  },
-                  onCreateBot: () => dialogs.setCreateBotOpen(true),
-                  onOpenBot: (bot) => {
-                    setInspirationOpen(false);
+                    toast.success(
+                      t`Selected "Open DesignBot Skill Creator" with skill "${skill.name}" attached`,
+                    );
+                  }}
+                  onCreateBot={() => dialogs.setCreateBotOpen(true)}
+                  onOpenBot={(bot) => {
+                    setMarketplaceOpen(false);
                     openCreatedBot(bot);
-                  },
-                  onUseSkill: (payload) => {
-                    setInspirationOpen(false);
+                  }}
+                  onUseSkill={(payload) => {
+                    setMarketplaceOpen(false);
                     handleWorkspaceModeChange("chat");
                     refreshAgentSkills();
                     window.setTimeout(() => {
@@ -1552,7 +2102,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           emitLoomCanvasEvent("loom:stage-composer-context", {
                             id: `skill-prompt:${payload.name}`,
                             kind: "canvas",
-                            label: `示例参考 · ${payload.title.slice(0, 18)}`,
+                            label: t`Example · ${payload.title.slice(0, 18)}`,
                             hiddenContext: `参考示例方向：${payload.prompt}`,
                             suggestedInput: payload.prompt,
                           });
@@ -1561,7 +2111,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         emitLoomCanvasEvent("loom:stage-composer-context", {
                           id: `skill-use:${payload.name}`,
                           kind: "canvas",
-                          label: `技能 · ${payload.title.slice(0, 20)}`,
+                          label: t`Skill · ${payload.title.slice(0, 20)}`,
                           hiddenContext: [
                             `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
                             payload.prompt ? `参考方向：${payload.prompt}` : "",
@@ -1574,473 +2124,28 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       }
                       focusComposer();
                     }, 60);
-                    toast.success(`已带入技能「${payload.title}」，输入需求即可直接使用`);
-                  },
-                }}
-                onRemix={async (payload) => {
-                  let attachedFile: File | null = null;
-                  let stagedPath: string | null = null;
-                  try {
-                    const added = await loomInspirationApi.addToCanvas({
-                      agentId: loomAgentId,
-                      projectId: loom.activeProjectId,
-                      url: payload.originalUrl,
-                      fallbackUrl: payload.thumbnailRawUrl,
-                      itemId: payload.itemId,
-                      itemType: payload.itemType,
-                      title: payload.title,
-                      prompt: payload.prompt,
-                      source: payload.sourceLabel,
-                    });
-                    stagedPath = added.relPath ?? null;
-                    emitLoomCanvasEvent("loom:canvas-refresh-now");
-                    if (added.src) {
-                      const ext = extensionFromMime(added.contentType ?? "image/webp");
-                      const filename = `inspiration-ref-${Date.now()}.${ext}`;
-                      const blobRes = await fetch(added.src, { credentials: "include" });
-                      if (blobRes.ok) {
-                        const blob = await blobRes.blob();
-                        attachedFile = new File([blob], filename, {
-                          type: added.contentType || blob.type || "image/webp",
-                        });
-                      }
-                    }
-                  } catch {
-                    // Continue with text-only draft if reference image fetch fails
-                  }
-                  setInspirationOpen(false);
-                  handleWorkspaceModeChange("chat");
-                  if (attachedFile) {
-                    composer.onAttachmentPick([attachedFile]);
-                  }
-                  const hiddenDetails = [
-                    `参考灵感「${payload.title}」（来源：${payload.sourceLabel}${payload.aspect ? `，比例：${payload.aspect}` : ""}）`,
-                    stagedPath ? `工作区参考图路径：${stagedPath}` : "",
-                    payload.prompt ? `原始提示词：${payload.prompt}` : "",
-                  ]
-                    .filter(Boolean)
-                    .join("\n");
-                  emitLoomCanvasEvent("loom:stage-composer-context", {
-                    id: `inspiration:${payload.itemId || payload.title}`,
-                    kind: "canvas",
-                    label: `灵感 · ${payload.title.slice(0, 24)}`,
-                    hiddenContext: hiddenDetails,
-                  });
-                  window.setTimeout(() => focusComposer(), 60);
-                  toast.success("已带入画布并附加到对话框，输入指令即可发送");
-                }}
-                onSaveToLibrary={async (payload) => {
-                  const imgData = await loomInspirationApi.fetchOriginalImage({
-                    url: payload.originalUrl,
-                    itemId: payload.itemId,
-                    itemType: payload.itemType,
-                  });
-                  const ext = extensionFromMime(imgData.contentType);
-                  const created = await loomPersonalAssetsApi.create({
-                    name: payload.title.slice(0, 60) || "灵感图片",
-                    kind: "image",
-                    description: payload.description || payload.prompt || undefined,
-                    style: payload.style,
-                    usage: payload.purpose,
-                    tags: payload.tags,
-                    ...(payload.rating ? { rating: payload.rating } : {}),
-                    ...(payload.spaceId ? { spaceId: payload.spaceId } : {}),
-                    base64: imgData.base64,
-                    mime: imgData.contentType,
-                    filename: `inspiration-${Date.now()}.${ext}`,
-                    source: { url: payload.originalUrl },
-                    skipAutoAnalyze: true,
-                  });
-                  if (payload.prompt?.trim()) {
-                    await loomPersonalAssetsApi
-                      .patch(created.id, {
-                        prompt: {
-                          text: payload.prompt.trim(),
-                          versionId: created.versions[0]?.id ?? "v1",
-                          generatedAt: Date.now(),
-                        },
-                      })
-                      .catch(() => undefined);
-                  }
-                  toast.success("已保存到个人素材库");
-                }}
-                onAddToCanvas={async (payload) => {
-                  const added = await loomInspirationApi.addToCanvas({
-                    agentId: loomAgentId,
-                    projectId: loom.activeProjectId,
-                    url: payload.originalUrl,
-                    fallbackUrl: payload.thumbnailRawUrl,
-                    cardKind: payload.cardKind,
-                    browserUrl: payload.browserUrl,
-                    itemId: payload.itemId,
-                    itemType: payload.itemType,
-                    title: payload.title,
-                    prompt: payload.prompt,
-                    source: payload.sourceLabel,
-                  });
-                  setInspirationOpen(false);
-                  await handleOpenCanvasCard({
-                    projectId: loom.activeProjectId || "active",
-                    cardId: added.cardId,
-                  });
-                  emitLoomCanvasEvent("loom:canvas-refresh-now");
-                  if (added.cardKind === "browser") {
-                    toast.success("已作为浏览器网页卡写入画布");
-                  } else if (payload.cardKind === "image") {
-                    toast.success("已作为图片参考卡写入画布");
-                  } else {
-                    toast.success("已加入画布，提示词已预填到图片卡输入框");
-                  }
-                }}
-                onChatAboutReportItem={(payload) => {
-                  setInspirationOpen(false);
-                  handleWorkspaceModeChange("chat");
-                  let chipLabel: string;
-                  let hiddenContext: string;
-                  if (
-                    payload.mode === "topic-summary" &&
-                    payload.items &&
-                    payload.items.length > 1
-                  ) {
-                    const listLines = payload.items
-                      .map((item, idx) =>
-                        [
-                          `${idx + 1}. ${item.title}（来源：${item.source}）`,
-                          item.summary ? `   摘要：${item.summary}` : "",
-                          item.href ? `   原文：${item.href}` : "",
-                        ]
-                          .filter(Boolean)
-                          .join("\n"),
-                      )
-                      .join("\n\n");
-                    chipLabel = `专题资讯 · ${payload.items.length} 条`;
-                    hiddenContext = `参考以下 ${payload.items.length} 条行业资讯：\n\n${listLines}`;
-                  } else {
-                    const kindLabel = payload.kind === "ai" ? "AI 与模型资讯" : "设计与创意资讯";
-                    const metaLines = [
-                      `- 标题：${payload.headline}`,
-                      payload.source ? `- 来源：${payload.source}` : "",
-                      payload.href ? `- 原文链接：${payload.href}` : "",
-                      payload.summary ? `- 摘要：${payload.summary}` : "",
-                    ].filter(Boolean);
-                    chipLabel = `资讯 · ${(payload.headline || kindLabel).slice(0, 24)}`;
-                    hiddenContext = `参考这篇来自「${kindLabel}」的报道：\n\n${metaLines.join("\n")}`;
-                  }
-                  emitLoomCanvasEvent("loom:stage-composer-context", {
-                    id: `news:${chipLabel}`,
-                    kind: "canvas",
-                    label: chipLabel,
-                    hiddenContext,
-                  });
-                  window.setTimeout(() => focusComposer(), 60);
-                  toast.success("已将资讯作为引用标签加入对话框，输入指令即可发送");
-                }}
-                onAddNewsToCanvas={async (items) => {
-                  const { cardIds } = await appendNewsNotesToCanvas({
-                    agentId: loomAgentId,
-                    projectId: loom.activeProjectId,
-                    items: items.map((item) => ({
-                      title: item.title,
-                      summary: item.summary,
-                      source: item.source,
-                      href: item.href,
-                      category: item.category,
-                      timeLabel: item.timeLabel,
-                    })),
-                  });
-                  setInspirationOpen(false);
-                  if (cardIds[0]) {
-                    await handleOpenCanvasCard({
-                      projectId: loom.activeProjectId || "active",
-                      cardId: cardIds[0],
-                    });
-                  }
-                  emitLoomCanvasEvent("loom:canvas-refresh-now");
-                  toast.success(
-                    items.length > 1
-                      ? `已将 ${items.length} 条资讯笔记加入画布`
-                      : "已将资讯笔记加入画布",
-                  );
-                }}
-                onSaveNewsToLibrary={async (items) => {
-                  const encoder = new TextEncoder();
-                  for (const item of items) {
-                    const md = [
-                      `# ${item.title}`,
-                      `> 来源：${item.source}${item.timeLabel ? ` · ${item.timeLabel}` : ""}`,
-                      item.summary || "",
-                      item.href ? `原文链接：${item.href}` : "",
-                    ]
-                      .filter(Boolean)
-                      .join("\n\n");
-                    const bytes = encoder.encode(md);
-                    let binary = "";
-                    const chunk = 0x8000;
-                    for (let i = 0; i < bytes.length; i += chunk) {
-                      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-                    }
-                    await loomPersonalAssetsApi.create({
-                      name: item.title.slice(0, 60) || "行业资讯笔记",
-                      kind: "text",
-                      description: item.summary.slice(0, 240) || `来自 ${item.source} 的资讯`,
-                      usage: item.category === "ai" ? "AI 资讯" : "设计资讯",
-                      tags: [
-                        item.category === "ai" ? "AI 资讯" : "设计资讯",
-                        item.source,
-                        ...(item.kicker ? [item.kicker] : []),
-                      ].filter(Boolean),
-                      base64: btoa(binary),
-                      mime: "text/markdown",
-                      filename: `news-${Date.now()}-${Math.random().toString(36).slice(2, 5)}.md`,
-                      ...(item.href ? { source: { url: item.href } } : {}),
-                      skipAutoAnalyze: true,
-                    });
-                  }
-                  toast.success(
-                    items.length > 1 ? `已将 ${items.length} 条资讯存入资料库` : "已存入个人资料库",
-                  );
-                }}
-              />
-                </Suspense>
-              </div>
-            ) : null}
-            {libraryMounted ? (
-              <div className={libraryOpen ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
-                <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
-                <LoomLibraryView
-                  active={libraryOpen}
-                  bots={bots}
-                onUseInChat={async (selected) => {
-                  setLibraryOpen(false);
-                  handleWorkspaceModeChange("chat");
-                  const filesToAttach: File[] = [];
-                  const unattachedItems: Array<{
-                    id: string;
-                    name: string;
-                    extLabel: string;
-                    description: string;
-                    stagedPath?: string;
-                  }> = [];
-
-                  for (const item of selected) {
-                    let stagedPath: string | undefined;
-                    let attached = false;
-                    if (item.sourceType === "personal") {
-                      try {
-                        const used = await loomPersonalAssetsApi.useInWorkspace({
-                          assetId: item.id,
-                          agentId: loomAgentId,
-                        });
-                        stagedPath = used.file.path;
-                      } catch {
-                        // Workspace staging is best-effort; still attach the binary file below.
-                      }
-                      if (item.previewUrl) {
-                        try {
-                          const resp = await fetch(item.previewUrl, { credentials: "include" });
-                          if (resp.ok) {
-                            const blob = await resp.blob();
-                            filesToAttach.push(
-                              new File([blob], item.name, {
-                                type: item.mimeType || blob.type || "application/octet-stream",
-                              }),
-                            );
-                            attached = true;
-                          }
-                        } catch {
-                          // Ignore fetch error for individual attachment
-                        }
-                      }
-                    }
-                    if (!attached) {
-                      unattachedItems.push({
-                        id: item.id,
-                        name: item.name,
-                        extLabel: item.extLabel,
-                        description: item.description,
-                        stagedPath,
-                      });
-                    }
-                  }
-
-                  if (filesToAttach.length > 0) {
-                    composer.onAttachmentPick(filesToAttach);
-                  }
-                  for (const item of unattachedItems) {
-                    const contextLines = [
-                      `引用资料库文件：${item.name} [${item.extLabel}]`,
-                      item.description ? `说明：${item.description}` : "",
-                      item.stagedPath ? `工作区路径：${item.stagedPath}` : "",
-                    ].filter(Boolean);
-                    emitLoomCanvasEvent("loom:stage-composer-context", {
-                      id: `library:${item.id}`,
-                      kind: "file",
-                      label: item.name,
-                      hiddenContext: contextLines.join("\n"),
-                    });
-                  }
-                  focusComposer();
-                  toast.success(
-                    filesToAttach.length > 0
-                      ? `已添加 ${filesToAttach.length} 项资料到对话框，输入指令即可发送`
-                      : "已将资料引用加入对话框，输入指令即可发送",
-                  );
-                }}
-                onAddToCanvas={async (selected) => {
-                  await appendLibraryItemsToCanvas({
-                    agentId: loomAgentId,
-                    projectId: loom.activeProjectId,
-                    items: selected,
-                  });
-                  void loom.refreshProjects();
-                }}
-              />
-                </Suspense>
-              </div>
-            ) : null}
-            {scheduleOpen ? (
-              <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
-              <LoomScheduleView
-                bots={bots}
-                groups={groups}
-                rpc={rpc}
-                viewerTimezone={bootstrapMe?.timezone}
-                activeBotId={active?.id}
-                messageProviders={messagingProviders}
-                inboundOrigin={bootstrapMe?.inboundOrigin}
-                initialRoutineId={scheduleInitialRoutineId}
-                onConsumeInitialRoutine={() => setScheduleInitialRoutineId(null)}
-                initialDraft={scheduleInitialDraft}
-                onConsumeInitialDraft={() => setScheduleInitialDraft(null)}
-                onOpenBotChat={(targetBotId, messageId) => {
-                  setScheduleOpen(false);
-                  navigate(
-                    messageId
-                      ? `/app/${encodeURIComponent(targetBotId)}?m=${encodeURIComponent(messageId)}`
-                      : `/app/${encodeURIComponent(targetBotId)}`,
-                  );
-                }}
-                onOpenGroupChat={(targetGroupId, messageId) => {
-                  setScheduleOpen(false);
-                  navigate(
-                    messageId
-                      ? `/app/g/${encodeURIComponent(targetGroupId)}?m=${encodeURIComponent(messageId)}`
-                      : `/app/g/${encodeURIComponent(targetGroupId)}`,
-                  );
-                }}
-                onBotUpdated={(targetBotId, patch) => {
-                  setBots((current) =>
-                    current.map((item) => (item.id === targetBotId ? { ...item, ...patch } : item)),
-                  );
-                }}
-                onRoutineMutated={(targetBotId) => {
-                  if (active?.id === targetBotId && !inGroup) {
-                    void refreshThread(targetBotId);
-                  }
-                }}
-              />
-              </Suspense>
-            ) : marketplaceOpen ? (
-              <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
-              <LoomMarketplaceView
-                activeBotId={active?.id}
-                bots={bots}
-                initialTab={marketplaceTab}
-                onConnectedAppsChange={setFooterLogos}
-                onOpenCustomMcp={(add?: boolean) =>
-                  setOverlay(add ? { kind: "mcp", add: true } : { kind: "mcp" })
-                }
-                onCreateSkillWithAi={() => {
-                  setMarketplaceOpen(false);
-                  handleWorkspaceModeChange("chat");
-                  refreshAgentSkills();
-                  window.setTimeout(() => {
-                    emitLoomCanvasEvent("loom:select-composer-skill", {
-                      skillName: "Open DesignBot Skill Creator",
-                      description:
-                        "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
-                    });
-                    focusComposer();
-                  }, 60);
-                  toast.success("已切到助手对话并选中「Open DesignBot Skill Creator」，输入想创建的技能即可");
-                }}
-                onEditSkillWithAi={(skill) => {
-                  setMarketplaceOpen(false);
-                  handleWorkspaceModeChange("chat");
-                  refreshAgentSkills();
-                  window.setTimeout(() => {
-                    emitLoomCanvasEvent("loom:select-composer-skill", {
-                      skillName: "Open DesignBot Skill Creator",
-                      description:
-                        "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
-                    });
-                    emitLoomCanvasEvent("loom:stage-composer-context", {
-                      id: `skill-edit:${skill.name}`,
-                      kind: "canvas",
-                      label: `修改技能 · ${skill.name.slice(0, 20)}`,
-                      hiddenContext: `请先调用 skill_read({ name: "${skill.name}" }) 读取当前技能内容，再按我的要求调用 skill_update 修改并保存。当前描述：${skill.description || "无"}`,
-                    });
-                    focusComposer();
-                  }, 60);
-                  toast.success(`已选中「Open DesignBot Skill Creator」并挂载技能「${skill.name}」，直接说明想改的地方即可`);
-                }}
-                onCreateBot={() => dialogs.setCreateBotOpen(true)}
-                onOpenBot={(bot) => {
-                  setMarketplaceOpen(false);
-                  openCreatedBot(bot);
-                }}
-                onUseSkill={(payload) => {
-                  setMarketplaceOpen(false);
-                  handleWorkspaceModeChange("chat");
-                  refreshAgentSkills();
-                  window.setTimeout(() => {
-                    if (payload.installed) {
-                      emitLoomCanvasEvent("loom:select-composer-skill", {
-                        skillName: payload.name,
-                        description: payload.description,
-                      });
-                      if (payload.prompt) {
-                        emitLoomCanvasEvent("loom:stage-composer-context", {
-                          id: `skill-prompt:${payload.name}`,
-                          kind: "canvas",
-                          label: `示例参考 · ${payload.title.slice(0, 18)}`,
-                          hiddenContext: `参考示例方向：${payload.prompt}`,
-                          suggestedInput: payload.prompt,
-                        });
-                      }
-                    } else {
-                      emitLoomCanvasEvent("loom:stage-composer-context", {
-                        id: `skill-use:${payload.name}`,
-                        kind: "canvas",
-                        label: `技能 · ${payload.title.slice(0, 20)}`,
-                        hiddenContext: [
-                          `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
-                          payload.prompt ? `参考方向：${payload.prompt}` : "",
-                          payload.content ? `\n技能规范参考：\n${payload.content}` : "",
-                        ]
-                          .filter(Boolean)
-                          .join("\n"),
-                        ...(payload.prompt ? { suggestedInput: payload.prompt } : {}),
-                      });
-                    }
-                    focusComposer();
-                  }, 60);
-                  toast.success(`已带入技能「${payload.title}」，输入需求即可直接使用`);
-                }}
-              />
+                    toast.success(t`Loaded skill "${payload.title}" into chat`);
+                  }}
+                />
               </Suspense>
             ) : workflowsOpen ? (
               <Suspense fallback={<div className="flex min-h-0 min-w-0 flex-1" />}>
-              <LoomWorkflowsView
-                agentId={loomAgentId}
-                projectId={loom.activeProjectId}
-                bots={workflowBots}
-                onOpenLibrary={() => {
-                  setWorkflowsOpen(false);
-                  setLibraryOpen(true);
-                }}
-                onOpenMessagingSettings={() => openSettings("messaging")}
-              />
+                <LoomWorkflowsView
+                  agentId={loomAgentId}
+                  projectId={loom.activeProjectId}
+                  bots={workflowBots}
+                  initialWorkflowId={workflowsInitialId}
+                  onConsumeInitialWorkflow={() => setWorkflowsInitialId(null)}
+                  onOpenCanvasCard={(target) => {
+                    setWorkflowsOpen(false);
+                    void handleOpenCanvasCard(target);
+                  }}
+                  onOpenLibrary={() => {
+                    setWorkflowsOpen(false);
+                    setLibraryOpen(true);
+                  }}
+                  onOpenMessagingSettings={() => openSettings("messaging")}
+                />
               </Suspense>
             ) : null}
             <BotsSidebarLayout
@@ -2156,7 +2261,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 }
                 footerLogos={footerLogos}
                 user={session.data?.user}
-                boardEnabled={hasLab(bootstrapMe?.labs, "board")}
                 navLinks={desktopBridge() ? [] : (bootstrapMe?.navLinks ?? [])}
                 openSettings={openSettings}
                 openIntegrations={() => setOverlay({ kind: "integrations" })}
@@ -2178,14 +2282,12 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 covered={panelCoversChat}
                 hideTopFade={workspaceMode === "canvas"}
                 floatingComposer={workspaceMode === "canvas"}
-                floatingDrawerOpen={
-                  workspaceMode === "canvas" && !canvasDetailTabOpen && canvasChatOpen
-                }
+                floatingDrawerEnabled={workspaceMode === "canvas" && !canvasDetailTabOpen}
+                floatingDrawerControllerRef={floatingDrawerControllerRef}
                 floatingDrawer={canvasFloatingDrawer}
                 floatingStatus={
                   workspaceMode === "canvas" &&
                   !canvasDetailTabOpen &&
-                  !canvasChatOpen &&
                   activeQueuedMessages.length === 0 &&
                   (composerRunning || view.transcriptProps.running) ? (
                     <ActiveBotGlyph
@@ -2197,21 +2299,17 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                             [],
                         ) ??
                         (view.transcriptProps.workingRoutine
-                          ? `Running ${view.transcriptProps.workingRoutine}…`
-                          : "思考中…")
+                          ? t`Running ${view.transcriptProps.workingRoutine}…`
+                          : t`Thinking…`)
                       }
                     />
                   ) : null
                 }
-                onFloatingComposerInteract={() => {
-                  if (!canvasChatOpen) setCanvasChatOpen(true);
-                }}
-                onFloatingDrawerClose={() => setCanvasChatOpen(false)}
                 findOpen={findOpen}
                 findInputRef={findInputRef}
                 onCloseFind={() => {
                   setFindOpen(false);
-                  if (workspaceMode !== "canvas" || canvasChatOpen) {
+                  if (workspaceMode !== "canvas" || floatingDrawerControllerRef.current?.isOpen()) {
                     focusComposer();
                   }
                 }}
@@ -2286,12 +2384,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           ? { id: loom.activeProject.id, title: loom.activeProject.title }
                           : null
                       }
-                      focusedCanvasCards={visibleFocusedCanvasCards}
-                      onDismissFocusedCanvasCard={(id) =>
-                        setDismissedCanvasCardIds((prev) =>
-                          prev.includes(id) ? prev : [...prev, id],
-                        )
+                      canvasCardFocusActive={
+                        workspaceMode === "canvas" && !canvasDetailTabOpen && !canvasDetailScope
                       }
+                      canvasCardFocusResetKey={`${loom.activeProjectId ?? ""}:${loomAgentId ?? ""}`}
                       onImportFigma={() => setFigmaImportOpen(true)}
                       onTeachTask={
                         !inGroup && active ? () => void openComputer(active.id, true) : undefined
@@ -2332,50 +2428,76 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   )
                 }
               >
-                {canvasMounted ? (
-                  <div
-                    className={
-                      workspaceMode === "canvas"
-                        ? "canvas-dot-grid relative flex min-h-0 flex-1 flex-col overflow-hidden"
-                        : "hidden"
-                    }
-                  >
-                    <Suspense
-                      fallback={
-                        <div className="canvas-dot-grid flex flex-1 items-center justify-center text-body-sm text-muted-foreground">
-                          正在准备画布…
-                        </div>
-                      }
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                  {canvasMounted ? (
+                    <div
+                      aria-hidden={workspaceMode !== "canvas" || undefined}
+                      inert={workspaceMode !== "canvas"}
+                      style={{
+                        width:
+                          workspaceMode !== "canvas" && !isMobileSidebar && !sidebar.collapsed
+                            ? "calc(100% + var(--sidebar-width, 0px))"
+                            : "100%",
+                        height: workspaceMode !== "canvas" ? "calc(100svh - 3rem)" : "100%",
+                        contain: "layout paint style",
+                      }}
+                      className={`canvas-dot-grid top-0 start-0 absolute flex min-h-0 flex-col overflow-hidden ${
+                        workspaceMode === "canvas"
+                          ? "visible pointer-events-auto z-10 opacity-100"
+                          : "invisible pointer-events-none z-0 opacity-0"
+                      }`}
                     >
-                      <LoomCanvasStage
-                        agentId={loomAgentId}
-                        projectId={loom.activeProjectId}
-                        projectTitle={loom.activeProject?.title ?? "默认项目"}
-                        bots={bots}
-                        transcript={canvasTranscriptProp}
-                        isAgentRunning={composerRunning}
-                        isActive={workspaceMode === "canvas"}
-                        locateCardRequest={locateCardRequest}
-                        onProjectsMutated={handleCanvasProjectsMutated}
-                        onSendMessage={handleCanvasSendMessage}
-                        onStageAttachments={handleCanvasStageAttachments}
-                        onSwitchToChat={handleCanvasSwitchToChat}
-                        onActiveTabChange={setCanvasDetailTabOpen}
-                        onDetailComposerScopeChange={setCanvasDetailScope}
-                      />
-                    </Suspense>
+                      <Suspense
+                        fallback={
+                          <div className="canvas-dot-grid flex flex-1 items-center justify-center text-body-sm text-muted-foreground">
+                            {t`Preparing canvas…`}
+                          </div>
+                        }
+                      >
+                        <LoomCanvasStage
+                          agentId={loomAgentId}
+                          projectId={loom.activeProjectId}
+                          projectTitle={loom.activeProject?.title ?? t`Default project`}
+                          bots={bots}
+                          transcript={canvasTranscriptProp}
+                          isAgentRunning={composerRunning}
+                          isActive={workspaceMode === "canvas"}
+                          locateCardRequest={locateCardRequest}
+                          onProjectsMutated={handleCanvasProjectsMutated}
+                          onSendMessage={handleCanvasSendMessage}
+                          onStageAttachments={handleCanvasStageAttachments}
+                          onSwitchToChat={handleCanvasSwitchToChat}
+                          onOpenIntegrations={handleOpenIntegrations}
+                          onListMcpServers={handleListFigmaMcpServers}
+                          onConnectMcpServer={handleConnectFigmaMcpServer}
+                          onOpenWorkflows={handleOpenWorkflowsFromCanvas}
+                          onActiveTabChange={setCanvasDetailTabOpen}
+                          onDetailComposerScopeChange={setCanvasDetailScope}
+                        />
+                      </Suspense>
+                    </div>
+                  ) : null}
+                  <div
+                    aria-hidden={workspaceMode === "canvas" || undefined}
+                    inert={workspaceMode === "canvas"}
+                    className={`absolute inset-0 flex min-h-0 flex-col ${
+                      workspaceMode === "canvas"
+                        ? "invisible pointer-events-none z-0 opacity-0"
+                        : "visible pointer-events-auto z-10 opacity-100"
+                    }`}
+                  >
+                    {showNewBotPrompt ? (
+                      <div className="grid flex-1 place-items-center">
+                        <Button onClick={() => dialogs.setCreateBotOpen(true)}>
+                          <Plus size={16} aria-hidden="true" />
+                          <Trans>New bot</Trans>
+                        </Button>
+                      </div>
+                    ) : (
+                      renderSharedTranscript(thread.messageScroll)
+                    )}
                   </div>
-                ) : null}
-                {workspaceMode === "canvas" ? null : showNewBotPrompt ? (
-                  <div className="grid flex-1 place-items-center">
-                    <Button onClick={() => dialogs.setCreateBotOpen(true)}>
-                      <Plus size={16} aria-hidden="true" />
-                      <Trans>New bot</Trans>
-                    </Button>
-                  </div>
-                ) : (
-                  renderSharedTranscript(thread.messageScroll)
-                )}
+                </div>
               </ChatColumn>
 
               <PageViewHost />
@@ -2386,10 +2508,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                 onAnswered={(botId) => navigate(`/app/${botId}`)}
               />
 
-              {workspaceMode === "canvas" ? null : (
-                <ShellSidePanel
-                  rpc={rpc}
-                  panel={panel}
+              <ShellSidePanel
+                rpc={rpc}
+                panel={workspaceMode === "canvas" ? null : panel}
                   setPanel={setPanel}
                   active={active}
                   activeGroup={activeGroup}
@@ -2456,7 +2577,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   modelFocusRequest={modelFocusRequest}
                   onClearBot={(bot) => dialogs.setClearTarget({ kind: "bot", chat: bot })}
                 />
-              )}
 
               <Suspense fallback={null}>
                 <ShellDialogs
@@ -2533,6 +2653,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     open={figmaImportOpen}
                     agentId={loomAgentId}
                     onClose={() => setFigmaImportOpen(false)}
+                    onListMcpServers={handleListFigmaMcpServers}
+                    onConnectMcpServer={handleConnectFigmaMcpServer}
                     onImportFigmaFile={async ({ filename, base64, notes }) => {
                       const result = await loomFigmaApi.importFile({
                         agentId: loomAgentId,
@@ -2552,18 +2674,18 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         hiddenContext: promptText,
                       });
                       focusComposer();
-                      toast.success(`已将 ${filename} 作为设计稿引用加入输入框`);
+                      toast.success(t`Added ${filename} as a design reference`);
                     }}
                     onStageUrlPrompt={(promptText) => {
                       setFigmaImportOpen(false);
                       emitLoomCanvasEvent("loom:stage-composer-context", {
                         id: "figma-url",
                         kind: "figma",
-                        label: "Figma 链接",
+                        label: t`Figma link`,
                         hiddenContext: promptText,
                       });
                       focusComposer();
-                      toast.success("已将 Figma 设计稿引用加入输入框");
+                      toast.success(t`Added Figma design reference to composer`);
                     }}
                     onOpenPluginSetup={() => {
                       setFigmaImportOpen(false);

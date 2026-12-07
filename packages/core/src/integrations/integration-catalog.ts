@@ -19,6 +19,7 @@ type SourcePreset = McpSourcePreset & {
 
 /** MCP services offered as one-step sources. A preset with a URL always connects there. */
 export const MCP_SOURCE_PRESETS: SourcePreset[] = [
+  { id: "figma", name: "Figma", url: "https://mcp.figma.com/mcp", signIn: true, featured: true },
   {
     id: "github",
     name: "GitHub",

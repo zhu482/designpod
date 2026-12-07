@@ -63,6 +63,7 @@ export async function removeMcpServerInTransaction(
   tx: Prisma.TransactionClient,
   scope: OwnerScope,
   server: { id: string; secretId: string | null; organizationId?: string | null },
+  removedSecrets?: Array<{ id: string; ciphertext: string }>,
 ): Promise<Array<{ threadId: string; seq: number }>> {
   const organizationId = server.organizationId;
   const seqs = organizationId
@@ -73,9 +74,18 @@ export async function removeMcpServerInTransaction(
   await tx.mcpServer.delete({ where: { id: server.id } });
   // The credential may sit in the server's home space, not the one removing it.
   if (server.secretId) {
-    await tx.secret.deleteMany({
-      where: { id: server.secretId, OR: [{ userId: scope.userId }, organizationItemIn(scope)] },
-    });
+    const secretWhere = {
+      id: server.secretId,
+      OR: [{ userId: scope.userId }, organizationItemIn(scope)],
+    };
+    if (removedSecrets) {
+      const secretRow = await tx.secret.findFirst({
+        where: secretWhere,
+        select: { id: true, ciphertext: true },
+      });
+      if (secretRow) removedSecrets.push(secretRow);
+    }
+    await tx.secret.deleteMany({ where: secretWhere });
   }
   return seqs;
 }

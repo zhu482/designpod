@@ -11,7 +11,7 @@ import {
   Check,
   ChevronDown,
   FileText,
-  Loader2,
+  LoaderCircle,
   Lock,
   MessageCircle,
   MessageSquare,
@@ -22,7 +22,11 @@ import {
   LockOpen as Unlock,
   Webhook,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NOTIFICATION_PROVIDER_META } from "../../settings/LoomNotificationChannelsPanel";
 import type { LoomWorkflowBotOption } from "./LoomWorkflowNodeCard";
 
@@ -30,15 +34,20 @@ type NotifyTargetId = "notify" | "messaging" | "channel" | "file" | "webhook";
 
 const CHANNEL_OPTIONS: ReadonlyArray<{
   id: NotifyTargetId;
-  label: string;
-  cta: string;
+  label: MessageDescriptor;
+  cta: MessageDescriptor;
   icon: typeof Bell;
 }> = [
-  { id: "notify", label: "通知", cta: "运行", icon: Bell },
-  { id: "messaging", label: "推送到通讯软件", cta: "发送通知", icon: MessageCircle },
-  { id: "channel", label: "发送到对话", cta: "发送到对话", icon: MessageSquare },
-  { id: "file", label: "保存文件", cta: "保存文件", icon: FileText },
-  { id: "webhook", label: "推送 Webhook", cta: "推送 Webhook", icon: Webhook },
+  { id: "notify", label: msg`Notify`, cta: msg`Run`, icon: Bell },
+  {
+    id: "messaging",
+    label: msg`Push to Messaging`,
+    cta: msg`Send notification`,
+    icon: MessageCircle,
+  },
+  { id: "channel", label: msg`Send to Chat`, cta: msg`Send to Chat`, icon: MessageSquare },
+  { id: "file", label: msg`Save File`, cta: msg`Save File`, icon: FileText },
+  { id: "webhook", label: msg`Push Webhook`, cta: msg`Push Webhook`, icon: Webhook },
 ];
 
 export interface LoomWorkflowNotifyCardProps {
@@ -49,7 +58,11 @@ export interface LoomWorkflowNotifyCardProps {
   selected: boolean;
   hasUpstreamInput: boolean;
   isRunningWorkflow: boolean;
-  onUpdateNode: (patch: { title?: string; subtitle?: string; config?: Record<string, unknown> }) => void;
+  onUpdateNode: (patch: {
+    title?: string;
+    subtitle?: string;
+    config?: Record<string, unknown>;
+  }) => void;
   onDeleteNode: () => void;
   onRunWorkflow: (triggerInput?: string) => void;
   onRerunStep: () => void;
@@ -72,6 +85,7 @@ export function LoomWorkflowNotifyCard({
   onOpenMessagingSettings,
   statusBadge,
 }: LoomWorkflowNotifyCardProps) {
+  const { t, i18n } = useLingui();
   const cardRootRef = useRef<HTMLDivElement | null>(null);
 
   const [editingTitle, setEditingTitle] = useState(false);
@@ -117,8 +131,7 @@ export function LoomWorkflowNotifyCard({
       ? rawTarget
       : "notify";
 
-  const activeChannel =
-    CHANNEL_OPTIONS.find((c) => c.id === notifyTarget) ?? CHANNEL_OPTIONS[0]!;
+  const activeChannel = CHANNEL_OPTIONS.find((c) => c.id === notifyTarget) ?? CHANNEL_OPTIONS[0]!;
   const ChannelIcon = activeChannel.icon;
 
   const message = typeof node.config.message === "string" ? node.config.message : "";
@@ -146,7 +159,7 @@ export function LoomWorkflowNotifyCard({
   };
 
   const activeBot = bots.find((b) => b.id === targetBotId);
-  const activeBotName = activeBot?.name || "当前运行助手对话频道";
+  const activeBotName = activeBot?.name || t`Current assistant chat channel`;
 
   const canRun =
     hasUpstreamInput &&
@@ -155,15 +168,15 @@ export function LoomWorkflowNotifyCard({
 
   const handleRunClick = () => {
     if (!hasUpstreamInput) {
-      toast.info("连接一个上游输入后再运行该步骤");
+      toast.info(t`Connect an upstream input before running this step`);
       return;
     }
     if (notifyTarget === "messaging" && selectedChannelIds.length === 0) {
-      toast.info("请先在「设置 → 消息渠道」连接并选择推送渠道");
+      toast.info(t`Connect and select a push channel in Settings → Messaging Channels first`);
       return;
     }
     if (notifyTarget === "webhook" && !webhookUrl.trim()) {
-      toast.info("请先填写 Webhook 接收地址");
+      toast.info(t`Enter a Webhook target URL first`);
       return;
     }
     if (stepRun) onRerunStep();
@@ -173,11 +186,11 @@ export function LoomWorkflowNotifyCard({
   const subtitleLabel =
     node.subtitle && node.subtitle !== "通知与同步" && node.subtitle !== "结果通知"
       ? node.subtitle
-      : "画布 · 表单卡(输出)";
+      : t`Canvas · Form Card (Output)`;
 
   const cardRingClass = selected
-    ? "border-[#141518] ring-[3px] ring-[#141518]/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
-    : "border-[#E6E7EB] shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-[#8E929B]/70";
+    ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
+    : "border-border shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-foreground/25";
 
   return (
     <div
@@ -190,14 +203,14 @@ export function LoomWorkflowNotifyCard({
       {selected && (
         <div
           role="toolbar"
-          aria-label="节点操作"
+          aria-label={t`Node actions`}
           onMouseDown={stopCanvasInteraction}
-          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-[#E6E7EB] bg-white/95 px-2 py-1 shadow-lg backdrop-blur-xl"
+          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-1 shadow-lg backdrop-blur-xl"
         >
           <button
             type="button"
-            title={lockedView ? "解锁卡片编辑" : "锁定卡片"}
-            aria-label={lockedView ? "解锁卡片编辑" : "锁定卡片"}
+            title={lockedView ? t`Unlock card editing` : t`Lock card`}
+            aria-label={lockedView ? t`Unlock card editing` : t`Lock card`}
             onClick={() =>
               setLockedView((v) => {
                 const next = !v;
@@ -207,22 +220,22 @@ export function LoomWorkflowNotifyCard({
             }
             className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
               lockedView
-                ? "bg-[#EFEFF2] text-[#141518]"
-                : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             {lockedView ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
           </button>
-          <div className="mx-0.5 h-3.5 w-px bg-[#E6E7EB]" />
+          <div className="mx-0.5 h-3.5 w-px bg-border" />
           <button
             type="button"
-            title="删除节点"
-            aria-label="删除节点"
+            title={t`Delete node`}
+            aria-label={t`Delete node`}
             onClick={(e) => {
               e.stopPropagation();
               onDeleteNode();
             }}
-            className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-120 hover:bg-[#FFDAD6] hover:text-[#93000A]"
+            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/15 hover:text-destructive"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -232,8 +245,8 @@ export function LoomWorkflowNotifyCard({
       {/* Outside Eyebrow Header (Matches html (14).html) */}
       <div className="flex cursor-grab items-center justify-between gap-2 px-1 active:cursor-grabbing">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-medium leading-[20px] tracking-[-0.07px] text-[#141518]">
-            <Send className="size-3.5 shrink-0 text-[#5B5E66]" />
+          <span className="flex min-w-0 items-center gap-1.5 text-body font-medium leading-[20px] tracking-[-0.07px] text-foreground">
+            <Send className="size-3.5 shrink-0 text-muted-foreground" />
             {editingTitle ? (
               <input
                 type="text"
@@ -250,7 +263,7 @@ export function LoomWorkflowNotifyCard({
                     setEditingTitle(false);
                   }
                 }}
-                className="nodrag w-28 rounded-md border border-[#E6E7EB] bg-white px-1.5 py-0.5 text-[13px] font-medium text-[#141518] outline-none"
+                className="nodrag w-28 rounded-md border border-input bg-card px-1.5 py-0.5 text-body-sm font-medium text-foreground outline-none"
               />
             ) : (
               <button
@@ -259,31 +272,29 @@ export function LoomWorkflowNotifyCard({
                 onDoubleClick={() => {
                   if (!lockedView) setEditingTitle(true);
                 }}
-                className="truncate text-left hover:text-black"
-                title="双击重命名"
+                className="truncate text-left hover:text-foreground"
+                title={t`Double-click to rename`}
               >
                 {node.title}
               </button>
             )}
           </span>
-          <span className="truncate rounded-full border border-[#E6E7EB] bg-white/90 px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
+          <span className="truncate rounded-full border border-border bg-card/90 px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
             {subtitleLabel}
           </span>
         </div>
 
-        <div className="nodrag flex shrink-0 items-center gap-1">
-          {statusBadge}
-        </div>
+        <div className="nodrag flex shrink-0 items-center gap-1">{statusBadge}</div>
       </div>
 
       {/* Outer Card Shell */}
       <article
-        className={`relative flex flex-col gap-2 rounded-[24px] border bg-white p-2 transition-all duration-150 ${cardRingClass}`}
+        className={`relative flex flex-col gap-2 rounded-[24px] border bg-card p-2 transition-all duration-150 ${cardRingClass}`}
       >
         {/* Left Input Port (•) Outside Card (Terminal node: no right source port) */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="target"
@@ -296,12 +307,12 @@ export function LoomWorkflowNotifyCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !shadow-md"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !shadow-md"
         >
           <span
             aria-hidden="true"
             className={`pointer-events-none size-2 rounded-full ${
-              hasUpstreamInput ? "bg-[#2E9E5B]" : "bg-[#5B5E66]"
+              hasUpstreamInput ? "bg-success" : "bg-muted-foreground"
             }`}
           />
         </Handle>
@@ -309,13 +320,13 @@ export function LoomWorkflowNotifyCard({
         {/* Bottom-Right Corner Accent */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-[#141518]/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
+          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-foreground/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
         />
 
         {/* Tonal Container */}
         <div
           onMouseDown={stopCanvasInteraction}
-          className={`nodrag relative flex flex-col rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] ${
+          className={`nodrag relative flex flex-col rounded-[16px] border border-border/80 bg-background ${
             openMenu !== null ? "z-30" : ""
           }`}
         >
@@ -330,25 +341,25 @@ export function LoomWorkflowNotifyCard({
                   setOpenMenu((v) => (v === "channel" ? null : "channel"));
                 }
               }}
-              className="flex w-full items-center justify-between rounded-t-[16px] px-3 py-2.5 text-left transition-colors duration-120 hover:bg-[#EFEFF2]/70 disabled:cursor-not-allowed disabled:opacity-75"
+              className="flex w-full items-center justify-between rounded-t-[16px] px-3 py-2.5 text-left transition-colors duration-120 hover:bg-muted/70 disabled:cursor-not-allowed disabled:opacity-75"
             >
               <span className="flex items-center gap-2.5">
-                <span className="flex size-7 items-center justify-center rounded-[10px] bg-[#C7BEDB]/35 text-[#141518]">
+                <span className="flex size-7 items-center justify-center rounded-[10px] bg-[#C7BEDB]/35 text-foreground">
                   <ChannelIcon className="size-3.5" />
                 </span>
-                <span className="text-[13.5px] font-semibold text-[#141518]">
-                  {activeChannel.label}
+                <span className="text-body font-semibold text-foreground">
+                  {i18n._(activeChannel.label)}
                 </span>
               </span>
-              <ChevronDown className="size-3.5 text-[#8E929B]" />
+              <ChevronDown className="size-3.5 text-faint-foreground" />
             </button>
 
             {openMenu === "channel" && (
               <div
                 role="menu"
-                aria-label="选择通知或同步渠道"
+                aria-label={t`Select notification or sync channel`}
                 onMouseDown={stopCanvasInteraction}
-                className="nodrag absolute left-1 top-[calc(100%+4px)] z-50 flex w-56 flex-col gap-0.5 rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(20,21,24,0.14)] backdrop-blur-2xl"
+                className="nodrag absolute left-1 top-[calc(100%+4px)] z-[var(--z-popover,50)] flex w-56 flex-col gap-0.5 rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
               >
                 {CHANNEL_OPTIONS.map((opt) => {
                   const OptIcon = opt.icon;
@@ -364,17 +375,17 @@ export function LoomWorkflowNotifyCard({
                         });
                         setOpenMenu(null);
                       }}
-                      className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[13px] text-[#141518] transition-colors ${
-                        isSel ? "bg-[#EFEFF2] font-medium" : "hover:bg-[#EFEFF2]/70"
+                      className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors ${
+                        isSel ? "bg-muted font-medium" : "hover:bg-muted/70"
                       }`}
                     >
                       <span className="flex items-center gap-2">
-                        <span className="flex size-7 items-center justify-center rounded-[10px] border border-[#E6E7EB] bg-white text-[#141518]">
+                        <span className="flex size-7 items-center justify-center rounded-[10px] border border-border bg-card text-foreground">
                           <OptIcon className="size-3.5" />
                         </span>
-                        <span>{opt.label}</span>
+                        <span>{i18n._(opt.label)}</span>
                       </span>
-                      {isSel && <Check className="size-3.5 text-[#141518]" />}
+                      {isSel && <Check className="size-3.5 text-foreground" />}
                     </button>
                   );
                 })}
@@ -384,7 +395,7 @@ export function LoomWorkflowNotifyCard({
 
           {/* Row 2: Channel-Specific Body */}
           {notifyTarget === "notify" && (
-            <div className="rounded-b-[16px] border-t border-[#E6E7EB]/60 px-3 py-2.5">
+            <div className="rounded-b-[16px] border-t border-border/60 px-3 py-2.5">
               <input
                 type="text"
                 disabled={lockedView}
@@ -392,44 +403,44 @@ export function LoomWorkflowNotifyCard({
                 onChange={(e) =>
                   onUpdateNode({ config: { ...node.config, message: e.target.value } })
                 }
-                placeholder="标题"
-                aria-label="通知标题"
-                className="w-full border-0 bg-transparent p-0 text-[13px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none disabled:opacity-75"
+                placeholder={t`Title`}
+                aria-label={t`Notification title`}
+                className="w-full border-0 bg-transparent p-0 text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none disabled:opacity-75"
               />
             </div>
           )}
 
           {notifyTarget === "messaging" && (
-            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-[#E6E7EB]/60 px-3 py-2.5">
+            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-border/60 px-3 py-2.5">
               {enabledChannels.length === 0 ? (
-                <div className="flex items-center justify-between gap-2 rounded-[12px] border border-dashed border-[#D6D8DE] bg-white/80 px-3 py-2.5">
-                  <span className="text-[12px] text-[#5B5E66]">
-                    尚未连接飞书、钉钉等通讯渠道
+                <div className="flex items-center justify-between gap-2 rounded-[12px] border border-dashed border-border bg-card/80 px-3 py-2.5">
+                  <span className="text-label text-muted-foreground">
+                    {t`No messaging channels connected yet (Feishu, DingTalk, etc.)`}
                   </span>
                   {onOpenMessagingSettings && (
                     <button
                       type="button"
                       onClick={onOpenMessagingSettings}
-                      className="shrink-0 rounded-full bg-[#141518] px-3 py-1 text-[11.5px] font-medium text-white transition-colors hover:bg-black"
+                      className="shrink-0 rounded-full bg-primary px-3 py-1 text-label font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
                     >
-                      去设置连接
+                      {t`Connect in Settings`}
                     </button>
                   )}
                 </div>
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-2 px-0.5">
-                    <span className="text-[11.5px] font-medium text-[#5B5E66]">
-                      已选 {selectedChannelIds.length} 个推送渠道
+                    <span className="text-label font-medium text-muted-foreground">
+                      {t`${selectedChannelIds.length} push channel(s) selected`}
                     </span>
                     {onOpenMessagingSettings && (
                       <button
                         type="button"
                         onClick={onOpenMessagingSettings}
-                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] text-[#5B5E66] transition-colors hover:bg-[#EFEFF2] hover:text-[#141518]"
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       >
                         <Settings className="size-3" />
-                        <span>管理渠道</span>
+                        <span>{t`Manage channels`}</span>
                       </button>
                     )}
                   </div>
@@ -443,27 +454,29 @@ export function LoomWorkflowNotifyCard({
                           type="button"
                           disabled={lockedView}
                           onClick={() => toggleMessagingChannel(ch.id)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-[10px] border px-2.5 py-1.5 text-left text-[12px] transition-colors disabled:opacity-75 ${
+                          className={`flex w-full items-center justify-between gap-2 rounded-[10px] border px-2.5 py-1.5 text-left text-label transition-colors disabled:opacity-75 ${
                             selectedChannel
-                              ? "border-[#141518]/30 bg-white font-medium text-[#141518] shadow-[0_1px_3px_rgba(20,21,24,0.06)]"
-                              : "border-[#E6E7EB]/80 bg-white/60 text-[#5B5E66] hover:bg-white hover:text-[#141518]"
+                              ? "border-foreground/30 bg-card font-medium text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.06)]"
+                              : "border-border/80 bg-card/60 text-muted-foreground hover:bg-card hover:text-foreground"
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2">
                             <span
-                              className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${providerMeta.badgeClass}`}
+                              className={`shrink-0 rounded-full border px-1.5 py-0.5 text-caption font-medium ${providerMeta.badgeClass}`}
                             >
                               {providerMeta.shortLabel}
                             </span>
                             <span className="truncate">{ch.name}</span>
                             {ch.lastTestStatus === "ok" && (
                               <span
-                                title="已测试连通"
-                                className="size-1.5 shrink-0 rounded-full bg-[#2E9E5B]"
+                                title={t`Connectivity tested`}
+                                className="size-1.5 shrink-0 rounded-full bg-success"
                               />
                             )}
                           </span>
-                          {selectedChannel && <Check className="size-3.5 shrink-0 text-[#141518]" />}
+                          {selectedChannel && (
+                            <Check className="size-3.5 shrink-0 text-foreground" />
+                          )}
                         </button>
                       );
                     })}
@@ -477,15 +490,15 @@ export function LoomWorkflowNotifyCard({
                 onChange={(e) =>
                   onUpdateNode({ config: { ...node.config, message: e.target.value } })
                 }
-                placeholder="发送附带标题或摘要..."
-                aria-label="附带消息"
-                className="w-full border-0 bg-transparent p-0 text-[12.5px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                placeholder={t`Send accompanying title or summary...`}
+                aria-label={t`Accompanying message`}
+                className="w-full border-0 bg-transparent p-0 text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none"
               />
             </div>
           )}
 
           {notifyTarget === "channel" && (
-            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-[#E6E7EB]/60 px-3 py-2.5">
+            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-border/60 px-3 py-2.5">
               <div className="relative">
                 <button
                   type="button"
@@ -496,7 +509,7 @@ export function LoomWorkflowNotifyCard({
                       setOpenMenu((v) => (v === "bot" ? null : "bot"));
                     }
                   }}
-                  className="flex w-full items-center justify-between rounded-[10px] border border-[#E6E7EB] bg-white px-2.5 py-1.5 text-left text-[12px] font-medium text-[#141518] hover:bg-[#EFEFF2]"
+                  className="flex w-full items-center justify-between rounded-[10px] border border-border bg-card px-2.5 py-1.5 text-left text-label font-medium text-foreground hover:bg-muted"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     {activeBot && (
@@ -509,15 +522,15 @@ export function LoomWorkflowNotifyCard({
                     )}
                     <span className="truncate">{activeBotName}</span>
                   </span>
-                  <ChevronDown className="size-3.5 shrink-0 text-[#8E929B]" />
+                  <ChevronDown className="size-3.5 shrink-0 text-faint-foreground" />
                 </button>
 
                 {openMenu === "bot" && (
                   <div
                     role="menu"
-                    aria-label="选择目标对话"
+                    aria-label={t`Select target chat`}
                     onMouseDown={stopCanvasInteraction}
-                    className="nodrag absolute left-0 top-[calc(100%+4px)] z-50 flex w-full max-h-44 flex-col gap-0.5 overflow-y-auto rounded-[14px] border border-[#E6E7EB] bg-white/95 p-1 shadow-[0_12px_32px_rgba(20,21,24,0.14)] backdrop-blur-2xl"
+                    className="nodrag absolute left-0 top-[calc(100%+4px)] z-[var(--z-popover,50)] flex w-full max-h-44 flex-col gap-0.5 overflow-y-auto rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
                   >
                     <button
                       type="button"
@@ -525,11 +538,11 @@ export function LoomWorkflowNotifyCard({
                         onUpdateNode({ config: { ...node.config, targetBotId: "" } });
                         setOpenMenu(null);
                       }}
-                      className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[12px] text-[#141518] ${
-                        targetBotId === "" ? "bg-[#EFEFF2] font-medium" : "hover:bg-[#EFEFF2]/70"
+                      className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-label text-foreground ${
+                        targetBotId === "" ? "bg-muted font-medium" : "hover:bg-muted/70"
                       }`}
                     >
-                      <span>当前运行助手对话频道</span>
+                      <span>{t`Current assistant chat channel`}</span>
                       {targetBotId === "" && <Check className="size-3.5" />}
                     </button>
                     {bots.map((b) => (
@@ -540,10 +553,8 @@ export function LoomWorkflowNotifyCard({
                           onUpdateNode({ config: { ...node.config, targetBotId: b.id } });
                           setOpenMenu(null);
                         }}
-                        className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[12px] text-[#141518] ${
-                          targetBotId === b.id
-                            ? "bg-[#EFEFF2] font-medium"
-                            : "hover:bg-[#EFEFF2]/70"
+                        className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-label text-foreground ${
+                          targetBotId === b.id ? "bg-muted font-medium" : "hover:bg-muted/70"
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
@@ -569,15 +580,15 @@ export function LoomWorkflowNotifyCard({
                 onChange={(e) =>
                   onUpdateNode({ config: { ...node.config, message: e.target.value } })
                 }
-                placeholder="发送附带消息..."
-                aria-label="附带消息"
-                className="w-full border-0 bg-transparent p-0 text-[12.5px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                placeholder={t`Send accompanying message...`}
+                aria-label={t`Accompanying message`}
+                className="w-full border-0 bg-transparent p-0 text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none"
               />
             </div>
           )}
 
           {notifyTarget === "file" && (
-            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-[#E6E7EB]/60 px-3 py-2.5">
+            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-border/60 px-3 py-2.5">
               <input
                 type="text"
                 disabled={lockedView}
@@ -586,8 +597,8 @@ export function LoomWorkflowNotifyCard({
                   onUpdateNode({ config: { ...node.config, filePath: e.target.value } })
                 }
                 placeholder="outputs/summary.md"
-                aria-label="保存路径"
-                className="w-full rounded-[10px] border border-[#E6E7EB] bg-white px-2.5 py-1.5 font-mono text-[11.5px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                aria-label={t`Save path`}
+                className="w-full rounded-[10px] border border-input bg-card px-2.5 py-1.5 font-mono text-label text-foreground placeholder:text-faint-foreground focus:outline-none"
               />
               <input
                 type="text"
@@ -596,15 +607,15 @@ export function LoomWorkflowNotifyCard({
                 onChange={(e) =>
                   onUpdateNode({ config: { ...node.config, message: e.target.value } })
                 }
-                placeholder="附加说明或模板内容..."
-                aria-label="附加说明"
-                className="w-full border-0 bg-transparent p-0 text-[12.5px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                placeholder={t`Additional notes or template content...`}
+                aria-label={t`Additional notes`}
+                className="w-full border-0 bg-transparent p-0 text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none"
               />
             </div>
           )}
 
           {notifyTarget === "webhook" && (
-            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-[#E6E7EB]/60 px-3 py-2.5">
+            <div className="flex flex-col gap-2 rounded-b-[16px] border-t border-border/60 px-3 py-2.5">
               <input
                 type="url"
                 disabled={lockedView}
@@ -613,8 +624,8 @@ export function LoomWorkflowNotifyCard({
                   onUpdateNode({ config: { ...node.config, webhookUrl: e.target.value } })
                 }
                 placeholder="https://example.com/webhook"
-                aria-label="接口地址"
-                className="w-full rounded-[10px] border border-[#E6E7EB] bg-white px-2.5 py-1.5 font-mono text-[11.5px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                aria-label={t`Endpoint URL`}
+                className="w-full rounded-[10px] border border-input bg-card px-2.5 py-1.5 font-mono text-label text-foreground placeholder:text-faint-foreground focus:outline-none"
               />
               <input
                 type="text"
@@ -623,9 +634,9 @@ export function LoomWorkflowNotifyCard({
                 onChange={(e) =>
                   onUpdateNode({ config: { ...node.config, message: e.target.value } })
                 }
-                placeholder="推送文案或摘要..."
-                aria-label="推送文案"
-                className="w-full border-0 bg-transparent p-0 text-[12.5px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                placeholder={t`Push copy or summary...`}
+                aria-label={t`Push copy`}
+                className="w-full border-0 bg-transparent p-0 text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none"
               />
             </div>
           )}
@@ -633,13 +644,13 @@ export function LoomWorkflowNotifyCard({
 
         {/* Step Output / Error */}
         {stepRun?.outputText && stepRun.status === "succeeded" && (
-          <div className="rounded-[12px] bg-[#2E9E5B]/10 px-3 py-1.5 text-[11.5px] text-[#2E9E5B] line-clamp-2">
+          <div className="rounded-[12px] bg-success/10 px-3 py-1.5 text-label text-success line-clamp-2">
             {stepRun.outputText}
           </div>
         )}
 
         {stepRun?.status === "failed" && stepRun.error && (
-          <div className="rounded-[12px] bg-[#FFDAD6] px-3 py-2 text-[11.5px] text-[#93000A]">
+          <div className="rounded-[12px] bg-destructive/15 px-3 py-2 text-label text-destructive">
             {stepRun.error}
           </div>
         )}
@@ -648,10 +659,10 @@ export function LoomWorkflowNotifyCard({
         {!hasUpstreamInput && (
           <div
             role="status"
-            className="flex items-center gap-2 rounded-[14px] border border-[#F0B699]/60 bg-[#F0B699]/30 px-3 py-2 text-[12px] text-[#141518]"
+            className="flex items-center gap-2 rounded-[14px] border border-[#F0B699]/60 bg-[#F0B699]/30 px-3 py-2 text-label text-foreground"
           >
-            <AlertTriangle className="size-4 shrink-0 text-[#C47000]" />
-            <span>连接一个输入后才能运行该步骤。</span>
+            <AlertTriangle className="size-4 shrink-0 text-warning" />
+            <span>{t`Connect an upstream input before running this step.`}</span>
           </div>
         )}
 
@@ -661,17 +672,17 @@ export function LoomWorkflowNotifyCard({
           disabled={isRunningWorkflow}
           onMouseDown={stopCanvasInteraction}
           onClick={handleRunClick}
-          className={`nodrag flex w-full items-center justify-center gap-1.5 rounded-[16px] py-2.5 text-[14px] font-medium text-white transition-all duration-120 disabled:opacity-50 ${
+          className={`nodrag flex w-full items-center justify-center gap-1.5 rounded-full py-2.5 text-body font-medium transition-all duration-120 disabled:opacity-50 ${
             canRun
-              ? "bg-[#141518] shadow-[0_2px_8px_rgba(20,21,24,0.12)] hover:bg-black active:scale-[0.99]"
-              : "cursor-not-allowed bg-[#6C7078]/60 hover:bg-[#6C7078]/70"
+              ? "bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] hover:bg-primary-hover active:scale-[0.99]"
+              : "cursor-not-allowed bg-muted text-muted-foreground hover:bg-muted/80"
           }`}
         >
           {isRunningWorkflow ? (
-            <Loader2 className="size-4 animate-spin" />
+            <LoaderCircle className="size-4 animate-spin" />
           ) : (
             <>
-              <span>{activeChannel.cta}</span>
+              <span>{i18n._(activeChannel.cta)}</span>
               <Play className="size-3.5 fill-current" />
             </>
           )}

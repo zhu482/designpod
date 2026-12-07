@@ -1,3 +1,4 @@
+import { pickLocaleText } from "../locale-utils";
 import type { LoomCanvasObjectReference } from "../types";
 
 export type LoomChatTagKind = "agent" | "skill" | "mcp" | "quote" | "tab" | "thread" | "reasoning" | "canvas";
@@ -22,8 +23,8 @@ export function serializeLoomChatTagReference(kind: LoomChatTagKind, name: strin
   return `@[${encodeChatTagComponent(name)}](${kind}+uri:${encodeChatTagComponent(id)})`;
 }
 
-export function formatReasoningChatTag(label: string, tagRefId: string): string {
-  return serializeLoomChatTagReference("reasoning", label.trim() || "白板", tagRefId);
+export function formatReasoningChatTag(label: string, tagRefId: string, locale?: string | null): string {
+  return serializeLoomChatTagReference("reasoning", label.trim() || pickLocaleText(locale, "白板", "Whiteboard"), tagRefId);
 }
 
 export function parseReasoningTagFilePath(refId: string): string {
@@ -31,7 +32,7 @@ export function parseReasoningTagFilePath(refId: string): string {
   return hashIndex >= 0 ? refId.slice(0, hashIndex) : refId;
 }
 
-export function formatCanvasObjectReferenceText(reference: LoomCanvasObjectReference): string {
+export function formatCanvasObjectReferenceText(reference: LoomCanvasObjectReference, locale?: string | null): string {
   const detail = reference.path ? `(${reference.path})` : reference.text.slice(0, 200);
-  return `[画布卡片：${reference.label}] ${detail}`.trim();
+  return pickLocaleText(locale, `[画布卡片：${reference.label}] ${detail}`, `[Canvas Card: ${reference.label}] ${detail}`).trim();
 }

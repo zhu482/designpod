@@ -88,6 +88,23 @@ const EMAIL_INBOX_TOOL_NAMES = new Set(["read_email", "delete_email"]);
 /** Offered only to a user who connected a wallet. */
 const PURCHASE_TOOL_NAMES = new Set(["request_purchase", "purchase_status", "paid_request"]);
 
+/** Tools that require a working bot sandbox container/VM (omitted when sandbox is unavailable). */
+const SANDBOX_COMPUTER_TOOL_NAMES = new Set([
+  "shell",
+  "list_files",
+  "read_file",
+  "write_file",
+  "attach_file",
+  "open_path",
+  "launch_app",
+  "request_takeover",
+  "computer_observe",
+  "computer_act",
+  "browser_navigate",
+  "browser_snapshot",
+  "browser_act",
+]);
+
 export const BUILTIN_AGENT_TOOL_NAMES = new Set(builtinAgentTools.map((tool) => tool.name));
 const BUILTIN_REASON_TOOL_NAMES: ReadonlySet<string> = new Set([
   ...BUILTIN_AGENT_TOOL_NAMES,
@@ -156,6 +173,8 @@ export function selectBuiltinToolsForRun(options: {
   graphicalToolsAllowed: boolean;
   /** Page browser tools need a graphical computer (Chrome), not model vision. */
   pageBrowserAllowed?: boolean;
+  /** False when no bot sandbox computer is available/ready (hides sandbox-only tools). */
+  sandboxAvailable?: boolean;
   groupId: string | null;
   trigger: string;
   semanticMemoryEnabled: boolean;
@@ -234,6 +253,7 @@ export function selectBuiltinToolsForRun(options: {
   ).filter(
     (tool) =>
       !disabled.has(tool.name) &&
+      (options.sandboxAvailable !== false || !SANDBOX_COMPUTER_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== BACKGROUND_HELPER_TRIGGER || !SUBAGENT_HIDDEN_TOOLS.has(tool.name)) &&
       // A run nobody is watching is offered them too; its writes wait for the owner's approval.

@@ -93,6 +93,8 @@ export interface RouterDeps {
   workActivities?: Pick<WorkActivities, "register" | "registerStarts">;
   /** Stops a call's ring on the owner's other devices once it is settled. */
   notifications?: NotificationProvider;
+  /** Overrides invite link origin in local-only LAN / tunnel share modes. */
+  resolveInviteOrigin?: () => string;
   analytics?: ProductAnalytics;
   cloudAgent?: CloudAgentConnection | null;
   userCloudAgents?: UserCloudAgents;

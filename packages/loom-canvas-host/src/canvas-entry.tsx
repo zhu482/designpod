@@ -39,8 +39,10 @@ import {
 
 export { PROJECT_FILE_ADD_TO_CANVAS_EVENT };
 export { buildLoomFileUrl } from "./ipc-transport";
-export { LoomFigmaImportModalView } from "./panels/FigmaImportModal";
-export { LoomProjectArchiveDrawer } from "./panels/ProjectArchiveDrawer";
+export {
+  type LoomFigmaMcpServerLike,
+  LoomFigmaImportModalView,
+} from "./panels/FigmaImportModal";
 export {
   LoomTableDetailWorkspace,
   type LoomTableDetailWorkspaceProps,
@@ -67,12 +69,32 @@ function readSavedAssetsDrawerWidth(): number {
   return ASSETS_DRAWER_DEFAULT_WIDTH;
 }
 
-export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanvasHostProps) {
+const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
+  agentId,
+  serverId,
+  projectName,
+  locale,
+  backend,
+  onOpenArtifact,
+  onRevealFile,
+  onFilesMutated,
+  onDrawerClose,
+}: Pick<
+  LoomCanvasHostProps,
+  | "agentId"
+  | "serverId"
+  | "projectName"
+  | "locale"
+  | "backend"
+  | "onOpenArtifact"
+  | "onRevealFile"
+  | "onFilesMutated"
+> & {
+  onDrawerClose?: () => void;
+}) {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [drawerWidth, setDrawerWidth] = React.useState<number>(() => readSavedAssetsDrawerWidth());
-  const [referenceTargetId, setReferenceTargetId] = React.useState<string | null>(null);
-  const referenceSeqRef = React.useRef(0);
-  const activeReferenceSeqRef = React.useRef(0);
+  const wasOpenRef = React.useRef(false);
 
   const handleDrawerWidthChange = React.useCallback((nextWidth: number) => {
     const clamped = Math.max(
@@ -87,13 +109,70 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
     }
   }, []);
 
-  const clearReferenceSelection = React.useCallback(() => {
-    activeReferenceSeqRef.current = 0;
-    setReferenceTargetId(null);
-  }, []);
-
   const closeDrawer = React.useCallback(() => {
     setDrawerOpen(false);
+  }, []);
+
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("loom:project-assets-state", { detail: { open: drawerOpen } }),
+    );
+    if (wasOpenRef.current && !drawerOpen) {
+      onDrawerClose?.();
+    }
+    wasOpenRef.current = drawerOpen;
+  }, [drawerOpen, onDrawerClose]);
+
+  React.useEffect(() => {
+    const handleToggle = (event: Event) => {
+      const detail = (event as CustomEvent<{ open?: boolean; focusSearch?: boolean } | undefined>)
+        .detail;
+      setDrawerOpen((open) => {
+        if (typeof detail?.open === "boolean") {
+          return detail.open;
+        }
+        return !open;
+      });
+    };
+    window.addEventListener("loom:toggle-project-assets", handleToggle);
+    return () => window.removeEventListener("loom:toggle-project-assets", handleToggle);
+  }, []);
+
+  return (
+    <div
+      className={`loom-assets-drawer-slot${drawerOpen ? " is-open" : ""}`}
+      data-loom-assets-slot="true"
+      style={{ ["--loom-assets-drawer-width" as string]: `${drawerWidth}px` }}
+      aria-hidden={!drawerOpen || undefined}
+      inert={!drawerOpen}
+    >
+      <ProjectFilesDrawer
+        open={drawerOpen}
+        agentId={agentId}
+        serverId={serverId}
+        projectName={projectName}
+        locale={locale}
+        backend={backend}
+        width={drawerWidth}
+        onWidthChange={handleDrawerWidthChange}
+        onClose={closeDrawer}
+        onOpenArtifact={onOpenArtifact}
+        onRevealFile={onRevealFile}
+        onFilesMutated={onFilesMutated}
+      />
+    </div>
+  );
+});
+
+export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanvasHostProps) {
+  const [referenceTargetId, setReferenceTargetId] = React.useState<string | null>(null);
+  const referenceSeqRef = React.useRef(0);
+  const activeReferenceSeqRef = React.useRef(0);
+
+  const clearReferenceSelection = React.useCallback(() => {
+    if (activeReferenceSeqRef.current === 0) return;
+    activeReferenceSeqRef.current = 0;
+    setReferenceTargetId(null);
   }, []);
 
   const effectiveProjectId = props.projectId || "default";
@@ -105,27 +184,6 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
     prevSurfaceKeyRef.current = surfaceKey;
     clearReferenceSelection();
   }, [clearReferenceSelection, surfaceKey]);
-
-  React.useEffect(() => {
-    window.dispatchEvent(
-      new CustomEvent("loom:project-assets-state", { detail: { open: drawerOpen } }),
-    );
-  }, [drawerOpen]);
-
-  React.useEffect(() => {
-    const handleToggle = () => {
-      setDrawerOpen((open) => {
-        if (open) {
-          activeReferenceSeqRef.current = 0;
-          setReferenceTargetId(null);
-          return false;
-        }
-        return true;
-      });
-    };
-    window.addEventListener("loom:toggle-project-assets", handleToggle);
-    return () => window.removeEventListener("loom:toggle-project-assets", handleToggle);
-  }, []);
 
   React.useEffect(() => {
     const handlePersonalAssetDrop = (event: Event) => {
@@ -208,6 +266,7 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
         serverId: props.serverId,
         locale: props.locale,
         selectTextReference,
+        ...(props.renderModelIcon ? { renderModelIcon: props.renderModelIcon } : {}),
         onFilesMutated: props.onFilesMutated,
         ...(props.onOpenArtifact ? { onOpenArtifact: props.onOpenArtifact } : {}),
       }),
@@ -217,14 +276,17 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
       props.locale,
       props.onFilesMutated,
       props.onOpenArtifact,
+      props.renderModelIcon,
       props.serverId,
       selectTextReference,
     ],
   );
 
   React.useMemo(() => {
-    setCanvasTransport(createIpcCanvasTransport(props.backend, effectiveProjectId, props.serverId));
-  }, [effectiveProjectId, props.backend, props.serverId]);
+    setCanvasTransport(
+      createIpcCanvasTransport(props.backend, effectiveProjectId, props.serverId, props.locale),
+    );
+  }, [effectiveProjectId, props.backend, props.locale, props.serverId]);
 
   const handleOpenTextDocument = React.useCallback(
     async (request: TextDocumentOpenRequest): Promise<TextDocumentOpenResult> => {
@@ -297,28 +359,24 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
 
   const shouldApplyReference = React.useCallback(() => activeReferenceSeqRef.current !== 0, []);
 
+  const clipEditor = React.useMemo(
+    () => ({ onOpenTimeline: handleOpenTimeline }),
+    [handleOpenTimeline],
+  );
+
   return (
     <div className="loom-canvas-shell">
-      <div
-        className={`loom-assets-drawer-slot${drawerOpen ? " is-open" : ""}`}
-        data-loom-assets-slot="true"
-        style={{ ["--loom-assets-drawer-width" as string]: `${drawerWidth}px` }}
-        aria-hidden={!drawerOpen || undefined}
-      >
-        <ProjectFilesDrawer
-          open={drawerOpen}
-          agentId={props.agentId}
-          serverId={props.serverId}
-          projectName={props.projectName}
-          backend={props.backend}
-          width={drawerWidth}
-          onWidthChange={handleDrawerWidthChange}
-          onClose={closeDrawer}
-          onOpenArtifact={props.onOpenArtifact}
-          onRevealFile={props.onRevealFile}
-          onFilesMutated={props.onFilesMutated}
-        />
-      </div>
+      <ProjectFilesDrawerSlot
+        agentId={props.agentId}
+        serverId={props.serverId}
+        projectName={props.projectName}
+        locale={props.locale}
+        backend={props.backend}
+        onOpenArtifact={props.onOpenArtifact}
+        onRevealFile={props.onRevealFile}
+        onFilesMutated={props.onFilesMutated}
+        onDrawerClose={clearReferenceSelection}
+      />
       <div className="loom-canvas-stage">
         <CanvasWorkbenchSurface
           key={surfaceKey}
@@ -328,7 +386,7 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
           locale={props.locale ?? "zh-CN"}
           uiHost={uiHost}
           workflowBridge={props.workflowBridge}
-          clipEditor={{ onOpenTimeline: handleOpenTimeline }}
+          clipEditor={clipEditor}
           onInteractionActiveChange={props.onInteractionActiveChange}
           onSubmitAgentTask={props.onSubmitAgentTask}
           onStageChatAttachments={props.onStageChatAttachments}

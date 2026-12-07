@@ -9,6 +9,7 @@ import {
   Pilcrow,
 } from "lucide-react";
 import React from "react";
+import { isZhLocale } from "./locale-utils";
 
 export interface LoomInlineTextEditorProps {
   markdown: string;
@@ -424,7 +425,7 @@ export function LoomInlineTextEditor({
   locale,
   resolveAssetUrl,
 }: LoomInlineTextEditorProps) {
-  const isEn = Boolean(locale?.toLowerCase().startsWith("en"));
+  const isEn = !isZhLocale(locale);
   const editorRef = React.useRef<HTMLDivElement>(null);
   const composingRef = React.useRef(false);
   const lastEmittedRef = React.useRef<string>(markdown);

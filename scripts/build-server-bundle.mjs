@@ -135,14 +135,25 @@ function addWorkspace(dir) {
   if (workspaces.has(dir)) return;
   workspaces.add(dir);
   const manifest = readJson(path.join(repo, dir, "package.json"));
-  const tracked = execFileSync("git", ["ls-files", "-z", "--", dir], {
-    cwd: repo,
-    encoding: "utf8",
-  })
-    .split("\0")
-    .filter((file) => file && !/\.test\.[cm]?tsx?$|\/src\/.*\.(?:e2e|eval)\./.test(file));
+  const tracked = [
+    ...new Set(
+      execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir], {
+        cwd: repo,
+        encoding: "utf8",
+      })
+        .split("\0")
+        .filter(
+          (file) =>
+            file &&
+            !/\.test\.[cm]?tsx?$|\/src\/.*\.(?:e2e|eval)\./.test(file) &&
+            fs.existsSync(path.join(repo, file)),
+        ),
+    ),
+  ];
   for (const file of dir.startsWith("apps/") ? [`${dir}/package.json`] : tracked) {
-    copy(path.join(repo, file));
+    if (fs.existsSync(path.join(repo, file))) {
+      copy(path.join(repo, file));
+    }
   }
   for (const dependency of productionDependencies(manifest)) {
     const at = path.join(repo, dir, "node_modules", dependency);

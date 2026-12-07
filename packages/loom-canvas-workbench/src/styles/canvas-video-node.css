@@ -61,11 +61,11 @@
   color: rgba(255, 255, 255, .7);
 }
 
-.canvas-workbench .video-asset-node.has-multiple-versions .video-node-composer.video-node-composer {
+.canvas-workbench .video-asset-node.has-multiple-versions .video-node-composer.video-node-composer:not(.loom-card-composer) {
   top: calc(100% + 62px);
 }
 
-.canvas-workbench .video-node-composer.video-node-composer {
+.canvas-workbench .video-node-composer.video-node-composer:not(.loom-card-composer) {
   box-sizing: border-box;
   height: 356px;
   container-type: inline-size;
@@ -73,25 +73,34 @@
   overflow: visible;
 }
 
-.canvas-workbench .video-node-composer.video-node-composer.is-expanded {
+.canvas-workbench .video-node-composer.video-node-composer:not(.loom-card-composer).is-expanded {
   height: 540px;
 }
 
-.canvas-workbench .video-node-composer .minimax-image-composer-head {
+.canvas-workbench .video-node-composer:not(.loom-card-composer) .minimax-image-composer-head {
   min-height: 48px;
   margin-bottom: 8px;
 }
 
-.canvas-workbench .video-node-composer .minimax-image-expand {
+.canvas-workbench .video-node-composer:not(.loom-card-composer) .minimax-image-expand {
   position: absolute;
   top: 12px;
   right: 12px;
 }
 
-/* Keep native selects deterministic at arbitrary canvas zoom levels. */
-.video-node-composer select[aria-label='视频模型'] { width: 100%; }
-.video-node-composer select[aria-label='视频分辨率'] { width: 54px; }
-.video-node-composer select[aria-label='视频时长'] { width: 48px; }
+/* Keep selects deterministic at arbitrary canvas zoom levels for legacy unmigrated surface. */
+.video-node-composer:not(.loom-card-composer) select[aria-label='视频模型'],
+.video-node-composer:not(.loom-card-composer) [data-loom-select][aria-label='视频模型'],
+.video-node-composer:not(.loom-card-composer) select[aria-label='Video model'],
+.video-node-composer:not(.loom-card-composer) [data-loom-select][aria-label='Video model'] { width: 100%; }
+.video-node-composer:not(.loom-card-composer) select[aria-label='视频分辨率'],
+.video-node-composer:not(.loom-card-composer) [data-loom-select][aria-label='视频分辨率'],
+.video-node-composer:not(.loom-card-composer) select[aria-label='Video resolution'],
+.video-node-composer:not(.loom-card-composer) [data-loom-select][aria-label='Video resolution'] { width: 54px; }
+.video-node-composer:not(.loom-card-composer) select[aria-label='视频时长'],
+.video-node-composer:not(.loom-card-composer) [data-loom-select][aria-label='视频时长'],
+.video-node-composer:not(.loom-card-composer) select[aria-label='Video duration'],
+.video-node-composer:not(.loom-card-composer) [data-loom-select][aria-label='Video duration'] { width: 48px; }
 
 .video-node-frame-attachment {
   position: relative;
@@ -159,7 +168,8 @@
   overflow: hidden;
 }
 
-.video-node-model-chip select {
+.video-node-model-chip select,
+.video-node-model-chip [data-loom-select] {
   overflow: hidden;
   text-overflow: ellipsis;
 }

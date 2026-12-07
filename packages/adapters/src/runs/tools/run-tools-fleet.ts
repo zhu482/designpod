@@ -37,6 +37,7 @@ import {
   updateFleetGroup,
   updateOwnBotFromTool,
 } from "../../tools/fleet-tools.js";
+import { buildLoomDelegationContextNote } from "../assembly/loom-turn-context.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   OWN_INSTRUCTIONS_BASELINE_UNKNOWN_ERROR,
@@ -201,6 +202,18 @@ export const fleetTools: ToolHandlers = {
       }
       computerMode = value;
     }
+    const rawPrompt = args.prompt ? String(args.prompt) : undefined;
+    const delegationNote =
+      rawPrompt && deps.dataDir && !rawPrompt.includes("[Loom 协作上下文]")
+        ? buildLoomDelegationContextNote({
+            dataDir: deps.dataDir,
+            spaceId: run.spaceId,
+            botId: bot.id,
+            groupId: thread.groupId,
+          })
+        : undefined;
+    const initialPrompt =
+      rawPrompt && delegationNote ? `${rawPrompt}\n\n${delegationNote}` : rawPrompt;
     const spawned = await spawnBot(deps, {
       spawnedBy: {
         id: bot.id,
@@ -213,7 +226,7 @@ export const fleetTools: ToolHandlers = {
       name: String(args.name ?? ""),
       description: args.description ? String(args.description) : undefined,
       instructions: args.instructions ? String(args.instructions) : undefined,
-      prompt: args.prompt ? String(args.prompt) : undefined,
+      prompt: initialPrompt,
       computerMode,
     });
     if ("error" in spawned) return call.finish(spawned);

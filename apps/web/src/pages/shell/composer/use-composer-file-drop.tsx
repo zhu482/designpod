@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { MessageSquarePlus } from "lucide-react";
 import { createContext, useContext, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -24,6 +25,7 @@ export function useComposerFileDrop({
   disabled?: boolean;
   onDropFiles: (files: FileList) => void;
 }) {
+  const { t } = useLingui();
   const chatColumn = useContext(FileDropZoneContext);
   const zone = docked ? composer : chatColumn;
   // The elements the drag is over. A node replaced under the cursor (a streaming reply) never
@@ -83,10 +85,7 @@ export function useComposerFileDrop({
   const overZone =
     !disabled && zone !== null && dragTargets.some((target) => zone.contains(target));
   const isFloatingChatCard = Boolean(zone?.hasAttribute("data-floating-chat-drop-zone"));
-  const isEn =
-    typeof document !== "undefined" &&
-    document.documentElement.lang.toLowerCase().startsWith("en");
-  const dropLabel = isEn ? "Drop to add to chat" : "松手添加到对话";
+  const dropLabel = t`Drop to add to chat`;
   // Docked, the overlay sits in the composer's own short row, which hands its children input.
   const fileDropOverlay =
     overZone && zone

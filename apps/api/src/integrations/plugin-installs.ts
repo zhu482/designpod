@@ -439,6 +439,10 @@ export async function setPluginParts(
       tx: Prisma.TransactionClient,
       server: { id: string; secretId: string | null; organizationId: string | null },
     ) => Promise<unknown>;
+    onSkillsRemoved?: (
+      skillNames: readonly string[],
+      scope: { organizationId: string | null; allSpaces: boolean; spaceIds: readonly string[] },
+    ) => Promise<void> | void;
   },
   actor: Actor,
   input: { id: string; parts: PluginPart[] },
@@ -471,7 +475,7 @@ export async function setPluginParts(
   const servers = plugin && added.includes("connector") ? plugin.mcpServers : [];
   return withPreparedServers(deps, actor, servers, signal, async (prepared) => {
     try {
-      const row = await deps.prisma.$transaction(
+      const { row, removedSkillNames } = await deps.prisma.$transaction(
         async (tx) => {
           await lockPluginInstalls(tx, actor, existing.organizationId);
           const managedId = existing.organizationId
@@ -495,7 +499,15 @@ export async function setPluginParts(
             });
             for (const server of rows) await deps.removeServer(tx, server);
           }
-          if (removing.includes("skills")) await tx.agentSkill.deleteMany({ where: owned });
+          let removedSkillNames: string[] = [];
+          if (removing.includes("skills")) {
+            const skillRows = await tx.agentSkill.findMany({
+              where: owned,
+              select: { name: true },
+            });
+            removedSkillNames = skillRows.map((s) => s.name);
+            await tx.agentSkill.deleteMany({ where: owned });
+          }
           if (plugin && added.includes("skills")) {
             await assertSkillNamesFree(tx, actor, plugin, install);
             await addSkills(tx, install, plugin);
@@ -512,11 +524,21 @@ export async function setPluginParts(
               } as Prisma.InputJsonValue,
             },
           });
-          return { ...updated, availableIn: install.availableIn };
+          return {
+            row: { ...updated, availableIn: install.availableIn },
+            removedSkillNames,
+          };
         },
         { timeout: 60_000 },
       );
       if (row.organizationId) await deps.onOrganizationChange?.(row.organizationId);
+      if (removedSkillNames.length > 0 && deps.onSkillsRemoved) {
+        await deps.onSkillsRemoved(removedSkillNames, {
+          organizationId: row.organizationId,
+          allSpaces: row.allSpaces,
+          spaceIds: row.availableIn.map((entry) => entry.spaceId),
+        });
+      }
       return installDto(row);
     } catch (error) {
       if (isUniqueViolation(error)) {

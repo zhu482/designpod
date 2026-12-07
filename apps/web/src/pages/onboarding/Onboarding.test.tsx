@@ -109,8 +109,13 @@ vi.mock("../../lib/loom/loom-api-client", async (importActual) => {
 });
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values);
+  const i18n = {
+    locale: "en",
+    _: (d: { message?: string; id?: string } | string) =>
+      typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+  };
   return {
-    useLingui: () => ({ t }),
+    useLingui: () => ({ t, i18n }),
     Trans: ({ children }: { children?: ReactNode }) => children,
     Plural: ({ one, other, value }: { one: string; other: string; value: number }) =>
       value === 1 ? one : other,
@@ -185,7 +190,7 @@ it("marks onboarding as usable for the desktop only once a step shows", async ()
   await act(async () =>
     account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
   );
-  expect(host.querySelector("h1")?.textContent).toBe("配置 AI 模型");
+  expect(host.querySelector("h1")?.textContent).toBe("Configure AI models");
   expect(marked()).not.toBeNull();
 });
 
@@ -208,7 +213,7 @@ it("recovers a failed discovery and searches a long custom endpoint list during 
   );
   await act(async () =>
     [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
-      .find((tab) => tab.textContent?.includes("配置 API"))!
+      .find((tab) => tab.textContent?.includes("API Keys"))!
       .click(),
   );
   await act(async () => document.querySelector<HTMLElement>('[aria-label="Provider"]')!.click());
@@ -398,17 +403,17 @@ it("lets a new local user skip both model setup and permissions to enter the app
     account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
   );
   expect(pathname).toBe("/onboarding/model");
-  expect(document.querySelector("h1")?.textContent).toBe("配置 AI 模型");
+  expect(document.querySelector("h1")?.textContent).toBe("Configure AI models");
 
   const skipModel = [...document.querySelectorAll("button")].find(
-    (btn) => btn.textContent?.trim() === "跳过",
+    (btn) => btn.textContent?.trim() === "Skip",
   )!;
   await act(async () => skipModel.click());
   expect(pathname).toBe("/onboarding/permission");
-  expect(document.querySelector("h1")?.textContent).toBe("授权系统权限");
+  expect(document.querySelector("h1")?.textContent).toBe("Grant system permissions");
 
   const skipPermission = [...document.querySelectorAll("button")].find(
-    (btn) => btn.textContent?.trim() === "跳过",
+    (btn) => btn.textContent?.trim() === "Skip",
   )!;
   await act(async () => skipPermission.click());
   expect(rpc.onboarding.firstBot).toHaveBeenCalled();
@@ -458,7 +463,7 @@ it("wires real CLI selection (saveConfig + setRole), first-click subscription OA
 
   // 1. CLI tab: selecting a ready CLI enables it AND sets it as the main workspace model
   const useCliBtn = [...document.querySelectorAll("button")].find(
-    (btn) => btn.textContent?.trim() === "选用",
+    (btn) => btn.textContent?.trim() === "Use",
   )!;
   await act(async () => useCliBtn.click());
   expect(loomCliProvidersApi.saveConfig).toHaveBeenCalledWith("claude-code", { enabled: true });
@@ -470,13 +475,13 @@ it("wires real CLI selection (saveConfig + setRole), first-click subscription OA
     },
   });
 
-  // 2. Subscription tab: clicking 授权登录 immediately starts real beginOAuth on first click
+  // 2. Subscription tab: clicking Authorize immediately starts real beginOAuth on first click
   const subTab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) =>
-    tab.textContent?.includes("订阅服务"),
+    tab.textContent?.includes("Subscriptions"),
   )!;
   await act(async () => subTab.click());
   const oauthBtn = [...document.querySelectorAll("button")].find(
-    (btn) => btn.textContent?.trim() === "授权登录",
+    (btn) => btn.textContent?.trim() === "Authorize",
   )!;
   await act(async () => oauthBtn.click());
   expect(rpc.models.beginOAuth).toHaveBeenCalledWith(
@@ -488,9 +493,9 @@ it("wires real CLI selection (saveConfig + setRole), first-click subscription OA
     expect.any(Object),
   );
 
-  // 3. API tab: auto-selects OpenAI API, typing an API key + clicking 继续 calls rpc.models.connect
+  // 3. API tab: auto-selects OpenAI API, typing an API key + clicking Continue calls rpc.models.connect
   const apiTab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) =>
-    tab.textContent?.includes("配置 API"),
+    tab.textContent?.includes("API Keys"),
   )!;
   await act(async () => apiTab.click());
   const keyInput = document.querySelector<HTMLInputElement>('input[type="password"]')!;
@@ -503,7 +508,7 @@ it("wires real CLI selection (saveConfig + setRole), first-click subscription OA
     keyInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
   const continueBtn = [...document.querySelectorAll("button")].find(
-    (btn) => btn.textContent?.trim() === "继续",
+    (btn) => btn.textContent?.trim() === "Continue",
   )!;
   await act(async () => continueBtn.click());
   expect(rpc.models.connect).toHaveBeenCalledWith(
@@ -617,21 +622,21 @@ it("allows switching between subscription OAuth providers without locking up and
 
   // Switch to Subscription tab
   const subTab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) =>
-    tab.textContent?.includes("订阅服务"),
+    tab.textContent?.includes("Subscriptions"),
   )!;
   await act(async () => subTab.click());
 
-  // Click 授权登录 on ChatGPT first
+  // Click Authorize on ChatGPT first
   const authButtons = () =>
     [...document.querySelectorAll<HTMLButtonElement>("button")].filter(
-      (b) => b.textContent?.trim() === "授权登录",
+      (b) => b.textContent?.trim() === "Authorize",
     );
-  expect(authButtons()).toHaveLength(2);
+  expect(authButtons()).toHaveLength(10);
   await act(async () => authButtons()[0]!.click());
 
-  // While ChatGPT is authorizing, Claude's 授权登录 button must remain clickable (NOT disabled)
+  // While ChatGPT is authorizing, Claude's Authorize button must remain clickable (NOT disabled)
   const remainingAuth = authButtons();
-  expect(remainingAuth).toHaveLength(1);
+  expect(remainingAuth).toHaveLength(9);
   expect(remainingAuth[0]!.disabled).toBe(false);
   await act(async () => remainingAuth[0]!.click());
   expect(rpc.models.beginOAuth).toHaveBeenLastCalledWith(
@@ -639,18 +644,18 @@ it("allows switching between subscription OAuth providers without locking up and
     expect.any(Object),
   );
 
-  // Bottom 继续 button must NOT be locked while OAuth is pending
+  // Bottom Continue button must NOT be locked while OAuth is pending
   const continueBtn = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (b) => b.textContent?.trim() === "继续",
+    (b) => b.textContent?.trim() === "Continue",
   )!;
   expect(continueBtn.disabled).toBe(false);
   await act(async () => continueBtn.click());
   expect(pathname).toBe("/onboarding/permission");
 
-  // Step 3: individual 去授权 buttons trigger real macOS screen & accessibility settings
+  // Step 3: individual Grant buttons trigger real macOS screen & accessibility settings
   const grantBtns = () =>
     [...document.querySelectorAll<HTMLButtonElement>("button")].filter(
-      (b) => b.textContent?.trim() === "去授权",
+      (b) => b.textContent?.trim() === "Grant",
     );
   expect(grantBtns()).toHaveLength(2);
   await act(async () => grantBtns()[0]!.click());
@@ -658,11 +663,11 @@ it("allows switching between subscription OAuth providers without locking up and
   await act(async () => grantBtns()[1]!.click());
   expect(openAcc).toHaveBeenCalledTimes(1);
 
-  // 一键授权并开始使用 triggers both missing permissions, and once granted enters workspace
+  // Grant & Get Started triggers both missing permissions, and once granted enters workspace
   screenGranted = true;
   accGranted = true;
   const authAllBtn = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-    b.textContent?.includes("一键授权并开始使用"),
+    b.textContent?.includes("Grant & Get Started"),
   )!;
   await act(async () => authAllBtn.click());
   expect(openScreen).toHaveBeenCalledTimes(2);
@@ -704,17 +709,37 @@ it("supports local CLI search and direct download with live progress bar (never 
         binary: "gemini",
         category: "chat",
         description: "Google Gemini CLI",
-        installed: geminiInstalled,
+        installed: false,
         enabled: false,
         runtimeSupported: true,
         adapterProviderId: "gemini-cli",
         models: [{ id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" }],
-        version: geminiInstalled ? "0.64.0" : undefined,
         loggedIn: false,
-        authSummary: geminiInstalled ? "尚未登录" : "尚未安装",
+        authSummary: "尚未安装",
         installCommand: "npm install -g @google/gemini-cli@latest",
         loginCommand: "gemini",
         docsUrl: "https://github.com/google-gemini/gemini-cli",
+        managedInstallSupported: true,
+        envVars: [],
+        advanced: {},
+      },
+      {
+        id: "codex",
+        name: "Codex CLI",
+        binary: "codex",
+        category: "both",
+        description: "OpenAI Codex CLI",
+        installed: geminiInstalled,
+        enabled: false,
+        runtimeSupported: true,
+        adapterProviderId: "codex-cli",
+        models: [{ id: "gpt-5.3-codex", label: "GPT-5.3 Codex" }],
+        version: geminiInstalled ? "0.98.0" : undefined,
+        loggedIn: false,
+        authSummary: geminiInstalled ? "尚未登录" : "尚未安装",
+        installCommand: "npm install -g @openai/codex@latest",
+        loginCommand: "codex login",
+        docsUrl: "https://github.com/openai/codex",
         managedInstallSupported: true,
         envVars: [],
         advanced: {},
@@ -745,22 +770,22 @@ it("supports local CLI search and direct download with live progress bar (never 
   }));
 
   vi.mocked(loomCliProvidersApi.startAction).mockResolvedValueOnce({
-    jobId: "job-gemini-install",
-    providerId: "gemini-cli",
+    jobId: "job-codex-install",
+    providerId: "codex",
     action: "install",
     status: "running",
-    commandLabel: "npm install -g @google/gemini-cli@latest",
-    logs: ["http fetch GET 200 https://registry.npmjs.org/@google/gemini-cli"],
+    commandLabel: "npm install -g @openai/codex@latest",
+    logs: ["http fetch GET 200 https://registry.npmjs.org/@openai/codex"],
     startedAt: new Date().toISOString(),
   });
   vi.mocked(loomCliProvidersApi.getJob).mockImplementation(async () => {
     geminiInstalled = true;
     return {
-      jobId: "job-gemini-install",
-      providerId: "gemini-cli",
+      jobId: "job-codex-install",
+      providerId: "codex",
       action: "install",
       status: "succeeded",
-      commandLabel: "npm install -g @google/gemini-cli@latest",
+      commandLabel: "npm install -g @openai/codex@latest",
       logs: ["added 42 packages in 4s"],
       startedAt: new Date().toISOString(),
       finishedAt: new Date().toISOString(),
@@ -784,8 +809,11 @@ it("supports local CLI search and direct download with live progress bar (never 
     await Promise.resolve();
   });
 
+  // Hidden CLIs (Gemini CLI) must never surface in onboarding.
+  expect(document.querySelector('[data-testid="onboarding-cli-card-gemini-cli"]')).toBeNull();
+
   // 1. Search filters local CLI list live
-  const searchInput = document.querySelector<HTMLInputElement>('input[aria-label="搜索本机 CLI"]')!;
+  const searchInput = document.querySelector<HTMLInputElement>('input[aria-label="Search local CLIs"]')!;
   expect(searchInput).not.toBeNull();
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
@@ -795,30 +823,30 @@ it("supports local CLI search and direct download with live progress bar (never 
     searchInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
   expect(document.querySelector('[data-testid="onboarding-cli-card-kimi"]')).not.toBeNull();
-  expect(document.querySelector('[data-testid="onboarding-cli-card-gemini-cli"]')).toBeNull();
+  expect(document.querySelector('[data-testid="onboarding-cli-card-codex"]')).toBeNull();
 
-  // Clear search to see Gemini CLI card
-  const clearBtn = document.querySelector<HTMLButtonElement>('button[aria-label="清空搜索"]')!;
+  // Clear search to see Codex CLI card
+  const clearBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!;
   await act(async () => clearBtn.click());
-  const geminiCard = document.querySelector('[data-testid="onboarding-cli-card-gemini-cli"]')!;
-  expect(geminiCard).not.toBeNull();
+  const codexCard = document.querySelector('[data-testid="onboarding-cli-card-codex"]')!;
+  expect(codexCard).not.toBeNull();
 
-  // 2. Clicking 点击下载 directly triggers managed install and shows a live progress bar (never 已复制命令)
-  const downloadBtn = [...geminiCard.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-    btn.textContent?.includes("点击下载"),
+  // 2. Clicking Install directly triggers managed install and shows a live progress bar (never 已复制命令)
+  const downloadBtn = [...codexCard.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
+    btn.textContent?.includes("Install"),
   )!;
   await act(async () => downloadBtn.click());
-  expect(loomCliProvidersApi.startAction).toHaveBeenCalledWith("gemini-cli", "install");
+  expect(loomCliProvidersApi.startAction).toHaveBeenCalledWith("codex", "install");
   expect(document.body.textContent).not.toContain("已复制命令");
   const progressBar = document.querySelector('[role="progressbar"]');
   expect(progressBar).not.toBeNull();
   expect(Number(progressBar?.getAttribute("aria-valuenow"))).toBeGreaterThan(0);
 
-  // 3. After install finishes, card automatically updates to 去登录
+  // 3. After install finishes, card automatically updates to Sign in
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1150);
   });
-  const refreshedGemini = document.querySelector('[data-testid="onboarding-cli-card-gemini-cli"]')!;
-  expect(refreshedGemini.textContent).toContain("去登录");
-  expect(refreshedGemini.textContent).toContain("下载安装完成");
+  const refreshedCodex = document.querySelector('[data-testid="onboarding-cli-card-codex"]')!;
+  expect(refreshedCodex.textContent).toContain("Sign in");
+  expect(refreshedCodex.textContent).toContain("Installed. Click Sign in to enable automatically.");
 });

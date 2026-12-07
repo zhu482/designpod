@@ -2,7 +2,11 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { AuthInteraction, Credential, OAuthCredential } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { SecretStore } from "@opendesignbot/adapter-kit";
-import type { ModelOAuthBegin, ModelSignInCancelReason, SettingsScope } from "@opendesignbot/contracts";
+import type {
+  ModelOAuthBegin,
+  ModelSignInCancelReason,
+  SettingsScope,
+} from "@opendesignbot/contracts";
 import { retry } from "@opendesignbot/core";
 import type { Prisma, PrismaClient } from "@opendesignbot/db";
 import { runAsSystem, runAsTenant } from "@opendesignbot/db";
@@ -13,6 +17,12 @@ import { modelProviders } from "../../../models/model-provider-registry.js";
 import { logModelSignIn } from "./model-sign-in-log.js";
 import { createManualAnthropicOAuthLogin } from "./pi-anthropic-oauth.js";
 import { createChatGptDeviceCodeLogin } from "./pi-chatgpt-device-code.js";
+import {
+  MINIMAX_CN_OAUTH_PROVIDER,
+  MINIMAX_OAUTH_PROVIDER,
+  minimaxCnOAuth,
+  minimaxGlobalOAuth,
+} from "./pi-minimax-oauth.js";
 
 import type { PiOAuthEnd, PiOAuthEnded, PiOAuthMeasure, PiOAuthPending } from "./pi-oauth-ended.js";
 import {
@@ -27,6 +37,11 @@ export const CHATGPT_OAUTH_PROVIDER = "openai-codex";
 export const COPILOT_OAUTH_PROVIDER = "github-copilot";
 export const XAI_OAUTH_PROVIDER = "xai";
 export const ANTHROPIC_OAUTH_PROVIDER = "anthropic";
+export const KIMI_CODING_OAUTH_PROVIDER = "kimi-coding";
+export const OPENROUTER_OAUTH_PROVIDER = "openrouter";
+export const META_OAUTH_PROVIDER = "meta";
+export const RADIUS_OAUTH_PROVIDER = "radius";
+export { MINIMAX_CN_OAUTH_PROVIDER, MINIMAX_OAUTH_PROVIDER };
 
 /** Providers Open DesignBot offers a subscription sign-in for, by id. */
 export const SUBSCRIPTION_SIGN_IN_PROVIDERS = Object.fromEntries(
@@ -220,7 +235,7 @@ export class PiOAuthLogins<T = unknown> {
     // The pasted code can reach another API process (a deploy replaces this one), which
     // then needs this verifier to exchange it.
     const verifier =
-      this.handoff && SUBSCRIPTION_SIGN_IN_PROVIDERS[input.provider]?.mode === "auth-url"
+      this.handoff && input.provider === ANTHROPIC_OAUTH_PROVIDER
         ? randomBytes(32).toString("base64url")
         : undefined;
     const started = await this.start(input, randomUUID(), verifier);
@@ -248,9 +263,7 @@ export class PiOAuthLogins<T = unknown> {
     issuedAt?: Date,
   ): Promise<PiOAuthBegin> {
     if (!SUBSCRIPTION_SIGN_IN_PROVIDERS[input.provider]) {
-      throw new Error(
-        "In-app subscription sign-in is only available for ChatGPT Plus/Pro, Claude Pro/Max, GitHub Copilot, and SuperGrok.",
-      );
+      throw new Error("In-app subscription sign-in is not supported for this provider.");
     }
     if (input.signal?.aborted) {
       throw input.signal.reason ?? new Error("Sign-in cancelled.");
@@ -294,7 +307,9 @@ export class PiOAuthLogins<T = unknown> {
           signal: abort.signal,
           async prompt(prompt) {
             if (prompt.type === "select") {
-              const option = prompt.options.find((entry) => entry.id === "device_code");
+              const option = prompt.options.find(
+                (entry) => entry.id === "device_code" || entry.id === "device-code",
+              );
               if (!option) {
                 throw new Error("Device-code sign-in is not available for this provider.");
               }
@@ -1223,6 +1238,8 @@ function defaultLogin(
     })(interaction);
   }
   if (providerId === CHATGPT_OAUTH_PROVIDER) return createChatGptDeviceCodeLogin()(interaction);
+  if (providerId === MINIMAX_OAUTH_PROVIDER) return minimaxGlobalOAuth.login(interaction);
+  if (providerId === MINIMAX_CN_OAUTH_PROVIDER) return minimaxCnOAuth.login(interaction);
   return builtinModels().login(providerId, type, interaction);
 }
 

@@ -232,6 +232,17 @@ export function createOpenAiCompatibleLookup(
   return createAddressCheckedLookup(resolve, openAiCompatibleAddressCheck(url, opts));
 }
 
+/** Clash / Surge / Mihomo TUN Fake-IP pools use RFC 2544 benchmarking range 198.18.0.0/15. */
+function isTunnelFakeIpAddress(address: string): boolean {
+  const normalized = address
+    .trim()
+    .toLowerCase()
+    .replace(/^::ffff:/, "");
+  const match = /^198\.(18|19)\.(\d{1,3})\.(\d{1,3})$/.exec(normalized);
+  if (!match) return false;
+  return Number(match[2]) <= 255 && Number(match[3]) <= 255;
+}
+
 function openAiCompatibleAddressCheck(
   url: URL,
   opts?: { allowPrivate?: boolean },
@@ -264,7 +275,12 @@ function openAiCompatibleAddressCheck(
       }
       return;
     }
-    if (addresses.some((entry) => isNonPublicAddress(entry.address))) {
+    const blockedNonPublic = addresses.some((entry) => {
+      if (!isNonPublicAddress(entry.address)) return false;
+      if (opts?.allowPrivate === true && isTunnelFakeIpAddress(entry.address)) return false;
+      return true;
+    });
+    if (blockedNonPublic) {
       throw new ConnectionSetupError("Public model server hostname resolved to a private address");
     }
   };

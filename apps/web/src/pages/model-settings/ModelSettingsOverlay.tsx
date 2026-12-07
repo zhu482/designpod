@@ -1,3 +1,4 @@
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type {
   LoomCliCatalogSnapshot,
@@ -19,7 +20,7 @@ import {
   isFirstModelConnection,
   popularModelProvidersFirst,
 } from "@opendesignbot/core";
-import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
+import { localizeEndpointPreset, localizeModelEntry } from "@opendesignbot/i18n/model-provider";
 import {
   Button,
   Dialog,
@@ -27,11 +28,11 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DropdownMenuItem,
+  ListSearchInput,
   Spinner,
 } from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, Unplug, X } from "lucide-react";
+import { Plus, Search, Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -41,20 +42,18 @@ import { loomCliProvidersApi, loomMediaApi } from "../../lib/loom/loom-api-clien
 import type { ModelCredential } from "../../lib/models/model-auth";
 import { useSpaceQueries } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
+import type { AddProviderTab } from "./AddProviderModal";
+import { AddProviderModal } from "./AddProviderModal";
 import { CompatibleModelFields } from "./compatible-model-fields";
 import { CompatibleKeyInput, ConnectionControls } from "./connection-controls";
 import { DeploymentModelSettings } from "./deployment-model-settings";
-import { LocalModelDiscoverySection } from "./LocalModelDiscoverySection";
 import { LoomCliProviderDetailPage } from "./LoomCliProviderDetailPage";
 import { LoomCliProvidersSection } from "./LoomCliProvidersSection";
-import { LoomMediaConfigSection } from "./LoomMediaConfigSection";
-import {
-  LoomMediaProviderDetailPage,
-  resolveMediaProviderStatus,
-} from "./LoomMediaProviderDetailPage";
+import type { LoomMediaModalityTab, LoomMediaReadyCounts } from "./LoomMediaConfigSection";
+import { computeMediaReadyCounts, LoomMediaConfigSection } from "./LoomMediaConfigSection";
+import { LoomMediaProviderDetailPage } from "./LoomMediaProviderDetailPage";
 import type { ModelRoleConnectIntent } from "./ModelRoleSettings";
 import { ModelRoleSettings, useModelRole } from "./ModelRoleSettings";
-import { MediaModelSettings } from "./media-model-settings";
 import { ModelSettingsPanel } from "./model-settings-panel";
 import { ProviderPage } from "./provider-page";
 import { ConnectionNameField, ProvidersSection } from "./providers-section";
@@ -74,32 +73,52 @@ const CLI_PROVIDER_TABS: ReadonlyArray<{ id: LoomCliProviderId; label: string }>
   { id: "codex", label: "Codex CLI" },
   { id: "cursor-agent", label: "Cursor Agent" },
   { id: "grok", label: "Grok CLI" },
-  { id: "gemini-cli", label: "Gemini CLI" },
   { id: "opencode", label: "OpenCode" },
-  { id: "antigravity", label: "Antigravity" },
   { id: "kimi", label: "Kimi CLI" },
   { id: "hermes", label: "Hermes CLI" },
   { id: "deepseek-cli", label: "DeepSeek CLI" },
   { id: "devin", label: "Devin CLI" },
-  { id: "pi", label: "Pi Agent" },
   { id: "trae-cli", label: "Trae CLI" },
 ];
 
-const MEDIA_PROVIDER_TABS: ReadonlyArray<{ id: LoomMediaProviderId; label: string }> = [
-  { id: "codex", label: "Codex CLI" },
-  { id: "grok-cli", label: "Grok CLI" },
-  { id: "volcengine", label: "火山方舟" },
-  { id: "nanobanana", label: "Gemini 生图" },
-  { id: "openrouter", label: "OpenRouter" },
-  { id: "openai", label: "OpenAI" },
-  { id: "grok", label: "xAI Grok" },
-  { id: "minimax", label: "MiniMax" },
-  { id: "custom-image", label: "自定义生图" },
-  { id: "midjourney", label: "Midjourney" },
+const MEDIA_PROVIDER_TABS: ReadonlyArray<{
+  id: LoomMediaProviderId;
+  label: ReturnType<typeof msg>;
+  capabilities: readonly LoomMediaModalityTab[];
+}> = [
+  { id: "codex", label: msg`Codex CLI`, capabilities: ["image"] },
+  { id: "grok-cli", label: msg`Grok CLI`, capabilities: ["image", "video"] },
+  { id: "fal", label: msg`FAL.ai`, capabilities: ["image", "video", "music"] },
+  { id: "replicate", label: msg`Replicate`, capabilities: ["image", "video", "music"] },
+  { id: "openrouter", label: msg`OpenRouter`, capabilities: ["image", "video"] },
+  { id: "volcengine", label: msg`Volcengine Ark`, capabilities: ["image", "video"] },
+  { id: "nanobanana", label: msg`Google Gemini`, capabilities: ["image", "video", "music"] },
+  { id: "openai", label: msg`OpenAI`, capabilities: ["image", "video"] },
+  { id: "grok", label: msg`xAI Grok`, capabilities: ["image", "video"] },
+  { id: "minimax", label: msg`MiniMax`, capabilities: ["image", "video", "music"] },
+  { id: "kling", label: msg`Kling`, capabilities: ["image", "video"] },
+  { id: "dashscope", label: msg`Alibaba DashScope`, capabilities: ["image", "video"] },
+  { id: "siliconflow", label: msg`SiliconFlow`, capabilities: ["image", "video"] },
+  { id: "bfl", label: msg`FLUX (BFL)`, capabilities: ["image"] },
+  { id: "ideogram", label: msg`Ideogram`, capabilities: ["image"] },
+  { id: "recraft", label: msg`Recraft`, capabilities: ["image"] },
+  { id: "runway", label: msg`Runway`, capabilities: ["image", "video"] },
+  { id: "luma", label: msg`Luma`, capabilities: ["image", "video"] },
+  { id: "vidu", label: msg`Vidu`, capabilities: ["video"] },
+  { id: "elevenlabs", label: msg`ElevenLabs`, capabilities: ["music"] },
+  { id: "midjourney", label: msg`Midjourney`, capabilities: ["image"] },
+  { id: "suno", label: msg`Suno Gateway`, capabilities: ["music"] },
+  { id: "custom-image", label: msg`Custom Image`, capabilities: ["image"] },
+  { id: "custom-video", label: msg`Custom Video`, capabilities: ["video"] },
+  { id: "custom-music", label: msg`Custom Music`, capabilities: ["music"] },
 ];
 
 const STATIC_LOCAL_CLI_ADAPTER_IDS = new Set([
   "claude-code",
+  "codex-cli",
+  "cursor-agent-cli",
+  "deepseek-cli",
+  "devin-cli",
   "opencode-cli",
   "antigravity-cli",
   "gemini-cli",
@@ -116,14 +135,28 @@ const PRESET_DUPLICATE_OF_OFFICIAL: Record<string, readonly string[]> = {
   "moonshot-cn": ["moonshotai-cn"],
   "moonshot-global": ["moonshotai"],
   "kimi-code-cn": ["kimi-coding"],
-  "zai-global": ["zai"],
+  "zai-coding": ["zai"],
   "zhipu-coding": ["zai-coding-cn"],
   "qwen-token-cn": ["qwen-token-plan-cn", "qwen-token-plan-individual-cn"],
   "qwen-token-global": ["qwen-token-plan", "qwen-token-plan-individual"],
-  "xiaomi-mimo-token": ["xiaomi-token-plan-cn"],
+  "xiaomi-mimo-token": ["xiaomi"],
   "nvidia-nim": ["nvidia"],
   "together-ai": ["together"],
   "fireworks-ai": ["fireworks"],
+};
+
+const OFFICIAL_CODING_PLAN_BADGE: Record<string, string> = {
+  "kimi-coding": "Coding Plan",
+  "opencode-go": "Coding Plan",
+  "qwen-token-plan": "Token Plan",
+  "qwen-token-plan-cn": "Token Plan",
+  "qwen-token-plan-individual": "Token Plan",
+  "qwen-token-plan-individual-cn": "Token Plan",
+  "xiaomi-token-plan-ams": "Token Plan",
+  "xiaomi-token-plan-cn": "Token Plan",
+  "xiaomi-token-plan-sgp": "Token Plan",
+  zai: "Coding Plan",
+  "zai-coding-cn": "Coding Plan",
 };
 
 const CUSTOM_API_KEYWORDS = [
@@ -163,7 +196,7 @@ export function ModelSettingsOverlay({
   /** Notifies the outer Settings shell header when a provider / CLI / media detail page is open. */
   onDetailChange?: (detail: ModelSettingsDetailBreadcrumb | null) => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const model = useModelSettings(onClose, scope);
   const {
     baseUrl,
@@ -207,8 +240,15 @@ export function ModelSettingsOverlay({
   }, [connectionAt]);
   // A connection's or a model's own page, opened in place of the lists.
   const [page, setPage] = useState<SettingsPage | null>(null);
-  const [hubTab, setHubTab] = useState<"chat" | "media">("chat");
+  const [hubTab, setHubTab] = useState<"chat" | LoomMediaModalityTab>("chat");
   const [hubQuery, setHubQuery] = useState("");
+  const [addModal, setAddModal] = useState<{
+    open: boolean;
+    tab: AddProviderTab;
+    locked: boolean;
+    picking: boolean;
+    pickedProvider: ConnectableProvider | null;
+  }>({ open: false, tab: "subscription", locked: false, picking: true, pickedProvider: null });
   const [cliRefreshing, setCliRefreshing] = useState(false);
   const [togglingCliId, setTogglingCliId] = useState<LoomCliProviderId | null>(null);
   const [togglingCredentialId, setTogglingCredentialId] = useState<string | null>(null);
@@ -245,26 +285,28 @@ export function ModelSettingsOverlay({
           loomMediaApi.getModels(),
           loomMediaApi.getConfig(false),
         ]);
-        return modelsRes.providers.filter(
-          (spec) => resolveMediaProviderStatus(spec, configRes).ready,
-        ).length;
+        return computeMediaReadyCounts(modelsRes.providers, configRes);
       } catch {
         return null;
       }
     },
   });
-  const mediaReadyCount = mediaReadyQuery.data ?? null;
+  const mediaReadyCounts = mediaReadyQuery.data ?? null;
 
-  const handleMediaReadyCountChange = useCallback(
-    (count: number) => {
-      queryClient.setQueryData(MEDIA_READY_COUNT_QUERY_KEY, count);
+  const handleMediaReadyCountsChange = useCallback(
+    (counts: LoomMediaReadyCounts) => {
+      queryClient.setQueryData(MEDIA_READY_COUNT_QUERY_KEY, counts);
     },
     [queryClient],
   );
 
   const accountCredentials = credentials.filter((entry) => !entry.id.startsWith("cli:"));
+  const subscriptionCredentials = accountCredentials.filter((entry) => entry.authKind === "oauth");
+  const apiCredentials = accountCredentials.filter((entry) => entry.authKind !== "oauth");
   const readyCliProviders = cliSnapshot
-    ? cliSnapshot.providers.filter((item) => item.installed && item.loggedIn)
+    ? cliSnapshot.providers.filter(
+        (item) => item.installed && (item.loggedIn || item.authOptional === true),
+      )
     : [];
   const chatReadyCount =
     accountCredentials.filter((entry) => !entry.disabled).length +
@@ -291,10 +333,10 @@ export function ModelSettingsOverlay({
         loomMediaApi.getModels(),
         loomMediaApi.getConfig(false),
       ]);
-      const ready = modelsRes.providers.filter(
-        (spec) => resolveMediaProviderStatus(spec, configRes).ready,
-      ).length;
-      queryClient.setQueryData(MEDIA_READY_COUNT_QUERY_KEY, ready);
+      queryClient.setQueryData(
+        MEDIA_READY_COUNT_QUERY_KEY,
+        computeMediaReadyCounts(modelsRes.providers, configRes),
+      );
     } catch {
       // Gracefully ignore when media routes are unavailable.
     }
@@ -323,8 +365,23 @@ export function ModelSettingsOverlay({
               keywords: CUSTOM_API_KEYWORDS,
             };
           }
-          if (group.id === "openai-codex" || group.id === "github-copilot") {
-            return { id: group.id, name: group.name, badge: "订阅" };
+          const supportsSignIn = group.entries.some((entry) => entry.signIn !== undefined);
+          if (supportsSignIn) {
+            return {
+              id: group.id,
+              name: group.name,
+              category: "subscription",
+              badge: group.id === "openrouter" ? t`One-click login` : t`Subscription`,
+            };
+          }
+          const planBadge = OFFICIAL_CODING_PLAN_BADGE[group.id];
+          if (planBadge) {
+            return {
+              id: group.id,
+              name: group.name,
+              category: "coding-plan",
+              badge: planBadge,
+            };
           }
           if (group.id === "openai" && officialGroupIds.has("openai-codex")) {
             return { id: group.id, name: group.name, badge: "API Key" };
@@ -340,14 +397,19 @@ export function ModelSettingsOverlay({
             const normalizedUrl = preset.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
             if (seenPresetUrls.has(normalizedUrl)) return [];
             seenPresetUrls.add(normalizedUrl);
+            const localizedPreset = localizeEndpointPreset(preset, i18n.locale);
+            const keywords = [
+              ...(preset.keywords ?? []),
+              ...(localizedPreset.name !== preset.name ? [preset.name] : []),
+            ];
             return [
               {
                 id: OPENAI_COMPATIBLE_PROVIDER_ID,
-                name: preset.name,
+                name: localizedPreset.name,
                 baseUrl: preset.baseUrl,
                 ...(preset.category ? { category: preset.category } : {}),
-                ...(preset.badge ? { badge: preset.badge } : {}),
-                ...(preset.keywords ? { keywords: preset.keywords } : {}),
+                ...(localizedPreset.badge ? { badge: localizedPreset.badge } : {}),
+                ...(keywords.length > 0 ? { keywords } : {}),
               },
             ];
           })
@@ -396,8 +458,9 @@ export function ModelSettingsOverlay({
             : prev,
         );
         invalidateModelQueries();
+        void queryClient.invalidateQueries({ queryKey: MEDIA_READY_COUNT_QUERY_KEY });
       } catch (err) {
-        model.setError(err instanceof Error ? err.message : "更新 CLI 启用状态失败");
+        model.setError(err instanceof Error ? err.message : t`Failed to update CLI enabled state`);
       } finally {
         setTogglingCliId(null);
       }
@@ -419,8 +482,11 @@ export function ModelSettingsOverlay({
             ),
         );
         invalidateModelQueries();
+        void queryClient.invalidateQueries({ queryKey: MEDIA_READY_COUNT_QUERY_KEY });
       } catch (err) {
-        model.setError(err instanceof Error ? err.message : "更新服务商启用状态失败");
+        model.setError(
+          err instanceof Error ? err.message : t`Failed to update provider enabled state`,
+        );
       } finally {
         setTogglingCredentialId(null);
       }
@@ -430,19 +496,9 @@ export function ModelSettingsOverlay({
   const approvalMode = useQuery(
     queries.autoReview.get.queryOptions({ input: scope === "account" ? { scope } : {} }),
   ).data?.mode;
-  // Screen work runs on the main model unless it cannot read images, so the computer-use
-  // list shows only then, once one is chosen, or when asked for from the main model's menu.
-  const [computerOpened, setComputerOpened] = useState(false);
   const mainRole = useModelRole(me, scope, "main");
   const firstConnection = isFirstModelConnection(scope, me?.needsModel, credentials.length);
-  const computerRole = useModelRole(me, scope, "computer");
   const mainChoice = mainRole?.primary ?? mainRole?.deploymentPrimary ?? null;
-  // The server answers as runs do. A model it could not check may not see, so the list shows.
-  const mainSeesImages = !mainChoice || mainRole?.seesImages === true;
-  const showComputer =
-    computerOpened ||
-    !mainSeesImages ||
-    Boolean(computerRole?.primary || computerRole?.backups.length);
 
   // A hosted preset shares the compatible provider id with a saved local server.
   const connected = Boolean(
@@ -474,6 +530,53 @@ export function ModelSettingsOverlay({
     cancelOAuthAttempt(reason);
     intentRef.current = null;
     setConnectionAt(null);
+  }
+
+  function openAddModal(tab: AddProviderTab = "subscription", locked = false) {
+    closeConnection("replaced");
+    setAddModal({ open: true, tab, locked, picking: true, pickedProvider: null });
+  }
+
+  function closeAddModal(reason: ModelSignInCancelReason = "left") {
+    closeConnection(reason);
+    setAddModal({
+      open: false,
+      tab: "subscription",
+      locked: false,
+      picking: true,
+      pickedProvider: null,
+    });
+  }
+
+  function pickProviderInModal(
+    next: ConnectableProvider,
+    authMode: AddProviderTab,
+    locked?: boolean,
+  ) {
+    openConnection(
+      next,
+      {
+        makeDefault: accountCredentials.length === 0,
+        onConnected: async () => {
+          setAddModal({
+            open: false,
+            tab: authMode,
+            locked: false,
+            picking: true,
+            pickedProvider: null,
+          });
+        },
+      },
+      null,
+      "modal:add",
+    );
+    setAddModal((prev) => ({
+      open: true,
+      tab: authMode,
+      locked: locked ?? prev.locked,
+      picking: false,
+      pickedProvider: next,
+    }));
   }
 
   function openProvider(credentialId: string) {
@@ -528,20 +631,25 @@ export function ModelSettingsOverlay({
     isOpenAiCompatible ? (
       <>
         <CompatibleModelFields {...model} keyField={<CompatibleKeyInput {...model} />} />
-        <Button
-          type="button"
-          variant="secondary"
-          className="mt-3"
-          size="sm"
-          disabled={busy || !model.openAiCompatibleReady}
-          onClick={() => void connectKey()}
-        >
-          {pending === "connect" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
-        </Button>
+        <div className="mt-5 flex items-center justify-end border-t border-border/50 pt-4">
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            className="h-9 rounded-full px-5 font-semibold"
+            disabled={busy || !model.openAiCompatibleReady}
+            onClick={() => void connectKey()}
+          >
+            {pending === "connect" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+          </Button>
+        </div>
       </>
     ) : credential ? (
       <>
-        <ConnectionControls {...model} />
+        <ConnectionControls
+          {...model}
+          preferredAuthMode={connectionAt === "modal:add" ? addModal.tab : undefined}
+        />
         {settingsDirty ? (
           <Button
             type="button"
@@ -565,7 +673,10 @@ export function ModelSettingsOverlay({
             </Trans>
           </p>
         ) : null}
-        <ConnectionControls {...model} />
+        <ConnectionControls
+          {...model}
+          preferredAuthMode={connectionAt === "modal:add" ? addModal.tab : undefined}
+        />
       </>
     )
   ) : null;
@@ -667,6 +778,7 @@ export function ModelSettingsOverlay({
           onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
           panel={connectionAt === "main" ? panelFor(true) : null}
           thinking
+          surface={scope === "space" && embedded ? "inset" : "card"}
           onChanged={() => void refresh()}
           headerAction={
             // Waits for the main role so its first key is what was already saved.
@@ -679,13 +791,6 @@ export function ModelSettingsOverlay({
                 }`}
               />
             ) : null
-          }
-          primaryMenuItems={
-            showComputer ? null : (
-              <DropdownMenuItem onClick={() => setComputerOpened(true)}>
-                <Trans>Computer-use model…</Trans>
-              </DropdownMenuItem>
-            )
           }
         />
         {!firstConnection && approvalMode === "auto" ? (
@@ -702,26 +807,8 @@ export function ModelSettingsOverlay({
             onConnect={(next, intent) => openConnection(next, intent, null, "approval")}
             onManage={(_id, credentialId) => openProvider(credentialId)}
             onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
+            surface={scope === "space" && embedded ? "inset" : "card"}
             panel={connectionAt === "approval" ? panelFor(true) : null}
-          />
-        ) : null}
-        {!firstConnection && showComputer ? (
-          <ModelRoleSettings
-            userId={me.userId}
-            spaceId={me.spaceId}
-            scope={scope}
-            credentials={credentials}
-            modelRole="computer"
-            title={t`Computer-use model`}
-            defaultLabel={
-              mainSeesImages ? t`Same as main model` : t`Choose a model that can see the screen`
-            }
-            providers={providers}
-            providerLabel={providerLabel}
-            onConnect={(next, intent) => openConnection(next, intent, null, "computer")}
-            onManage={(_id, credentialId) => openProvider(credentialId)}
-            onManageModel={(choice) => openModel(choice.credentialId, choice.modelId, null)}
-            panel={connectionAt === "computer" ? panelFor(true) : null}
           />
         ) : null}
       </>
@@ -740,113 +827,221 @@ export function ModelSettingsOverlay({
         </p>
       ) : null}
       {me && !loading ? (
-        scope === "account" && !firstConnection ? (
+        scope === "account" ? (
           <>
-            <div
-              role="tablist"
-              aria-label="模型与服务商分类"
-              data-testid="provider-hub-tabs"
-              className="mb-3 inline-flex items-center gap-1 rounded-full border border-border/60 bg-card p-1 shadow-[0_2px_8px_rgba(20,21,24,0.03)] dark:shadow-none"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hubTab === "chat"}
-                data-testid="provider-hub-tab-chat"
-                onClick={() => setHubTab("chat")}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors duration-120 ${
-                  hubTab === "chat"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="tablist"
+                aria-label={t`Model and provider categories`}
+                data-testid="provider-hub-tabs"
+                className="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
               >
-                <span>对话服务商</span>
-                {chatReadyCount > 0 ? (
-                  <span
-                    className={`font-mono text-[12px] tabular-nums ${
-                      hubTab === "chat" ? "opacity-80" : "text-muted-foreground"
-                    }`}
-                  >
-                    {chatReadyCount}
-                  </span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hubTab === "media"}
-                data-testid="provider-hub-tab-media"
-                onClick={() => setHubTab("media")}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors duration-120 ${
-                  hubTab === "media"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <span>生图与视频</span>
-                {mediaReadyCount !== null && mediaReadyCount > 0 ? (
-                  <span
-                    className={`font-mono text-[12px] tabular-nums ${
-                      hubTab === "media" ? "opacity-80" : "text-muted-foreground"
-                    }`}
-                  >
-                    {mediaReadyCount}
-                  </span>
-                ) : null}
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={hubTab === "chat"}
+                  data-testid="provider-hub-tab-chat"
+                  onClick={() => setHubTab("chat")}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors duration-120 ${
+                    hubTab === "chat"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span>{t`Chat Providers`}</span>
+                  {chatReadyCount > 0 ? (
+                    <span
+                      className={`font-mono text-label tabular-nums ${
+                        hubTab === "chat" ? "opacity-80" : "text-muted-foreground"
+                      }`}
+                    >
+                      {chatReadyCount}
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={hubTab === "image"}
+                  data-testid="provider-hub-tab-image"
+                  onClick={() => setHubTab("image")}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors duration-120 ${
+                    hubTab === "image"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span>{t`Image`}</span>
+                  {mediaReadyCounts && mediaReadyCounts.image > 0 ? (
+                    <span
+                      className={`font-mono text-label tabular-nums ${
+                        hubTab === "image" ? "opacity-80" : "text-muted-foreground"
+                      }`}
+                    >
+                      {mediaReadyCounts.image}
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={hubTab === "video"}
+                  data-testid="provider-hub-tab-video"
+                  onClick={() => setHubTab("video")}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors duration-120 ${
+                    hubTab === "video"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span>{t`Video`}</span>
+                  {mediaReadyCounts && mediaReadyCounts.video > 0 ? (
+                    <span
+                      className={`font-mono text-label tabular-nums ${
+                        hubTab === "video" ? "opacity-80" : "text-muted-foreground"
+                      }`}
+                    >
+                      {mediaReadyCounts.video}
+                    </span>
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={hubTab === "music"}
+                  data-testid="provider-hub-tab-music"
+                  onClick={() => setHubTab("music")}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors duration-120 ${
+                    hubTab === "music"
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span>{t`Music`}</span>
+                  {mediaReadyCounts && mediaReadyCounts.music > 0 ? (
+                    <span
+                      className={`font-mono text-label tabular-nums ${
+                        hubTab === "music" ? "opacity-80" : "text-muted-foreground"
+                      }`}
+                    >
+                      {mediaReadyCounts.music}
+                    </span>
+                  ) : null}
+                </button>
+              </div>
+
+              {hubTab === "chat" ? (
+                <Button
+                  type="button"
+                  data-testid="add-provider-button"
+                  disabled={busy}
+                  onClick={() => openAddModal("subscription")}
+                  className="h-9 rounded-full bg-primary px-4 text-label font-semibold text-primary-foreground shadow-xs hover:bg-primary/90"
+                >
+                  <Plus className="size-3.5" aria-hidden />
+                  <span>{t`Add provider`}</span>
+                </Button>
+              ) : null}
             </div>
 
-            <div className="relative mb-6" data-testid="provider-hub-search">
-              <Search
-                className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={hubQuery}
-                onChange={(event) => setHubQuery(event.target.value)}
-                aria-label={t`Search providers`}
+            <div className="mb-6" data-testid="provider-hub-search">
+              <ListSearchInput
+                query={hubQuery}
+                setQuery={setHubQuery}
+                label={t`Search providers`}
                 placeholder={
-                  hubTab === "chat" ? "搜索对话服务商、订阅或 CLI..." : "搜索生图或视频创作引擎..."
+                  hubTab === "chat"
+                    ? t`Search subscriptions, API plans, or local CLIs...`
+                    : hubTab === "image"
+                      ? t`Search image engines or models (e.g. FAL, FLUX, Kling, Seedream)...`
+                      : hubTab === "video"
+                        ? t`Search video engines or models (e.g. Sora, Veo, Seedance, Runway)...`
+                        : t`Search music or SFX engines (e.g. MiniMax, ElevenLabs, Suno)...`
                 }
-                autoComplete="off"
-                className="w-full rounded-full border border-border/60 bg-card py-2 ps-10 pe-4 text-[12px] text-foreground shadow-[0_2px_8px_rgba(20,21,24,0.03)] placeholder:text-muted-foreground focus:border-primary focus:outline-none dark:shadow-none"
+                shape="pill"
+                size="default"
+                surface="card"
               />
             </div>
 
             {hubTab === "chat" ? (
               <>
-                {chatRoleSettings}
                 <ProvidersSection
-                  heading="已连接服务商与工具"
-                  credentials={accountCredentials}
-                  readyCliProviders={readyCliProviders}
-                  togglingCliId={togglingCliId}
-                  togglingCredentialId={togglingCredentialId}
+                  heading={t`Subscriptions`}
+                  sectionTestId="provider-section-subscriptions"
+                  hideAddRow
+                  emptyMessage={t`No official subscriptions connected yet (ChatGPT, Claude, Kimi Code, MiniMax, OpenRouter, etc.)`}
+                  emptyActionLabel={t`Authorize`}
+                  onEmptyAction={() => openAddModal("subscription", true)}
+                  headerAction={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => openAddModal("subscription", true)}
+                      className="rounded-full text-label text-muted-foreground hover:text-foreground"
+                    >
+                      <Plus className="size-3.5" aria-hidden />
+                      <span>{t`Add subscription`}</span>
+                    </Button>
+                  }
+                  credentials={subscriptionCredentials}
+                  providers={[]}
+                  name={connectionName}
+                  disabled={busy}
+                  externalQuery={hubQuery}
+                  onAdd={(next) => pickProviderInModal(next, "subscription", true)}
+                  onOpen={(entry) => openProvider(entry.id)}
+                  onToggleCredentialEnabled={(credentialId, enabled) =>
+                    void handleToggleCredentialEnabled(credentialId, enabled)
+                  }
+                />
+
+                <ProvidersSection
+                  heading={t`APIs & Plans`}
+                  sectionTestId="provider-section-apis"
+                  hideAddRow
+                  emptyMessage={t`No API keys, coding plans, custom endpoints, or local models configured yet`}
+                  emptyActionLabel={t`Add`}
+                  onEmptyAction={() => openAddModal("api", true)}
+                  headerAction={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => openAddModal("api", true)}
+                      className="rounded-full text-label text-muted-foreground hover:text-foreground"
+                    >
+                      <Plus className="size-3.5" aria-hidden />
+                      <span>{t`Add API`}</span>
+                    </Button>
+                  }
+                  credentials={apiCredentials}
                   providers={allProviders}
                   name={connectionName}
                   disabled={busy}
                   externalQuery={hubQuery}
-                  onAdd={(next) => openConnection(next, null, null, "providers:add")}
-                  onOpen={(entry) => openProvider(entry.id)}
-                  onOpenCliProvider={(providerId) => {
-                    closeConnection("replaced");
-                    setPage({ kind: "cli-provider", providerId });
-                  }}
-                  onToggleCliEnabled={(providerId, enabled) =>
-                    void handleToggleCliEnabled(providerId, enabled)
+                  onAdd={(next) =>
+                    pickProviderInModal(
+                      next,
+                      next.category === "subscription" ? "subscription" : "api",
+                      true,
+                    )
                   }
+                  onOpen={(entry) => openProvider(entry.id)}
                   onToggleCredentialEnabled={(credentialId, enabled) =>
                     void handleToggleCredentialEnabled(credentialId, enabled)
                   }
-                  panel={connectionAt === "providers:add" ? panelFor(true) : null}
                 />
+
                 <LoomCliProvidersSection
                   searchQuery={hubQuery}
                   externalSnapshot={cliSnapshot}
                   refreshingExternal={cliRefreshing}
                   onRefreshUpdates={() => void refreshHubCli(true)}
-                  filterMode="other-only"
+                  filterMode="all"
                   togglingCliId={togglingCliId}
                   onToggleCliEnabled={(providerId, enabled) =>
                     void handleToggleCliEnabled(providerId, enabled)
@@ -856,64 +1051,24 @@ export function ModelSettingsOverlay({
                     setPage({ kind: "cli-provider", providerId });
                   }}
                 />
-                <LocalModelDiscoverySection
-                  disabled={busy}
-                  onConnectServer={(server) =>
-                    openConnection(
-                      {
-                        id: OPENAI_COMPATIBLE_PROVIDER_ID,
-                        name: server.name,
-                        baseUrl: server.baseUrl,
-                        category: "local",
-                      },
-                      null,
-                      null,
-                      "providers:add",
-                    )
-                  }
-                />
+
                 {me.isAdmin ? <DeploymentModelSettings /> : null}
               </>
             ) : (
-              <>
-                <LoomMediaConfigSection
-                  compactTop
-                  searchQuery={hubQuery}
-                  onReadyCountChange={handleMediaReadyCountChange}
-                  onOpenProvider={(providerId) => {
-                    closeConnection("replaced");
-                    setPage({ kind: "media-provider", providerId });
-                  }}
-                />
-                <MediaModelSettings
-                  userId={me.userId}
-                  spaceId={me.spaceId}
-                  scope={scope}
-                  connectionIds={credentials.map((credential) => credential.id)}
-                />
-              </>
+              <LoomMediaConfigSection
+                modality={hubTab}
+                compactTop
+                searchQuery={hubQuery}
+                onReadyCountsChange={handleMediaReadyCountsChange}
+                onOpenProvider={(providerId) => {
+                  closeConnection("replaced");
+                  setPage({ kind: "media-provider", providerId });
+                }}
+              />
             )}
           </>
         ) : (
-          <>
-            {chatRoleSettings}
-            {firstConnection ? null : (
-              <>
-                <MediaModelSettings
-                  userId={me.userId}
-                  spaceId={me.spaceId}
-                  scope={scope}
-                  connectionIds={credentials.map((credential) => credential.id)}
-                />
-                <LoomMediaConfigSection
-                  onOpenProvider={(providerId) => {
-                    closeConnection("replaced");
-                    setPage({ kind: "media-provider", providerId });
-                  }}
-                />
-              </>
-            )}
-          </>
+          chatRoleSettings
         )
       ) : loading ? (
         <div className="grid place-items-center py-10">
@@ -1023,7 +1178,7 @@ export function ModelSettingsOverlay({
         busy: false,
         result: {
           ok: false,
-          message: model.connectionErrorText(err, "连接检测失败"),
+          message: model.connectionErrorText(err, t`Connection check failed`),
         },
       });
     }
@@ -1091,8 +1246,10 @@ export function ModelSettingsOverlay({
     page?.kind === "cli-provider"
       ? (CLI_PROVIDER_TABS.find((item) => item.id === page.providerId)?.label ?? page.providerId)
       : page?.kind === "media-provider"
-        ? (MEDIA_PROVIDER_TABS.find((item) => item.id === page.providerId)?.label ??
-          page.providerId)
+        ? (() => {
+            const tab = MEDIA_PROVIDER_TABS.find((item) => item.id === page.providerId);
+            return tab ? i18n._(tab.label) : page.providerId;
+          })()
         : page && pageCredential
           ? page.kind === "provider" || modelRemoved
             ? resolvedProviderTitle
@@ -1139,7 +1296,7 @@ export function ModelSettingsOverlay({
       label: string;
       providerId?: string;
       baseUrl?: string;
-      kind?: "provider" | "cli" | "media";
+      kind?: "provider" | "cli" | "media" | "video" | "music";
     }>,
     activeId: T,
     onSelect: (id: T) => void,
@@ -1159,7 +1316,7 @@ export function ModelSettingsOverlay({
               onClick={() => {
                 if (!active) onSelect(item.id);
               }}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                 active
                   ? "bg-primary text-primary-foreground shadow-xs"
                   : "border border-border/60 bg-card/85 text-muted-foreground hover:bg-muted/60 hover:text-foreground dark:bg-card"
@@ -1196,13 +1353,28 @@ export function ModelSettingsOverlay({
             void refreshHubCli(false);
             void refreshHubMediaCount();
             invalidateModelQueries();
+            void queryClient.invalidateQueries({ queryKey: MEDIA_READY_COUNT_QUERY_KEY });
           }}
         />
       </div>
     ) : page?.kind === "media-provider" ? (
       <div ref={pageRef}>
         {renderQuickSwitcher(
-          MEDIA_PROVIDER_TABS.map((item) => ({ ...item, kind: "media" as const })),
+          MEDIA_PROVIDER_TABS.filter(
+            (item) =>
+              hubTab === "chat" ||
+              item.capabilities.includes(hubTab) ||
+              item.id === page.providerId,
+          ).map((item) => ({
+            id: item.id,
+            label: i18n._(item.label),
+            kind:
+              hubTab === "video"
+                ? ("video" as const)
+                : hubTab === "music"
+                  ? ("music" as const)
+                  : ("media" as const),
+          })),
           page.providerId,
           (nextId) => setPage({ kind: "media-provider", providerId: nextId }),
         )}
@@ -1266,7 +1438,12 @@ export function ModelSettingsOverlay({
               onSelectAccount={(credentialId) => openProvider(credentialId)}
               onAddAccount={
                 addSiblingTarget
-                  ? () => openConnection(addSiblingTarget, null, null, "providers:add")
+                  ? () =>
+                      pickProviderInModal(
+                        addSiblingTarget,
+                        pageCredential.authKind === "oauth" ? "subscription" : "api",
+                        true,
+                      )
                   : undefined
               }
               onBack={() => setPage(null)}
@@ -1301,10 +1478,33 @@ export function ModelSettingsOverlay({
       content
     );
 
+  const addProviderDialog = (
+    <AddProviderModal
+      open={addModal.open}
+      tab={addModal.tab}
+      lockedTab={addModal.locked ? addModal.tab : null}
+      picking={addModal.picking}
+      selectedProvider={addModal.pickedProvider}
+      selectedProviderName={selectedProviderName}
+      providers={allProviders}
+      credentials={accountCredentials}
+      disabled={busy}
+      connectionPanel={connectionPanel}
+      onTabChange={(nextTab) => setAddModal((prev) => ({ ...prev, tab: nextTab }))}
+      onPick={(next, authMode) => pickProviderInModal(next, authMode)}
+      onBack={() => {
+        closeConnection("replaced");
+        setAddModal((prev) => ({ ...prev, picking: true, pickedProvider: null }));
+      }}
+      onClose={() => closeAddModal("left")}
+    />
+  );
+
   if (embedded) {
     return (
       <div data-testid="model-settings">
         {body}
+        {addProviderDialog}
         {disconnectDialog}
       </div>
     );
@@ -1331,6 +1531,7 @@ export function ModelSettingsOverlay({
         <div className="rk-scroll min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
           <div className="max-w-[600px]">
             {body}
+            {addProviderDialog}
             {disconnectDialog}
           </div>
         </div>

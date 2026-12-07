@@ -539,7 +539,9 @@ export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCa
       const routingChanged =
         saved.kind === "api_key" &&
         (saved.projectId !== (previous?.kind === "api_key" ? previous.projectId : undefined) ||
-          saved.region !== (previous?.kind === "api_key" ? previous.region : undefined));
+          saved.region !== (previous?.kind === "api_key" ? previous.region : undefined) ||
+          saved.resourceName !==
+            (previous?.kind === "api_key" ? previous.resourceName : undefined));
       if (replacingKey || routingChanged) {
         await verifyCatalogProviderApiKey(
           {
@@ -561,6 +563,7 @@ export function createModelConnector(deps: RouterDeps, codexCatalog: CodexLiveCa
               gatewayId: saved.gatewayId,
               projectId: saved.projectId,
               region: saved.region,
+              resourceName: saved.resourceName,
               maxTokens: saved.maxTokens,
             },
             { fetch: deps.modelConnectionFetch, signal },

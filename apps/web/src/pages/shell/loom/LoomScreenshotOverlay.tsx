@@ -1,3 +1,5 @@
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   ArrowUpRight,
   Check,
@@ -25,7 +27,16 @@ interface Rect {
 }
 
 type AnnotationItem =
-  | { id: string; type: "rect"; color: string; x: number; y: number; w: number; h: number; note?: string }
+  | {
+      id: string;
+      type: "rect";
+      color: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      note?: string;
+    }
   | {
       id: string;
       type: "arrow";
@@ -39,10 +50,10 @@ type AnnotationItem =
   | { id: string; type: "text"; color: string; x: number; y: number; note: string };
 
 const COLORS = [
-  { id: "red", value: "#EF4444", label: "红" },
-  { id: "amber", value: "#F59E0B", label: "琥珀" },
-  { id: "blue", value: "#2563EB", label: "蓝" },
-  { id: "obsidian", value: "#18191B", label: "曜石黑" },
+  { id: "red", value: "#EF4444", label: msg`Red` },
+  { id: "amber", value: "#F59E0B", label: msg`Amber` },
+  { id: "blue", value: "#2563EB", label: msg`Blue` },
+  { id: "obsidian", value: "#18191B", label: msg`Obsidian` },
 ] as const;
 
 type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
@@ -117,6 +128,7 @@ export function LoomScreenshotOverlay({
   onClose,
   onAction,
 }: LoomScreenshotOverlayProps) {
+  const { t, i18n } = useLingui();
   const imgRef = useRef<HTMLImageElement | null>(null);
   const noteInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -177,16 +189,17 @@ export function LoomScreenshotOverlay({
       const value = noteEditor.value.trim();
       if (save) {
         if (noteEditor.mode === "edit") {
-          setAnnotations((prev) =>
-            prev
-              .map((item) => {
-                if (item.id !== noteEditor.id) return item;
-                if (item.type === "text") {
-                  return value ? { ...item, note: value } : null;
-                }
-                return { ...item, note: value || undefined };
-              })
-              .filter(Boolean) as AnnotationItem[],
+          setAnnotations(
+            (prev) =>
+              prev
+                .map((item) => {
+                  if (item.id !== noteEditor.id) return item;
+                  if (item.type === "text") {
+                    return value ? { ...item, note: value } : null;
+                  }
+                  return { ...item, note: value || undefined };
+                })
+                .filter(Boolean) as AnnotationItem[],
           );
         } else if (value) {
           setAnnotations((prev) => [
@@ -590,8 +603,8 @@ export function LoomScreenshotOverlay({
       </svg>
 
       {!selection ? (
-        <div className="pointer-events-none fixed left-1/2 top-5 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-[#18191B]/85 px-3.5 py-1.5 text-[12px] font-medium text-white/95 shadow-lg backdrop-blur-md">
-          拖动自由框选 · Esc 退出
+        <div className="pointer-events-none fixed left-1/2 top-5 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-[#18191B]/85 px-3.5 py-1.5 text-label font-medium text-white/95 shadow-lg backdrop-blur-md">
+          {t`Drag to select region · Esc to exit`}
         </div>
       ) : null}
 
@@ -608,7 +621,7 @@ export function LoomScreenshotOverlay({
           onPointerDown={handlePointerDownSelection}
         >
           <div
-            className="pointer-events-none absolute rounded-full bg-[#18191B]/85 px-2.5 py-0.5 text-[11px] font-medium text-white shadow backdrop-blur-md"
+            className="pointer-events-none absolute rounded-full bg-[#18191B]/85 px-2.5 py-0.5 text-caption font-medium text-white shadow backdrop-blur-md"
             style={{ left: selection.y < 36 ? 8 : 0, top: selection.y < 36 ? 8 : -28 }}
           >
             {Math.round(selection.w)} × {Math.round(selection.h)}
@@ -678,7 +691,7 @@ export function LoomScreenshotOverlay({
                   e.stopPropagation();
                   openEditorForItem(item, selection);
                 }}
-                className="absolute inline-flex max-w-[260px] items-center gap-1.5 rounded-lg border border-black/10 bg-white/95 px-2.5 py-1 text-left text-[12px] font-medium text-[#18191B] shadow-md backdrop-blur-md transition hover:-translate-y-0.5"
+                className="absolute inline-flex max-w-[260px] items-center gap-1.5 rounded-lg border border-border bg-popover/95 px-2.5 py-1 text-left text-label font-medium text-foreground shadow-md backdrop-blur-md transition hover:-translate-y-0.5"
                 style={{ left: anchor.x, top: anchor.y }}
               >
                 <span
@@ -710,7 +723,7 @@ export function LoomScreenshotOverlay({
             return (
               <div
                 key={h}
-                className={`absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-[#18191B] bg-white shadow ${posClass}`}
+                className={`absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-primary bg-background shadow ${posClass}`}
                 onPointerDown={(e) => handlePointerDownHandle(h, e)}
               />
             );
@@ -720,14 +733,11 @@ export function LoomScreenshotOverlay({
 
       {noteEditor ? (
         <div
-          className="fixed z-40 inline-flex h-[34px] min-w-[210px] max-w-[320px] items-center gap-1.5 rounded-[10px] border border-black/15 bg-white/98 pl-2.5 pr-1 shadow-xl backdrop-blur-xl"
+          className="fixed z-40 inline-flex h-[34px] min-w-[210px] max-w-[320px] items-center gap-1.5 rounded-[10px] border border-border bg-popover/98 pl-2.5 pr-1 shadow-xl backdrop-blur-xl"
           style={{ left: noteEditor.x, top: noteEditor.y }}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <span
-            className="size-2 shrink-0 rounded-full"
-            style={{ background: noteEditor.color }}
-          />
+          <span className="size-2 shrink-0 rounded-full" style={{ background: noteEditor.color }} />
           <input
             ref={noteInputRef}
             type="text"
@@ -743,8 +753,8 @@ export function LoomScreenshotOverlay({
                 commitNoteEditor(false);
               }
             }}
-            placeholder="输入标注说明，回车确认…"
-            className="min-w-[140px] flex-1 bg-transparent text-[12.5px] font-medium text-[#18191B] outline-none placeholder:font-normal placeholder:text-neutral-400"
+            placeholder={t`Add annotation note, press Enter…`}
+            className="min-w-[140px] flex-1 bg-transparent text-body-sm font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground"
           />
           <button
             type="button"
@@ -753,7 +763,7 @@ export function LoomScreenshotOverlay({
               e.stopPropagation();
               commitNoteEditor(true);
             }}
-            className="inline-flex size-6 items-center justify-center rounded-[7px] bg-[#18191B] text-white hover:opacity-90"
+            className="inline-flex size-6 items-center justify-center rounded-[7px] bg-primary text-primary-foreground hover:opacity-90"
           >
             <Check className="size-3.5" />
           </button>
@@ -762,7 +772,7 @@ export function LoomScreenshotOverlay({
 
       {toolbarPos && !dragRef.current ? (
         <div
-          className="fixed z-30 inline-flex h-[44px] items-center gap-1.5 rounded-[14px] border border-black/10 bg-white/95 px-2 shadow-[0_14px_36px_rgba(15,23,42,0.18)] backdrop-blur-xl"
+          className="fixed z-30 inline-flex h-[44px] items-center gap-1.5 rounded-[14px] border border-border bg-popover/95 px-2 shadow-[0_14px_36px_rgba(15,23,42,0.18)] backdrop-blur-xl"
           style={{ left: toolbarPos.left, top: toolbarPos.top }}
           onPointerDown={(e) => e.stopPropagation()}
         >
@@ -772,14 +782,14 @@ export function LoomScreenshotOverlay({
               commitNoteEditor(true);
               setTool((t) => (t === "rect" ? "none" : "rect"));
             }}
-            className={`inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium transition ${
+            className={`inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-label font-medium transition ${
               tool === "rect"
-                ? "bg-[#18191B] text-white"
-                : "text-neutral-700 hover:bg-black/[0.06]"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
             <Square className="size-3.5" />
-            <span>框选</span>
+            <span>{t`Box`}</span>
           </button>
           <button
             type="button"
@@ -787,14 +797,14 @@ export function LoomScreenshotOverlay({
               commitNoteEditor(true);
               setTool((t) => (t === "arrow" ? "none" : "arrow"));
             }}
-            className={`inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium transition ${
+            className={`inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-label font-medium transition ${
               tool === "arrow"
-                ? "bg-[#18191B] text-white"
-                : "text-neutral-700 hover:bg-black/[0.06]"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
             <ArrowUpRight className="size-3.5" />
-            <span>箭头</span>
+            <span>{t`Arrow`}</span>
           </button>
           <button
             type="button"
@@ -802,99 +812,99 @@ export function LoomScreenshotOverlay({
               commitNoteEditor(true);
               setTool((t) => (t === "text" ? "none" : "text"));
             }}
-            className={`inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium transition ${
+            className={`inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-label font-medium transition ${
               tool === "text"
-                ? "bg-[#18191B] text-white"
-                : "text-neutral-700 hover:bg-black/[0.06]"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
             <Type className="size-3.5" />
-            <span>文字</span>
+            <span>{t`Text`}</span>
           </button>
 
-          <div className="mx-0.5 h-[18px] w-px bg-black/10" />
+          <div className="mx-0.5 h-[18px] w-px bg-border" />
 
           <div className="flex items-center gap-1.5 px-1">
             {COLORS.map((c) => (
               <button
                 key={c.id}
                 type="button"
-                title={c.label}
+                title={i18n._(c.label)}
                 onClick={() => setColor(c.value)}
                 className="size-3.5 rounded-full transition hover:scale-110"
                 style={{
                   background: c.value,
                   boxShadow:
-                    color === c.value ? `0 0 0 2px #fff, 0 0 0 3.5px ${c.value}` : undefined,
+                    color === c.value ? `0 0 0 2px var(--popover), 0 0 0 3.5px ${c.value}` : undefined,
                 }}
               />
             ))}
           </div>
 
-          <div className="mx-0.5 h-[18px] w-px bg-black/10" />
+          <div className="mx-0.5 h-[18px] w-px bg-border" />
 
           <button
             type="button"
-            title="撤销 (⌘Z)"
+            title={t`Undo (⌘Z)`}
             disabled={annotations.length === 0}
             onClick={() => setAnnotations((prev) => prev.slice(0, -1))}
-            className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-neutral-700 hover:bg-black/[0.06] disabled:opacity-30"
+            className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
           >
             <Undo2 className="size-3.5" />
           </button>
           <button
             type="button"
-            title="清空标注"
+            title={t`Clear annotations`}
             disabled={annotations.length === 0}
             onClick={() => setAnnotations([])}
-            className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-neutral-700 hover:bg-black/[0.06] disabled:opacity-30"
+            className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30"
           >
             <Trash2 className="size-3.5" />
           </button>
 
-          <div className="mx-0.5 h-[18px] w-px bg-black/10" />
+          <div className="mx-0.5 h-[18px] w-px bg-border" />
 
           <button
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleActionClick("copy")}
-            className="inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium text-neutral-700 hover:bg-black/[0.06]"
+            className="inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-label font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <Copy className="size-3.5" />
-            <span>复制</span>
+            <span>{t`Copy`}</span>
           </button>
           <button
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleActionClick("save-to-library")}
-            className="inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium text-neutral-700 hover:bg-black/[0.06]"
+            className="inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-label font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <FolderPlus className="size-3.5" />
-            <span>资料库</span>
+            <span>{t`Library`}</span>
           </button>
           <button
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleActionClick("add-to-canvas")}
-            className="inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium text-neutral-700 hover:bg-black/[0.06]"
+            className="inline-flex h-[30px] items-center gap-1 rounded-[9px] px-2.5 text-label font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <ImagePlus className="size-3.5" />
-            <span>画布</span>
+            <span>{t`Canvas`}</span>
           </button>
           <button
             type="button"
             disabled={busyAction !== null}
             onClick={() => void handleActionClick("send-to-ai")}
-            className="ml-0.5 inline-flex h-[30px] items-center gap-1 rounded-full bg-[#18191B] px-3 text-[12px] font-medium text-white shadow-md hover:bg-[#2B2D31]"
+            className="ml-0.5 inline-flex h-[30px] items-center gap-1 rounded-full bg-primary px-3 text-label font-medium text-primary-foreground shadow-md hover:bg-primary-hover"
           >
             <Sparkles className="size-3" />
-            <span>发给 AI</span>
+            <span>{t`Send to AI`}</span>
           </button>
           <button
             type="button"
-            title="取消 (Esc)"
+            title={t`Cancel (Esc)`}
             onClick={onClose}
-            className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-neutral-500 hover:bg-red-50 hover:text-red-600"
+            className="inline-flex size-[30px] items-center justify-center rounded-[9px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
           >
             <X className="size-4" />
           </button>

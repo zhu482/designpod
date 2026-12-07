@@ -28,7 +28,8 @@ import type { RouterContext } from "./context.js";
 import { organizationVaultRoutes } from "./organization-vault.js";
 
 function invitationUrl(deps: RouterDeps, invitationId: string): string {
-  return new URL(`/join/${invitationId}`, deps.env.webOrigin).toString();
+  const origin = deps.resolveInviteOrigin?.() ?? deps.env.webOrigin;
+  return new URL(`/join/${invitationId}`, origin).toString();
 }
 
 export function organizationsRoutes(ctx: RouterContext) {
@@ -184,7 +185,7 @@ export function organizationsRoutes(ctx: RouterContext) {
             const invitation = await createOrganizationInvitation(deps.prisma, {
               organizationId: input.organizationId,
               userId: context.actor.userId,
-              email: input.email,
+              ...(input.email ? { email: input.email } : {}),
               sendsEmail: Boolean(deps.email),
               recipientKey: invitationRecipientKey(deps),
             });
@@ -201,6 +202,7 @@ export function organizationsRoutes(ctx: RouterContext) {
             const url = invitationUrl(deps, invitation.id);
             const emailed =
               invitation.send &&
+              Boolean(invitation.email) &&
               (await sendInvitationEmail(deps, context.actor.userId, invitation.email, (locale) =>
                 organizationInvitationEmail(invitation.email, { ...invitation, url }, locale),
               ));

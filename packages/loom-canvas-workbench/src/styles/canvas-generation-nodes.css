@@ -345,10 +345,12 @@
   max-width: 164px;
   overflow: hidden;
 }
-.canvas-workbench .image-prompt-select-chip select {
+.canvas-workbench .image-prompt-select-chip select,
+.canvas-workbench .image-prompt-select-chip [data-loom-select] {
   min-width: 0;
   max-width: 100%;
   height: 28px;
+  min-height: 28px;
   margin: -2px -5px;
   padding: 0 5px;
   border: 0;
@@ -359,11 +361,14 @@
   white-space: nowrap;
   color: inherit;
   background: transparent;
+  box-shadow: none;
   font: inherit;
   cursor: pointer;
 }
-.canvas-workbench .image-prompt-select-chip.is-ratio select { width: 40px; }
-.canvas-workbench .image-prompt-select-chip.is-count select { width: 26px; }
+.canvas-workbench .image-prompt-select-chip.is-ratio select,
+.canvas-workbench .image-prompt-select-chip.is-ratio [data-loom-select] { width: 40px; }
+.canvas-workbench .image-prompt-select-chip.is-count select,
+.canvas-workbench .image-prompt-select-chip.is-count [data-loom-select] { width: 26px; }
 .canvas-workbench .minimax-image-composer:hover,
 .canvas-workbench .minimax-image-composer:focus-within {
   border-color: var(--mm-border-strong);
@@ -691,7 +696,16 @@
   justify-content: flex-start;
   overflow: hidden;
 }
-.canvas-workbench .minimax-image-chip.is-model > span {
+.canvas-workbench .minimax-image-chip.is-model > .minimax-image-model-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  overflow: visible;
+}
+.canvas-workbench .minimax-image-chip.is-model > span:not(.minimax-image-model-icon):not([aria-hidden="true"]) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -780,6 +794,8 @@
   max-width: 310px;
   max-height: min(420px, calc(100vh - 96px));
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   padding: 6px;
   border-radius: var(--openbot-radius-card);
   border: 1px solid var(--openbot-border-strong, rgba(15, 23, 42, 0.09));
@@ -789,6 +805,12 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.canvas-workbench.loom-canvas-menu::-webkit-scrollbar,
+.canvas-workbench .minimax-image-menu::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .canvas-workbench.loom-canvas-menu.is-count-menu {
   min-width: 132px;
@@ -840,7 +862,47 @@
   flex: none;
   opacity: 0.78;
 }
-.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item > span:not([aria-hidden="true"]):not(:has(> svg:only-child)) {
+.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item .minimax-image-model-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item .minimax-image-model-icon svg,
+.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item [data-testid="provider-brand-icon"] svg {
+  opacity: 1;
+}
+.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item > span.loom-model-menu-channel,
+.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item > span.loom-model-menu-meta {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--openbot-bg-hover, rgba(15, 23, 42, 0.06));
+  color: var(--openbot-text-muted, rgba(15, 23, 42, 0.56));
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 16px;
+}
+.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item > span.loom-model-menu-health {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--openbot-danger-soft, rgba(186, 26, 26, 0.12));
+  color: var(--openbot-danger-text, #ba1a1a);
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 16px;
+}
+.canvas-workbench .minimax-image-chip.is-model .loom-model-health-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--openbot-danger, #ba1a1a);
+}
+.canvas-workbench.loom-canvas-menu .loom-canvas-menu-item > span:not([aria-hidden="true"]):not(.minimax-image-model-icon):not(.loom-model-menu-channel):not(.loom-model-menu-meta):not(.loom-model-menu-health):not(:has(> svg:only-child)) {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -879,6 +941,9 @@
 }
 .canvas-workbench .minimax-image-option-grid.is-ratio {
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.canvas-workbench .minimax-image-option-grid.is-duration {
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
 }
 .canvas-workbench .minimax-image-option-grid button {
   height: 30px;

@@ -3,7 +3,19 @@ import { fitGroupBounds, rebaseGroupPoint, groupCandidateReason, planGroupGeomet
 import { canvasConnectionError } from './canvas-edge-rules';
 import { cr } from '../locales/canvas-remainder';
 
-export type OrganizationGroup = GroupGeometry & { name: string };
+export type OrganizationGroupColor =
+  | 'neutral'
+  | 'lavender'
+  | 'apricot'
+  | 'mist'
+  | 'sage'
+  | 'obsidian';
+
+export type OrganizationGroup = GroupGeometry & {
+  name: string;
+  color?: OrganizationGroupColor;
+  collapsed?: boolean;
+};
 type Position = { id: string; x: number; y: number };
 
 /** Legacy image groups store relative coordinates; share the same expansion
@@ -134,7 +146,8 @@ export function organizationMove(positions: Position[], groups: OrganizationGrou
     });
     // Tighten only after a member move and only with complete measurements.
     // A parent-only move or temporarily unmeasured member must not collapse it.
-    const fitted = group.memberIds.some(id => moved.has(id)) ? fitGroupBounds(bounds) : null;
+    const fitted =
+      !group.collapsed && group.memberIds.some(id => moved.has(id)) ? fitGroupBounds(bounds) : null;
     if (fitted) {
       left = fitted.x; top = fitted.y;
       right = fitted.x + fitted.width; bottom = fitted.y + fitted.height;

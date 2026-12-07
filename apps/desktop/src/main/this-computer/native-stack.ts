@@ -182,9 +182,12 @@ const INHERITED_ENV = [
   "LC_ALL",
   "HTTP_PROXY",
   "HTTPS_PROXY",
+  "ALL_PROXY",
   "NO_PROXY",
+  "NODE_USE_ENV_PROXY",
   "http_proxy",
   "https_proxy",
+  "all_proxy",
   "no_proxy",
 ];
 /** `.env` lines only Compose reads; the database owner login never reaches the API or worker. */
@@ -639,8 +642,11 @@ export class NativeStackController extends StackLifecycle {
       ),
       API_PROXY_TARGET: `http://127.0.0.1:${ports.api}`,
       SCREEN_PROXY_SECRET: stackEnv.get("SCREEN_PROXY_SECRET") ?? "",
-      WEB_HOST: "127.0.0.1",
+      WEB_HOST: stackEnv.get("WEB_HOST") || "0.0.0.0",
       WEB_PORT: String(chosenWeb),
+      ODB_ALLOWED_HOSTS: [stackEnv.get("ODB_ALLOWED_HOSTS"), ".trycloudflare.com"]
+        .filter(Boolean)
+        .join(","),
       ODB_DESKTOP_STACK_TOKEN: stackToken,
       ODB_IMAGE_TAG: this.deps.imageTag,
     });
@@ -721,7 +727,9 @@ export class NativeStackController extends StackLifecycle {
     let existing = await this.inspectDatabase(cli, signal);
     if (existing === null && ports.database !== undefined && ports.database !== holder) {
       throw new StartFailure(
-        t("Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry."),
+        t(
+          "Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry.",
+        ),
       );
     }
     if (ports.database === undefined) {
@@ -1029,8 +1037,15 @@ export class NativeStackController extends StackLifecycle {
 
   /** Electron's binary runs as Node, and the server reads no `.env` of its own. */
   private nodeEnv(): Record<string, string> {
+    const base = this.baseEnv();
+    const hasHttpProxy = Boolean(
+      base.HTTP_PROXY || base.HTTPS_PROXY || base.http_proxy || base.https_proxy,
+    );
     return {
-      ...this.baseEnv(),
+      ...base,
+      ...(hasHttpProxy && this.deps.env.NODE_USE_ENV_PROXY === undefined
+        ? { NODE_USE_ENV_PROXY: "1" }
+        : {}),
       ELECTRON_RUN_AS_NODE: "1",
       ODB_ENV_FILE: "none",
       NODE_ENV: "production",

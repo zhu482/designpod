@@ -5,11 +5,27 @@ import type {
   ReportItem,
   ReportSource,
 } from "@loom/contracts/inspiration";
+import { isLoomZhLocale, pickLoomText } from "../../locale-utils.js";
 import { USER_DISABLED_SKIP_REASON } from "./source-config.js";
 import { AI_SELECT_LIMIT, DAILY_REPORT_SCHEDULE_TIME, DAILY_REPORT_TIMEZONE } from "./sources.js";
 import type { DailyReportSourceDef, ScoredItem, SourceFetchResult } from "./types.js";
 
 const WEEKDAYS_ZH = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+const WEEKDAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS_SHORT_EN = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 export function dateInTimezone(timezone: string, at = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -30,17 +46,49 @@ export function isValidReportDate(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(`${date}T00:00:00Z`));
 }
 
-export function dateLabelZh(date: string): { dateLabel: string; weekday: string } {
+export function dateLabelForLocale(
+  date: string,
+  locale?: string | null,
+): { dateLabel: string; weekday: string } {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const weekday = WEEKDAYS_ZH[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] ?? "";
-  return { dateLabel: `${y} 年 ${m} 月 ${d} 日`, weekday };
+  const dayIdx = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  if (isLoomZhLocale(locale)) {
+    return {
+      dateLabel: `${y} 年 ${m} 月 ${d} 日`,
+      weekday: WEEKDAYS_ZH[dayIdx] ?? "",
+    };
+  }
+  return {
+    dateLabel: `${MONTHS_SHORT_EN[m - 1] ?? m} ${d}, ${y}`,
+    weekday: WEEKDAYS_EN[dayIdx] ?? "",
+  };
 }
 
-function timeLabelZh(publishedAt: number | null, now: number): string | undefined {
+export function dateLabelZh(
+  date: string,
+  locale?: string | null,
+): { dateLabel: string; weekday: string } {
+  return dateLabelForLocale(date, locale);
+}
+
+export function nextIssueLabel(date: string, locale?: string | null): string {
+  const nextDay = new Date(Date.parse(`${date}T00:00:00Z`) + 24 * 3600_000);
+  if (isLoomZhLocale(locale)) {
+    return `${nextDay.getUTCMonth() + 1} 月 ${nextDay.getUTCDate()} 日 ${DAILY_REPORT_SCHEDULE_TIME}`;
+  }
+  const monthLabel = MONTHS_SHORT_EN[nextDay.getUTCMonth()] ?? String(nextDay.getUTCMonth() + 1);
+  return `${monthLabel} ${nextDay.getUTCDate()} ${DAILY_REPORT_SCHEDULE_TIME}`;
+}
+
+function timeLabelForLocale(
+  publishedAt: number | null,
+  now: number,
+  locale?: string | null,
+): string | undefined {
   if (publishedAt == null) return undefined;
   const dayMs = 24 * 3600_000;
   const at = new Date(publishedAt);
-  const hm = new Intl.DateTimeFormat("zh-CN", {
+  const hm = new Intl.DateTimeFormat(isLoomZhLocale(locale) ? "zh-CN" : "en-US", {
     timeZone: DAILY_REPORT_TIMEZONE,
     hour: "2-digit",
     minute: "2-digit",
@@ -50,9 +98,9 @@ function timeLabelZh(publishedAt: number | null, now: number): string | undefine
   const today = dateInTimezone(DAILY_REPORT_TIMEZONE, new Date(now));
   const yesterday = dateInTimezone(DAILY_REPORT_TIMEZONE, new Date(now - dayMs));
   if (pubDate === today) return hm;
-  if (pubDate === yesterday) return `昨天 ${hm}`;
+  if (pubDate === yesterday) return pickLoomText(locale, `昨天 ${hm}`, `Yesterday ${hm}`);
   const [, m = 0, d = 0] = pubDate.split("-").map(Number);
-  return `${m}月${d}日`;
+  return pickLoomText(locale, `${m}月${d}日`, `${MONTHS_SHORT_EN[m - 1] ?? m} ${d}`);
 }
 
 function firstSentence(text: string): string {
@@ -76,7 +124,8 @@ export function sourceDisplay(defs: DailyReportSourceDef[]): Record<string, Repo
   return out;
 }
 
-const KICKER_BY_CATEGORY = { ai: "行业", design: "设计" } as const;
+const KICKER_BY_CATEGORY_ZH = { ai: "行业", design: "设计" } as const;
+const KICKER_BY_CATEGORY_EN = { ai: "AI", design: "Design" } as const;
 
 export interface ItemOverrides {
   why?: string | undefined;
@@ -85,13 +134,18 @@ export interface ItemOverrides {
   takeEn?: string | undefined;
 }
 
-export function toReportItem(item: ScoredItem, overrides: ItemOverrides, now: number): ReportItem {
+export function toReportItem(
+  item: ScoredItem,
+  overrides: ItemOverrides,
+  now: number,
+  locale?: string | null,
+): ReportItem {
   const why =
     overrides.why ??
     (() => {
       const s = firstSentence(item.summary);
       if (!s) return undefined;
-      return item.lang === "zh" ? s : `${s}（原文未翻译）`;
+      return item.lang === "zh" ? s : pickLoomText(locale, `${s}（原文未翻译）`, s);
     })();
   const whyEn =
     overrides.whyEn ??
@@ -99,10 +153,13 @@ export function toReportItem(item: ScoredItem, overrides: ItemOverrides, now: nu
       if (item.lang !== "zh") return firstSentence(item.summary) || undefined;
       return undefined;
     })();
-  const time = timeLabelZh(item.publishedAt, now);
+  const time = timeLabelForLocale(item.publishedAt, now, locale);
+  const kicker = isLoomZhLocale(locale)
+    ? (KICKER_BY_CATEGORY_ZH[item.category] ?? "资讯")
+    : (KICKER_BY_CATEGORY_EN[item.category] ?? "News");
   return {
     id: item.id,
-    kicker: KICKER_BY_CATEGORY[item.category] ?? "资讯",
+    kicker,
     headline: item.title,
     ...(why ? { why } : {}),
     ...(whyEn ? { whyEn } : {}),
@@ -209,12 +266,13 @@ export interface AssembleOptions {
   now?: number;
   llm?: ((prompt: string) => Promise<string>) | null;
   repeatDropped?: number;
+  locale?: string | null;
 }
 
 export async function assembleReport(options: AssembleOptions): Promise<DailyReport> {
-  const { date, items, fetchResults, sources } = options;
+  const { date, items, fetchResults, sources, locale } = options;
   const now = options.now ?? Date.now();
-  const { dateLabel, weekday } = dateLabelZh(date);
+  const { dateLabel, weekday } = dateLabelForLocale(date, locale);
   const totalScanned = fetchResults.reduce((n, r) => n + r.items.length, 0);
 
   const meta: { -readonly [K in keyof DailyReportMeta]: DailyReportMeta[K] } = {
@@ -242,11 +300,21 @@ export async function assembleReport(options: AssembleOptions): Promise<DailyRep
 
   const idSet = new Set(items.map((i) => i.id));
   const overrides = new Map<string, ItemOverrides>();
-  let headline = items[0]?.title ?? "今日暂无可摘录的资讯";
+  let headline =
+    items[0]?.title ??
+    pickLoomText(locale, "今日暂无可摘录的资讯", "No articles to highlight today");
   let headlineEn: string | undefined = items[0] && items[0].lang !== "zh" ? items[0].title : undefined;
   let lede = items.length
-    ? `本期从 ${fetchResults.length} 个来源扫描到 ${totalScanned} 条内容，以下按相关度选出。`
-    : "所有来源今天都没有返回可用条目。";
+    ? pickLoomText(
+        locale,
+        `本期从 ${fetchResults.length} 个来源扫描到 ${totalScanned} 条内容，以下按相关度选出。`,
+        `Scanned ${totalScanned} items across ${fetchResults.length} sources, ranked by relevance below.`,
+      )
+    : pickLoomText(
+        locale,
+        "所有来源今天都没有返回可用条目。",
+        "No sources returned usable items today.",
+      );
   let ledeEn: string | undefined = items.length
     ? `Scanned ${totalScanned} items across ${fetchResults.length} sources, ranked by relevance below.`
     : "No sources returned usable items today.";
@@ -295,7 +363,9 @@ export async function assembleReport(options: AssembleOptions): Promise<DailyRep
             llmThemedSections.push({
               id: `theme-${idx + 1}`,
               title: sec.title.trim(),
-              label: (typeof sec.label === "string" && sec.label.trim()) || `${picks.length} 篇精选`,
+              label:
+                (typeof sec.label === "string" && sec.label.trim()) ||
+                pickLoomText(locale, `${picks.length} 篇精选`, `${picks.length} featured`),
               itemIds: picks.map((p) => p.id),
             });
           }
@@ -346,7 +416,7 @@ export async function assembleReport(options: AssembleOptions): Promise<DailyRep
     highlightIds
       .map((id) => byId.get(id))
       .filter((i): i is ScoredItem => !!i),
-  ).map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now));
+  ).map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now, locale));
 
   const sectionCapFor = (category: string) => {
     if (category === "design" && options.kind === "design") {
@@ -367,7 +437,7 @@ export async function assembleReport(options: AssembleOptions): Promise<DailyRep
     items: items
       .filter((i) => i.category === category && !highlightIds.includes(i.id))
       .slice(0, sectionCapFor(category))
-      .map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now)),
+      .map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now, locale)),
   });
 
   const sections =
@@ -381,11 +451,26 @@ export async function assembleReport(options: AssembleOptions): Promise<DailyRep
             sec.itemIds
               .map((id) => byId.get(id))
               .filter((i): i is ScoredItem => !!i),
-          ).map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now)),
+          ).map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now, locale)),
         }))
       : [
-          sectionOf("ai", "资讯精选", "AI 行业动态", "ai", `从 ${totalScanned} 条中按相关度选出`),
-          sectionOf("design", "设计精选", "视觉与产品精选", "design"),
+          sectionOf(
+            "ai",
+            pickLoomText(locale, "资讯精选", "Featured"),
+            pickLoomText(locale, "AI 行业动态", "AI Highlights"),
+            "ai",
+            pickLoomText(
+              locale,
+              `从 ${totalScanned} 条中按相关度选出`,
+              `Selected by relevance from ${totalScanned} items`,
+            ),
+          ),
+          sectionOf(
+            "design",
+            pickLoomText(locale, "设计精选", "Featured"),
+            pickLoomText(locale, "视觉与产品精选", "Design Highlights"),
+            "design",
+          ),
         ].filter((s) => s.items.length > 0 && (!options.kind || s.id === options.kind));
 
   const usedInSections = new Set(sections.flatMap((s) => s.items.map((i) => i.id)));
@@ -393,10 +478,9 @@ export async function assembleReport(options: AssembleOptions): Promise<DailyRep
     .filter((id) => !highlightIds.includes(id) && !usedInSections.has(id))
     .map((id) => byId.get(id))
     .filter((i): i is ScoredItem => !!i)
-    .map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now));
+    .map((i) => toReportItem(i, overrides.get(i.id) ?? {}, now, locale));
 
-  const nextDay = new Date(Date.parse(`${date}T00:00:00Z`) + 24 * 3600_000);
-  const generatedAtLabel = new Intl.DateTimeFormat("zh-CN", {
+  const generatedAtLabel = new Intl.DateTimeFormat(isLoomZhLocale(locale) ? "zh-CN" : "en-US", {
     timeZone: DAILY_REPORT_TIMEZONE,
     hour: "2-digit",
     minute: "2-digit",
@@ -420,14 +504,129 @@ export async function assembleReport(options: AssembleOptions): Promise<DailyRep
     lede,
     ...(ledeEn ? { ledeEn } : {}),
     ...(takeaways ? { takeaways } : {}),
-    metrics: [{ label: "精选资讯", value: String(items.length), unit: `/ ${totalScanned}`, trend: "flat" }],
+    metrics: [
+      {
+        label: pickLoomText(locale, "精选资讯", "Featured"),
+        value: String(items.length),
+        unit: `/ ${totalScanned}`,
+        trend: "flat",
+      },
+    ],
     highlights: withSummary(highlightItems),
     sections: sections.map((sec) => ({ ...sec, items: withSummary(sec.items) })),
     next: [],
     ...(worthALook.length ? { worthALook: withSummary(worthALook) } : {}),
     sourcesScanned: fetchResults.length,
-    nextIssue: `${nextDay.getUTCMonth() + 1} 月 ${nextDay.getUTCDate()} 日 ${DAILY_REPORT_SCHEDULE_TIME}`,
+    nextIssue: nextIssueLabel(date, locale),
     sources: sourceDisplay(sources),
     meta,
+  };
+}
+
+function localizeReportItemEn(item: ReportItem): ReportItem {
+  let kicker = item.kicker;
+  if (kicker === "行业") kicker = "AI";
+  else if (kicker === "设计") kicker = "Design";
+  else if (kicker === "资讯") kicker = "News";
+
+  let time = item.time;
+  if (time) {
+    const yesterdayMatch = /^昨天\s+(\d{2}:\d{2})$/.exec(time);
+    if (yesterdayMatch) {
+      time = `Yesterday ${yesterdayMatch[1]}`;
+    } else {
+      const mdMatch = /^(\d{1,2})月(\d{1,2})日$/.exec(time);
+      if (mdMatch) {
+        const m = Number(mdMatch[1]);
+        const d = Number(mdMatch[2]);
+        time = `${MONTHS_SHORT_EN[m - 1] ?? m} ${d}`;
+      }
+    }
+  }
+
+  const why = item.why?.replace(/（原文未翻译）$/, "");
+
+  return {
+    ...item,
+    ...(kicker !== undefined ? { kicker } : {}),
+    ...(time !== undefined ? { time } : {}),
+    ...(why !== undefined ? { why } : {}),
+  };
+}
+
+/**
+ * Localizes structural date/weekday/section/kicker/metric labels on an existing `DailyReport`
+ * without mutating stored content or stripping original bilingual fields (`headlineEn`, `ledeEn`, etc.).
+ */
+export function localizeDailyReport(report: DailyReport, locale?: string | null): DailyReport {
+  if (isLoomZhLocale(locale)) return report;
+
+  const dateLabels = isValidReportDate(report.date)
+    ? dateLabelForLocale(report.date, locale)
+    : { dateLabel: report.dateLabel, weekday: report.weekday };
+  const nextIssue = isValidReportDate(report.date)
+    ? nextIssueLabel(report.date, locale)
+    : report.nextIssue;
+
+  const headline =
+    report.headline === "今日暂无可摘录的资讯"
+      ? "No articles to highlight today"
+      : report.headline;
+
+  let lede = report.lede;
+  if (lede === "所有来源今天都没有返回可用条目。") {
+    lede = "No sources returned usable items today.";
+  } else {
+    const scannedMatch = /^本期从\s*(\d+)\s*个来源扫描到\s*(\d+)\s*条内容，以下按相关度选出。$/.exec(
+      lede,
+    );
+    if (scannedMatch) {
+      lede = `Scanned ${scannedMatch[2]} items across ${scannedMatch[1]} sources, ranked by relevance below.`;
+    }
+  }
+
+  const metrics = report.metrics.map((m) =>
+    m.label === "精选资讯" ? { ...m, label: "Featured" } : m,
+  );
+
+  const sections = report.sections.map((sec) => {
+    let label = sec.label;
+    if (label === "资讯精选" || label === "设计精选") {
+      label = "Featured";
+    } else {
+      const countMatch = /^(\d+)\s*篇精选$/.exec(label);
+      if (countMatch) label = `${countMatch[1]} featured`;
+    }
+
+    let title = sec.title;
+    if (sec.id === "ai" && title === "AI 行业动态") title = "AI Highlights";
+    else if (sec.id === "design" && title === "视觉与产品精选") title = "Design Highlights";
+
+    let note = sec.note;
+    if (note) {
+      const noteMatch = /^从\s*(\d+)\s*条中按相关度选出$/.exec(note);
+      if (noteMatch) note = `Selected by relevance from ${noteMatch[1]} items`;
+    }
+
+    return {
+      ...sec,
+      label,
+      title,
+      ...(note !== undefined ? { note } : {}),
+      items: sec.items.map(localizeReportItemEn),
+    };
+  });
+
+  return {
+    ...report,
+    dateLabel: dateLabels.dateLabel,
+    weekday: dateLabels.weekday,
+    headline,
+    lede,
+    metrics,
+    highlights: report.highlights.map(localizeReportItemEn),
+    sections,
+    ...(report.worthALook ? { worthALook: report.worthALook.map(localizeReportItemEn) } : {}),
+    nextIssue,
   };
 }

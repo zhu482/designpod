@@ -10,12 +10,13 @@ import { parseWorkflowReport, type WorkflowReport } from '@loom/contracts';
 import styles from './WorkflowReportDetails.module.css';
 
 /** Selection and persistence belong to the workflow; this component owns only an edit draft. */
-export function WorkflowReportDetails({ title, value, placement = 'center', onSave, onEditingChange, disabled = false }: {
+export function WorkflowReportDetails({ title, value, placement = 'center', onSave, onEditingChange, disabled = false, locale }: {
   title: string; value: unknown; placement?: 'center' | 'right';
   onSave?: (report: WorkflowReport) => Promise<void>; disabled?: boolean;
   onEditingChange?: (editing: boolean) => void;
+  locale?: string | null;
 }) {
-  bindWorkflowLocale();
+  bindWorkflowLocale(locale);
   const parsed = parseWorkflowReport(value);
   // Preserve any text saved during the previous editor iteration as an editable section.
   const report: WorkflowReport | null = parsed?.document !== undefined

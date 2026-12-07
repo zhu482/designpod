@@ -1,3 +1,4 @@
+import { t as coreT } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, ThinkingLevel } from "@opendesignbot/contracts";
 import { canonicalPiProviderId, planUsagePercent } from "@opendesignbot/contracts";
@@ -8,10 +9,21 @@ import { Kbd, toast } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
+import { loomCliProvidersApi } from "../../../lib/loom/loom-api-client";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
 import { ChatModelPicker } from "../chat/chat-model-picker";
 import { chordKeys, chordLabel, isApplePlatform } from "../shell-shortcuts";
+
+/** Local ACP CLI providers that benefit from silent background pre-warming. */
+const ACP_PREWARM_PROVIDERS = new Set([
+  "grok-cli",
+  "opencode-cli",
+  "kimi-cli",
+  "hermes-cli",
+  "trae-cli",
+  "devin-cli",
+]);
 
 /** What the shell's keys can do with the picker while it is shown. */
 export type ComposerModelKeys = {
@@ -121,6 +133,38 @@ export function ComposerModelPicker({
     });
     return () => onKeysChange?.(null);
   }, [onKeysChange, ready]);
+
+  const prewarmTarget = useMemo(() => {
+    if (!credentials || !catalog || !me) return null;
+    const saved =
+      bot.modelProvider && bot.modelId ? modelOptionKey(bot.modelProvider, bot.modelId) : "";
+    const resolved = botModelState({
+      credentials,
+      catalog: catalog.map(localizeModelEntry),
+      me,
+      modelKey: saved,
+    });
+    const provider = botModelPick(resolved.selectedModelKey).modelProvider ?? "";
+    if (!ACP_PREWARM_PROVIDERS.has(provider)) return null;
+    const level = resolved.thinkingLevels.length
+      ? (bot.thinkingLevel ?? resolved.defaultThinkingLevel)
+      : undefined;
+    return { provider, thinkingLevel: level };
+  }, [bot.modelId, bot.modelProvider, bot.thinkingLevel, catalog, credentials, me]);
+
+  useEffect(() => {
+    if (!ready || !bot.id || !prewarmTarget) return;
+    const timer = window.setTimeout(() => {
+      void loomCliProvidersApi
+        .prewarm({
+          provider: prewarmTarget.provider,
+          botId: bot.id,
+          ...(prewarmTarget.thinkingLevel ? { thinkingLevel: prewarmTarget.thinkingLevel } : {}),
+        })
+        .catch(() => undefined);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [bot.id, prewarmTarget, ready]);
 
   if (!credentials || !catalog || !me) {
     thinkingStep.current = null;
@@ -236,11 +280,11 @@ export function ComposerModelPicker({
           hasUsage && providerStats
             ? (providerStats.tokens > 0
                 ? formatCompactTokens(providerStats.tokens)
-                : `${providerStats.calls} 次`) +
+                : t`${providerStats.calls} calls`) +
               (providerStats.costUsd > 0 ? ` · $${providerStats.costUsd.toFixed(2)}` : "")
             : matchedPlan
-              ? "暂无调用"
-              : `暂无调用 · ${modelCount} 个模型`;
+              ? t`No calls yet`
+              : t`No calls yet · ${modelCount} models`;
 
         return {
           badge: (
@@ -284,24 +328,24 @@ export function ComposerModelPicker({
                       provider.endsWith("-cli") || provider === "claude-code" ? "cli" : "provider"
                     }
                   />
-                  <span className="truncate text-[12px] font-semibold text-foreground">
+                  <span className="truncate text-label font-semibold text-foreground">
                     {shortLabel}
                   </span>
                   {matchedPlan?.label && matchedPlan.label !== shortLabel ? (
-                    <span className="truncate text-[10px] text-muted-foreground">
+                    <span className="truncate text-caption text-muted-foreground">
                       {matchedPlan.label}
                     </span>
                   ) : null}
                 </div>
-                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  {kindTag}
+                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
+                  {kindTag === "subscription" ? t`Plan` : kindTag}
                 </span>
               </div>
               {matchedPlan ? (
                 <div className="space-y-1.5">
                   {matchedPlan.windows.map((win) => {
                     const rem = Math.max(0, Math.min(100, Math.round(100 - win.usedPercent)));
-                    const reset = formatTimeUntil(win.resetsAt, i18n?.locale || "zh-CN");
+                    const reset = formatTimeUntil(win.resetsAt, i18n?.locale ?? "en");
                     const fillColor =
                       rem <= 15 ? "bg-rose-500" : rem <= 35 ? "bg-amber-500" : "bg-emerald-500";
                     const textColor =
@@ -312,12 +356,12 @@ export function ComposerModelPicker({
                           : "text-emerald-600 dark:text-emerald-400";
                     return (
                       <div key={win.period} className="space-y-1">
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <div className="flex items-center justify-between gap-2 text-caption">
                           <span className="text-muted-foreground">
                             {periodLabelFor(win.period)}
                           </span>
                           <span className={`font-semibold tabular-nums ${textColor}`}>
-                            剩余 {rem}%
+                            {t`${rem}% left`}
                           </span>
                         </div>
                         <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -327,8 +371,8 @@ export function ComposerModelPicker({
                           />
                         </div>
                         {reset ? (
-                          <div className="text-[10px] tabular-nums text-muted-foreground">
-                            {reset}后重置
+                          <div className="text-caption tabular-nums text-muted-foreground">
+                            {t`Resets in ${reset}`}
                           </div>
                         ) : null}
                       </div>
@@ -336,8 +380,8 @@ export function ComposerModelPicker({
                   })}
                 </div>
               ) : null}
-              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-[11px]">
-                <span className="text-muted-foreground">近 7 天消耗</span>
+              <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-caption">
+                <span className="text-muted-foreground">{t`Last 7d usage`}</span>
                 <span className="font-medium tabular-nums text-foreground">{usageSummary}</span>
               </div>
             </>
@@ -454,7 +498,8 @@ function ThinkingLevelProgressControl({
   const displayIndex = previewIndex ?? activeIndex;
   const displayLevel = levels[displayIndex] ?? value;
   const committedRatio = levels.length <= 1 ? 1 : activeIndex / maxIndex;
-  const renderRatio = dragging && liveRatioRef.current !== null ? liveRatioRef.current : committedRatio;
+  const renderRatio =
+    dragging && liveRatioRef.current !== null ? liveRatioRef.current : committedRatio;
 
   // Imperatively move fill + thumb via GPU transform (zero React state churn during drag)
   const applyVisualRatio = (ratio: number, trackWidth: number) => {
@@ -479,9 +524,7 @@ function ThinkingLevelProgressControl({
       const nearThumb = Math.abs(clamped - stopRatio) < 0.06;
       const reached = stopRatio < clamped;
       dot.style.opacity = nearThumb ? "0" : "1";
-      dot.style.backgroundColor = reached
-        ? "rgba(255, 255, 255, 0.45)"
-        : "rgba(20, 21, 24, 0.2)";
+      dot.style.backgroundColor = reached ? "rgba(255, 255, 255, 0.45)" : "rgba(20, 21, 24, 0.2)";
     }
   };
 
@@ -510,11 +553,11 @@ function ThinkingLevelProgressControl({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="text-[11.5px] font-medium text-muted-foreground">{label}</span>
+        <span className="text-label font-medium text-muted-foreground">{label}</span>
         <span
           key={`${displayLevel}-${pulseCount}`}
           data-testid="thinking-level-badge"
-          className="loom-think-tick text-[11.5px] font-semibold tabular-nums text-foreground"
+          className="loom-think-tick text-label font-semibold tabular-nums text-foreground"
           style={{ animation: "loom-think-label-tick 150ms cubic-bezier(0.22, 1, 0.36, 1)" }}
         >
           {thinkingLevelLabel(displayLevel)}
@@ -604,9 +647,7 @@ function ThinkingLevelProgressControl({
             ref={fillRef}
             aria-hidden="true"
             className={`pointer-events-none absolute inset-0 overflow-hidden rounded-full bg-gradient-to-r from-[#141518] to-[#272A31] will-change-transform shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] dark:from-[#E5E7EB] dark:to-[#FFFFFF] ${
-              dragging
-                ? ""
-                : "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              dragging ? "" : "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
             }`}
             style={{
               transform: `translate3d(calc(-100% + 22px + (100% - 22px) * ${renderRatio}), 0, 0)`,
@@ -619,7 +660,8 @@ function ThinkingLevelProgressControl({
                 style={{
                   background:
                     "linear-gradient(90deg, transparent 0%, rgba(199,190,219,0.48) 50%, transparent 100%)",
-                  animation: "loom-think-settle-sheen 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                  animation:
+                    "loom-think-settle-sheen 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards",
                 }}
               />
             ) : null}
@@ -722,11 +764,11 @@ function formatCompactTokens(tokens: number): string {
 function periodLabelFor(period: "session" | "week" | "month"): string {
   switch (period) {
     case "session":
-      return "当前会话";
+      return coreT`Current session`;
     case "week":
-      return "每周额度";
+      return coreT`Weekly limit`;
     case "month":
-      return "每月额度";
+      return coreT`Monthly limit`;
   }
 }
 
@@ -743,8 +785,8 @@ function channelKindTag(
   providerId: string,
   authKind?: string,
   hasPlan = false,
-): "CLI" | "订阅" | "API" {
+): "CLI" | "subscription" | "API" {
   if (providerId.endsWith("-cli") || providerId === "claude-code") return "CLI";
-  if (authKind === "oauth" || hasPlan) return "订阅";
+  if (authKind === "oauth" || hasPlan) return "subscription";
   return "API";
 }

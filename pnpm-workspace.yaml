@@ -96,3 +96,4 @@ allowBuilds:
   protobufjs: false
   react-native-enriched-markdown: false
   ssh2: false
+  agent-browser: false

@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { withSpaceHeaders } from "../query/rpc";
 
 export type RoutineWebhookFilterRule = {
@@ -22,6 +23,11 @@ export type RoutineDeliveryTarget =
   | {
       kind: "group";
       groupId: string;
+      label?: string;
+    }
+  | {
+      kind: "notification_channel";
+      channelId: string;
       label?: string;
     };
 
@@ -103,13 +109,14 @@ async function extrasFetch<T>(url: string, init?: RequestInit): Promise<T> {
     parsed = null;
   }
   if (!response.ok) {
+    const status = response.status;
     const message =
       parsed &&
       typeof parsed === "object" &&
       "error" in parsed &&
       typeof (parsed as { error?: unknown }).error === "string"
         ? (parsed as { error: string }).error
-        : `请求失败 (${response.status})`;
+        : t`Request failed (${status})`;
     throw new Error(message);
   }
   return parsed as T;

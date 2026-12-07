@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import type {
   OdbDesktopScreenshotCaptureResult,
   OdbDesktopScreenshotConfig,
@@ -117,7 +118,7 @@ export function isMacPlatform(): boolean {
 
 export function formatShortcutDisplay(accelerator: string, mac = isMacPlatform()): string {
   const trimmed = accelerator.trim();
-  if (!trimmed) return "未设置";
+  if (!trimmed) return t`Not set`;
   const parts = trimmed.split("+").filter(Boolean);
   return parts
     .map((part) => {
@@ -211,7 +212,7 @@ export async function captureScreenForOverlay(options?: {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getDisplayMedia) {
     return {
       ok: false,
-      error: "当前浏览器不支持屏幕捕获，请在桌面端 App 中使用全局截图。",
+      error: t`Screen capture is not supported in this browser. Use the desktop app for global screenshots.`,
     };
   }
   let stream: MediaStream | null = null;
@@ -231,7 +232,7 @@ export async function captureScreenForOverlay(options?: {
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("无法创建画布上下文");
+    if (!ctx) throw new Error(t`Could not create canvas context`);
     ctx.drawImage(video, 0, 0, width, height);
     return {
       ok: true,
@@ -242,9 +243,9 @@ export async function captureScreenForOverlay(options?: {
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (/cancel|denied|notallowed/i.test(message)) {
-      return { ok: false, error: "已取消截图" };
+      return { ok: false, error: t`Screenshot cancelled` };
     }
-    return { ok: false, error: message || "屏幕捕获失败" };
+    return { ok: false, error: message || t`Screen capture failed` };
   } finally {
     if (stream) {
       for (const track of stream.getTracks()) track.stop();

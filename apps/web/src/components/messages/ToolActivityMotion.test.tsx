@@ -1,8 +1,20 @@
+import { i18n } from "@lingui/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { ToolSteps } from "./ToolActivityDisclosure";
 
+i18n.load("en", {});
+i18n.activate("en");
+
 vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({
+    t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
+    i18n: {
+      locale: "en",
+      _: (d: { message?: string; id?: string } | string) =>
+        typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+    },
+  }),
   Trans: ({ children }: { children: unknown }) => children,
   Plural: ({ value, one, other }: { value: number; one: string; other: string }) =>
     (value === 1 ? one : other).replace("#", String(value)),

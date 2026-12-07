@@ -3,22 +3,21 @@
 import React from 'react';
 import { Button } from '@loom/components';
 import {
-  ArrowUp,
-  ArrowUpRight,
-  Brush,
   Check,
   ChevronDown,
   Circle,
   Droplet,
-  Grid2x2,
-  Hand,
+  Grid3x3,
+  MessageSquareText,
+  Minus,
   MousePointer2,
+  MoveUpRight,
+  Paintbrush,
+  Pencil,
   Redo2,
-  Slash,
   Sparkles,
   Square,
   SquareDashed,
-  Tag,
   Trash2,
   Type,
   Undo2,
@@ -279,28 +278,28 @@ function Icon({ name }: { name: Tool | 'undo' | 'redo' | 'clear' | 'close' | 'sa
   if (name === 'select') return <MousePointer2 {...p} />;
   if (name === 'rectangle') return <Square {...p} />;
   if (name === 'ellipse') return <Circle {...p} />;
-  if (name === 'arrow') return <ArrowUpRight {...p} />;
-  if (name === 'line') return <Slash {...p} />;
-  if (name === 'brush') return <Brush {...p} />;
+  if (name === 'arrow') return <MoveUpRight {...p} />;
+  if (name === 'line') return <Minus {...p} className="minimax-annotation-line-icon" />;
+  if (name === 'brush') return <Pencil {...p} />;
   if (name === 'text') return <Type {...p} />;
-  if (name === 'tag') return <Tag {...p} />;
-  if (name === 'mosaic') return <Grid2x2 {...p} />;
+  if (name === 'tag') return <MessageSquareText {...p} />;
+  if (name === 'mosaic') return <Grid3x3 {...p} />;
   if (name === 'undo') return <Undo2 {...p} />;
   if (name === 'redo') return <Redo2 {...p} />;
   if (name === 'clear') return <Trash2 {...p} />;
   if (name === 'close') return <X {...p} />;
   if (name === 'regenerate') return <Sparkles {...p} />;
-  return <ArrowUp {...p} />;
+  return <Check {...p} />;
 }
 
-function CheckIcon() { return <Check size={14} strokeWidth={1.75} aria-hidden="true" />; }
+function CheckIcon() { return <Check size={12} strokeWidth={2.25} aria-hidden="true" />; }
 function ChevronIcon() { return <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />; }
 function DropletIcon() { return <Droplet size={16} strokeWidth={1.75} aria-hidden="true" />; }
-function HandIcon() { return <Hand size={16} strokeWidth={1.75} aria-hidden="true" />; }
+function PaintbrushIcon() { return <Paintbrush size={16} strokeWidth={1.75} aria-hidden="true" />; }
 function DashedRectIcon() { return <SquareDashed size={16} strokeWidth={1.75} aria-hidden="true" />; }
 function TextVariantIcon({ variant }: { variant: TextVariant }) {
-  if (variant === 'filled') return <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M4.5 4.6h7v1.6h-.85v-.7H8.65V11h.95v.9H6.4V11h.95V5.5h-2v.7H4.5z" fill="currentColor" /></svg>;
-  if (variant === 'outlined') return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v2.2h-1V4.1H8.7V12h1.2v1.1H6.1V12h1.2V4.1H4v1.1H3z" fill="none" stroke="currentColor" strokeWidth=".7" /></svg>;
+  if (variant === 'filled') return <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M4.5 4.6h7v1.6h-.85v-.7H8.65V11h.95v.9H6.4V11h.95V5.5h-2v.7H4.5z" fill="currentColor" /></svg>;
+  if (variant === 'outlined') return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v2.2h-1V4.1H8.7V12h1.2v1.1H6.1V12h1.2V4.1H4v1.1H3z" fill="none" stroke="currentColor" strokeWidth="1" /></svg>;
   return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v2.2h-1V4.1H8.7V12h1.2v1.1H6.1V12h1.2V4.1H4v1.1H3z" fill="currentColor" /></svg>;
 }
 
@@ -610,7 +609,7 @@ export default function ImageEditorView({ src, name, saving, onClose, onCommit, 
         <Button variant="ghost" size="icon" onClick={clear} disabled={!shapesRef.current.length} aria-label={copy.clear} data-tooltip={copy.clearTip}><Icon name="clear" /></Button>
         <span className="minimax-annotation-divider" />
         <Button variant="ghost" size="icon" onClick={onClose} disabled={saving} aria-label={copy.cancel} data-tooltip={copy.cancelTip}><Icon name="close" /></Button>
-        <Button variant="primary" size="icon" className="minimax-annotation-save" onClick={() => void save()} disabled={saving} aria-label={copy.save} data-tooltip={copy.saveTip}><Icon name="save" /></Button>
+        <Button variant="secondary" size="icon" className="minimax-annotation-save" onClick={() => void save()} disabled={saving} aria-label={copy.save} data-tooltip={copy.saveTip}><Icon name="save" /></Button>
         <Button variant="primary" size="icon" className="minimax-annotation-regenerate" onClick={() => void regenerate()} disabled={saving || !shapesRef.current.length} aria-label={copy.regenerate} data-tooltip={copy.regenerateTip}><Icon name="regenerate" /></Button>
         {optionTool !== 'select' && <div className={`minimax-annotation-options is-${optionTool}`}>
           <i className="minimax-annotation-options-arrow" aria-hidden="true" />
@@ -637,7 +636,7 @@ export default function ImageEditorView({ src, name, saving, onClose, onCommit, 
             <div className="minimax-annotation-mosaic-modes"><CanvasSelectionItem selected={activeStyle.mosaicMode === 'mosaic'} data-tooltip={copy.mosaic} aria-label={copy.mosaic} onClick={() => updateStyle({ mosaicMode: 'mosaic' })}><Icon name="mosaic" /></CanvasSelectionItem><CanvasSelectionItem selected={activeStyle.mosaicMode === 'blur'} data-tooltip={copy.blur} aria-label={copy.blur} onClick={() => updateStyle({ mosaicMode: 'blur' })}><DropletIcon /></CanvasSelectionItem></div>
             <span className="minimax-annotation-divider" />
             <div className="minimax-annotation-mosaic-shapes">
-              <CanvasSelectionItem selected={activeStyle.mosaicShape === 'brush'} data-tooltip={copy.brushPaint} aria-label={copy.brushPaint} onClick={() => updateStyle({ mosaicShape: 'brush' })}><HandIcon /></CanvasSelectionItem>
+              <CanvasSelectionItem selected={activeStyle.mosaicShape === 'brush'} data-tooltip={copy.brushPaint} aria-label={copy.brushPaint} onClick={() => updateStyle({ mosaicShape: 'brush' })}><PaintbrushIcon /></CanvasSelectionItem>
               <div className="minimax-annotation-menu-wrap">{renderMenu({
                 open: brushSizeOpen,
                 onOpenChange: setBrushSizeOpen,

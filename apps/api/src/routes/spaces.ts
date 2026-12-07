@@ -256,7 +256,8 @@ export function spacesRoutes(ctx: RouterContext) {
                 actor: { type: "user", id: context.actor.userId },
                 spaceId: input.spaceId,
               });
-              const url = new URL(`/invite/${invite.token}`, deps.env.webOrigin).toString();
+              const inviteOrigin = deps.resolveInviteOrigin?.() ?? deps.env.webOrigin;
+              const url = new URL(`/invite/${invite.token}`, inviteOrigin).toString();
               const { email } = invite;
               const emailed = email
                 ? await sendInvitationEmail(deps, context.actor.userId, email.to, (locale) =>

@@ -47,7 +47,6 @@ export function usePaletteActions({
     computer: me?.computerSettingsEnabled === true && computersAreUnavailable(me?.sandboxProvider),
     billing: me?.billingEnabled === true,
     updates: Boolean(desktopBridge()?.update),
-    labs: Boolean(me?.labsAvailable.length),
   });
   return [
     {

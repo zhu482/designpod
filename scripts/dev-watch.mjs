@@ -11,9 +11,13 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const tsxCli = require.resolve("tsx/cli");
 
-const child = spawn(process.execPath, [tsxCli, "watch", ...process.argv.slice(2)], {
-  stdio: ["ignore", "inherit", "inherit"],
-});
+const child = spawn(
+  process.execPath,
+  [tsxCli, "watch", "--exclude", "**/data/**", ...process.argv.slice(2)],
+  {
+    stdio: ["ignore", "inherit", "inherit"],
+  },
+);
 
 const onSigint = () => child.kill("SIGINT");
 const onSigterm = () => child.kill("SIGTERM");

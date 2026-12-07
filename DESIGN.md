@@ -7,7 +7,8 @@ sources:
   sizes: packages/ui-tokens/src/layout.ts # control and row heights, corner radii (web reads control heights through packages/ui-web/src/lib/control-size.ts)
   icons: packages/ui-tokens/src/icons.ts # icon roles: the web's Lucide name, mobile's SF Symbol, Exact's symbol
   components: packages/ui-web/src/components/ui
-default-theme: dark
+default-theme: light
+# Ethereal Mist (light default) & Obsidian AI Studio; dark parity via [data-theme="dark"]
 surfaces: # bottom to top in dark mode; see "Surfaces" for light
   - background # page
   - sidebar # app navigation (same fill as background in dark)
@@ -65,8 +66,7 @@ One TypeScript file, `packages/ui-tokens/src/index.ts`, defines every palette:
 exposes each token as a Tailwind colour (`bg-card`, `text-muted-foreground`, `border-input`).
 Use those utilities. Opacity modifiers on a token (`bg-input/50`) are fine.
 
-Dark is the default theme (`:root`). Light applies under `[data-theme="light"]`. The `dark:`
-variant matches `[data-theme="dark"]`.
+Light (Ethereal Mist) is the product default theme (`[data-theme="light"]`), with full dark parity under `[data-theme="dark"]` (and `:root` fallback). The `dark:` variant matches `[data-theme="dark"]`. Canvas/studio bridges (`packages/loom-brand/src/loom-studio-tokens.css` and `loom-host.css`) must reference these CSS variables rather than redeclaring hex values.
 
 ### Surfaces
 
@@ -169,12 +169,12 @@ Text on a page starts on one vertical line, and trailing controls end on one lin
 All radii derive from `--radius` (0.75rem): `rounded-sm` −4px, `rounded-md` −2px, `rounded-lg`
 = radius, `rounded-xl` +4px, `rounded-2xl` +8px.
 
-| Radius         | Use                                                           |
-| -------------- | ------------------------------------------------------------- |
-| `rounded-lg`   | Controls, segmented tracks and items, menu items              |
-| `rounded-xl`   | Cards, settings groups, default dialogs                       |
-| `rounded-2xl`  | Large dialogs and overlays                                    |
-| `rounded-full` | Avatars, floating buttons, filter chips. Never action buttons |
+| Radius         | Use                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `rounded-md`   | Tiny controls (`xs` buttons/inputs, badges, tooltips — `6px`)                               |
+| `rounded-lg`   | Default form controls, toolbar/row buttons (`shape="default"`), menu items (`8px`)          |
+| `rounded-[16px]` | All modals, confirm dialogs, and raised cards (`16px`, pure `bg-dialog` / `bg-card`, no gray footer strip) |
+| `rounded-full` | Avatars, filter chips, floating bars, and primary/dialog CTA buttons (`Button shape="pill"`) |
 
 ## Elevation
 
@@ -245,8 +245,24 @@ prop only (`control-size.ts`), so controls side by side line up:
 | `text`                  | Inline action that reads as text                                                         |
 | `link`                  | Navigation inside copy                                                                   |
 | `destructive-secondary` | Remove, delete, leave or disconnect on an ordinary page: neutral, red on hover and press |
-| `destructive`           | The confirming button in a destructive confirmation (tinted red)                         |
+| `destructive`           | The confirming button in a destructive confirmation (solid `bg-destructive-fill` crimson with white text) |
 | `floating`              | Pill over scrolling content (glass)                                                      |
+
+Both `@opendesignbot/ui-web` `Button` and `@loom/components` `Button` share the same height scale (`xs: 24px`, `sm: 28px`, `default: 32px`, `lg: 36px`) and expose an explicit `shape?: "default" | "pill"` prop: use `shape="default"` (`8px`) in dense toolbars, tables, and form rows, and `shape="pill"` (`9999px`) for primary page CTAs, dialog footers, and floating bars.
+
+### Unified Component Baselines
+
+1. **ConfirmDialog**: Pure `bg-dialog` surface, `max-w-[400px]`, `16px` radius, editorial shadow, `28px` round top-right close button, no gray footer strip, pill Cancel + solid crimson `#BA1A1A` (`bg-destructive-fill`) Confirm. Zero `window.confirm()`.
+2. **Toast**: 100% routed through global top-center Sonner (`toast.*` / `dispatchLoomToast`). No local floating toast strips.
+3. **Modal / Dialog**: Matches ConfirmDialog shell (`16px` radius, `border-border/80`, `bg-dialog`, editorial shadow, `28px` round close, no heavy gray footer).
+4. **Tooltip**: Inverted `bg-foreground text-background`, `6px` radius, `12px` type, `8px` directional arrow (shared across main shell and canvas `.loom-tooltip`).
+5. **Spinner**: Single-arc `LoaderCircle` (`<Spinner />`) everywhere — never radial `Loader2`.
+6. **EmptyState**: Frameless centered icon badge (`size-10 rounded-xl bg-muted`) + title + description + optional pill CTA. Never dashed borders.
+7. **Error / Failure**: L1 global toast, L2 `InlineFieldError`, L3 `FailureStateCard` (`variant="bar"` or `"card"`). No glaring hand-rolled red boxes.
+8. **Form Controls**: Unified `32px` default height, `8px` radius (`rounded-lg`), `border-input`, and soft 3px focus ring (`focus:border-ring focus:ring-3 focus:ring-ring/30`) across both `@opendesignbot/ui-web` and `@loom/components`.
+9. **Menus & Tabs**: Standard action menus use compact `8px` `bg-popover` (`DropdownMenu` style A); complex card/model pickers use `16px` `bg-popover` (style B). Tabs allow only two variants: muted track with card active (`TabsList variant="default"`) for panels/toolbars and Obsidian pill active (`TabsList variant="pill"`) for page filters — no underline tabs.
+10. **Z-Index Ladder**: Strict 6-tier CSS tokens (`--z-sticky: 20` → `--z-drawer: 40` → `--z-popover: 50` → `--z-modal: 60` → `--z-confirm: 80` → `--z-toast: 100`).
+11. **Scrollbars, Skeletons & Badges**: Global 5px thin transparent-track scrollbar everywhere (including `.rk-scroll`); use `<Skeleton />` for loading placeholders and `<Badge variant="status" tone="success|warning|error|neutral" />` for status pills.
 
 One `default` button per view. Destructive actions go in menus or the bottom of an edit form,
 not repeated per row.

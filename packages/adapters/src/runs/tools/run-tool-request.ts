@@ -68,9 +68,11 @@ import {
   CATALOG_APPROVAL_TOOL,
   isSubagentToolExecution,
 } from "../lifecycle/run-effects.js";
+import { pickLoomText } from "@loom/engine";
 import { fleetPrepareDeps } from "../turn/run-model.js";
 import { refusal } from "../turn/tool-refusal.js";
 import { BUILTIN_AGENT_TOOL_NAMES, FLEET_WRITE_TOOL_NAMES_SET } from "./run-tool-selection.js";
+import { resolveRunLocale } from "./run-tools-loom-shared.js";
 import { holdSharedPageSave } from "./run-tools-pages.js";
 import { scheduleCreateRefusal, scheduleUpdatePreview } from "./run-tools-tasks.js";
 import { USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
@@ -103,6 +105,8 @@ export interface ToolRequest {
   cardUse: VaultCardUse | undefined;
   /** This browser_act call signs in with a saved login that asks first, approved like a card. */
   loginUse: VaultLoginUse | undefined;
+  /** Optional UI locale for user-facing approval copy (defaults to Simplified Chinese). */
+  locale?: string | null;
 }
 
 type ToolError = { error: string };
@@ -572,7 +576,8 @@ export async function prepareToolRequest(
     if (refused) return refused;
     args = request.args;
   }
-  applyLoomDestructiveApprovalHold(request);
+  const loomLocale = request.locale ?? (await resolveRunLocale(ctx));
+  applyLoomDestructiveApprovalHold(request, loomLocale);
   if (name === "update_bot" && !argumentGiven(args.bot_id)) {
     const refused = await prepareOwnBotUpdate(ctx, request);
     if (refused) return refused;
@@ -940,37 +945,265 @@ async function prepareOwnBotUpdate(
   return undefined;
 }
 
+const HIGH_RISK_CHROME_ACT_RE =
+  /(?:delete|remove|destroy|pay|checkout|purchase|transfer|publish|send|submit|删除|移除|支付|付款|转账|发布|提交|确认发送)/i;
+
+function readTrimmedStringArg(args: Record<string, unknown>, ...keys: readonly string[]): string {
+  for (const key of keys) {
+    const val = args[key];
+    if (typeof val === "string" && val.trim()) return val.trim();
+  }
+  return "";
+}
+
+function holdLoomApproval(request: ToolRequest, title: string, lines: string[]): void {
+  request.heldForApproval = true;
+  request.ignoresAllowRules = true;
+  request.fleetSummary = { title, lines, onceOnly: true };
+}
+
+function findHighRiskChromeActionDetail(args: Record<string, unknown>): string | null {
+  const steps = Array.isArray(args.actions) ? args.actions : Array.isArray(args.steps) ? args.steps : [];
+  for (const rawStep of steps) {
+    if (!rawStep || typeof rawStep !== "object") continue;
+    const step = rawStep as Record<string, unknown>;
+    const summaryParts = [
+      step.action,
+      step.type,
+      step.selector,
+      step.ref,
+      step.label,
+      step.text,
+      step.value,
+      step.description,
+    ]
+      .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      .join(" ");
+    if (summaryParts && HIGH_RISK_CHROME_ACT_RE.test(summaryParts)) {
+      return summaryParts.length > 120 ? `${summaryParts.slice(0, 117)}...` : summaryParts;
+    }
+  }
+  return null;
+}
+
 /**
- * High-impact Loom deletions (canvas project or Personal Library asset) always trigger a
- * single-use confirmation card so the assistant cannot silently wipe creative work.
+ * High-impact Loom deletions, external notifications, skill installs, and sensitive Chrome
+ * actions always trigger a single-use confirmation card so the assistant cannot act silently.
  */
-export function applyLoomDestructiveApprovalHold(request: ToolRequest): void {
-  if (request.name === "loom_manage_project" && request.args.action === "delete") {
-    const projectId =
-      typeof request.args.project_id === "string" ? request.args.project_id.trim() : "";
-    request.heldForApproval = true;
-    request.ignoresAllowRules = true;
-    request.fleetSummary = {
-      title: "删除 Loom 画布项目",
-      lines: [
-        projectId ? `目标项目：${projectId}` : "目标项目：未指定",
-        "此操作会删除该项目及其画布状态，且不可撤销。",
+export function applyLoomDestructiveApprovalHold(
+  request: ToolRequest,
+  locale?: string | null,
+): void {
+  const loc = locale ?? request.locale;
+  const action = readTrimmedStringArg(request.args, "action", "operation");
+
+  if (request.name === "loom_manage_project" && action === "delete") {
+    const projectId = readTrimmedStringArg(request.args, "project_id", "projectId");
+    holdLoomApproval(
+      request,
+      pickLoomText(loc, "删除画布项目", "Delete canvas project"),
+      [
+        projectId
+          ? pickLoomText(loc, `目标项目：${projectId}`, `Target project: ${projectId}`)
+          : pickLoomText(loc, "目标项目：未指定", "Target project: Unspecified"),
+        pickLoomText(
+          loc,
+          "此操作会删除该项目及其画布状态，且不可撤销。",
+          "This will permanently delete the project and its canvas state.",
+        ),
       ],
-      onceOnly: true,
-    };
+    );
     return;
   }
-  if (request.name === "loom_manage_library" && request.args.action === "delete_asset") {
-    const assetId = typeof request.args.asset_id === "string" ? request.args.asset_id.trim() : "";
-    request.heldForApproval = true;
-    request.ignoresAllowRules = true;
-    request.fleetSummary = {
-      title: "删除个人资料库素材",
-      lines: [
-        assetId ? `目标素材：${assetId}` : "目标素材：未指定",
-        "此操作会从个人资料库移除该素材，且不可撤销。",
+
+  if (request.name === "loom_manage_library" && action === "delete_asset") {
+    const assetId = readTrimmedStringArg(request.args, "asset_id", "assetId");
+    holdLoomApproval(
+      request,
+      pickLoomText(loc, "删除个人资料库素材", "Delete personal library asset"),
+      [
+        assetId
+          ? pickLoomText(loc, `目标素材：${assetId}`, `Target asset: ${assetId}`)
+          : pickLoomText(loc, "目标素材：未指定", "Target asset: Unspecified"),
+        pickLoomText(
+          loc,
+          "此操作会从个人资料库移除该素材，且不可撤销。",
+          "This will permanently remove the asset from your personal library.",
+        ),
       ],
-      onceOnly: true,
-    };
+    );
+    return;
+  }
+
+  if (request.name === "loom_design_system" && action === "delete") {
+    const target = readTrimmedStringArg(request.args, "asset_id", "id", "name");
+    holdLoomApproval(
+      request,
+      pickLoomText(loc, "删除设计规范（DESIGN.md）", "Delete design system (DESIGN.md)"),
+      [
+        target
+          ? pickLoomText(loc, `目标规范：${target}`, `Target design system: ${target}`)
+          : pickLoomText(loc, "目标规范：未指定", "Target design system: Unspecified"),
+        pickLoomText(
+          loc,
+          "此操作会从设计规范库永久移除该 DESIGN.md 及其历史版本。",
+          "This will permanently remove this DESIGN.md and its version history.",
+        ),
+      ],
+    );
+    return;
+  }
+
+  if (request.name === "loom_edit_canvas" && action === "delete") {
+    const nodeIds = Array.isArray(request.args.node_ids)
+      ? request.args.node_ids.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      : [];
+    const singleId = readTrimmedStringArg(request.args, "node_id", "card_id");
+    const count = nodeIds.length > 0 ? nodeIds.length : singleId ? 1 : 0;
+    const detail =
+      nodeIds.length > 0
+        ? pickLoomText(
+            loc,
+            `目标卡片 (${count})：${nodeIds.slice(0, 3).join("、")}${nodeIds.length > 3 ? "…" : ""}`,
+            `Target cards (${count}): ${nodeIds.slice(0, 3).join(", ")}${nodeIds.length > 3 ? "…" : ""}`,
+          )
+        : singleId
+          ? pickLoomText(loc, `目标卡片：${singleId}`, `Target card: ${singleId}`)
+          : pickLoomText(loc, "目标卡片：当前选中项", "Target card: Current selection");
+    holdLoomApproval(
+      request,
+      pickLoomText(loc, "删除画布卡片", "Delete canvas card"),
+      [
+        detail,
+        pickLoomText(
+          loc,
+          "此操作会从当前画布移除对应节点。",
+          "This will remove the selected node(s) from the canvas.",
+        ),
+      ],
+    );
+    return;
+  }
+
+  if (
+    request.name === "loom_notification" &&
+    (action === "send" || action === "test_channel")
+  ) {
+    const channelIds = Array.isArray(request.args.channel_ids)
+      ? request.args.channel_ids.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      : [];
+    const singleChannel = readTrimmedStringArg(request.args, "channel_id");
+    const targetDesc =
+      channelIds.length > 0
+        ? channelIds.join(pickLoomText(loc, "、", ", "))
+        : singleChannel || pickLoomText(loc, "未指定渠道", "Unspecified channel");
+    const preview =
+      readTrimmedStringArg(request.args, "title", "message", "text") ||
+      pickLoomText(loc, "(空消息)", "(empty message)");
+    const clippedPreview = preview.length > 80 ? `${preview.slice(0, 77)}...` : preview;
+    holdLoomApproval(
+      request,
+      pickLoomText(loc, "向外部消息渠道发送通知", "Send notification to external channel"),
+      [
+        pickLoomText(loc, `目标渠道：${targetDesc}`, `Target channel: ${targetDesc}`),
+        pickLoomText(loc, `发送内容：${clippedPreview}`, `Message: ${clippedPreview}`),
+      ],
+    );
+    return;
+  }
+
+  if (request.name === "loom_skill_marketplace" && action === "install") {
+    const target = readTrimmedStringArg(request.args, "slug", "skill_name", "name");
+    holdLoomApproval(
+      request,
+      pickLoomText(loc, "安装广场技能到本地工作区", "Install marketplace skill to workspace"),
+      [
+        target
+          ? pickLoomText(loc, `目标技能：${target}`, `Target skill: ${target}`)
+          : pickLoomText(loc, "目标技能：未指定", "Target skill: Unspecified"),
+        pickLoomText(
+          loc,
+          "安装后将向本地工作区写入技能文件并立即可用。",
+          "Installing will write the skill files into the local workspace.",
+        ),
+      ],
+    );
+    return;
+  }
+
+  if (request.name === "loom_habits" && action === "delete") {
+    const targetId = readTrimmedStringArg(request.args, "id", "rule_id", "board_id");
+    const kind = readTrimmedStringArg(request.args, "kind");
+    holdLoomApproval(
+      request,
+      pickLoomText(loc, "删除已沉淀的审美习惯", "Delete saved creative habit"),
+      [
+        pickLoomText(
+          loc,
+          `目标记录：${targetId || "未指定"}${kind ? ` (${kind})` : ""}`,
+          `Target entry: ${targetId || "Unspecified"}${kind ? ` (${kind})` : ""}`,
+        ),
+        pickLoomText(
+          loc,
+          "此操作会移除该条已学习或已确认的审美习惯。",
+          "This will remove the learned or confirmed creative habit.",
+        ),
+      ],
+    );
+    return;
+  }
+
+  if (request.name === "loom_user_chrome") {
+    if (action === "eval") {
+      const expr = readTrimmedStringArg(request.args, "script", "expression", "code");
+      holdLoomApproval(
+        request,
+        pickLoomText(loc, "在用户本机 Chrome 执行脚本", "Run script in local Chrome"),
+        [
+          expr
+            ? pickLoomText(
+                loc,
+                `脚本片段：${expr.slice(0, 90)}${expr.length > 90 ? "…" : ""}`,
+                `Script snippet: ${expr.slice(0, 90)}${expr.length > 90 ? "…" : ""}`,
+              )
+            : pickLoomText(
+                loc,
+                "在已登录标签页运行自定义脚本",
+                "Run custom script in a signed-in tab",
+              ),
+        ],
+      );
+      return;
+    }
+    if (action === "close_tab") {
+      const tabId = readTrimmedStringArg(request.args, "tab_id", "target_id", "url");
+      holdLoomApproval(
+        request,
+        pickLoomText(loc, "关闭用户本机 Chrome 标签页", "Close local Chrome tab"),
+        [
+          tabId
+            ? pickLoomText(loc, `目标标签页：${tabId}`, `Target tab: ${tabId}`)
+            : pickLoomText(loc, "将关闭本机浏览器标签页", "Will close the local browser tab"),
+        ],
+      );
+      return;
+    }
+    if (action === "act") {
+      const riskDetail = findHighRiskChromeActionDetail(request.args);
+      if (riskDetail) {
+        holdLoomApproval(
+          request,
+          pickLoomText(loc, "在用户本机 Chrome 执行高风险交互", "Perform high-risk action in local Chrome"),
+          [
+            pickLoomText(loc, `触发动作：${riskDetail}`, `Triggered action: ${riskDetail}`),
+            pickLoomText(
+              loc,
+              "检测到提交/发布/支付/删除类页面操作，请确认后继续。",
+              "Detected a submit, publish, payment, or delete action. Confirm to continue.",
+            ),
+          ],
+        );
+      }
+    }
   }
 }

@@ -1,0 +1,200 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-confirm, 80);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 21, 24, 0.34);
+  backdrop-filter: blur(4px);
+}
+
+.card {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 16px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, rgba(230, 231, 235, 0.85));
+  box-shadow:
+    0 18px 40px rgba(20, 21, 24, 0.12),
+    0 2px 6px rgba(20, 21, 24, 0.04);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--text, #141518);
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.27px;
+  font-weight: 600;
+  color: var(--text, #141518);
+  word-break: break-word;
+}
+
+.closeBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #5b5e66);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.closeBtn:hover:not(:disabled) {
+  background: var(--surface-subtle, #efeff2);
+  color: var(--text, #141518);
+}
+
+.closeBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.description {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 400;
+  color: var(--text-muted, #5b5e66);
+  text-wrap: pretty;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.cancelBtn {
+  border-radius: 9999px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e6e7eb);
+  color: var(--text, #141518);
+  padding: 6px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.cancelBtn:hover:not(:disabled) {
+  background: var(--surface-subtle, #f5f5f7);
+}
+
+.cancelBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.confirmBtn {
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  padding: 6px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 120ms ease-out;
+}
+
+.confirmBtn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.confirmBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.confirmDestructive {
+  background: #ba1a1a;
+  color: #ffffff;
+}
+
+.confirmDefault {
+  background: #141518;
+  color: #ffffff;
+}
+
+:global(.dark) .card,
+:global([data-theme="dark"]) .card,
+:global([data-loom-theme="dark"]) .card {
+  background: #1a1b1f;
+  border-color: rgba(46, 48, 55, 0.9);
+  color: #f5f5f7;
+}
+
+:global(.dark) .title,
+:global([data-theme="dark"]) .title,
+:global([data-loom-theme="dark"]) .title {
+  color: #f5f5f7;
+}
+
+:global(.dark) .description,
+:global([data-theme="dark"]) .description,
+:global([data-loom-theme="dark"]) .description,
+:global(.dark) .closeBtn,
+:global([data-theme="dark"]) .closeBtn,
+:global([data-loom-theme="dark"]) .closeBtn {
+  color: #a1a5ae;
+}
+
+:global(.dark) .closeBtn:hover:not(:disabled),
+:global([data-theme="dark"]) .closeBtn:hover:not(:disabled),
+:global([data-loom-theme="dark"]) .closeBtn:hover:not(:disabled) {
+  background: #26282e;
+  color: #f5f5f7;
+}
+
+:global(.dark) .cancelBtn,
+:global([data-theme="dark"]) .cancelBtn,
+:global([data-loom-theme="dark"]) .cancelBtn {
+  background: #1a1b1f;
+  border-color: #2e3037;
+  color: #f5f5f7;
+}
+
+:global(.dark) .cancelBtn:hover:not(:disabled),
+:global([data-theme="dark"]) .cancelBtn:hover:not(:disabled),
+:global([data-loom-theme="dark"]) .cancelBtn:hover:not(:disabled) {
+  background: #26282e;
+}
+
+:global(.dark) .confirmDestructive,
+:global([data-theme="dark"]) .confirmDestructive,
+:global([data-loom-theme="dark"]) .confirmDestructive {
+  background: #ffb4ab;
+  color: #690005;
+}
+
+:global(.dark) .confirmDefault,
+:global([data-theme="dark"]) .confirmDefault,
+:global([data-loom-theme="dark"]) .confirmDefault {
+  background: #f5f5f7;
+  color: #141518;
+}

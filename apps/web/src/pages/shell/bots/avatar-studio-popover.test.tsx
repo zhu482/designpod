@@ -9,6 +9,14 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({
+    t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
+    i18n: {
+      locale: "en",
+      _: (d: { message?: string; id?: string } | string) =>
+        typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+    },
+  }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 

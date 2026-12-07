@@ -82,6 +82,7 @@ export type BuildCardNodeArgs = {
   primaryImage?: WorkbenchImage;
   primaryImagePromptOpen?: boolean;
   primaryImageCropSaving?: boolean;
+  primaryImageCutoutBusy?: boolean;
   primaryImageActions: WorkbenchCardData['primaryImageActions'];
   callbacks: {
     onRemove: (instance: CanvasInstance) => void;

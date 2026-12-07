@@ -1,5 +1,6 @@
 import type { UIEvent } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
+import type { ComposerInputElement } from "./rich-inline-editor";
 
 /** Above one line (~28px); two lines clear this. */
 const COMPOSER_SINGLE_LINE_MAX_PX = 36;
@@ -24,18 +25,6 @@ function readComposerLayout(
   };
 }
 
-/** Hides the scrollbar while measuring and leaves the height at 0. */
-function measureTextareaHeight(textarea: HTMLTextAreaElement, width?: number) {
-  const { style } = textarea;
-  style.overflowY = "hidden";
-  if (width !== undefined) style.width = `${width}px`;
-  style.height = "0px";
-  const height = textarea.scrollHeight;
-  style.overflowY = "";
-  style.width = "";
-  return height;
-}
-
 export function spaceBetween(
   first: Pick<DOMRect, "left" | "right">,
   second: Pick<DOMRect, "left" | "right">,
@@ -43,16 +32,20 @@ export function spaceBetween(
   return Math.max(first.left, second.left) - Math.min(first.right, second.right);
 }
 
-function syncMirror(textarea: HTMLTextAreaElement, mirror: HTMLElement | null) {
-  if (!mirror) return;
-  mirror.style.direction = getComputedStyle(textarea).direction;
-  mirror.style.scrollbarGutter = textarea.scrollHeight > textarea.clientHeight ? "stable" : "";
-  mirror.scrollTop = textarea.scrollTop;
+function syncLeadingScroll(
+  input: HTMLElement,
+  leadingScroll: HTMLElement | null,
+) {
+  if (leadingScroll) {
+    leadingScroll.style.transform =
+      input.scrollTop > 0 ? `translateY(-${input.scrollTop}px)` : "";
+  }
 }
 
-export function useComposerLayout(draft: string, hasChips: boolean) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+export function useComposerLayout(draft: string, hasChips: boolean, layoutKey = "") {
+  const textareaRef = useRef<ComposerInputElement>(null);
   const mirrorRef = useRef<HTMLDivElement>(null);
+  const leadingScrollRef = useRef<HTMLDivElement>(null);
   const [composerExpanded, setComposerExpanded] = useState(false);
   const attachButtonRef = useRef<HTMLButtonElement>(null);
   const composerActionsRef = useRef<HTMLDivElement>(null);
@@ -68,17 +61,16 @@ export function useComposerLayout(draft: string, hasChips: boolean) {
     if (!el) return;
 
     function syncHeight() {
-      const textarea = textareaRef.current;
-      if (!textarea) return;
+      const input = textareaRef.current;
+      if (!input) return;
       const bar = composerBarRef.current;
       // A chip can switch the grid in this commit; keep the previous box as the animation start.
       if ((bar?.dataset.expanded === "true") === previousExpandedRef.current) {
         const layout = readComposerLayout(bar, composerFieldRef.current);
         if (layout) composerLayoutRef.current = layout;
       }
-      const contentHeight = measureTextareaHeight(textarea);
-      textarea.style.height = `${contentHeight}px`;
-      syncMirror(textarea, mirrorRef.current);
+      const contentHeight = Math.max(input.scrollHeight, Math.round(input.getBoundingClientRect().height));
+      syncLeadingScroll(input, leadingScrollRef.current);
       if (draft.length === 0) {
         setComposerExpanded(false);
         return;
@@ -93,44 +85,45 @@ export function useComposerLayout(draft: string, hasChips: boolean) {
       const besideControls =
         spaceBetween(attach.getBoundingClientRect(), actions.getBoundingClientRect()) -
         2 * COMPOSER_ONE_LINE_GAP_PX;
-      const heightBeside = measureTextareaHeight(
-        textarea,
-        besideControls - COMPOSER_COLLAPSE_SLACK_PX,
-      );
-      textarea.style.height = `${contentHeight}px`;
-      syncMirror(textarea, mirrorRef.current);
-      if (heightBeside <= COMPOSER_SINGLE_LINE_MAX_PX) setComposerExpanded(false);
+      const currentWidth = input.getBoundingClientRect().width;
+      if (
+        besideControls > COMPOSER_COLLAPSE_SLACK_PX &&
+        currentWidth > 0 &&
+        currentWidth <= besideControls - COMPOSER_COLLAPSE_SLACK_PX &&
+        contentHeight <= COMPOSER_SINGLE_LINE_MAX_PX
+      ) {
+        setComposerExpanded(false);
+      }
     }
 
     syncHeight();
     let lastWidth = el.getBoundingClientRect().width;
     const observer = new ResizeObserver(() => {
-      const textarea = textareaRef.current;
-      if (!textarea) return;
-      const width = textarea.getBoundingClientRect().width;
+      const input = textareaRef.current;
+      if (!input) return;
+      const width = input.getBoundingClientRect().width;
       if (width === lastWidth) return;
       lastWidth = width;
       syncHeight();
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [draft]);
+  }, [draft, layoutKey]);
 
   useLayoutEffect(() => {
     if (previousExpandedRef.current === expanded) return;
     previousExpandedRef.current = expanded;
     const bar = composerBarRef.current;
     const field = composerFieldRef.current;
-    const textarea = textareaRef.current;
+    const input = textareaRef.current;
     const start = composerLayoutRef.current;
-    if (!bar || !field || !textarea) return;
-    textarea.style.height = `${measureTextareaHeight(textarea)}px`;
-    syncMirror(textarea, mirrorRef.current);
+    if (!bar || !field || !input) return;
+    syncLeadingScroll(input, leadingScrollRef.current);
     const resting = readComposerLayout(bar, field);
     // A send or a cleared draft snaps back; nothing is left to follow.
     if (
       !start ||
-      textarea.value === "" ||
+      input.value === "" ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       if (resting) composerLayoutRef.current = resting;
@@ -171,9 +164,10 @@ export function useComposerLayout(draft: string, hasChips: boolean) {
   }, [expanded]);
   return {
     textareaRef,
-    onTextareaScroll: (event: UIEvent<HTMLTextAreaElement>) =>
-      syncMirror(event.currentTarget, mirrorRef.current),
+    onTextareaScroll: (event: UIEvent<HTMLDivElement>) =>
+      syncLeadingScroll(event.currentTarget, leadingScrollRef.current),
     mirrorRef,
+    leadingScrollRef,
     attachButtonRef,
     composerActionsRef,
     composerBarRef,

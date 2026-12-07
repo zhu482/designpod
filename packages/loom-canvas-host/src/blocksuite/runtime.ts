@@ -6,6 +6,7 @@ import { effects as registerBlocksuiteBlocksEffects } from "@blocksuite/blocks/e
 import { effects as registerBlocksuitePresetsEffects } from "@blocksuite/presets/effects";
 import { DocCollection, Schema } from "@blocksuite/store";
 import { signal } from "@preact/signals-core";
+import { pickLocaleText } from "../locale-utils";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "../openbot-color-scheme";
 import { installBlocksuiteI18n } from "./blocksuite-i18n";
 import { applyLoomBlocksuiteSkin } from "./loom-skin";
@@ -95,11 +96,11 @@ export function isMarkdownFilePath(filePath: string): boolean {
   return /\.(md|markdown)$/i.test(filePath.trim());
 }
 
-export function reasoningDisplayName(filePath: string): string {
+export function reasoningDisplayName(filePath: string, locale?: string | null): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
   const stem = leaf.replace(/\.(reasoning|sketch)\.json$/i, "");
   if (!stem || /^canvas-(basic-)?(sketch|reasoning)-[a-z0-9-]+$/i.test(stem)) {
-    return "白板";
+    return pickLocaleText(locale, "白板", "Whiteboard");
   }
   return stem;
 }

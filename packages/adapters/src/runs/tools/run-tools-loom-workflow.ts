@@ -1,20 +1,53 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
-import type { LoomWorkflowRun, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
+import { basename, extname, join, resolve } from "node:path";
+import type {
+  LoomWorkflowApprovalSubmitInput,
+  LoomWorkflowEdge,
+  LoomWorkflowNode,
+  LoomWorkflowNodeKind,
+  LoomWorkflowRun,
+  LoomWorkflowStepRun,
+} from "@loom/contracts/workflow-graph";
+import { LOOM_WORKFLOW_NODE_KINDS } from "@loom/contracts/workflow-graph";
+import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
 import { buildLoomCanvasMapForPrompt } from "@loom/engine/canvas-context";
+import { assertOutboundHttpUrl } from "@loom/engine/inspiration/public-fetch";
+import { readLoomBotDisabledSkillsSync } from "@loom/engine/lifecycle-cleanup";
+import { createLoomMcpServer } from "@loom/engine/mcp-server";
+import {
+  deliverToNotificationChannel,
+  LoomNotificationChannelStore,
+} from "@loom/engine/notification-channels";
+import { convertCanvasStateToWorkflowGraph } from "@loom/engine/workflows/canvas-to-workflow";
+import { matchWorkflowsByIntent } from "@loom/engine/workflows/workflow-match";
+import { createDefaultPresetWorkflows } from "@loom/engine/workflows/workflow-presets";
 import { LoomWorkflowRunner } from "@loom/engine/workflows/workflow-runner";
+import { pickLoomText } from "@loom/engine";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
 import { runOneShotModelPrompt } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
+  applyCanvasOpOnProject,
+  createAesSecretCipher,
   getLoomServices,
+  getRunLocale,
   resolveLoomWorkspacePathForRun,
+  resolveRunLocale,
   resolveTargetProjectId,
+  sanitizeSegment,
   scopedKeyForRun,
+  upsertNodeOnCanvas,
 } from "./run-tools-loom-shared.js";
 
 const DEFAULT_WAIT_MS = 12_000;
 const MAX_WAIT_MS = 25_000;
+const activeRunnersByRunId = new Map<string, LoomWorkflowRunner>();
+
+function isTerminalRunStatus(status: LoomWorkflowRun["status"]): boolean {
+  return status === "succeeded" || status === "failed" || status === "cancelled";
+}
 
 function formatRunSummary(run: LoomWorkflowRun) {
   const steps = Object.values(run.stepRuns).map((step: LoomWorkflowStepRun) => ({
@@ -26,6 +59,8 @@ function formatRunSummary(run: LoomWorkflowRun) {
     ...(step.outputPath ? { outputPath: step.outputPath } : {}),
     ...(step.outputImageUrl ? { outputImageUrl: step.outputImageUrl } : {}),
     ...(step.outputAssetIds?.length ? { outputAssetIds: step.outputAssetIds } : {}),
+    ...(step.approvalQuestions?.length ? { approvalQuestions: step.approvalQuestions } : {}),
+    ...(step.approvalAnswers ? { approvalAnswers: step.approvalAnswers } : {}),
     ...(step.error ? { error: step.error } : {}),
   }));
 
@@ -42,20 +77,41 @@ function formatRunSummary(run: LoomWorkflowRun) {
   };
 }
 
-function buildWorkflowRunner(ctx: RunContext, spaceKey: string): LoomWorkflowRunner {
+function buildWorkflowRunner(
+  ctx: RunContext,
+  spaceKey: string,
+  explicitLocale?: string | null,
+): LoomWorkflowRunner {
+  const locale = explicitLocale ?? getRunLocale(ctx);
   const dataDir = ctx.deps.dataDir!;
   const services = getLoomServices(dataDir);
   const store = services.getWorkflowStore(spaceKey);
   const assetStore = services.getPersonalAssetStore(spaceKey);
-  const imageCacheDir = join(resolve(dataDir), "loom-engine", "workflow-asset-cache", spaceKey);
+  const engineDataRoot = join(resolve(dataDir), "loom-engine");
+  const notificationChannelStore = new LoomNotificationChannelStore(
+    engineDataRoot,
+    createAesSecretCipher(resolveEncryptionKey(process.env)),
+  );
+  const imageCacheDir = join(engineDataRoot, "workflow-asset-cache", spaceKey);
 
   return new LoomWorkflowRunner({
     store,
-    runLlmPrompt: async (prompt, imagePaths) => {
+    runLlmPrompt: async (prompt, imagePaths, options) => {
       if (!ctx.runModel) {
-        throw new Error("当前运行未配置可用文本模型，无法执行工作流 AI 节点。");
+        throw new Error(
+          pickLoomText(
+            locale,
+            "当前运行未配置可用文本模型，无法执行工作流 AI 节点。",
+            "No text model is configured for this run to execute workflow AI nodes.",
+          ),
+        );
       }
-      return runOneShotModelPrompt(ctx.runModel, { prompt, imagePaths });
+      return runOneShotModelPrompt(ctx.runModel, {
+        prompt,
+        imagePaths,
+        ...(typeof options?.maxTokens === "number" ? { maxTokens: options.maxTokens } : {}),
+        ...(typeof options?.timeoutMs === "number" ? { timeoutMs: options.timeoutMs } : {}),
+      });
     },
     readCanvasContext: async (input) => {
       const wsPath = resolveLoomWorkspacePathForRun(
@@ -130,13 +186,325 @@ function buildWorkflowRunner(ctx: RunContext, spaceKey: string): LoomWorkflowRun
         ...(input.images && input.images.length > 0 ? { images: input.images } : {}),
         ...(input.projectId ? { projectId: input.projectId } : {}),
       });
-      const done = await services.mediaService.waitForTask(task.taskId, 90_000);
+      const done = await services.mediaService.waitForTask(task.taskId, 240_000);
       if (done.status === "failed" || done.status === "interrupted") {
         throw new Error(done.error || "Workflow media generation failed.");
       }
+      if (done.status !== "done" || !done.file?.path) {
+        throw new Error(done.error || "Workflow media generation timed out.");
+      }
+      const cleanAgent = input.agentId || "default";
+      const outPath = done.file.path;
       return {
         id: done.taskId,
-        ...(done.file?.name ? { outputPath: done.file.name } : {}),
+        outputPath: outPath,
+        previewUrl: `/api/loom/files/agent/${encodeURIComponent(cleanAgent)}/${outPath
+          .split("/")
+          .map(encodeURIComponent)
+          .join("/")}`,
+      };
+    },
+    saveArtifactToCanvas: async (input) => {
+      const cleanAgent = sanitizeSegment(input.agentId) ?? ctx.bot.id;
+      const compositeKey = `${spaceKey}::${cleanAgent}`;
+      const isHtml = input.kind === "webpage";
+      const safeSlug =
+        input.title
+          .replace(/[^\p{L}\p{N}_-]+/gu, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 48) || "workflow-output";
+      const ext = isHtml ? "html" : "md";
+      const relPath =
+        input.imagePath?.trim() ||
+        `workflows/outputs/${Date.now().toString(36)}-${safeSlug}.${ext}`;
+      if (!input.imagePath && typeof input.content === "string") {
+        await services.canvasStore.writeFile({
+          agentId: compositeKey,
+          path: relPath,
+          text: input.content,
+        });
+      }
+      const savedLib = await assetStore
+        .saveFromWorkspaceFile(services.canvasStore, {
+          agentId: compositeKey,
+          path: relPath,
+          name: input.title || basename(relPath),
+        })
+        .catch(() => null);
+      let cardId: string | undefined;
+      if (input.deliverToCanvas !== false) {
+        const targetProjectId =
+          input.projectId || (await resolveTargetProjectId(services.canvasStore, compositeKey));
+        const nodeKind =
+          input.kind === "image"
+            ? "image"
+            : input.kind === "video"
+              ? "video"
+              : input.kind === "slides"
+                ? "presentation"
+                : input.kind === "webpage"
+                  ? "webpage"
+                  : input.kind === "whiteboard"
+                    ? "sketch"
+                    : "document";
+        const upserted = await upsertNodeOnCanvas(services.canvasStore, compositeKey, {
+          projectId: targetProjectId,
+          kind: nodeKind,
+          title: input.title,
+          filePath: relPath,
+          ...(typeof input.content === "string" && !isHtml
+            ? { content: input.content.slice(0, 2000) }
+            : {}),
+        }).catch(() => null);
+        cardId = upserted?.nodeId;
+      }
+      return {
+        path: relPath,
+        ...(savedLib?.id ? { assetId: savedLib.id } : {}),
+        ...(cardId ? { cardId } : {}),
+      };
+    },
+    writeWorkspaceFile: async (input) => {
+      const cleanAgent = sanitizeSegment(input.agentId) ?? ctx.bot.id;
+      const compositeKey = `${spaceKey}::${cleanAgent}`;
+      await services.canvasStore.writeFile({
+        agentId: compositeKey,
+        path: input.path,
+        text: input.content,
+      });
+      const savedLib = await assetStore
+        .saveFromWorkspaceFile(services.canvasStore, {
+          agentId: compositeKey,
+          path: input.path,
+          name: input.title || basename(input.path),
+        })
+        .catch(() => null);
+      return { path: input.path, ...(savedLib?.id ? { assetId: savedLib.id } : {}) };
+    },
+    deliverChannelMessage: async (input) => {
+      const cleanAgent = sanitizeSegment(input.targetBotId) ?? ctx.bot.id;
+      const compositeKey = `${spaceKey}::${cleanAgent}`;
+      const logRel = `workflows/channel-inbox-${Date.now().toString(36)}.md`;
+      await services.canvasStore.writeFile({
+        agentId: compositeKey,
+        path: logRel,
+        text: pickLoomText(
+          locale,
+          `# 来自工作流「${input.workflowName}」的同步消息\n\n${input.message}`,
+          `# Message from workflow "${input.workflowName}"\n\n${input.message}`,
+        ),
+      });
+      return {
+        delivered: true,
+        summary: pickLoomText(
+          locale,
+          `已同步发送给助手「${cleanAgent}」（留档：${logRel}）`,
+          `Delivered to assistant "${cleanAgent}" (logged at ${logRel})`,
+        ),
+      };
+    },
+    deliverNotificationChannels: async (input) => {
+      const summaries: string[] = [];
+      const errors: string[] = [];
+      for (const channelId of input.channelIds) {
+        const channel = notificationChannelStore.getDecrypted(spaceKey, channelId);
+        if (!channel) {
+          errors.push(
+            pickLoomText(locale, `找不到渠道 ${channelId}`, `Channel not found: ${channelId}`),
+          );
+          continue;
+        }
+        if (!channel.enabled) {
+          errors.push(
+            pickLoomText(
+              locale,
+              `渠道「${channel.name}」已停用`,
+              `Channel "${channel.name}" is disabled`,
+            ),
+          );
+          continue;
+        }
+        try {
+          const res = await deliverToNotificationChannel(channel, {
+            title: input.title,
+            message: input.message,
+            workflowName: input.workflowName,
+            runId: input.runId,
+          });
+          summaries.push(res.summary);
+        } catch (err) {
+          const errText = err instanceof Error ? err.message : String(err);
+          errors.push(
+            pickLoomText(locale, `${channel.name}：${errText}`, `${channel.name}: ${errText}`),
+          );
+        }
+      }
+      const summaryParts = [...summaries];
+      const sep = pickLoomText(locale, "；", "; ");
+      if (errors.length > 0 && summaries.length > 0) {
+        summaryParts.push(
+          pickLoomText(
+            locale,
+            `部分失败（${errors.join("；")}）`,
+            `Partial failure (${errors.join("; ")})`,
+          ),
+        );
+      }
+      return {
+        deliveredCount: summaries.length,
+        summary:
+          summaryParts.join(sep) ||
+          errors.join(sep) ||
+          pickLoomText(locale, "未发送任何消息", "No messages delivered"),
+        ...(errors.length > 0 ? { errors } : {}),
+      };
+    },
+    sendWebhook: async (input) => {
+      const parsed = await assertOutboundHttpUrl(input.url);
+      const res = await fetch(parsed.toString(), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(input.payload),
+        signal: AbortSignal.timeout(15_000),
+      });
+      return { status: res.status };
+    },
+    getDisabledSkillsForAgent: (agentId) =>
+      readLoomBotDisabledSkillsSync(dataDir, ctx.run.spaceId, agentId),
+    runBrowserAction: async (input) => {
+      const browserService = getSharedLoomBrowserService(engineDataRoot);
+      const sessionId = `wf-browser-${randomUUID().slice(0, 8)}`;
+      try {
+        if (input.url) {
+          await browserService.navigate(
+            sessionId,
+            { action: "load", url: input.url },
+            "desktop",
+            ctx.run.spaceId,
+            { actor: "ai" },
+          );
+        }
+        const action = input.action ?? "extract";
+        if (action === "snapshot") {
+          const snap = await browserService.snapshot(sessionId, { actor: "ai" });
+          const text =
+            snap.snapshot ||
+            pickLoomText(
+              locale,
+              `已打开 ${snap.url} (${Object.keys(snap.refs).length} 个交互元素)`,
+              `Opened ${snap.url} (${Object.keys(snap.refs).length} interactive elements)`,
+            );
+          return { text, url: snap.url };
+        }
+        if (action === "screenshot") {
+          const shot = await browserService.captureScreenshot(sessionId, { actor: "ai" });
+          const cleanAgent = sanitizeSegment(input.agentId) ?? ctx.bot.id;
+          const compositeKey = `${spaceKey}::${cleanAgent}`;
+          const relPath = `workflows/screenshots/wf-shot-${Date.now().toString(36)}.png`;
+          await services.canvasStore.writeFile({
+            agentId: compositeKey,
+            path: relPath,
+            base64: shot.bytes.toString("base64"),
+          });
+          return {
+            text: pickLoomText(
+              locale,
+              `已截取网页画面：${shot.title} (${shot.url})`,
+              `Captured webpage screenshot: ${shot.title} (${shot.url})`,
+            ),
+            url: shot.url,
+            screenshotPath: relPath,
+          };
+        }
+        if (action === "open") {
+          return {
+            text: input.url
+              ? pickLoomText(locale, `已打开网页：${input.url}`, `Opened webpage: ${input.url}`)
+              : pickLoomText(locale, "浏览器会话已就绪", "Browser session ready"),
+            ...(input.url ? { url: input.url } : {}),
+          };
+        }
+        const page = await browserService.extractPageContent(sessionId, { actor: "ai" });
+        return {
+          text: `# ${page.title}\nURL: ${page.url}\n\n${page.text.slice(0, 4000)}`,
+          url: page.url,
+        };
+      } finally {
+        await browserService.closeSession(sessionId).catch(() => undefined);
+      }
+    },
+    invokeTool: async (input) => {
+      if (input.toolName === "loom_run_workflow") {
+        throw new Error(
+          pickLoomText(
+            locale,
+            "工作流 tool 节点禁止调用 loom_run_workflow，请改用 subworkflow 节点。",
+            "Workflow tool nodes cannot invoke loom_run_workflow; use a subworkflow node instead.",
+          ),
+        );
+      }
+      const mcp = createLoomMcpServer({
+        dataDir,
+        spaceId: ctx.run.spaceId,
+        agentId: sanitizeSegment(input.agentId) ?? ctx.bot.id,
+      });
+      const res = await mcp.callTool(input.toolName, input.args);
+      const text = res.content.map((c) => c.text).join("\n").trim();
+      if (res.isError) {
+        throw new Error(
+          text || pickLoomText(locale, `工具 ${input.toolName} 执行失败`, `Tool ${input.toolName} failed`),
+        );
+      }
+      return {
+        text:
+          text ||
+          pickLoomText(locale, `工具 ${input.toolName} 执行完成`, `Tool ${input.toolName} completed`),
+        data: res.structuredContent,
+      };
+    },
+    executeCanvasOp: async (input) => {
+      const cleanAgent = sanitizeSegment(input.agentId) ?? ctx.bot.id;
+      const compositeKey = `${spaceKey}::${cleanAgent}`;
+      const projectId =
+        input.projectId || (await resolveTargetProjectId(services.canvasStore, compositeKey));
+      if (input.operation === "touch_card") {
+        const cardId = typeof input.args.cardId === "string" ? input.args.cardId : "";
+        if (!cardId) {
+          throw new Error(pickLoomText(locale, "touch_card 需要提供 cardId", "touch_card requires cardId"));
+        }
+        const applied = await applyCanvasOpOnProject(services.canvasStore, compositeKey, projectId, {
+          type: "touch-card",
+          id: cardId,
+          ...(typeof input.args.note === "string" ? { note: input.args.note } : {}),
+        });
+        return {
+          text: pickLoomText(locale, `已刷新画布卡片 ${cardId}`, `Refreshed canvas card ${cardId}`),
+          cardId,
+          data: applied,
+        };
+      }
+      const title =
+        (typeof input.args.title === "string" && input.args.title.trim()) ||
+        pickLoomText(locale, "工作流画布卡片", "Workflow Canvas Card");
+      const kind = (typeof input.args.kind === "string" && input.args.kind.trim()) || "document";
+      const upserted = await upsertNodeOnCanvas(services.canvasStore, compositeKey, {
+        projectId,
+        ...(typeof input.args.cardId === "string" && input.args.cardId.trim()
+          ? { cardId: input.args.cardId.trim() }
+          : {}),
+        kind: kind as never,
+        title,
+        ...(typeof input.args.content === "string" ? { content: input.args.content } : {}),
+        ...(typeof input.args.filePath === "string" ? { filePath: input.args.filePath } : {}),
+      });
+      return {
+        text: pickLoomText(
+          locale,
+          `已更新画布卡片「${title}」(${upserted.nodeId})`,
+          `Updated canvas card "${title}" (${upserted.nodeId})`,
+        ),
+        cardId: upserted.nodeId,
+        data: upserted,
       };
     },
   });
@@ -153,9 +521,47 @@ async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
     typeof call.args.workflow_id === "string" && call.args.workflow_id.trim()
       ? call.args.workflow_id.trim()
       : undefined;
+  const intentText =
+    typeof call.args.intent === "string" && call.args.intent.trim() ? call.args.intent.trim() : "";
+  const explicitAction =
+    typeof call.args.action === "string" && call.args.action.trim()
+      ? call.args.action.trim()
+      : undefined;
+  const action = explicitAction ?? (workflowId ? "get" : intentText ? "match_intent" : "list");
 
   try {
-    if (workflowId) {
+    if (action === "match_intent") {
+      if (!intentText) {
+        return call.finish({ error: "intent is required when action='match_intent'." });
+      }
+      const matches = matchWorkflowsByIntent(store.list(), intentText);
+      return call.finish({ ok: true, action: "match_intent", intent: intentText, matches });
+    }
+
+    if (action === "list_presets") {
+      const existingNames = new Set(store.list().map((wf) => wf.name.trim().toLowerCase()));
+      const presets = createDefaultPresetWorkflows().map((preset, index) => ({
+        index: index + 1,
+        name: preset.name,
+        description: preset.description ?? "",
+        nodeCount: preset.nodes.length,
+        edgeCount: preset.edges.length,
+        alreadyInSpace: existingNames.has(preset.name.trim().toLowerCase()),
+        nodes: preset.nodes.map((n) => ({
+          id: n.id,
+          kind: n.kind,
+          title: n.title,
+          config: n.config,
+        })),
+        edges: preset.edges,
+      }));
+      return call.finish({ ok: true, action: "list_presets", presets });
+    }
+
+    if (action === "get" || workflowId) {
+      if (!workflowId) {
+        return call.finish({ error: "workflow_id is required when action='get'." });
+      }
       const wf = store.get(workflowId);
       if (!wf) {
         return call.finish({ error: `Workflow not found: ${workflowId}` });
@@ -172,11 +578,17 @@ async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
             kind: node.kind,
             title: node.title,
             ...(node.subtitle ? { subtitle: node.subtitle } : {}),
+            position: node.position,
+            config: node.config,
           })),
           edges: wf.edges,
         },
         recentRuns: runs,
       });
+    }
+
+    if (action !== "list") {
+      return call.finish({ error: `Unsupported loom_list_workflows action: ${action}` });
     }
 
     const workflows = store.list().map((wf) => {
@@ -204,22 +616,164 @@ async function loomListWorkflows(ctx: RunContext, call: ToolCall) {
   }
 }
 
+async function waitForWorkflowWindow(
+  runner: LoomWorkflowRunner,
+  store: ReturnType<ReturnType<typeof getLoomServices>["getWorkflowStore"]>,
+  runId: string,
+  waitMs: number,
+  fallbackRun: LoomWorkflowRun,
+): Promise<LoomWorkflowRun> {
+  // Always auto-evict the cached runner once the workflow settles so RunContext / credentials cannot leak.
+  void runner.waitForIdle(runId).finally(() => {
+    const current = store.getRun(runId);
+    if (!current || isTerminalRunStatus(current.status)) {
+      if (activeRunnersByRunId.get(runId) === runner) {
+        activeRunnersByRunId.delete(runId);
+      }
+    }
+  });
+  if (waitMs > 0) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        runner.waitForIdle(runId),
+        new Promise<void>((resolveTimer) => {
+          timer = setTimeout(resolveTimer, waitMs);
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  const latest = store.getRun(runId) ?? fallbackRun;
+  if (isTerminalRunStatus(latest.status)) {
+    activeRunnersByRunId.delete(runId);
+  }
+  return latest;
+}
+
 async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
   }
-  const action = call.args.action === "status" ? "status" : "start";
+  const rawAction =
+    typeof call.args.action === "string" && call.args.action.trim()
+      ? call.args.action.trim()
+      : "start";
+  const action = rawAction === "status" ? "get_status" : rawAction;
   const services = getLoomServices(ctx.deps.dataDir);
   const store = services.getWorkflowStore(scoped.spaceKey);
+  const locale = await resolveRunLocale(ctx);
+
+  const rawWait =
+    typeof call.args.wait_ms === "number" && Number.isFinite(call.args.wait_ms)
+      ? Math.trunc(call.args.wait_ms)
+      : DEFAULT_WAIT_MS;
+  const waitMs = Math.max(0, Math.min(MAX_WAIT_MS, rawWait));
 
   try {
-    if (action === "status") {
+    if (action === "get_status") {
       const runId = typeof call.args.run_id === "string" ? call.args.run_id.trim() : "";
-      if (!runId) return call.finish({ error: "run_id is required when action='status'." });
+      if (!runId)
+        return call.finish({ error: "run_id is required when inspecting workflow status." });
       const run = store.getRun(runId);
       if (!run) return call.finish({ error: `Workflow run not found: ${runId}` });
       return call.finish({ ok: true, run: formatRunSummary(run) });
+    }
+
+    if (action === "approve_step") {
+      const runId = typeof call.args.run_id === "string" ? call.args.run_id.trim() : "";
+      if (!runId) return call.finish({ error: "run_id is required when action='approve_step'." });
+      const existingRun = store.getRun(runId);
+      if (!existingRun) return call.finish({ error: `Workflow run not found: ${runId}` });
+
+      const requestedNodeId =
+        typeof call.args.node_id === "string" && call.args.node_id.trim()
+          ? call.args.node_id.trim()
+          : (existingRun.waitingNodeId ?? "");
+      if (!requestedNodeId) {
+        return call.finish({
+          error: "node_id is required when the run does not currently have a waitingNodeId.",
+        });
+      }
+
+      const rawAnswers = isRecord(call.args.answers) ? call.args.answers : undefined;
+      const answers = rawAnswers
+        ? Object.fromEntries(
+            Object.entries(rawAnswers).filter(
+              (entry): entry is [string, string] => typeof entry[1] === "string",
+            ),
+          )
+        : undefined;
+      const rawMulti = isRecord(call.args.multi_answers) ? call.args.multi_answers : undefined;
+      const multiAnswers = rawMulti
+        ? Object.fromEntries(
+            Object.entries(rawMulti)
+              .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
+              .map(([k, arr]) => [k, arr.filter((v): v is string => typeof v === "string")]),
+          )
+        : undefined;
+
+      const approvalInput: LoomWorkflowApprovalSubmitInput = {
+        ...(answers ? { answers } : {}),
+        ...(multiAnswers ? { multiAnswers } : {}),
+        ...(typeof call.args.skipped === "boolean" ? { skipped: call.args.skipped } : {}),
+        ...(typeof call.args.regenerate === "boolean" ? { regenerate: call.args.regenerate } : {}),
+        ...(typeof call.args.custom_note === "string" ? { customNote: call.args.custom_note } : {}),
+      };
+
+      const runner =
+        activeRunnersByRunId.get(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
+      activeRunnersByRunId.set(runId, runner);
+      const updated = runner.submitApproval(runId, requestedNodeId, approvalInput);
+      const latest = await waitForWorkflowWindow(runner, store, runId, waitMs, updated);
+      return call.finish({
+        ok: true,
+        action: "approve_step",
+        completed: isTerminalRunStatus(latest.status),
+        run: formatRunSummary(latest),
+      });
+    }
+
+    if (action === "rerun_step") {
+      const runId = typeof call.args.run_id === "string" ? call.args.run_id.trim() : "";
+      if (!runId) return call.finish({ error: "run_id is required when action='rerun_step'." });
+      const nodeId = typeof call.args.node_id === "string" ? call.args.node_id.trim() : "";
+      if (!nodeId) return call.finish({ error: "node_id is required when action='rerun_step'." });
+      const cascade = call.args.cascade !== false;
+
+      const runner =
+        activeRunnersByRunId.get(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
+      activeRunnersByRunId.set(runId, runner);
+      const updated = runner.rerunStep(runId, nodeId, cascade);
+      const latest = await waitForWorkflowWindow(runner, store, runId, waitMs, updated);
+      return call.finish({
+        ok: true,
+        action: "rerun_step",
+        completed: isTerminalRunStatus(latest.status),
+        run: formatRunSummary(latest),
+      });
+    }
+
+    if (action === "cancel") {
+      const runId = typeof call.args.run_id === "string" ? call.args.run_id.trim() : "";
+      if (!runId) return call.finish({ error: "run_id is required when action='cancel'." });
+      const runner =
+        activeRunnersByRunId.get(runId) ?? buildWorkflowRunner(ctx, scoped.spaceKey, locale);
+      const cancelled = runner.cancelRun(runId);
+      activeRunnersByRunId.delete(runId);
+      return call.finish({
+        ok: true,
+        action: "cancel",
+        cancelled: true,
+        run: formatRunSummary(cancelled),
+      });
+    }
+
+    if (action !== "start") {
+      return call.finish({ error: `Unsupported loom_run_workflow action: ${rawAction}` });
     }
 
     const workflowId =
@@ -237,34 +791,475 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
       : undefined;
     const triggerInput =
       typeof call.args.trigger_input === "string" ? call.args.trigger_input : undefined;
-    const rawWait =
-      typeof call.args.wait_ms === "number" && Number.isFinite(call.args.wait_ms)
-        ? Math.trunc(call.args.wait_ms)
-        : DEFAULT_WAIT_MS;
-    const waitMs = Math.max(0, Math.min(MAX_WAIT_MS, rawWait));
 
-    const runner = buildWorkflowRunner(ctx, scoped.spaceKey);
+    const runner = buildWorkflowRunner(ctx, scoped.spaceKey, locale);
     const started = runner.startRun(workflowId, {
       ...(triggerInput !== undefined ? { triggerInput } : {}),
       agentId: scoped.agentId,
       ...(projectId ? { projectId } : {}),
     });
+    activeRunnersByRunId.set(started.id, runner);
 
-    if (waitMs > 0) {
-      await Promise.race([
-        runner.waitForIdle(started.id),
-        new Promise<void>((resolveTimer) => setTimeout(resolveTimer, waitMs)),
-      ]);
-    }
-
-    const latest = store.getRun(started.id) ?? started;
+    const latest = await waitForWorkflowWindow(runner, store, started.id, waitMs, started);
     return call.finish({
       ok: true,
-      completed:
-        latest.status === "succeeded" ||
-        latest.status === "failed" ||
-        latest.status === "cancelled",
+      completed: isTerminalRunStatus(latest.status),
       run: formatRunSummary(latest),
+    });
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+const VALID_NODE_KINDS = new Set<string>(LOOM_WORKFLOW_NODE_KINDS);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function estimateNodeHeight(node: LoomWorkflowNode): number {
+  if (node.kind === "approval") return 460;
+  if (node.kind === "artifact" || node.kind === "media") {
+    const kind = typeof node.config.kind === "string" ? node.config.kind : "";
+    return kind === "image" || kind === "video" ? 500 : 420;
+  }
+  if (node.kind === "llm") return 380;
+  if (node.kind === "condition") return 400;
+  if (node.kind === "trigger" || node.kind === "asset") return 340;
+  return 280;
+}
+
+function findBackEdges(
+  nodes: readonly LoomWorkflowNode[],
+  edges: readonly LoomWorkflowEdge[],
+): Set<string> {
+  const outBySource = new Map<string, LoomWorkflowEdge[]>();
+  for (const e of edges) {
+    const list = outBySource.get(e.source) ?? [];
+    list.push(e);
+    outBySource.set(e.source, list);
+  }
+  const color = new Map<string, 0 | 1 | 2>();
+  const back = new Set<string>();
+  const visit = (id: string) => {
+    color.set(id, 1);
+    for (const edge of outBySource.get(id) ?? []) {
+      const c = color.get(edge.target) ?? 0;
+      if (c === 1) {
+        back.add(edge.id);
+      } else if (c === 0) {
+        visit(edge.target);
+      }
+    }
+    color.set(id, 2);
+  };
+  for (const n of nodes) {
+    if ((color.get(n.id) ?? 0) === 0) visit(n.id);
+  }
+  return back;
+}
+
+function computeCleanWorkflowLayout(
+  nodes: readonly LoomWorkflowNode[],
+  edges: readonly LoomWorkflowEdge[],
+): LoomWorkflowNode[] {
+  if (nodes.length === 0) return [];
+  const backEdges = findBackEdges(nodes, edges);
+  const forwardEdges = edges.filter((e) => !backEdges.has(e.id));
+
+  const depth = new Map<string, number>();
+  for (const n of nodes) depth.set(n.id, 0);
+  for (let pass = 0; pass < nodes.length; pass++) {
+    let changed = false;
+    for (const edge of forwardEdges) {
+      const sd = depth.get(edge.source) ?? 0;
+      const td = depth.get(edge.target) ?? 0;
+      if (sd + 1 > td) {
+        depth.set(edge.target, sd + 1);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const columns = new Map<number, LoomWorkflowNode[]>();
+  for (const n of nodes) {
+    const col = depth.get(n.id) ?? 0;
+    const list = columns.get(col) ?? [];
+    list.push(n);
+    columns.set(col, list);
+  }
+
+  const colWidth = 460;
+  const rowGap = 56;
+  const startX = 60;
+  const centerY = 360;
+  const posById = new Map<string, { x: number; y: number }>();
+
+  for (const [colIdx, colNodes] of Array.from(columns.entries()).sort((a, b) => a[0] - b[0])) {
+    const heights = colNodes.map(estimateNodeHeight);
+    const totalHeight =
+      heights.reduce((sum, h) => sum + h, 0) + Math.max(0, colNodes.length - 1) * rowGap;
+    let cursorY = Math.round(centerY - totalHeight / 2);
+    if (colNodes.length === 1) {
+      cursorY = Math.max(80, Math.round(centerY - heights[0]! / 2));
+    }
+    const x = startX + colIdx * colWidth;
+    for (let i = 0; i < colNodes.length; i++) {
+      const node = colNodes[i]!;
+      posById.set(node.id, { x, y: cursorY });
+      cursorY += heights[i]! + rowGap;
+    }
+  }
+
+  // Shift entire graph down if any node went above y=40
+  let minY = Infinity;
+  for (const pos of posById.values()) {
+    if (pos.y < minY) minY = pos.y;
+  }
+  const shiftY = minY < 40 ? 40 - minY : 0;
+
+  return nodes.map((n) => {
+    const pos = posById.get(n.id) ?? { x: 60, y: 120 };
+    return {
+      ...n,
+      position: { x: pos.x, y: pos.y + shiftY },
+    };
+  });
+}
+
+function normalizeAndValidateGraph(
+  rawNodes: unknown,
+  rawEdges: unknown,
+  autoLayout: boolean,
+):
+  | { nodes: LoomWorkflowNode[]; edges: LoomWorkflowEdge[]; warnings: string[] }
+  | { error: string } {
+  if (!Array.isArray(rawNodes) || rawNodes.length === 0) {
+    return { error: "nodes must be a non-empty array of workflow nodes." };
+  }
+  const seenIds = new Set<string>();
+  const nodes: LoomWorkflowNode[] = [];
+  let missingAnyPosition = false;
+
+  for (let i = 0; i < rawNodes.length; i++) {
+    const item = rawNodes[i];
+    if (!isRecord(item)) {
+      return { error: `nodes[${i}] must be an object.` };
+    }
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    if (!id) return { error: `nodes[${i}].id must be a non-empty string.` };
+    if (seenIds.has(id)) return { error: `Duplicate node id: "${id}".` };
+    seenIds.add(id);
+
+    const kindRaw = typeof item.kind === "string" ? item.kind.trim() : "";
+    if (!VALID_NODE_KINDS.has(kindRaw)) {
+      return {
+        error: `nodes[${i}].kind "${kindRaw}" is invalid. Allowed kinds: ${LOOM_WORKFLOW_NODE_KINDS.join(", ")}.`,
+      };
+    }
+    const kind = kindRaw as LoomWorkflowNodeKind;
+
+    const title = typeof item.title === "string" ? item.title.trim() : "";
+    if (!title) return { error: `nodes[${i}].title must be a non-empty string.` };
+
+    const subtitle =
+      typeof item.subtitle === "string" && item.subtitle.trim() ? item.subtitle.trim() : undefined;
+    const rawPos = isRecord(item.position) ? item.position : null;
+    const hasValidPos =
+      rawPos !== null &&
+      typeof rawPos.x === "number" &&
+      Number.isFinite(rawPos.x) &&
+      typeof rawPos.y === "number" &&
+      Number.isFinite(rawPos.y);
+    if (!hasValidPos) missingAnyPosition = true;
+
+    const config = isRecord(item.config) ? { ...item.config } : {};
+
+    nodes.push({
+      id,
+      kind,
+      title,
+      ...(subtitle ? { subtitle } : {}),
+      position: hasValidPos
+        ? { x: Math.round(rawPos!.x as number), y: Math.round(rawPos!.y as number) }
+        : { x: 60 + i * 420, y: 180 },
+      config,
+    });
+  }
+
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const edges: LoomWorkflowEdge[] = [];
+  const seenEdgeKey = new Set<string>();
+  const seenEdgeId = new Set<string>();
+  const warnings: string[] = [];
+
+  if (rawEdges !== undefined) {
+    if (!Array.isArray(rawEdges)) {
+      return { error: "edges must be an array." };
+    }
+    for (let i = 0; i < rawEdges.length; i++) {
+      const item = rawEdges[i];
+      if (!isRecord(item)) return { error: `edges[${i}] must be an object.` };
+      const source = typeof item.source === "string" ? item.source.trim() : "";
+      const target = typeof item.target === "string" ? item.target.trim() : "";
+      if (!source || !target) {
+        return { error: `edges[${i}] requires non-empty source and target node IDs.` };
+      }
+      if (source === target) {
+        return { error: `edges[${i}] cannot connect node "${source}" to itself.` };
+      }
+      const srcNode = nodeById.get(source);
+      const dstNode = nodeById.get(target);
+      if (!srcNode) return { error: `edges[${i}].source "${source}" does not exist in nodes.` };
+      if (!dstNode) return { error: `edges[${i}].target "${target}" does not exist in nodes.` };
+      if (dstNode.kind === "trigger" || dstNode.kind === "note") {
+        return {
+          error: `edges[${i}].target "${target}" (${dstNode.kind}) cannot receive incoming edges.`,
+        };
+      }
+      if (srcNode.kind === "note") {
+        return {
+          error: `edges[${i}].source "${source}" (note) cannot emit outgoing edges.`,
+        };
+      }
+
+      let branch =
+        typeof item.branch === "string" && item.branch.trim() ? item.branch.trim() : undefined;
+      let label =
+        typeof item.label === "string" && item.label.trim() ? item.label.trim() : undefined;
+
+      if (srcNode.kind === "condition") {
+        const routes = Array.isArray(srcNode.config.routes)
+          ? (srcNode.config.routes as Array<{ id?: unknown; label?: unknown }>).filter(
+              (r) => r && typeof r.id === "string" && r.id.trim().length > 0,
+            )
+          : [];
+        if (!branch) {
+          branch = routes[0]?.id ? String(routes[0].id).trim() : "yes";
+          warnings.push(
+            `Edge ${source} -> ${target} from condition node had no branch; defaulted to "${branch}".`,
+          );
+        }
+        if (!label && routes.length > 0) {
+          const matchedRoute = routes.find((r) => String(r.id).trim() === branch);
+          if (matchedRoute && typeof matchedRoute.label === "string" && matchedRoute.label.trim()) {
+            label = matchedRoute.label.trim();
+          }
+        }
+      }
+
+      const dedupeKey = `${source}->${target}:${branch ?? ""}`;
+      if (seenEdgeKey.has(dedupeKey)) continue;
+      seenEdgeKey.add(dedupeKey);
+
+      let edgeId =
+        typeof item.id === "string" && item.id.trim()
+          ? item.id.trim()
+          : `e-${source}-${target}${branch ? `-${branch}` : ""}`;
+      if (seenEdgeId.has(edgeId)) {
+        edgeId = `${edgeId}-${i + 1}`;
+      }
+      seenEdgeId.add(edgeId);
+
+      edges.push({
+        id: edgeId,
+        source,
+        target,
+        ...(branch ? { branch } : {}),
+        ...(label ? { label } : {}),
+      });
+    }
+  }
+
+  // Helpful structural warnings (non-blocking)
+  const triggerNode = nodes.find((n) => n.kind === "trigger");
+  const hasApproval = nodes.some((n) => n.kind === "approval");
+  if (
+    triggerNode &&
+    (triggerNode.config.triggerType === "schedule" ||
+      triggerNode.config.triggerType === "webhook") &&
+    hasApproval
+  ) {
+    warnings.push(
+      "This workflow combines an unattended schedule/webhook trigger with an approval node, which will pause runs until a human approves.",
+    );
+  }
+  for (const cond of nodes.filter((n) => n.kind === "condition")) {
+    const outBranches = new Set(edges.filter((e) => e.source === cond.id).map((e) => e.branch));
+    if (outBranches.size < 2) {
+      warnings.push(
+        `Condition node "${cond.title}" (${cond.id}) has fewer than 2 wired outgoing branches; consider adding a fallback branch.`,
+      );
+    }
+  }
+
+  const finalNodes =
+    autoLayout || missingAnyPosition ? computeCleanWorkflowLayout(nodes, edges) : nodes;
+
+  return { nodes: finalNodes, edges, warnings };
+}
+
+async function loomSaveWorkflow(ctx: RunContext, call: ToolCall) {
+  const scoped = scopedKeyForRun(ctx);
+  if (!scoped || !ctx.deps.dataDir) {
+    return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
+  }
+  const services = getLoomServices(ctx.deps.dataDir);
+  const store = services.getWorkflowStore(scoped.spaceKey);
+  const locale = await resolveRunLocale(ctx);
+
+  const workflowId =
+    typeof call.args.workflow_id === "string" && call.args.workflow_id.trim()
+      ? call.args.workflow_id.trim()
+      : undefined;
+  const fromCanvasProject =
+    typeof call.args.from_canvas_project === "string" && call.args.from_canvas_project.trim()
+      ? call.args.from_canvas_project.trim()
+      : undefined;
+  const nodeIdsFilter = Array.isArray(call.args.node_ids)
+    ? call.args.node_ids.filter(
+        (id): id is string => typeof id === "string" && id.trim().length > 0,
+      )
+    : undefined;
+  const name = typeof call.args.name === "string" ? call.args.name.trim() : undefined;
+  const description =
+    typeof call.args.description === "string" ? call.args.description.trim() : undefined;
+  const icon =
+    typeof call.args.icon === "string" && call.args.icon.trim() ? call.args.icon.trim() : undefined;
+  const autoLayout = call.args.auto_layout !== false;
+
+  try {
+    let rawNodesArg = call.args.nodes;
+    let rawEdgesArg = call.args.edges;
+    let convertedProjectId: string | undefined;
+    let convertedTitle: string | undefined;
+    let mappedCardCount: number | undefined;
+
+    if (fromCanvasProject && rawNodesArg === undefined) {
+      convertedProjectId = await resolveTargetProjectId(
+        services.canvasStore,
+        scoped.key,
+        fromCanvasProject === "active" ? undefined : fromCanvasProject,
+      );
+      const snap = await services.canvasStore.getCanvasState(scoped.key, convertedProjectId);
+      const converted = convertCanvasStateToWorkflowGraph(snap.state, {
+        ...(nodeIdsFilter?.length ? { nodeIds: nodeIdsFilter } : {}),
+        ...(name ? { defaultTitle: name } : {}),
+      });
+      if (!converted) {
+        return call.finish({
+          error: `No convertible canvas cards found in project: ${convertedProjectId}`,
+        });
+      }
+      rawNodesArg = converted.nodes;
+      rawEdgesArg = converted.edges;
+      convertedTitle = converted.title;
+      mappedCardCount = converted.mappedCount;
+    }
+
+    if (workflowId) {
+      const existing = store.get(workflowId);
+      if (!existing) {
+        return call.finish({ error: `Workflow not found: ${workflowId}` });
+      }
+      let nextNodes = existing.nodes;
+      let nextEdges = existing.edges;
+      let warnings: string[] = [];
+
+      if (rawNodesArg !== undefined || rawEdgesArg !== undefined) {
+        const validated = normalizeAndValidateGraph(
+          rawNodesArg !== undefined ? rawNodesArg : existing.nodes,
+          rawEdgesArg !== undefined ? rawEdgesArg : existing.edges,
+          autoLayout,
+        );
+        if ("error" in validated) {
+          return call.finish({ error: validated.error });
+        }
+        nextNodes = validated.nodes;
+        nextEdges = validated.edges;
+        warnings = validated.warnings;
+      }
+
+      const updated = store.update(workflowId, {
+        ...(name ? { name } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(icon ? { icon } : {}),
+        nodes: nextNodes,
+        edges: nextEdges,
+      });
+
+      return call.finish({
+        ok: true,
+        action: "updated",
+        ...(convertedProjectId ? { convertedFromCanvasProject: convertedProjectId } : {}),
+        ...(mappedCardCount !== undefined ? { mappedCardCount } : {}),
+        workflow: {
+          id: updated.id,
+          name: updated.name,
+          description: updated.description,
+          nodeCount: updated.nodes.length,
+          edgeCount: updated.edges.length,
+          nodes: updated.nodes.map((n) => ({
+            id: n.id,
+            kind: n.kind,
+            title: n.title,
+            position: n.position,
+          })),
+          edges: updated.edges,
+        },
+        ...(warnings.length > 0 ? { warnings } : {}),
+      });
+    }
+
+    const finalName = name || convertedTitle;
+    if (!finalName) {
+      return call.finish({ error: "name is required when creating a new workflow." });
+    }
+    const validated = normalizeAndValidateGraph(rawNodesArg, rawEdgesArg ?? [], autoLayout);
+    if ("error" in validated) {
+      return call.finish({ error: validated.error });
+    }
+
+    const locale = await resolveRunLocale(ctx);
+    const created = store.create({
+      name: finalName,
+      ...(description !== undefined
+        ? { description }
+        : convertedProjectId
+          ? {
+              description: pickLoomText(
+                locale,
+                `由画布项目（${convertedProjectId}）的 ${mappedCardCount ?? validated.nodes.length} 张卡片自动转化。`,
+                `Converted automatically from ${mappedCardCount ?? validated.nodes.length} card(s) in canvas project (${convertedProjectId}).`,
+              ),
+            }
+          : {}),
+      ...(icon ? { icon } : {}),
+      nodes: validated.nodes,
+      edges: validated.edges,
+    });
+
+    return call.finish({
+      ok: true,
+      action: "created",
+      ...(convertedProjectId ? { convertedFromCanvasProject: convertedProjectId } : {}),
+      ...(mappedCardCount !== undefined ? { mappedCardCount } : {}),
+      workflow: {
+        id: created.id,
+        name: created.name,
+        description: created.description,
+        nodeCount: created.nodes.length,
+        edgeCount: created.edges.length,
+        nodes: created.nodes.map((n) => ({
+          id: n.id,
+          kind: n.kind,
+          title: n.title,
+          position: n.position,
+        })),
+        edges: created.edges,
+      },
+      ...(validated.warnings.length > 0 ? { warnings: validated.warnings } : {}),
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -273,5 +1268,6 @@ async function loomRunWorkflow(ctx: RunContext, call: ToolCall) {
 
 export const loomWorkflowToolHandlers: ToolHandlers = {
   loom_list_workflows: loomListWorkflows,
+  loom_save_workflow: loomSaveWorkflow,
   loom_run_workflow: loomRunWorkflow,
 };

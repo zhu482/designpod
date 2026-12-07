@@ -139,6 +139,8 @@ export interface AuthEnv {
   afterSignIn?: (userId: string, headers?: Headers) => Promise<void>;
   /** The operator provisions accounts from a directory over SCIM (see `createDirectory`). */
   directoryProvisioning?: boolean;
+  /** Runtime-evaluated extra origins (e.g. local LAN IP or quick tunnel in local-only mode). */
+  extraDynamicOrigins?: () => readonly string[];
 }
 
 type AuthSession = { id: string; userId: string };
@@ -301,7 +303,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     trustedOrigins: (request) => [
       ...buildTrustedOrigins({
         origins: [env.webOrigin, env.baseURL],
-        extraOrigins: env.extraOrigins,
+        extraOrigins: [...(env.extraOrigins ?? []), ...(env.extraDynamicOrigins?.() ?? [])],
       }),
       APP_SCHEME_ORIGIN,
       ...socialTrustedOrigins(env.social, request),
@@ -1004,10 +1006,13 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             if (user.email && isMessagingEmail(user.email)) {
               throw new APIError("BAD_REQUEST", { message: "Email is not available" });
             }
+            const nextImage =
+              user.image === undefined ? undefined : sanitizeUserImage(user.image);
             return {
               data: {
                 ...user,
                 ...(user.name !== undefined ? { name: displayName(user.name, "") } : {}),
+                ...(nextImage !== undefined ? { image: nextImage } : {}),
               },
             };
           },
@@ -1219,4 +1224,39 @@ function isOidcCallback(
   ctx: { path?: string; params?: Record<string, unknown> } | null | undefined,
 ): boolean {
   return ctx?.path === "/callback/:id" && ctx.params?.id === "oidc";
+}
+
+const SAFE_USER_AVATAR_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+const MAX_USER_AVATAR_DATA_URL_LENGTH = 60_000;
+const MAX_USER_AVATAR_HTTPS_LENGTH = 2048;
+
+/**
+ * Validates and normalizes `user.image` updates: allows clearing to `null`, HTTPS OAuth photos,
+ * or safe compressed raster `data:image/*` payloads, while rejecting SVG/script URIs.
+ */
+export function sanitizeUserImage(raw: unknown): string | null {
+  if (raw === null) return null;
+  if (typeof raw !== "string") {
+    throw new APIError("BAD_REQUEST", { message: "Invalid avatar image" });
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("data:image/")) {
+    if (
+      trimmed.length <= MAX_USER_AVATAR_DATA_URL_LENGTH &&
+      SAFE_USER_AVATAR_DATA_URL.test(trimmed)
+    ) {
+      return trimmed;
+    }
+    throw new APIError("BAD_REQUEST", { message: "Invalid avatar image" });
+  }
+  if (trimmed.length <= MAX_USER_AVATAR_HTTPS_LENGTH) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "https:") return trimmed;
+    } catch {
+      // Fall through to BAD_REQUEST below.
+    }
+  }
+  throw new APIError("BAD_REQUEST", { message: "Invalid avatar image" });
 }

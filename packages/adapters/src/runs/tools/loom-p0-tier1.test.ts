@@ -105,6 +105,7 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       "loom_search_library_assets",
       "loom_use_library_asset",
       "loom_design_system",
+      "loom_save_workflow",
       "loom_browser",
     ]) {
       expect(listedNames.has(coreName), `${coreName} should be Tier-1 native`).toBe(true);

@@ -283,7 +283,7 @@ export function ArtifactsPage() {
           {!artifactId ? (
             <div
               role="tablist"
-              aria-label="资料库分类"
+              aria-label={t`Library categories`}
               className="app-no-drag ms-3 inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
             >
               <button
@@ -297,7 +297,7 @@ export function ArtifactsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                会话产物
+                {t`Session artifacts`}
               </button>
               <button
                 type="button"
@@ -310,7 +310,7 @@ export function ArtifactsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Loom 个人素材库
+                {t`Personal assets`}
               </button>
               <button
                 type="button"
@@ -323,7 +323,7 @@ export function ArtifactsPage() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                设计资产
+                {t`Design systems`}
               </button>
             </div>
           ) : null}
@@ -1029,11 +1029,7 @@ function PreviewPane({
                   aria-label={copied ? t`Copied` : t`Copy ${state.artifact.name}`}
                   onClick={() => void copy(new TextDecoder("utf-8").decode(state.bytes))}
                 >
-                  {copied ? (
-                    <Check size={15} />
-                  ) : (
-                    <Copy size={15} />
-                  )}
+                  {copied ? <Check size={15} /> : <Copy size={15} />}
                 </Button>
               </IconTooltip>
             ) : null}
@@ -1061,11 +1057,7 @@ function PreviewPane({
                 onClick={onToggleMaximize}
                 className="text-muted-foreground"
               >
-                {maximized ? (
-                  <Minimize2 size={15} />
-                ) : (
-                  <Maximize2 size={15} />
-                )}
+                {maximized ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
               </Button>
             </IconTooltip>
           </>
@@ -1149,20 +1141,9 @@ function ArtifactPreview({ artifact, bytes }: { artifact: Artifact; bytes: Uint8
       }
       return (
         <div
-          className="grid h-full place-items-center overflow-auto p-8"
-          style={{
-            backgroundColor: "#fafaf9",
-            backgroundImage:
-              "linear-gradient(45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(-45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(20,21,24,0.05) 75%), linear-gradient(-45deg, transparent 75%, rgba(20,21,24,0.05) 75%)",
-            backgroundSize: "16px 16px",
-            backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
-          }}
+          className="loom-svg-checker grid h-full place-items-center overflow-auto p-8"
         >
-          <img
-            src={dataUrl}
-            alt={artifact.name}
-            className="max-h-full max-w-full object-contain"
-          />
+          <img src={dataUrl} alt={artifact.name} className="max-h-full max-w-full object-contain" />
         </div>
       );
     }

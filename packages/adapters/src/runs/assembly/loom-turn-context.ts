@@ -7,6 +7,14 @@ import {
 } from "@loom/engine/canvas-context";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
+import {
+  LOOM_PROJECT_STAGE_LABELS,
+  normalizeProjectMeta,
+  projectMetaFilePath,
+} from "@loom/engine/project-meta";
+import { matchWorkflowsByIntent } from "@loom/engine/workflows/workflow-match";
+import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
+import type { LoomWorkflowDefinition } from "@loom/contracts/workflow-graph";
 import type { AgentInputImage } from "@opendesignbot/adapter-kit";
 import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
 import { sanitizeSegment } from "../tools/run-tools-loom-shared.js";
@@ -31,10 +39,21 @@ interface LibrarySummaryCacheEntry {
   readonly summary: string | undefined;
 }
 
+interface WorkflowCacheEntry {
+  readonly expiresAt: number;
+  readonly workflows: readonly LoomWorkflowDefinition[];
+}
+
 const librarySummaryCache = new Map<string, LibrarySummaryCacheEntry>();
+const workflowSummaryCache = new Map<string, WorkflowCacheEntry>();
 
 export function clearLoomLibrarySummaryCache(): void {
   librarySummaryCache.clear();
+  workflowSummaryCache.clear();
+}
+
+export function clearLoomTurnContextCaches(): void {
+  clearLoomLibrarySummaryCache();
 }
 
 function truncateSampleName(raw: string): string {
@@ -76,20 +95,24 @@ export function buildLoomLibrarySummary(
     );
     if (existsSync(personalSqlite)) {
       const store = new LoomPersonalAssetStore(join(engineRoot, "personal-assets", spaceKey));
-      const nonFolderAssets = store.list().filter((asset) => asset.kind !== "folder");
-      assetCount = nonFolderAssets.length;
-      if (assetCount > 0) {
-        const ranked = [...nonFolderAssets].sort(
-          (a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || b.createdAt - a.createdAt,
-        );
-        const seen = new Set<string>();
-        for (const asset of ranked) {
-          const shortName = truncateSampleName(asset.name);
-          if (!shortName || seen.has(shortName)) continue;
-          seen.add(shortName);
-          sampleNames.push(shortName);
-          if (sampleNames.length >= MAX_LIBRARY_SAMPLE_NAMES) break;
+      try {
+        const nonFolderAssets = store.list().filter((asset) => asset.kind !== "folder");
+        assetCount = nonFolderAssets.length;
+        if (assetCount > 0) {
+          const ranked = [...nonFolderAssets].sort(
+            (a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0) || b.createdAt - a.createdAt,
+          );
+          const seen = new Set<string>();
+          for (const asset of ranked) {
+            const shortName = truncateSampleName(asset.name);
+            if (!shortName || seen.has(shortName)) continue;
+            seen.add(shortName);
+            sampleNames.push(shortName);
+            if (sampleNames.length >= MAX_LIBRARY_SAMPLE_NAMES) break;
+          }
         }
+      } finally {
+        store.close();
       }
     }
 
@@ -99,8 +122,7 @@ export function buildLoomLibrarySummary(
       const { assets } = dsStore.list();
       const seenDs = new Set<string>();
       for (const item of assets) {
-        const isOfficial =
-          item.isPreset || item.source === "official" || item.source === "preset";
+        const isOfficial = item.isPreset || item.source === "official" || item.source === "preset";
         if (isOfficial) {
           officialDsCount += 1;
         } else {
@@ -125,7 +147,9 @@ export function buildLoomLibrarySummary(
       sampleNames.length > 0
         ? `（${sampleNames.join("、")}${assetCount > sampleNames.length ? "等" : ""}）`
         : "";
-    parts.push(`个人素材库：${assetCount} 份资产${sampleText}，需要复用时调 loom_search_library_assets`);
+    parts.push(
+      `个人素材库：${assetCount} 份资产${sampleText}，需要复用时调 loom_search_library_assets`,
+    );
   }
   if (customDsCount > 0 || officialDsCount > 0) {
     if (customDsCount > 0 && officialDsCount > 0) {
@@ -141,14 +165,18 @@ export function buildLoomLibrarySummary(
         customDsNames.length > 0
           ? `（${customDsNames.join("、")}${customDsCount > customDsNames.length ? "等" : ""}）`
           : "";
-      parts.push(`设计规范：${customDsCount} 套自建${customText}，需要风格规范时调 loom_design_system`);
+      parts.push(
+        `设计规范：${customDsCount} 套自建${customText}，需要风格规范时调 loom_design_system`,
+      );
     } else {
       parts.push(`设计规范：${officialDsCount} 套官方库，需要风格规范时调 loom_design_system`);
     }
   }
 
   const summary =
-    parts.length > 0 ? `<loom-library-summary>\n${parts.join("；")}。\n</loom-library-summary>` : undefined;
+    parts.length > 0
+      ? `<loom-library-summary>\n${parts.join("；")}。\n</loom-library-summary>`
+      : undefined;
   librarySummaryCache.set(cacheKey, {
     expiresAt: now + LIBRARY_SUMMARY_CACHE_TTL_MS,
     summary,
@@ -156,9 +184,214 @@ export function buildLoomLibrarySummary(
   return summary;
 }
 
+export interface WorkspaceBrowserPreference {
+  readonly defaultBrowser: "builtin" | "user_chrome" | "auto";
+  readonly userChromeCdp?: string;
+}
+
+export function readWorkspaceBrowserPreference(
+  dataDir: string | undefined,
+  spaceId: string,
+): WorkspaceBrowserPreference {
+  if (!dataDir) return { defaultBrowser: "builtin" };
+  const spaceKey = sanitizeSegment(spaceId) ?? "default";
+  const settingsFile = join(resolve(dataDir), "loom", "workspace-settings", `${spaceKey}.json`);
+  if (!existsSync(settingsFile)) return { defaultBrowser: "builtin" };
+  try {
+    const parsed = JSON.parse(readFileSync(settingsFile, "utf8")) as {
+      browserProfiles?: { defaultBrowser?: unknown; userChromeCdp?: unknown };
+    };
+    const bp = parsed?.browserProfiles;
+    const defaultBrowser =
+      bp?.defaultBrowser === "user_chrome" ||
+      bp?.defaultBrowser === "auto" ||
+      bp?.defaultBrowser === "builtin"
+        ? bp.defaultBrowser
+        : "builtin";
+    const userChromeCdp =
+      typeof bp?.userChromeCdp === "string" && bp.userChromeCdp.trim()
+        ? bp.userChromeCdp.trim()
+        : undefined;
+    return {
+      defaultBrowser,
+      ...(userChromeCdp ? { userChromeCdp } : {}),
+    };
+  } catch {
+    return { defaultBrowser: "builtin" };
+  }
+}
+
+function formatBrowserPreferenceNote(pref: WorkspaceBrowserPreference): string | undefined {
+  if (pref.defaultBrowser === "user_chrome") {
+    return "默认浏览器偏好：用户已设置默认使用「我的 Chrome（CDP）」。凡是网页浏览/搜索/操作任务，优先直接调用 `loom_user_chrome` 接管用户本机 Chrome（仅当用户在画布聚焦了内置浏览器卡片或明确要求放到画布预览时，才使用 `loom_browser_*`）。";
+  }
+  if (pref.defaultBrowser === "auto") {
+    return "默认浏览器偏好：按场景自动选择——需要复用用户已登录站点或操作用户已开标签页时优先使用 `loom_user_chrome`；画布预览、灵感采集或网页 QA 时使用 `loom_browser_*`。";
+  }
+  return undefined;
+}
+
+function resolveActiveProjectIdSync(workspacePath: string, requestedProjectId?: string): string {
+  const cleanRequested =
+    requestedProjectId && /^[a-zA-Z0-9_-]{1,64}$/.test(requestedProjectId.trim())
+      ? requestedProjectId.trim()
+      : "";
+  if (cleanRequested) return cleanRequested;
+  const indexPath = join(workspacePath, ".loom", "projects.json");
+  if (!existsSync(indexPath)) return "default";
+  try {
+    const parsed = JSON.parse(readFileSync(indexPath, "utf8")) as { activeProjectId?: unknown };
+    if (
+      typeof parsed?.activeProjectId === "string" &&
+      /^[a-zA-Z0-9_-]{1,64}$/.test(parsed.activeProjectId.trim())
+    ) {
+      return parsed.activeProjectId.trim();
+    }
+  } catch {
+    // Fallback to default project on parse error.
+  }
+  return "default";
+}
+
+export function buildLoomProjectMetaNote(
+  workspacePath: string | undefined,
+  requestedProjectId?: string,
+): string | undefined {
+  if (!workspacePath || !existsSync(workspacePath)) return undefined;
+  const projectId = resolveActiveProjectIdSync(workspacePath, requestedProjectId);
+  const metaPath = projectMetaFilePath(workspacePath, projectId);
+  if (!existsSync(metaPath)) return undefined;
+  try {
+    const rawObj = JSON.parse(readFileSync(metaPath, "utf8")) as Record<string, unknown>;
+    const meta = normalizeProjectMeta(rawObj, projectId);
+    const stageLabel = LOOM_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
+    const rawDsId =
+      typeof rawObj?.designSystemId === "string" && rawObj.designSystemId.trim()
+        ? rawObj.designSystemId.trim()
+        : undefined;
+    const rawDsName =
+      typeof rawObj?.designSystemName === "string" && rawObj.designSystemName.trim()
+        ? rawObj.designSystemName.trim()
+        : undefined;
+    const parts: string[] = [];
+    if (meta.stage !== "brief" || meta.brief.goal || meta.brief.audience || meta.brief.styleNotes) {
+      parts.push(`阶段：${stageLabel}`);
+    }
+    if (meta.brief.goal) parts.push(`目标：${meta.brief.goal}`);
+    if (meta.brief.audience) parts.push(`受众：${meta.brief.audience}`);
+    if (meta.brief.styleNotes) parts.push(`风格要求：${meta.brief.styleNotes}`);
+    if (rawDsId || rawDsName) {
+      parts.push(`默认设计规范：${rawDsName ?? rawDsId}${rawDsId ? ` (id: ${rawDsId})` : ""}`);
+    }
+    const activeDecisions = meta.decisions
+      .filter((d) => d.status !== "deprecated")
+      .slice(-3)
+      .map((d) => d.summary);
+    if (activeDecisions.length > 0) {
+      parts.push(`近期决策：${activeDecisions.join("；")}`);
+    }
+    const openTodos = meta.todos
+      .filter((t) => !t.done)
+      .slice(0, 3)
+      .map((t) => t.text);
+    if (openTodos.length > 0) {
+      parts.push(`待办：${openTodos.join("；")}`);
+    }
+    if (parts.length === 0) return undefined;
+    const body = parts.join("\n");
+    const clipped = body.length > 480 ? `${body.slice(0, 477)}…` : body;
+    return `<loom-project-meta project="${projectId}">\n${clipped}\n</loom-project-meta>`;
+  } catch {
+    return undefined;
+  }
+}
+
+export function buildLoomWorkflowHint(
+  dataDir: string | undefined,
+  spaceId: string,
+  promptText: string,
+): string | undefined {
+  if (!dataDir) return undefined;
+  const spaceKey = sanitizeSegment(spaceId) ?? "default";
+  const workflowDir = join(resolve(dataDir), "loom-engine", "workflows", spaceKey);
+  const now = Date.now();
+  const cacheKey = `${resolve(dataDir)}::${spaceKey}`;
+  const cached = workflowSummaryCache.get(cacheKey);
+
+  let workflows: readonly LoomWorkflowDefinition[];
+  if (cached && cached.expiresAt > now) {
+    workflows = cached.workflows;
+  } else {
+    if (!existsSync(workflowDir)) {
+      workflowSummaryCache.set(cacheKey, { expiresAt: now + LIBRARY_SUMMARY_CACHE_TTL_MS, workflows: [] });
+      return undefined;
+    }
+    try {
+      const store = new LoomWorkflowStore(workflowDir);
+      workflows = store.list();
+      workflowSummaryCache.set(cacheKey, {
+        expiresAt: now + LIBRARY_SUMMARY_CACHE_TTL_MS,
+        workflows,
+      });
+    } catch {
+      return undefined;
+    }
+  }
+
+  if (workflows.length === 0) return undefined;
+  const trimmedPrompt = promptText.trim();
+  const matches = trimmedPrompt ? matchWorkflowsByIntent(workflows, trimmedPrompt) : [];
+  if (matches.length > 0) {
+    const topList = matches
+      .slice(0, 2)
+      .map((m) => `「${m.name}」(id: ${m.workflowId}, score=${m.score})`)
+      .join("、");
+    return `<loom-workflow-hint>\n命中已保存工作流：${topList}（如需直接执行或查看节点详情，可调用 loom_list_workflows / loom_run_workflow）。\n</loom-workflow-hint>`;
+  }
+
+  const sampleNames = workflows
+    .slice(0, 3)
+    .map((item) => item.name)
+    .join("、");
+  return `<loom-workflow-hint>\n当前空间共有 ${workflows.length} 条已保存工作流（如：${sampleNames}${workflows.length > 3 ? "等" : ""}），需要复用自动化流程时可查 loom_list_workflows。\n</loom-workflow-hint>`;
+}
+
+export function buildLoomDelegationContextNote(options: {
+  dataDir?: string;
+  spaceId: string;
+  botId: string;
+  groupId?: string | null;
+  requestedProjectId?: string;
+}): string | undefined {
+  const workspacePath = resolveLoomWorkspacePathForRun(
+    options.dataDir,
+    options.spaceId,
+    options.botId,
+    options.groupId,
+  );
+  const parts: string[] = [];
+  if (workspacePath && existsSync(workspacePath)) {
+    const projectId = resolveActiveProjectIdSync(workspacePath, options.requestedProjectId);
+    parts.push(`当前活跃项目：${projectId}`);
+    const metaNote = buildLoomProjectMetaNote(workspacePath, projectId);
+    if (metaNote) parts.push(metaNote);
+    const canvasMap = buildLoomCanvasMapForPrompt(workspacePath, projectId);
+    if (canvasMap) {
+      parts.push(canvasMap.length > 600 ? `${canvasMap.slice(0, 597)}…` : canvasMap);
+    }
+  }
+  const librarySummary = buildLoomLibrarySummary(options.dataDir, options.spaceId);
+  if (librarySummary) parts.push(librarySummary);
+  if (parts.length === 0) return undefined;
+  return `[Loom 协作上下文]\n${parts.join("\n")}`;
+}
+
 export interface LoomTurnContext {
   canvasMap?: string;
   librarySummary?: string;
+  browserPreference?: string;
+  projectMetaNote?: string;
+  workflowHint?: string;
   focusedImages: AgentInputImage[];
 }
 
@@ -172,6 +405,10 @@ export function loadLoomTurnContext(options: {
   maxVisualImages?: number;
 }): LoomTurnContext {
   const librarySummary = buildLoomLibrarySummary(options.dataDir, options.spaceId);
+  const browserPreference = formatBrowserPreferenceNote(
+    readWorkspaceBrowserPreference(options.dataDir, options.spaceId),
+  );
+  const workflowHint = buildLoomWorkflowHint(options.dataDir, options.spaceId, options.promptText);
   const workspacePath = resolveLoomWorkspacePathForRun(
     options.dataDir,
     options.spaceId,
@@ -182,12 +419,15 @@ export function loadLoomTurnContext(options: {
     return {
       focusedImages: [],
       ...(librarySummary ? { librarySummary } : {}),
+      ...(browserPreference ? { browserPreference } : {}),
+      ...(workflowHint ? { workflowHint } : {}),
     };
   }
 
   try {
     const requestedProjectId = extractProjectIdFromPromptText(options.promptText);
     const canvasMap = buildLoomCanvasMapForPrompt(workspacePath, requestedProjectId) ?? undefined;
+    const projectMetaNote = buildLoomProjectMetaNote(workspacePath, requestedProjectId);
     const budget = options.includeVisualImages
       ? Math.max(0, Math.min(MAX_FOCUSED_IMAGES, options.maxVisualImages ?? MAX_FOCUSED_IMAGES))
       : 0;
@@ -217,12 +457,17 @@ export function loadLoomTurnContext(options: {
     return {
       ...(canvasMap ? { canvasMap } : {}),
       ...(librarySummary ? { librarySummary } : {}),
+      ...(browserPreference ? { browserPreference } : {}),
+      ...(projectMetaNote ? { projectMetaNote } : {}),
+      ...(workflowHint ? { workflowHint } : {}),
       focusedImages,
     };
   } catch {
     return {
       focusedImages: [],
       ...(librarySummary ? { librarySummary } : {}),
+      ...(browserPreference ? { browserPreference } : {}),
+      ...(workflowHint ? { workflowHint } : {}),
     };
   }
 }

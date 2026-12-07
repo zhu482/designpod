@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify, stripVTControlCharacters } from "node:util";
@@ -19,6 +19,7 @@ import type {
   LoomCliProviderStatus,
 } from "@loom/contracts/ipc";
 import { isMissingFileError, writeFileAtomically } from "./fs-utils.js";
+import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 import type { LoomMediaSecretCipher } from "./media/config-store.js";
 
 const execFileAsync = promisify(execFile);
@@ -41,6 +42,13 @@ export const LOOM_CLI_PROVIDER_IDS: readonly LoomCliProviderId[] = [
 
 const PROVIDER_ID_SET = new Set<string>(LOOM_CLI_PROVIDER_IDS);
 
+/** Hidden from UI/catalog (e.g. upstream risk controls or redundant with built-in Pi runtime). */
+export const HIDDEN_CLI_PROVIDER_IDS: ReadonlySet<LoomCliProviderId> = new Set([
+  "antigravity",
+  "gemini-cli",
+  "pi",
+]);
+
 export function isLoomCliProviderId(value: string): value is LoomCliProviderId {
   return PROVIDER_ID_SET.has(value);
 }
@@ -53,17 +61,22 @@ interface CliDescriptor {
   readonly installScript?: string;
   readonly category: LoomCliProviderCategory;
   readonly description: string;
+  readonly descriptionEn: string;
   readonly managedInstallSupported: boolean;
   readonly runtimeSupported: boolean;
+  readonly authOptional?: boolean;
+  readonly loginSupported?: boolean;
   readonly adapterProviderId?: string;
   readonly models: readonly LoomCliModelOption[];
   readonly supportsPromptCache?: boolean;
   readonly supportsCompactWindow?: boolean;
   readonly loginArgs: readonly string[];
   readonly installCommand: string;
+  readonly installCommandEn?: string;
   readonly updateCommand?: string;
   readonly uninstallCommand?: string;
   readonly loginCommand: string;
+  readonly loginCommandEn?: string;
   readonly docsUrl: string;
 }
 
@@ -75,6 +88,7 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@anthropic-ai/claude-code",
     category: "chat",
     description: "Anthropic 官方终端编码与深度推理助手 CLI，支持订阅账号与自定义端点。",
+    descriptionEn: "Anthropic's official terminal coding and reasoning CLI, supporting subscription login and custom endpoints.",
     managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "claude-code",
@@ -84,8 +98,6 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
       { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", images: true },
       { id: "claude-sonnet-4-5", label: "Claude Sonnet 4.5", images: true },
     ],
-    supportsPromptCache: true,
-    supportsCompactWindow: true,
     loginArgs: ["auth", "login"],
     installCommand: "npm install -g @anthropic-ai/claude-code@latest",
     updateCommand: "npm install -g @anthropic-ai/claude-code@latest",
@@ -100,9 +112,16 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@openai/codex",
     category: "both",
     description: "OpenAI Codex CLI，支持对话及本机 ChatGPT 订阅免密钥生图与透明抠图。",
+    descriptionEn: "OpenAI Codex CLI, supporting chat and local ChatGPT subscription image generation and transparent cutouts without an API key.",
     managedInstallSupported: true,
-    runtimeSupported: false,
-    models: [],
+    runtimeSupported: true,
+    adapterProviderId: "codex-cli",
+    models: [
+      { id: "default", label: "Codex 默认模型", images: true },
+      { id: "gpt-5.3-codex", label: "GPT-5.3 Codex", images: true },
+      { id: "gpt-5.2-codex", label: "GPT-5.2 Codex", images: true },
+      { id: "gpt-5.1-codex-mini", label: "GPT-5.1 Codex Mini", images: true },
+    ],
     loginArgs: ["login"],
     installCommand: "npm install -g @openai/codex@latest",
     updateCommand: "npm install -g @openai/codex@latest",
@@ -116,10 +135,18 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "cursor-agent",
     installScript: "curl https://cursor.com/install -fsS | bash",
     category: "chat",
-    description: "Cursor 终端智能编程代理 CLI，支持 Sonnet / GPT / Auto 多模型切换。",
+    description: "Cursor 终端智能编程代理 CLI，支持 Composer / Claude / Codex 多模型。",
+    descriptionEn: "Cursor terminal coding agent CLI supporting Composer, Claude, and Codex models.",
     managedInstallSupported: true,
-    runtimeSupported: false,
-    models: [],
+    runtimeSupported: true,
+    adapterProviderId: "cursor-agent-cli",
+    models: [
+      { id: "auto", label: "Auto (默认)", images: false },
+      { id: "grok-4.7-medium", label: "Grok 4.7 Medium", images: false },
+      { id: "composer-2.5", label: "Composer 2.5", images: false },
+      { id: "gpt-5.3-codex", label: "GPT-5.3 Codex", images: false },
+      { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", images: false },
+    ],
     loginArgs: ["login"],
     installCommand: "curl https://cursor.com/install -fsS | bash",
     loginCommand: "cursor-agent login",
@@ -131,17 +158,19 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "grok",
     category: "both",
     description: "xAI Grok Build CLI，支持终端对话、ACP 编排及免密钥生图与视频生成。",
+    descriptionEn: "xAI Grok Build CLI supporting terminal chat, ACP orchestration, and keyless image/video generation.",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "grok-cli",
     models: [
-      { id: "grok-4.7", label: "Grok 4.7", images: true },
-      { id: "grok-4.7-build-fast", label: "Grok 4.7 Build Fast", images: true },
-      { id: "grok-4.6", label: "Grok 4.6", images: true },
-      { id: "grok-4.5", label: "Grok 4.5", images: true },
+      { id: "grok-4.7", label: "Grok 4.7", images: false },
+      { id: "grok-4.7-build-fast", label: "Grok 4.7 Build Fast", images: false },
+      { id: "grok-4.6", label: "Grok 4.6", images: false },
+      { id: "grok-4.5", label: "Grok 4.5", images: false },
     ],
     loginArgs: ["login"],
     installCommand: "前往 https://x.ai/cli 安装 Grok CLI",
+    installCommandEn: "Visit https://x.ai/cli to install Grok CLI",
     loginCommand: "grok login",
     docsUrl: "https://docs.x.ai/build/overview",
   },
@@ -152,6 +181,7 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@google/gemini-cli",
     category: "chat",
     description: "Google 官方 Gemini 命令行与代码助手，支持 Google 账号或 Gemini API Key。",
+    descriptionEn: "Google's official Gemini CLI and coding assistant, supporting Google accounts or a Gemini API Key.",
     managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "gemini-cli",
@@ -175,8 +205,10 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "opencode-ai",
     category: "chat",
     description: "开源多模型终端与 ACP 协作代理 CLI。",
+    descriptionEn: "Open-source multi-model terminal and ACP collaborative coding agent CLI.",
     managedInstallSupported: true,
     runtimeSupported: true,
+    authOptional: true,
     adapterProviderId: "opencode-cli",
     models: [
       { id: "anthropic/claude-sonnet-4-6", label: "Claude Sonnet 4.6", images: true },
@@ -197,12 +229,14 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "agy",
     category: "chat",
     description: "Antigravity 本地 ACP 运行时（随桌面端安装，支持应用内登录引导）。",
+    descriptionEn: "Antigravity local ACP runtime (bundled with the desktop app, with guided in-app sign-in).",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "antigravity-cli",
     models: [{ id: "default", label: "Antigravity 默认模型", images: true }],
     loginArgs: ["acp", "--login"],
     installCommand: "安装 Antigravity 桌面端并启用 agy CLI",
+    installCommandEn: "Install the Antigravity desktop app and enable the agy CLI",
     loginCommand: "agy acp --login",
     docsUrl: "https://antigravity.google/",
   },
@@ -213,6 +247,7 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     installScript: "curl -fsSL https://code.kimi.com/install.sh | bash",
     category: "chat",
     description: "月之暗面 Kimi Code CLI，支持 Kimi K2 与 ACP 协作对话。",
+    descriptionEn: "Moonshot Kimi Code CLI supporting Kimi K2 and ACP collaborative chat.",
     managedInstallSupported: true,
     runtimeSupported: true,
     adapterProviderId: "kimi-cli",
@@ -233,6 +268,7 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "hermes",
     category: "chat",
     description: "Nous Research Hermes Agent CLI，支持 Grok / Codex OAuth 与多模型 ACP。",
+    descriptionEn: "Nous Research Hermes Agent CLI supporting Grok / Codex OAuth and multi-model ACP.",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "hermes-cli",
@@ -244,7 +280,8 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     ],
     loginArgs: ["login"],
     installCommand: "前往 https://hermes-agent.nousresearch.com 安装 Hermes CLI",
-    loginCommand: "hermes login",
+    installCommandEn: "Visit https://hermes-agent.nousresearch.com to install Hermes CLI",
+    loginCommand: "hermes auth / hermes setup",
     docsUrl: "https://hermes-agent.nousresearch.com",
   },
   {
@@ -254,14 +291,22 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@deepseek-ai/dsh",
     category: "chat",
     description: "DeepSeek 官方终端 Harness (`dsh`)，支持深度推理与多步编码执行。",
+    descriptionEn: "DeepSeek's official terminal Harness (`dsh`), supporting deep reasoning and multi-step coding.",
     managedInstallSupported: true,
-    runtimeSupported: false,
-    models: [],
-    loginArgs: ["login"],
+    runtimeSupported: true,
+    loginSupported: false,
+    adapterProviderId: "deepseek-cli",
+    models: [
+      { id: "default", label: "DeepSeek Harness 默认模型", images: false },
+      { id: "deepseek-chat", label: "DeepSeek Chat", images: false },
+      { id: "deepseek-reasoner", label: "DeepSeek Reasoner", images: false },
+    ],
+    loginArgs: [],
     installCommand: "npm install -g @deepseek-ai/dsh@latest",
     updateCommand: "npm install -g @deepseek-ai/dsh@latest",
     uninstallCommand: "npm uninstall -g @deepseek-ai/dsh",
-    loginCommand: "dsh login",
+    loginCommand: "在下方环境变量配置 DEEPSEEK_API_KEY，或在终端运行 dsh tui",
+    loginCommandEn: "Configure DEEPSEEK_API_KEY in environment variables below, or run `dsh tui` in terminal",
     docsUrl: "https://platform.deepseek.com",
   },
   {
@@ -270,11 +315,14 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "devin",
     category: "chat",
     description: "Cognition Devin 终端代理 CLI，支持自主任务规划与仓库级改造。",
+    descriptionEn: "Cognition Devin terminal agent CLI supporting autonomous task planning and repo-scale edits.",
     managedInstallSupported: false,
-    runtimeSupported: false,
-    models: [],
+    runtimeSupported: true,
+    adapterProviderId: "devin-cli",
+    models: [{ id: "default", label: "Devin CLI 默认模型", images: false }],
     loginArgs: ["auth", "login"],
     installCommand: "参考 https://docs.devin.ai/work-with-devin/devin-cli 安装 Devin CLI",
+    installCommandEn: "Follow https://docs.devin.ai/work-with-devin/devin-cli to install Devin CLI",
     loginCommand: "devin auth login",
     docsUrl: "https://docs.devin.ai",
   },
@@ -285,6 +333,7 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     npmPackage: "@earendil-works/pi-coding-agent",
     category: "chat",
     description: "轻量级多模型编码代理 CLI，兼容 Anthropic / OpenAI / Gemini 凭证。",
+    descriptionEn: "Lightweight multi-model coding agent CLI compatible with Anthropic, OpenAI, and Gemini credentials.",
     managedInstallSupported: true,
     runtimeSupported: false,
     models: [],
@@ -301,16 +350,119 @@ const CLI_DESCRIPTORS: readonly CliDescriptor[] = [
     binary: "traecli",
     category: "chat",
     description: "Trae 本地 ACP 编程代理 CLI。",
+    descriptionEn: "Trae local ACP coding agent CLI.",
     managedInstallSupported: false,
     runtimeSupported: true,
     adapterProviderId: "trae-cli",
     models: [{ id: "default", label: "Trae CLI 默认模型", images: true }],
     loginArgs: ["login"],
     installCommand: "前往 https://www.trae.ai 安装 Trae CLI",
+    installCommandEn: "Visit https://www.trae.ai to install Trae CLI",
     loginCommand: "traecli login",
     docsUrl: "https://www.trae.ai",
   },
 ];
+
+const DEFAULT_MODEL_LABELS_EN: Readonly<Record<string, string>> = {
+  "Codex 默认模型": "Codex Default Model",
+  "Auto (默认)": "Auto (Default)",
+  "OpenCode 默认模型": "OpenCode Default Model",
+  "Antigravity 默认模型": "Antigravity Default Model",
+  "Hermes CLI 默认模型": "Hermes CLI Default Model",
+  "DeepSeek Harness 默认模型": "DeepSeek Harness Default Model",
+  "Devin CLI 默认模型": "Devin CLI Default Model",
+  "Trae CLI 默认模型": "Trae CLI Default Model",
+};
+
+const AUTH_SUMMARIES_EN: Readonly<Record<string, string>> = {
+  "尚未安装 CLI": "CLI is not installed",
+  "已通过 Claude OAuth Token 就绪": "Ready via Claude OAuth Token",
+  "已检测到本地 Claude 登录凭证": "Local Claude login credentials detected",
+  "已登录 Claude 订阅账号": "Signed in to Claude subscription",
+  "未检测到官方登录凭证，请点击去登录（claude auth login）":
+    "No official credentials detected; sign in via `claude auth login`",
+  "已通过 OPENAI_API_KEY 就绪": "Ready via OPENAI_API_KEY",
+  "已登录 Codex 订阅账号（~/.codex/auth.json）": "Signed in to Codex (~/.codex/auth.json)",
+  "尚未登录 Codex（缺少 ~/.codex/auth.json）": "Not signed in to Codex (missing ~/.codex/auth.json)",
+  "已通过环境变量或接入密钥就绪": "Ready via environment variable or API key",
+  "已检测到 OpenCode 本地登录配置": "Local OpenCode auth configuration detected",
+  "已检测到 OpenCode 本地自定义模型配置": "Local OpenCode custom model configuration detected",
+  "可直接使用免费模型或本机配置，也可运行 opencode auth login 绑定账号":
+    "Ready for free models or local config; you can also run `opencode auth login`",
+  "已通过 Gemini API Key 就绪": "Ready via Gemini API Key",
+  "已登录 Google 账号（~/.gemini/oauth_creds.json）":
+    "Signed in with Google (~/.gemini/oauth_creds.json)",
+  "尚未登录 Google 账号或配置 GEMINI_API_KEY":
+    "Not signed in with Google or missing GEMINI_API_KEY",
+  "已通过 CURSOR_API_KEY 就绪": "Ready via CURSOR_API_KEY",
+  "已检测到本地 Cursor CLI 登录配置": "Local Cursor CLI login configuration detected",
+  "请运行 cursor-agent login 或配置 CURSOR_API_KEY":
+    "Run `cursor-agent login` or configure CURSOR_API_KEY",
+  "已通过 XAI_API_KEY 就绪": "Ready via XAI_API_KEY",
+  "已登录 Grok 订阅账号（~/.grok/auth.json）": "Signed in to Grok (~/.grok/auth.json)",
+  "尚未登录 Grok（可运行 grok login 或配置 XAI_API_KEY）":
+    "Not signed in to Grok (run `grok login` or configure XAI_API_KEY)",
+  "已通过 Kimi / Moonshot API Key 就绪": "Ready via Kimi / Moonshot API Key",
+  "已登录 Kimi Code 账号": "Signed in to Kimi Code",
+  "尚未登录 Kimi CLI（可运行 kimi login）": "Not signed in to Kimi CLI (run `kimi login`)",
+  "已检测到 Hermes 本地认证配置": "Local Hermes auth configuration detected",
+  "尚未配置 Hermes 认证（可运行 hermes auth 或配置 ~/.hermes/.env）":
+    "Hermes auth not configured (run `hermes auth` or set ~/.hermes/.env)",
+  "已通过 DEEPSEEK_API_KEY 就绪": "Ready via DEEPSEEK_API_KEY",
+  "已检测到 DeepSeek Harness 本地凭证": "Local DeepSeek Harness credentials detected",
+  "尚未登录 DeepSeek Harness（可运行 dsh login）":
+    "Not signed in to DeepSeek Harness (run `dsh login`)",
+  "已通过 DEVIN_API_KEY 就绪": "Ready via DEVIN_API_KEY",
+  "已登录 Devin CLI 账号": "Signed in to Devin CLI",
+  "已检测到 Devin CLI 本地登录配置": "Local Devin CLI login configuration detected",
+  "尚未登录 Devin CLI（可运行 devin auth login）":
+    "Not signed in to Devin CLI (run `devin auth login`)",
+  "已通过模型 API Key 就绪": "Ready via model API Key",
+  "已检测到 Pi Coding Agent 本地配置": "Local Pi Coding Agent configuration detected",
+  "尚未检测到 Pi 模型凭证（请配置 API Key）":
+    "No Pi model credentials detected (configure an API Key)",
+  "已检测到 Trae CLI 本地登录凭证": "Local Trae CLI login credentials detected",
+  "请使用一键登录或运行 traecli login 完成授权":
+    "Use one-click sign-in or run `traecli login` to authorize",
+  "已登录 Antigravity CLI": "Signed in to Antigravity CLI",
+  "请使用一键登录或运行 agy acp --login 完成授权":
+    "Use one-click sign-in or run `agy acp --login` to authorize",
+};
+
+const DESCRIPTOR_BY_ID: ReadonlyMap<LoomCliProviderId, CliDescriptor> = new Map(
+  CLI_DESCRIPTORS.map((descriptor) => [descriptor.id, descriptor]),
+);
+
+export function localizeCliProviderStatus(
+  status: LoomCliProviderStatus,
+  locale?: string | null,
+): LoomCliProviderStatus {
+  if (isLoomZhLocale(locale)) return status;
+  const descriptor = DESCRIPTOR_BY_ID.get(status.id);
+  const localizedModels = status.models.map((m) => {
+    const enLabel = DEFAULT_MODEL_LABELS_EN[m.label];
+    return enLabel ? { ...m, label: enLabel } : m;
+  });
+  return {
+    ...status,
+    description: descriptor?.descriptionEn ?? status.description,
+    authSummary: AUTH_SUMMARIES_EN[status.authSummary] ?? status.authSummary,
+    installCommand: descriptor?.installCommandEn ?? status.installCommand,
+    loginCommand: descriptor?.loginCommandEn ?? status.loginCommand,
+    models: localizedModels,
+  };
+}
+
+export function localizeCliCatalogSnapshot(
+  snapshot: LoomCliCatalogSnapshot,
+  locale?: string | null,
+): LoomCliCatalogSnapshot {
+  if (isLoomZhLocale(locale)) return snapshot;
+  return {
+    ...snapshot,
+    providers: snapshot.providers.map((provider) => localizeCliProviderStatus(provider, locale)),
+  };
+}
 
 const BLOCKED_ENV_KEYS = new Set([
   "PATH",
@@ -360,6 +512,7 @@ export interface CliExecResult {
 }
 
 export interface CliSpawnedProcess {
+  readonly stdin?: { write(chunk: string): unknown } | null;
   readonly stdout?: NodeJS.ReadableStream | null;
   readonly stderr?: NodeJS.ReadableStream | null;
   on(
@@ -469,6 +622,38 @@ async function fileNonEmpty(filePath: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+async function hasKimiCredentialToken(filePath: string): Promise<boolean> {
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as { access_token?: unknown; refresh_token?: unknown } | null;
+    if (!parsed || typeof parsed !== "object") return false;
+    return (
+      (typeof parsed.access_token === "string" && parsed.access_token.trim().length > 0) ||
+      (typeof parsed.refresh_token === "string" && parsed.refresh_token.trim().length > 0)
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function hasOpenCodeCustomProviderConfig(filePath: string): Promise<boolean> {
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+    const hasProviderObject = (val: unknown) =>
+      Boolean(val && typeof val === "object" && !Array.isArray(val) && Object.keys(val).length > 0);
+    if (hasProviderObject(parsed.provider) || hasProviderObject(parsed.providers)) return true;
+    return typeof parsed.model === "string" && parsed.model.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function isCliUsable(installed: boolean, loggedIn: boolean, authOptional?: boolean): boolean {
+  return installed && (loggedIn || authOptional === true);
 }
 
 function extractAuthArtifacts(line: string): {
@@ -727,6 +912,113 @@ export function parseOpenCodeModelsOutput(output: string): LoomCliModelOption[] 
   return result;
 }
 
+type CliThinkingLevel = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
+const CODEX_ALLOWED_THINKING_LEVELS: readonly CliThinkingLevel[] = [
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+];
+const CODEX_ALLOWED_THINKING_LEVEL_SET = new Set<string>(CODEX_ALLOWED_THINKING_LEVELS);
+
+/** CLIs whose flags or ACP transport do not expose a thinking-level parameter. */
+const NO_THINKING_CLI_IDS: ReadonlySet<LoomCliProviderId> = new Set([
+  "kimi",
+  "hermes",
+  "trae-cli",
+  "gemini-cli",
+  "cursor-agent",
+  "deepseek-cli",
+]);
+
+function parseCodexSupportedReasoningLevels(
+  raw: unknown,
+): readonly CliThinkingLevel[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const levels = new Set<CliThinkingLevel>();
+  for (const entry of raw) {
+    const rawEffort =
+      typeof entry === "string"
+        ? entry
+        : entry && typeof entry === "object"
+          ? (entry as { effort?: unknown }).effort
+          : undefined;
+    if (typeof rawEffort !== "string") continue;
+    const normalized = rawEffort.trim().toLowerCase();
+    if (CODEX_ALLOWED_THINKING_LEVEL_SET.has(normalized)) {
+      levels.add(normalized as CliThinkingLevel);
+    }
+  }
+  return CODEX_ALLOWED_THINKING_LEVELS.filter((level) => levels.has(level));
+}
+
+export function parseCodexModelsCache(jsonText: string): LoomCliModelOption[] {
+  try {
+    const parsed = JSON.parse(jsonText) as {
+      models?: Array<{
+        slug?: unknown;
+        display_name?: unknown;
+        visibility?: unknown;
+        supported_in_api?: unknown;
+        context_window?: unknown;
+        supported_reasoning_levels?: unknown;
+      }>;
+    } | null;
+    const rawModels = Array.isArray(parsed?.models) ? parsed.models : [];
+    const seen = new Set<string>();
+    const result: LoomCliModelOption[] = [];
+    for (const item of rawModels) {
+      if (!item || typeof item !== "object") continue;
+      if (item.visibility === "hide" || item.supported_in_api === false) continue;
+      const slug = typeof item.slug === "string" ? item.slug.trim() : "";
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      const displayName =
+        typeof item.display_name === "string" && item.display_name.trim()
+          ? item.display_name.trim()
+          : formatReadableModelLabel(slug);
+      const modelOption: LoomCliModelOption = { id: slug, label: displayName, images: true };
+      if (
+        typeof item.context_window === "number" &&
+        Number.isFinite(item.context_window) &&
+        item.context_window > 0
+      ) {
+        (modelOption as { contextWindow?: number }).contextWindow = Math.round(item.context_window);
+      }
+      const parsedLevels = parseCodexSupportedReasoningLevels(item.supported_reasoning_levels);
+      if (parsedLevels !== undefined) {
+        (modelOption as { thinkingLevels?: readonly CliThinkingLevel[] }).thinkingLevels =
+          parsedLevels;
+      }
+      result.push(modelOption);
+      if (result.length >= 16) break;
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+export function parseCursorModelsOutput(output: string): LoomCliModelOption[] {
+  const cleaned = stripAnsi(output);
+  const result: LoomCliModelOption[] = [];
+  const seen = new Set<string>();
+  for (const rawLine of cleaned.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    const match = /^([A-Za-z0-9._-]+)\s+-\s+(.+)$/.exec(trimmed);
+    if (!match) continue;
+    const id = match[1]?.trim();
+    const label = match[2]?.trim();
+    if (!id || !label || seen.has(id)) continue;
+    seen.add(id);
+    result.push({ id, label, images: false });
+    if (result.length >= 40) break;
+  }
+  return result;
+}
+
 export function parseGeminiSettingsDefaultModel(jsonText: string): string | undefined {
   try {
     const parsed = JSON.parse(jsonText) as { model?: unknown } | null;
@@ -744,51 +1036,99 @@ export function parseGeminiSettingsDefaultModel(jsonText: string): string | unde
   }
 }
 
+function inferContextWindow(normalized: string): number {
+  if (normalized.includes("gemini")) return 1_048_576;
+  if (normalized.includes("grok")) return 500_000;
+  if (/(?:gpt-[56]|codex|\bo3\b|\bo4\b)/i.test(normalized)) return 400_000;
+  if (normalized.includes("kimi")) return 262_144;
+  if (normalized.includes("deepseek")) return 128_000;
+  return 200_000;
+}
+
 export function inferCliModelMeta(
   cliId: LoomCliProviderId,
   modelId: string,
 ): {
   contextWindow: number;
-  thinkingLevels: readonly ("minimal" | "low" | "medium" | "high" | "xhigh" | "max")[];
+  thinkingLevels: readonly CliThinkingLevel[];
 } {
   const normalized = modelId.toLowerCase();
-  if (normalized.includes("claude") || (cliId === "claude-code" && !normalized.includes("/"))) {
+  const contextWindow = inferContextWindow(normalized);
+  // CLIs that do not accept thinking parameters (ACP or JSON-CLI flags) must not show switches.
+  if (NO_THINKING_CLI_IDS.has(cliId)) {
     return {
-      contextWindow: 200_000,
+      contextWindow: cliId === "kimi" && contextWindow === 200_000 ? 262_144 : contextWindow,
+      thinkingLevels: [],
+    };
+  }
+  if (cliId === "claude-code") {
+    return {
+      contextWindow,
       thinkingLevels: ["low", "medium", "high", "xhigh", "max"],
     };
   }
-  if (normalized.includes("gemini") || (cliId === "gemini-cli" && !normalized.includes("/"))) {
+  if (cliId === "codex") {
+    if (
+      normalized.includes("non-reasoning") ||
+      /(?:^|[^a-z0-9])gpt-?4(?:\.\d+|o)?(?:$|[^a-z0-9])/.test(normalized)
+    ) {
+      return { contextWindow, thinkingLevels: [] };
+    }
+    if (/\bo3\b|\bo4\b/.test(normalized)) {
+      return { contextWindow, thinkingLevels: ["low", "medium", "high"] };
+    }
     return {
-      contextWindow: 1_048_576,
-      thinkingLevels: ["minimal", "low", "medium", "high"],
+      contextWindow,
+      thinkingLevels: ["low", "medium", "high", "xhigh"],
     };
   }
-  if (normalized.includes("grok") || (cliId === "grok" && !normalized.includes("/"))) {
+  if (cliId === "grok") {
+    return {
+      contextWindow: normalized.includes("grok") ? 500_000 : contextWindow,
+      thinkingLevels: normalized.includes("non-reasoning")
+        ? []
+        : ["low", "medium", "high", "xhigh"],
+    };
+  }
+  if (cliId === "opencode") {
+    return {
+      contextWindow,
+      thinkingLevels: ["minimal", "low", "medium", "high", "xhigh", "max"],
+    };
+  }
+  if (normalized.includes("claude")) {
+    return {
+      contextWindow,
+      thinkingLevels: ["low", "medium", "high", "xhigh", "max"],
+    };
+  }
+  if (normalized.includes("grok")) {
     return {
       contextWindow: 500_000,
-      thinkingLevels: ["low", "medium", "high", "xhigh"],
+      thinkingLevels: normalized.includes("non-reasoning")
+        ? []
+        : ["low", "medium", "high", "xhigh"],
     };
   }
-  if (normalized.includes("kimi") || (cliId === "kimi" && !normalized.includes("/"))) {
+  if (/(?:gpt-[56]|codex)/i.test(normalized)) {
     return {
-      contextWindow: 262_144,
-      thinkingLevels: ["low", "medium", "high", "xhigh"],
+      contextWindow,
+      thinkingLevels: ["minimal", "low", "medium", "high", "xhigh"],
     };
   }
-  if (/(?:gpt-[56]|codex|\bo3\b|\bo4\b)/i.test(normalized)) {
+  if (/\bo3\b|\bo4\b/i.test(normalized)) {
     return {
-      contextWindow: 400_000,
-      thinkingLevels: ["minimal", "low", "medium", "high", "xhigh", "max"],
+      contextWindow,
+      thinkingLevels: ["low", "medium", "high"],
     };
   }
   if (normalized.includes("deepseek")) {
     return {
       contextWindow: 128_000,
-      thinkingLevels: ["low", "medium", "high", "max"],
+      thinkingLevels: [],
     };
   }
-  return { contextWindow: 200_000, thinkingLevels: ["low", "medium", "high", "xhigh"] };
+  return { contextWindow: 200_000, thinkingLevels: [] };
 }
 
 export function withCliModelMeta(
@@ -797,10 +1137,17 @@ export function withCliModelMeta(
 ): readonly LoomCliModelOption[] {
   return models.map((model) => {
     const inferred = inferCliModelMeta(cliId, model.id);
+    const rawLevels = NO_THINKING_CLI_IDS.has(cliId)
+      ? []
+      : (model.thinkingLevels ?? inferred.thinkingLevels);
+    const thinkingLevels =
+      cliId === "codex"
+        ? rawLevels.filter((level) => CODEX_ALLOWED_THINKING_LEVEL_SET.has(level))
+        : rawLevels;
     return {
       ...model,
       contextWindow: model.contextWindow ?? inferred.contextWindow,
-      thinkingLevels: model.thinkingLevels ?? inferred.thinkingLevels,
+      thinkingLevels,
     };
   });
 }
@@ -812,6 +1159,7 @@ export class LoomCliRuntimeManager {
   readonly #hasCustomExecFile: boolean;
   readonly #deps: LoomCliRuntimeDeps;
   #loaded = false;
+  #loadedMtimeMs: number | null = null;
   #config: StoredCliConfigFile = { version: 1, providers: {}, disabledCredentialIds: [] };
   #lockQueue: Promise<void> = Promise.resolve();
   #jobs = new Map<string, InternalJobState>();
@@ -858,42 +1206,63 @@ export class LoomCliRuntimeManager {
     return next;
   }
 
-  async #ensureLoaded(): Promise<void> {
-    if (this.#loaded) return;
-    await this.#withLock(async () => {
-      if (this.#loaded) return;
-      try {
-        const raw = await readFile(this.#configFilePath, "utf8");
-        const parsed = JSON.parse(raw) as Partial<StoredCliConfigFile>;
-        if (
-          parsed &&
-          parsed.version === 1 &&
-          parsed.providers &&
-          typeof parsed.providers === "object"
-        ) {
-          const disabledCredentialIds = Array.isArray(parsed.disabledCredentialIds)
-            ? [
-                ...new Set(
-                  parsed.disabledCredentialIds
-                    .filter((item): item is string => typeof item === "string")
-                    .map((item) => item.trim())
-                    .filter(Boolean),
-                ),
-              ]
-            : [];
-          this.#config = {
-            version: 1,
-            providers: parsed.providers,
-            disabledCredentialIds,
-          };
-        }
-      } catch (error) {
-        if (!isMissingFileError(error)) {
-          this.#config = { version: 1, providers: {}, disabledCredentialIds: [] };
-        }
+  async #readConfigFromDiskLocked(): Promise<void> {
+    try {
+      const [raw, st] = await Promise.all([
+        readFile(this.#configFilePath, "utf8"),
+        stat(this.#configFilePath).catch(() => null),
+      ]);
+      const parsed = JSON.parse(raw) as Partial<StoredCliConfigFile>;
+      if (
+        parsed &&
+        parsed.version === 1 &&
+        parsed.providers &&
+        typeof parsed.providers === "object"
+      ) {
+        const disabledCredentialIds = Array.isArray(parsed.disabledCredentialIds)
+          ? [
+              ...new Set(
+                parsed.disabledCredentialIds
+                  .filter((item): item is string => typeof item === "string")
+                  .map((item) => item.trim())
+                  .filter(Boolean),
+              ),
+            ]
+          : [];
+        this.#config = {
+          version: 1,
+          providers: parsed.providers,
+          disabledCredentialIds,
+        };
       }
-      this.#loaded = true;
-    });
+      this.#loadedMtimeMs = st?.mtimeMs ?? null;
+    } catch (error) {
+      if (isMissingFileError(error)) {
+        this.#config = { version: 1, providers: {}, disabledCredentialIds: [] };
+        this.#loadedMtimeMs = null;
+      } else {
+        this.#config = { version: 1, providers: {}, disabledCredentialIds: [] };
+      }
+    }
+    this.#loaded = true;
+  }
+
+  async #ensureLoaded(): Promise<void> {
+    if (!this.#loaded) {
+      await this.#withLock(async () => {
+        if (this.#loaded) return;
+        await this.#readConfigFromDiskLocked();
+      });
+      return;
+    }
+    const st = await stat(this.#configFilePath).catch(() => null);
+    const currentMtime = st?.mtimeMs ?? null;
+    if (currentMtime !== this.#loadedMtimeMs) {
+      await this.#withLock(async () => {
+        await this.#readConfigFromDiskLocked();
+        this.#snapshotCache = null;
+      });
+    }
   }
 
   #getProviderConfig(providerId: LoomCliProviderId): StoredCliProviderConfig {
@@ -937,6 +1306,18 @@ export class LoomCliRuntimeManager {
   async getResolvedEnvForProvider(providerId: LoomCliProviderId): Promise<Record<string, string>> {
     await this.#ensureLoaded();
     return this.resolveEnvForProvider(providerId);
+  }
+
+  async getResolvedEnvForAdapterProvider(
+    adapterProviderId: string,
+  ): Promise<Record<string, string>> {
+    const clean = adapterProviderId.trim();
+    if (!clean) return {};
+    const descriptor = CLI_DESCRIPTORS.find(
+      (item) => item.adapterProviderId === clean || item.id === clean,
+    );
+    if (!descriptor) return {};
+    return this.getResolvedEnvForProvider(descriptor.id);
   }
 
   async #fetchLatestNpmVersion(npmPackage: string): Promise<string | undefined> {
@@ -984,15 +1365,22 @@ export class LoomCliRuntimeManager {
     const mergedEnv = { ...env, ...customEnv };
 
     if (descriptor.id === "claude-code") {
-      if (mergedEnv.ANTHROPIC_API_KEY?.trim() || mergedEnv.ANTHROPIC_AUTH_TOKEN?.trim()) {
-        return { loggedIn: true, authSummary: "已通过环境变量密钥就绪" };
+      if (
+        mergedEnv.ODB_CLAUDE_CODE_SETUP_TOKEN === "1" &&
+        mergedEnv.CLAUDE_CODE_OAUTH_TOKEN?.trim()
+      ) {
+        return { loggedIn: true, authSummary: "已通过 Claude OAuth Token 就绪" };
       }
       if (await fileHasNonEmptyJson(path.join(home, ".claude", ".credentials.json"))) {
         return { loggedIn: true, authSummary: "已检测到本地 Claude 登录凭证" };
       }
       try {
+        const cleanEnv = { ...mergedEnv };
+        delete cleanEnv.ANTHROPIC_API_KEY;
+        delete cleanEnv.ANTHROPIC_AUTH_TOKEN;
+        delete cleanEnv.ANTHROPIC_BASE_URL;
         const res = await this.#deps.execFileImpl(descriptor.binary, ["auth", "status"], {
-          env: mergedEnv,
+          env: cleanEnv,
           timeout: 3000,
         });
         const text = stripAnsi(`${res.stdout}\n${res.stderr}`).trim();
@@ -1005,7 +1393,10 @@ export class LoomCliRuntimeManager {
       } catch {
         // Not logged in or auth status command unsupported.
       }
-      return { loggedIn: false, authSummary: "未检测到登录凭证，请点击登录或配置环境变量" };
+      return {
+        loggedIn: false,
+        authSummary: "未检测到官方登录凭证，请点击去登录（claude auth login）",
+      };
     }
 
     if (descriptor.id === "codex") {
@@ -1036,9 +1427,18 @@ export class LoomCliRuntimeManager {
           return { loggedIn: true, authSummary: "已检测到 OpenCode 本地登录配置" };
         }
       }
+      const configCandidates = [
+        path.join(home, ".config", "opencode", "opencode.json"),
+        path.join(home, ".config", "opencode", "config.json"),
+      ];
+      for (const configPath of configCandidates) {
+        if (await hasOpenCodeCustomProviderConfig(configPath)) {
+          return { loggedIn: true, authSummary: "已检测到 OpenCode 本地自定义模型配置" };
+        }
+      }
       return {
         loggedIn: false,
-        authSummary: "可直接使用免费模型，或运行 opencode auth login 绑定账号",
+        authSummary: "可直接使用免费模型或本机配置，也可运行 opencode auth login 绑定账号",
       };
     }
 
@@ -1088,10 +1488,10 @@ export class LoomCliRuntimeManager {
         return { loggedIn: true, authSummary: "已通过 Kimi / Moonshot API Key 就绪" };
       }
       if (
-        (await fileHasNonEmptyJson(
+        (await hasKimiCredentialToken(
           path.join(home, ".kimi-code", "credentials", "kimi-code.json"),
         )) ||
-        (await fileExists(path.join(home, ".kimi-code", "oauth", "kimi-code")))
+        (await fileNonEmpty(path.join(home, ".kimi-code", "oauth", "kimi-code")))
       ) {
         return { loggedIn: true, authSummary: "已登录 Kimi Code 账号" };
       }
@@ -1106,7 +1506,10 @@ export class LoomCliRuntimeManager {
       ) {
         return { loggedIn: true, authSummary: "已检测到 Hermes 本地认证配置" };
       }
-      return { loggedIn: false, authSummary: "尚未配置 Hermes 认证（可运行 hermes login）" };
+      return {
+        loggedIn: false,
+        authSummary: "尚未配置 Hermes 认证（可运行 hermes auth 或配置 ~/.hermes/.env）",
+      };
     }
 
     if (descriptor.id === "deepseek-cli") {
@@ -1127,9 +1530,13 @@ export class LoomCliRuntimeManager {
       if (mergedEnv.DEVIN_API_KEY?.trim()) {
         return { loggedIn: true, authSummary: "已通过 DEVIN_API_KEY 就绪" };
       }
+      if (await fileNonEmpty(path.join(home, ".local", "share", "devin", "credentials.toml"))) {
+        return { loggedIn: true, authSummary: "已登录 Devin CLI 账号" };
+      }
       const devinCandidates = [
         path.join(home, ".devin", "auth.json"),
         path.join(home, ".devin", "config.json"),
+        path.join(home, ".config", "devin", "config.json"),
       ];
       for (const candidate of devinCandidates) {
         if (await fileHasNonEmptyJson(candidate)) {
@@ -1186,6 +1593,146 @@ export class LoomCliRuntimeManager {
     };
   }
 
+  #probeAcpLiveCatalog(
+    descriptor: CliDescriptor,
+    env: NodeJS.ProcessEnv,
+  ): Promise<{
+    models: LoomCliModelOption[];
+    thinkingLevels?: readonly ("minimal" | "low" | "medium" | "high" | "xhigh" | "max")[];
+  } | null> {
+    const acpArgs: readonly string[] | undefined =
+      descriptor.id === "grok"
+        ? ["agent", "--always-approve", "stdio"]
+        : descriptor.id === "opencode" || descriptor.id === "kimi" || descriptor.id === "devin"
+          ? ["acp"]
+          : undefined;
+    if (!acpArgs) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const child = this.#deps.spawnImpl(descriptor.binary, acpArgs, { env, shell: false });
+      let buffer = "";
+      let settled = false;
+      let supportsImagePrompt = false;
+      const done = (
+        value: {
+          models: LoomCliModelOption[];
+          thinkingLevels?: readonly ("minimal" | "low" | "medium" | "high" | "xhigh" | "max")[];
+        } | null,
+      ) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // ignore
+        }
+        resolve(value);
+      };
+      const timer = setTimeout(() => done(null), 6_000);
+      timer.unref?.();
+      child.on("error", () => done(null));
+      child.on("close", () => done(null));
+      child.stdout?.on("data", (chunk: Buffer) => {
+        buffer += chunk.toString("utf8");
+        let idx = buffer.indexOf("\n");
+        while (idx >= 0) {
+          const line = buffer.slice(0, idx).trim();
+          buffer = buffer.slice(idx + 1);
+          idx = buffer.indexOf("\n");
+          if (!line.startsWith("{")) continue;
+          try {
+            const msg = JSON.parse(line) as {
+              id?: number;
+              result?: {
+                configOptions?: Array<Record<string, unknown>>;
+                agentCapabilities?: { promptCapabilities?: { image?: unknown } };
+              };
+            };
+            if (msg.id === 1) {
+              supportsImagePrompt =
+                msg.result?.agentCapabilities?.promptCapabilities?.image === true;
+              child.stdin?.write(
+                `${JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: 2,
+                  method: "session/new",
+                  params: { cwd: os.tmpdir(), mcpServers: [] },
+                })}\n`,
+              );
+            } else if (msg.id === 2) {
+              const configOptions = Array.isArray(msg.result?.configOptions)
+                ? msg.result.configOptions
+                : [];
+              const modelOpt = configOptions.find(
+                (opt) => opt.category === "model" || opt.id === "model",
+              );
+              const thoughtOpt = configOptions.find(
+                (opt) =>
+                  opt.category === "thought_level" ||
+                  opt.id === "reasoning_effort" ||
+                  opt.id === "effort" ||
+                  opt.id === "thinking_level",
+              );
+              const extractOpts = (raw: unknown): Array<{ value: string; name?: string }> => {
+                if (!Array.isArray(raw)) return [];
+                const out: Array<{ value: string; name?: string }> = [];
+                for (const item of raw) {
+                  if (!item || typeof item !== "object") continue;
+                  const rec = item as { value?: unknown; name?: unknown; options?: unknown };
+                  if (Array.isArray(rec.options)) {
+                    out.push(...extractOpts(rec.options));
+                  } else if (typeof rec.value === "string" && rec.value.trim()) {
+                    out.push({
+                      value: rec.value.trim(),
+                      ...(typeof rec.name === "string" && rec.name.trim()
+                        ? { name: rec.name.trim() }
+                        : {}),
+                    });
+                  }
+                }
+                return out;
+              };
+              const validThinking = new Set(["minimal", "low", "medium", "high", "xhigh", "max"]);
+              const order = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+              const liveThinking: ("minimal" | "low" | "medium" | "high" | "xhigh" | "max")[] =
+                thoughtOpt
+                  ? order.filter(
+                      (lvl) =>
+                        extractOpts(thoughtOpt.options).some(
+                          (opt) => opt.value.toLowerCase() === lvl,
+                        ) && validThinking.has(lvl),
+                    )
+                  : [];
+              const liveModels: LoomCliModelOption[] = modelOpt
+                ? extractOpts(modelOpt.options).map((opt) => ({
+                    id: opt.value,
+                    label: opt.name || formatReadableModelLabel(opt.value),
+                    images: supportsImagePrompt,
+                    thinkingLevels: liveThinking,
+                  }))
+                : [];
+              done({
+                models: liveModels,
+                thinkingLevels: liveThinking,
+              });
+              return;
+            }
+          } catch {
+            // ignore non-JSON stdout lines
+          }
+        }
+      });
+      child.stdin?.write(
+        `${JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: { protocolVersion: 1, clientCapabilities: {} },
+        })}\n`,
+      );
+    });
+  }
+
   #scheduleBackgroundModelRefresh(descriptor: CliDescriptor, env: NodeJS.ProcessEnv): void {
     if (this.#hasCustomExecFile || process.env.VITEST) return;
     const cached = this.#discoveredModelsCache.get(descriptor.id);
@@ -1194,17 +1741,35 @@ export class LoomCliRuntimeManager {
 
     const refresh = (async () => {
       try {
-        const res = await this.#deps.execFileImpl(descriptor.binary, ["models"], {
-          env,
-          timeout: 5000,
-        });
-        const combined = `${res.stdout}\n${res.stderr}`;
-        const rawParsed =
-          descriptor.id === "grok"
-            ? parseGrokModelsOutput(combined)
-            : descriptor.id === "opencode"
-              ? parseOpenCodeModelsOutput(combined)
-              : [];
+        const acpLive = await this.#probeAcpLiveCatalog(descriptor, env);
+        let rawParsed: readonly LoomCliModelOption[] = acpLive?.models ?? [];
+        if (
+          rawParsed.length === 0 &&
+          (descriptor.id === "grok" ||
+            descriptor.id === "opencode" ||
+            descriptor.id === "cursor-agent")
+        ) {
+          const res = await this.#deps.execFileImpl(descriptor.binary, ["models"], {
+            env,
+            timeout: 12_000,
+          });
+          const combined = `${res.stdout}\n${res.stderr}`;
+          const parsedFromCmd =
+            descriptor.id === "grok"
+              ? parseGrokModelsOutput(combined)
+              : descriptor.id === "opencode"
+                ? parseOpenCodeModelsOutput(combined)
+                : parseCursorModelsOutput(combined);
+          rawParsed =
+            acpLive?.thinkingLevels !== undefined
+              ? parsedFromCmd.map((m) => ({ ...m, thinkingLevels: acpLive.thinkingLevels }))
+              : parsedFromCmd;
+        } else if (rawParsed.length === 0 && acpLive?.thinkingLevels !== undefined) {
+          rawParsed = descriptor.models.map((m) => ({
+            ...m,
+            thinkingLevels: acpLive.thinkingLevels,
+          }));
+        }
         if (rawParsed.length > 0) {
           const parsed = withCliModelMeta(descriptor.id, rawParsed);
           this.#discoveredModelsCache.set(descriptor.id, {
@@ -1232,11 +1797,25 @@ export class LoomCliRuntimeManager {
   async #resolveModelsForDescriptor(
     descriptor: CliDescriptor,
     installed: boolean,
-    loggedIn: boolean,
+    usable: boolean,
     env: NodeJS.ProcessEnv,
     home: string,
   ): Promise<readonly LoomCliModelOption[]> {
-    if (!descriptor.runtimeSupported || !installed || !loggedIn) {
+    if (!descriptor.runtimeSupported || !installed || !usable) {
+      return descriptor.models;
+    }
+
+    if (descriptor.id === "codex") {
+      try {
+        const codexHome = env.CODEX_HOME?.trim() || path.join(home, ".codex");
+        const jsonText = await readFile(path.join(codexHome, "models_cache.json"), "utf8");
+        const parsed = parseCodexModelsCache(jsonText);
+        if (parsed.length > 0) {
+          return [...parsed, { id: "default", label: "Codex 默认模型", images: true }];
+        }
+      } catch {
+        // Fallback to descriptor defaults when models_cache.json is absent.
+      }
       return descriptor.models;
     }
 
@@ -1285,7 +1864,11 @@ export class LoomCliRuntimeManager {
       return descriptor.models;
     }
 
-    if (descriptor.id === "grok" || descriptor.id === "opencode") {
+    if (
+      descriptor.id === "grok" ||
+      descriptor.id === "opencode" ||
+      descriptor.id === "cursor-agent"
+    ) {
       const cached = this.#discoveredModelsCache.get(descriptor.id);
       this.#scheduleBackgroundModelRefresh(descriptor, {
         ...env,
@@ -1309,18 +1892,28 @@ export class LoomCliRuntimeManager {
     let installed = false;
     let version: string | undefined;
 
-    const shouldProbeVersion =
-      this.#hasCustomExecFile || (await binaryExistsOnPath(descriptor.binary, env));
+    const binaryOnPath = this.#hasCustomExecFile
+      ? false
+      : await binaryExistsOnPath(descriptor.binary, env);
+    const shouldProbeVersion = this.#hasCustomExecFile || binaryOnPath;
     if (shouldProbeVersion) {
       try {
         const res = await this.#deps.execFileImpl(descriptor.binary, ["--version"], {
           env,
-          timeout: 4500,
+          timeout: 8000,
         });
         installed = true;
         version = extractVersionLabel(res.stdout, res.stderr);
-      } catch {
-        installed = false;
+      } catch (err) {
+        // If the binary was verified executable on PATH and `--version` merely timed out
+        // (e.g. Hermes doing a slow network update check), it is still installed.
+        const timedOut =
+          binaryOnPath &&
+          typeof err === "object" &&
+          err !== null &&
+          ((err as { killed?: boolean }).killed === true ||
+            (err as { code?: unknown }).code === "ETIMEDOUT");
+        installed = timedOut;
       }
     }
 
@@ -1330,9 +1923,10 @@ export class LoomCliRuntimeManager {
         ? this.#fetchLatestNpmVersion(descriptor.npmPackage)
         : Promise.resolve(undefined),
     ]);
+    const usable = isCliUsable(installed, auth.loggedIn, descriptor.authOptional);
     const models = withCliModelMeta(
       descriptor.id,
-      await this.#resolveModelsForDescriptor(descriptor, installed, auth.loggedIn, env, home),
+      await this.#resolveModelsForDescriptor(descriptor, installed, usable, env, home),
     );
 
     const updateAvailable =
@@ -1346,8 +1940,10 @@ export class LoomCliRuntimeManager {
       category: descriptor.category,
       description: descriptor.description,
       installed,
-      enabled: saved.enabled !== false,
+      enabled: usable ? saved.enabled !== false : false,
       runtimeSupported: descriptor.runtimeSupported,
+      ...(descriptor.authOptional ? { authOptional: true } : {}),
+      ...(descriptor.loginSupported === false ? { loginSupported: false } : {}),
       ...(descriptor.adapterProviderId ? { adapterProviderId: descriptor.adapterProviderId } : {}),
       models,
       ...(version ? { version } : {}),
@@ -1372,8 +1968,11 @@ export class LoomCliRuntimeManager {
     if (!checkUpdates && this.#inFlightProbe) {
       return this.#inFlightProbe;
     }
+    const visibleDescriptors = CLI_DESCRIPTORS.filter(
+      (descriptor) => !HIDDEN_CLI_PROVIDER_IDS.has(descriptor.id),
+    );
     const probePromise = Promise.all(
-      CLI_DESCRIPTORS.map((descriptor) => this.#inspectDescriptor(descriptor, { checkUpdates })),
+      visibleDescriptors.map((descriptor) => this.#inspectDescriptor(descriptor, { checkUpdates })),
     ).then((providers) => {
       this.#snapshotCache = { fetchedAt: Date.now(), providers };
       return providers;
@@ -1393,7 +1992,10 @@ export class LoomCliRuntimeManager {
     void this.listSnapshot({ checkUpdates: false }).catch(() => undefined);
   }
 
-  async listSnapshot(options?: { checkUpdates?: boolean }): Promise<LoomCliCatalogSnapshot> {
+  async listSnapshot(options?: {
+    checkUpdates?: boolean;
+    locale?: string | null;
+  }): Promise<LoomCliCatalogSnapshot> {
     await this.#ensureLoaded();
     const checkUpdates = options?.checkUpdates === true;
     let providers: readonly LoomCliProviderStatus[];
@@ -1413,12 +2015,15 @@ export class LoomCliRuntimeManager {
     const activeJobs = [...this.#jobs.values()]
       .filter((entry) => entry.record.status === "running")
       .map((entry) => entry.record);
-    return {
-      managementEnabled: this.#managementEnabled,
-      providers,
-      activeJobs,
-      disabledCredentialIds: [...(this.#config.disabledCredentialIds ?? [])],
-    };
+    return localizeCliCatalogSnapshot(
+      {
+        managementEnabled: this.#managementEnabled,
+        providers,
+        activeJobs,
+        disabledCredentialIds: [...(this.#config.disabledCredentialIds ?? [])],
+      },
+      options?.locale,
+    );
   }
 
   async getDisabledCredentialIds(): Promise<ReadonlySet<string>> {
@@ -1453,6 +2058,8 @@ export class LoomCliRuntimeManager {
         disabledCredentialIds: nextDisabled,
       };
       await writeFileAtomically(this.#configFilePath, `${JSON.stringify(this.#config, null, 2)}\n`);
+      const st = await stat(this.#configFilePath).catch(() => null);
+      this.#loadedMtimeMs = st?.mtimeMs ?? null;
     });
     return {
       credentialId: cleanId,
@@ -1461,12 +2068,11 @@ export class LoomCliRuntimeManager {
     };
   }
 
-  async listActiveChatProviders(): Promise<readonly LoomCliProviderStatus[]> {
-    const snapshot = await this.listSnapshot({ checkUpdates: false });
+  async listActiveChatProviders(locale?: string | null): Promise<readonly LoomCliProviderStatus[]> {
+    const snapshot = await this.listSnapshot({ checkUpdates: false, locale });
     return snapshot.providers.filter(
       (provider) =>
-        provider.installed &&
-        provider.loggedIn &&
+        isCliUsable(provider.installed, provider.loggedIn, provider.authOptional) &&
         provider.enabled &&
         provider.runtimeSupported &&
         Boolean(provider.adapterProviderId) &&
@@ -1477,12 +2083,27 @@ export class LoomCliRuntimeManager {
   async saveConfig(
     providerId: LoomCliProviderId,
     input: LoomCliConfigSaveInput,
+    locale?: string | null,
   ): Promise<LoomCliProviderStatus> {
     if (!isLoomCliProviderId(providerId)) {
       throw new Error(`Unsupported CLI provider: ${providerId}`);
     }
     await this.#ensureLoaded();
     const descriptor = CLI_DESCRIPTORS.find((item) => item.id === providerId)!;
+    if (input.enabled === true) {
+      const currentStatus =
+        this.#snapshotCache?.providers.find((item) => item.id === providerId) ??
+        (await this.#inspectDescriptor(descriptor, { checkUpdates: false }));
+      if (!isCliUsable(currentStatus.installed, currentStatus.loggedIn, descriptor.authOptional)) {
+        throw new Error(
+          pickLoomText(
+            locale,
+            "请先完成本机安装和登录后再启用该 CLI",
+            "Please install and sign in to this CLI locally before enabling it",
+          ),
+        );
+      }
+    }
 
     await this.#withLock(async () => {
       const current = this.#getProviderConfig(providerId);
@@ -1496,13 +2117,31 @@ export class LoomCliRuntimeManager {
         for (const item of input.envVars) {
           const key = item.key.trim().toUpperCase();
           if (!VALID_ENV_KEY_RE.test(key)) {
-            throw new Error(`环境变量名无效：${item.key}`);
+            throw new Error(
+              pickLoomText(
+                locale,
+                `环境变量名无效：${item.key}`,
+                `Invalid environment variable name: ${item.key}`,
+              ),
+            );
           }
           if (BLOCKED_ENV_KEYS.has(key)) {
-            throw new Error(`出于安全限制，不允许覆写系统环境变量 ${key}`);
+            throw new Error(
+              pickLoomText(
+                locale,
+                `出于安全限制，不允许覆写系统环境变量 ${key}`,
+                `Overriding system environment variable ${key} is not allowed for security reasons`,
+              ),
+            );
           }
           if (seen.has(key)) {
-            throw new Error(`重复的环境变量名：${key}`);
+            throw new Error(
+              pickLoomText(
+                locale,
+                `重复的环境变量名：${key}`,
+                `Duplicate environment variable name: ${key}`,
+              ),
+            );
           }
           seen.add(key);
 
@@ -1512,7 +2151,13 @@ export class LoomCliRuntimeManager {
 
           if (item.value === null) {
             if (!prev) {
-              throw new Error(`新增环境变量 ${key} 需要提供初始值`);
+              throw new Error(
+                pickLoomText(
+                  locale,
+                  `新增环境变量 ${key} 需要提供初始值`,
+                  `New environment variable ${key} requires an initial value`,
+                ),
+              );
             }
             rebuilt.push(prev);
             continue;
@@ -1520,11 +2165,23 @@ export class LoomCliRuntimeManager {
 
           if (sensitive) {
             if (!this.#cipher.canPersist()) {
-              throw new Error("当前环境未启用加密持久化能力");
+              throw new Error(
+                pickLoomText(
+                  locale,
+                  "当前环境未启用加密持久化能力",
+                  "Encrypted secret persistence is not enabled in this environment",
+                ),
+              );
             }
             const trimmed = item.value;
             if (!trimmed.trim()) {
-              throw new Error(`敏感变量 ${key} 不能为空`);
+              throw new Error(
+                pickLoomText(
+                  locale,
+                  `敏感变量 ${key} 不能为空`,
+                  `Sensitive variable ${key} cannot be empty`,
+                ),
+              );
             }
             rebuilt.push({
               key,
@@ -1545,7 +2202,13 @@ export class LoomCliRuntimeManager {
       if (input.advanced !== undefined) {
         if (input.advanced.promptCacheTtl !== undefined) {
           if (!VALID_PROMPT_CACHE_TTLS.has(input.advanced.promptCacheTtl)) {
-            throw new Error("无效的 Prompt Cache TTL 选项");
+            throw new Error(
+              pickLoomText(
+                locale,
+                "无效的 Prompt Cache TTL 选项",
+                "Invalid Prompt Cache TTL option",
+              ),
+            );
           }
           nextAdvanced = {
             ...nextAdvanced,
@@ -1563,7 +2226,11 @@ export class LoomCliRuntimeManager {
             rawTokens > MAX_COMPACT_TOKENS
           ) {
             throw new Error(
-              `上下文压缩阈值需为 ${MIN_COMPACT_TOKENS} 到 ${MAX_COMPACT_TOKENS} 之间的整数`,
+              pickLoomText(
+                locale,
+                `上下文压缩阈值需为 ${MIN_COMPACT_TOKENS} 到 ${MAX_COMPACT_TOKENS} 之间的整数`,
+                `Context compaction threshold must be an integer between ${MIN_COMPACT_TOKENS} and ${MAX_COMPACT_TOKENS}`,
+              ),
             );
           } else {
             nextAdvanced = { ...nextAdvanced, compactWindowTokens: rawTokens };
@@ -1584,6 +2251,8 @@ export class LoomCliRuntimeManager {
         },
       };
       await writeFileAtomically(this.#configFilePath, `${JSON.stringify(this.#config, null, 2)}\n`);
+      const st = await stat(this.#configFilePath).catch(() => null);
+      this.#loadedMtimeMs = st?.mtimeMs ?? null;
     });
 
     const toggleOnly =
@@ -1599,7 +2268,7 @@ export class LoomCliRuntimeManager {
           item.id === providerId ? updatedEntry : item,
         ),
       };
-      return updatedEntry;
+      return localizeCliProviderStatus(updatedEntry, locale);
     }
 
     const inspected = await this.#inspectDescriptor(descriptor, { checkUpdates: false });
@@ -1611,30 +2280,55 @@ export class LoomCliRuntimeManager {
         ),
       };
     }
-    return inspected;
+    return localizeCliProviderStatus(inspected, locale);
   }
 
   async startAction(
     providerId: LoomCliProviderId,
     action: LoomCliActionKind,
+    locale?: string | null,
   ): Promise<LoomCliJobRecord> {
     if (!this.#managementEnabled) {
-      throw new Error("当前部署已关闭应用内 CLI 管理（LOOM_CLI_MANAGEMENT_ENABLED=0）");
+      throw new Error(
+        pickLoomText(
+          locale,
+          "当前部署已关闭应用内 CLI 管理（LOOM_CLI_MANAGEMENT_ENABLED=0）",
+          "In-app CLI management is disabled in this deployment (LOOM_CLI_MANAGEMENT_ENABLED=0)",
+        ),
+      );
     }
     if (!isLoomCliProviderId(providerId)) {
       throw new Error(`Unsupported CLI provider: ${providerId}`);
     }
     const descriptor = CLI_DESCRIPTORS.find((item) => item.id === providerId)!;
     if ((action === "install" || action === "update") && !descriptor.managedInstallSupported) {
-      throw new Error(`${descriptor.name} 随桌面端分发，不支持应用内一键下载安装`);
+      throw new Error(
+        pickLoomText(
+          locale,
+          `${descriptor.name} 随桌面端分发，不支持应用内一键下载安装`,
+          `${descriptor.name} is bundled with the desktop app and does not support one-click in-app install`,
+        ),
+      );
     }
     if (action === "uninstall" && !descriptor.npmPackage) {
-      throw new Error(`${descriptor.name} 不支持通过 npm 自动卸载`);
+      throw new Error(
+        pickLoomText(
+          locale,
+          `${descriptor.name} 不支持通过 npm 自动卸载`,
+          `${descriptor.name} does not support automatic uninstall via npm`,
+        ),
+      );
     }
 
     for (const entry of this.#jobs.values()) {
       if (entry.record.providerId === providerId && entry.record.status === "running") {
-        throw new Error(`${descriptor.name} 已有正在进行的任务，请等待完成或先取消`);
+        throw new Error(
+          pickLoomText(
+            locale,
+            `${descriptor.name} 已有正在进行的任务，请等待完成或先取消`,
+            `${descriptor.name} already has a running job. Please wait for it to finish or cancel it first`,
+          ),
+        );
       }
     }
 
@@ -1655,17 +2349,40 @@ export class LoomCliRuntimeManager {
         command = "/bin/bash";
         args = ["-lc", descriptor.installScript];
       } else {
-        throw new Error(`${descriptor.name} 暂不支持应用内自动安装`);
+        throw new Error(
+          pickLoomText(
+            locale,
+            `${descriptor.name} 暂不支持应用内自动安装`,
+            `${descriptor.name} does not currently support automatic in-app installation`,
+          ),
+        );
       }
-      commandLabel = descriptor.installCommand;
+      commandLabel = pickLoomText(
+        locale,
+        descriptor.installCommand,
+        descriptor.installCommandEn ?? descriptor.installCommand,
+      );
     } else if (action === "uninstall") {
       command = "npm";
       args = ["uninstall", "-g", descriptor.npmPackage!];
       commandLabel = descriptor.uninstallCommand ?? `npm uninstall -g ${descriptor.npmPackage!}`;
     } else {
+      if (descriptor.loginSupported === false || descriptor.loginArgs.length === 0) {
+        throw new Error(
+          pickLoomText(
+            locale,
+            `${descriptor.name} 不支持非交互一键登录，请配置 API Key 环境变量或在终端完成初始化`,
+            `${descriptor.name} does not support non-interactive login. Please set an API Key environment variable or initialize it in a terminal`,
+          ),
+        );
+      }
       command = descriptor.binary;
       args = descriptor.loginArgs;
-      commandLabel = descriptor.loginCommand;
+      commandLabel = pickLoomText(
+        locale,
+        descriptor.loginCommand,
+        descriptor.loginCommandEn ?? descriptor.loginCommand,
+      );
     }
 
     const jobId = `clijob_${randomUUID().slice(0, 12)}`;
@@ -1744,7 +2461,17 @@ export class LoomCliRuntimeManager {
           ...(ok
             ? {}
             : {
-                error: signal ? `进程已退出（信号 ${signal}）` : `命令退出码 ${code ?? "unknown"}`,
+                error: signal
+                  ? pickLoomText(
+                      locale,
+                      `进程已退出（信号 ${signal}）`,
+                      `Process exited (signal ${signal})`,
+                    )
+                  : pickLoomText(
+                      locale,
+                      `命令退出码 ${code ?? "unknown"}`,
+                      `Command exited with code ${code ?? "unknown"}`,
+                    ),
               }),
           finishedAt: new Date().toISOString(),
         };

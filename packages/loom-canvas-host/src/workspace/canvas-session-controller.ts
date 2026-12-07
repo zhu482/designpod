@@ -6,14 +6,15 @@ import type {
   LoomPersonalAssetPatchInput,
 } from "@loom/contracts/ipc";
 import { isReasoningFilePath } from "../blocksuite";
-import { DEFAULT_NEW_PRESENTATION_HTML } from "../presentation";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
+import { getDefaultNewPresentationHtml } from "../presentation";
 import type {
   LoomArtifactGenerationBinding,
   LoomCanvasArtifactGenerationResult,
   LoomCanvasTextGenerationResult,
   LoomTextGenerationBinding,
 } from "../types";
-import { DEFAULT_NEW_WEBPAGE_HTML } from "../webpage";
+import { getDefaultNewWebpageHtml } from "../webpage";
 
 export interface PendingCanvasTextTask {
   binding: LoomTextGenerationBinding;
@@ -179,6 +180,7 @@ export function reconcilePendingTextTasks<
   working: boolean;
   wasWorking: boolean;
   now?: number | undefined;
+  locale?: string | null;
 }): {
   resolved: LoomCanvasTextGenerationResult[];
   remaining: PendingCanvasTextTask[];
@@ -196,7 +198,7 @@ export function reconcilePendingTextTasks<
           binding: task.binding,
           assistantMessageId: reply.id,
           status: "failed",
-          error: reply.body.trim() || "生成失败，请重试",
+          error: reply.body.trim() || pickLocaleText(input.locale, "生成失败，请重试", "Generation failed, please retry"),
         });
       } else {
         resolved.push({
@@ -215,7 +217,11 @@ export function reconcilePendingTextTasks<
         binding: task.binding,
         assistantMessageId: "interrupted",
         status: "failed",
-        error: "本次生成已中断或未返回有效内容，可直接重试",
+        error: pickLocaleText(
+          input.locale,
+          "本次生成已中断或未返回有效内容，可直接重试",
+          "Generation was interrupted or returned no content; please retry",
+        ),
       });
     } else {
       remaining.push(task);
@@ -231,6 +237,7 @@ export async function pollPendingArtifactTasks(input: {
   statFile: (path: string) => Promise<{ exists: boolean; mtimeMs: number } | null>;
   isAborted?: () => boolean;
   now?: number | undefined;
+  locale?: string | null;
 }): Promise<{
   aborted: boolean;
   remaining: PendingCanvasArtifactTask[];
@@ -296,7 +303,11 @@ export async function pollPendingArtifactTasks(input: {
         binding: item.binding,
         assistantMessageId: item.binding.requestId,
         status: "failed",
-        error: "本次未生成目标文件，可在对话中查看原因或直接重试",
+        error: pickLocaleText(
+          input.locale,
+          "本次未生成目标文件，可在对话中查看原因或直接重试",
+          "Target file was not generated; check the chat for details or retry",
+        ),
         outputPath,
       });
       continue;
@@ -431,7 +442,7 @@ export async function createUniqueWorkspaceArtifactFile(input: {
   listExistingPaths: () => Promise<readonly string[]>;
   writeTextFile: (path: string, content: string) => Promise<void>;
 }): Promise<string> {
-  const isEn = input.locale.toLowerCase().startsWith("en");
+  const isEn = !isZhLocale(input.locale);
   let dir = "";
   let baseName = "";
   let ext = "";
@@ -452,13 +463,13 @@ export async function createUniqueWorkspaceArtifactFile(input: {
       dir = "outputs/pages/";
       baseName = isEn ? "Untitled-Page" : "未命名网页";
       ext = ".html";
-      initialContent = DEFAULT_NEW_WEBPAGE_HTML;
+      initialContent = getDefaultNewWebpageHtml(input.locale);
       break;
     case "presentation":
       dir = "outputs/presentations/";
       baseName = isEn ? "Untitled-Deck" : "未命名演示";
       ext = ".html";
-      initialContent = DEFAULT_NEW_PRESENTATION_HTML;
+      initialContent = getDefaultNewPresentationHtml(input.locale);
       break;
     case "clip":
       dir = "outputs/videos/";

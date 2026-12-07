@@ -6,6 +6,7 @@ import type {
   CanvasTabsRenderProps,
   CanvasUiHost,
 } from "@loom/canvas-workbench";
+import { useAnchoredFloatingPosition } from "@loom/components";
 import React from "react";
 import { Check, FilePenLine } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -19,15 +20,16 @@ import {
   reasoningDisplayName,
   renderReasoningSnapshotFallbackDataUrl,
 } from "./blocksuite";
+import { isZhLocale, pickLocaleText } from "./locale-utils";
 import { buildLoomFileUrl } from "./ipc-transport";
 import { prewarmWorkspaceHtmlThumbnail } from "./html-thumbnail";
 import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
 import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
 import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
-import { DEFAULT_NEW_PRESENTATION_HTML, LOOM_PRESENTATION_SAVED_EVENT } from "./presentation";
+import { LOOM_PRESENTATION_SAVED_EVENT, getDefaultNewPresentationHtml } from "./presentation";
 import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
 import { formatTemplateCategoryLabel } from "./unified-resource-picker-helpers";
-import { DEFAULT_NEW_WEBPAGE_HTML, LOOM_WEB_SAVED_EVENT, dispatchWebPageSaved } from "./webpage";
+import { LOOM_WEB_SAVED_EVENT, dispatchWebPageSaved, getDefaultNewWebpageHtml } from "./webpage";
 
 const WEB_VIEWPORT = { designWidth: 1920, designHeight: 1080 };
 const DECK_VIEWPORT = { designWidth: 1280, designHeight: 720 };
@@ -45,27 +47,8 @@ function computePreviewFit(
   };
 }
 
-function useAnchorRect(open: boolean, anchorRef: React.RefObject<HTMLSpanElement | null>) {
-  const [rect, setRect] = React.useState<{ top: number; bottom: number; left: number; width: number } | null>(null);
-  React.useLayoutEffect(() => {
-    if (!open) {
-      setRect(null);
-      return;
-    }
-    const update = () => {
-      const el = anchorRef.current;
-      if (!el) return;
-      let box = el.getBoundingClientRect();
-      if (box.width === 0 && box.height === 0 && el.firstElementChild) {
-        box = el.firstElementChild.getBoundingClientRect();
-      }
-      setRect({ top: box.top, bottom: box.bottom, left: box.left, width: box.width });
-    };
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [open, anchorRef]);
-  return rect;
+function handlePortalOverlayWheel(event: React.WheelEvent<HTMLDivElement>) {
+  event.stopPropagation();
 }
 
 function useToggleOnAnchorClick(
@@ -100,14 +83,23 @@ function LoomPopover({
   wrapDomainMenu = true,
   role = "listbox",
   side = "top",
-  sideOffset = 8,
+  align = "start",
+  sideOffset = 10,
   portalContainer,
 }: CanvasPopoverRenderProps) {
   const anchorRef = React.useRef<HTMLSpanElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
-  const rect = useAnchorRect(open, anchorRef);
-  const [clampedPos, setClampedPos] = React.useState<{ left: number; top: number } | null>(null);
   useToggleOnAnchorClick(anchorRef, open, onOpenChange);
+
+  useAnchoredFloatingPosition({
+    open,
+    anchorRef,
+    floatingRef: contentRef,
+    side,
+    align,
+    sideOffset,
+    margin: 12,
+  });
 
   React.useEffect(() => {
     if (!open) return;
@@ -135,69 +127,24 @@ function LoomPopover({
     };
   }, [open, onOpenChange]);
 
-  React.useLayoutEffect(() => {
-    if (!open || !rect) {
-      setClampedPos(null);
-      return;
-    }
-    const updatePosition = () => {
-      const el = contentRef.current;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const margin = 12;
-      const measuredW = el ? el.offsetWidth : 380;
-      const measuredH = el ? el.offsetHeight : 320;
-      const left = Math.max(margin, Math.min(rect.left, vw - measuredW - margin));
-      let top =
-        side === "bottom"
-          ? rect.bottom + sideOffset
-          : rect.top - sideOffset - measuredH;
-      if (side === "bottom" && top + measuredH > vh - margin) {
-        const aboveTop = rect.top - sideOffset - measuredH;
-        top = aboveTop >= margin ? aboveTop : Math.max(margin, vh - measuredH - margin);
-      } else if (side !== "bottom" && top < margin) {
-        const belowTop = rect.bottom + sideOffset;
-        top = belowTop + measuredH <= vh - margin ? belowTop : Math.max(margin, Math.min(belowTop, vh - measuredH - margin));
-      }
-      setClampedPos((prev) => (prev && prev.left === left && prev.top === top ? prev : { left, top }));
-    };
-    updatePosition();
-    const el = contentRef.current;
-    if (el && typeof ResizeObserver !== "undefined") {
-      const observer = new ResizeObserver(updatePosition);
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-    return undefined;
-  }, [open, rect, side, sideOffset]);
-
   // Always portal fixed-position popovers to document.body so CSS transforms on the
-  // React Flow viewport never shift or rescale viewport-relative coordinates.
+  // React Flow viewport never rescale them, while useAnchoredFloatingPosition locks
+  // their coordinates to the anchor in real time on every pan/zoom/drag frame.
   const portalTarget = typeof document !== "undefined" ? document.body : null;
   const _ignoredPortalContainer = portalContainer;
   void _ignoredPortalContainer;
-  const initialLeft = rect ? Math.max(12, Math.min(rect.left, window.innerWidth - 420)) : 12;
-  const initialTop = rect
-    ? side === "bottom"
-      ? rect.bottom + sideOffset
-      : Math.max(12, rect.top - sideOffset - 260)
-    : 12;
-  const posStyle: React.CSSProperties | undefined = rect
-    ? {
-        position: "fixed",
-        left: clampedPos ? clampedPos.left : initialLeft,
-        top: clampedPos ? clampedPos.top : initialTop,
-        zIndex: 9990,
-      }
-    : undefined;
 
   const surfaceStyle: React.CSSProperties = wrapDomainMenu
-    ? { width: "auto", height: "auto", overflow: "visible", background: "transparent" }
+    ? { position: "fixed", zIndex: 9990, width: "auto", height: "auto", overflow: "visible", background: "transparent" }
     : {
+        position: "fixed",
+        zIndex: 9990,
         height: "auto",
         maxWidth: "calc(100vw - 24px)",
         maxHeight: "min(82vh, calc(100vh - 24px))",
         overflowY: "auto",
+        scrollbarWidth: "none",
+        overscrollBehavior: "contain",
         borderRadius: 14,
         background: "var(--openbot-bg-sheet, var(--bg-panel, #ffffff))",
         border: "1px solid var(--openbot-border-strong, var(--border-default, #e5e5e5))",
@@ -206,7 +153,7 @@ function LoomPopover({
 
   const body = wrapDomainMenu ? <div className={`minimax-image-menu ${contentClassName}`}>{children}</div> : children;
   const content =
-    open && posStyle && portalTarget
+    open && portalTarget
       ? createPortal(
           <div
             ref={contentRef}
@@ -214,8 +161,8 @@ function LoomPopover({
             className={`canvas-workbench canvas-workbench-portal ${contentClassName ?? ""}`}
             role={role === "dialog" ? "dialog" : "listbox"}
             aria-label={ariaLabel}
-            onWheel={(event) => event.stopPropagation()}
-            style={{ ...posStyle, ...surfaceStyle }}
+            onWheel={handlePortalOverlayWheel}
+            style={surfaceStyle}
           >
             {body}
           </div>,
@@ -231,11 +178,28 @@ function LoomPopover({
   );
 }
 
-function LoomHoverCard({ trigger, children, contentClassName, ariaLabel, side = "top" }: CanvasHoverCardRenderProps) {
+function LoomHoverCard({
+  trigger,
+  children,
+  contentClassName,
+  ariaLabel,
+  side = "top",
+  align = "start",
+}: CanvasHoverCardRenderProps) {
   const [open, setOpen] = React.useState(false);
   const anchorRef = React.useRef<HTMLSpanElement>(null);
-  const rect = useAnchorRect(open, anchorRef);
+  const cardRef = React.useRef<HTMLDivElement>(null);
   const portalTarget = typeof document !== "undefined" ? document.body : null;
+
+  useAnchoredFloatingPosition({
+    open,
+    anchorRef,
+    floatingRef: cardRef,
+    side,
+    align,
+    sideOffset: 8,
+    margin: 12,
+  });
 
   React.useEffect(() => {
     const node = anchorRef.current;
@@ -253,18 +217,15 @@ function LoomHoverCard({ trigger, children, contentClassName, ariaLabel, side = 
   return (
     <span ref={anchorRef} className="loom-hover-anchor">
       {trigger}
-      {open && rect && portalTarget
+      {open && portalTarget
         ? createPortal(
             <div
+              ref={cardRef}
               className={`canvas-workbench ${contentClassName ?? ""}`}
               role="tooltip"
               aria-label={ariaLabel}
               style={{
                 position: "fixed",
-                left: Math.max(12, Math.min(rect.left, window.innerWidth - 320)),
-                ...(side === "bottom"
-                  ? { top: rect.bottom + 8 }
-                  : { bottom: Math.max(12, window.innerHeight - rect.top + 8) }),
                 zIndex: 9999,
                 width: "auto",
                 height: "auto",
@@ -296,11 +257,22 @@ function LoomMenu({
   selectedValue,
   onSelectedValueChange,
   side = "top",
+  align = "start",
 }: CanvasMenuRenderProps) {
   const anchorRef = React.useRef<HTMLSpanElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
-  const rect = useAnchorRect(open, anchorRef);
   useToggleOnAnchorClick(anchorRef, open, onOpenChange);
+
+  useAnchoredFloatingPosition({
+    open,
+    anchorRef,
+    floatingRef: menuRef,
+    side,
+    align,
+    sideOffset: 10,
+    margin: 12,
+    horizontalNudge: align === "start" ? -4 : 0,
+  });
 
   React.useEffect(() => {
     if (!open) return;
@@ -325,7 +297,7 @@ function LoomMenu({
   return (
     <span ref={anchorRef} className="loom-menu-anchor">
       {trigger}
-      {open && rect && portalTarget
+      {open && portalTarget
         ? createPortal(
             <div
               ref={menuRef}
@@ -333,14 +305,11 @@ function LoomMenu({
               className={`canvas-workbench loom-canvas-menu ${contentClassName ?? ""}`}
               role="menu"
               aria-label={ariaLabel}
-              onWheel={(event) => event.stopPropagation()}
+              onWheel={handlePortalOverlayWheel}
               style={{
                 position: "fixed",
-                left: Math.max(12, Math.min(rect.left - 4, window.innerWidth - 240)),
-                ...(side === "bottom"
-                  ? { top: Math.min(rect.bottom + 8, window.innerHeight - 160) }
-                  : { bottom: Math.max(12, window.innerHeight - rect.top + 10) }),
                 zIndex: 9995,
+                overscrollBehavior: "contain",
               }}
             >
               {label ? <div className="loom-canvas-menu-label">{label}</div> : null}
@@ -416,7 +385,7 @@ export function LoomDialog({
     >
       <button
         type="button"
-        aria-label="关闭弹窗"
+        aria-label="Close"
         onClick={() => onOpenChange(false)}
         style={{
           position: "absolute",
@@ -507,6 +476,7 @@ function LoomArtifactPreview({
   allowPointerEvents = false,
   onContentHeightChange,
   serverId,
+  locale,
   onFrameReady,
 }: {
   src: string;
@@ -518,6 +488,7 @@ function LoomArtifactPreview({
   allowPointerEvents?: boolean;
   onContentHeightChange?: (naturalHeight: number) => void;
   serverId?: string | undefined;
+  locale?: string | null | undefined;
   onFrameReady: (frame: HTMLIFrameElement) => void;
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -594,9 +565,11 @@ function LoomArtifactPreview({
   }, []);
 
   const syncWebHeight = React.useCallback((target: HTMLIFrameElement | null) => {
-    if (presentation || !target) return;
+    if (presentation || !target || !target.isConnected) return;
     try {
-      const measured = measureLiveWebDocumentHeight(target.contentDocument, WEB_VIEWPORT.designHeight);
+      const doc = target.contentDocument;
+      if (!doc) return;
+      const measured = measureLiveWebDocumentHeight(doc, WEB_VIEWPORT.designHeight);
       setWebHeight((prev) => (Math.abs(prev - measured) <= 4 ? prev : measured));
       heightRef.current?.(measured);
     } catch {
@@ -616,9 +589,20 @@ function LoomArtifactPreview({
     const scale = size.width / Math.max(1, design.designWidth);
     return { scale, left: 0, top: 0 };
   }, [size, design, presentation]);
-  // Keep pages visually intact at overview zoom; only sleep when scrolled out of viewport.
-  const live = nearby || detail || allowPointerEvents;
+  // Hibernate heavy live iframes when zoomed out into overview or scrolled offscreen;
+  // selecting/focusing a card sets detail=true so it wakes up immediately on demand.
+  const live = (nearby && detail) || allowPointerEvents;
   const resolvedSrc = savedRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${savedRevision}` : src;
+
+  React.useEffect(() => {
+    if (live) return;
+    bodyObserverRef.current?.disconnect();
+    bodyObserverRef.current = null;
+    if (heightDebounceRef.current) {
+      clearTimeout(heightDebounceRef.current);
+      heightDebounceRef.current = null;
+    }
+  }, [live]);
 
   return (
     <div
@@ -649,13 +633,12 @@ function LoomArtifactPreview({
             top: 0,
             transform: `translate3d(${fit?.left ?? 0}px, ${fit?.top ?? 0}px, 0) scale(${fit?.scale ?? 1})`,
             transformOrigin: "top left",
-            backfaceVisibility: "hidden",
-            willChange: "transform",
             opacity: fit ? 1 : 0,
             pointerEvents: allowPointerEvents ? "auto" : "none",
           }}
           onLoad={async (event) => {
             const target = event.currentTarget;
+            if (!target || !target.isConnected) return;
             if (!presentation) {
               syncWebHeight(target);
               bodyObserverRef.current?.disconnect();
@@ -671,17 +654,24 @@ function LoomArtifactPreview({
             }
             readyRef.current(target);
             try {
-              await Promise.race([
-                target.contentDocument?.fonts?.ready,
-                new Promise((resolve) => setTimeout(resolve, 2500)),
-              ]);
-              if (!presentation) syncWebHeight(target);
+              const fontsReady = target.isConnected ? target.contentDocument?.fonts?.ready : undefined;
+              if (fontsReady) {
+                await Promise.race([
+                  fontsReady,
+                  new Promise((resolve) => setTimeout(resolve, 2500)),
+                ]);
+              }
+              if (!presentation && target.isConnected) syncWebHeight(target);
             } catch { /* ignore */ }
           }}
         />
       ) : (
         <div className="canvas-artifact-cover">
-          <small>{presentation ? "演示文稿" : "交互网页"}</small>
+          <small>
+            {presentation
+              ? pickLocaleText(locale, "演示文稿", "Presentation")
+              : pickLocaleText(locale, "交互网页", "Webpage")}
+          </small>
           <strong>{title}</strong>
         </div>
       )}
@@ -852,6 +842,7 @@ export interface LoomCanvasUiHostOptions {
   serverId?: string | undefined;
   locale?: string | null;
   selectTextReference?: CanvasUiHost["selectTextReference"];
+  renderModelIcon?: CanvasUiHost["renderModelIcon"];
   onOpenArtifact?: (resource: LoomArtifactResource) => void | Promise<void>;
   onFilesMutated?: () => void;
 }
@@ -885,7 +876,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: LoomCanvasUiHostOptions): CanvasUiHost {
-  const isChinese = (options.locale ?? "zh-CN").toLowerCase().startsWith("zh");
+  const isChinese = isZhLocale(options.locale);
   const pickerContext = {
     agentId: options.agentId,
     serverId: options.serverId,
@@ -901,6 +892,7 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
     renderDialog: (props) => <LoomDialog {...props} />,
     renderMenu: (props) => <LoomMenu {...props} />,
     renderTabs: (props) => <LoomTabs {...props} />,
+    ...(options.renderModelIcon ? { renderModelIcon: options.renderModelIcon } : {}),
     renderTemplateCategories: (props) => <LoomTabs {...props} />,
     renderAssetPicker: (props) => renderLoomAssetPicker(props, pickerContext),
     imageTemplatesEnabled: true,
@@ -916,11 +908,20 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
       />
     ),
     renderArtifactPreview: (props) => (
-      <LoomArtifactPreview key={props.src.split("?")[0] ?? props.src} serverId={options.serverId} {...props} />
+      <LoomArtifactPreview
+        key={props.src.split("?")[0] ?? props.src}
+        serverId={options.serverId}
+        locale={options.locale}
+        {...props}
+      />
     ),
     renderArtifactThumbnail: ({ title, presentation }) => (
       <div className="canvas-artifact-cover">
-        <small>{presentation ? "演示文稿" : "交互网页"}</small>
+        <small>
+          {presentation
+            ? pickLocaleText(options.locale, "演示文稿", "Presentation")
+            : pickLocaleText(options.locale, "交互网页", "Webpage")}
+        </small>
         <strong>{title}</strong>
       </div>
     ),
@@ -963,8 +964,9 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
     createWebPageFile: async ({ path, title }) => {
       const stat = await backend.statFile(options.agentId, path).catch(() => ({ exists: false }));
       if (stat.exists) return;
-      const safeTitle = (title || "未命名网页").replace(/[<>&"]/g, "");
-      const html = DEFAULT_NEW_WEBPAGE_HTML.replace("<title>未命名网页</title>", `<title>${safeTitle}</title>`);
+      const fallbackTitle = isChinese ? "未命名网页" : "Untitled Webpage";
+      const safeTitle = (title || fallbackTitle).replace(/[<>&"]/g, "");
+      const html = getDefaultNewWebpageHtml(options.locale).replace(/<title>[^<]*<\/title>/, `<title>${safeTitle}</title>`);
       const written = await backend.writeFile({ agentId: options.agentId, path, text: html });
       prewarmWorkspaceHtmlThumbnail({
         agentId: options.agentId,
@@ -998,8 +1000,9 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
     createPresentationFile: async ({ path, title }) => {
       const stat = await backend.statFile(options.agentId, path).catch(() => ({ exists: false }));
       if (stat.exists) return;
-      const safeTitle = (title || "未命名演示").replace(/[<>&"]/g, "");
-      const html = DEFAULT_NEW_PRESENTATION_HTML.replace("<title>未命名演示</title>", `<title>${safeTitle}</title>`);
+      const fallbackTitle = isChinese ? "未命名演示" : "Untitled Presentation";
+      const safeTitle = (title || fallbackTitle).replace(/[<>&"]/g, "");
+      const html = getDefaultNewPresentationHtml(options.locale).replace(/<title>[^<]*<\/title>/, `<title>${safeTitle}</title>`);
       const written = await backend.writeFile({ agentId: options.agentId, path, text: html });
       prewarmWorkspaceHtmlThumbnail({
         agentId: options.agentId,
@@ -1018,7 +1021,11 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
             const normalizedPath = input.sourcePath
               ? input.sourcePath.trim().replace(/\\/g, "/").replace(/^\/+/, "")
               : "";
-            const displayName = (input.name || input.filename || "未命名资料").trim();
+            const displayName = (
+              input.name ||
+              input.filename ||
+              (isChinese ? "未命名资料" : "Untitled Asset")
+            ).trim();
             const nodeId = input.nodeId?.trim() || undefined;
             const inferredKind = inferSavedAssetKind(input.filename, input.mime, input.kind);
             const previewUrl = normalizedPath
@@ -1071,7 +1078,13 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
               let savedAssetId = "";
               // 1. Inline text / script payloads (e.g. text cards & storyboard scripts)
               if (input.text !== undefined) {
-                if (!backend.createPersonalAsset) throw new Error("当前环境不支持保存到资料库");
+                if (!backend.createPersonalAsset) {
+                  throw new Error(
+                    isChinese
+                      ? "当前环境不支持保存到资料库"
+                      : "Saving to the library is not supported in this environment",
+                  );
+                }
                 const created = await backend.createPersonalAsset({
                   name: displayName,
                   kind: inferredKind,
@@ -1116,7 +1129,13 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
               } else if (input.url && backend.createPersonalAsset) {
                 // 4. Fallback for blob/data/external URLs without a workspace path
                 const response = await fetch(input.url);
-                if (!response.ok) throw new Error(`读取资源失败 (${response.status})`);
+                if (!response.ok) {
+                  throw new Error(
+                    isChinese
+                      ? `读取资源失败 (${response.status})`
+                      : `Failed to read asset (${response.status})`,
+                  );
+                }
                 const blob = await response.blob();
                 const mime = input.mime && input.mime !== "application/octet-stream" ? input.mime : blob.type || "application/octet-stream";
                 const base64 = arrayBufferToBase64(await blob.arrayBuffer());
@@ -1136,7 +1155,9 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
                 savedAssetId = created.id;
                 savedName = created.name || displayName;
               } else {
-                throw new Error("当前卡片暂无可保存的内容");
+                throw new Error(
+                  isChinese ? "当前卡片暂无可保存的内容" : "This card has no content to save",
+                );
               }
               window.dispatchEvent(
                 new CustomEvent("loom:personal-asset-saved", {
@@ -1170,7 +1191,9 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
       if (/^(loom-file:|blob:|data:)/i.test(url)) {
         const response = await fetch(url);
         if (!response.ok) {
-          throw new Error(`下载失败 (${response.status})`);
+          throw new Error(
+            isChinese ? `下载失败 (${response.status})` : `Download failed (${response.status})`,
+          );
         }
         const blob = await response.blob();
         const objectUrl = URL.createObjectURL(blob);

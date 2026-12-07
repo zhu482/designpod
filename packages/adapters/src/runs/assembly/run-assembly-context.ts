@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { extractProjectIdFromPromptText } from "@loom/engine/canvas-context";
+import { readLoomBotDisabledSkillsSync } from "@loom/engine/lifecycle-cleanup";
 import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
 import {
   expandSkillReferencesInPrompt,
@@ -8,6 +9,7 @@ import {
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
+  resolveExpandedSkillNames,
 } from "@opendesignbot/core";
 import { bestEffort } from "@opendesignbot/logging";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
@@ -23,10 +25,10 @@ import type { FleetRun } from "../../tools/fleet-tools.js";
 import { builtinAgentSkillRecords } from "../../tools/skill-tools.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { buildApprovalContinuation } from "../lifecycle/run-effects.js";
-import { createReplyState } from "../lifecycle/run-progress.js";
-import { offlineUserComputerCalls } from "../tools/run-tools-user-computer.js";
+import { createReplyState, recordActivatedSkill } from "../lifecycle/run-progress.js";
 import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
 import { getLoomServices, sanitizeSegment } from "../tools/run-tools-loom-shared.js";
+import { offlineUserComputerCalls } from "../tools/run-tools-user-computer.js";
 import { withLatestStepScreenshot, withRecentTurnImages } from "../turn/run-turn-images.js";
 import { missingTurnImagesInstruction } from "../turn/run-turn-images.prompt.js";
 import { checkpointAnswerHistory } from "./checkpoint-answer-history.js";
@@ -322,10 +324,13 @@ export async function buildTurnPrompt(
     ? undefined
     : connectedPluginsInstruction(connectedPlugins);
   const runSavedSkills = nonOwnerChatRun || ownerComputerRoutine ? [] : savedSkills;
+  const nonOwnerDisabledSkills = nonOwnerChatRun
+    ? readLoomBotDisabledSkillsSync(deps.dataDir, run.spaceId, ctx.bot.id)
+    : null;
   const runAgentSkills = ownerComputerRoutine
     ? []
     : nonOwnerChatRun
-      ? builtinAgentSkillRecords()
+      ? builtinAgentSkillRecords().filter((skill) => !nonOwnerDisabledSkills?.has(skill.name))
       : agentSkills;
   const taughtSkillIndex = runSavedSkills.slice(0, 20);
   const taughtSkillsLine = taughtSkillsInstruction(
@@ -336,10 +341,13 @@ export async function buildTurnPrompt(
   );
   const agentSkillsLine = formatSkillsCatalogInstruction(runAgentSkills);
   const missingImagesInstruction = missingTurnImagesInstruction(turnBlocks, currentTurnImages);
-  const taskPrompt = expandSkillReferencesInPrompt(
-    [task.prompt, attachedFilesPrompt, missingImagesInstruction].filter(Boolean).join("\n\n"),
-    runAgentSkills,
-  );
+  const combinedTaskPrompt = [task.prompt, attachedFilesPrompt, missingImagesInstruction]
+    .filter(Boolean)
+    .join("\n\n");
+  for (const skillName of resolveExpandedSkillNames(combinedTaskPrompt, runAgentSkills)) {
+    recordActivatedSkill(ctx.state.reply, skillName);
+  }
+  const taskPrompt = expandSkillReferencesInPrompt(combinedTaskPrompt, runAgentSkills);
   const invokedSkill = runSavedSkills.find(
     (skill) =>
       // Taught skills are the space's. Only a person's own message may pull in one someone
@@ -347,6 +355,9 @@ export async function buildTurnPrompt(
       ((ownerStartedRun && run.trigger !== "routine") || skill.userId === run.userId) &&
       promptInvokesSkill(taskPrompt, skill.name || skill.goal),
   );
+  if (invokedSkill) {
+    recordActivatedSkill(ctx.state.reply, invokedSkill.name || invokedSkill.goal.slice(0, 80));
+  }
   const basePrompt = invokedSkill
     ? `${formatSkillRunPrompt(
         invokedSkill.name || invokedSkill.goal.slice(0, 80),
@@ -501,6 +512,9 @@ export async function buildTurnPrompt(
       : `<user_computer>\n${userComputerTurnInstruction(userComputerConnected)}\n</user_computer>`,
     loomTurn.canvasMap,
     loomTurn.librarySummary,
+    loomTurn.browserPreference,
+    loomTurn.projectMetaNote,
+    loomTurn.workflowHint,
     lateRoutineNote,
     sharedSpaceNote,
   ]

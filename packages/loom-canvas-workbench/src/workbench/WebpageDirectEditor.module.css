@@ -60,17 +60,17 @@
   width: 100%;
   height: 34px;
   padding: 0 10px;
-  border: 1px solid #e6e7eb;
+  border: 1px solid var(--border, #e6e7eb);
   border-radius: 10px;
-  background: #f5f5f7;
-  color: #141518;
+  background: var(--muted, #f5f5f7);
+  color: var(--foreground, #141518);
   font-size: 12px;
   outline: none;
 }
 
 .urlInput:focus {
-  border-color: #141518;
-  background: #ffffff;
+  border-color: var(--ring, #141518);
+  background: var(--card, #ffffff);
 }
 
 .bubbleHost {
@@ -90,11 +90,12 @@
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
-  border: 1px solid rgba(230, 231, 235, 0.8);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 85%, transparent);
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.95);
+  background: color-mix(in srgb, var(--popover, var(--card, #ffffff)) 96%, transparent);
   box-shadow: 0 10px 28px rgba(20, 21, 24, 0.12), 0 2px 6px rgba(20, 21, 24, 0.05);
   backdrop-filter: blur(12px);
+  color: var(--foreground, #141518);
   white-space: nowrap;
 }
 
@@ -109,7 +110,7 @@
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
@@ -124,8 +125,8 @@
 }
 
 .bubbleButton:hover:not(:disabled) {
-  background: #f5f5f7;
-  color: #141518;
+  background: var(--muted, #f5f5f7);
+  color: var(--foreground, #141518);
 }
 
 .bubbleButton:disabled {
@@ -134,54 +135,54 @@
 }
 
 .bubbleButtonActive {
-  background: #efeff2;
-  color: #141518;
+  background: var(--accent, #efeff2);
+  color: var(--foreground, #141518);
 }
 
 .bubbleButtonActive:hover:not(:disabled) {
-  background: #e6e7eb;
-  color: #141518;
+  background: var(--border, #e6e7eb);
+  color: var(--foreground, #141518);
 }
 
 .bubbleButtonPrimary {
-  background: #141518;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
   padding: 0 12px;
 }
 
 .bubbleButtonPrimary:hover:not(:disabled) {
-  background: #26282e;
-  color: #ffffff;
+  background: var(--primary-hover, #26282e);
+  color: var(--primary-foreground, #ffffff);
 }
 
 .bubbleButtonDanger {
   width: 28px;
   padding: 0;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
 }
 
 .bubbleButtonDanger:hover:not(:disabled) {
-  background: #ffdad6;
-  color: #ba1a1a;
+  background: color-mix(in srgb, var(--destructive, #ba1a1a) 16%, transparent);
+  color: var(--destructive, #ba1a1a);
 }
 
 .bubbleDivider {
   width: 1px;
   height: 16px;
   margin: 0 2px;
-  background: rgba(230, 231, 235, 0.8);
+  background: color-mix(in srgb, var(--border, #e6e7eb) 85%, transparent);
 }
 
-/* 2A / 2B 展开微浮层：24px 圆角 + 纯白毛玻璃 + 细描边 */
+/* 2A / 2B 展开微浮层：24px 圆角 + 毛玻璃 + 细描边 */
 .popover {
   width: 304px;
   padding: 12px;
-  border: 1px solid rgba(230, 231, 235, 0.85);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 85%, transparent);
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--popover, var(--card, #ffffff)) 96%, transparent);
   box-shadow: 0 18px 42px rgba(20, 21, 24, 0.14), 0 2px 8px rgba(20, 21, 24, 0.06);
   backdrop-filter: blur(14px);
-  color: #141518;
+  color: var(--foreground, #141518);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -196,7 +197,7 @@
 
 .panelHeaderBordered {
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(230, 231, 235, 0.65);
+  border-bottom: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 75%, transparent);
 }
 
 .panelHeaderLeft {
@@ -211,8 +212,8 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: 6px;
-  background: #141518;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
@@ -221,14 +222,14 @@
 .panelTitle {
   font-size: 14px;
   font-weight: 600;
-  color: #141518;
+  color: var(--foreground, #141518);
   line-height: 20px;
 }
 
 .panelMono {
   font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
   font-variant-numeric: tabular-nums;
 }
 
@@ -237,7 +238,7 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -245,8 +246,8 @@
 }
 
 .resetButton:hover {
-  color: #141518;
-  background: #f5f5f7;
+  color: var(--foreground, #141518);
+  background: var(--muted, #f5f5f7);
 }
 
 /* 样式面板：3 列排版卡 + 2 列间距/圆角卡 */
@@ -268,7 +269,7 @@
   gap: 3px;
   padding: 8px;
   border-radius: 12px;
-  background: #f5f5f7;
+  background: var(--muted, #f5f5f7);
 }
 
 .metricTileRow {
@@ -278,13 +279,13 @@
   gap: 6px;
   padding: 8px 10px;
   border-radius: 12px;
-  background: #f5f5f7;
+  background: var(--muted, #f5f5f7);
 }
 
 .metricLabel {
   font-size: 12px;
   font-weight: 500;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
   line-height: 16px;
 }
 
@@ -294,7 +295,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #141518;
+  color: var(--foreground, #141518);
   font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -312,7 +313,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: #141518;
+  color: var(--foreground, #141518);
   font-size: 12px;
   outline: none;
   cursor: pointer;
@@ -324,7 +325,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(230, 231, 235, 0.65);
+  border-top: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 75%, transparent);
 }
 
 .swatchGroup {
@@ -338,7 +339,7 @@
   height: 20px;
   padding: 0;
   border-radius: 9999px;
-  border: 1px solid #e6e7eb;
+  border: 1px solid var(--border, #e6e7eb);
   cursor: pointer;
   transition: transform 120ms ease-out, box-shadow 120ms ease-out;
 }
@@ -348,7 +349,7 @@
 }
 
 .swatchDotActive {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #141518;
+  box-shadow: 0 0 0 2px var(--card, #ffffff), 0 0 0 4px var(--foreground, #141518);
 }
 
 .swatchLavender {
@@ -365,7 +366,7 @@
   width: 20px;
   height: 20px;
   padding: 0;
-  border: 1px solid #e6e7eb;
+  border: 1px solid var(--border, #e6e7eb);
   border-radius: 9999px;
   background: transparent;
   cursor: pointer;
@@ -391,7 +392,7 @@
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
@@ -399,14 +400,14 @@
 }
 
 .layerRow:hover {
-  background: #f5f5f7;
-  color: #141518;
+  background: var(--muted, #f5f5f7);
+  color: var(--foreground, #141518);
 }
 
 .layerRowSelected {
-  background: #f4f2f7;
-  border-color: rgba(199, 190, 219, 0.75);
-  color: #141518;
+  background: color-mix(in srgb, var(--primary, #141518) 10%, var(--card, #ffffff));
+  border-color: color-mix(in srgb, var(--ring, #c7bedb) 55%, transparent);
+  color: var(--foreground, #141518);
   font-weight: 500;
 }
 
@@ -427,7 +428,7 @@
   flex-shrink: 0;
   font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
 }
 
 /* 图片重生 / 画布选图浮层 */
@@ -441,10 +442,10 @@
   width: 100%;
   min-height: 60px;
   padding: 8px 10px;
-  border: 1px solid #e6e7eb;
+  border: 1px solid var(--border, #e6e7eb);
   border-radius: 12px;
-  background: #f5f5f7;
-  color: #141518;
+  background: var(--muted, #f5f5f7);
+  color: var(--foreground, #141518);
   font-size: 12px;
   line-height: 1.45;
   resize: none;
@@ -452,8 +453,8 @@
 }
 
 .promptInput:focus {
-  border-color: #141518;
-  background: #ffffff;
+  border-color: var(--ring, #141518);
+  background: var(--card, #ffffff);
 }
 
 .promptFooter {
@@ -469,7 +470,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
-  color: #8e929b;
+  color: var(--faint-foreground, #8e929b);
   font-family: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -485,11 +486,15 @@
   padding: 0 12px;
   border: 0;
   border-radius: 9999px;
-  background: #141518;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+}
+
+.primaryAction:hover:not(:disabled) {
+  background: var(--primary-hover, #26282e);
 }
 
 .primaryAction:disabled {
@@ -503,13 +508,14 @@
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
   font-size: 12px;
   cursor: pointer;
 }
 
 .ghostAction:hover {
-  background: #f5f5f7;
+  background: var(--muted, #f5f5f7);
+  color: var(--foreground, #141518);
 }
 
 .canvasImageGrid {
@@ -524,16 +530,16 @@
   position: relative;
   aspect-ratio: 1 / 1;
   padding: 0;
-  border: 1px solid #e6e7eb;
+  border: 1px solid var(--border, #e6e7eb);
   border-radius: 12px;
   overflow: hidden;
-  background: #f5f5f7;
+  background: var(--muted, #f5f5f7);
   cursor: pointer;
   transition: transform 120ms ease-out, border-color 120ms ease-out;
 }
 
 .canvasImageTile:hover {
-  border-color: #141518;
+  border-color: var(--foreground, #141518);
   transform: translateY(-1px);
 }
 
@@ -548,7 +554,7 @@
   padding: 16px 8px;
   text-align: center;
   font-size: 12px;
-  color: #8e929b;
+  color: var(--faint-foreground, #8e929b);
 }
 
 .saveStatus {
@@ -558,8 +564,8 @@
   z-index: 8;
   padding: 3px 10px;
   border-radius: 9999px;
-  background: rgba(20, 21, 24, 0.86);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--primary, #141518) 88%, transparent);
+  color: var(--primary-foreground, #ffffff);
   font-size: 11px;
   font-weight: 500;
   pointer-events: none;

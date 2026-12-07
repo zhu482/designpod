@@ -5,24 +5,7 @@ import { formatter } from "@lingui/format-po";
 // file from either app's folder.
 export default defineConfig({
   sourceLocale: "en",
-  locales: [
-    "en",
-    "de",
-    "ko",
-    "tr",
-    "hi",
-    "pt-BR",
-    "zh-CN",
-    "zh-TW",
-    "es",
-    "ru",
-    "fr",
-    "he",
-    "nl",
-    "ja",
-    "pl",
-    "th",
-  ],
+  locales: ["en", "zh-CN"],
   catalogs: [
     {
       path: "<rootDir>/packages/i18n/locales/{locale}/messages",

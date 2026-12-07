@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, Monitor, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { desktopBridge } from "../../lib/platform/desktop";
@@ -14,6 +15,7 @@ export function PermissionStep({
   onSkip: () => void;
   onComplete: () => void;
 }) {
+  const { t } = useLingui();
   const desktop = desktopBridge();
   const [screenState, setScreenState] = useState<PermissionGrantState>("pending");
   const [accessibilityState, setAccessibilityState] = useState<PermissionGrantState>("pending");
@@ -57,29 +59,33 @@ export function PermissionStep({
   const requestScreenPermission = useCallback(async (): Promise<boolean> => {
     if (!desktop) {
       setScreenState("granted");
-      setNotice("当前为浏览器模式，屏幕录制权限仅桌面端需要。");
+      setNotice(t`Screen recording permission is only needed in the desktop app.`);
       return true;
     }
     if (desktop.screenshot?.openPermissionSettings) {
       const ok = await desktop.screenshot.openPermissionSettings();
       const refreshed = await refreshPermissions();
       if (refreshed.screen === "granted") {
-        setNotice("屏幕录制权限已开启。");
+        setNotice(t`Screen recording permission granted.`);
         return true;
       }
       if (ok) {
-        setNotice("已打开系统「隐私与安全性 → 屏幕录制」，勾选 Open DesignBot 后状态会自动刷新。");
+        setNotice(
+          t`Opened Privacy & Security → Screen Recording. Check Open DesignBot and the status will refresh automatically.`,
+        );
         return true;
       }
     }
-    setNotice("请手动打开 macOS「系统设置 → 隐私与安全性 → 屏幕录制」并勾选 Open DesignBot。");
+    setNotice(
+      t`Please open macOS System Settings → Privacy & Security → Screen Recording and enable Open DesignBot.`,
+    );
     return false;
-  }, [desktop, refreshPermissions]);
+  }, [desktop, refreshPermissions, t]);
 
   const requestAccessibilityPermission = useCallback(async (): Promise<boolean> => {
     if (!desktop) {
       setAccessibilityState("granted");
-      setNotice("当前为浏览器模式，辅助功能权限仅桌面端需要。");
+      setNotice(t`Accessibility permission is only needed in the desktop app.`);
       return true;
     }
     let openedOrGranted = false;
@@ -103,16 +109,20 @@ export function PermissionStep({
     }
     const refreshed = await refreshPermissions();
     if (refreshed.accessibility === "granted") {
-      setNotice("辅助功能权限已开启。");
+      setNotice(t`Accessibility permission granted.`);
       return true;
     }
     if (openedOrGranted) {
-      setNotice("已打开系统「隐私与安全性 → 辅助功能」，勾选 Open DesignBot 后状态会自动刷新。");
+      setNotice(
+        t`Opened Privacy & Security → Accessibility. Check Open DesignBot and the status will refresh automatically.`,
+      );
       return true;
     }
-    setNotice("请打开 macOS「系统设置 → 隐私与安全性 → 辅助功能」并勾选 Open DesignBot（或重启桌面端后再试）。");
+    setNotice(
+      t`Please open macOS System Settings → Privacy & Security → Accessibility and enable Open DesignBot (or restart the desktop app).`,
+    );
     return false;
-  }, [desktop, refreshPermissions]);
+  }, [desktop, refreshPermissions, t]);
 
   const handleRequestScreen = async () => {
     if (requesting) return;
@@ -139,7 +149,11 @@ export function PermissionStep({
   const handleAuthorizeAllAndStart = async () => {
     if (requesting) return;
     // If both are already granted, or user already triggered system settings once and now clicks to enter, proceed immediately.
-    if (!desktop || (screenState === "granted" && accessibilityState === "granted") || triggeredOnce) {
+    if (
+      !desktop ||
+      (screenState === "granted" && accessibilityState === "granted") ||
+      triggeredOnce
+    ) {
       onComplete();
       return;
     }
@@ -158,7 +172,7 @@ export function PermissionStep({
         onComplete();
       } else {
         setNotice(
-          "已唤起系统授权设置，勾选 Open DesignBot 后状态会自动更新；也可以现在直接进入工作台，稍后再开启。",
+          t`Opened system settings. Check Open DesignBot to update the status automatically, or enter the workspace now and grant permissions later.`,
         );
       }
     } finally {
@@ -172,15 +186,15 @@ export function PermissionStep({
     <OnboardingSplitCard artwork="privacy" surface="onboarding">
       {/* Top Bar */}
       <div className="flex shrink-0 items-center justify-between">
-        <span className="text-[12px] leading-[16px] font-medium text-muted-foreground">
-          步骤 3 / 3
+        <span className="text-label leading-[16px] font-medium text-muted-foreground">
+          {t`Step 3 of 3`}
         </span>
         <button
           type="button"
           onClick={onSkip}
-          className="h-8 rounded-full px-3.5 text-[12px] leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="h-8 rounded-full px-3.5 text-label leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
-          跳过
+          {t`Skip`}
         </button>
       </div>
 
@@ -188,10 +202,10 @@ export function PermissionStep({
       <div className="rk-scroll my-4 flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto px-0.5">
         <div>
           <h1 className="text-[24px] leading-[30px] font-semibold tracking-[-0.4px] text-foreground">
-            授权系统权限
+            {t`Grant system permissions`}
           </h1>
-          <p className="mt-1 text-[12px] leading-[18px] text-muted-foreground">
-            按需开启即可，不授权也能正常对话与使用画布
+          <p className="mt-1 text-label leading-[18px] text-muted-foreground">
+            {t`Optional — you can still chat and use the canvas without granting these`}
           </p>
         </div>
 
@@ -204,21 +218,21 @@ export function PermissionStep({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[14px] leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
-                    屏幕录制
+                  <span className="text-body leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
+                    {t`Screen Recording`}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[12px] leading-[16px] font-medium ${
+                    className={`rounded-full px-2 py-0.5 text-label leading-[16px] font-medium ${
                       screenState === "granted"
                         ? "bg-success/10 text-success"
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {screenState === "granted" ? "已授权" : "未授权"}
+                    {screenState === "granted" ? t`Granted` : t`Not granted`}
                   </span>
                 </div>
-                <p className="mt-1 text-[12px] leading-[18px] text-muted-foreground">
-                  支持快捷键截图，一键送进画布或识图分析
+                <p className="mt-1 text-label leading-[18px] text-muted-foreground">
+                  {t`Take shortcut screenshots and send them straight to the canvas or AI`}
                 </p>
               </div>
             </div>
@@ -226,17 +240,17 @@ export function PermissionStep({
               type="button"
               disabled={requesting !== null}
               onClick={() => void handleRequestScreen()}
-              className={`h-8 shrink-0 rounded-full px-4 text-[12px] leading-[16px] font-medium transition-colors disabled:opacity-50 ${
+              className={`h-8 shrink-0 rounded-full px-4 text-label leading-[16px] font-medium transition-colors disabled:opacity-50 ${
                 screenState === "granted"
                   ? "bg-muted text-muted-foreground"
                   : "border border-border bg-card text-foreground hover:bg-muted"
               }`}
             >
               {requesting === "screen"
-                ? "打开中…"
+                ? t`Opening…`
                 : screenState === "granted"
-                  ? "已开启"
-                  : "去授权"}
+                  ? t`Enabled`
+                  : t`Grant`}
             </button>
           </article>
 
@@ -248,21 +262,21 @@ export function PermissionStep({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[14px] leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
-                    辅助功能
+                  <span className="text-body leading-[20px] font-semibold tracking-[-0.1px] text-foreground">
+                    {t`Accessibility`}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[12px] leading-[16px] font-medium ${
+                    className={`rounded-full px-2 py-0.5 text-label leading-[16px] font-medium ${
                       accessibilityState === "granted"
                         ? "bg-success/10 text-success"
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {accessibilityState === "granted" ? "已授权" : "未授权"}
+                    {accessibilityState === "granted" ? t`Granted` : t`Not granted`}
                   </span>
                 </div>
-                <p className="mt-1 text-[12px] leading-[18px] text-muted-foreground">
-                  允许助手按指令操作浏览器与桌面应用
+                <p className="mt-1 text-label leading-[18px] text-muted-foreground">
+                  {t`Allow bots to control browsers and desktop apps when instructed`}
                 </p>
               </div>
             </div>
@@ -270,17 +284,17 @@ export function PermissionStep({
               type="button"
               disabled={requesting !== null}
               onClick={() => void handleRequestAccessibility()}
-              className={`h-8 shrink-0 rounded-full px-4 text-[12px] leading-[16px] font-medium transition-colors disabled:opacity-50 ${
+              className={`h-8 shrink-0 rounded-full px-4 text-label leading-[16px] font-medium transition-colors disabled:opacity-50 ${
                 accessibilityState === "granted"
                   ? "bg-muted text-muted-foreground"
                   : "border border-border bg-card text-foreground hover:bg-muted"
               }`}
             >
               {requesting === "accessibility"
-                ? "打开中…"
+                ? t`Opening…`
                 : accessibilityState === "granted"
-                  ? "已开启"
-                  : "去授权"}
+                  ? t`Enabled`
+                  : t`Grant`}
             </button>
           </article>
         </div>
@@ -288,7 +302,7 @@ export function PermissionStep({
         {notice ? (
           <p
             role="status"
-            className="rounded-[12px] bg-secondary/80 px-3.5 py-2.5 text-[12px] leading-[18px] text-muted-foreground"
+            className="rounded-[12px] bg-secondary/80 px-3.5 py-2.5 text-label leading-[18px] text-muted-foreground"
           >
             {notice}
           </p>
@@ -300,24 +314,24 @@ export function PermissionStep({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-10 items-center gap-1 rounded-full px-4 text-[12px] leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+          className="inline-flex h-10 items-center gap-1 rounded-full px-4 text-label leading-[16px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          上一步
+          {t`Back`}
         </button>
         <button
           type="button"
           disabled={requesting !== null}
           onClick={() => void handleAuthorizeAllAndStart()}
-          className="h-10 rounded-full bg-primary px-6 text-[14px] leading-[20px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+          className="h-10 rounded-full bg-primary px-6 text-body leading-[20px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         >
           {requesting === "all"
-            ? "正在唤起授权…"
+            ? t`Opening settings…`
             : allGranted
-              ? "开始使用"
+              ? t`Get started`
               : triggeredOnce
-                ? "直接进入工作台"
-                : "一键授权并开始使用"}
+                ? t`Enter workspace`
+                : t`Grant & Get Started`}
         </button>
       </div>
     </OnboardingSplitCard>

@@ -1,3 +1,4 @@
+import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
 import type { MediaGenerationProvider, SecretStore } from "@opendesignbot/adapter-kit";
 import type { MediaModelRole, ModelRoleSettings } from "@opendesignbot/contracts";
 import type { PrismaClient } from "@opendesignbot/db";
@@ -17,6 +18,7 @@ import {
 import type { ModelProviderDefinition } from "../models/model-provider-registry.js";
 import { modelProviderDefinition, modelProviders } from "../models/model-provider-registry.js";
 import { parseModelSecret } from "../models/model-secret.js";
+import { resolveSharedLoomDataDir } from "../routines/routine-extras-store.js";
 import type { MediaKind } from "./media-models.js";
 
 /**
@@ -101,11 +103,14 @@ export async function mediaConnections(
   prisma: Pick<PrismaClient, "userModelCredential">,
   userId: string,
 ) {
-  const connections = await prisma.userModelCredential.findMany({
-    where: { userId, provider: { in: Object.keys(modelProviders).filter(connectionMedia) } },
-    orderBy: newestModelCredentialOrder,
-    select: { id: true, provider: true, label: true },
-  });
+  const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
+  const connections = (
+    await prisma.userModelCredential.findMany({
+      where: { userId, provider: { in: Object.keys(modelProviders).filter(connectionMedia) } },
+      orderBy: newestModelCredentialOrder,
+      select: { id: true, provider: true, label: true },
+    })
+  ).filter((c) => !disabledIds.has(c.id));
   return connections.flatMap((connection) => {
     const media = connectionMedia(connection.provider);
     return media ? [{ ...connection, media }] : [];
@@ -136,6 +141,8 @@ async function connectionProvider(
   connectionId: string,
   models: { imageModel?: string; videoModel?: string },
 ): Promise<MediaGenerationProvider | undefined> {
+  const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
+  if (disabledIds.has(connectionId)) return undefined;
   const connection = await deps.prisma.userModelCredential.findFirst({
     where: { id: connectionId, userId },
     select: { provider: true, secretId: true },

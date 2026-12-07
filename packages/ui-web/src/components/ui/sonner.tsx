@@ -1,10 +1,4 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  Info,
-  Loader2,
-  TriangleAlert,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from "lucide-react";
 import type * as React from "react";
 import type { ToasterProps } from "sonner";
 import { Toaster as Sonner, toast } from "sonner";
@@ -55,7 +49,7 @@ const Toaster = ({
           />
         ),
         loading: (
-          <Loader2
+          <LoaderCircle
             className="size-4 shrink-0 animate-spin text-muted-foreground"
             strokeWidth={1.75}
             aria-hidden="true"
@@ -82,6 +76,7 @@ const Toaster = ({
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "16px",
+          zIndex: "var(--z-toast, 100)",
         } as React.CSSProperties
       }
       {...props}

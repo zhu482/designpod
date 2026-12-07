@@ -2,7 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import type { McpServerHealth } from "@opendesignbot/contracts";
 import { MCP_OAUTH_CLIENT_REQUIRED } from "@opendesignbot/contracts";
 import { Disclosure } from "@opendesignbot/ui-web";
-import { CircleDashed, Loader2 as LoaderCircle, TriangleAlert } from "lucide-react";
+import { CircleDashed, LoaderCircle, TriangleAlert } from "lucide-react";
 
 /**
  * What needs attention on a configured MCP server; a working one shows nothing. Never

@@ -1,0 +1,416 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  readConfirmedLoomBotHabitDefaults,
+  readConfirmedLoomBotHabitsPrompt,
+} from "@loom/engine/bot-habits";
+import { LoomNotificationChannelStore } from "@loom/engine/notification-channels";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LOOM_TOOL_NAMES, loomTools } from "../../tools/builtin-loom.tool-definition.js";
+import { BUILTIN_AGENT_SKILLS } from "../../tools/builtin-skills.prompt.js";
+import {
+  CORE_BUILTIN_TOOL_NAMES,
+  findBuiltinTools,
+  partitionTools,
+} from "../../tools/builtin-tool-bridge.js";
+import { LOOM_STUDIO_SYSTEM_PROMPT } from "../assembly/run-instructions.prompt.js";
+import type { RunContext } from "../assembly/run-context.js";
+import type { ToolCall } from "./run-tool-gate.js";
+import { loomToolHandlers } from "./run-tools-loom.js";
+import { createAesSecretCipher, getLoomServices } from "./run-tools-loom-shared.js";
+import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
+
+const VALID_1X1_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+fX0AAAAASUVORK5CYII=",
+  "base64",
+);
+
+function crc32(buf: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i]!;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** Builds a pure STORED ZIP archive (unpackable by fflate) without adding extra package deps. */
+function buildStoredZip(entries: Record<string, Uint8Array | string>): Buffer {
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+  let count = 0;
+
+  for (const [name, raw] of Object.entries(entries)) {
+    const data = typeof raw === "string" ? Buffer.from(raw, "utf8") : Buffer.from(raw);
+    const nameBuf = Buffer.from(name, "utf8");
+    const crc = crc32(data);
+
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(0, 8); // compression: store
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    nameBuf.copy(local, 30);
+
+    localParts.push(local, data);
+
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+    centralParts.push(central);
+
+    offset += local.length + data.length;
+    count += 1;
+  }
+
+  const centralBuf = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(count, 8);
+  eocd.writeUInt16LE(count, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, centralBuf, eocd]);
+}
+
+const tempDirs: string[] = [];
+
+function makeDataDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "loom-m810-"));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (!dir) continue;
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Ignore transient teardown locks.
+    }
+  }
+});
+
+function fakeContext(dataDir: string): RunContext {
+  return {
+    deps: { dataDir },
+    run: { spaceId: "space-m810", userId: "user-m810" },
+    bot: { id: "bot-m810" },
+    thread: { groupId: null },
+  } as unknown as RunContext;
+}
+
+async function runTool(
+  name: keyof typeof loomToolHandlers,
+  ctx: RunContext,
+  args: Record<string, unknown>,
+) {
+  let output: unknown;
+  const call: ToolCall = {
+    name,
+    args,
+    finish(result: unknown) {
+      output = result;
+      return result as never;
+    },
+  } as unknown as ToolCall;
+  await loomToolHandlers[name]!(ctx, call);
+  return output as Record<string, unknown>;
+}
+
+describe("Module 8: Browser consolidation & skills", () => {
+  it("promotes unified loom_browser to Tier-1, defers legacy split browser tools, and routes act correctly", async () => {
+    expect(CORE_BUILTIN_TOOL_NAMES.has("loom_browser")).toBe(true);
+    expect(CORE_BUILTIN_TOOL_NAMES.has("loom_user_chrome")).toBe(true);
+    for (const legacy of [
+      "loom_browser_open",
+      "loom_browser_snapshot",
+      "loom_browser_act",
+      "loom_browser_collect",
+    ]) {
+      expect(CORE_BUILTIN_TOOL_NAMES.has(legacy)).toBe(false);
+    }
+
+    const ownerChat = selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      historyRetrievalEnabled: true,
+      messagingChannelRun: false,
+      fleetManagement: true,
+      followUpFromUser: true,
+    });
+    const { listed, deferred } = partitionTools(ownerChat);
+    const listedNames = new Set(listed.map((t) => t.name));
+    const deferredNames = new Set(deferred.map((t) => t.name));
+    expect(listedNames.has("loom_browser")).toBe(true);
+    expect(listedNames.has("loom_browser_open")).toBe(false);
+    expect(deferredNames.has("loom_browser_open")).toBe(true);
+
+    // Verify loom_browser(action: 'act', ...) properly parses interaction steps rather than rejecting action='act'
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const missingTarget = await runTool("loom_browser", ctx, {
+      action: "act",
+      actions: [{ action: "click" }],
+    });
+    expect(String(missingTarget.error)).toContain("target");
+    expect(String(missingTarget.error)).not.toContain("Unsupported browser interaction 'act'");
+
+    const loomBrowserSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Browser");
+    const loomQaSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Web QA");
+    expect(loomBrowserSkill?.content).toContain("loom_browser(");
+    expect(loomBrowserSkill?.content).toContain("loom_user_chrome");
+    expect(loomQaSkill?.content).toContain("loom_browser(");
+  });
+});
+
+describe("Module 9: Figma offline .fig import tool & Loom Figma skill", () => {
+  it("registers loom_import_figma as Tier-2, unpacks .fig archive into workspace, places cards on canvas, and provides Loom Figma skill", async () => {
+    expect(LOOM_TOOL_NAMES).toContain("loom_import_figma");
+    expect(CORE_BUILTIN_TOOL_NAMES.has("loom_import_figma")).toBe(false);
+    expect(loomTools.some((t) => t.name === "loom_import_figma")).toBe(true);
+
+    const ownerChat = selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      historyRetrievalEnabled: true,
+      messagingChannelRun: false,
+      fleetManagement: true,
+      followUpFromUser: true,
+    });
+    const { deferred } = partitionTools(ownerChat);
+    const hits = findBuiltinTools(deferred, { query: "figma import design .fig" });
+    expect(JSON.stringify(hits)).toContain("loom_import_figma");
+
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const services = getLoomServices(dataDir);
+    const proj = await services.canvasStore.createProject("space-m810::bot-m810", "Figma 导入项目");
+    const wsRoot = services.canvasStore.getAgentWorkspaceRoot("space-m810::bot-m810");
+    mkdirSync(join(wsRoot, "inputs"), { recursive: true });
+
+    const figZip = buildStoredZip({
+      "meta.json": JSON.stringify({ file_name: "Aurora Design", client_meta: { background_color: "#F7F6F2" } }),
+      "thumbnail.png": VALID_1X1_PNG,
+      "images/brandmark": Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><rect width='10' height='10'/></svg>"),
+    });
+    writeFileSync(join(wsRoot, "inputs", "aurora.fig"), figZip);
+
+    // Invalid extension check
+    writeFileSync(join(wsRoot, "inputs", "not-figma.txt"), "hello");
+    const badExt = await runTool("loom_import_figma", ctx, { file_path: "inputs/not-figma.txt" });
+    expect(String(badExt.error)).toContain(".fig");
+
+    // Valid import + canvas placement
+    const imported = await runTool("loom_import_figma", ctx, {
+      file_path: "inputs/aurora.fig",
+      notes: "重点参考首页渐变与圆角排版",
+      project_id: proj.id,
+      place_on_canvas: true,
+    });
+    expect(imported.ok).toBe(true);
+    expect(imported.label).toBe("aurora");
+    expect(String(imported.contextPath)).toContain("DESIGN-context.md");
+    expect(String(imported.thumbnailPath)).toContain("thumbnail.png");
+    expect(existsSync(join(wsRoot, String(imported.contextPath)))).toBe(true);
+    expect(readFileSync(join(wsRoot, String(imported.contextPath)), "utf8")).toContain("aurora");
+
+    const cards = imported.canvasCards as Array<{ kind: string; nodeId: string }>;
+    expect(cards.some((c) => c.kind === "document")).toBe(true);
+    expect(cards.some((c) => c.kind === "image")).toBe(true);
+
+    const canvasState = await services.canvasStore.getCanvasState("space-m810::bot-m810", proj.id);
+    const basicNodes = (canvasState.state.workbenchBasicNodes ?? []) as Array<{ id: string }>;
+    const imgNodes = (canvasState.state.workbenchImages ?? []) as Array<{ id: string }>;
+    expect(basicNodes.length).toBeGreaterThanOrEqual(1);
+    expect(imgNodes.length).toBeGreaterThanOrEqual(1);
+
+    const figmaSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Figma");
+    expect(figmaSkill).toBeTruthy();
+    expect(figmaSkill?.content).toContain("loom_import_figma");
+    expect(/[\u4e00-\u9fff]/.test(figmaSkill?.description ?? "")).toBe(true);
+  });
+});
+
+describe("Module 10: Notifications, Creative Habits & Collaboration skills", () => {
+  it("lists/tests/sends notifications with confirmation guard and manages Creative Habits lifecycle", async () => {
+    expect(LOOM_TOOL_NAMES).toContain("loom_notification");
+    expect(LOOM_TOOL_NAMES).toContain("loom_habits");
+    expect(CORE_BUILTIN_TOOL_NAMES.has("loom_notification")).toBe(false);
+    expect(CORE_BUILTIN_TOOL_NAMES.has("loom_habits")).toBe(false);
+
+    const ownerChat = selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      historyRetrievalEnabled: true,
+      messagingChannelRun: false,
+      fleetManagement: true,
+      followUpFromUser: true,
+    });
+    const { deferred } = partitionTools(ownerChat);
+    expect(JSON.stringify(findBuiltinTools(deferred, { query: "通知渠道 feishu send" }))).toContain(
+      "loom_notification",
+    );
+    expect(JSON.stringify(findBuiltinTools(deferred, { query: "创作习惯 habits preferences" }))).toContain(
+      "loom_habits",
+    );
+
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+    const services = getLoomServices(dataDir);
+
+    // 1. loom_notification: list, confirmation guard, confirmed send, test_channel
+    const cipher = createAesSecretCipher(resolveEncryptionKey(process.env));
+    const channelStore = new LoomNotificationChannelStore(services.engineDataRoot, cipher);
+    const feishu = channelStore.create("space-m810", {
+      provider: "feishu",
+      name: "设计团队飞书群",
+      webhookUrl: "https://open.feishu.cn/open-apis/bot/v2/hook/secret-token-1234",
+      secret: "signing-secret-xyz",
+    });
+
+    const listedCh = await runTool("loom_notification", ctx, { action: "list_channels" });
+    expect(listedCh.ok).toBe(true);
+    expect(listedCh.total).toBe(1);
+    const listedStr = JSON.stringify(listedCh);
+    expect(listedStr).toContain("设计团队飞书群");
+    expect(listedStr).not.toContain("secret-token-1234");
+    expect(listedStr).not.toContain("signing-secret-xyz");
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ code: 0, msg: "success" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    // Confirmation guard
+    const unconfirmedSend = await runTool("loom_notification", ctx, {
+      action: "send",
+      channel_id: feishu.id,
+      title: "发布上线通知",
+      message: "官网 v2 已就绪",
+    });
+    expect(unconfirmedSend.ok).toBe(false);
+    expect(unconfirmedSend.requiresConfirmation).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Confirmed send
+    const confirmedSend = await runTool("loom_notification", ctx, {
+      action: "send",
+      channel_id: feishu.id,
+      title: "发布上线通知",
+      message: "官网 v2 已就绪",
+      confirm: true,
+    });
+    expect(confirmedSend.ok).toBe(true);
+    expect(confirmedSend.deliveredCount).toBe(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    // Test channel records lastTestStatus
+    const tested = await runTool("loom_notification", ctx, {
+      action: "test_channel",
+      channel_id: feishu.id,
+    });
+    expect(tested.ok).toBe(true);
+    expect((tested.channel as { lastTestStatus: string }).lastTestStatus).toBe("ok");
+
+    // 2. loom_habits: propose -> list(pending) -> confirm rule + defaults -> delete
+    const proposed = await runTool("loom_habits", ctx, {
+      action: "propose",
+      type: "webpage",
+      scene: "落地页字体",
+      text: "中文主标题克制使用 400/500 字重，禁用紫色渐变文字。",
+    });
+    expect(proposed.ok).toBe(true);
+    expect((proposed.createdRules as number)).toBe(1);
+
+    const pendingList = await runTool("loom_habits", ctx, {
+      action: "list",
+      status: "pending",
+    });
+    expect(pendingList.ok).toBe(true);
+    const pendingRules = pendingList.styleRules as Array<{ id: string; status: string; text: string }>;
+    expect(pendingRules).toHaveLength(1);
+    expect(pendingRules[0]?.status).toBe("pending");
+
+    const confirmed = await runTool("loom_habits", ctx, {
+      action: "confirm",
+      rule_id: pendingRules[0]!.id,
+      image_ratio: "16:9",
+      export_format: "pdf",
+    });
+    expect(confirmed.ok).toBe(true);
+    expect((confirmed.defaults as { imageRatio: string; exportFormat: string })).toEqual({
+      imageRatio: "16:9",
+      exportFormat: "PDF",
+    });
+
+    const promptExcerpt = readConfirmedLoomBotHabitsPrompt(dataDir, "space-m810", "bot-m810");
+    expect(promptExcerpt).toContain("400/500");
+    const defaultsExcerpt = readConfirmedLoomBotHabitDefaults(dataDir, "space-m810", "bot-m810");
+    expect(defaultsExcerpt.imageRatio).toBe("16:9");
+    expect(defaultsExcerpt.exportFormat).toBe("PDF");
+
+    const deleted = await runTool("loom_habits", ctx, {
+      action: "delete",
+      rule_id: pendingRules[0]!.id,
+    });
+    expect(deleted.ok).toBe(true);
+    expect((deleted.styleRules as unknown[]).length).toBe(0);
+
+    // 3. Skills & system prompt checks
+    const teamSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Team & Delegation");
+    const autoSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Automation & Routines");
+    const wfSkill = BUILTIN_AGENT_SKILLS.find((s) => s.name === "ODB Workflow Creator");
+    expect(teamSkill).toBeTruthy();
+    expect(autoSkill).toBeTruthy();
+    expect(autoSkill?.content).toContain("loom_notification");
+    expect(autoSkill?.content).toContain("loom_habits");
+    expect(wfSkill?.content).toContain("loom_notification");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_import_figma");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_notification");
+    expect(LOOM_STUDIO_SYSTEM_PROMPT).toContain("loom_habits");
+  });
+});

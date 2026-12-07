@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 import { LoomDesignAssetsView } from "./LoomDesignAssetsView";
+
+i18n.load("en", {});
+i18n.activate("en");
 
 vi.mock("../../lib/loom/loom-api-client", () => ({
   loomDesignSystemsApi: {
@@ -24,7 +28,7 @@ const sampleSummary: DesignSystemAssetSummary = {
   id: "preset-ethereal-mist-obsidian",
   name: "Ethereal Mist & Sculpted Obsidian Studio",
   description: "Alabaster mist and sculpted obsidian studio design system.",
-  source: "Loom Curated Studio Preset",
+  source: "ODB Curated Studio Preset",
   modality: "preset",
   density: "airy",
   confidence: 0.98,
@@ -224,33 +228,33 @@ describe("LoomDesignAssetsView", () => {
     expect(container.textContent).toContain("Components");
     expect(container.textContent).not.toContain("设为项目默认");
     expect(container.textContent).not.toContain("调色微调");
-    expect(container.querySelector('button[aria-label="切换暗色预览"]')).toBeTruthy();
-    expect(container.querySelector('button[aria-label="复制 DESIGN.md"]')).toBeTruthy();
-    expect(container.querySelector('button[aria-label="下载 DESIGN.md"]')).toBeTruthy();
-    expect(container.querySelector('button[aria-label="删除设计资产"]')).toBeTruthy();
+    expect(container.querySelector('button[aria-label="Switch to dark preview"]')).toBeTruthy();
+    expect(container.querySelector('button[aria-label="Copy DESIGN.md"]')).toBeTruthy();
+    expect(container.querySelector('button[aria-label="Download DESIGN.md"]')).toBeTruthy();
+    expect(container.querySelector('button[aria-label="Delete design system"]')).toBeTruthy();
 
     await act(async () => {
       findButtonByText(container, "DESIGN.md").click();
     });
-    expect(container.textContent).toContain("复制完整 DESIGN.md");
+    expect(container.textContent).toContain("Copy full DESIGN.md");
     const pre = container.querySelector("pre");
     expect(pre).toBeTruthy();
     expect(pre?.className).not.toContain("max-h-");
     expect(pre?.className).not.toContain("h-[420px]");
   });
 
-  it("opens + 新建设计资产 modal and imports DESIGN.md", async () => {
+  it("opens + 新建设计规范 modal and imports DESIGN.md", async () => {
     await act(async () => {
       root.render(<LoomDesignAssetsView />);
     });
 
     await act(async () => {
-      findButtonByText(container, "新建设计资产").click();
+      findButtonByText(container, "New design system").click();
     });
     expect(container.querySelector('[role="dialog"]')).toBeTruthy();
 
     await act(async () => {
-      findButtonByText(container, "导入 MD").click();
+      findButtonByText(container, "Import MD").click();
     });
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
@@ -266,9 +270,94 @@ describe("LoomDesignAssetsView", () => {
     });
 
     await act(async () => {
-      findButtonByText(container, "立即生成设计资产").click();
+      findButtonByText(container, "Generate design system").click();
     });
 
     expect(loomDesignSystemsApi.importMarkdown).toHaveBeenCalledTimes(1);
+  });
+
+  it("separates market presets (with one-click adopt) from personal library design assets", async () => {
+    const onBrowseMarket = vi.fn();
+    const onLibraryCount = vi.fn();
+
+    // Library scope with only a preset in the store shows empty personal state + jump to market CTA
+    await act(async () => {
+      root.render(
+        <LoomDesignAssetsView
+          embedded
+          scope="library"
+          onCountChange={onLibraryCount}
+          onBrowseMarket={onBrowseMarket}
+        />,
+      );
+    });
+    expect(onLibraryCount).toHaveBeenCalledWith(0);
+    expect(container.textContent).toContain("No personal design systems in Library yet");
+    expect(container.textContent).not.toContain("Ethereal Mist & Sculpted Obsidian Studio");
+    await act(async () => {
+      findButtonByText(container, "Browse Inspiration").click();
+    });
+    expect(onBrowseMarket).toHaveBeenCalledTimes(1);
+
+    // Market scope renders official presets and supports one-click adopt to Library
+    await act(async () => {
+      root.render(<LoomDesignAssetsView embedded scope="market" hideToolbar />);
+    });
+    expect(container.textContent).toContain("Ethereal Mist & Sculpted Obsidian Studio");
+    const adoptBtn = container.querySelector(
+      'button[aria-label*="Save "]',
+    ) as HTMLButtonElement | null;
+    expect(adoptBtn).toBeTruthy();
+    await act(async () => {
+      adoptBtn?.click();
+    });
+    expect(loomDesignSystemsApi.get).toHaveBeenCalledWith(sampleSummary.id);
+    expect(loomDesignSystemsApi.importMarkdown).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves scroll position when opening detail view and returning via button or Escape", async () => {
+    const scrollHost = document.createElement("div");
+    scrollHost.className = "rk-scroll";
+    container.appendChild(scrollHost);
+    const localRoot = createRoot(scrollHost);
+
+    try {
+      await act(async () => {
+        localRoot.render(<LoomDesignAssetsView embedded scope="market" hideToolbar />);
+      });
+
+      // Simulate user scrolling deep down the gallery
+      scrollHost.scrollTop = 1480;
+
+      // Open detail view -> detail starts cleanly at top
+      await act(async () => {
+        findButtonByText(scrollHost, "Ethereal Mist & Sculpted Obsidian Studio").click();
+      });
+      expect(scrollHost.textContent).toContain("Back to design system market");
+      expect(scrollHost.scrollTop).toBe(0);
+
+      // Click back button -> exact previous scrollTop is restored
+      await act(async () => {
+        findButtonByText(scrollHost, "Back to design system market").click();
+      });
+      expect(scrollHost.scrollTop).toBe(1480);
+
+      // Scroll further, reopen detail, and return via Escape key
+      scrollHost.scrollTop = 2640;
+      await act(async () => {
+        findButtonByText(scrollHost, "Ethereal Mist & Sculpted Obsidian Studio").click();
+      });
+      expect(scrollHost.scrollTop).toBe(0);
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      expect(scrollHost.scrollTop).toBe(2640);
+    } finally {
+      act(() => {
+        localRoot.unmount();
+      });
+      scrollHost.remove();
+    }
   });
 });

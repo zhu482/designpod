@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Cpu } from 'lucide-react';
 import { IMAGE_GENERATION_COUNTS } from '@loom/contracts';
 import { Icon } from '../ui/Icon';
-import { Button } from '@loom/components';
+import { Button, extractModelLabelChannel, formatCleanModelLabel } from '@loom/components';
 import { cr } from '../locales/canvas-remainder';
 
 import {
@@ -15,12 +15,18 @@ import {
 } from '../platform/ui-host';
 import { CanvasSelectionItem } from './CanvasSelectionItem';
 
-export interface ImageGenerationModelOption { value: string; label: string; }
+export interface ImageGenerationModelOption {
+  value: string;
+  label: string;
+  provider?: string;
+  transport?: 'cli' | 'api';
+  health?: { status: 'healthy' | 'degraded'; reason?: string };
+}
 
 export type ImageGenerationPopoverRenderProps = CanvasPopoverRenderProps;
 export type ImageGenerationPopoverRenderer = CanvasPopoverRenderer;
 
-function MiniMaxImageModelIcon() {
+function FallbackImageModelIcon() {
   return <Cpu size={14} strokeWidth={1.75} className="minimax-image-model-icon" aria-hidden="true" />;
 }
 
@@ -59,8 +65,29 @@ export function ImageGenerationOptionControls({
   const popoverRenderer = requireCanvasPopoverRenderer(uiHost, renderPopover);
   const menuRenderer = requireCanvasMenuRenderer(uiHost, renderMenu);
   const selectedModel = modelOptions.find(option => option.value === model);
-  const selectedModelLabel = selectedModel?.label ?? cr().modelUnconfigured(model);
+  const selectedModelRawLabel = selectedModel?.label ?? cr().modelUnconfigured(model);
+  const selectedModelLabel = selectedModel
+    ? formatCleanModelLabel(selectedModel.label)
+    : selectedModelRawLabel;
   const resolvedTemplateLabel = templateLabel ?? cr().template;
+
+  const cleanLabelCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const option of modelOptions) {
+      const clean = formatCleanModelLabel(option.label);
+      counts.set(clean, (counts.get(clean) ?? 0) + 1);
+    }
+    return counts;
+  }, [modelOptions]);
+
+  const renderModelIcon = (option: { value: string; label: string; provider?: string }) =>
+    uiHost?.renderModelIcon?.({
+      modelId: option.value,
+      provider: option.provider,
+      label: option.label,
+      kind: 'image',
+      className: 'minimax-image-model-icon',
+    }) ?? <FallbackImageModelIcon />;
 
   const setModelPickerOpen = (next: boolean) => {
     setModelOpen(next);
@@ -90,15 +117,38 @@ export function ImageGenerationOptionControls({
         onSelectedValueChange: onModelChange,
         side: 'top',
         align: 'start',
-        trigger: <Button variant="ghost" className="minimax-image-chip is-model" title={selectedModelLabel} aria-expanded={modelOpen} data-testid={testIdPrefix ? `${testIdPrefix}-model` : undefined}>
-          <MiniMaxImageModelIcon /><span>{selectedModelLabel}</span>
+        trigger: <Button variant="ghost" className={`minimax-image-chip is-model${selectedModel?.health?.status === 'degraded' ? ' is-degraded' : ''}`} title={selectedModel?.health?.status === 'degraded' && selectedModel.health.reason ? `${selectedModelRawLabel} · ${selectedModel.health.reason}` : selectedModelRawLabel} aria-expanded={modelOpen} data-testid={testIdPrefix ? `${testIdPrefix}-model` : undefined}>
+          {renderModelIcon({ value: model, label: selectedModelRawLabel, provider: selectedModel?.provider })}
+          <span className="loom-model-chip-label">{selectedModelLabel}</span>
+          {selectedModel?.health?.status === 'degraded' ? <span className="loom-model-health-dot" aria-hidden="true" /> : null}
         </Button>,
         label: cr().model,
-        items: modelOptions.map(option => ({
-          id: option.value,
-          value: option.value,
-          content: <><MiniMaxImageModelIcon /><span>{option.label}</span></>,
-        })),
+        items: modelOptions.map(option => {
+          const cleanLabel = formatCleanModelLabel(option.label);
+          const channel = (cleanLabelCounts.get(cleanLabel) ?? 0) > 1
+            ? extractModelLabelChannel(option.label)
+            : undefined;
+          const isDegraded = option.health?.status === 'degraded';
+          const speedHint = !isDegraded && option.transport
+            ? (option.transport === 'cli' ? cr().modelSpeedCli : cr().modelSpeedApi)
+            : undefined;
+          return {
+            id: option.value,
+            value: option.value,
+            content: <>
+              {renderModelIcon(option)}
+              <span className="loom-model-menu-name">{cleanLabel}</span>
+              {channel ? <span className="loom-model-menu-channel">{channel}</span> : null}
+              {isDegraded ? (
+                <span className="loom-model-menu-health" title={option.health?.reason}>
+                  {cr().modelHealthIssue}
+                </span>
+              ) : speedHint ? (
+                <span className="loom-model-menu-meta">{speedHint}</span>
+              ) : null}
+            </>,
+          };
+        }),
       })}
       <span className="minimax-image-divider" aria-hidden="true" /></>}
       {popoverRenderer({

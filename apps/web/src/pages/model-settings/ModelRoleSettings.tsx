@@ -79,6 +79,8 @@ type Props = {
   onManageModel?: (choice: { provider: string; modelId: string; credentialId: string }) => void;
   /** Offer effort for the first row when its model can think. */
   thinking?: boolean;
+  /** Render inside a standalone white card (`card`) or recessed inside a parent card (`inset`). */
+  surface?: "card" | "inset";
   onChanged?: () => void;
   /** The connection form, when it was opened from this list. */
   panel?: ReactNode;
@@ -136,6 +138,7 @@ export function ModelRoleSettings({
   onManage,
   onManageModel,
   thinking,
+  surface = "card",
   onChanged,
   panel,
   headerAction,
@@ -383,20 +386,28 @@ export function ModelRoleSettings({
   const defaultName = !settings ? "\u00a0" : deployment ? modelLabel(deployment) : defaultLabel;
   const optionsLabel = (name: string) => t`${name} options`;
 
+  const isInset = surface === "inset";
+
   return (
-    <section className="mb-6" data-testid={`model-role-${role}`}>
+    <section className={isInset ? "mb-0" : "mb-6"} data-testid={`model-role-${role}`}>
       {hideHeading ? null : (
         <div className="mb-2 flex min-h-7 items-center justify-between gap-3 px-0.5">
-          <SectionHeading variant="heading">{title}</SectionHeading>
+          <SectionHeading variant={isInset ? "label" : "heading"}>{title}</SectionHeading>
           {headerAction ??
             (rows.length > 0 ? (
-              <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
+              <span className="font-mono text-label text-muted-foreground tabular-nums">
                 {rows.length}
               </span>
             ) : null)}
         </div>
       )}
-      <ol className="overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
+      <ol
+        className={
+          isInset
+            ? "overflow-hidden divide-y divide-border/45 rounded-2xl border border-border/55 bg-secondary/35 dark:bg-muted/25"
+            : "overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none"
+        }
+      >
         {organizationId || !primary ? (
           <li
             className={`${rowClass} ${ordered ? "ps-8" : ""}`}
@@ -516,7 +527,7 @@ export function ModelRoleSettings({
                 onReopened={() => setReopen(null)}
               />
               {isPrimary && thinkingLevels.length && choice.thinkingLevel ? (
-                <span className="shrink-0 rounded-full border border-border/50 bg-secondary/80 px-3 py-0.5 text-[12px] font-medium text-muted-foreground">
+                <span className="shrink-0 rounded-full border border-border/50 bg-secondary/80 px-3 py-0.5 text-label font-medium text-muted-foreground">
                   <Trans>Thinking: {thinkingLevelLabel(choice.thinkingLevel)}</Trans>
                 </span>
               ) : null}
@@ -619,7 +630,7 @@ export function ModelRoleSettings({
               trigger={
                 <button
                   type="button"
-                  className="flex w-full items-center gap-1.5 rounded-b-3xl px-6 py-3 text-start text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-full items-center gap-1.5 rounded-b-3xl px-6 py-3 text-start text-body-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <Plus className="size-4" aria-hidden />
                   <Trans>Add fallback</Trans>

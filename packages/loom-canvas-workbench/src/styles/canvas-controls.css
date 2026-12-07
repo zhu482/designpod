@@ -441,7 +441,8 @@
   color: var(--text-primary, #1f1f1f);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.canvas-workbench .storyboard-card-actions select.storyboard-aspect-select {
+.canvas-workbench .storyboard-card-actions select.storyboard-aspect-select,
+.canvas-workbench .storyboard-card-actions [data-loom-select].storyboard-aspect-select {
   width: 72px;
   height: 30px;
   padding: 0 22px 0 8px;
@@ -771,12 +772,12 @@
   gap: 4px;
   padding: 2px 6px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--openbot-surface, #ffffff) 92%, transparent);
   color: var(--openbot-text-primary);
   font-size: 9.5px;
   font-weight: 600;
   line-height: 15px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--openbot-border, rgba(0, 0, 0, 0.08));
   pointer-events: none;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
 }
@@ -984,9 +985,9 @@
   width: 18px;
   height: 18px;
   opacity: 0.85;
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--openbot-surface, #ffffff) 92%, transparent);
   color: var(--openbot-text-secondary);
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--openbot-border, rgba(0, 0, 0, 0.12));
 }
 .canvas-workbench .storyboard-shot-card__split-pane .storyboard-shot-card__tail-remove:hover {
   opacity: 1;
@@ -1019,8 +1020,8 @@
   min-width: 24px;
   padding: 0 6px;
   border-radius: var(--openbot-radius-sm);
-  border: 1px solid rgba(0, 0, 0, 0.09);
-  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--openbot-border, rgba(0, 0, 0, 0.09));
+  background: color-mix(in srgb, var(--openbot-surface, #ffffff) 92%, transparent);
   color: var(--openbot-text-primary);
   font-size: 11px;
   font-weight: 650;
@@ -1051,8 +1052,8 @@
   height: 22px;
   padding: 0 7px;
   border-radius: var(--openbot-radius-sm);
-  border: 1px solid rgba(0, 0, 0, 0.09);
-  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--openbot-border, rgba(0, 0, 0, 0.09));
+  background: color-mix(in srgb, var(--openbot-surface, #ffffff) 92%, transparent);
   color: var(--openbot-text-secondary);
   font-size: 10.5px;
   font-weight: 500;
@@ -1143,8 +1144,8 @@
   height: 22px;
   padding: 0 7px;
   border-radius: var(--openbot-radius-sm);
-  border: 1px dashed rgba(0, 0, 0, 0.18);
-  background: rgba(255, 255, 255, 0.86);
+  border: 1px dashed var(--openbot-border-strong, rgba(0, 0, 0, 0.18));
+  background: color-mix(in srgb, var(--openbot-surface, #ffffff) 88%, transparent);
   color: var(--openbot-text-secondary);
   font-size: 10px;
   cursor: pointer;
@@ -1223,8 +1224,8 @@
   height: 22px;
 }
 .canvas-workbench .storyboard-shot-card__stage .storyboard-duration-stepper {
-  border-color: rgba(0, 0, 0, 0.09);
-  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--openbot-border, rgba(0, 0, 0, 0.09));
+  background: color-mix(in srgb, var(--openbot-surface, #ffffff) 92%, transparent);
   color: var(--openbot-text-primary);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
@@ -1619,7 +1620,7 @@
   top: 64px;
   right: 16px;
   bottom: 16px;
-  z-index: 9980;
+  z-index: var(--z-modal, 60);
   width: min(408px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
@@ -2156,7 +2157,8 @@
   flex-wrap: wrap;
   font-size: 12px;
 }
-.storyboard-asset-setting-row > select {
+.storyboard-asset-setting-row > select,
+.storyboard-asset-setting-row > [data-loom-select] {
   flex: 1;
   width: auto;
   min-width: 90px;
@@ -3150,7 +3152,8 @@
 .storyboard-asset-settings .storyboard-asset-identity > button:hover {
   background: var(--bg-hover, #f3f3f3);
 }
-.storyboard-asset-settings .storyboard-asset-identity > select {
+.storyboard-asset-settings .storyboard-asset-identity > select,
+.storyboard-asset-settings .storyboard-asset-identity > [data-loom-select] {
   max-width: 120px;
   flex: none;
 }
@@ -3348,7 +3351,8 @@
 }
 .storyboard-asset-editor input,
 .storyboard-asset-editor textarea,
-.storyboard-asset-editor select {
+.storyboard-asset-editor select,
+.storyboard-asset-editor [data-loom-select] {
   width: 100%;
 }
 .storyboard-asset-editor small,
@@ -3362,7 +3366,8 @@
   gap: 8px;
   align-items: center;
 }
-.storyboard-asset-variant-bar select {
+.storyboard-asset-variant-bar select,
+.storyboard-asset-variant-bar [data-loom-select] {
   flex: 1;
   min-width: 0;
 }
@@ -4129,7 +4134,7 @@
   gap: 2px;
   border: 1px solid rgba(230, 231, 235, 0.65);
   border-radius: 9999px;
-  background: #f5f5f7;
+  background: var(--background, #f5f5f7);
 }
 .canvas-workbench .basic-output-mode-switch > button {
   display: inline-flex;
@@ -4142,7 +4147,7 @@
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: #5b5e66;
+  color: var(--muted-foreground, #5b5e66);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -4157,11 +4162,11 @@
   padding: 0;
 }
 .canvas-workbench .basic-output-mode-switch > button:hover:not(.is-active) {
-  color: #141518;
+  color: var(--foreground, #141518);
 }
 .canvas-workbench .basic-output-mode-switch > button.is-active {
-  background: #141518;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
   box-shadow: 0 1px 3px rgba(20, 21, 24, 0.18);
 }
 .canvas-workbench .basic-web-element-chip {
@@ -4171,10 +4176,10 @@
   height: 26px;
   max-width: 210px;
   padding: 0 6px 0 9px;
-  border: 1px solid #e6e7eb;
+  border: 1px solid var(--border, #e6e7eb);
   border-radius: 9999px;
-  background: #f5f5f7;
-  color: #141518;
+  background: var(--background, #f5f5f7);
+  color: var(--foreground, #141518);
   font-size: 11.5px;
   font-weight: 500;
 }
@@ -4192,14 +4197,14 @@
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: #8e929b;
+  color: var(--faint-foreground, #8e929b);
   font-size: 13px;
   line-height: 1;
   cursor: pointer;
 }
 .canvas-workbench .basic-web-element-chip > button:hover {
   background: rgba(20, 21, 24, 0.08);
-  color: #141518;
+  color: var(--foreground, #141518);
 }
 .canvas-workbench .basic-output-fold-toggle {
   position: absolute;
@@ -4212,10 +4217,10 @@
   gap: 5px;
   height: 28px;
   padding: 0 12px;
-  border: 1px solid #e6e7eb;
+  border: 1px solid var(--border, #e6e7eb);
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.94);
-  color: #141518;
+  background: color-mix(in srgb, var(--card, #ffffff) 94%, transparent);
+  color: var(--foreground, #141518);
   font-size: 12px;
   font-weight: 500;
   box-shadow: 0 8px 24px rgba(20, 21, 24, 0.1);
@@ -4223,7 +4228,7 @@
   cursor: pointer;
 }
 .canvas-workbench .basic-output-fold-toggle:hover {
-  background: #ffffff;
+  background: var(--card, #ffffff);
 }
 .canvas-workbench .basic-output-primary-actions > button > svg {
   display: block;
@@ -4234,7 +4239,7 @@
 .canvas-workbench .basic-output-primary-divider {
   width: 1px;
   height: 16px;
-  background: rgba(0, 0, 0, 0.1);
+  background: var(--openbot-border, rgba(0, 0, 0, 0.1));
 }
 .canvas-workbench .basic-output-open {
   display: inline-flex;
@@ -4251,9 +4256,9 @@
   gap: 6px;
   padding: 5px;
   transform: translateX(-50%);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--openbot-border, rgba(0, 0, 0, 0.08));
   border-radius: var(--openbot-radius-lg);
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--openbot-surface, #ffffff) 92%, transparent);
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.1);
   backdrop-filter: blur(10px);
 }
@@ -4470,7 +4475,8 @@
   padding: 7px 9px;
   background: var(--bg-secondary, #f7f7f7);
 }
-.storyboard-shot-settings-actions select {
+.storyboard-shot-settings-actions select,
+.storyboard-shot-settings-actions [data-loom-select] {
   width: 66px;
   height: 32px;
   border-radius: var(--openbot-radius-md);
@@ -4571,7 +4577,7 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  background: #ffffff;
+  background: var(--card, #ffffff);
   border-radius: inherit;
   overflow: hidden;
 }
@@ -4606,7 +4612,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #52525b;
+  color: var(--muted-foreground, #5b5e66);
   cursor: pointer;
   flex-shrink: 0;
   transition:
@@ -4616,12 +4622,12 @@
 
 .canvas-workbench .basic-browser-icon-btn:hover:not(:disabled) {
   background: rgba(15, 23, 42, 0.06);
-  color: #18181b;
+  color: var(--foreground, #141518);
 }
 
 .canvas-workbench .basic-browser-icon-btn.is-active {
-  background: #18181b;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
 }
 
 .canvas-workbench .basic-browser-icon-btn:disabled {
@@ -4648,7 +4654,7 @@
   height: 28px;
   padding: 0 10px;
   border-radius: 999px;
-  background: #f4f4f6;
+  background: var(--muted, #efeff2);
   border: 1px solid transparent;
   transition:
     border-color 140ms ease,
@@ -4656,12 +4662,12 @@
 }
 
 .canvas-workbench .basic-browser-url-form:focus-within {
-  background: #ffffff;
+  background: var(--card, #ffffff);
   border-color: rgba(24, 24, 27, 0.24);
 }
 
 .canvas-workbench .basic-browser-url-icon {
-  color: #71717a;
+  color: var(--muted-foreground, #5b5e66);
   flex-shrink: 0;
 }
 
@@ -4670,7 +4676,7 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  color: #18181b;
+  color: var(--foreground, #141518);
   font-size: 12px;
   outline: none;
 }
@@ -4688,7 +4694,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f8f9fb;
+  background: var(--background, #f5f5f7);
   overflow: hidden;
   outline: none;
 }
@@ -4719,7 +4725,7 @@
 
 .canvas-workbench .basic-browser-loading {
   font-size: 12.5px;
-  color: #71717a;
+  color: var(--muted-foreground, #5b5e66);
 }
 
 .canvas-workbench .basic-browser-empty {
@@ -4738,28 +4744,28 @@
   justify-content: center;
   gap: 12px;
   padding: 18px 20px;
-  border: 1px dashed rgba(15, 23, 42, 0.14);
+  border: 1px dashed var(--openbot-border, rgba(15, 23, 42, 0.14));
   border-radius: 12px;
-  background: #fafafa;
+  background: var(--openbot-surface-2, #fafafa);
 }
 
 .canvas-workbench .basic-browser-empty-icon {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #ffffff;
+  background: var(--card, #ffffff);
   border: 1px solid rgba(15, 23, 42, 0.08);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #52525b;
+  color: var(--muted-foreground, #5b5e66);
 }
 
 .canvas-workbench .basic-browser-empty-hint {
   margin: 0;
   font-size: 12.5px;
-  color: #71717a;
+  color: var(--muted-foreground, #5b5e66);
   text-align: center;
 }
 
@@ -4779,8 +4785,8 @@
   padding: 0 11px 0 6px;
   border-radius: 999px;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  background: #ffffff;
-  color: #18181b;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #141518);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -4815,7 +4821,7 @@
   gap: 8px;
   padding: 20px;
   text-align: center;
-  color: #52525b;
+  color: var(--muted-foreground, #5b5e66);
   font-size: 12.5px;
 }
 
@@ -4824,8 +4830,8 @@
   padding: 0 14px;
   border-radius: 999px;
   border: 0;
-  background: #18181b;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
   font-size: 12px;
   cursor: pointer;
 }
@@ -4873,13 +4879,13 @@
 }
 
 .canvas-workbench .basic-browser-ai-header-badge.is-ai {
-  background: #141518;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
 }
 
 .canvas-workbench .basic-browser-ai-header-badge.is-user {
-  background: #eceef1;
-  color: #141518;
+  background: var(--muted, #efeff2);
+  color: var(--foreground, #141518);
 }
 
 .canvas-workbench .basic-browser-ai-dot {
@@ -4887,7 +4893,7 @@
   height: 6px;
   border-radius: 50%;
   flex: none;
-  background: #2e9e5b;
+  background: var(--success, #2e9e5b);
 }
 
 .canvas-workbench .is-ai .basic-browser-ai-dot {
@@ -4896,7 +4902,7 @@
 }
 
 .canvas-workbench .is-user .basic-browser-ai-dot {
-  background: #2e9e5b;
+  background: var(--success, #2e9e5b);
 }
 
 .canvas-workbench .basic-browser-ai-cursor-layer {
@@ -4953,7 +4959,7 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  border: 2px solid #141518;
+  border: 2px solid var(--foreground, #141518);
   background: rgba(255, 255, 255, 0.42);
   animation: loom-browser-ripple 520ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
@@ -4967,8 +4973,8 @@
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: #141518;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
@@ -5001,9 +5007,9 @@
   height: 36px;
   padding: 4px 12px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  color: #141518;
+  background: color-mix(in srgb, var(--popover, var(--card, #ffffff)) 94%, transparent);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.9));
+  color: var(--foreground, #141518);
   backdrop-filter: blur(14px) saturate(1.4);
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   box-shadow:
@@ -5026,8 +5032,8 @@
   height: 22px;
   padding: 0 8px;
   border-radius: 999px;
-  background: #eceef1;
-  color: #52525b;
+  background: var(--muted, #efeff2);
+  color: var(--muted-foreground, #5b5e66);
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
@@ -5095,7 +5101,7 @@
 .canvas-workbench .basic-browser-ai-hud-text {
   font-size: 12px;
   font-weight: 500;
-  color: #141518;
+  color: var(--foreground, #141518);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5123,8 +5129,8 @@
 }
 
 .canvas-workbench .basic-browser-ai-takeover-btn {
-  background: #141518;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
 }
 
 .canvas-workbench .basic-browser-ai-takeover-btn:hover:not(:disabled) {
@@ -5132,8 +5138,8 @@
 }
 
 .canvas-workbench .basic-browser-ai-resume-btn {
-  background: #eceef1;
-  color: #141518;
+  background: var(--muted, #efeff2);
+  color: var(--foreground, #141518);
 }
 
 .canvas-workbench .basic-browser-ai-resume-btn:hover:not(:disabled) {

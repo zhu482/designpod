@@ -20,6 +20,11 @@ vi.mock("@lingui/react/macro", () => ({
 }));
 
 vi.mock("@lingui/core/macro", () => ({
+  t: (strings: TemplateStringsArray, ...values: unknown[]) => String.raw(strings, ...values),
+  msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({
+    id: String.raw(strings, ...values),
+    message: String.raw(strings, ...values),
+  }),
   plural: (count: number, forms: { one: string; other: string }) =>
     (count === 1 ? forms.one : forms.other).replace("#", String(count)),
 }));
@@ -669,5 +674,5 @@ it("shows immediate working feedback while an optimistic pending user message is
   });
   const status = container.querySelector('div[role="status"]');
   expect(status).not.toBeNull();
-  expect(status?.textContent).toContain("正在发送并连接模型");
+  expect(status?.textContent).toContain("Sending and connecting to model");
 });

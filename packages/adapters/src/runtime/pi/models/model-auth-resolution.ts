@@ -1,6 +1,9 @@
 import type { OAuthAuth, OAuthCredential } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import type { ModelCredentialFailedState, ModelCredentialRetireReason } from "@opendesignbot/adapter-kit";
+import type {
+  ModelCredentialFailedState,
+  ModelCredentialRetireReason,
+} from "@opendesignbot/adapter-kit";
 import { canonicalPiProviderId } from "@opendesignbot/contracts";
 import { MODEL_SIGN_IN_EXPIRED_ERROR } from "@opendesignbot/core";
 import { getLogger } from "@opendesignbot/logging";
@@ -10,11 +13,13 @@ import {
   parseModelSecret,
   serializeModelSecret,
 } from "../../../models/model-secret.js";
+import { applyPiModelCompatibility } from "./pi-model-compat.js";
 
 export const MIN_OAUTH_VALIDITY_MS = 5 * 60 * 1000;
 
 const TERMINAL_REFRESH_ERROR_MARKERS = [
   "invalid_grant",
+  "invalid_refresh_token",
   "refresh_token_expired",
   "refresh_token_reused",
   "refresh_token_invalidated",
@@ -22,6 +27,8 @@ const TERMINAL_REFRESH_ERROR_MARKERS = [
   // `error: "invalid_grant"`) as this message without embedding the OAuth
   // marker text itself.
   "Kimi Code token refresh unauthorized",
+  // pi's Meta Muse identity token is non-renewable; mint failures mean re-login.
+  "Meta session expired",
 ] as const;
 
 function escapeRegExp(value: string): string {
@@ -275,8 +282,21 @@ export function loadProviderOAuth(providerId: string): OAuthAuth | undefined {
 let cachedProviderCatalog: ReturnType<typeof builtinModels> | undefined;
 
 function providerCatalog() {
-  cachedProviderCatalog ??= builtinModels();
+  cachedProviderCatalog ??= applyPiModelCompatibility(builtinModels());
   return cachedProviderCatalog;
+}
+
+function extractResolvedOAuthToken(
+  auth: Awaited<ReturnType<OAuthAuth["toAuth"]>>,
+): string | undefined {
+  if (typeof auth.apiKey === "string" && auth.apiKey) return auth.apiKey;
+  if (!auth.headers) return undefined;
+  for (const [name, value] of Object.entries(auth.headers)) {
+    if (name.toLowerCase() !== "authorization" || typeof value !== "string") continue;
+    const stripped = value.replace(/^Bearer\s+/i, "").trim();
+    if (stripped) return stripped;
+  }
+  return undefined;
 }
 
 export type ResolveModelOpts = {
@@ -349,7 +369,8 @@ export async function resolveModelAuth(
     );
   }
   const auth = await oauth.toAuth(credential);
-  if (!auth.apiKey) {
+  const apiKey = extractResolvedOAuthToken(auth);
+  if (!apiKey) {
     throw new Error("Subscription sign-in did not produce a usable token. Sign in again.");
   }
   return {
@@ -358,7 +379,7 @@ export async function resolveModelAuth(
       credential,
       ...kept,
     },
-    apiKey: auth.apiKey,
+    apiKey,
   };
 }
 

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n as coreI18n } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
 import type { LoomPersonalAsset } from "@loom/contracts";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
@@ -39,77 +42,91 @@ function wrapCommandPrompt(header: string, draft: string, fallbackTask?: string)
   return fallbackTask ? `${header}\n${fallbackTask}` : header;
 }
 
-export const LOOM_SLASH_COMMANDS: readonly ComposerLoomCommand[] = [
+interface LoomSlashCommandDef {
+  readonly id: string;
+  readonly group: ComposerLoomCommandGroup;
+  readonly command: string;
+  readonly labelMsg: MessageDescriptor;
+  readonly descriptionMsg: MessageDescriptor;
+  readonly icon: ComposerLoomCommandIcon;
+  readonly aliases: readonly string[];
+  readonly mode: "prompt" | "action";
+  readonly placeholderMsg?: MessageDescriptor | undefined;
+  readonly allowEmptySubmit?: boolean | undefined;
+  readonly buildPrompt?: ((draft: string) => string) | undefined;
+}
+
+const LOOM_SLASH_COMMAND_DEFS: readonly LoomSlashCommandDef[] = [
   {
     id: "create-image",
     group: "create",
-    command: "/生图",
-    label: "画布生图",
-    description: "在当前画布生成一张图片卡片并同步回流预览",
+    command: "/image",
+    labelMsg: msg`Canvas image`,
+    descriptionMsg: msg`Generate an image card on the current canvas with live preview`,
     icon: "image",
     aliases: ["image", "img", "tu", "生图", "画图", "图片"],
     mode: "prompt",
-    placeholder: "描述想生成的画面、构图、光线或比例…",
+    placeholderMsg: msg`Describe the scene, composition, lighting, or aspect ratio…`,
     buildPrompt: (draft) =>
       wrapCommandPrompt("[创作指令：请在当前画布生成一张图片卡片并同步展示]", draft),
   },
   {
     id: "create-video",
     group: "create",
-    command: "/视频",
-    label: "画布视频",
-    description: "在当前画布生成一段动态视频或分镜短片卡片",
+    command: "/video",
+    labelMsg: msg`Canvas video`,
+    descriptionMsg: msg`Generate a dynamic video or storyboard clip card on the canvas`,
     icon: "video",
     aliases: ["video", "shipin", "视频", "短片"],
     mode: "prompt",
-    placeholder: "描述视频镜头、主体动作与运镜节奏…",
+    placeholderMsg: msg`Describe the video shot, subject motion, and camera movement…`,
     buildPrompt: (draft) => wrapCommandPrompt("[创作指令：请在当前画布生成一段视频卡片]", draft),
   },
   {
     id: "create-webpage",
     group: "create",
-    command: "/网页",
-    label: "交互网页",
-    description: "在当前画布生成可点击预览的网页 / 原型卡片",
+    command: "/web",
+    labelMsg: msg`Interactive webpage`,
+    descriptionMsg: msg`Generate an interactive webpage or prototype card on the canvas`,
     icon: "webpage",
     aliases: ["web", "webpage", "html", "ui", "网页", "原型"],
     mode: "prompt",
-    placeholder: "描述网页结构、视觉风格或核心交互…",
+    placeholderMsg: msg`Describe the page structure, visual style, or core interactions…`,
     buildPrompt: (draft) =>
       wrapCommandPrompt("[创作指令：请在当前画布生成可交互网页/原型卡片]", draft),
   },
   {
     id: "create-presentation",
     group: "create",
-    command: "/演示文稿",
-    label: "演示文稿",
-    description: "在当前画布生成多页结构化幻灯片演示文稿",
+    command: "/slides",
+    labelMsg: msg`Presentation`,
+    descriptionMsg: msg`Generate a structured multi-slide presentation deck on the canvas`,
     icon: "presentation",
-    aliases: ["ppt", "slides", "deck", "presentation", "演示", "幻灯片"],
+    aliases: ["ppt", "slides", "deck", "presentation", "演示", "演示文稿", "幻灯片"],
     mode: "prompt",
-    placeholder: "输入演示主题、页数或目标受众…",
+    placeholderMsg: msg`Enter presentation topic, slide count, or target audience…`,
     buildPrompt: (draft) =>
       wrapCommandPrompt("[创作指令：请在当前画布生成多页演示文稿卡片]", draft),
   },
   {
     id: "create-storyboard",
     group: "create",
-    command: "/分镜",
-    label: "镜头分镜",
-    description: "拆分叙事镜头并落地为画布分镜脚本卡片",
+    command: "/storyboard",
+    labelMsg: msg`Storyboard`,
+    descriptionMsg: msg`Break down narrative shots into a canvas storyboard script card`,
     icon: "storyboard",
     aliases: ["storyboard", "fenjing", "分镜", "脚本"],
     mode: "prompt",
-    placeholder: "输入故事梗概、镜头数量或片长…",
+    placeholderMsg: msg`Enter story synopsis, shot count, or duration…`,
     buildPrompt: (draft) =>
       wrapCommandPrompt("[创作指令：请在当前画布生成镜头分镜脚本卡片]", draft),
   },
   {
     id: "pick-design-system",
     group: "ecosystem",
-    command: "/设计规范",
-    label: "选择设计规范",
-    description: "从官方精选或我的提取中挑选一套 DESIGN.md 附入当前对话",
+    command: "/design-system",
+    labelMsg: msg`Choose design system`,
+    descriptionMsg: msg`Attach a DESIGN.md from curated presets or your extractions`,
     icon: "design-system",
     aliases: ["design", "design-system", "ds", "style", "token", "设计规范", "设计系统", "规范", "配色"],
     mode: "action",
@@ -117,14 +134,14 @@ export const LOOM_SLASH_COMMANDS: readonly ComposerLoomCommand[] = [
   {
     id: "save-to-library",
     group: "ecosystem",
-    command: "/存到资料库",
-    label: "存到资料库",
-    description: "把当前对话结论或画布产物沉淀保存至个人资料库",
+    command: "/save",
+    labelMsg: msg`Save to library`,
+    descriptionMsg: msg`Save current chat conclusions or canvas deliverables to your personal library`,
     icon: "save-library",
     aliases: ["save", "ruku", "入库", "沉淀", "存到资料库", "library"],
     mode: "prompt",
     allowEmptySubmit: true,
-    placeholder: "可选：补充资产标题、标签或指定要保存的卡片…",
+    placeholderMsg: msg`Optional: add asset title, tags, or specify cards to save…`,
     buildPrompt: (draft) =>
       wrapCommandPrompt(
         "[生态指令：请将当前对话的核心结论或最新画布产物整理并沉淀保存到个人资料库]",
@@ -134,9 +151,9 @@ export const LOOM_SLASH_COMMANDS: readonly ComposerLoomCommand[] = [
   {
     id: "open-workflows",
     group: "ecosystem",
-    command: "/工作流",
-    label: "工作流编排",
-    description: "打开并运行自动多步创作工作流",
+    command: "/workflows",
+    labelMsg: msg`Workflows`,
+    descriptionMsg: msg`Open and run automated multi-step creative workflows`,
     icon: "workflow",
     aliases: ["workflow", "wf", "flow", "工作流", "自动化"],
     mode: "action",
@@ -144,34 +161,152 @@ export const LOOM_SLASH_COMMANDS: readonly ComposerLoomCommand[] = [
   {
     id: "open-schedule",
     group: "ecosystem",
-    command: "/定时任务",
-    label: "定时任务",
-    description: "查看或新建按周期自动执行的日程任务",
+    command: "/schedule",
+    labelMsg: msg`Scheduled tasks`,
+    descriptionMsg: msg`View or create recurring scheduled tasks`,
     icon: "schedule",
-    aliases: ["schedule", "cron", "routine", "定时", "日程"],
+    aliases: ["schedule", "cron", "routine", "定时", "定时任务", "日程"],
     mode: "action",
   },
   {
     id: "open-inspiration",
     group: "ecosystem",
-    command: "/找灵感",
-    label: "灵感参考",
-    description: "浏览灵感广场与爆款案例，一键导入画布二创",
+    command: "/inspiration",
+    labelMsg: msg`Inspiration`,
+    descriptionMsg: msg`Browse the inspiration gallery and remix references onto the canvas`,
     icon: "inspiration",
-    aliases: ["inspiration", "inspo", "灵感", "参考"],
+    aliases: ["inspiration", "inspo", "灵感", "找灵感", "参考"],
     mode: "action",
   },
   {
     id: "open-library",
     group: "ecosystem",
-    command: "/资料库",
-    label: "个人资料库",
-    description: "管理已沉淀的品牌规范、文档与视觉素材资产",
+    command: "/library",
+    labelMsg: msg`Personal library`,
+    descriptionMsg: msg`Manage saved brand specs, documents, and visual assets`,
     icon: "library",
     aliases: ["assets", "knowledge", "lib", "资料库", "素材"],
     mode: "action",
   },
-] as const;
+  {
+    id: "import-figma",
+    group: "create",
+    command: "/figma",
+    labelMsg: msg`Import Figma`,
+    descriptionMsg: msg`Parse a Figma file into editable canvas components or design systems`,
+    icon: "design-system",
+    aliases: ["figma", "fig", "导入figma", "设计稿"],
+    mode: "prompt",
+    placeholderMsg: msg`Enter workspace .fig file path or describe frames to import…`,
+    buildPrompt: (draft) =>
+      wrapCommandPrompt("[创作指令：请调用 loom_import_figma 导入并解析 Figma 设计稿]", draft),
+  },
+  {
+    id: "edit-clip",
+    group: "create",
+    command: "/clip",
+    labelMsg: msg`Video clip editor`,
+    descriptionMsg: msg`Arrange video clips, trim duration, and add music to the canvas timeline`,
+    icon: "video",
+    aliases: ["clip", "cut", "剪辑", "时间轴", "配乐"],
+    mode: "prompt",
+    placeholderMsg: msg`Describe clip order, trim points, or background music mood…`,
+    buildPrompt: (draft) =>
+      wrapCommandPrompt("[创作指令：请使用 loom_edit_clip 编排并更新视频剪辑时间轴]", draft),
+  },
+  {
+    id: "export-artifact",
+    group: "ecosystem",
+    command: "/export",
+    labelMsg: msg`Export artifact`,
+    descriptionMsg: msg`Export canvas webpages, slides, documents, or images as PDF / PPTX / PNG`,
+    icon: "save-library",
+    aliases: ["export", "pdf", "pptx", "png", "导出", "打包"],
+    mode: "prompt",
+    allowEmptySubmit: true,
+    placeholderMsg: msg`Specify canvas cards and export format (e.g. PDF / PPTX / PNG / ZIP)…`,
+    buildPrompt: (draft) =>
+      wrapCommandPrompt(
+        "[生态指令：请使用 loom_export_artifact 将当前画布成果导出为可交付文件]",
+        draft,
+        "请导出当前聚焦的画布成品（默认自适应最佳交付格式）。",
+      ),
+  },
+  {
+    id: "browser-collect",
+    group: "ecosystem",
+    command: "/browse",
+    labelMsg: msg`Web / Chrome capture`,
+    descriptionMsg: msg`Visit pages via built-in browser or Chrome to capture visual references onto the canvas`,
+    icon: "webpage",
+    aliases: ["browser", "chrome", "采集", "网页采集", "浏览器采集", "竞品"],
+    mode: "prompt",
+    placeholderMsg: msg`Enter target URL or open tab notes and what to capture…`,
+    buildPrompt: (draft) =>
+      wrapCommandPrompt(
+        "[生态指令：请用画布浏览器（或我的 Chrome）打开并采集页面视觉参考到当前画布]",
+        draft,
+      ),
+  },
+  {
+    id: "workspace-diagnostics",
+    group: "ecosystem",
+    command: "/doctor",
+    labelMsg: msg`Workspace diagnostics`,
+    descriptionMsg: msg`Check image/video models, CLI tools, browser policy, and readiness status`,
+    icon: "workflow",
+    aliases: ["doctor", "diag", "status", "诊断", "排查", "模型状态"],
+    mode: "prompt",
+    allowEmptySubmit: true,
+    placeholderMsg: msg`Optional: describe the module or error you hit…`,
+    buildPrompt: (draft) =>
+      wrapCommandPrompt(
+        "[诊断指令：请调用 loom_list_media_models(include_diagnostics=true) 检查工作区各能力就绪状态与模型配置并给出明确结论]",
+        draft,
+        "请全面体检当前工作区的生图/生视频模型、CLI 与浏览器就绪状态。",
+      ),
+  },
+];
+
+export function getLoomSlashCommands(
+  translate: (descriptor: MessageDescriptor) => string = (descriptor) => coreI18n._(descriptor),
+): ComposerLoomCommand[] {
+  return LOOM_SLASH_COMMAND_DEFS.map((def) => ({
+    id: def.id,
+    group: def.group,
+    command: def.command,
+    label: translate(def.labelMsg),
+    description: translate(def.descriptionMsg),
+    icon: def.icon,
+    aliases: def.aliases,
+    mode: def.mode,
+    placeholder: def.placeholderMsg ? translate(def.placeholderMsg) : undefined,
+    allowEmptySubmit: def.allowEmptySubmit,
+    buildPrompt: def.buildPrompt,
+  }));
+}
+
+export const LOOM_SLASH_COMMANDS: readonly ComposerLoomCommand[] = LOOM_SLASH_COMMAND_DEFS.map(
+  (def) => ({
+    id: def.id,
+    group: def.group,
+    command: def.command,
+    get label() {
+      return coreI18n._(def.labelMsg);
+    },
+    get description() {
+      return coreI18n._(def.descriptionMsg);
+    },
+    icon: def.icon,
+    aliases: def.aliases,
+    mode: def.mode,
+    get placeholder() {
+      return def.placeholderMsg ? coreI18n._(def.placeholderMsg) : undefined;
+    },
+    allowEmptySubmit: def.allowEmptySubmit,
+    buildPrompt: def.buildPrompt,
+  }),
+);
 
 export function filterLoomSlashCommands(
   query: { start: number; query: string },
@@ -220,35 +355,51 @@ function canvasKindDisplay(
   const kind = rawKind?.toLowerCase() ?? "";
   const format = rawFormat?.toLowerCase() ?? "";
   if (kind === "video") {
-    return { cardKind: "video", label: "视频", aliases: ["视频", "短片", "video", "画布"] };
+    return { cardKind: "video", label: coreT`Video`, aliases: ["视频", "短片", "video", "画布"] };
   }
   if (kind === "presentation" || (kind === "page" && format === "presentation")) {
     return {
       cardKind: "presentation",
-      label: "演示文稿",
+      label: coreT`Slides`,
       aliases: ["演示", "演示文稿", "ppt", "slides", "画布"],
     };
   }
   if (kind === "webpage" || kind === "page") {
-    return { cardKind: "webpage", label: "网页", aliases: ["网页", "html", "web", "画布"] };
+    return {
+      cardKind: "webpage",
+      label: coreT`Webpage`,
+      aliases: ["网页", "html", "web", "画布"],
+    };
   }
   if (kind === "storyboard") {
-    return { cardKind: "storyboard", label: "分镜脚本", aliases: ["分镜", "storyboard", "画布"] };
+    return {
+      cardKind: "storyboard",
+      label: coreT`Storyboard`,
+      aliases: ["分镜", "storyboard", "画布"],
+    };
   }
   if (kind === "sketch" || kind === "reasoning") {
-    return { cardKind: "sketch", label: "思考白板", aliases: ["白板", "草图", "sketch", "画布"] };
+    return {
+      cardKind: "sketch",
+      label: coreT`Whiteboard`,
+      aliases: ["白板", "草图", "sketch", "画布"],
+    };
   }
   if (kind === "design-system") {
     return {
       cardKind: "design-system",
-      label: "设计规范",
+      label: coreT`Design System`,
       aliases: ["设计规范", "设计系统", "design", "规范", "配色", "画布"],
     };
   }
   if (kind === "text" || kind === "document" || kind === "note" || kind === "markdown") {
-    return { cardKind: "text", label: "文档", aliases: ["文档", "笔记", "doc", "画布"] };
+    return {
+      cardKind: "text",
+      label: coreT`Document`,
+      aliases: ["文档", "笔记", "doc", "画布"],
+    };
   }
-  return { cardKind: kind || "other", label: "画布卡片", aliases: ["卡片", "画布"] };
+  return { cardKind: kind || "other", label: coreT`Canvas card`, aliases: ["卡片", "画布"] };
 }
 
 /**
@@ -269,7 +420,7 @@ export function extractCanvasCardMentions(
     const id = nonEmpty(item.id);
     if (!id || seenIds.has(id)) continue;
     seenIds.add(id);
-    const title = nonEmpty(item.title) ?? nonEmpty(item.name) ?? "未命名图片";
+    const title = nonEmpty(item.title) ?? nonEmpty(item.name) ?? coreT`Untitled image`;
     const status = nonEmpty(item.status);
     const ratio = nonEmpty(item.ratio) ?? nonEmpty(item.aspectRatio);
     const rawPath = nonEmpty(item.path);
@@ -288,7 +439,7 @@ export function extractCanvasCardMentions(
       previewUrl,
       filePath: rawPath,
       summary: compactSummary(item.prompt),
-      subtitle: ratio ? `当前画布 · 图片 · ${ratio}` : "当前画布 · 图片",
+      subtitle: ratio ? coreT`Current canvas · Image · ${ratio}` : coreT`Current canvas · Image`,
       aliases: ["图", "图片", "image", "画布"],
     });
   }
@@ -298,7 +449,7 @@ export function extractCanvasCardMentions(
     if (!id || seenIds.has(id)) continue;
     seenIds.add(id);
     const meta = canvasKindDisplay(nonEmpty(item.kind), nonEmpty(item.format));
-    const title = nonEmpty(item.title) ?? nonEmpty(item.name) ?? `未命名${meta.label}`;
+    const title = nonEmpty(item.title) ?? nonEmpty(item.name) ?? coreT`Untitled ${meta.label}`;
     const designSystemId = nonEmpty(item.designSystemId);
     const snapshot = asRecord(item.designSystemSnapshot);
     const rawPath =
@@ -320,7 +471,7 @@ export function extractCanvasCardMentions(
       previewUrl,
       filePath: rawPath,
       summary: compactSummary(snapshot?.description ?? item.text ?? item.content),
-      subtitle: `当前画布 · ${meta.label}`,
+      subtitle: coreT`Current canvas · ${meta.label}`,
       aliases: meta.aliases,
     });
   }
@@ -330,7 +481,7 @@ export function extractCanvasCardMentions(
     if (!id || seenIds.has(id)) continue;
     seenIds.add(id);
     const meta = canvasKindDisplay(nonEmpty(item.kind), nonEmpty(item.format));
-    const title = nonEmpty(item.title) ?? nonEmpty(item.label) ?? `未命名${meta.label}`;
+    const title = nonEmpty(item.title) ?? nonEmpty(item.label) ?? coreT`Untitled ${meta.label}`;
     const rawPath =
       nonEmpty(item.filePath) ?? nonEmpty(item.projectFilePath) ?? nonEmpty(item.path);
     mentions.push({
@@ -340,7 +491,7 @@ export function extractCanvasCardMentions(
       projectId,
       cardKind: meta.cardKind,
       filePath: rawPath,
-      subtitle: `当前画布 · ${meta.label}`,
+      subtitle: coreT`Current canvas · ${meta.label}`,
       aliases: meta.aliases,
     });
   }
@@ -354,23 +505,26 @@ function libraryKindLabel(kind: LoomPersonalAsset["kind"]): {
 } {
   switch (kind) {
     case "image":
-      return { label: "图片", aliases: ["资料库", "资料", "素材", "图片", "image"] };
+      return { label: coreT`Image`, aliases: ["资料库", "资料", "素材", "图片", "image"] };
     case "video":
-      return { label: "视频", aliases: ["资料库", "资料", "素材", "视频", "video"] };
+      return { label: coreT`Video`, aliases: ["资料库", "资料", "素材", "视频", "video"] };
     case "audio":
-      return { label: "音频", aliases: ["资料库", "资料", "音频", "audio"] };
+      return { label: coreT`Audio`, aliases: ["资料库", "资料", "音频", "audio"] };
     case "slides":
-      return { label: "演示文稿", aliases: ["资料库", "资料", "演示", "ppt", "slides"] };
+      return { label: coreT`Slides`, aliases: ["资料库", "资料", "演示", "ppt", "slides"] };
     case "webpage":
-      return { label: "网页规范", aliases: ["资料库", "资料", "网页", "html", "规范"] };
+      return {
+        label: coreT`Web style`,
+        aliases: ["资料库", "资料", "网页", "html", "规范"],
+      };
     case "script":
-      return { label: "脚本", aliases: ["资料库", "资料", "脚本", "script"] };
+      return { label: coreT`Script`, aliases: ["资料库", "资料", "脚本", "script"] };
     case "text":
-      return { label: "文档", aliases: ["资料库", "资料", "文档", "规范", "doc"] };
+      return { label: coreT`Document`, aliases: ["资料库", "资料", "文档", "规范", "doc"] };
     case "motion":
-      return { label: "动效", aliases: ["资料库", "资料", "动效", "motion"] };
+      return { label: coreT`Motion`, aliases: ["资料库", "资料", "动效", "motion"] };
     default:
-      return { label: "资产", aliases: ["资料库", "资料", "素材", "资产"] };
+      return { label: coreT`Asset`, aliases: ["资料库", "资料", "素材", "资产"] };
   }
 }
 
@@ -394,7 +548,7 @@ export function buildLibraryAssetMentions(assets: readonly LoomPersonalAsset[]):
       cardKind: asset.kind,
       previewUrl,
       summary: compactSummary(asset.description || asset.usage || asset.prompt?.text),
-      subtitle: `资料库 · ${meta.label}`,
+      subtitle: coreT`Library · ${meta.label}`,
       aliases: meta.aliases,
     });
   }
@@ -439,7 +593,9 @@ export function buildDesignSystemMentions(
     cardKind: "design-system",
     previewUrl: item.coverImageUrl || item.brandIconUrl,
     summary: compactSummary(item.description),
-    subtitle: item.isPreset ? `设计规范 · 官方精选 · ${item.displayFont}` : `设计规范 · 我的提取 · ${item.displayFont}`,
+    subtitle: item.isPreset
+      ? coreT`Design System · Official · ${item.displayFont}`
+      : coreT`Design System · Extracted · ${item.displayFont}`,
     aliases: [
       "设计规范",
       "设计系统",
@@ -466,7 +622,7 @@ export function buildWorkflowMentions(
       id: entry.workflow.id,
       name: entry.workflow.name,
       summary: compactSummary(entry.workflow.description),
-      subtitle: stepCount > 0 ? `工作流 · ${stepCount} 个节点` : "工作流",
+      subtitle: stepCount > 0 ? coreT`Workflow · ${stepCount} nodes` : coreT`Workflow`,
       aliases: ["工作流", "自动化", "workflow", "flow"],
     };
   });

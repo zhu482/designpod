@@ -6,6 +6,7 @@ import {
   i18n,
   setCatalogLoadersForTests,
   setUiLocale,
+  UI_LOCALE_CHANGED_EVENT,
 } from "./i18n";
 import type { UiLocale } from "./ui-locale";
 import { UI_LOCALE_STORAGE_KEY, UI_LOCALES } from "./ui-locale";
@@ -44,26 +45,12 @@ describe("activateUiLocale", () => {
   it("falls back to English when the preferred catalog fails to load", async () => {
     setCatalogLoadersForTests({
       en: async () => ({ messages: { Settings: "Settings" } }),
-      de: async () => {
-        throw new Error("de catalog missing");
+      "zh-CN": async () => {
+        throw new Error("zh-CN catalog missing");
       },
-      ko: async () => ({ messages: { Settings: "설정" } }),
-      tr: async () => ({ messages: { Settings: "Ayarlar" } }),
-      hi: async () => ({ messages: { Settings: "सेटिंग्स" } }),
-      "pt-BR": async () => ({ messages: { Settings: "Configurações" } }),
-      "zh-CN": async () => ({ messages: { Settings: "设置" } }),
-      "zh-TW": async () => ({ messages: { Settings: "設定" } }),
-      es: async () => ({ messages: { Settings: "Configuración" } }),
-      ru: async () => ({ messages: { Settings: "Настройки" } }),
-      fr: async () => ({ messages: { Settings: "Paramètres" } }),
-      he: async () => ({ messages: { Settings: "הגדרות" } }),
-      nl: async () => ({ messages: { Settings: "Instellingen" } }),
-      ja: async () => ({ messages: { Settings: "設定" } }),
-      pl: async () => ({ messages: { Settings: "Ustawienia" } }),
-      th: async () => ({ messages: { Settings: "การตั้งค่า" } }),
     });
 
-    const locale = await activateUiLocale("de");
+    const locale = await activateUiLocale("zh-CN");
     expect(locale).toBe("en");
     expect(getActiveUiLocale()).toBe("en");
     expect(i18n.locale).toBe("en");
@@ -75,120 +62,50 @@ describe("activateUiLocale", () => {
       en: async () => {
         throw new Error("en missing");
       },
-      de: async () => {
-        throw new Error("de missing");
-      },
-      ko: async () => {
-        throw new Error("ko missing");
-      },
-      tr: async () => {
-        throw new Error("tr missing");
-      },
-      hi: async () => {
-        throw new Error("hi missing");
-      },
-      "pt-BR": async () => {
-        throw new Error("pt-BR missing");
-      },
-      "zh-TW": async () => {
-        throw new Error("zh-TW missing");
-      },
       "zh-CN": async () => {
         throw new Error("zh-CN missing");
       },
-      es: async () => {
-        throw new Error("es missing");
-      },
-      ru: async () => {
-        throw new Error("ru missing");
-      },
-      fr: async () => {
-        throw new Error("fr missing");
-      },
-      he: async () => {
-        throw new Error("he missing");
-      },
-      nl: async () => {
-        throw new Error("nl missing");
-      },
-      ja: async () => {
-        throw new Error("ja missing");
-      },
-      pl: async () => {
-        throw new Error("pl missing");
-      },
-      th: async () => {
-        throw new Error("th missing");
-      },
     });
 
-    const locale = await activateUiLocale("ko");
+    const locale = await activateUiLocale("zh-CN");
     expect(locale).toBe("en");
     expect(i18n.locale).toBe("en");
   });
 
   it("lets the latest locale selection win under concurrency", async () => {
-    const de = deferred<{ messages: Record<string, string> }>();
+    const zh = deferred<{ messages: Record<string, string> }>();
 
     setCatalogLoadersForTests({
       en: async () => ({ messages: { Settings: "Settings" } }),
-      de: async () => de.promise,
-      ko: async () => ({ messages: { Settings: "설정" } }),
-      tr: async () => ({ messages: { Settings: "Ayarlar" } }),
-      hi: async () => ({ messages: { Settings: "सेटिंग्स" } }),
-      "pt-BR": async () => ({ messages: { Settings: "Configurações" } }),
-      "zh-CN": async () => ({ messages: { Settings: "设置" } }),
-      "zh-TW": async () => ({ messages: { Settings: "設定" } }),
-      es: async () => ({ messages: { Settings: "Configuración" } }),
-      ru: async () => ({ messages: { Settings: "Настройки" } }),
-      fr: async () => ({ messages: { Settings: "Paramètres" } }),
-      he: async () => ({ messages: { Settings: "הגדרות" } }),
-      nl: async () => ({ messages: { Settings: "Instellingen" } }),
-      ja: async () => ({ messages: { Settings: "設定" } }),
-      pl: async () => ({ messages: { Settings: "Ustawienia" } }),
-      th: async () => ({ messages: { Settings: "การตั้งค่า" } }),
+      "zh-CN": async () => zh.promise,
     });
 
-    const first = activateUiLocale("de");
-    const second = activateUiLocale("ko");
-    de.resolve({ messages: { Settings: "Einstellungen" } });
+    const first = activateUiLocale("zh-CN");
+    const second = activateUiLocale("en");
+    zh.resolve({ messages: { Settings: "设置" } });
 
-    await expect(first).resolves.toBe("ko");
-    await expect(second).resolves.toBe("ko");
-    expect(getActiveUiLocale()).toBe("ko");
-    expect(i18n._({ id: "Settings", message: "Settings" })).toBe("설정");
+    await expect(first).resolves.toBe("en");
+    await expect(second).resolves.toBe("en");
+    expect(getActiveUiLocale()).toBe("en");
+    expect(i18n._({ id: "Settings", message: "Settings" })).toBe("Settings");
   });
 
   it("cancels a pending activation when re-selecting the already-active locale", async () => {
-    const de = deferred<{ messages: Record<string, string> }>();
+    const zh = deferred<{ messages: Record<string, string> }>();
 
     setCatalogLoadersForTests({
       en: async () => ({ messages: { Settings: "Settings" } }),
-      de: async () => de.promise,
-      ko: async () => ({ messages: { Settings: "설정" } }),
-      tr: async () => ({ messages: { Settings: "Ayarlar" } }),
-      hi: async () => ({ messages: { Settings: "सेटिंग्स" } }),
-      "pt-BR": async () => ({ messages: { Settings: "Configurações" } }),
-      "zh-CN": async () => ({ messages: { Settings: "设置" } }),
-      "zh-TW": async () => ({ messages: { Settings: "設定" } }),
-      es: async () => ({ messages: { Settings: "Configuración" } }),
-      ru: async () => ({ messages: { Settings: "Настройки" } }),
-      fr: async () => ({ messages: { Settings: "Paramètres" } }),
-      he: async () => ({ messages: { Settings: "הגדרות" } }),
-      nl: async () => ({ messages: { Settings: "Instellingen" } }),
-      ja: async () => ({ messages: { Settings: "設定" } }),
-      pl: async () => ({ messages: { Settings: "Ustawienia" } }),
-      th: async () => ({ messages: { Settings: "การตั้งค่า" } }),
+      "zh-CN": async () => zh.promise,
     });
 
     await activateUiLocale("en");
     expect(getActiveUiLocale()).toBe("en");
 
-    const pendingDe = activateUiLocale("de");
+    const pendingZh = activateUiLocale("zh-CN");
     const backToEn = activateUiLocale("en");
-    de.resolve({ messages: { Settings: "Einstellungen" } });
+    zh.resolve({ messages: { Settings: "设置" } });
 
-    await expect(pendingDe).resolves.toBe("en");
+    await expect(pendingZh).resolves.toBe("en");
     await expect(backToEn).resolves.toBe("en");
     expect(getActiveUiLocale()).toBe("en");
     expect(i18n.locale).toBe("en");
@@ -197,37 +114,23 @@ describe("activateUiLocale", () => {
 
   it("does not let a stale setUiLocale fallback overwrite the latest stored locale", async () => {
     const store = stubLocaleStorage();
-    const de = deferred<{ messages: Record<string, string> }>();
+    const zh = deferred<{ messages: Record<string, string> }>();
 
     setCatalogLoadersForTests({
       en: async () => ({ messages: { Settings: "Settings" } }),
-      de: async () => de.promise,
-      ko: async () => ({ messages: { Settings: "설정" } }),
-      tr: async () => ({ messages: { Settings: "Ayarlar" } }),
-      hi: async () => ({ messages: { Settings: "सेटिंग्स" } }),
-      "pt-BR": async () => ({ messages: { Settings: "Configurações" } }),
-      "zh-CN": async () => ({ messages: { Settings: "设置" } }),
-      "zh-TW": async () => ({ messages: { Settings: "設定" } }),
-      es: async () => ({ messages: { Settings: "Configuración" } }),
-      ru: async () => ({ messages: { Settings: "Настройки" } }),
-      fr: async () => ({ messages: { Settings: "Paramètres" } }),
-      he: async () => ({ messages: { Settings: "הגדרות" } }),
-      nl: async () => ({ messages: { Settings: "Instellingen" } }),
-      ja: async () => ({ messages: { Settings: "設定" } }),
-      pl: async () => ({ messages: { Settings: "Ustawienia" } }),
-      th: async () => ({ messages: { Settings: "การตั้งค่า" } }),
+      "zh-CN": async () => zh.promise,
     });
 
     await activateUiLocale("en");
-    const pendingDe = setUiLocale("de");
-    const pendingKo = setUiLocale("ko");
-    expect(store.get(UI_LOCALE_STORAGE_KEY)).toBe("ko");
+    const pendingZh = setUiLocale("zh-CN");
+    const pendingEn = setUiLocale("en");
+    expect(store.get(UI_LOCALE_STORAGE_KEY)).toBe("en");
 
-    de.resolve({ messages: { Settings: "Einstellungen" } });
-    await expect(pendingDe).resolves.toBe("ko");
-    await expect(pendingKo).resolves.toBe("ko");
-    expect(getActiveUiLocale()).toBe("ko");
-    expect(store.get(UI_LOCALE_STORAGE_KEY)).toBe("ko");
+    zh.reject(new Error("zh-CN missing"));
+    await expect(pendingZh).resolves.toBe("en");
+    await expect(pendingEn).resolves.toBe("en");
+    expect(getActiveUiLocale()).toBe("en");
+    expect(store.get(UI_LOCALE_STORAGE_KEY)).toBe("en");
   });
 
   it("tells the desktop app the language it activated, even when the desktop refuses", async () => {
@@ -240,12 +143,40 @@ describe("activateUiLocale", () => {
     });
     vi.stubGlobal("window", { odbDesktop: { locale: { set } } });
 
-    await expect(activateUiLocale("es")).resolves.toBe("es");
-    expect(set).toHaveBeenCalledWith("es");
+    await expect(activateUiLocale("zh-CN")).resolves.toBe("zh-CN");
+    expect(set).toHaveBeenCalledWith("zh-CN");
 
     // Older desktop releases have no locale bridge.
     vi.stubGlobal("window", { odbDesktop: {} });
-    await expect(activateUiLocale("de")).resolves.toBe("de");
+    await expect(activateUiLocale("en")).resolves.toBe("en");
     vi.unstubAllGlobals();
+  });
+
+  it("dispatches odb:locale-changed when activating a locale in a browser window", async () => {
+    const loaders = Object.fromEntries(
+      UI_LOCALES.map((locale) => [locale, async () => ({ messages: {} })]),
+    ) as Record<UiLocale, () => Promise<{ messages: Record<string, string> }>>;
+    setCatalogLoadersForTests(loaders);
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    vi.stubGlobal(
+      "CustomEvent",
+      class MockCustomEvent {
+        type: string;
+        detail: unknown;
+        constructor(type: string, init?: { detail?: unknown }) {
+          this.type = type;
+          this.detail = init?.detail;
+        }
+      },
+    );
+
+    await activateUiLocale("zh-CN");
+    expect(dispatchEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: UI_LOCALE_CHANGED_EVENT,
+        detail: { locale: "zh-CN" },
+      }),
+    );
   });
 });

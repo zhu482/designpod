@@ -29,10 +29,9 @@ import {
   Search as SearchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
-import { TextOnlyMark } from "../../../components/models/TextOnlyMark";
 
 /**
  * A bot's model as one settings row, or as a small button in the message box (`compact`): either
@@ -95,7 +94,6 @@ export function ChatModelPicker({
   } | null;
 }) {
   const { t } = useLingui();
-  const imagesHintId = useId();
   const [openState, setOpen] = useState(false);
   const open = openProp ?? openState;
   const { query, setQuery, showSearch, visible } = useListSearch(choices, {
@@ -122,7 +120,6 @@ export function ChatModelPicker({
   const [activeProviderKey, setActiveProviderKey] = useState<string>("__auto__");
   const railButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const selected = choices.find((choice) => choice.key === value);
-  const textOnly = selected?.images === false;
   const model = selectedLabel ?? selected?.label ?? t`Choose a model`;
 
   // A list closed by its owner (a keyboard shortcut) starts unfiltered next time too.
@@ -156,26 +153,23 @@ export function ChatModelPicker({
       disabled={disabled}
       data-composer-model-trigger="true"
       aria-label={detail ? t`Model: ${model}, ${detail}` : t`Model: ${model}`}
-      aria-describedby={textOnly ? imagesHintId : undefined}
       aria-keyshortcuts={keyShortcuts}
       title={detail ? `${model} · ${detail}` : model}
-      className={`flex h-7 min-w-0 max-w-[168px] cursor-pointer items-center gap-1 rounded-full px-2 text-[12px] text-muted-foreground outline-none transition-colors hover:bg-muted/65 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
+      className={`flex h-7 min-w-0 max-w-[168px] cursor-pointer items-center gap-1 rounded-full px-2 text-label text-muted-foreground outline-none transition-colors hover:bg-muted/65 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
         open ? "bg-muted/75 text-foreground" : "bg-transparent"
       }`}
     >
       <ModelMarkIcon mark={mark} className="size-3.5 shrink-0 text-foreground/85" />
       <span className="min-w-0 max-w-[108px] truncate font-medium text-foreground/90">{model}</span>
       {detail ? (
-        <span className="shrink-0 text-[11px] text-muted-foreground/75">· {detail}</span>
+        <span className="shrink-0 text-caption text-muted-foreground/75">· {detail}</span>
       ) : null}
-      {textOnly ? <TextOnlyMark /> : null}
       <ChevronDownIcon className="size-3 shrink-0 opacity-55" aria-hidden="true" />
     </PopoverTrigger>
   );
 
   return (
     <Popover open={open} onOpenChange={openChange}>
-      <span id={imagesHintId} hidden>{t`Can't read images`}</span>
       {compact ? (
         hint ? (
           // The tooltip stays mounted so the button keeps its focus, and hides while the list is open.
@@ -190,7 +184,6 @@ export function ChatModelPicker({
         <PopoverTrigger
           id={id}
           disabled={disabled}
-          aria-describedby={textOnly ? imagesHintId : undefined}
           className="flex min-h-12 w-full items-center justify-between gap-3 text-start text-body text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="shrink-0 whitespace-nowrap">
@@ -198,7 +191,6 @@ export function ChatModelPicker({
           </span>
           <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
             <span className="min-w-0 truncate">{model}</span>
-            {textOnly ? <TextOnlyMark /> : null}
             <ChevronRightIcon className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
           </span>
         </PopoverTrigger>
@@ -226,35 +218,35 @@ export function ChatModelPicker({
                       0,
                     );
                     const headingTitle = query.trim()
-                      ? "搜索结果"
+                      ? t`Search results`
                       : shortProviderLabel(
-                          activeSection?.heading || railSections[0]?.heading || "选择模型",
+                          activeSection?.heading || railSections[0]?.heading || t`Select model`,
                         );
                     return (
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="truncate text-[14px] font-semibold tracking-tight text-foreground">
+                          <span className="truncate text-body font-semibold tracking-tight text-foreground">
                             {headingTitle}
                           </span>
                           {choices.length > 0 ? (
-                            <span className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                            <span className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-caption font-medium text-muted-foreground tabular-nums">
                               {displayedCount}
                             </span>
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {showSearch ? (
-                            <div className="flex w-[134px] items-center gap-1.5 rounded-full border border-border/50 bg-muted/55 px-2.5 py-1 transition-[width,border-color,background-color] focus-within:w-[164px] focus-within:border-border focus-within:bg-card">
-                              <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                              <input
-                                type="search"
-                                value={query}
-                                onChange={(event) => setQuery(event.target.value)}
-                                aria-label={t`Search models`}
-                                placeholder="搜索..."
-                                className="w-full border-0 bg-transparent p-0 text-[12px] text-foreground placeholder:text-muted-foreground/75 focus:outline-none focus:ring-0"
-                              />
-                            </div>
+                            <ListSearchInput
+                              query={query}
+                              setQuery={setQuery}
+                              label={t`Search models`}
+                              placeholder={t`Search…`}
+                              shape="pill"
+                              size="sm"
+                              surface="muted"
+                              clearable={false}
+                              className="w-[134px] transition-[width,border-color,background-color] focus-within:w-[164px]"
+                            />
                           ) : null}
                           {onConnect ? (
                             showSearch ? (
@@ -268,7 +260,7 @@ export function ChatModelPicker({
                                         openChange(false);
                                         onConnect();
                                       }}
-                                      aria-label="接入或管理服务商"
+                                      aria-label={t`Connect or manage providers`}
                                       className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/60 bg-card/90 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     >
                                       <PlusIcon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -279,9 +271,9 @@ export function ChatModelPicker({
                                   arrow={false}
                                   side="top"
                                   sideOffset={6}
-                                  className="rounded-xl border border-border/70 bg-card/95 px-2.5 py-1 text-[11.5px] font-medium text-foreground shadow-md backdrop-blur-md"
+                                  className="rounded-xl border border-border/70 bg-card/95 px-2.5 py-1 text-label font-medium text-foreground shadow-md backdrop-blur-md"
                                 >
-                                  接入或管理服务商
+                                  {t`Connect or manage providers`}
                                 </TooltipContent>
                               </Tooltip>
                             ) : (
@@ -292,11 +284,11 @@ export function ChatModelPicker({
                                   openChange(false);
                                   onConnect();
                                 }}
-                                aria-label="接入或管理服务商"
-                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={t`Connect or manage providers`}
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-label font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <PlusIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                                <span>服务商</span>
+                                <span>{t`Providers`}</span>
                               </button>
                             )
                           ) : null}
@@ -309,7 +301,7 @@ export function ChatModelPicker({
                     <div
                       role="tablist"
                       aria-orientation="horizontal"
-                      aria-label="模型平台"
+                      aria-label={t`Model platforms`}
                       data-testid="chat-model-provider-rail"
                       className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     >
@@ -359,7 +351,7 @@ export function ChatModelPicker({
                               setActiveProviderKey(nextSection.key);
                               railButtonRefs.current.get(nextSection.key)?.focus();
                             }}
-                            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-label font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                               isActive
                                 ? "bg-primary text-primary-foreground shadow-xs"
                                 : ownsSelectedModel
@@ -381,7 +373,7 @@ export function ChatModelPicker({
                             ) : providerMark ? (
                               <ModelMarkIcon mark={providerMark} className="size-3.5 shrink-0" />
                             ) : (
-                              <span className="text-[10px] font-semibold uppercase">
+                              <span className="text-caption font-semibold uppercase">
                                 {monogram}
                               </span>
                             )}
@@ -405,9 +397,9 @@ export function ChatModelPicker({
                             >
                               {tabMeta?.tooltip ?? (
                                 <>
-                                  <span className="text-[12px] font-medium">{fullHeading}</span>
-                                  <span className="text-[11px] text-muted-foreground">
-                                    {sec.data.length} 个模型
+                                  <span className="text-label font-medium">{fullHeading}</span>
+                                  <span className="text-caption text-muted-foreground">
+                                    {t`${sec.data.length} models`}
                                   </span>
                                 </>
                               )}
@@ -422,12 +414,12 @@ export function ChatModelPicker({
 
               <div
                 role="listbox"
-                aria-label="可用模型列表"
+                aria-label={t`Available models`}
                 className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {displayedSections.length === 0 ? (
                   railSections.length === 0 && onConnect ? null : (
-                    <div className="py-6 text-center text-[12px] text-muted-foreground">
+                    <div className="py-6 text-center text-label text-muted-foreground">
                       <Trans>No matching models</Trans>
                     </div>
                   )
@@ -435,7 +427,7 @@ export function ChatModelPicker({
                   displayedSections.map((section) => (
                     <div key={section.key} className="flex flex-col gap-0.5">
                       {!resolvedProviderKey && section.heading ? (
-                        <div className="flex items-center gap-1.5 px-3 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
+                        <div className="flex items-center gap-1.5 px-3 pb-1 pt-1.5 text-caption font-medium text-muted-foreground">
                           {sectionMark(section.data) ? (
                             <ModelMarkIcon
                               mark={sectionMark(section.data)}
@@ -456,7 +448,6 @@ export function ChatModelPicker({
                             aria-selected={isChecked}
                             data-checked={isChecked ? "true" : "false"}
                             aria-label={choice.label}
-                            aria-describedby={choice.images === false ? imagesHintId : undefined}
                             onClick={() => {
                               onChange(choice.key);
                               if (!staysOpen?.(choice.key)) openChange(false);
@@ -469,23 +460,18 @@ export function ChatModelPicker({
                           >
                             <div className="flex min-w-0 items-center gap-2">
                               <span
-                                className={`truncate text-[13px] leading-5 ${
+                                className={`truncate text-body-sm leading-5 ${
                                   isChecked ? "font-semibold" : "font-medium"
                                 }`}
                               >
                                 {choice.title ?? choice.label}
                               </span>
-                              {choice.images === false ? (
-                                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-                                  仅文本
-                                </span>
-                              ) : null}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
                               {contextLabel ? (
                                 <span
                                   data-testid="model-context-window"
-                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums text-muted-foreground ${
+                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-caption font-medium tabular-nums text-muted-foreground ${
                                     isChecked ? "bg-card/85" : "bg-muted/70"
                                   }`}
                                 >
@@ -507,9 +493,9 @@ export function ChatModelPicker({
                           <button
                             type="button"
                             onClick={() => setExpanded(new Set(expanded).add(section.key))}
-                            className="flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-full text-[12px] font-medium text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground"
+                            className="flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-full text-label font-medium text-muted-foreground transition-colors hover:bg-muted/55 hover:text-foreground"
                           >
-                            <span>展开更多模型</span>
+                            <span>{t`Show more models`}</span>
                             <ChevronDownIcon className="size-3.5" />
                           </button>
                         </div>
@@ -527,7 +513,7 @@ export function ChatModelPicker({
                       openChange(false);
                       onConnect();
                     }}
-                    className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-border/70 px-3.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                    className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-dashed border-border/70 px-3.5 py-2 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                   >
                     <PlusIcon aria-hidden="true" className="size-3.5 shrink-0" />
                     <span>{t`Connect a model`}</span>
@@ -579,7 +565,6 @@ export function ChatModelPicker({
                         aria-label={choice.label}
                         value={choice.key}
                         data-checked={choice.key === value}
-                        aria-describedby={choice.images === false ? imagesHintId : undefined}
                         onSelect={() => {
                           onChange(choice.key);
                           if (!staysOpen?.(choice.key)) openChange(false);
@@ -588,11 +573,6 @@ export function ChatModelPicker({
                         <span className="min-w-0 flex-1 truncate">
                           {choice.title ?? choice.label}
                         </span>
-                        {choice.images === false ? (
-                          <span className="shrink-0 text-muted-foreground">
-                            <TextOnlyMark />
-                          </span>
-                        ) : null}
                       </CommandItem>
                     ))}
                     {section.collapsed ? (

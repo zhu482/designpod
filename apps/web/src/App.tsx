@@ -16,7 +16,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { LoadingState } from "./components/ai/primitives";
@@ -45,15 +44,15 @@ import {
 import { syncLogOutFailure } from "./lib/auth/sign-out";
 import { releaseSsoAutoStart } from "./lib/auth/sso-auto-start";
 import { completeSsoCallback, SSO_CALLBACK_PATH } from "./lib/auth/sso-flow";
-import { getLabs, subscribeLabs } from "./lib/bootstrap";
 import { syncWebLogoAvatarIdentity } from "./lib/bots/logo-avatar-activity";
 import { syncCallIdentity } from "./lib/calls/call-session";
 import { analyticsSurface } from "./lib/platform/desktop";
 import { identifyMonitoringUser } from "./lib/platform/monitoring";
 import { markAfterPaint, markOnce } from "./lib/platform/performance";
 import { lazyComponent } from "./lib/platform/preload-recovery";
+import { UI_LOCALE_CHANGED_EVENT } from "./lib/locale/i18n";
 import { remoteImagesPreference } from "./lib/preferences/remote-images-preference";
-import { QueryUserProvider, setQueryUser } from "./lib/query/query";
+import { queryClient, QueryUserProvider, setQueryUser } from "./lib/query/query";
 import { rpc } from "./lib/query/rpc";
 import { IntegrationCallbackPage } from "./pages/integrations/IntegrationCallback";
 import { IntegrationSetupPage } from "./pages/integrations/IntegrationSetup";
@@ -85,9 +84,6 @@ const NotFoundPage = lazyComponent(() =>
 );
 const ArtifactsPage = lazyComponent(() =>
   import("./pages/space/Artifacts").then((module) => module.ArtifactsPage),
-);
-const BoardPage = lazyComponent(() =>
-  import("./pages/space/Board").then((module) => module.BoardPage),
 );
 const AdminPage = lazyComponent(() =>
   import("./pages/auth/AdminPage").then((module) => module.AdminPage),
@@ -148,6 +144,13 @@ function pageAppSignIn(pathname: string, search: string): string {
 
 export function App() {
   const loadRemoteImages = remoteImagesPreference.use();
+  useEffect(() => {
+    const onLocaleChanged = () => {
+      void queryClient.invalidateQueries();
+    };
+    window.addEventListener(UI_LOCALE_CHANGED_EVENT, onLocaleChanged);
+    return () => window.removeEventListener(UI_LOCALE_CHANGED_EVENT, onLocaleChanged);
+  }, []);
   return (
     <RemoteImagesContext.Provider value={loadRemoteImages}>
       <LinkFaviconsContext.Provider value={linkFavicons}>
@@ -168,11 +171,6 @@ export function App() {
 function SessionApp() {
   const [searchParams] = useSearchParams();
   const next = signInNext(searchParams.get("next"));
-  const boardEnabled = useSyncExternalStore(
-    subscribeLabs,
-    () => getLabs().includes("board"),
-    () => false,
-  );
   const session = authClient.useSession();
   const { pathname, search } = useLocation();
   const screen = analyticsScreen(pathname);
@@ -454,11 +452,6 @@ function SessionApp() {
                   <Route path="/app" element={<ShellPage />} />
                   <Route path="/app/g/:groupId" element={<ShellPage />} />
                   <Route path="/app/:botId" element={<ShellPage />} />
-                  {boardEnabled ? (
-                    <Route element={<CallLayout />}>
-                      <Route path="/app/board" element={<BoardPage />} />
-                    </Route>
-                  ) : null}
                 </Route>
                 <Route element={<CallLayout />}>
                   <Route path="/onboarding/:step?" element={<OnboardingPage />} />
@@ -520,10 +513,11 @@ function SessionUnavailable({ refetch }: { refetch: () => Promise<void> }) {
 
 /** L4: Last resort for a render failure no inner boundary caught: offer unified calm reload page. */
 function AppFailed() {
+  const { t } = useLingui();
   return (
     <div className="h-full bg-background" data-odb-app-state="failed">
       <PageCrashFallback
-        title="页面遇到了一点小状况"
+        title={t`Something went wrong`}
         description={<Trans>Something went wrong. Try again.</Trans>}
         primaryLabel={<Trans>Refresh</Trans>}
         onPrimary={() => window.location.reload()}

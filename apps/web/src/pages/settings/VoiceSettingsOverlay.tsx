@@ -36,6 +36,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Play, X as XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { Notice } from "../../components/Notice";
 import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";
 import { callAutoLanguage } from "../../lib/calls/call-language-preference";
@@ -152,6 +153,7 @@ export function VoiceSettingsOverlay({
   const [pending, setPending] = useState<"connect" | "disconnect" | "voice" | "test" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   // With a model connection on offer, the key form stays folded until asked for.
   const [keyShownFor, setKeyShownFor] = useState<string | null>(null);
   // The Models sign-in saves a model connection, which this provider's voice then uses.
@@ -406,6 +408,12 @@ export function VoiceSettingsOverlay({
 
   async function disconnectProvider(providerId = credential?.provider) {
     if (!providerId) return;
+    const ok = await confirm({
+      title: t`Disconnect voice provider?`,
+      description: t`Voice input and speech playback for this provider will stop until you reconnect it.`,
+      confirmLabel: t`Disconnect`,
+    });
+    if (!ok) return;
     setError(null);
     setNotice(null);
     markPending("disconnect");
@@ -923,6 +931,7 @@ export function VoiceSettingsOverlay({
           ) : null}
         </SettingsGroup>
       ) : null}
+      {confirmDialog}
     </div>
   );
 

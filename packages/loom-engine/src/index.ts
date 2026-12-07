@@ -1,3 +1,4 @@
+export * from "./locale-utils.js";
 export * from "./host.js";
 export * from "./cloud-mirror.js";
 export * from "./fs-utils.js";

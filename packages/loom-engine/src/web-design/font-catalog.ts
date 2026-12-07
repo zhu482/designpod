@@ -5,6 +5,8 @@
  * - Automatic typography craft CSS injection (balanced display wrapping, tabular numbers, CJK legibility)
  */
 
+import type { WebpageTrack } from "./inspiration-retriever.js";
+
 export type FontMood =
   | "tech-dark"
   | "modern-saas"
@@ -149,7 +151,7 @@ export const LOOM_FONT_CATALOG: readonly WebFontEntry[] = [
     license: "SIL OFL 1.1",
     moods: ["humanist-warm", "editorial-serif"],
     traits: "温润清爽的人文楷黑体，极具纸面书卷气，适合博客、文化产品与温暖品牌",
-    stylesheetUrl: "https://fontsapi.zeoseven.com/292/main/result.css",
+    stylesheetUrl: "https://fontsapi.zeoseven.com/442/main/result.css",
     localFallback: `"Kaiti SC", "STKaiti", ${CJK_SERIF_FALLBACK}`,
   },
   {
@@ -250,10 +252,18 @@ export function pickFontPairing(hint?: {
   fontFamily?: string;
   mood?: FontMood;
   designSystemText?: string;
+  track?: WebpageTrack;
 }): FontPairingPreset {
   if (hint?.mood) {
     const direct = LOOM_FONT_PAIRINGS.find((p) => p.mood === hint.mood);
     if (direct) return direct;
+  }
+  // B-side admin consoles & dashboards ALWAYS lock crisp sans-serif + tabular mono (never editorial serif!)
+  if (hint?.track === "b-side-admin") {
+    return LOOM_FONT_PAIRINGS.find((p) => p.id === "swiss-finance")!;
+  }
+  if (hint?.track === "b-side-dashboard") {
+    return LOOM_FONT_PAIRINGS.find((p) => p.id === "tech-precision")!;
   }
   // Extract explicit fontFamily values from DESIGN.md YAML first so generic prose words
   // like "balanced-editorial" or "editorial photography" do not misclassify sans-serif brands.
@@ -261,13 +271,19 @@ export function pickFontPairing(hint?: {
   const yamlFontMatches = Array.from(dsText.matchAll(/fontFamily:\s*["']?([^"'\r\n]+)["']?/gi)).map(
     (m) => m[1] || "",
   );
-  const explicitFonts = `${hint?.fontFamily ?? ""} ${yamlFontMatches.slice(0, 4).join(" ")}`.trim().toLowerCase();
+  const explicitFonts = `${hint?.fontFamily ?? ""} ${yamlFontMatches.slice(0, 4).join(" ")}`
+    .trim()
+    .toLowerCase();
   const target = explicitFonts || dsText.toLowerCase();
 
   if (/wenkai|文楷|kaiti|楷/i.test(target)) {
     return LOOM_FONT_PAIRINGS.find((p) => p.id === "humanist-warm")!;
   }
-  if (/serif|playfair|instrument|georgia|garamond|times|song|宋|明朝|slab|domaine|antique|editorial\s+magazine/i.test(target)) {
+  if (
+    /serif|playfair|instrument|georgia|garamond|times|song|宋|明朝|slab|domaine|antique|editorial\s+magazine/i.test(
+      target,
+    )
+  ) {
     return LOOM_FONT_PAIRINGS.find((p) => p.id === "editorial-magazine")!;
   }
   if (/space grotesk|smiley|得意|brutalist|display\s+bold|syne|unbounded/i.test(target)) {
@@ -293,6 +309,7 @@ export function injectWebFontsIntoHtml(
     pairing?: FontPairingPreset;
     fontFamilyHint?: string;
     designSystemText?: string;
+    track?: WebpageTrack;
     enableOnlineLinks?: boolean;
   },
 ): { html: string; pairingId: string; injectedLinks: number } {
@@ -303,13 +320,17 @@ export function injectWebFontsIntoHtml(
   const authorDisplayFont = html.match(/--loom-font-display\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
   const authorBodyFont = html.match(/--loom-font-body\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
   const authorMonoFont = html.match(/--loom-font-mono\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
-  const detectedAuthorFontHint = [authorDisplayFont, authorBodyFont].filter(Boolean).join(" ").trim();
+  const detectedAuthorFontHint = [authorDisplayFont, authorBodyFont]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
 
   const pairing =
     options?.pairing ??
     pickFontPairing({
       fontFamily: options?.fontFamilyHint || detectedAuthorFontHint || undefined,
       designSystemText: options?.designSystemText,
+      track: options?.track,
     });
 
   const enableOnline = options?.enableOnlineLinks !== false;

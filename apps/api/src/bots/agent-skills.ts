@@ -1,4 +1,4 @@
-import { ORPCError } from "@orpc/server";
+import { syncLoomSkillRenameOrDelete } from "@loom/engine/lifecycle-cleanup";
 import {
   BUILTIN_AGENT_SKILLS,
   MAX_SKILL_FILES,
@@ -35,6 +35,7 @@ import {
   TransactionConflictError,
   withTransactionRetry,
 } from "@opendesignbot/db";
+import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { userAddedAvailability } from "../spaces/name-claims.js";
 import { signalOrganizationCapabilities } from "../spaces/organization-capabilities.js";
@@ -161,6 +162,7 @@ const StoredSkillFiles = z.custom<Record<string, string>>((value) => {
 export function createAgentSkillsService(
   prisma: PrismaClient,
   events?: Pick<ThreadEvents, "publishSpaceChange">,
+  dataDir?: string,
 ) {
   async function visible(actor: Actor, skillId: string, db: Prisma.TransactionClient = prisma) {
     const row = await db.agentSkill.findFirst({
@@ -444,6 +446,26 @@ export function createAgentSkillsService(
       }
       await signalRenamedRoutines(events, renamedRoutineSpaces);
       await signalOrganizationCapabilities(prisma, events, existing.organizationId);
+      if (renamed && dataDir) {
+        let targetSpaces: string[];
+        if (existing.organizationId) {
+          const orgSpaces = await prisma.space.findMany({
+            where: { organizationId: existing.organizationId, deletingAt: null },
+            select: { id: true },
+          });
+          targetSpaces = orgSpaces.map((s) => s.id);
+        } else if (existing.allSpaces) {
+          const memberSpaces = await prisma.spaceMember.findMany({
+            where: { userId: actor.userId, space: { deletingAt: null } },
+            select: { spaceId: true },
+          });
+          targetSpaces = memberSpaces.map((m) => m.spaceId);
+        } else {
+          const availSpaces = spaceAvailability(existing).spaceIds;
+          targetSpaces = [...new Set([actor.spaceId, ...availSpaces, ...renamedRoutineSpaces])];
+        }
+        syncLoomSkillRenameOrDelete(dataDir, targetSpaces, previousName, resolved.name);
+      }
       return view(actor, await visible(actor, existing.id));
     },
 
@@ -466,6 +488,25 @@ export function createAgentSkillsService(
       });
       if (deleted.count !== 1) throw new IsolationError();
       await signalOrganizationCapabilities(prisma, events, existing.organizationId);
+      if (dataDir) {
+        let targetSpaces: string[];
+        if (existing.organizationId) {
+          const orgSpaces = await prisma.space.findMany({
+            where: { organizationId: existing.organizationId, deletingAt: null },
+            select: { id: true },
+          });
+          targetSpaces = orgSpaces.map((s) => s.id);
+        } else if (existing.allSpaces) {
+          const memberSpaces = await prisma.spaceMember.findMany({
+            where: { userId: actor.userId, space: { deletingAt: null } },
+            select: { spaceId: true },
+          });
+          targetSpaces = memberSpaces.map((m) => m.spaceId);
+        } else {
+          targetSpaces = [...new Set([actor.spaceId, ...spaceAvailability(existing).spaceIds])];
+        }
+        syncLoomSkillRenameOrDelete(dataDir, targetSpaces, existing.name, null);
+      }
       return { ok: true };
     },
   };

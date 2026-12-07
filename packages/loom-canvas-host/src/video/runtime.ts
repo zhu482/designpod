@@ -1,3 +1,5 @@
+import { pickLocaleText } from "../locale-utils";
+
 export function isVideoFilePath(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, "/").trim().toLowerCase();
   return /\.(mp4|webm|mov|m4v)$/i.test(normalized);
@@ -8,9 +10,9 @@ export function isTimelineManifestPath(filePath: string): boolean {
   return /\.timeline\.json$/i.test(normalized);
 }
 
-export function videoDisplayName(filePath: string): string {
+export function videoDisplayName(filePath: string, locale?: string | null): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
-  return leaf.replace(/(\.timeline\.json|\.[^.]+)$/i, "") || "未命名视频";
+  return leaf.replace(/(\.timeline\.json|\.[^.]+)$/i, "") || pickLocaleText(locale, "未命名视频", "Untitled Video");
 }
 
 function stablePathHash(raw: string): string {

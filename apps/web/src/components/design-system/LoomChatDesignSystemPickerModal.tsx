@@ -1,6 +1,9 @@
+import { useLingui } from "@lingui/react/macro";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import { Check, Search, X } from "lucide-react";
+import { ListSearchInput } from "@opendesignbot/ui-web";
+import { Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 
 export interface LoomChatDesignSystemPickerModalProps {
@@ -27,6 +30,7 @@ export function LoomChatDesignSystemPickerModal({
   onClose,
   onSelect,
 }: LoomChatDesignSystemPickerModalProps) {
+  const { t } = useLingui();
   const [assets, setAssets] = useState<readonly DesignSystemAssetSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +61,7 @@ export function LoomChatDesignSystemPickerModal({
         setAssets(res.assets);
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "加载设计资产失败");
+        if (active) setError(err instanceof Error ? err.message : t`Failed to load design systems`);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -148,12 +152,14 @@ export function LoomChatDesignSystemPickerModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="选择设计规范"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6 backdrop-blur-xs"
+      aria-label={t`Choose design system`}
+      className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-black/35 p-6 backdrop-blur-xs"
+      onWheel={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -161,12 +167,12 @@ export function LoomChatDesignSystemPickerModal({
       <div className="flex h-[min(680px,calc(100vh-56px))] w-[min(1000px,calc(100vw-48px))] flex-col overflow-hidden rounded-[24px] border border-border bg-card px-6 pt-6 pb-5 shadow-[0_20px_60px_rgba(20,21,24,0.14)]">
         <header className="flex items-center justify-between pb-4">
           <h2 className="text-[18px] leading-6 font-semibold tracking-[-0.015em] text-foreground">
-            选择设计规范
+            {t`Choose design system`}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭选择设计规范"
+            aria-label={t`Close design system picker`}
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-muted hover:text-foreground"
           >
             <X className="size-4" />
@@ -177,13 +183,13 @@ export function LoomChatDesignSystemPickerModal({
           <div
             className="inline-flex items-center gap-1 rounded-full bg-muted/80 p-1"
             role="tablist"
-            aria-label="设计规范来源"
+            aria-label={t`Design system source`}
           >
             {(
               [
-                { id: "all", label: `全部 (${counts.all})` },
-                { id: "custom", label: `我的提取 (${counts.custom})` },
-                { id: "preset", label: `官方精选 (${counts.preset})` },
+                { id: "all", label: t`All (${counts.all})` },
+                { id: "custom", label: t`Extracted (${counts.custom})` },
+                { id: "preset", label: t`Official (${counts.preset})` },
               ] as const
             ).map((tab) => {
               const active = sourceTab === tab.id;
@@ -194,7 +200,7 @@ export function LoomChatDesignSystemPickerModal({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSourceTab(tab.id)}
-                  className={`h-7 rounded-full px-3 text-[12.5px] font-medium tabular-nums transition-colors duration-120 ${
+                  className={`h-7 rounded-full px-3 text-body-sm font-medium tabular-nums transition-colors duration-120 ${
                     active
                       ? "bg-primary text-primary-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -206,25 +212,25 @@ export function LoomChatDesignSystemPickerModal({
             })}
           </div>
 
-          <div className="flex h-9 w-[260px] max-w-full items-center gap-2 rounded-full border border-border bg-muted/55 px-3.5 text-muted-foreground transition-colors focus-within:border-foreground/30 focus-within:bg-card">
-            <Search className="size-3.5 shrink-0 opacity-70" />
-            <input
-              type="text"
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索设计规范…"
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground/70 outline-none"
-            />
-          </div>
+          <ListSearchInput
+            query={query}
+            setQuery={setQuery}
+            label={t`Search design systems`}
+            placeholder={t`Search design systems…`}
+            shape="pill"
+            size="default"
+            surface="muted"
+            autoFocus
+            className="w-[260px] max-w-full"
+          />
         </div>
 
-        <div className="flex items-center gap-2 pt-3 pb-2" role="tablist" aria-label="按明暗筛选">
+        <div className="flex items-center gap-2 pt-3 pb-2" role="tablist" aria-label={t`Filter by tone`}>
           {(
             [
-              { id: "all", label: "全部" },
-              { id: "light", label: "浅色" },
-              { id: "dark", label: "暗黑" },
+              { id: "all", label: t`All` },
+              { id: "light", label: t`Light` },
+              { id: "dark", label: t`Dark` },
             ] as const
           ).map((chip) => {
             const active = toneFilter === chip.id;
@@ -235,7 +241,7 @@ export function LoomChatDesignSystemPickerModal({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setToneFilter(chip.id)}
-                className={`h-7 rounded-full px-3 text-[12px] font-medium transition-colors duration-120 ${
+                className={`h-7 rounded-full px-3 text-label font-medium transition-colors duration-120 ${
                   active
                     ? "bg-primary text-primary-foreground"
                     : "bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -256,19 +262,19 @@ export function LoomChatDesignSystemPickerModal({
               setVisibleLimit((prev) => Math.min(filtered.length, prev + PAGE_BATCH));
             }
           }}
-          className="rk-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pt-2 pb-4"
+          className="rk-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-1 pt-2 pb-4"
         >
           {loading ? (
-            <div className="grid h-full place-items-center text-[13px] text-muted-foreground">
-              正在读取设计资产库…
+            <div className="grid h-full place-items-center text-body-sm text-muted-foreground">
+              {t`Loading design systems…`}
             </div>
           ) : error ? (
-            <div className="rounded-xl bg-destructive/10 px-4 py-3 text-[13px] text-destructive">
+            <div className="rounded-xl bg-destructive/10 px-4 py-3 text-body-sm text-destructive">
               {error}
             </div>
           ) : visible.length === 0 ? (
-            <div className="grid h-full place-items-center text-[13px] text-muted-foreground">
-              没有匹配的设计规范
+            <div className="grid h-full place-items-center text-body-sm text-muted-foreground">
+              {t`No matching design systems`}
             </div>
           ) : (
             <div className="grid grid-cols-2 content-start items-start gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
@@ -317,11 +323,11 @@ export function LoomChatDesignSystemPickerModal({
                         </span>
                       ) : null}
                     </div>
-                    <span className="mt-2 block truncate px-0.5 text-[13px] leading-[18px] font-semibold text-foreground">
+                    <span className="mt-2 block truncate px-0.5 text-body-sm leading-[18px] font-semibold text-foreground">
                       {item.name}
                     </span>
                     <div className="mt-1 flex items-center justify-between gap-2 px-0.5">
-                      <span className="min-w-0 flex-1 truncate text-[11.5px] leading-4 text-muted-foreground">
+                      <span className="min-w-0 flex-1 truncate text-label leading-4 text-muted-foreground">
                         {item.displayFont}
                       </span>
                       <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
@@ -348,20 +354,21 @@ export function LoomChatDesignSystemPickerModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-full bg-muted px-4.5 text-[13px] font-medium text-foreground transition-colors duration-120 hover:bg-muted/80"
+            className="h-9 rounded-full bg-muted px-4.5 text-body-sm font-medium text-foreground transition-colors duration-120 hover:bg-muted/80"
           >
-            取消
+            {t`Cancel`}
           </button>
           <button
             type="button"
             disabled={!selectedAsset || submitting}
             onClick={() => void handleConfirm(selectedAsset)}
-            className="h-9 rounded-full bg-primary px-5 text-[13px] font-medium text-primary-foreground transition-opacity duration-120 hover:opacity-90 disabled:cursor-default disabled:opacity-35"
+            className="h-9 rounded-full bg-primary px-5 text-body-sm font-medium text-primary-foreground transition-opacity duration-120 hover:opacity-90 disabled:cursor-default disabled:opacity-35"
           >
-            {submitting ? "载入中…" : "使用规范"}
+            {submitting ? t`Loading…` : t`Use design system`}
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

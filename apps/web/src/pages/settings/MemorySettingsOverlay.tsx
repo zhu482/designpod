@@ -16,6 +16,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Plus, X as XIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { useConfirm } from "../../components/ConfirmDialog";
 import type { ProviderSettingsDraft } from "../../components/models/ProviderSettingsForm";
 import { ProviderSettingsForm } from "../../components/models/ProviderSettingsForm";
 import { Notice } from "../../components/Notice";
@@ -153,6 +154,8 @@ export function MemorySettingsOverlay({
           ? errorText(change.error, t`Could not update the default memory scope`)
           : errorText(change.error, t`Could not disconnect memory provider`);
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
   const body = (
     <>
       {!embedded ? (
@@ -272,7 +275,15 @@ export function MemorySettingsOverlay({
                         type="button"
                         className="rounded-full"
                         disabled={busy}
-                        onClick={() => change.run({ kind: "disconnect" })}
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: t`Disconnect memory provider?`,
+                            description: t`Assistants will stop syncing with this external memory provider until you reconnect it.`,
+                            confirmLabel: t`Disconnect`,
+                          });
+                          if (!ok) return;
+                          change.run({ kind: "disconnect" });
+                        }}
                       >
                         {busy && change.input?.kind === "disconnect" ? (
                           <Trans>Disconnecting…</Trans>
@@ -351,6 +362,7 @@ export function MemorySettingsOverlay({
           )}
         </div>
       </div>
+      {confirmDialog}
     </>
   );
 

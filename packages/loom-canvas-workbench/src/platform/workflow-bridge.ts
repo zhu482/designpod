@@ -56,6 +56,7 @@ export type CanvasWorkflowStep = {
   attempt: number;
   status: CanvasWorkflowStepStatus;
   output: string | null;
+  outputPath?: string | null;
   branch: string | null;
   error: string | null;
   startedAt: string | null;

@@ -22,6 +22,7 @@ import {
 import { projectFileUrl } from '../platform/api-base';
 import { openArtifact } from '../platform/artifact-bridge';
 import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';
+import { useCanvasLocale } from '../platform/canvas-locale';
 import { CanvasSendToChatButton, type CanvasBasicNode } from './BasicCanvasNode';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasEditableTitle, handleCanvasCardKeyDown } from './CanvasCardPrimitives';
@@ -207,6 +208,8 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${safeBase}${sheetSuffix}.csv`);
   };
 
+  const isZh = useCanvasLocale() === 'zh-CN';
+  const defaultTableTitle = isZh ? '数据表' : 'Table';
   const openDetail = React.useCallback(() => {
     if (node.projectFilePath) {
       void openArtifact({
@@ -218,23 +221,23 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
     }
     emitLoomCanvasEvent('loom:open-table-detail', {
       nodeId: node.id,
-      title: node.title || '数据表',
+      title: node.title || defaultTableTitle,
       tableData,
     });
-  }, [node.id, node.projectFilePath, node.sourceMime, node.title, tableData]);
+  }, [defaultTableTitle, node.id, node.projectFilePath, node.sourceMime, node.title, tableData]);
 
   const displayedTotalCount = activeTotalRows ?? activeRows.length;
   const rowCountLabel =
     query.trim() || activeTruncated
-      ? `${filteredRows.length} / ${displayedTotalCount} 行`
-      : `${filteredRows.length} 行`;
+      ? `${filteredRows.length} / ${displayedTotalCount} ${isZh ? '行' : 'rows'}`
+      : `${filteredRows.length} ${isZh ? '行' : 'rows'}`;
   const hasClippedDisplay = filteredRows.length > MAX_RENDERED_TABLE_ROWS || activeTruncated;
   const showFilterBar = filterOpen || query.length > 0;
   const showBottomBar = Boolean((sheets && sheets.length > 1) || hasClippedDisplay);
   const metaBadgeLabel =
     sheets && sheets.length > 1
-      ? `${sheets.length} 表 · ${rowCountLabel}`
-      : `${rowCountLabel} · ${activeColumns.length} 列`;
+      ? `${sheets.length} ${isZh ? '表' : 'sheets'} · ${rowCountLabel}`
+      : `${rowCountLabel} · ${activeColumns.length} ${isZh ? '列' : 'cols'}`;
 
   const running = node.generation?.status === 'running';
   const failed = !running && node.generation?.status === 'failed';
@@ -263,7 +266,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
           <Table2 size={14} strokeWidth={1.75} />
         </span>
         <CanvasEditableTitle
-          title={node.title || '数据表'}
+          title={node.title || defaultTableTitle}
           onRename={(title) => onPatch(node.id, { title })}
         />
         <span className="basic-text-char-count">{metaBadgeLabel}</span>
@@ -273,26 +276,26 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label="表格操作"
+          aria-label={isZh ? '表格操作' : 'Table actions'}
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
             className="basic-output-open"
-            title="进入表格详情模式"
+            title={isZh ? '进入表格详情模式' : 'Open table detail'}
             onClick={(e) => {
               e.stopPropagation();
               openDetail();
             }}
           >
             <Maximize2 size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>预览</span>
+            <span>{isZh ? '预览' : 'Preview'}</span>
           </button>
           <button
             type="button"
             className={`basic-output-open${showFilterBar ? ' is-active' : ''}`}
-            title="筛选表格"
+            title={isZh ? '筛选表格' : 'Filter table'}
             onClick={(e) => {
               e.stopPropagation();
               if (showFilterBar) {
@@ -304,24 +307,24 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             }}
           >
             <Search size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>筛选</span>
+            <span>{isZh ? '筛选' : 'Filter'}</span>
           </button>
           <button
             type="button"
             className="basic-output-open"
-            title="复制表格 (TSV)"
+            title={isZh ? '复制表格 (TSV)' : 'Copy table (TSV)'}
             onClick={(e) => {
               e.stopPropagation();
               handleCopyTsv();
             }}
           >
             {copied ? <Check size={14} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={14} strokeWidth={1.75} aria-hidden="true" />}
-            <span>{copied ? '已复制' : '复制'}</span>
+            <span>{copied ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy')}</span>
           </button>
           <button
             type="button"
             className="basic-output-open"
-            title="导出 CSV"
+            title={isZh ? '导出 CSV' : 'Export CSV'}
             onClick={(e) => {
               e.stopPropagation();
               handleExportCsv();
@@ -334,12 +337,12 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             <a
               href={originalFileUrl}
               download={originalDownloadName}
-              title={`下载原文件 (${originalDownloadName})`}
+              title={isZh ? `下载原文件 (${originalDownloadName})` : `Download original (${originalDownloadName})`}
               onClick={(e) => e.stopPropagation()}
               className="basic-output-open"
             >
               <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>原文件</span>
+              <span>{isZh ? '原文件' : 'Original'}</span>
             </a>
           ) : null}
           <span className="basic-output-primary-divider" aria-hidden="true" />
@@ -374,12 +377,12 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="筛选表格内容…"
+              placeholder={isZh ? '筛选表格内容…' : 'Filter table rows…'}
               className="h-6 min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground/70"
             />
             <button
               type="button"
-              aria-label="关闭筛选"
+              aria-label={isZh ? '关闭筛选' : 'Close filter'}
               onClick={(e) => {
                 e.stopPropagation();
                 setQuery('');
@@ -400,7 +403,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         >
           {activeColumns.length === 0 ? (
             <div className="grid h-full place-items-center p-6 text-[12.5px] text-muted-foreground">
-              暂无表格数据
+              {isZh ? '暂无表格数据' : 'No table data'}
             </div>
           ) : (
             <table className="w-full border-collapse text-left text-[12px]">
@@ -480,7 +483,9 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
             ) : <span />}
             {hasClippedDisplay ? (
               <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                展示前 {Math.min(MAX_RENDERED_TABLE_ROWS, filteredRows.length)} / {displayedTotalCount} 行
+                {isZh
+                  ? `展示前 ${Math.min(MAX_RENDERED_TABLE_ROWS, filteredRows.length)} / ${displayedTotalCount} 行`
+                  : `Showing first ${Math.min(MAX_RENDERED_TABLE_ROWS, filteredRows.length)} / ${displayedTotalCount} rows`}
               </span>
             ) : null}
           </div>
@@ -488,7 +493,7 @@ export const TableCanvasNode = React.memo(function TableCanvasNode({
         {running ? (
           <CanvasGeneratingWave
             variant={hasTableContent ? 'revise' : 'create'}
-            label={(node.generation as { detail?: string } | undefined)?.detail || '正在整理数据表格…'}
+            label={(node.generation as { detail?: string } | undefined)?.detail || (isZh ? '正在整理数据表格…' : 'Preparing table…')}
           />
         ) : failed ? (
           <CanvasFailedState
@@ -584,7 +589,8 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
     }
   };
 
-  const displayTitle = node.title || chartData?.name || '图表';
+  const isZh = useCanvasLocale() === 'zh-CN';
+  const displayTitle = node.title || chartData?.name || (isZh ? '图表' : 'Chart');
 
   return (
     <article
@@ -618,14 +624,14 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label="图表操作"
+          aria-label={isZh ? '图表操作' : 'Chart actions'}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {rawSvg ? (
             <>
               <button
                 type="button"
-                title="导出 SVG"
+                title={isZh ? '导出 SVG' : 'Export SVG'}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleExportSvg();
@@ -637,7 +643,7 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
               </button>
               <button
                 type="button"
-                title="导出 PNG"
+                title={isZh ? '导出 PNG' : 'Export PNG'}
                 disabled={exporting}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -671,13 +677,15 @@ export const ChartCanvasNode = React.memo(function ChartCanvasNode({
           />
         ) : (
           <div className="text-center text-[12px] text-muted-foreground">
-            {chartData?.data ? `图表数据（${chartData.data.length} 条）` : '暂无图表预览'}
+            {chartData?.data
+              ? (isZh ? `图表数据（${chartData.data.length} 条）` : `Chart data (${chartData.data.length} items)`)
+              : (isZh ? '暂无图表预览' : 'No chart preview')}
           </div>
         )}
         {running ? (
           <CanvasGeneratingWave
             variant={svgUrl ? 'revise' : 'create'}
-            label={(node.generation as { detail?: string } | undefined)?.detail || '正在生成图表…'}
+            label={(node.generation as { detail?: string } | undefined)?.detail || (isZh ? '正在生成图表…' : 'Generating chart…')}
           />
         ) : failed ? (
           <CanvasFailedState
@@ -740,9 +748,10 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
     node.sourceMime?.split('/').pop()?.toUpperCase() ||
     'AUDIO';
 
+  const isZh = useCanvasLocale() === 'zh-CN';
   const running = node.generation?.status === 'running';
   const failed = !running && node.generation?.status === 'failed';
-  const displayTitle = node.title || '音频素材';
+  const displayTitle = node.title || (isZh ? '音频素材' : 'Audio');
 
   return (
     <article
@@ -779,7 +788,7 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
-          aria-label="音频操作"
+          aria-label={isZh ? '音频操作' : 'Audio actions'}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {src ? (
@@ -787,13 +796,13 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
               <a
                 href={src}
                 download={displayTitle}
-                title="下载音频"
-                aria-label="下载音频"
+                title={isZh ? '下载音频' : 'Download audio'}
+                aria-label={isZh ? '下载音频' : 'Download audio'}
                 onClick={(e) => e.stopPropagation()}
                 className="basic-output-open"
               >
                 <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-                <span>下载</span>
+                <span>{isZh ? '下载' : 'Download'}</span>
               </a>
               <span className="basic-output-primary-divider" aria-hidden="true" />
             </>
@@ -831,12 +840,14 @@ export const AudioCanvasNode = React.memo(function AudioCanvasNode({
             onPointerDown={(e) => e.stopPropagation()}
           />
         ) : (
-          <div className="text-[12px] text-muted-foreground">音频文件未就绪</div>
+          <div className="text-[12px] text-muted-foreground">
+            {isZh ? '音频文件未就绪' : 'Audio file not ready'}
+          </div>
         )}
         {running ? (
           <CanvasGeneratingWave
             variant={src ? 'revise' : 'create'}
-            label={(node.generation as { detail?: string } | undefined)?.detail || '正在准备音频素材…'}
+            label={(node.generation as { detail?: string } | undefined)?.detail || (isZh ? '正在准备音频素材…' : 'Preparing audio…')}
           />
         ) : failed ? (
           <CanvasFailedState

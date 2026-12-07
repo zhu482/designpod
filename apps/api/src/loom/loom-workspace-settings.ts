@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { statfs, readdir, stat } from "node:fs/promises";
+import { readdir, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { PrismaClient } from "@opendesignbot/db";
 import { runAsTenant } from "@opendesignbot/db";
+import { pickLoomText, resolveLoomLocale } from "@loom/engine";
 
 const execFileAsync = promisify(execFile);
 const STORAGE_SNAPSHOT_TTL_MS = 60_000;
@@ -31,16 +32,31 @@ export interface LoomWorkspaceBotDefaults {
   defaultInstructions: string;
 }
 
+export type LoomDefaultBrowserMode = "builtin" | "user_chrome" | "auto";
+
 export interface LoomWorkspaceBrowserProfiles {
+  defaultBrowser: LoomDefaultBrowserMode;
+  userChromeCdp: string;
   isolationMode: "shared" | "per_bot";
   persistCookies: boolean;
   blockPopups: boolean;
+}
+
+export interface LoomWorkspaceMediaOverrides {
+  enabled: boolean;
+  defaultImageModel?: string | null;
+  defaultVideoModel?: string | null;
+  defaultMusicModel?: string | null;
+  fallbackImageModels?: string[];
+  fallbackVideoModels?: string[];
+  fallbackMusicModels?: string[];
 }
 
 export interface LoomWorkspaceSettings {
   personality: LoomWorkspacePersonality;
   botDefaults: LoomWorkspaceBotDefaults;
   browserProfiles: LoomWorkspaceBrowserProfiles;
+  mediaOverrides?: LoomWorkspaceMediaOverrides;
   updatedAt: string;
 }
 
@@ -106,12 +122,60 @@ const DEFAULT_SETTINGS: LoomWorkspaceSettings = {
     defaultInstructions: "",
   },
   browserProfiles: {
+    defaultBrowser: "builtin",
+    userChromeCdp: "",
     isolationMode: "per_bot",
     persistCookies: true,
     blockPopups: true,
   },
+  mediaOverrides: {
+    enabled: false,
+    defaultImageModel: null,
+    defaultVideoModel: null,
+    defaultMusicModel: null,
+    fallbackImageModels: [],
+    fallbackVideoModels: [],
+    fallbackMusicModels: [],
+  },
   updatedAt: new Date(0).toISOString(),
 };
+
+function sanitizeOverrideModelId(raw: unknown): string | null {
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+function sanitizeOverrideModelList(raw: unknown, exclude?: string | null): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed === exclude || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+function normalizeMediaOverrides(raw: unknown): LoomWorkspaceMediaOverrides {
+  const m =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Partial<LoomWorkspaceMediaOverrides>)
+      : {};
+  const defaultImageModel = sanitizeOverrideModelId(m.defaultImageModel);
+  const defaultVideoModel = sanitizeOverrideModelId(m.defaultVideoModel);
+  const defaultMusicModel = sanitizeOverrideModelId(m.defaultMusicModel);
+  return {
+    enabled: Boolean(m.enabled),
+    defaultImageModel,
+    defaultVideoModel,
+    defaultMusicModel,
+    fallbackImageModels: sanitizeOverrideModelList(m.fallbackImageModels, defaultImageModel),
+    fallbackVideoModels: sanitizeOverrideModelList(m.fallbackVideoModels, defaultVideoModel),
+    fallbackMusicModels: sanitizeOverrideModelList(m.fallbackMusicModels, defaultMusicModel),
+  };
+}
 
 const PERSONALITY_START = "<!-- loom-workspace-personality:start -->";
 const PERSONALITY_END = "<!-- loom-workspace-personality:end -->";
@@ -178,6 +242,14 @@ function normalizeSettings(raw: unknown): LoomWorkspaceSettings {
         typeof b?.defaultInstructions === "string" ? b.defaultInstructions.slice(0, 4000) : "",
     },
     browserProfiles: {
+      defaultBrowser:
+        br?.defaultBrowser === "builtin" ||
+        br?.defaultBrowser === "user_chrome" ||
+        br?.defaultBrowser === "auto"
+          ? br.defaultBrowser
+          : DEFAULT_SETTINGS.browserProfiles.defaultBrowser,
+      userChromeCdp:
+        typeof br?.userChromeCdp === "string" ? br.userChromeCdp.trim().slice(0, 128) : "",
       isolationMode:
         br?.isolationMode === "shared" || br?.isolationMode === "per_bot"
           ? br.isolationMode
@@ -191,6 +263,7 @@ function normalizeSettings(raw: unknown): LoomWorkspaceSettings {
           ? br.blockPopups
           : DEFAULT_SETTINGS.browserProfiles.blockPopups,
     },
+    mediaOverrides: normalizeMediaOverrides(input.mediaOverrides),
     updatedAt: typeof input.updatedAt === "string" ? input.updatedAt : new Date().toISOString(),
   };
 }
@@ -214,6 +287,7 @@ export class LoomWorkspaceSettingsStore {
         personality: { ...DEFAULT_SETTINGS.personality },
         botDefaults: { ...DEFAULT_SETTINGS.botDefaults },
         browserProfiles: { ...DEFAULT_SETTINGS.browserProfiles },
+        mediaOverrides: normalizeMediaOverrides(undefined),
         updatedAt: new Date().toISOString(),
       };
     }
@@ -226,6 +300,7 @@ export class LoomWorkspaceSettingsStore {
         personality: { ...DEFAULT_SETTINGS.personality },
         botDefaults: { ...DEFAULT_SETTINGS.botDefaults },
         browserProfiles: { ...DEFAULT_SETTINGS.browserProfiles },
+        mediaOverrides: normalizeMediaOverrides(undefined),
         updatedAt: new Date().toISOString(),
       };
     }
@@ -237,6 +312,7 @@ export class LoomWorkspaceSettingsStore {
       personality?: Partial<LoomWorkspacePersonality>;
       botDefaults?: Partial<LoomWorkspaceBotDefaults>;
       browserProfiles?: Partial<LoomWorkspaceBrowserProfiles>;
+      mediaOverrides?: Partial<LoomWorkspaceMediaOverrides>;
     },
   ): LoomWorkspaceSettings {
     const current = this.get(spaceId);
@@ -244,6 +320,7 @@ export class LoomWorkspaceSettingsStore {
       personality: { ...current.personality, ...patch.personality },
       botDefaults: { ...current.botDefaults, ...patch.botDefaults },
       browserProfiles: { ...current.browserProfiles, ...patch.browserProfiles },
+      mediaOverrides: { ...current.mediaOverrides, ...patch.mediaOverrides },
       updatedAt: new Date().toISOString(),
     });
     mkdirSync(this.dir, { recursive: true });
@@ -362,17 +439,41 @@ function extractThreadTitle(messages: ReadonlyArray<{ blocks: unknown }>): {
   return { title, estimatedBytes };
 }
 
+export function invalidateWorkspaceStorageCache(dataDir: string, spaceId?: string): void {
+  if (spaceId) {
+    const prefix = `${dataDir}::${spaceId}`;
+    for (const key of storageSnapshotCache.keys()) {
+      if (key === prefix || key.startsWith(`${prefix}::`)) storageSnapshotCache.delete(key);
+    }
+    return;
+  }
+  const prefix = `${dataDir}::`;
+  for (const key of storageSnapshotCache.keys()) {
+    if (key.startsWith(prefix)) storageSnapshotCache.delete(key);
+  }
+}
+
 export async function collectWorkspaceStorageSnapshot(args: {
   dataDir: string;
   prisma?: PrismaClient;
   userId?: string;
   spaceId: string;
+  forceRefresh?: boolean;
+  locale?: string;
 }): Promise<LoomStorageSnapshot> {
+  const locale = resolveLoomLocale(args.locale);
+  const cacheKey = `${args.dataDir}::${args.spaceId}::${locale}`;
   const isTest = process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
-  if (isTest) {
-    return computeWorkspaceStorageSnapshot(args);
+  if (isTest || args.forceRefresh) {
+    const snap = await computeWorkspaceStorageSnapshot({ ...args, locale });
+    if (!isTest) {
+      storageSnapshotCache.set(cacheKey, {
+        at: Date.now(),
+        data: snap,
+      });
+    }
+    return snap;
   }
-  const cacheKey = `${args.dataDir}::${args.spaceId}`;
   const now = Date.now();
   const cached = storageSnapshotCache.get(cacheKey);
   if (cached && now - cached.at < STORAGE_SNAPSHOT_TTL_MS) {
@@ -381,7 +482,7 @@ export async function collectWorkspaceStorageSnapshot(args: {
   const runCompute = () => {
     const existing = storageSnapshotInflight.get(cacheKey);
     if (existing) return existing;
-    const p = computeWorkspaceStorageSnapshot(args)
+    const p = computeWorkspaceStorageSnapshot({ ...args, locale })
       .then((snap) => {
         storageSnapshotCache.set(cacheKey, { at: Date.now(), data: snap });
         return snap;
@@ -404,11 +505,13 @@ async function computeWorkspaceStorageSnapshot({
   prisma,
   userId,
   spaceId,
+  locale,
 }: {
   dataDir: string;
   prisma?: PrismaClient;
   userId?: string;
   spaceId: string;
+  locale?: string;
 }): Promise<LoomStorageSnapshot> {
   let diskFreeBytes: number | null = null;
   try {
@@ -424,17 +527,37 @@ async function computeWorkspaceStorageSnapshot({
 
   const spaceKey = sanitizeSpaceKey(spaceId);
   const spaceWorkspaceDir = join(dataDir, "loom-workspaces", spaceKey);
-  const [spaceWorkspacesBytes, legacyProjectsBytes, legacyAssetsBytes, engineBytes, settingsBytes] =
-    await Promise.all([
-      prisma ? Promise.resolve(0) : measureDirectoryBytes(spaceWorkspaceDir, 5),
-      measureDirectoryBytes(join(dataDir, "loom", "projects"), 4),
-      measureDirectoryBytes(join(dataDir, "loom", "assets"), 4),
-      measureDirectoryBytes(join(dataDir, "loom-engine"), 4),
-      measureDirectoryBytes(join(dataDir, "loom", "workspace-settings"), 2),
-    ]);
+  const [
+    spaceWorkspacesBytes,
+    workflowsBytes,
+    personalAssetsBytes,
+    personalThumbsBytes,
+    designSystemsBytes,
+    botHabitsBytes,
+    webAuditsBytes,
+    settingsFileBytes,
+  ] = await Promise.all([
+    measureDirectoryBytes(spaceWorkspaceDir, 5),
+    measureDirectoryBytes(join(dataDir, "loom-engine", "workflows", spaceKey), 4),
+    measureDirectoryBytes(join(dataDir, "loom-engine", "personal-assets", spaceKey), 4),
+    measureDirectoryBytes(join(dataDir, "loom-engine", "personal-asset-thumbs", spaceKey), 4),
+    measureDirectoryBytes(join(dataDir, "loom-engine", "design-systems", spaceKey), 4),
+    measureDirectoryBytes(join(dataDir, "loom-engine", "bot-habits", spaceKey), 4),
+    measureDirectoryBytes(join(dataDir, "loom-engine", "web-audits", spaceKey), 4),
+    stat(join(dataDir, "loom", "workspace-settings", `${spaceKey}.json`))
+      .then((s) => s.size)
+      .catch(() => 0),
+  ]);
 
-  let workspacesBytes = spaceWorkspacesBytes + legacyProjectsBytes + legacyAssetsBytes;
-  const appDataBytes = engineBytes + settingsBytes;
+  let workspacesBytes = spaceWorkspacesBytes;
+  const appDataBytes =
+    workflowsBytes +
+    personalAssetsBytes +
+    personalThumbsBytes +
+    designSystemsBytes +
+    botHabitsBytes +
+    webAuditsBytes +
+    settingsFileBytes;
   let filesBytes = 0;
   let logsBytes = 0;
 
@@ -471,7 +594,10 @@ async function computeWorkspaceStorageSnapshot({
           take: 200,
         }),
         prisma.run.findMany({
-          where: { spaceId, status: { in: ["queued", "running", "waiting"] } },
+          where: {
+            spaceId,
+            status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
+          },
           select: {
             id: true,
             botId: true,
@@ -490,7 +616,8 @@ async function computeWorkspaceStorageSnapshot({
       ? await runAsTenant({ userId, spaceId }, queryDb)
       : await queryDb();
 
-    // Measure each bot directory ONCE (instead of walking spaceWorkspaceDir twice)
+    // Measure each active bot directory for per-bot breakdown, while keeping full spaceWorkspaceDir
+    // total (which also accounts for archived bots and group-* workspaces).
     const perBotDiskBytes = await Promise.all(
       spaceBots.map(async (bot) => ({
         botId: bot.id,
@@ -499,7 +626,7 @@ async function computeWorkspaceStorageSnapshot({
     );
     const botWorkspaceBytesById = new Map(perBotDiskBytes.map((item) => [item.botId, item.bytes]));
     const attributedWorkspaceBytes = perBotDiskBytes.reduce((sum, item) => sum + item.bytes, 0);
-    workspacesBytes = attributedWorkspaceBytes + legacyProjectsBytes + legacyAssetsBytes;
+    workspacesBytes = Math.max(spaceWorkspacesBytes, attributedWorkspaceBytes);
 
     for (const bot of spaceBots) {
       botUsageMap.set(bot.id, {
@@ -518,7 +645,7 @@ async function computeWorkspaceStorageSnapshot({
       activeRuns.push({
         runId: run.id,
         botId: run.botId,
-        botName: run.bot?.name ?? "助手",
+        botName: run.bot?.name ?? pickLoomText(locale, "助手", "Assistant"),
         trigger: run.trigger,
         status: run.status,
         startedAt: (run.startedAt ?? run.createdAt).toISOString(),
@@ -557,8 +684,8 @@ async function computeWorkspaceStorageSnapshot({
         largestThreads.push({
           threadId: th.id,
           botId,
-          botName: th.bot?.name ?? "对话",
-          title: title || th.bot?.name || "未命名对话",
+          botName: th.bot?.name ?? pickLoomText(locale, "对话", "Chat"),
+          title: title || th.bot?.name || pickLoomText(locale, "未命名对话", "Untitled chat"),
           fileCount: botEntry?.fileCount ?? 0,
           messageCount: msgCount,
           bytes: threadBytes,
@@ -569,10 +696,22 @@ async function computeWorkspaceStorageSnapshot({
 
   const totalBytes = workspacesBytes + filesBytes + logsBytes + appDataBytes;
   const rawCategories: Array<Omit<LoomStorageCategory, "percent">> = [
-    { key: "workspaces", label: "助手工作区与资产", bytes: workspacesBytes },
-    { key: "files", label: "对话文件与产物", bytes: filesBytes },
-    { key: "logs", label: "对话记录", bytes: logsBytes },
-    { key: "appData", label: "应用配置与工作流", bytes: appDataBytes },
+    {
+      key: "workspaces",
+      label: pickLoomText(locale, "助手工作区与资产", "Assistant workspaces & assets"),
+      bytes: workspacesBytes,
+    },
+    {
+      key: "files",
+      label: pickLoomText(locale, "对话文件与产物", "Chat files & artifacts"),
+      bytes: filesBytes,
+    },
+    { key: "logs", label: pickLoomText(locale, "对话记录", "Chat logs"), bytes: logsBytes },
+    {
+      key: "appData",
+      label: pickLoomText(locale, "应用配置与工作流", "App config & workflows"),
+      bytes: appDataBytes,
+    },
   ];
   const categories: LoomStorageCategory[] = rawCategories.map((cat) => ({
     ...cat,

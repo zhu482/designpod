@@ -1,12 +1,6 @@
+import { useLingui } from "@lingui/react/macro";
 import { Spinner } from "@opendesignbot/ui-web";
-import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  ImageOff,
-  Plus,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, Check, Copy, ImageOff, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LoomCuratedSkill } from "../../../lib/loom/loom-marketplace-catalog";
@@ -18,6 +12,7 @@ export function SkillPreviewPlaceholder({
   skill: Pick<LoomCuratedSkill, "title" | "spec" | "slug" | "sourceRepo">;
   compact?: boolean;
 }) {
+  const { t } = useLingui();
   return (
     <div
       data-testid={`skill-preview-placeholder-${skill.slug}`}
@@ -30,23 +25,17 @@ export function SkillPreviewPlaceholder({
       </div>
       <div className="flex flex-col items-center gap-0.5">
         <span
-          className={`font-medium text-foreground/80 ${compact ? "text-[12.5px]" : "text-[14px]"}`}
+          className={`font-medium text-foreground/80 ${compact ? "text-body-sm" : "text-body"}`}
         >
-          待补效果图
+          {t`Preview coming soon`}
         </span>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          {skill.spec}
-        </span>
+        <span className="font-mono text-caption text-muted-foreground">{skill.spec}</span>
       </div>
     </div>
   );
 }
 
-export function MotionCurveVisualizer({
-  compact = false,
-}: {
-  compact?: boolean;
-}) {
+export function MotionCurveVisualizer({ compact = false }: { compact?: boolean }) {
   return (
     <div
       className={`relative flex h-full w-full items-center justify-center bg-muted/40 bg-[radial-gradient(color-mix(in_srgb,var(--muted-foreground)_24%,transparent)_1px,transparent_1px)] bg-[length:16px_16px] ${
@@ -58,22 +47,8 @@ export function MotionCurveVisualizer({
         className={compact ? "h-full w-full max-w-[260px]" : "h-full w-full max-w-[440px]"}
         aria-hidden="true"
       >
-        <line
-          x1="28"
-          y1="122"
-          x2="252"
-          y2="122"
-          className="stroke-border"
-          strokeWidth="1.5"
-        />
-        <line
-          x1="28"
-          y1="28"
-          x2="28"
-          y2="122"
-          className="stroke-border"
-          strokeWidth="1.5"
-        />
+        <line x1="28" y1="122" x2="252" y2="122" className="stroke-border" strokeWidth="1.5" />
+        <line x1="28" y1="28" x2="28" y2="122" className="stroke-border" strokeWidth="1.5" />
         <line
           x1="28"
           y1="122"
@@ -116,7 +91,7 @@ export function MotionCurveVisualizer({
         <circle cx="28" cy="122" r="4" className="fill-foreground" />
         <circle cx="252" cy="28" r="4" className="fill-foreground" />
       </svg>
-      <span className="pointer-events-none absolute right-3 bottom-2.5 rounded-full border border-border/60 bg-card/90 px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums backdrop-blur-xs">
+      <span className="pointer-events-none absolute right-3 bottom-2.5 rounded-full border border-border/60 bg-card/90 px-2.5 py-0.5 font-mono text-caption text-muted-foreground tabular-nums backdrop-blur-xs">
         cubic-bezier(0.2, 0, 0, 1) · 240ms
       </span>
     </div>
@@ -138,6 +113,7 @@ export function LoomSkillPreviewModal({
   onToggleEnable: (skill: LoomCuratedSkill) => void;
   onTryOnCanvas?: (payload: { skill: LoomCuratedSkill; prompt: string }) => void;
 }) {
+  const { t } = useLingui();
   const [presetIdx, setPresetIdx] = useState(0);
   const [galleryIdx, setGalleryIdx] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -188,7 +164,7 @@ export function LoomSkillPreviewModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="loom-skill-preview-title"
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-foreground/25 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[var(--z-modal,60)] flex items-center justify-center bg-black/25 p-4 backdrop-blur-xs"
       onClick={onClose}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
@@ -198,20 +174,20 @@ export function LoomSkillPreviewModal({
         role="document"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
-        className="flex w-full max-w-[680px] flex-col gap-5 rounded-3xl border border-border/70 bg-card p-6 shadow-xl"
+        className="flex w-full max-w-[680px] flex-col gap-5 rounded-[16px] border border-border/80 bg-dialog p-6 shadow-[0_18px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-label font-medium text-muted-foreground">
                 {skill.categoryLabel}
               </span>
-              <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
+              <span className="font-mono text-label text-muted-foreground tabular-nums">
                 {skill.spec}
               </span>
               {skill.sourceRepo ? (
-                <span className="rounded-full border border-border/60 bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                <span className="rounded-full border border-border/60 bg-background px-2 py-0.5 font-mono text-caption text-muted-foreground">
                   {skill.sourceRepo}
                   {skill.license ? ` · ${skill.license}` : ""}
                 </span>
@@ -227,11 +203,11 @@ export function LoomSkillPreviewModal({
 
           <button
             type="button"
-            aria-label="关闭效果预览"
+            aria-label={t`Close preview`}
             onClick={onClose}
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-muted hover:text-foreground"
           >
-            <X className="size-[18px]" />
+            <X className="size-[18px]" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -243,7 +219,7 @@ export function LoomSkillPreviewModal({
             ) : activePreviewSrc ? (
               <img
                 src={activePreviewSrc}
-                alt={`${skill.title} 效果预览 ${galleryIdx + 1}`}
+                alt={t`${skill.title} preview ${galleryIdx + 1}`}
                 className="h-full w-full object-contain bg-muted/25"
               />
             ) : (
@@ -251,15 +227,19 @@ export function LoomSkillPreviewModal({
             )}
           </div>
           {gallery.length > 1 ? (
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5" aria-label="多张效果图切换">
+            <div
+              className="flex items-center gap-2 overflow-x-auto pb-0.5"
+              aria-label={t`Switch preview image`}
+            >
               {gallery.map((src, idx) => {
                 const active = idx === galleryIdx;
+                const slideNumber = idx + 1;
                 return (
                   <button
                     key={src}
                     type="button"
                     onClick={() => setGalleryIdx(idx)}
-                    aria-label={`查看第 ${idx + 1} 张效果图`}
+                    aria-label={t`View preview ${slideNumber}`}
                     className={`relative h-12 w-20 shrink-0 overflow-hidden rounded-lg border transition-all duration-120 ${
                       active
                         ? "border-foreground ring-1 ring-foreground/40"
@@ -268,7 +248,7 @@ export function LoomSkillPreviewModal({
                   >
                     <img
                       src={src}
-                      alt={`${skill.title} 缩略图 ${idx + 1}`}
+                      alt={t`${skill.title} thumbnail ${slideNumber}`}
                       className="h-full w-full object-cover"
                     />
                   </button>
@@ -281,7 +261,7 @@ export function LoomSkillPreviewModal({
         {/* Style Preset Switcher & Sample Prompt */}
         <div className="flex flex-col gap-3 rounded-2xl bg-background/90 p-4 dark:bg-secondary/40">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-foreground">示例指令与风格预设</span>
+            <span className="text-label font-medium text-foreground">{t`Sample Prompts & Style Presets`}</span>
             <div className="flex flex-wrap items-center gap-1.5">
               {skill.samplePrompts.map((preset, idx) => {
                 const active = idx === presetIdx;
@@ -291,7 +271,7 @@ export function LoomSkillPreviewModal({
                     type="button"
                     data-testid={`skill-preset-${idx}`}
                     onClick={() => setPresetIdx(idx)}
-                    className={`rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors duration-120 ${
+                    className={`rounded-full px-2.5 py-1 text-label font-medium transition-colors duration-120 ${
                       active
                         ? "bg-primary text-primary-foreground"
                         : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
@@ -303,33 +283,33 @@ export function LoomSkillPreviewModal({
               })}
               <button
                 type="button"
-                aria-label="复制示例指令"
+                aria-label={t`Copy sample prompt`}
                 onClick={() => void handleCopyPrompt()}
-                className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-[12px] font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 py-1 text-label font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground"
               >
                 {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-                <span>{copied ? "已复制" : "复制"}</span>
+                <span>{copied ? t`Copied` : t`Copy`}</span>
               </button>
             </div>
           </div>
           <p
             data-testid="skill-preview-prompt"
-            className="text-[13px] leading-[20px] text-muted-foreground"
+            className="text-body-sm leading-[20px] text-muted-foreground"
           >
-            「{promptText}」
+            {`"${promptText}"`}
           </p>
         </div>
 
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <span className="text-[12px] font-medium text-muted-foreground">{skill.compatLabel}</span>
+          <span className="text-label font-medium text-muted-foreground">{skill.compatLabel}</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               data-testid="skill-modal-enable-btn"
               disabled={busy}
               onClick={() => onToggleEnable(skill)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-medium transition-colors duration-120 disabled:opacity-60 ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-label font-medium transition-colors duration-120 disabled:opacity-60 ${
                 installed
                   ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
                   : "border border-border bg-card text-foreground hover:bg-secondary"
@@ -342,7 +322,7 @@ export function LoomSkillPreviewModal({
               ) : (
                 <Plus className="size-3.5" />
               )}
-              <span>{busy ? "处理中…" : installed ? "已装" : "安装"}</span>
+              <span>{busy ? t`Working…` : installed ? t`Installed` : t`Install`}</span>
             </button>
             {onTryOnCanvas ? (
               <button
@@ -352,9 +332,9 @@ export function LoomSkillPreviewModal({
                   onTryOnCanvas({ skill, prompt: promptText });
                   onClose();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
               >
-                <span>去使用</span>
+                <span>{t`Use`}</span>
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </button>
             ) : null}

@@ -3,6 +3,7 @@ import { Code, Download, ExternalLink, FileText, FolderOpen, Minus, Plus, Send }
 import React from "react";
 import { type BlocksuiteDocHandle, mountBlocksuiteDocEditor, setBlocksuiteLocale } from "../blocksuite";
 import { buildLoomFileUrl } from "../ipc-transport";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
 import {
   type LoomWorkspaceFileSyncPort,
   publishLoomLiveFocusWith,
@@ -109,6 +110,7 @@ function PdfDetailPageItem({
   sourceUrl,
   title,
   zoom,
+  locale,
   scrollRoot,
   onBecomeVisible,
 }: {
@@ -118,6 +120,7 @@ function PdfDetailPageItem({
   sourceUrl: string;
   title: string;
   zoom: number;
+  locale?: string | null | undefined;
   scrollRoot: HTMLDivElement | null;
   onBecomeVisible: (page: number, ratio: number) => void;
 }) {
@@ -176,7 +179,7 @@ function PdfDetailPageItem({
       {shouldRender ? (
         <img
           src={appendPdfQuery(sourceUrl, `pdf=page&page=${page}&width=1600`)}
-          alt={`${title} - 第 ${page} 页`}
+          alt={isZhLocale(locale) ? `${title} - 第 ${page} 页` : `${title} - Page ${page}`}
           loading={page <= 2 ? "eager" : "lazy"}
           decoding="async"
           draggable={false}
@@ -188,7 +191,7 @@ function PdfDetailPageItem({
 }
 
 export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspaceProps) {
-  const isEn = (props.locale ?? "zh-CN").toLowerCase().startsWith("en");
+  const isEn = !isZhLocale(props.locale);
   const isPdf = props.filePath.toLowerCase().endsWith(".pdf");
   const [internalRawMode, setInternalRawMode] = React.useState(false);
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -311,6 +314,7 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
     handleRef.current = mountBlocksuiteDocEditor(el, {
       filePath,
       initialMarkdown,
+      locale: propsRef.current.locale,
       resolveAssetUrl: (relPath) => buildLoomFileUrl(agentId, relPath, propsRef.current.serverId),
       onWriteBase64File: async (assetPath, base64) => {
         const latest = propsRef.current;
@@ -326,7 +330,9 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
       onSaveMarkdown: async (markdown) => {
         const latest = propsRef.current;
         if (latest.readOnly) {
-          latest.toast?.error?.("当前为只读权限，无法修改共享文档");
+          latest.toast?.error?.(
+            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享文档", "Read-only permission: cannot modify shared document"),
+          );
           throw new Error("read-only");
         }
         setCopyValue(markdown);
@@ -443,8 +449,10 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
         detail: {
           id: `doc:${props.filePath}`,
           kind: "canvas",
-          label: `文档 · ${props.fileName}`,
-          hiddenContext: `[文档：${props.fileName}] (${props.filePath})`,
+          label: isEn ? `Doc · ${props.fileName}` : `文档 · ${props.fileName}`,
+          hiddenContext: isEn
+            ? `[Document: ${props.fileName}] (${props.filePath})`
+            : `[文档：${props.fileName}] (${props.filePath})`,
           openChat: true,
         },
       }),
@@ -606,6 +614,7 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
                     sourceUrl={pdfSourceUrl}
                     title={props.fileName}
                     zoom={pdfZoom}
+                    locale={props.locale}
                     scrollRoot={pdfScrollEl}
                     onBecomeVisible={handlePageVisible}
                   />
@@ -643,20 +652,22 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
             <div className="grid h-full w-full place-items-center p-6 text-center text-sm text-muted-foreground">
               <div className="flex flex-col items-center gap-3">
                 <FileText size={28} aria-hidden="true" />
-                <div>PDF 预览加载失败，可点击重试</div>
+                <div>
+                  {isEn ? "Failed to load PDF preview. Click to retry." : "PDF 预览加载失败，可点击重试"}
+                </div>
                 <Button
                   type="button"
                   variant="secondary"
                   size="xs"
                   onClick={() => setPdfRetryNonce((n) => n + 1)}
                 >
-                  重新加载
+                  {isEn ? "Reload" : "重新加载"}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="grid h-full w-full place-items-center text-sm text-muted-foreground">
-              正在加载 PDF 预览…
+              {isEn ? "Loading PDF preview…" : "正在加载 PDF 预览…"}
             </div>
           )
         ) : (

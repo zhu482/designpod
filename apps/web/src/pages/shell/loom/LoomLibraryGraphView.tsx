@@ -1,24 +1,26 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import type { LoomPersonalAsset } from "@loom/contracts/ipc";
-import {
-  buildLibraryKnowledgeGraph,
-  collectNeighborhood,
-  type KnowledgeGraphEdge,
-  type LibraryGraphLineageData,
-  type LoomAgentProfileLike,
-  type LoomKnowledgeGraphNode,
-  type LoomLibraryFolderLike,
-  type LoomStoredFileRow,
-  type ManualGraphLink,
+import type {
+  KnowledgeGraphEdge,
+  LibraryGraphLineageData,
+  LoomAgentProfileLike,
+  LoomKnowledgeGraphNode,
+  LoomLibraryFolderLike,
+  LoomStoredFileRow,
+  ManualGraphLink,
 } from "@loom/contracts/library";
+import { buildLibraryKnowledgeGraph, collectNeighborhood } from "@loom/contracts/library";
 import type { Bot } from "@opendesignbot/contracts";
-import { BotAvatar } from "@opendesignbot/ui-web";
+import { BotAvatar, ListSearchInput } from "@opendesignbot/ui-web";
 import {
   Bot as BotIcon,
   Check,
   GitFork,
   Hash,
   Link as Link2,
-  Loader2,
+  LoaderCircle,
   Maximize2,
   MessageSquare,
   Minus,
@@ -33,10 +35,17 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatLibraryBytes, type LibraryItem } from "./LoomLibraryDetailModal";
+import type { LibraryItem } from "./LoomLibraryDetailModal";
+import { formatLibraryBytes } from "./LoomLibraryDetailModal";
 
 const MANUAL_LINKS_STORAGE_KEY = "loom.library.graph.manualLinks.v1";
-const RELATION_PRESETS = ["参考自", "衍生自", "属于", "相关", "竞品"] as const;
+const RELATION_PRESETS: readonly { value: string; label: MessageDescriptor }[] = [
+  { value: "参考自", label: msg`Referenced from` },
+  { value: "衍生自", label: msg`Derived from` },
+  { value: "属于", label: msg`Belongs to` },
+  { value: "相关", label: msg`Related to` },
+  { value: "竞品", label: msg`Competitor` },
+];
 
 function readManualLinks(): ManualGraphLink[] {
   try {
@@ -100,15 +109,15 @@ function edgeCurvePath(
 function nodeKindBadge(kind: LoomKnowledgeGraphNode["kind"]): string {
   switch (kind) {
     case "asset":
-      return "参考资产";
+      return coreT`Reference Asset`;
     case "concept":
-      return "AI 实体";
+      return coreT`AI Entity`;
     case "agent":
-      return "智能体节点";
+      return coreT`Assistant Node`;
     case "workflow":
-      return "工作流血缘";
+      return coreT`Workflow Lineage`;
     default:
-      return "节点";
+      return coreT`Node`;
   }
 }
 
@@ -133,6 +142,7 @@ export function LoomLibraryGraphView({
   onUseInChat: (item: LibraryItem) => void;
   onAddToCanvas: (item: LibraryItem) => Promise<void>;
 }) {
+  const { t, i18n } = useLingui();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [graphSearch, setGraphSearch] = useState("");
@@ -251,9 +261,19 @@ export function LoomLibraryGraphView({
       showLineage,
       showAgents,
       showFolders: false,
-      isZh: true,
+      isZh: i18n.locale.startsWith("zh"),
     });
-  }, [botsById, itemByRowId, items, lineage, manualLinks, showAgents, showConcepts, showLineage]);
+  }, [
+    botsById,
+    i18n.locale,
+    itemByRowId,
+    items,
+    lineage,
+    manualLinks,
+    showAgents,
+    showConcepts,
+    showLineage,
+  ]);
 
   const fitView = useCallback(() => {
     const el = containerRef.current;
@@ -292,7 +312,7 @@ export function LoomLibraryGraphView({
   }, [fitView, graphModel.nodes.length]);
 
   const selectedNode = useMemo(
-    () => (selectedNodeId ? graphModel.nodeById.get(selectedNodeId) ?? null : null),
+    () => (selectedNodeId ? (graphModel.nodeById.get(selectedNodeId) ?? null) : null),
     [graphModel.nodeById, selectedNodeId],
   );
 
@@ -383,14 +403,14 @@ export function LoomLibraryGraphView({
     return (
       <div className="flex flex-1 items-center justify-center p-6">
         <section className="flex w-full max-w-[440px] flex-col items-start gap-4">
-          <span className="font-mono text-[12px] tracking-wide text-muted-foreground">
-            资料关系图谱 · 暂无节点
+          <span className="font-mono text-label tracking-wide text-muted-foreground">
+            {t`Asset Relationship Graph · No Nodes`}
           </span>
-          <h2 className="text-[22px] font-semibold leading-[28px] tracking-[-0.44px] text-foreground">
-            上传或生成资料后，自动构建知识图谱
+          <h2 className="text-heading2 font-semibold leading-[28px] tracking-[-0.44px] text-foreground">
+            {t`Upload or generate assets to build your knowledge graph`}
           </h2>
-          <p className="text-[14px] leading-relaxed text-muted-foreground">
-            会把资产标签、所属智能体与你手动建立的参考连线织成可交互图谱，支持缩放、邻域高亮与直接送入画布。
+          <p className="text-body leading-relaxed text-muted-foreground">
+            {t`Connects asset tags, assistants, and manual reference links into an interactive graph with zoom, neighborhood focus, and canvas insertion.`}
           </p>
         </section>
       </div>
@@ -461,34 +481,23 @@ export function LoomLibraryGraphView({
       >
         {/* Left Stats + Search + Connect Pill */}
         <div className="pointer-events-auto inline-flex flex-wrap items-center gap-1 rounded-full border border-white/90 bg-card/92 p-1 shadow-[0_6px_20px_rgba(20,21,24,0.06)] backdrop-blur-md dark:border-border">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 text-[12px] text-muted-foreground tabular-nums">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 text-label text-muted-foreground tabular-nums">
             <GitFork className="size-3.5" />
             <span>
-              {graphModel.stats.assetCount} 项资料 · {graphModel.stats.conceptCount} 个实体 ·{" "}
-              {graphModel.stats.edgeCount} 条关联
+              {t`${graphModel.stats.assetCount} assets · ${graphModel.stats.conceptCount} entities · ${graphModel.stats.edgeCount} links`}
             </span>
           </span>
 
-          <div className="flex w-40 items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1">
-            <Search className="size-3.5 shrink-0 text-muted-foreground" />
-            <input
-              type="search"
-              value={graphSearch}
-              onChange={(e) => setGraphSearch(e.target.value)}
-              placeholder="定位节点…"
-              className="w-full bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground outline-none"
-            />
-            {graphSearch ? (
-              <button
-                type="button"
-                aria-label="清空搜索"
-                onClick={() => setGraphSearch("")}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3" />
-              </button>
-            ) : null}
-          </div>
+          <ListSearchInput
+            query={graphSearch}
+            setQuery={setGraphSearch}
+            label={t`Locate node`}
+            placeholder={t`Locate node…`}
+            shape="pill"
+            size="sm"
+            surface="muted"
+            className="w-44"
+          />
 
           <button
             type="button"
@@ -497,15 +506,19 @@ export function LoomLibraryGraphView({
               setLinkSourceId(null);
               setLinkDraftTargetId(null);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-label font-medium transition-colors ${
               linkingMode
                 ? "bg-primary text-primary-foreground"
-                : "bg-[#F4F2F7] text-foreground hover:bg-[#C7BEDB]/35 dark:bg-muted"
+                : "bg-muted text-foreground hover:bg-[#C7BEDB]/35 dark:bg-muted"
             }`}
           >
             <Link2 className="size-3.5" />
             <span>
-              {linkingMode ? (linkSourceId ? "点击目标节点…" : "点击起点节点…") : "连接资产"}
+              {linkingMode
+                ? linkSourceId
+                  ? t`Click target node…`
+                  : t`Click source node…`
+                : t`Link Assets`}
             </span>
           </button>
 
@@ -514,17 +527,17 @@ export function LoomLibraryGraphView({
               type="button"
               disabled={analyzingCount > 0}
               onClick={onAnalyzePending}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F2F7] px-3 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/35 disabled:opacity-65 dark:bg-muted"
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/35 disabled:opacity-65 dark:bg-muted"
             >
               {analyzingCount > 0 ? (
-                <Loader2 className="size-3.5 animate-spin text-primary" />
+                <LoaderCircle className="size-3.5 animate-spin text-primary" />
               ) : (
                 <Sparkles className="size-3.5 text-primary" />
               )}
               <span>
                 {analyzingCount > 0
-                  ? `AI 梳理中 (${analyzingCount})`
-                  : `AI 梳理未分析资料 (${unanalyzedCount})`}
+                  ? t`AI indexing (${analyzingCount})`
+                  : t`AI index pending (${unanalyzedCount})`}
               </span>
             </button>
           ) : null}
@@ -537,40 +550,40 @@ export function LoomLibraryGraphView({
               type="button"
               aria-pressed={showLineage}
               onClick={() => setShowLineage((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                 showLineage
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Workflow className="size-3.5" />
-              <span>血缘</span>
+              <span>{t`Lineage`}</span>
             </button>
             <button
               type="button"
               aria-pressed={showConcepts}
               onClick={() => setShowConcepts((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                 showConcepts
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Tag className="size-3.5" />
-              <span>AI 实体</span>
+              <span>{t`AI Entities`}</span>
             </button>
             <button
               type="button"
               aria-pressed={showAgents}
               onClick={() => setShowAgents((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-label font-medium transition-colors ${
                 showAgents
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <BotIcon className="size-3.5" />
-              <span>智能体</span>
+              <span>{t`Assistants`}</span>
             </button>
           </div>
 
@@ -582,13 +595,13 @@ export function LoomLibraryGraphView({
                   key={depth}
                   type="button"
                   onClick={() => setHopDepth(depth)}
-                  className={`rounded-full px-2.5 py-1 text-[12px] font-medium tabular-nums transition-colors ${
+                  className={`rounded-full px-2.5 py-1 text-label font-medium tabular-nums transition-colors ${
                     active
                       ? "bg-muted text-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {depth} 跳
+                  {t`${depth}-hop`}
                 </button>
               );
             })}
@@ -617,8 +630,7 @@ export function LoomLibraryGraphView({
             if (!s || !t) return null;
             const curve = edgeCurvePath(s.x, s.y, t.x, t.y);
             const isDim =
-              highlightedIds !== null &&
-              (!highlightedIds.has(s.id) || !highlightedIds.has(t.id));
+              highlightedIds !== null && (!highlightedIds.has(s.id) || !highlightedIds.has(t.id));
             const isBright =
               selectedNodeId !== null &&
               (edge.source === selectedNodeId || edge.target === selectedNodeId);
@@ -719,9 +731,9 @@ export function LoomLibraryGraphView({
                     <BotIcon className="size-3.5" />
                   </span>
                 )}
-                <span className="text-[13px] font-semibold text-foreground">{node.label}</span>
-                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {node.degree} 资料
+                <span className="text-body-sm font-semibold text-foreground">{node.label}</span>
+                <span className="font-mono text-caption text-muted-foreground tabular-nums">
+                  {t`${node.degree} assets`}
                 </span>
               </button>
             );
@@ -735,16 +747,18 @@ export function LoomLibraryGraphView({
                 data-graph-interactive
                 onClick={() => handleNodeClick(node)}
                 style={{ left: node.x, top: node.y }}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-medium shadow-xs transition-all duration-150 hover:scale-105 ${
+                className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-label font-medium shadow-xs transition-all duration-150 hover:scale-105 ${
                   isSelected || isLinkSource
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-[#C7BEDB]/60 bg-[#F4F2F7] text-foreground dark:border-border dark:bg-muted"
+                    : "border-[#C7BEDB]/60 bg-muted text-foreground dark:border-border dark:bg-muted"
                 } ${wrapperOpacity}`}
               >
                 <span># {truncate(node.label, 14)}</span>
                 <span
-                  className={`font-mono text-[11px] tabular-nums ${
-                    isSelected || isLinkSource ? "text-primary-foreground/80" : "text-muted-foreground"
+                  className={`font-mono text-caption tabular-nums ${
+                    isSelected || isLinkSource
+                      ? "text-primary-foreground/80"
+                      : "text-muted-foreground"
                   }`}
                 >
                   {node.degree}
@@ -766,8 +780,8 @@ export function LoomLibraryGraphView({
                 } ${wrapperOpacity}`}
               >
                 <GitFork className="size-3.5 text-[#C7BEDB]" />
-                <span className="text-[12px] font-medium">{truncate(node.label, 18)}</span>
-                <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono text-[11px] tabular-nums">
+                <span className="text-label font-medium">{truncate(node.label, 18)}</span>
+                <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono text-caption tabular-nums">
                   {node.degree}
                 </span>
               </button>
@@ -811,7 +825,7 @@ export function LoomLibraryGraphView({
                 </div>
               ) : (
                 <div
-                  className={`relative flex size-11 items-center justify-center rounded-[12px] border bg-card font-mono text-[11px] font-medium text-foreground shadow-xs transition-transform duration-150 group-hover:scale-105 ${
+                  className={`relative flex size-11 items-center justify-center rounded-[12px] border bg-card font-mono text-caption font-medium text-foreground shadow-xs transition-transform duration-150 group-hover:scale-105 ${
                     isSelected
                       ? "border-primary ring-2 ring-primary shadow-[0_10px_24px_rgba(20,21,24,0.12)]"
                       : isLinkSource
@@ -833,7 +847,7 @@ export function LoomLibraryGraphView({
               )}
 
               <span
-                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] shadow-xs transition-colors ${
+                className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-label shadow-xs transition-colors ${
                   isSelected
                     ? "bg-primary font-medium text-primary-foreground"
                     : "border border-border/40 bg-card/95 text-foreground"
@@ -850,18 +864,20 @@ export function LoomLibraryGraphView({
       {selectedNode ? (
         <aside
           data-graph-interactive
-          aria-label="选中节点详情"
+          aria-label={t`Selected node details`}
           className="absolute right-6 top-16 z-20 flex w-72 flex-col gap-3.5 rounded-[24px] border border-white/90 bg-card/95 p-4 shadow-[0_14px_36px_rgba(20,21,24,0.08)] backdrop-blur-md dark:border-border"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-muted-foreground">血缘与实体详情</span>
+            <span className="text-label font-medium text-muted-foreground">
+              {t`Lineage & Entity Details`}
+            </span>
             <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-[#F4F2F7] px-2 py-0.5 font-mono text-[11px] text-foreground dark:bg-muted">
+              <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-caption text-foreground dark:bg-muted">
                 {nodeKindBadge(selectedNode.kind)}
               </span>
               <button
                 type="button"
-                aria-label="关闭详情"
+                aria-label={t`Close details`}
                 onClick={() => setSelectedNodeId(null)}
                 className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -897,47 +913,49 @@ export function LoomLibraryGraphView({
                 );
               })()
             ) : (
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-[#F4F2F7] font-mono text-[11px] font-medium text-foreground dark:bg-muted">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-muted font-mono text-caption font-medium text-foreground dark:bg-muted">
                 {selectedNode.kind === "concept" ? (
                   <Hash className="size-4" />
                 ) : (
-                  selectedAssetItem?.extLabel ?? selectedNode.ext ?? "FILE"
+                  (selectedAssetItem?.extLabel ?? selectedNode.ext ?? "FILE")
                 )}
               </div>
             )}
 
             <div className="flex min-w-0 flex-col gap-0.5">
-              <h3 className="truncate text-[14px] font-semibold leading-5 text-foreground">
+              <h3 className="truncate text-body font-semibold leading-5 text-foreground">
                 {selectedNode.label}
               </h3>
-              <span className="truncate font-mono text-[12px] text-muted-foreground tabular-nums">
+              <span className="truncate font-mono text-label text-muted-foreground tabular-nums">
                 {selectedAssetItem
                   ? `${formatLibraryBytes(selectedAssetItem.sizeBytes)}${
                       selectedAssetItem.botId && botsById.get(selectedAssetItem.botId)
                         ? ` · ${botsById.get(selectedAssetItem.botId)?.name}`
                         : ""
                     } · ${formatShortTime(selectedAssetItem.createdAtMs)}`
-                  : selectedNode.subtitle || `关联 ${selectedNodeEdges.length} 项`}
+                  : selectedNode.subtitle || t`${selectedNodeEdges.length} linked`}
               </span>
             </div>
           </div>
 
           {selectedAssetItem?.description ? (
-            <p className="line-clamp-2 text-[12px] leading-[18px] text-muted-foreground">
+            <p className="line-clamp-2 text-label leading-[18px] text-muted-foreground">
               {selectedAssetItem.description}
             </p>
           ) : null}
 
           {selectedNode.tags.length > 0 ? (
             <div className="flex flex-col gap-1.5 border-t border-border/40 pt-2.5">
-              <span className="text-[12px] font-medium text-muted-foreground">AI 识别实体</span>
+              <span className="text-label font-medium text-muted-foreground">
+                {t`AI Detected Entities`}
+              </span>
               <div className="flex flex-wrap gap-1.5">
-                {selectedNode.tags.slice(0, 6).map((t) => (
+                {selectedNode.tags.slice(0, 6).map((tagItem) => (
                   <span
-                    key={t}
-                    className="rounded-full bg-[#F4F2F7] px-2.5 py-0.5 text-[12px] font-medium text-foreground dark:bg-muted"
+                    key={tagItem}
+                    className="rounded-full bg-muted px-2.5 py-0.5 text-label font-medium text-foreground dark:bg-muted"
                   >
-                    # {t}
+                    # {tagItem}
                   </span>
                 ))}
               </div>
@@ -945,12 +963,12 @@ export function LoomLibraryGraphView({
           ) : null}
 
           <div className="flex flex-col gap-1.5 border-t border-border/40 pt-2.5">
-            <span className="text-[12px] font-medium text-muted-foreground">
-              关联节点 ({selectedNodeEdges.length})
+            <span className="text-label font-medium text-muted-foreground">
+              {t`Linked Nodes (${selectedNodeEdges.length})`}
             </span>
             <div className="rk-scroll flex max-h-36 flex-col gap-1 overflow-y-auto">
               {selectedNodeEdges.length === 0 ? (
-                <span className="text-[12px] text-muted-foreground">暂无直接关联</span>
+                <span className="text-label text-muted-foreground">{t`No direct links`}</span>
               ) : (
                 selectedNodeEdges.map((edge) => {
                   const otherId = edge.source === selectedNode.id ? edge.target : edge.source;
@@ -959,22 +977,25 @@ export function LoomLibraryGraphView({
                   return (
                     <div
                       key={edge.id}
-                      className="flex items-center justify-between gap-2 rounded-[10px] bg-muted/50 px-2.5 py-1.5 text-[12px]"
+                      className="flex items-center justify-between gap-2 rounded-[10px] bg-muted/50 px-2.5 py-1.5 text-label"
                     >
                       <button
                         type="button"
                         onClick={() => setSelectedNodeId(other.id)}
                         className="flex min-w-0 flex-1 items-center gap-1.5 text-left hover:text-primary"
                       >
-                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                          {edge.label || "关联"}
+                        <span className="shrink-0 font-mono text-caption text-muted-foreground">
+                          {(() => {
+                            const preset = RELATION_PRESETS.find((r) => r.value === edge.label);
+                            return preset ? i18n._(preset.label) : edge.label || t`Linked`;
+                          })()}
                         </span>
                         <span className="truncate font-medium text-foreground">{other.label}</span>
                       </button>
                       {edge.kind === "manual" && edge.manualId ? (
                         <button
                           type="button"
-                          aria-label="删除关联"
+                          aria-label={t`Delete link`}
                           onClick={() => removeManualLink(edge.manualId!)}
                           className="shrink-0 text-muted-foreground hover:text-destructive"
                         >
@@ -993,15 +1014,15 @@ export function LoomLibraryGraphView({
               <button
                 type="button"
                 onClick={() => void onAddToCanvas(selectedAssetItem)}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary py-2 text-[12px] font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.14)] transition-colors hover:bg-primary/90"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary py-2 text-label font-medium text-primary-foreground shadow-[0_4px_12px_rgba(20,21,24,0.14)] transition-colors hover:bg-primary/90"
               >
                 <PlusSquare className="size-3.5" />
-                <span>在画布中使用</span>
+                <span>{t`Use on canvas`}</span>
               </button>
               <button
                 type="button"
-                aria-label="发到对话"
-                title="发到对话"
+                aria-label={t`Send to chat`}
+                title={t`Send to chat`}
                 onClick={() => onUseInChat(selectedAssetItem)}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-colors hover:bg-muted/80"
               >
@@ -1009,8 +1030,8 @@ export function LoomLibraryGraphView({
               </button>
               <button
                 type="button"
-                aria-label="查看详情"
-                title="查看详情"
+                aria-label={t`View details`}
+                title={t`View details`}
                 onClick={() => onSelectItem(selectedAssetItem)}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground transition-colors hover:bg-muted/80"
               >
@@ -1027,20 +1048,22 @@ export function LoomLibraryGraphView({
           data-graph-interactive
           className="absolute bottom-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/90 bg-card/95 px-4 py-2 shadow-[0_12px_32px_rgba(20,21,24,0.16)] backdrop-blur-md dark:border-border"
         >
-          <span className="text-[12px] font-medium text-muted-foreground">选择关联类型：</span>
+          <span className="text-label font-medium text-muted-foreground">
+            {t`Choose relation:`}
+          </span>
           {RELATION_PRESETS.map((rel) => (
             <button
-              key={rel}
+              key={rel.value}
               type="button"
-              onClick={() => commitManualLink(rel)}
-              className="rounded-full bg-[#F4F2F7] px-3 py-1 text-[12px] font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground dark:bg-muted"
+              onClick={() => commitManualLink(rel.value)}
+              className="rounded-full bg-muted px-3 py-1 text-label font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground dark:bg-muted"
             >
-              {rel}
+              {i18n._(rel.label)}
             </button>
           ))}
           <button
             type="button"
-            aria-label="取消连线"
+            aria-label={t`Cancel link`}
             onClick={() => {
               setLinkDraftTargetId(null);
               setLinkSourceId(null);
@@ -1060,18 +1083,18 @@ export function LoomLibraryGraphView({
         <div className="inline-flex items-center gap-1.5 border-r border-border/50 pr-4">
           <button
             type="button"
-            aria-label="缩小"
+            aria-label={t`Zoom out`}
             onClick={() => setZoom((z) => Math.max(0.35, z - 0.12))}
             className="flex size-6 items-center justify-center rounded-full text-foreground hover:bg-muted"
           >
             <Minus className="size-3.5" />
           </button>
-          <span className="min-w-[38px] text-center font-mono text-[12px] text-foreground tabular-nums">
+          <span className="min-w-[38px] text-center font-mono text-label text-foreground tabular-nums">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
-            aria-label="放大"
+            aria-label={t`Zoom in`}
             onClick={() => setZoom((z) => Math.min(2.2, z + 0.12))}
             className="flex size-6 items-center justify-center rounded-full text-foreground hover:bg-muted"
           >
@@ -1079,8 +1102,8 @@ export function LoomLibraryGraphView({
           </button>
           <button
             type="button"
-            aria-label="适应画布"
-            title="适应画布"
+            aria-label={t`Fit to view`}
+            title={t`Fit to view`}
             onClick={fitView}
             className="flex size-6 items-center justify-center rounded-full text-foreground hover:bg-muted"
           >
@@ -1088,26 +1111,26 @@ export function LoomLibraryGraphView({
           </button>
         </div>
 
-        <div className="hidden items-center gap-3.5 text-[12px] font-medium text-foreground sm:flex">
+        <div className="hidden items-center gap-3.5 text-label font-medium text-foreground sm:flex">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full border border-muted-foreground" />
-            <span>资料</span>
+            <span>{t`Asset`}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-primary" />
-            <span>工作流血缘</span>
+            <span>{t`Workflow Lineage`}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-[#C7BEDB]" />
-            <span>AI 实体</span>
+            <span>{t`AI Entity`}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full border border-dashed border-muted-foreground" />
-            <span>智能体</span>
+            <span>{t`Assistant`}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-[#F0B699]" />
-            <span>手动关联</span>
+            <span>{t`Manual Link`}</span>
           </span>
         </div>
       </div>

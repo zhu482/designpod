@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
 import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
@@ -23,9 +24,12 @@ import {
   computeCreationZonePosition,
   computeMoodboardPosition,
   estimateImageDisplaySize,
+  extractCanvasViewportHint,
+  type CanvasViewportHint,
   type ChatCanvasSyncKind,
   type ChatCanvasSyncZone,
   type ExistingCanvasBasicNodeLike,
+  type ExistingCanvasGroupLike,
   type ExistingCanvasImageLike,
   type SyncableChatItem,
 } from "./chat-canvas-sync-layout";
@@ -243,8 +247,36 @@ export function useChatCanvasSync({
       },
       nextImages: Array<ExistingCanvasImageLike & Record<string, unknown>>,
       nextBasicNodes: Array<ExistingCanvasBasicNodeLike & Record<string, unknown>>,
+      placementContext?: {
+        instances?: readonly ExistingCanvasBasicNodeLike[];
+        organizationGroups?: readonly ExistingCanvasGroupLike[];
+        imageGroups?: readonly ExistingCanvasGroupLike[];
+        viewport?: CanvasViewportHint;
+      },
     ) => {
       if (!agentId) return;
+      const placeInCreation = (
+        size: { width: number; height: number },
+        artifactGroup:
+          | "image"
+          | "video"
+          | "page"
+          | "table"
+          | "chart"
+          | "audio"
+          | "text",
+      ) =>
+        computeCreationZonePosition(
+          nextImages,
+          nextBasicNodes,
+          size,
+          { artifactGroup, viewport: placementContext?.viewport },
+          placementContext?.instances,
+          {
+            organizationGroups: placementContext?.organizationGroups,
+            imageGroups: placementContext?.imageGroups,
+          },
+        );
       const isPdf =
         spec.kind === "text" &&
         (spec.mimeType?.toLowerCase() === "application/pdf" || /\.pdf$/i.test(spec.name));
@@ -273,9 +305,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, displaySize)
-            : computeCreationZonePosition(nextImages, nextBasicNodes, displaySize, {
-                artifactGroup: "image",
-              });
+            : placeInCreation(displaySize, "image");
         nextImages.push({
           id: spec.cardId,
           name: spec.name,
@@ -301,9 +331,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
-            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
-                artifactGroup: "video",
-              });
+            : placeInCreation({ width, height }, "video");
         nextBasicNodes.push({
           id: spec.cardId,
           kind: "video",
@@ -311,7 +339,7 @@ export function useChatCanvasSync({
           y: pos.y,
           width,
           height,
-          title: stripExtension(spec.name) || "视频",
+          title: stripExtension(spec.name) || t`Video`,
           projectFilePath: relPath,
           sourceMime: spec.mimeType || "video/mp4",
           activeVideoResultId: spec.cardId,
@@ -342,9 +370,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
-            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
-                artifactGroup: "page",
-              });
+            : placeInCreation({ width, height }, "page");
         nextBasicNodes.push({
           id: spec.cardId,
           kind: "page",
@@ -353,7 +379,7 @@ export function useChatCanvasSync({
           y: pos.y,
           width,
           height,
-          title: stripExtension(spec.name) || "网页预览",
+          title: stripExtension(spec.name) || t`Web Preview`,
           projectFilePath: relPath,
           text,
           chatSyncZone: spec.zone,
@@ -378,8 +404,12 @@ export function useChatCanvasSync({
         const tableData =
           spec.tableData ??
           (await parseSpreadsheetBytes(spec.bytes, spec.name, spec.mimeType)) ?? {
-            columns: ["提示"],
-            rows: [["未能从该表格中提取可展示的数据（可能已加密或为空），原文件已保存，可点击下载或发给 AI 分析。"]],
+            columns: [t`Notice`],
+            rows: [
+              [
+                t`No displayable data could be extracted from this spreadsheet (it may be encrypted or empty). The original file is saved and can be downloaded or sent to AI for analysis.`,
+              ],
+            ],
           };
         const wideTable = tableData.columns.length >= 4 || (tableData.sheets?.length ?? 0) > 1;
         const width = wideTable ? 520 : 460;
@@ -387,9 +417,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
-            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
-                artifactGroup: "table",
-              });
+            : placeInCreation({ width, height }, "table");
         nextBasicNodes.push({
           id: spec.cardId,
           kind: "table",
@@ -397,7 +425,7 @@ export function useChatCanvasSync({
           y: pos.y,
           width,
           height,
-          title: stripExtension(spec.name) || "数据表格",
+          title: stripExtension(spec.name) || t`Spreadsheet`,
           projectFilePath: relPath,
           sourceMime: spec.mimeType || "text/csv",
           tableData,
@@ -424,9 +452,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
-            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
-                artifactGroup: "chart",
-              });
+            : placeInCreation({ width, height }, "chart");
         nextBasicNodes.push({
           id: spec.cardId,
           kind: "chart",
@@ -434,7 +460,7 @@ export function useChatCanvasSync({
           y: pos.y,
           width,
           height,
-          title: stripExtension(spec.name) || "数据图表",
+          title: stripExtension(spec.name) || t`Chart`,
           projectFilePath: relPath,
           sourceMime: "image/svg+xml",
           chartData,
@@ -453,9 +479,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
-            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
-                artifactGroup: "audio",
-              });
+            : placeInCreation({ width, height }, "audio");
         nextBasicNodes.push({
           id: spec.cardId,
           kind: "audio",
@@ -463,7 +487,7 @@ export function useChatCanvasSync({
           y: pos.y,
           width,
           height,
-          title: stripExtension(spec.name) || "音频",
+          title: stripExtension(spec.name) || t`Audio`,
           projectFilePath: relPath,
           sourceMime: spec.mimeType || "audio/mpeg",
           chatSyncZone: spec.zone,
@@ -481,9 +505,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
-            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
-                artifactGroup: "text",
-              });
+            : placeInCreation({ width, height }, "text");
         nextBasicNodes.push({
           id: spec.cardId,
           kind: "text",
@@ -491,7 +513,7 @@ export function useChatCanvasSync({
           y: pos.y,
           width,
           height,
-          title: stripExtension(spec.name) || "PDF 文档",
+          title: stripExtension(spec.name) || t`PDF Document`,
           projectFilePath: relPath,
           sourceMime: "application/pdf",
           text: "",
@@ -519,9 +541,7 @@ export function useChatCanvasSync({
         const pos =
           spec.zone === "moodboard"
             ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
-            : computeCreationZonePosition(nextImages, nextBasicNodes, { width, height }, {
-                artifactGroup: "text",
-              });
+            : placeInCreation({ width, height }, "text");
         nextBasicNodes.push({
           id: spec.cardId,
           kind: "text",
@@ -529,7 +549,7 @@ export function useChatCanvasSync({
           y: pos.y,
           width,
           height,
-          title: stripExtension(spec.name) || "文档",
+          title: stripExtension(spec.name) || t`Document`,
           projectFilePath: relPath,
           ...(isWord && spec.mimeType ? { sourceMime: spec.mimeType } : {}),
           text,
@@ -578,6 +598,19 @@ export function useChatCanvasSync({
             const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
               remoteState.workbenchBasicNodes,
             );
+            const existingInstances = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
+              remoteState.workbenchInstances,
+            );
+            const placementContext = {
+              instances: existingInstances,
+              organizationGroups: asArray<ExistingCanvasGroupLike & Record<string, unknown>>(
+                remoteState.workbenchOrganizationGroups,
+              ),
+              imageGroups: asArray<ExistingCanvasGroupLike & Record<string, unknown>>(
+                remoteState.workbenchImageGroups,
+              ),
+              viewport: extractCanvasViewportHint(remoteState.workbenchViewport),
+            };
             const remoteKnownIds = asStringArray(remoteState[SYNC_KNOWN_IDS_KEY]);
             const knownSet = new Set<string>(remoteKnownIds);
 
@@ -614,7 +647,7 @@ export function useChatCanvasSync({
               }
 
               const wasPreviouslyKnown = knownSet.has(item.cardId);
-              await appendCardFromBytes(item, nextImages, nextBasicNodes);
+              await appendCardFromBytes(item, nextImages, nextBasicNodes, placementContext);
               nextKnownSet.add(item.cardId);
               localKnownRef.current.add(item.cardId);
               resolvedCardIds.push(item.cardId);
@@ -685,6 +718,19 @@ export function useChatCanvasSync({
             const existingBasicNodes = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
               remoteState.workbenchBasicNodes,
             );
+            const existingInstances = asArray<ExistingCanvasBasicNodeLike & Record<string, unknown>>(
+              remoteState.workbenchInstances,
+            );
+            const placementContext = {
+              instances: existingInstances,
+              organizationGroups: asArray<ExistingCanvasGroupLike & Record<string, unknown>>(
+                remoteState.workbenchOrganizationGroups,
+              ),
+              imageGroups: asArray<ExistingCanvasGroupLike & Record<string, unknown>>(
+                remoteState.workbenchImageGroups,
+              ),
+              viewport: extractCanvasViewportHint(remoteState.workbenchViewport),
+            };
             const remoteKnownIds = asStringArray(remoteState[SYNC_KNOWN_IDS_KEY]);
             const knownSet = new Set<string>(remoteKnownIds);
 
@@ -810,6 +856,7 @@ export function useChatCanvasSync({
                   },
                   nextImages,
                   nextBasicNodes,
+                  placementContext,
                 );
 
                 nextKnownSet.add(item.cardId);
@@ -1004,10 +1051,10 @@ export function useChatCanvasSync({
             resolvedId = result.resolvedCardIds[0];
           }
           if (result.restoredCount > 0) {
-            toast.success("已重新放回画布并定位");
+            toast.success(t`Restored to canvas and focused`);
           }
         } catch {
-          toast.error("同步到画布失败，正在尝试定位");
+          toast.error(t`Failed to sync to canvas; trying to locate`);
         }
       }
 
@@ -1055,10 +1102,10 @@ export function useChatCanvasSync({
           resolvedId = result.resolvedCardIds[0] ?? candidateCardId;
           pendingAttachmentCardIdRef.current.set(attachment.id, resolvedId);
           if (result.restoredCount > 0) {
-            toast.success("已放回画布并定位");
+            toast.success(t`Restored to canvas and focused`);
           }
         } catch {
-          toast.error("同步到画布失败，正在尝试定位");
+          toast.error(t`Failed to sync to canvas; trying to locate`);
         }
       }
 
@@ -1077,7 +1124,7 @@ export function useChatCanvasSync({
       if (!agentId) return;
       const encoder = new TextEncoder();
       let kind: ChatCanvasSyncKind = "text";
-      let name = payload.title?.trim() || "内容";
+      let name = payload.title?.trim() || t`Content`;
       let mimeType = "text/plain";
       let bytes: Uint8Array;
       let tableData: { columns: string[]; rows: string[][] } | undefined;
@@ -1087,22 +1134,22 @@ export function useChatCanvasSync({
 
       if (payload.kind === "svg") {
         kind = "image";
-        name = payload.title?.trim() || "矢量图形.svg";
+        name = payload.title?.trim() || t`Vector Graphic.svg`;
         mimeType = "image/svg+xml";
         bytes = encoder.encode(payload.source);
       } else if (payload.kind === "mermaid") {
         kind = "image";
-        name = payload.title?.trim() || "流程图.svg";
+        name = payload.title?.trim() || t`Flowchart.svg`;
         mimeType = "image/svg+xml";
         bytes = encoder.encode(payload.svg);
       } else if (payload.kind === "html") {
         kind = "page";
-        name = payload.title?.trim() || "网页预览.html";
+        name = payload.title?.trim() || t`Web Preview.html`;
         mimeType = "text/html";
         bytes = encoder.encode(payload.source);
       } else if (payload.kind === "table") {
         kind = "table";
-        name = payload.title?.trim() || "数据表格.csv";
+        name = payload.title?.trim() || t`Data Table.csv`;
         mimeType = "text/csv";
         const escapeCell = (cell: string) =>
           /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
@@ -1114,7 +1161,7 @@ export function useChatCanvasSync({
         tableData = { columns: payload.columns, rows: payload.rows };
       } else if (payload.kind === "chart") {
         kind = "chart";
-        name = payload.title?.trim() || "数据图表.svg";
+        name = payload.title?.trim() || t`Chart.svg`;
         mimeType = "image/svg+xml";
         const serialized =
           payload.svg ??
@@ -1128,7 +1175,7 @@ export function useChatCanvasSync({
       } else {
         const isHtmlDoc = payload.format === "html";
         kind = isHtmlDoc ? "page" : "text";
-        name = payload.title?.trim() || (isHtmlDoc ? "页面.html" : "文档.md");
+        name = payload.title?.trim() || (isHtmlDoc ? t`Page.html` : t`Document.md`);
         mimeType = isHtmlDoc ? "text/html" : "text/markdown";
         bytes = encoder.encode(payload.content);
       }
@@ -1157,9 +1204,9 @@ export function useChatCanvasSync({
           projectId: projectId || "active",
           cardId: resolvedId,
         });
-        toast.success("已送到画布");
+        toast.success(t`Sent to canvas`);
       } catch {
-        toast.error("送到画布失败，请重试");
+        toast.error(t`Failed to send to canvas. Try again.`);
       }
     },
     [agentId, onOpenCanvasCard, projectId, syncPayloadsDirect],

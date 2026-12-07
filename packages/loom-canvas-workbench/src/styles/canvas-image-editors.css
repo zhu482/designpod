@@ -2,16 +2,16 @@
 /*  IMAGE EDITOR (annotate + adjust)                                  */
 /* =============================================================== */
 
-/* 深色强调色跟随外层 data-openbot-color-scheme。缺省与 tokens.css 一样是深色。*/
-:root:not([data-openbot-color-scheme="light"]) .canvas-workbench {
+/* 深色强调色跟随外层主题，避免浅色主题下误覆盖 --accent。*/
+[data-theme="dark"] .canvas-workbench,
+.dark .canvas-workbench,
+[data-openbot-color-scheme="dark"] .canvas-workbench {
   --accent:       var(--openbot-text-on-accent);
   --accent-hover: var(--openbot-bg-surface);
   --accent-soft:  rgba(250, 250, 250, 0.10);
 }
 
-/* MiniMax-style in-place annotation editor. */
-
-/* MiniMax image annotation — standalone editor, intentionally separate from the legacy annotator. */
+/* In-place image annotation editor (Ethereal Mist & Obsidian AI Studio). */
 .canvas-workbench .minimax-annotation-v2 {
   position: absolute;
   inset: 0;
@@ -24,21 +24,28 @@
 .canvas-workbench .minimax-annotation-toolbar {
   position: absolute;
   left: 50%;
-  top: -58px;
+  top: -72px;
   z-index: 22;
   display: flex;
   align-items: center;
   gap: 2px;
   width: max-content;
-  height: 40px;
-  padding: 4px;
-  border: 1px solid rgba(220, 220, 224, .98);
-  border-radius: 9px;
+  height: 44px;
+  padding: 4px 6px;
+  border: 1px solid var(--canvas-glass-border, var(--openbot-border));
+  border-radius: var(--openbot-radius-pill, 9999px);
   color: var(--openbot-text-primary);
-  background: rgba(255, 255, 255, .98);
-  box-shadow: 0 6px 18px rgba(18, 18, 22, .16);
+  background: var(--canvas-glass-bg, rgba(255, 255, 255, .96));
+  box-shadow: var(--canvas-glass-shadow, 0 8px 24px rgba(20, 21, 24, .08));
   transform: translateX(-50%);
-  backdrop-filter: blur(14px);
+  backdrop-filter: var(--canvas-glass-blur, blur(14px));
+  -webkit-backdrop-filter: var(--canvas-glass-blur, blur(14px));
+}
+[data-theme="dark"] .canvas-workbench .minimax-annotation-toolbar,
+.dark .canvas-workbench .minimax-annotation-toolbar {
+  border-color: rgba(255, 255, 255, .14);
+  background: rgba(26, 27, 31, .96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 .canvas-workbench .minimax-annotation-tools,
 .canvas-workbench .minimax-annotation-colors,
@@ -51,21 +58,34 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: var(--openbot-radius-sm);
+  border-radius: var(--openbot-radius-pill, 9999px);
   color: var(--openbot-text-secondary);
   background: transparent;
   cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
 }
-.canvas-workbench .minimax-annotation-toolbar button:hover:not(:disabled) { background: var(--openbot-bg-grouped); }
-.canvas-workbench .minimax-annotation-toolbar button.is-active { color: var(--openbot-accent-text); background: transparent; }
-.canvas-workbench .minimax-annotation-toolbar button:disabled { cursor: default; }
-.canvas-workbench .minimax-annotation-toolbar button:disabled > svg { opacity: .28; }
+.canvas-workbench .minimax-annotation-toolbar button:hover:not(:disabled) {
+  color: var(--openbot-text-primary);
+  background: var(--openbot-bg-grouped);
+}
+.canvas-workbench .minimax-annotation-toolbar button.is-active {
+  color: var(--openbot-accent-text);
+  background: var(--openbot-bg-grouped);
+  box-shadow: inset 0 0 0 1px var(--openbot-border-strong);
+}
+.canvas-workbench .minimax-annotation-toolbar button:disabled {
+  color: var(--openbot-text-dim);
+  background: transparent;
+  cursor: default;
+}
+.canvas-workbench .minimax-annotation-toolbar button:disabled > svg { opacity: .4; }
 .canvas-workbench .minimax-annotation-toolbar svg { width: 16px; height: 16px; }
+.canvas-workbench .minimax-annotation-line-icon { transform: rotate(-45deg); }
 .canvas-workbench .minimax-annotation-toolbar button[data-tooltip] { position: relative; }
 .canvas-workbench .minimax-annotation-toolbar button[data-tooltip]::before,
 .canvas-workbench .minimax-annotation-toolbar button[data-tooltip]::after {
@@ -83,22 +103,22 @@
   width: 0;
   height: 0;
   border: 4px solid transparent;
-  border-bottom-color: var(--openbot-text-primary);
+  border-bottom-color: var(--openbot-surface-light);
   content: '';
 }
 .canvas-workbench .minimax-annotation-toolbar button[data-tooltip]::after {
   top: calc(100% + 12px);
   max-width: 220px;
-  padding: 6px 8px;
+  padding: 5px 9px;
   border-radius: 7px;
   color: var(--openbot-text-on-light);
   background: var(--openbot-surface-light);
   box-shadow: 0 5px 16px rgba(18, 18, 22, .2);
   content: attr(data-tooltip);
-  font-size: 10px;
-  font-weight: 550;
-  line-height: 1.2;
-  letter-spacing: 0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 .canvas-workbench .minimax-annotation-toolbar button[data-tooltip]:hover::before,
@@ -108,21 +128,42 @@
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
-  transition-delay: 320ms;
+  transition-delay: 280ms;
 }
-.canvas-workbench .minimax-annotation-divider { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--openbot-bg-grouped); }
+.canvas-workbench .minimax-annotation-divider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--openbot-border);
+}
 .canvas-workbench .minimax-annotation-toolbar .minimax-annotation-save {
   margin-left: 2px;
-  color: var(--openbot-text-on-light);
-  background: var(--openbot-surface-light);
+  color: var(--openbot-text-primary);
+  background: var(--openbot-bg-grouped);
+  box-shadow: inset 0 0 0 1px var(--openbot-border);
 }
-.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-save:hover:not(:disabled) { color: var(--openbot-text-on-light); background: var(--openbot-surface-light); }
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-save:hover:not(:disabled) {
+  color: var(--openbot-text-primary);
+  background: var(--openbot-bg-control-active);
+  box-shadow: inset 0 0 0 1px var(--openbot-border-strong);
+}
 .canvas-workbench .minimax-annotation-toolbar .minimax-annotation-regenerate {
-  margin-left: 2px;
+  margin-left: 4px;
   color: var(--openbot-text-on-accent);
   background: var(--openbot-accent);
 }
-.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-regenerate:hover:not(:disabled) { color: var(--openbot-text-on-accent); background: var(--openbot-accent); }
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-regenerate:hover:not(:disabled) {
+  color: var(--openbot-text-on-accent);
+  background: var(--openbot-accent-hover);
+}
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-regenerate:disabled {
+  color: var(--openbot-text-dim);
+  background: var(--openbot-bg-grouped);
+}
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-regenerate:disabled > svg {
+  opacity: .55;
+}
 .canvas-workbench .minimax-annotation-canvas {
   position: absolute;
   inset: 0;
@@ -139,38 +180,52 @@
 .canvas-workbench .minimax-annotation-canvas:not(.tool-select):not(.tool-text) { cursor: crosshair; }
 .canvas-workbench .minimax-annotation-options {
   position: absolute;
-  left: 48px;
-  bottom: calc(100% + 8px);
+  left: 56px;
+  bottom: calc(100% + 10px);
   display: flex;
   align-items: center;
   gap: 2px;
   width: max-content;
-  height: 36px;
-  padding: 4px;
-  border: 1px solid rgba(220, 220, 224, .98);
-  border-radius: 9px;
+  height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--canvas-glass-border, var(--openbot-border));
+  border-radius: var(--openbot-radius-pill, 9999px);
   color: var(--openbot-text-secondary);
-  background: rgba(255, 255, 255, .98);
-  box-shadow: 0 6px 18px rgba(18, 18, 22, .15);
+  background: var(--canvas-glass-bg, rgba(255, 255, 255, .96));
+  box-shadow: var(--canvas-glass-shadow, 0 8px 24px rgba(20, 21, 24, .08));
+  backdrop-filter: var(--canvas-glass-blur, blur(14px));
+  -webkit-backdrop-filter: var(--canvas-glass-blur, blur(14px));
   transform: translateX(-50%);
 }
-.canvas-workbench .minimax-annotation-options.is-ellipse { left: 78px; }
-.canvas-workbench .minimax-annotation-options.is-arrow { left: 108px; }
-.canvas-workbench .minimax-annotation-options.is-line { left: 138px; }
-.canvas-workbench .minimax-annotation-options.is-brush { left: 168px; }
-.canvas-workbench .minimax-annotation-options.is-text { left: 198px; }
-.canvas-workbench .minimax-annotation-options.is-tag { left: 228px; }
-.canvas-workbench .minimax-annotation-options.is-mosaic { left: 258px; }
+[data-theme="dark"] .canvas-workbench .minimax-annotation-options,
+.dark .canvas-workbench .minimax-annotation-options {
+  border-color: rgba(255, 255, 255, .14);
+  background: rgba(26, 27, 31, .96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+.canvas-workbench .minimax-annotation-options.is-ellipse { left: 90px; }
+.canvas-workbench .minimax-annotation-options.is-arrow { left: 124px; }
+.canvas-workbench .minimax-annotation-options.is-line { left: 158px; }
+.canvas-workbench .minimax-annotation-options.is-brush { left: 192px; }
+.canvas-workbench .minimax-annotation-options.is-text { left: 226px; }
+.canvas-workbench .minimax-annotation-options.is-tag { left: 260px; }
+.canvas-workbench .minimax-annotation-options.is-mosaic { left: 294px; }
 .canvas-workbench .minimax-annotation-options-arrow {
   position: absolute;
   left: 50%;
   bottom: -5px;
   width: 8px;
   height: 8px;
-  border-right: 1px solid rgba(220, 220, 224, .98);
-  border-bottom: 1px solid rgba(220, 220, 224, .98);
+  border-right: 1px solid var(--canvas-glass-border, var(--openbot-border));
+  border-bottom: 1px solid var(--canvas-glass-border, var(--openbot-border));
   background: var(--openbot-bg-surface);
   transform: translateX(-50%) rotate(45deg);
+}
+[data-theme="dark"] .canvas-workbench .minimax-annotation-options-arrow,
+.dark .canvas-workbench .minimax-annotation-options-arrow {
+  border-right-color: rgba(255, 255, 255, .14);
+  border-bottom-color: rgba(255, 255, 255, .14);
+  background: rgba(26, 27, 31, .96);
 }
 .canvas-workbench .minimax-annotation-variant,
 .canvas-workbench .minimax-annotation-mosaic-modes,
@@ -183,34 +238,50 @@
 .canvas-workbench .minimax-annotation-toolbar .minimax-annotation-font-button {
   display: inline-flex;
   width: auto;
-  min-width: 55px;
+  min-width: 56px;
   height: 28px;
   gap: 2px;
-  padding: 0 7px;
-  border: 1px solid var(--openbot-border-strong);
-  border-radius: var(--openbot-radius-sm);
-  color: var(--openbot-text-secondary);
+  padding: 0 9px;
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-pill, 9999px);
+  color: var(--openbot-text-primary);
   background: var(--openbot-bg-surface);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .canvas-workbench .minimax-annotation-toolbar .minimax-annotation-font-button.is-open { border-color: var(--openbot-accent); }
 .canvas-workbench .minimax-annotation-font-button svg,
 .canvas-workbench .minimax-annotation-brush-toggle svg { width: 12px; height: 12px; }
-.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-brush-toggle { width: 16px; min-width: 16px; }
-.canvas-workbench .minimax-annotation-colors { gap: 6px; }
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-brush-toggle { width: 20px; min-width: 20px; }
+.canvas-workbench .minimax-annotation-colors { gap: 6px; padding: 0 2px; }
 .canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button {
   width: 20px;
   min-width: 20px;
   height: 20px;
-  border: 1px solid rgba(0,0,0,.1);
-  border-radius: var(--openbot-radius-xs);
+  border: 1px solid rgba(20, 21, 24, .12);
+  border-radius: var(--openbot-radius-pill, 9999px);
   background: var(--annotation-color);
-  color: var(--openbot-text-on-accent);
-  transition: transform 120ms ease;
+  color: #ffffff;
+  transition: transform 120ms ease, box-shadow 120ms ease;
 }
-.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button:hover { transform: scale(1.1); }
-.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button[style*="#FFFFFF"] { color: var(--openbot-text-primary); }
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button:hover {
+  background: var(--annotation-color);
+  color: #ffffff;
+  transform: scale(1.12);
+}
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button.is-active {
+  background: var(--annotation-color);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px var(--openbot-bg-surface), 0 0 0 3.5px var(--openbot-accent);
+}
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button[style*="#FFFFFF"],
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button[style*="#FFFFFF"]:hover,
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button[style*="#FFFFFF"].is-active,
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button[style*="#FFCC00"],
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button[style*="#FFCC00"]:hover,
+.canvas-workbench .minimax-annotation-toolbar .minimax-annotation-colors button[style*="#FFCC00"].is-active {
+  color: #141518;
+}
 .canvas-workbench .minimax-annotation-colors button svg { width: 12px; height: 12px; }
 .canvas-workbench .minimax-annotation-toolbar .minimax-annotation-dots button {
   width: 28px;
@@ -218,7 +289,7 @@
   height: 28px;
 }
 .canvas-workbench .minimax-annotation-dots button i { display: block; border-radius: 50%; background: currentColor; }
-.canvas-workbench .minimax-annotation-dots button.is-active i { background: var(--openbot-accent); }
+.canvas-workbench .minimax-annotation-dots button.is-active i { background: var(--openbot-accent-text); }
 .canvas-workbench .minimax-annotation-strength { display: grid; grid-template-columns: auto 110px 34px; align-items: center; gap: 8px; padding: 0 4px; font-size: 12px; white-space: nowrap; }
 .canvas-workbench .minimax-annotation-strength input {
   width: 110px;
@@ -539,6 +610,12 @@
   background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 6px 20px rgba(20, 21, 24, 0.08);
   padding: 4px 6px;
+}
+[data-theme="dark"] .canvas-workbench .basic-table-artifact-node > .basic-output-edit,
+.dark .canvas-workbench .basic-table-artifact-node > .basic-output-edit {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(26, 27, 31, 0.96);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 .canvas-workbench .basic-table-artifact-node > .basic-output-edit::after {
   content: "";

@@ -10,7 +10,8 @@ import type {
 } from "@opendesignbot/contracts";
 import { consecutiveImageRun, isAttachmentImageMimeType } from "@opendesignbot/contracts";
 import { activeThreadRuns } from "@opendesignbot/core";
-import { BotAvatar, Spinner } from "@opendesignbot/ui-web";
+import { BotAvatar, FailureStateCard, ListSearchInput, Spinner } from "@opendesignbot/ui-web";
+import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot as BotIcon,
@@ -32,6 +33,7 @@ import {
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { MediaLightbox } from "../../../components/MediaLightbox";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { LoomCanvasCardInlinePreview } from "../../../components/messages/LoomCanvasCardInlinePreview";
 import { composerEnterToSendPreference } from "../../../lib/composer/composer-enter-to-send-pref";
@@ -119,6 +121,7 @@ function LoomDockImageTile({
   name: string;
   onZoom: (img: LightboxImage) => void;
 }) {
+  const { t } = useLingui();
   const target = useMemo(() => ({ botId }), [botId]);
   const src = useArtifactImage(target, artifactId, true);
 
@@ -128,7 +131,7 @@ function LoomDockImageTile({
         data-testid={`dock-image-loading-${artifactId}`}
         className="flex h-36 w-full items-center justify-center rounded-xl border border-border/50 bg-muted/60 text-caption text-muted-foreground animate-pulse"
       >
-        加载图片中…
+        {t`Loading image…`}
       </div>
     );
   }
@@ -163,6 +166,7 @@ function DockMessageBubble({
   onZoomImage: (img: LightboxImage) => void;
   onOpenInMain: (botId: string) => void;
 }) {
+  const { t } = useLingui();
   const contextOpenCanvasCard = useOpenCanvasCard();
   const handleOpenCanvasCard = useCallback(
     (ref: CanvasCardRef) => {
@@ -222,7 +226,7 @@ function DockMessageBubble({
                         {parsed.tags.map((tag, tagIdx) => (
                           <span
                             key={`${tag.kind}:${tag.label}:${tagIdx}`}
-                            className="inline-flex max-w-[220px] items-center truncate rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-medium text-primary-foreground/90"
+                            className="inline-flex max-w-[220px] items-center truncate rounded-full bg-primary-foreground/15 px-2 py-0.5 text-caption font-medium text-primary-foreground/90"
                           >
                             {tag.label}
                           </span>
@@ -328,10 +332,10 @@ function DockMessageBubble({
               return (
                 <div
                   key={idx}
-                  className="flex items-center gap-1.5 rounded-xl bg-background/60 px-2.5 py-1.5 text-[11px] text-muted-foreground"
+                  className="flex items-center gap-1.5 rounded-xl bg-background/60 px-2.5 py-1.5 text-caption text-muted-foreground"
                 >
                   <span className="truncate">
-                    已调用 {stepCount} 个步骤
+                    {t`${stepCount} steps invoked`}
                     {lastStep?.label ? ` · ${lastStep.label}` : ""}
                   </span>
                 </div>
@@ -350,8 +354,8 @@ function DockMessageBubble({
                   key={idx}
                   className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-body-sm text-foreground"
                 >
-                  <div className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                    需要你确认
+                  <div className="text-caption font-medium text-amber-700 dark:text-amber-300">
+                    {t`Needs your confirmation`}
                   </div>
                   <div className="mt-0.5">{block.text}</div>
                 </div>
@@ -364,12 +368,12 @@ function DockMessageBubble({
         {!isUser && plainText ? (
           <button
             type="button"
-            aria-label="复制回复"
+            aria-label={t`Copy reply`}
             onClick={() => void copyReply()}
-            className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground"
+            className="mt-1.5 inline-flex items-center gap-1 text-caption text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground"
           >
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-            <span>{copied ? "已复制" : "复制"}</span>
+            <span>{copied ? t`Copied` : t`Copy`}</span>
           </button>
         ) : null}
       </div>
@@ -395,6 +399,7 @@ export function LoomDockChatPopover({
   onOpenSettings?: () => void;
   onZoomImage: (img: LightboxImage) => void;
 }) {
+  const { t } = useLingui();
   const spaceRpc = useSpaceRpc();
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
@@ -462,7 +467,7 @@ export function LoomDockChatPopover({
     async (targetBotId: string, externalSignal?: AbortSignal): Promise<ThreadSnapshot> => {
       const controller = new AbortController();
       const timeoutId = window.setTimeout(
-        () => controller.abort(new Error("加载对话超时，请点击重试")),
+        () => controller.abort(new Error(t`Loading conversation timed out. Please retry.`)),
         DOCK_THREAD_FETCH_TIMEOUT_MS,
       );
       const onExternalAbort = () => controller.abort(externalSignal?.reason);
@@ -493,7 +498,7 @@ export function LoomDockChatPopover({
         externalSignal?.removeEventListener("abort", onExternalAbort);
       }
     },
-    [queries, queryClient, scrollToBottom, spaceRpc],
+    [queries, queryClient, scrollToBottom, spaceRpc, t],
   );
 
   const refreshThreadRef = useRef<(id: string) => Promise<ThreadSnapshot>>((id) =>
@@ -565,7 +570,7 @@ export function LoomDockChatPopover({
       })
       .catch((err) => {
         if (!abort.signal.aborted && !snapshotRef.current) {
-          setLoadError(errorText(err, "加载对话失败"));
+          setLoadError(errorText(err, t`Failed to load conversation`));
         }
       })
       .finally(() => {
@@ -575,7 +580,7 @@ export function LoomDockChatPopover({
     return () => {
       abort.abort();
     };
-  }, [botId, queryClient, refreshThread, reloadNonce, scrollToBottom, threadQueryKey]);
+  }, [botId, queryClient, refreshThread, reloadNonce, scrollToBottom, t, threadQueryKey]);
 
   const runningRuns = snapshot ? activeThreadRuns(snapshot) : [];
   const isWorking = runningRuns.length > 0 || bot.status === "working";
@@ -600,7 +605,11 @@ export function LoomDockChatPopover({
   useEffect(() => {
     if (visibleMessages.length > 0) scrollToBottom();
   }, [scrollToBottom, visibleMessages.length]);
-  const statusSubtitle = isWorking ? "正在思考…" : bot.unread ? "有新消息" : "随时待命";
+  const statusSubtitle = isWorking
+    ? t`Thinking…`
+    : bot.unread
+      ? t`New message`
+      : t`Ready`;
   const memberName = useCallback(
     (id: string | undefined) => (id ? botsRef.current.find((b) => b.id === id)?.name : undefined),
     [],
@@ -617,221 +626,223 @@ export function LoomDockChatPopover({
   return (
     <LoomCanvasNavigationProvider agentId={botId} onOpenCanvasCard={() => onOpenInMain(botId)}>
       <RemoteImagesContext.Provider value={true}>
-      <FileDropZoneContext.Provider value={panelEl}>
-      <section
-        ref={setPanelEl}
-        data-testid="agent-dock-panel"
-        data-floating-chat-drop-zone="true"
-        aria-label={`与 ${bot.name} 对话`}
-        className="relative flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-border/80 bg-card shadow-none"
-      >
-        {/* Header */}
-        <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <BotAvatar
-              avatarSet={bot.avatarSet}
-              color={bot.color}
-              identity={bot.id}
-              size={34}
-              status={bot.status}
-            />
-            <div className="min-w-0">
-              <div className="truncate text-body font-semibold text-foreground">{bot.name}</div>
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <span
-                  className={`size-1.5 rounded-full ${
-                    isWorking
-                      ? "bg-emerald-500 animate-pulse"
-                      : bot.unread
-                        ? "bg-amber-500"
-                        : "bg-emerald-500/80"
-                  }`}
+        <FileDropZoneContext.Provider value={panelEl}>
+          <section
+            ref={setPanelEl}
+            data-testid="agent-dock-panel"
+            data-floating-chat-drop-zone="true"
+            aria-label={t`Chat with ${bot.name}`}
+            className="relative flex h-full w-full flex-col overflow-hidden rounded-[22px] border border-border/80 bg-card shadow-none"
+          >
+            {/* Header */}
+            <header className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-card px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <BotAvatar
+                  avatarSet={bot.avatarSet}
+                  color={bot.color}
+                  identity={bot.id}
+                  size={34}
+                  status={bot.status}
                 />
-                <span>{statusSubtitle}</span>
+                <div className="min-w-0">
+                  <div className="truncate text-body font-semibold text-foreground">{bot.name}</div>
+                  <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        isWorking
+                          ? "bg-emerald-500 animate-pulse"
+                          : bot.unread
+                            ? "bg-amber-500"
+                            : "bg-emerald-500/80"
+                      }`}
+                    />
+                    <span>{statusSubtitle}</span>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
 
-          <div className="relative flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              aria-label="刷新对话"
-              title="刷新对话"
-              onClick={() => void refreshThread(botId)}
-              className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <RefreshCw className="size-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label="在主窗口打开"
-              title="在主窗口打开"
-              data-testid="agent-dock-open-main"
-              onClick={() => onOpenInMain(botId)}
-              className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <Maximize2 className="size-3.5" />
-            </button>
-            {onUnpinBot || onOpenSettings ? (
-              <button
-                type="button"
-                aria-label="更多操作"
-                title="更多操作"
-                data-testid="agent-dock-more-btn"
-                onClick={() => setHeaderMenuOpen((v) => !v)}
-                className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              >
-                <Ellipsis className="size-4" />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              aria-label="收起停靠栏"
-              title="收起"
-              data-testid="agent-dock-close"
-              onClick={onClose}
-              className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
-
-            {headerMenuOpen ? (
-              <div
-                data-testid="agent-dock-header-menu"
-                className="absolute end-0 top-9 z-30 min-w-36 rounded-2xl border border-border/80 bg-card p-1.5 shadow-sm"
-              >
-                {onUnpinBot ? (
+              <div className="relative flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  aria-label={t`Refresh conversation`}
+                  title={t`Refresh conversation`}
+                  onClick={() => void refreshThread(botId)}
+                  className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <RefreshCw className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t`Open in main window`}
+                  title={t`Open in main window`}
+                  data-testid="agent-dock-open-main"
+                  onClick={() => onOpenInMain(botId)}
+                  className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <Maximize2 className="size-3.5" />
+                </button>
+                {onUnpinBot || onOpenSettings ? (
                   <button
                     type="button"
-                    data-testid="agent-dock-header-unpin"
-                    onClick={() => {
-                      setHeaderMenuOpen(false);
-                      onUnpinBot(botId);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
+                    aria-label={t`More actions`}
+                    title={t`More actions`}
+                    data-testid="agent-dock-more-btn"
+                    onClick={() => setHeaderMenuOpen((v) => !v)}
+                    className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   >
-                    <PanelRightClose className="size-3.5 text-muted-foreground" />
-                    <span>移出停靠栏</span>
+                    <Ellipsis className="size-4" />
                   </button>
                 ) : null}
-                {onOpenSettings ? (
-                  <button
-                    type="button"
-                    data-testid="agent-dock-header-settings"
-                    onClick={() => {
-                      setHeaderMenuOpen(false);
-                      onOpenSettings();
-                    }}
-                    className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
+                <button
+                  type="button"
+                  aria-label={t`Collapse dock`}
+                  title={t`Collapse`}
+                  data-testid="agent-dock-close"
+                  onClick={onClose}
+                  className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <X className="size-4" />
+                </button>
+
+                {headerMenuOpen ? (
+                  <div
+                    data-testid="agent-dock-header-menu"
+                    className="absolute end-0 top-9 z-30 min-w-36 rounded-2xl border border-border/80 bg-card p-1.5 shadow-sm"
                   >
-                    <Settings className="size-3.5 text-muted-foreground" />
-                    <span>停靠栏设置</span>
-                  </button>
+                    {onUnpinBot ? (
+                      <button
+                        type="button"
+                        data-testid="agent-dock-header-unpin"
+                        onClick={() => {
+                          setHeaderMenuOpen(false);
+                          onUnpinBot(botId);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
+                      >
+                        <PanelRightClose className="size-3.5 text-muted-foreground" />
+                        <span>{t`Remove from dock`}</span>
+                      </button>
+                    ) : null}
+                    {onOpenSettings ? (
+                      <button
+                        type="button"
+                        data-testid="agent-dock-header-settings"
+                        onClick={() => {
+                          setHeaderMenuOpen(false);
+                          onOpenSettings();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
+                      >
+                        <Settings className="size-3.5 text-muted-foreground" />
+                        <span>{t`Dock settings`}</span>
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
+              </div>
+            </header>
+
+            {/* Active run bar */}
+            {isWorking ? (
+              <div className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-emerald-500/8 px-4 py-1.5 text-caption">
+                <span className="flex items-center gap-1.5 font-medium text-foreground">
+                  <Spinner className="size-3" />
+                  <span>{t`Assistant is working on the current task…`}</span>
+                </span>
+                <button
+                  type="button"
+                  data-testid="agent-dock-stop"
+                  onClick={() => void spaceRpc.threads.stop({ botId })}
+                  className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-caption font-medium text-foreground shadow-2xs hover:bg-secondary"
+                >
+                  <Square className="size-2.5 fill-current" />
+                  <span>{t`Stop`}</span>
+                </button>
               </div>
             ) : null}
-          </div>
-        </header>
 
-        {/* Active run bar */}
-        {isWorking ? (
-          <div className="relative z-10 flex shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-emerald-500/8 px-4 py-1.5 text-caption">
-            <span className="flex items-center gap-1.5 font-medium text-foreground">
-              <Spinner className="size-3" />
-              <span>助手正在处理当前任务…</span>
-            </span>
-            <button
-              type="button"
-              data-testid="agent-dock-stop"
-              onClick={() => void spaceRpc.threads.stop({ botId })}
-              className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-[11px] font-medium text-foreground shadow-2xs hover:bg-secondary"
+            {/* Transcript */}
+            <div
+              ref={scrollRef}
+              className="rk-scroll relative z-10 min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
             >
-              <Square className="size-2.5 fill-current" />
-              <span>停止</span>
-            </button>
-          </div>
-        ) : null}
+              {loading && !snapshot ? (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-body-sm text-muted-foreground">
+                  <Spinner className="size-4" />
+                  <span>{t`Loading recent messages…`}</span>
+                </div>
+              ) : loadError && !snapshot ? (
+                <div className="flex h-full items-center justify-center px-3">
+                  <FailureStateCard
+                    variant="card"
+                    tone="error"
+                    title={t`Failed to load conversation`}
+                    reason={loadError}
+                    primaryAction={{
+                      label: t`Retry`,
+                      onClick: () => setReloadNonce((n) => n + 1),
+                    }}
+                  />
+                </div>
+              ) : visibleMessages.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
+                  <p className="text-body-sm font-medium text-foreground">
+                    {t`Start chatting with ${bot.name} anytime`}
+                  </p>
+                  <p className="text-caption text-muted-foreground">
+                    {t`Paste screenshots or drag images directly. Reply images support HD preview.`}
+                  </p>
+                </div>
+              ) : (
+                visibleMessages.map((msg) => (
+                  <DockMessageBubble
+                    key={msg.id}
+                    botId={botId}
+                    message={msg}
+                    onZoomImage={onZoomImage}
+                    onOpenInMain={onOpenInMain}
+                  />
+                ))
+              )}
+            </div>
 
-        {/* Transcript */}
-        <div
-          ref={scrollRef}
-          className="rk-scroll relative z-10 min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
-        >
-          {loading && !snapshot ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-body-sm text-muted-foreground">
-              <Spinner className="size-4" />
-              <span>加载最近对话…</span>
-            </div>
-          ) : loadError && !snapshot ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
-              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-body-sm text-destructive">
-                {loadError}
-              </div>
-              <button
-                type="button"
-                onClick={() => setReloadNonce((n) => n + 1)}
-                className="rounded-full border border-border bg-card px-3.5 py-1.5 text-caption font-medium text-foreground transition-colors hover:bg-secondary"
-              >
-                重试加载
-              </button>
-            </div>
-          ) : visibleMessages.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
-              <p className="text-body-sm font-medium text-foreground">随时向 {bot.name} 发起对话</p>
-              <p className="text-caption text-muted-foreground">
-                支持直接粘贴截图或拖入图片，回复里的图片也能高清预览。
-              </p>
-            </div>
-          ) : (
-            visibleMessages.map((msg) => (
-              <DockMessageBubble
-                key={msg.id}
-                botId={botId}
-                message={msg}
-                onZoomImage={onZoomImage}
-                onOpenInMain={onOpenInMain}
-              />
-            ))
-          )}
-        </div>
-
-        {/* Shared Canvas Composer (exact same component, styling & capabilities) */}
-        <ChatComposerArea
-          embedded
-          composer={composer}
-          inGroup={false}
-          groupId={undefined}
-          active={bot}
-          activeGroup={undefined}
-          activeSnapshot={snapshot}
-          meId={bootstrapMe?.userId}
-          memberName={memberName}
-          recordingSkill={false}
-          running={isWorking}
-          enterToSend={enterToSend}
-          modelPicker={chatPreferences.composerModelPicker ? {} : null}
-          onBotSaved={handleBotSaved}
-          phoneCallsEnabled={bootstrapMe?.phoneCallsEnabled === true}
-          dictationTranscribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
-          artifactTarget={{ botId }}
-          mentionTargets={composerMentionTargets}
-          agentSkills={agentSkills}
-          onSlashOpen={refreshAgentSkills}
-          openSettings={() => {
-            if (onOpenSettings) onOpenSettings();
-            else onOpenInMain(botId);
-          }}
-          openChatSettings={(_, targetId) => onOpenInMain(targetId)}
-          setPanel={() => undefined}
-          setModelFocusRequest={() => undefined}
-          loomAgentId={botId}
-          onOpenLibrary={() => onOpenInMain(botId)}
-          onOpenWorkflows={() => onOpenInMain(botId)}
-          onOpenSchedule={() => onOpenInMain(botId)}
-          onOpenInspiration={() => onOpenInMain(botId)}
-        />
-      </section>
-      </FileDropZoneContext.Provider>
+            {/* Shared Canvas Composer (exact same component, styling & capabilities) */}
+            <ChatComposerArea
+              embedded
+              composer={composer}
+              inGroup={false}
+              groupId={undefined}
+              active={bot}
+              activeGroup={undefined}
+              activeSnapshot={snapshot}
+              meId={bootstrapMe?.userId}
+              memberName={memberName}
+              recordingSkill={false}
+              running={isWorking}
+              enterToSend={enterToSend}
+              modelPicker={chatPreferences.composerModelPicker ? {} : null}
+              onBotSaved={handleBotSaved}
+              phoneCallsEnabled={bootstrapMe?.phoneCallsEnabled === true}
+              dictationTranscribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
+              artifactTarget={{ botId }}
+              mentionTargets={composerMentionTargets}
+              agentSkills={agentSkills}
+              onSlashOpen={refreshAgentSkills}
+              openSettings={() => {
+                if (onOpenSettings) onOpenSettings();
+                else onOpenInMain(botId);
+              }}
+              openChatSettings={(_, targetId) => onOpenInMain(targetId)}
+              setPanel={() => undefined}
+              setModelFocusRequest={() => undefined}
+              loomAgentId={botId}
+              onOpenLibrary={() => onOpenInMain(botId)}
+              onOpenWorkflows={() => onOpenInMain(botId)}
+              onOpenSchedule={() => onOpenInMain(botId)}
+              onOpenInspiration={() => onOpenInMain(botId)}
+            />
+          </section>
+        </FileDropZoneContext.Provider>
       </RemoteImagesContext.Provider>
     </LoomCanvasNavigationProvider>
   );
@@ -853,6 +864,7 @@ function LoomMultiBotDock({
   onOpenInMain: (botId: string) => void;
   onOpenSettings?: () => void;
 }) {
+  const { t } = useLingui();
   const dockConfig = agentDockPreference.use();
   const [openBotId, setOpenBotIdState] = useState<string | null>(null);
   const [lastBotId, setLastBotId] = useState<string | null>(null);
@@ -909,17 +921,14 @@ function LoomMultiBotDock({
     [standalone, onExpandedChange],
   );
 
-  const setOpenBotId = useCallback(
-    (next: string | null) => {
-      setOpenBotIdState(next);
-      if (next) {
-        setLastBotId(next);
-        setAddMenuOpen(false);
-        setContextMenu(null);
-      }
-    },
-    [],
-  );
+  const setOpenBotId = useCallback((next: string | null) => {
+    setOpenBotIdState(next);
+    if (next) {
+      setLastBotId(next);
+      setAddMenuOpen(false);
+      setContextMenu(null);
+    }
+  }, []);
 
   const anyFloatingPanelOpen = Boolean(openBotId || addMenuOpen || contextMenu);
 
@@ -1183,7 +1192,7 @@ function LoomMultiBotDock({
   return (
     <>
       {/* Click-outside backdrop stays z-40 while both rail & popover are z-50 */}
-      {(addMenuOpen || contextMenu || (openBotId && dockConfig.autoHideOnBlur)) ? (
+      {addMenuOpen || contextMenu || (openBotId && dockConfig.autoHideOnBlur) ? (
         <div
           aria-hidden="true"
           data-testid="agent-dock-backdrop"
@@ -1201,8 +1210,12 @@ function LoomMultiBotDock({
         <button
           type="button"
           data-testid="agent-dock-handle"
-          aria-label="展开智能体停靠栏"
-          title={`展开智能体停靠栏${dockConfig.shortcut ? ` (${dockConfig.shortcut})` : ""}`}
+          aria-label={t`Expand agent dock`}
+          title={
+            dockConfig.shortcut
+              ? t`Expand agent dock (${dockConfig.shortcut})`
+              : t`Expand agent dock`
+          }
           style={{ top: `${effectiveYPercent}%` }}
           onClick={() => setRailUntucked(true)}
           onMouseEnter={() => {
@@ -1219,7 +1232,7 @@ function LoomMultiBotDock({
       ) : (
         <aside
           data-testid="agent-dock-rail"
-          aria-label="智能体停靠栏"
+          aria-label={t`Agent dock`}
           style={standalone ? undefined : { top: `${effectiveYPercent}%` }}
           onPointerDown={handleRailSurfacePointerDown}
           onMouseEnter={() => {
@@ -1232,9 +1245,7 @@ function LoomMultiBotDock({
             scheduleTuckIfIdle();
           }}
           className={`fixed z-50 flex w-[60px] cursor-grab flex-col items-center border bg-card px-1 py-2 shadow-none active:cursor-grabbing ${
-            standalone
-              ? "top-[calc(50%-32px)] transition-none"
-              : "-translate-y-1/2"
+            standalone ? "top-[calc(50%-32px)] transition-none" : "-translate-y-1/2"
           } ${
             dragYPercent !== null
               ? "border-primary/45 transition-none"
@@ -1248,14 +1259,14 @@ function LoomMultiBotDock({
           {/* Invisible edge-hover drag zones (top, bottom, outer rim) — no visible gray bar */}
           <span
             aria-hidden="true"
-            title="拖动边缘调整停靠栏位置，双击居中"
+            title={t`Drag edge to reposition dock, double-click to center`}
             onPointerDown={handleRailDragStart}
             onDoubleClick={() => commitOffsetYPercent(50)}
             className="absolute inset-x-0 top-0 z-10 h-3 cursor-grab select-none active:cursor-grabbing"
           />
           <span
             aria-hidden="true"
-            title="拖动边缘调整停靠栏位置，双击居中"
+            title={t`Drag edge to reposition dock, double-click to center`}
             onPointerDown={handleRailDragStart}
             onDoubleClick={() => commitOffsetYPercent(50)}
             className={`absolute inset-y-2 z-10 w-2.5 cursor-grab select-none active:cursor-grabbing ${
@@ -1264,15 +1275,15 @@ function LoomMultiBotDock({
           />
           <span
             data-testid="agent-dock-drag-handle"
-            aria-label="上下拖动停靠栏位置"
-            title="拖动边缘调整停靠栏位置，双击居中"
+            aria-label={t`Drag dock vertically`}
+            title={t`Drag edge to reposition dock, double-click to center`}
             onPointerDown={handleRailDragStart}
             onDoubleClick={() => commitOffsetYPercent(50)}
             className="absolute inset-x-0 bottom-0 z-10 h-3 cursor-grab select-none active:cursor-grabbing"
           />
           {/* Multi-Bot Seat List */}
           <nav
-            aria-label="停靠栏助手列表"
+            aria-label={t`Docked assistants`}
             onScroll={() => setHoveredSeat(null)}
             className="flex max-h-[min(58vh,400px)] w-full flex-col items-center gap-1.5 overflow-y-auto overflow-x-visible py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
@@ -1286,8 +1297,14 @@ function LoomMultiBotDock({
                     type="button"
                     draggable
                     data-testid={`agent-dock-seat-${bot.id}`}
-                    aria-label={`与 ${bot.name} 对话`}
-                    title={standalone ? `${bot.name}${isWorking ? " · 处理中" : ""}` : undefined}
+                    aria-label={t`Chat with ${bot.name}`}
+                    title={
+                      standalone
+                        ? isWorking
+                          ? t`${bot.name} · Working`
+                          : bot.name
+                        : undefined
+                    }
                     aria-pressed={selected}
                     onDragStart={() => {
                       setHoveredSeat(null);
@@ -1347,12 +1364,12 @@ function LoomMultiBotDock({
                     </span>
                     {isWorking ? (
                       <span
-                        aria-label="运行中"
+                        aria-label={t`Working`}
                         className="absolute end-1 bottom-1 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card animate-pulse"
                       />
                     ) : bot.unread ? (
                       <span
-                        aria-label="未读消息"
+                        aria-label={t`Unread message`}
                         className="absolute end-1 bottom-1 size-2.5 rounded-full bg-amber-500 ring-2 ring-card"
                       />
                     ) : null}
@@ -1370,12 +1387,10 @@ function LoomMultiBotDock({
           <div
             data-testid="agent-dock-add-section"
             data-expanded={
-              railHovered || addMenuOpen || Boolean(openBotId) || pinnedBots.length === 0
-                ? "true"
-                : "false"
+              railHovered || addMenuOpen || openBotId || pinnedBots.length === 0 ? "true" : "false"
             }
             className={`relative flex w-full flex-col items-center transition-all duration-150 ${
-              railHovered || addMenuOpen || Boolean(openBotId) || pinnedBots.length === 0
+              railHovered || addMenuOpen || openBotId || pinnedBots.length === 0
                 ? "mt-1 max-h-14 overflow-visible opacity-100"
                 : "pointer-events-none max-h-0 overflow-hidden opacity-0"
             }`}
@@ -1384,8 +1399,8 @@ function LoomMultiBotDock({
             <button
               type="button"
               data-testid="agent-dock-add-btn"
-              aria-label="管理停靠栏助手"
-              title="添加或管理助手"
+              aria-label={t`Manage dock assistants`}
+              title={t`Add or manage assistants`}
               aria-expanded={addMenuOpen}
               onClick={() => {
                 setContextMenu(null);
@@ -1409,18 +1424,19 @@ function LoomMultiBotDock({
                   isLeft ? "start-[66px]" : "end-[66px]"
                 }`}
               >
-                <div className="px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-                  添加到停靠栏
+                <div className="px-2.5 py-1 text-caption font-medium text-muted-foreground">
+                  {t`Add to dock`}
                 </div>
                 {unpinnedBots.length > 5 ? (
-                  <div className="relative mx-1 mb-1">
-                    <Search className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      type="search"
-                      value={addQuery}
-                      onChange={(e) => setAddQuery(e.target.value)}
-                      placeholder="搜索助手…"
-                      className="h-8 w-full rounded-xl border border-border/60 bg-background/80 ps-8 pe-2 text-body-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  <div className="mx-1 mb-1">
+                    <ListSearchInput
+                      query={addQuery}
+                      setQuery={setAddQuery}
+                      label={t`Search assistants`}
+                      placeholder={t`Search assistants…`}
+                      shape="default"
+                      size="sm"
+                      surface="muted"
                     />
                   </div>
                 ) : null}
@@ -1446,7 +1462,9 @@ function LoomMultiBotDock({
                     ))
                   ) : (
                     <div className="px-2.5 py-2 text-caption text-muted-foreground">
-                      {unpinnedBots.length === 0 ? "全部助手已在停靠栏中" : "未找到匹配助手"}
+                      {unpinnedBots.length === 0
+                        ? t`All assistants are in the dock`
+                        : t`No matching assistants`}
                     </div>
                   )}
                 </div>
@@ -1465,7 +1483,7 @@ function LoomMultiBotDock({
                       className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
                     >
                       <Settings className="size-3.5 text-muted-foreground" />
-                      <span>管理停靠栏设置</span>
+                      <span>{t`Manage dock settings`}</span>
                     </button>
                   </>
                 ) : null}
@@ -1483,12 +1501,11 @@ function LoomMultiBotDock({
         <div
           aria-hidden="true"
           style={{ top: `${hoveredSeat.centerY}px` }}
-          className={`pointer-events-none fixed z-[60] -translate-y-1/2 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-primary-foreground shadow-none ${
+          className={`pointer-events-none fixed z-[60] -translate-y-1/2 rounded-full bg-primary px-2.5 py-1 text-caption font-medium whitespace-nowrap text-primary-foreground shadow-none ${
             isLeft ? "start-[70px]" : "end-[70px]"
           }`}
         >
-          {hoveredSeat.name}
-          {hoveredSeat.working ? " · 处理中" : ""}
+          {hoveredSeat.working ? t`${hoveredSeat.name} · Working` : hoveredSeat.name}
         </div>
       ) : null}
 
@@ -1512,7 +1529,7 @@ function LoomMultiBotDock({
             className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
           >
             <Maximize2 className="size-3.5 text-muted-foreground" />
-            <span>在主窗口打开</span>
+            <span>{t`Open in main window`}</span>
           </button>
           <button
             type="button"
@@ -1521,7 +1538,7 @@ function LoomMultiBotDock({
             className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
           >
             <PanelRightClose className="size-3.5 text-muted-foreground" />
-            <span>移出停靠栏</span>
+            <span>{t`Remove from dock`}</span>
           </button>
           {onOpenSettings ? (
             <button
@@ -1534,7 +1551,7 @@ function LoomMultiBotDock({
               className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-foreground transition-colors hover:bg-secondary"
             >
               <Settings className="size-3.5 text-muted-foreground" />
-              <span>停靠栏设置</span>
+              <span>{t`Dock settings`}</span>
             </button>
           ) : null}
           <div className="my-1 h-px bg-border/60" />
@@ -1544,7 +1561,7 @@ function LoomMultiBotDock({
             className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
             <EyeOff className="size-3.5" />
-            <span>关闭停靠栏</span>
+            <span>{t`Turn off dock`}</span>
           </button>
         </div>
       ) : null}
@@ -1590,46 +1607,23 @@ function LoomMultiBotDock({
         </div>
       ) : null}
 
-      {/* Shared High-Res Image Lightbox */}
+      {/* Unified High-Res Image Lightbox */}
       {lightbox ? (
-        <div
-          data-testid="agent-dock-lightbox"
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
-          onClick={() => setLightbox(null)}
+        <MediaLightbox
+          open
+          testId="agent-dock-lightbox"
+          onClose={() => setLightbox(null)}
+          title={lightbox.name}
+          downloadHref={lightbox.src}
+          downloadFilename={lightbox.name}
+          closeLabel={t`Close preview`}
         >
-          <div
-            className="mb-3 flex w-full max-w-2xl items-center justify-between text-white"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <span className="truncate text-body-sm font-medium">{lightbox.name}</span>
-            <div className="flex items-center gap-2">
-              <a
-                href={lightbox.src}
-                download={lightbox.name}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 text-caption font-medium text-white hover:bg-white/25"
-              >
-                <Download className="size-3.5" />
-                <span>下载</span>
-              </a>
-              <button
-                type="button"
-                aria-label="关闭大图"
-                onClick={() => setLightbox(null)}
-                className="flex size-8 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-          </div>
           <img
             src={lightbox.src}
             alt={lightbox.name}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[82vh] max-w-full rounded-xl object-contain shadow-2xl"
+            className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl"
           />
-        </div>
+        </MediaLightbox>
       ) : null}
     </>
   );

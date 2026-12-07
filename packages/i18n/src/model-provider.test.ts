@@ -6,7 +6,7 @@ import {
 } from "@opendesignbot/contracts";
 import { botModelState, connectedModelChoices } from "@opendesignbot/core";
 import { afterEach, expect, it } from "vitest";
-import { messages as germanMessages } from "../locales/de/messages.po";
+import { messages as zhCnMessages } from "../locales/zh-CN/messages.po";
 import { localizeModelEntry } from "./model-provider";
 
 afterEach(() => i18n.activate("en"));
@@ -159,12 +159,12 @@ it("labels chat choices by the serving credential regardless of list order", () 
   }
 });
 
-it("uses existing generated ids in the real compiled German catalog", () => {
-  i18n.load("de", germanMessages);
-  i18n.activate("de");
+it("uses existing generated ids in the real compiled Chinese catalog", () => {
+  i18n.load("zh-CN", zhCnMessages);
+  i18n.activate("zh-CN");
   for (const [subscriptionName, subscriptionNameId, expected] of [
-    ["Claude subscription", "oCbawp", "Claude-Abonnement"],
-    ["ChatGPT subscription", "XrwIDk", "ChatGPT-Abonnement"],
+    ["Claude subscription", "oCbawp", "Claude 订阅"],
+    ["ChatGPT subscription", "XrwIDk", "ChatGPT 订阅"],
   ]) {
     const entry = {
       provider: "example",

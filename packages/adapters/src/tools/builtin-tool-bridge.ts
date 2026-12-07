@@ -33,6 +33,8 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "shell",
   "user_computer_list",
   "user_computer_shell",
+  "user_computer_observe",
+  "user_computer_act",
   "read_file",
   "write_file",
   "list_files",
@@ -72,7 +74,12 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "loom_generate_artifact",
   "loom_generate_media",
   "loom_search_library_assets",
+  "loom_use_library_asset",
   "loom_design_system",
+  "loom_inspiration",
+  "loom_save_workflow",
+  "loom_browser",
+  "loom_user_chrome",
 ]);
 
 const FLEET_NAMES: ReadonlySet<string> = new Set(FLEET_TOOL_NAMES);

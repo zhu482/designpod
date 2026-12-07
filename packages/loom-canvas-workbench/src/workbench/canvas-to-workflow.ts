@@ -8,6 +8,7 @@ import type { CanvasBasicNode } from './BasicCanvasNode';
 import type { WorkbenchImage } from './ImageAssetNode';
 import type { CanvasEdge } from './model/canvas-domain';
 import type { CanvasFormCardNode } from './CanvasFormCard';
+import { getCanvasActiveLocale } from '../platform/canvas-locale';
 
 export type CanvasToWorkflowInput = {
   selectedNodes: readonly Node[];
@@ -123,6 +124,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
     });
   }
 
+  const isZh = getCanvasActiveLocale() === 'zh-CN';
   const triggerId = makeWorkflowNodeId('trigger', 0);
   const nodes: CanvasWorkflowGraphNode[] = [
     {
@@ -147,7 +149,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
     if (rfNode.type === 'imageAsset') {
       const image = imageById.get(rfNode.id);
       const prompt = (image?.prompt ?? '').trim();
-      const name = (image?.name ?? '参考图片').trim();
+      const name = (image?.name ?? (isZh ? '参考图片' : 'Reference image')).trim();
       if (prompt || hasUpstream) {
         const newId = makeWorkflowNodeId('image', index);
         oldToNewId.set(rfNode.id, newId);
@@ -161,7 +163,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
             artifactKind: 'image',
             media: 'image',
             artifactTitle: name,
-            prompt: prompt || `基于上游素材生成：${name}`,
+            prompt: prompt || (isZh ? `基于上游素材生成：${name}` : `Generate from upstream: ${name}`),
             aspect: normalizeAspect(image?.ratio),
             ...(image?.model ? { model: image.model } : {}),
             autoToCanvas: true,
@@ -178,7 +180,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
           at,
           fields: {
             label: name,
-            text: `参考图片：${name}${image?.path ? ` (${image.path})` : ''}`,
+            text: `${isZh ? '参考图片：' : 'Reference image: '}${name}${image?.path ? ` (${image.path})` : ''}`,
           },
         });
       }
@@ -188,7 +190,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
     if (rfNode.type === 'promptCard') {
       const rawData = rfNode.data as { card?: { text?: string } } | undefined;
       const text = (rawData?.card?.text || '').trim();
-      const label = text ? text.slice(0, 16) : '提示词素材';
+      const label = text ? text.slice(0, 16) : (isZh ? '提示词素材' : 'Prompt asset');
       const newId = makeWorkflowNodeId('asset', index);
       oldToNewId.set(rfNode.id, newId);
       newNodeKinds.set(newId, 'asset');
@@ -208,7 +210,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
     if (rfNode.type === 'canvasForm') {
       const form = formById.get(rfNode.id);
       if (!form) return;
-      const label = (form.title || '表单节点').trim();
+      const label = (form.title || (isZh ? '表单节点' : 'Form step')).trim();
       titleParts.push(label);
       const kind = form.role === 'trigger'
         ? 'trigger'
@@ -241,7 +243,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
 
     if (rfNode.type === 'workbenchCard') {
       const rawData = rfNode.data as { instance?: { title?: string; prompt?: string } } | undefined;
-      const label = (rawData?.instance?.title || '生图任务').trim();
+      const label = (rawData?.instance?.title || (isZh ? '生图任务' : 'Image task')).trim();
       const prompt = (rawData?.instance?.prompt || '').trim();
       const newId = makeWorkflowNodeId('image', index);
       oldToNewId.set(rfNode.id, newId);
@@ -266,7 +268,7 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
     // basicCanvas
     const basic = basicById.get(rfNode.id);
     if (!basic) return;
-    const label = (basic.title || '画布卡片').trim();
+    const label = (basic.title || (isZh ? '画布卡片' : 'Canvas card')).trim();
     titleParts.push(label);
 
     if (basic.kind === 'video') {
@@ -304,7 +306,11 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
           artifactKind: isSlides ? 'presentation' : 'webpage',
           media: 'image',
           artifactTitle: label,
-          prompt: (basic.text || '').trim() || `生成${isSlides ? '演示文稿' : '网页'}：${label}`,
+          prompt:
+            (basic.text || '').trim() ||
+            (isZh
+              ? `生成${isSlides ? '演示文稿' : '网页'}：${label}`
+              : `Generate ${isSlides ? 'slides' : 'webpage'}: ${label}`),
           autoToCanvas: true,
         },
       });
@@ -323,7 +329,9 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
           artifactKind: 'whiteboard',
           media: 'image',
           artifactTitle: label,
-          prompt: (basic.text || '').trim() || `生成推演白板：${label}`,
+          prompt:
+            (basic.text || '').trim() ||
+            (isZh ? `生成推演白板：${label}` : `Generate whiteboard: ${label}`),
           autoToCanvas: true,
         },
       });
@@ -366,7 +374,9 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
           artifactKind: 'doc',
           media: 'image',
           artifactTitle: label,
-          prompt: (basic.textInstruction || basic.text || '').trim() || `根据上游内容整理文档：${label}`,
+          prompt:
+            (basic.textInstruction || basic.text || '').trim() ||
+            (isZh ? `根据上游内容整理文档：${label}` : `Synthesize document from upstream: ${label}`),
           autoToCanvas: true,
         },
       });
@@ -423,7 +433,9 @@ export function buildWorkflowGraphFromCanvasSelection(input: CanvasToWorkflowInp
   const conciseTitle = input.defaultTitle?.trim()
     || (titleParts.length >= 2
       ? `${titleParts[0]!.slice(0, 10)} → ${titleParts[titleParts.length - 1]!.slice(0, 10)}`
-      : `${titleParts[0]?.slice(0, 18) || '画布流程'} 工作流`);
+      : isZh
+        ? `${titleParts[0]?.slice(0, 18) || '画布流程'} 工作流`
+        : `${titleParts[0]?.slice(0, 18) || 'Canvas'} Workflow`);
 
   return {
     title: conciseTitle,

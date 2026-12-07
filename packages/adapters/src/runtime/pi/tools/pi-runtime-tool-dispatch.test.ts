@@ -20,7 +20,9 @@ const fakeAgentState = vi.hoisted(() => ({
     | "nested-ask-pause"
     | "tools-then-empty-failure"
     | "tools-then-final-text"
-    | "terminating-tool",
+    | "terminating-tool"
+    | "repeat-sequence",
+  repeatCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
   terminalMessage: undefined as
     | {
         role: "assistant";
@@ -324,6 +326,28 @@ vi.mock("@earendil-works/pi-agent-core", () => ({
           });
           if (this.aborted) break;
           await shell.execute(`shell-${index}`, args);
+        }
+        return;
+      }
+
+      if (fakeAgentState.mode === "repeat-sequence") {
+        for (let index = 0; index < fakeAgentState.repeatCalls.length; index += 1) {
+          const entry = fakeAgentState.repeatCalls[index]!;
+          const target = this.tools.find((tool) => tool.name === entry.name);
+          if (!target) throw new Error(`missing tool ${entry.name}`);
+          const args = target.prepareArguments?.(entry.args) ?? entry.args;
+          this.emit({
+            type: "tool_execution_start",
+            toolCallId: `seq-${index}`,
+            toolName: target.name,
+            args,
+          });
+          if (this.aborted) break;
+          try {
+            await target.execute(`seq-${index}`, args);
+          } catch {
+            // Pi Agent wraps tool exceptions into isError toolResults and continues.
+          }
         }
         return;
       }
@@ -3225,5 +3249,97 @@ describe("Pi connector tool dispatch", () => {
       observe: false,
       settle_ms: 350,
     });
+  });
+
+  it("trips the default circuit breaker after 4 consecutive identical failing tool calls", async () => {
+    delete process.env.MAX_TOOL_CALLS_PER_TURN;
+    fakeAgentState.mode = "repeat-sequence";
+    fakeAgentState.repeatCalls = Array.from({ length: 8 }, () => ({
+      name: "shell",
+      args: { command: "false" },
+    }));
+    const executeTool = vi.fn(async () => ({ error: "exit code 1" }));
+    const runtime = new PiAgentRuntime();
+    const events: unknown[] = [];
+
+    for await (const event of runtime.run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "loop-breaker-trip",
+        prompt: "run shell",
+        instructions: "Use shell.",
+        history: [],
+        tools: [shellTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool,
+      },
+      {
+        operationId: "lb1",
+        traceId: "lb1",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    )) {
+      events.push(event);
+    }
+
+    expect(executeTool).toHaveBeenCalledTimes(4);
+    expect(fakeAgentState.abortCount).toBeGreaterThanOrEqual(1);
+    expect(events).toContainEqual({
+      type: "progress",
+      text: "Stopped: shell failed 4 times in a row with the same arguments.",
+    });
+    expect(events.at(-1)).toEqual({
+      type: "done",
+      text: expect.stringContaining(
+        "Stopped after shell failed 4 times in a row with the same arguments.",
+      ),
+    });
+  });
+
+  it("resets the repeated-failure breaker when arguments change or a call succeeds", async () => {
+    delete process.env.MAX_TOOL_CALLS_PER_TURN;
+    fakeAgentState.mode = "repeat-sequence";
+    fakeAgentState.repeatCalls = [
+      { name: "shell", args: { command: "echo a" } },
+      { name: "shell", args: { command: "echo a" } },
+      { name: "shell", args: { command: "echo a" } },
+      { name: "shell", args: { command: "echo ok" } },
+      { name: "shell", args: { command: "echo a" } },
+      { name: "shell", args: { command: "echo a" } },
+      { name: "shell", args: { command: "echo b" } },
+    ];
+    const executeTool = vi.fn(async (_name: string, args: Record<string, unknown>) =>
+      args.command === "echo ok" ? { ok: true } : { error: "failed" },
+    );
+    const runtime = new PiAgentRuntime();
+
+    for await (const _event of runtime.run(
+      {
+        botId: "b",
+        threadId: "t",
+        runId: "loop-breaker-reset",
+        prompt: "run shell",
+        instructions: "Use shell.",
+        history: [],
+        tools: [shellTool],
+        model: { provider: "test", id: "dispatch-test-model" },
+        executeTool,
+      },
+      {
+        operationId: "lb2",
+        traceId: "lb2",
+        spaceId: "w",
+        userId: "u",
+        signal: new AbortController().signal,
+      },
+    )) {
+      // Drain stream
+    }
+
+    expect(executeTool).toHaveBeenCalledTimes(7);
+    expect(fakeAgentState.abortCount).toBe(0);
   });
 });

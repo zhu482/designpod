@@ -12,6 +12,7 @@ import {
   redactSecrets,
   withoutLastToolStepNotes,
 } from "@opendesignbot/core";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
 import type { Prisma } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
@@ -29,6 +30,8 @@ import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { deleteSpentRoutine } from "../../routines/routine-end.js";
 import {
   appendRoutineActivity,
+  deleteRoutineExtras,
+  deliverRoutineNotificationChannel,
   deliverRoutineResultWebhook,
   readRoutineExtras,
   recordRoutineDelivery,
@@ -70,6 +73,7 @@ import {
   flushPendingTools,
   flushProgress,
   recordExplicitNoResponse,
+  withActivatedSkills,
   withReplyToolOutcomes,
 } from "./run-progress.js";
 import {
@@ -175,11 +179,8 @@ export async function completeRun(ctx: RunContext) {
   ctx.stopHeartbeatAfterCompletion();
   if (run.trigger === "routine" && run.routineId) {
     await clearRoutineBackoff(deps, { routineId: run.routineId, userId: run.userId });
-    await deleteSpentRoutine(deps, {
-      spaceId: run.spaceId,
-      routineId: run.routineId,
-      userId: run.userId,
-    });
+    // Run delivery & handoff BEFORE deleting a one-shot/final routine so the DB row still supplies
+    // the real routine name, then remove the spent routine and clean up its extras entry.
     if (text.trim().length > 0 && blocks.length > 0) {
       await runRoutineDeliveryAndHandoff(deps, {
         routineId: run.routineId,
@@ -190,6 +191,22 @@ export async function completeRun(ctx: RunContext) {
         userId: run.userId,
         text: text.trim(),
       }).catch((error) => getLogger().error("routine delivery/handoff failed", error));
+    }
+    const stillExistsBefore = await deps.prisma.routine
+      .findUnique({ where: { id: run.routineId }, select: { id: true } })
+      .catch(() => null);
+    await deleteSpentRoutine(deps, {
+      spaceId: run.spaceId,
+      routineId: run.routineId,
+      userId: run.userId,
+    });
+    if (stillExistsBefore) {
+      const stillExistsAfter = await deps.prisma.routine
+        .findUnique({ where: { id: run.routineId }, select: { id: true } })
+        .catch(() => null);
+      if (!stillExistsAfter) {
+        deleteRoutineExtras(run.routineId, deps.dataDir);
+      }
     }
   }
   const { screenRelease } = ctx.state.computerUse;
@@ -352,9 +369,12 @@ async function finalReply(ctx: RunContext) {
   }
   const blocks = ctx.state.handedOff
     ? []
-    : finalBlocksAfterMidTurnProgress(
-        redactBlocks(completionBlocks, ctx.secrets),
-        reply.publishedMidTurnUserMessage || runAllowsSilentEmpty(run.trigger),
+    : withActivatedSkills(
+        finalBlocksAfterMidTurnProgress(
+          redactBlocks(completionBlocks, ctx.secrets),
+          reply.publishedMidTurnUserMessage || runAllowsSilentEmpty(run.trigger),
+        ),
+        reply.activatedSkills,
       );
   const text = ctx.state.handedOff
     ? ""
@@ -416,7 +436,7 @@ async function runRoutineDeliveryAndHandoff(
     text: string;
   },
 ): Promise<void> {
-  const extras = readRoutineExtras(input.routineId);
+  const extras = readRoutineExtras(input.routineId, deps.dataDir);
   const { deliveryTarget, handoff } = extras.config;
   if (!deliveryTarget && !handoff) return;
 
@@ -437,16 +457,43 @@ async function runRoutineDeliveryAndHandoff(
       text: input.text,
       completedAt: nowIso,
     });
-    recordRoutineDelivery(input.routineId, {
+    recordRoutineDelivery(
+      input.routineId,
+      {
+        runId: input.runId,
+        status: res.ok ? "sent" : "failed",
+        error: res.ok ? null : res.error,
+        targetLabel: deliveryTarget.label?.trim() || deliveryTarget.url,
+        attempts: 1,
+        updatedAt: nowIso,
+        sentAt: res.ok ? nowIso : null,
+        textPreview: input.text.slice(0, 2000),
+      },
+      deps.dataDir,
+    );
+  } else if (deliveryTarget?.kind === "notification_channel") {
+    const res = await deliverRoutineNotificationChannel({
+      spaceId: input.spaceId,
+      channelId: deliveryTarget.channelId,
+      title: `${routineName} · ${input.botName}`,
+      message: input.text,
       runId: input.runId,
-      status: res.ok ? "sent" : "failed",
-      error: res.ok ? null : res.error,
-      targetLabel: deliveryTarget.label?.trim() || deliveryTarget.url,
-      attempts: 1,
-      updatedAt: nowIso,
-      sentAt: res.ok ? nowIso : null,
-      textPreview: input.text.slice(0, 2000),
+      dataDir: deps.dataDir,
     });
+    recordRoutineDelivery(
+      input.routineId,
+      {
+        runId: input.runId,
+        status: res.ok ? "sent" : "failed",
+        error: res.ok ? null : res.error,
+        targetLabel: deliveryTarget.label?.trim() || res.channelName || deliveryTarget.channelId,
+        attempts: 1,
+        updatedAt: nowIso,
+        sentAt: res.ok ? nowIso : null,
+        textPreview: input.text.slice(0, 2000),
+      },
+      deps.dataDir,
+    );
   } else if (deliveryTarget?.kind === "group") {
     const group = await deps.prisma.chatGroup.findFirst({
       where: { id: deliveryTarget.groupId, spaceId: input.spaceId, archivedAt: null },
@@ -472,27 +519,35 @@ async function runRoutineDeliveryAndHandoff(
         return event.seq;
       }, THREAD_LOCK_TRANSACTION_OPTIONS);
       await deps.events.notify(group.thread.id, seq);
-      recordRoutineDelivery(input.routineId, {
-        runId: input.runId,
-        status: "sent",
-        error: null,
-        targetLabel: deliveryTarget.label?.trim() || group.name,
-        attempts: 1,
-        updatedAt: nowIso,
-        sentAt: nowIso,
-        textPreview: input.text.slice(0, 2000),
-      });
+      recordRoutineDelivery(
+        input.routineId,
+        {
+          runId: input.runId,
+          status: "sent",
+          error: null,
+          targetLabel: deliveryTarget.label?.trim() || group.name,
+          attempts: 1,
+          updatedAt: nowIso,
+          sentAt: nowIso,
+          textPreview: input.text.slice(0, 2000),
+        },
+        deps.dataDir,
+      );
     } else {
-      recordRoutineDelivery(input.routineId, {
-        runId: input.runId,
-        status: "failed",
-        error: "目标群组不存在或已归档",
-        targetLabel: deliveryTarget.label?.trim() || deliveryTarget.groupId,
-        attempts: 1,
-        updatedAt: nowIso,
-        sentAt: null,
-        textPreview: input.text.slice(0, 2000),
-      });
+      recordRoutineDelivery(
+        input.routineId,
+        {
+          runId: input.runId,
+          status: "failed",
+          error: "目标群组不存在或已归档",
+          targetLabel: deliveryTarget.label?.trim() || deliveryTarget.groupId,
+          attempts: 1,
+          updatedAt: nowIso,
+          sentAt: null,
+          textPreview: input.text.slice(0, 2000),
+        },
+        deps.dataDir,
+      );
     }
   }
 
@@ -518,28 +573,33 @@ async function runRoutineDeliveryAndHandoff(
       if (sent.runId) {
         await wakeRun(deps.jobs, sent.runId);
       }
-      appendRoutineActivity(input.routineId, {
-        kind: "handoff",
-        at: nowIso,
-        reason: `已接力给「${displayName(targetBot.name, "Bot")}」`,
-        detail: instruction.slice(0, 120),
-      });
+      appendRoutineActivity(
+        input.routineId,
+        {
+          kind: "handoff",
+          at: nowIso,
+          reason: `已接力给「${displayName(targetBot.name, "Bot")}」`,
+          detail: instruction.slice(0, 120),
+        },
+        deps.dataDir,
+      );
     }
   } else if (handoff?.kind === "workflow" && handoff.workflowId) {
-    const apiBase = (process.env.API_URL || `http://127.0.0.1:${process.env.PORT || 3130}`).replace(
-      /\/+$/,
-      "",
-    );
+    const apiBase = (
+      process.env.API_URL || `http://127.0.0.1:${process.env.API_PORT || process.env.PORT || 3100}`
+    ).replace(/\/+$/, "");
     const body = JSON.stringify({
       spaceId: input.spaceId,
       userId: input.userId,
+      botId: input.botId,
       workflowId: handoff.workflowId,
       routineId: input.routineId,
       runId: input.runId,
       text: input.text,
       instruction: handoff.instruction,
     });
-    const secret = process.env.ENCRYPTION_KEY || process.env.AUTH_SECRET || "loom-internal-secret";
+    const secret =
+      resolveEncryptionKey(process.env) || process.env.AUTH_SECRET || "loom-internal-secret";
     const sig = createHmac("sha256", secret).update(body).digest("hex");
     try {
       const res = await fetch(`${apiBase}/api/internal/loom/routines/handoff-workflow`, {
@@ -551,19 +611,27 @@ async function runRoutineDeliveryAndHandoff(
         body,
         signal: AbortSignal.timeout(8_000),
       });
-      appendRoutineActivity(input.routineId, {
-        kind: "handoff",
-        at: nowIso,
-        reason: res.ok ? "已触发工作流接力" : `工作流接力失败 (${res.status})`,
-        detail: handoff.workflowId,
-      });
+      appendRoutineActivity(
+        input.routineId,
+        {
+          kind: "handoff",
+          at: nowIso,
+          reason: res.ok ? "已触发工作流接力" : `工作流接力失败 (${res.status})`,
+          detail: handoff.workflowId,
+        },
+        deps.dataDir,
+      );
     } catch (error) {
-      appendRoutineActivity(input.routineId, {
-        kind: "handoff",
-        at: nowIso,
-        reason: "工作流接力请求失败",
-        detail: error instanceof Error ? error.message : "network error",
-      });
+      appendRoutineActivity(
+        input.routineId,
+        {
+          kind: "handoff",
+          at: nowIso,
+          reason: "工作流接力请求失败",
+          detail: error instanceof Error ? error.message : "network error",
+        },
+        deps.dataDir,
+      );
     }
   }
 }

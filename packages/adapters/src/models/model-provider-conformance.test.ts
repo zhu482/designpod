@@ -5,16 +5,22 @@ import { ANTIGRAVITY_CLI_PROVIDER_ID } from "../providers/agent-cli/antigravity/
 import { OPENCODE_CLI_PROVIDER_ID } from "../providers/agent-cli/opencode/provider-id.js";
 import { CLAUDE_CODE_PROVIDER_ID } from "../providers/cli-model/claude-code/provider-id.js";
 import { LOCAL_PROVIDER_ID } from "../runtime/pi/models/pi-local-provider-id.js";
+import { applyPiModelCompatibility } from "../runtime/pi/models/pi-model-compat.js";
 import {
   catalogModelServesAgents,
   isRecommendedCatalogModel,
   listPiCatalog,
   verifyCatalogProviderApiKey,
 } from "../runtime/pi/models/pi-models.js";
-import { loadProviderOAuth } from "../runtime/pi/models/pi-oauth.js";
+import {
+  loadProviderOAuth,
+  resolveModelAuth,
+  SUBSCRIPTION_SIGN_IN_PROVIDERS,
+} from "../runtime/pi/models/pi-oauth.js";
 import { resolveDeploymentModel } from "./deployment-model.js";
 import type { ModelProviderDefinition } from "./model-provider-registry.js";
 import { modelProviders } from "./model-provider-registry.js";
+import { serializeModelSecret } from "./model-secret.js";
 
 type ProviderId = keyof typeof modelProviders;
 type KeyCheckedProvider = {
@@ -31,6 +37,10 @@ const outsideCatalog: readonly string[] = [
   "kimi-cli",
   "hermes-cli",
   "trae-cli",
+  "devin-cli",
+  "codex-cli",
+  "cursor-agent-cli",
+  "deepseek-cli",
   LOCAL_PROVIDER_ID,
 ];
 
@@ -157,4 +167,116 @@ describe.each(entries)("%s model provider", (id, definition) => {
       ).resolves.toBeUndefined();
     });
   }
+});
+
+describe("all 43 built-in Pi providers audit", () => {
+  const compatibleRegistry = applyPiModelCompatibility(builtinModels());
+  const builtInProviders = compatibleRegistry.getProviders();
+
+  it("audits all 43 built-in providers", () => {
+    expect(builtInProviders.length).toBeGreaterThanOrEqual(43);
+  });
+
+  it("exposes every non-empty provider in the catalog with at least one agent-runnable model", () => {
+    for (const provider of builtInProviders) {
+      const models = provider.getModels();
+      if (models.length === 0) {
+        // `typesafe` is a classifier-only provider with 0 chat models in Pi.
+        expect(provider.id).toBe("typesafe");
+        continue;
+      }
+      const entriesForProvider = catalog.filter((entry) => entry.provider === provider.id);
+      expect(entriesForProvider.length, `${provider.id} missing from catalog`).toBeGreaterThan(0);
+      expect(
+        entriesForProvider.some((entry) =>
+          catalogModelServesAgents({ provider: entry.provider, id: entry.id }),
+        ),
+        `${provider.id} has zero agent-runnable models`,
+      ).toBe(true);
+    }
+  });
+
+  it("declares routingFields or hostCredentials for every provider needing endpoint routing", () => {
+    for (const provider of builtInProviders) {
+      const models = provider.getModels();
+      const needsRouting = models.some(
+        (model) => !model.baseUrl || /\{[^}]+\}/.test(model.baseUrl),
+      );
+      if (!needsRouting) continue;
+      const definition = modelProviders[provider.id as keyof typeof modelProviders] as
+        | ModelProviderDefinition
+        | undefined;
+      const catalogEntry = catalog.find((entry) => entry.provider === provider.id);
+      const hasRouting = Boolean(
+        definition?.routingFields?.length || catalogEntry?.routingFields?.length,
+      );
+      const hasHostCreds = Boolean(definition?.hostCredentials);
+      expect(
+        hasRouting || hasHostCreds,
+        `${provider.id} needs routingFields or hostCredentials for empty/templated baseUrl`,
+      ).toBe(true);
+    }
+  });
+
+  it("wires all 10 subscription OAuth sign-in providers through toAuth cleanly", async () => {
+    const signInIds = Object.keys(SUBSCRIPTION_SIGN_IN_PROVIDERS).sort();
+    expect(signInIds).toEqual([
+      "anthropic",
+      "github-copilot",
+      "kimi-coding",
+      "meta",
+      "minimax",
+      "minimax-cn",
+      "openai-codex",
+      "openrouter",
+      "radius",
+      "xai",
+    ]);
+    for (const id of signInIds) {
+      expect(loadProviderOAuth(id), `${id} missing loadProviderOAuth handler`).toBeDefined();
+      const plaintext = serializeModelSecret({
+        kind: "oauth",
+        credential: {
+          type: "oauth",
+          access: "synthetic-access-token",
+          refresh: "synthetic-refresh-token",
+          expires: Date.now() + 3_600_000,
+        },
+      });
+      const resolved = await resolveModelAuth(plaintext, id);
+      expect(resolved.apiKey, `${id} failed resolveModelAuth`).toBe("synthetic-access-token");
+    }
+  });
+
+  it("disables developer role on non-OpenAI/Azure/OpenRouter reasoning openai-completions models", () => {
+    const allowed = new Set(["openai", "azure", "openrouter"]);
+    for (const provider of builtInProviders) {
+      if (allowed.has(provider.id)) continue;
+      for (const model of provider.getModels()) {
+        if (model.api !== "openai-completions" || !model.reasoning) continue;
+        const compat = model.compat as { supportsDeveloperRole?: boolean } | undefined;
+        expect(
+          compat?.supportsDeveloperRole,
+          `${provider.id}/${model.id} should not send developer role`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("clamps Google and Vertex thinking levels to sendable efforts", () => {
+    const googleEfforts = new Set(["minimal", "low", "medium", "high"]);
+    for (const provider of builtInProviders) {
+      for (const model of provider.getModels()) {
+        if (model.api !== "google-generative-ai" && model.api !== "google-vertex") continue;
+        for (const effort of Object.values(model.thinkingLevelMap ?? {})) {
+          if (typeof effort === "string") {
+            expect(
+              googleEfforts.has(effort.toLowerCase()),
+              `${provider.id}/${model.id} has invalid Google thinking effort "${effort}"`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+  });
 });

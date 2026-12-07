@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import type { BillingStatus, Bot } from "@opendesignbot/contracts";
+import type { Bot } from "@opendesignbot/contracts";
 import { BOT_COLORS } from "@opendesignbot/contracts";
 import type * as UiWeb from "@opendesignbot/ui-web";
 import type { ComponentProps, ReactNode } from "react";
@@ -9,7 +9,6 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const billing = vi.hoisted(() => ({ status: null as Partial<BillingStatus> | null }));
 const writeText = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock("@lingui/react/macro", () => ({
@@ -39,13 +38,17 @@ vi.mock("@opendesignbot/ui-web", async (importOriginal) => {
     DialogContent: Plain,
     DialogHeader: Plain,
     DialogTitle: Plain,
+    Popover: Plain,
+    PopoverContent: Plain,
+    PopoverTrigger: ({ children, ...props }: ComponentProps<"button">) => (
+      <button type="button" {...props}>
+        {children}
+      </button>
+    ),
   };
 });
 vi.mock("../../../components/IconTooltip", () => ({
   IconTooltip: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock("../../../components/billing/SubscriptionGate", () => ({
-  useBilling: () => ({ status: billing.status, showPlans: () => undefined }),
 }));
 
 import { ChatHeader } from "./chat-header";
@@ -64,7 +67,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  billing.status = null;
   writeText.mockClear();
   delete window.odbDesktop;
   vi.unstubAllGlobals();
@@ -106,40 +108,12 @@ it("clears the macOS traffic lights beside Open navigation on a narrow desktop w
 
   delete window.odbDesktop;
   renderHeader();
-  expect(container.querySelector(".app-drag")).toBeNull();
+  expect(container.querySelector('[aria-hidden="true"].app-drag')).toBeNull();
 });
 
-it("shows no gift when the account cannot invite", () => {
-  billing.status = { referral: null };
+it("never renders the removed referral gift invite button", () => {
   renderHeader();
   expect(gift()).toBeNull();
-});
-
-it("shows the gift only in a bot chat, as mobile does", () => {
-  billing.status = { referral: { url: "https://example.test/sign-up?ref=abc", rewards: 0 } };
   renderHeader({ inGroup: true });
   expect(gift()).toBeNull();
-});
-
-it("opens the invite with both rewards and copies the link", async () => {
-  billing.status = { referral: { url: "https://example.test/sign-up?ref=abc", rewards: 2 } };
-  renderHeader();
-  act(() => gift()!.click());
-  const dialog = container.querySelector('[role="dialog"]')!;
-  expect(dialog.textContent).toContain("Give a friend 2 weeks free");
-  expect(dialog.textContent).toContain("They get 2 weeks free.");
-  expect(dialog.textContent).toContain(
-    "You get a free month when they start their trial with a new card.",
-  );
-  // The link is also shown, so it can be copied by hand.
-  expect(dialog.querySelector<HTMLInputElement>('input[aria-label="Invite link"]')?.value).toBe(
-    "https://example.test/sign-up?ref=abc",
-  );
-  expect(dialog.textContent).toContain("2 free months earned");
-  const copy = [...dialog.querySelectorAll("button")].find(
-    (button) => button.textContent === "Copy link",
-  )!;
-  await act(async () => copy.click());
-  expect(writeText).toHaveBeenCalledWith("https://example.test/sign-up?ref=abc");
-  expect(dialog.textContent).toContain("Copied");
 });

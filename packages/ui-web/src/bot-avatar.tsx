@@ -261,10 +261,9 @@ export function BotShapePreview({
 export function Wordmark({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-3", className)}>
-      <div className="flex h-11 w-11 items-center justify-center gap-1.5 rounded-full bg-card">
-        <span className="h-4 w-[7px] rounded-full bg-primary" />
-        <span className="h-4 w-[7px] rounded-full bg-primary" />
-      </div>
+      <span className="inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-border/80 bg-white shadow-xs">
+        <img src="/favicon.png" alt="" className="h-full w-full object-cover" draggable={false} />
+      </span>
       {/* off-scale: wordmark sized to the 44px logo mark */}
       <span className="font-[Aeonik,ui-sans-serif] text-[28px] tracking-tight text-foreground">
         Open DesignBot

@@ -2,7 +2,7 @@ import { Handle, Position } from "@loom/canvas-workbench";
 import type { LoomPersonalAsset } from "@loom/contracts/ipc";
 import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
 import type { ConnectedModelChoice } from "@opendesignbot/core";
-import { BotAvatar, toast } from "@opendesignbot/ui-web";
+import { BotAvatar, ListSearchInput, toast } from "@opendesignbot/ui-web";
 import {
   Bot,
   Check,
@@ -10,7 +10,7 @@ import {
   Copy,
   FileText,
   FolderOpen,
-  Loader2,
+  LoaderCircle,
   Lock,
   Play,
   Plus,
@@ -23,13 +23,12 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
-import {
-  LoomWorkflowModelPopover,
-  resolveWorkflowModelDisplay,
-} from "./LoomWorkflowModelPopover";
+import { LoomWorkflowModelPopover, resolveWorkflowModelDisplay } from "./LoomWorkflowModelPopover";
 import type { LoomWorkflowBotOption } from "./LoomWorkflowNodeCard";
 
 type LlmOverlayKind = "agent" | "model" | "skills-drawer" | "refs-drawer" | null;
@@ -51,7 +50,11 @@ export interface LoomWorkflowLlmCardProps {
   hasUpstreamInput: boolean;
   personalAssets: readonly LoomPersonalAsset[];
   isRunningWorkflow: boolean;
-  onUpdateNode: (patch: { title?: string; subtitle?: string; config?: Record<string, unknown> }) => void;
+  onUpdateNode: (patch: {
+    title?: string;
+    subtitle?: string;
+    config?: Record<string, unknown>;
+  }) => void;
   onDeleteNode: () => void;
   onRunWorkflow: (triggerInput?: string) => void;
   onRerunStep: () => void;
@@ -77,6 +80,7 @@ export function LoomWorkflowLlmCard({
   onUploadAssets,
   statusBadge,
 }: LoomWorkflowLlmCardProps) {
+  const { t } = useLingui();
   const cardRootRef = useRef<HTMLDivElement | null>(null);
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -152,14 +156,14 @@ export function LoomWorkflowLlmCard({
   const activeAgentId = typeof node.config.agentId === "string" ? node.config.agentId : "";
   const activeBot = bots.find((b) => b.id === activeAgentId);
   const activeAgentLabel =
-    executionMode === "model" ? "仅用模型" : activeBot?.name || "默认执行助手";
+    executionMode === "model" ? t`Model only` : activeBot?.name || t`Default Assistant`;
 
   const activeModel = typeof node.config.model === "string" ? node.config.model.trim() : "";
   const modelDisplay = useMemo(
     () => resolveWorkflowModelDisplay(connectedModels, activeModel),
     [connectedModels, activeModel],
   );
-  const activeModelDisplay = modelDisplay.label || "默认对话模型";
+  const activeModelDisplay = modelDisplay.label || t`Default chat model`;
 
   const promptValue = typeof node.config.prompt === "string" ? node.config.prompt : "";
 
@@ -172,9 +176,7 @@ export function LoomWorkflowLlmCard({
     const q = agentSearch.trim().toLowerCase();
     if (!q) return bots;
     return bots.filter(
-      (b) =>
-        b.name.toLowerCase().includes(q) ||
-        (b.model || "").toLowerCase().includes(q),
+      (b) => b.name.toLowerCase().includes(q) || (b.model || "").toLowerCase().includes(q),
     );
   }, [bots, agentSearch]);
 
@@ -182,9 +184,7 @@ export function LoomWorkflowLlmCard({
     const q = skillInput.trim().toLowerCase();
     if (!q) return installedSkills;
     return installedSkills.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) ||
-        (s.description || "").toLowerCase().includes(q),
+      (s) => s.name.toLowerCase().includes(q) || (s.description || "").toLowerCase().includes(q),
     );
   }, [installedSkills, skillInput]);
 
@@ -223,8 +223,7 @@ export function LoomWorkflowLlmCard({
 
   const handleInsertMention = (refNodeTitle: string) => {
     const base = promptValue.endsWith("@") ? promptValue.slice(0, -1) : promptValue;
-    const sep =
-      base.length > 0 && !base.endsWith(" ") && !base.endsWith("\n") ? " " : "";
+    const sep = base.length > 0 && !base.endsWith(" ") && !base.endsWith("\n") ? " " : "";
     onUpdateNode({
       config: {
         ...node.config,
@@ -240,9 +239,7 @@ export function LoomWorkflowLlmCard({
     const trimmed = skillName.trim();
     if (!trimmed) return;
     const exists = mountedSkills.includes(trimmed);
-    const next = exists
-      ? mountedSkills.filter((s) => s !== trimmed)
-      : [...mountedSkills, trimmed];
+    const next = exists ? mountedSkills.filter((s) => s !== trimmed) : [...mountedSkills, trimmed];
     onUpdateNode({ config: { ...node.config, skills: next } });
   };
 
@@ -261,18 +258,14 @@ export function LoomWorkflowLlmCard({
   const handleToggleAsset = (assetId: string) => {
     if (lockedView) return;
     const exists = assetIds.includes(assetId);
-    const next = exists
-      ? assetIds.filter((id) => id !== assetId)
-      : [...assetIds, assetId];
+    const next = exists ? assetIds.filter((id) => id !== assetId) : [...assetIds, assetId];
     onUpdateNode({
       config: { ...node.config, assetIds: next },
     });
   };
 
   const subtitleLabel =
-    node.subtitle && node.subtitle !== "AI 执行"
-      ? node.subtitle
-      : "画布 · 原生文本卡";
+    node.subtitle && node.subtitle !== "AI 执行" ? node.subtitle : t`Canvas · Native Text Card`;
 
   const extrasCount = mountedSkills.length + assetIds.length;
   const trimmedSkillQuery = skillInput.trim();
@@ -282,8 +275,8 @@ export function LoomWorkflowLlmCard({
       mountedSkills.includes(trimmedSkillQuery));
 
   const cardRingClass = selected
-    ? "border-[#141518] ring-[3px] ring-[#141518]/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
-    : "border-[#E6E7EB] shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-[#8E929B]/70";
+    ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
+    : "border-border shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-foreground/25";
 
   return (
     <div
@@ -310,14 +303,14 @@ export function LoomWorkflowLlmCard({
       {selected && (
         <div
           role="toolbar"
-          aria-label="节点操作"
+          aria-label={t`Node actions`}
           onMouseDown={stopCanvasInteraction}
-          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-[#E6E7EB] bg-white/95 px-2 py-1 shadow-lg backdrop-blur-xl"
+          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-1 shadow-lg backdrop-blur-xl"
         >
           <button
             type="button"
-            title={lockedView ? "解锁卡片编辑" : "锁定卡片"}
-            aria-label={lockedView ? "解锁卡片编辑" : "锁定卡片"}
+            title={lockedView ? t`Unlock card editing` : t`Lock card`}
+            aria-label={lockedView ? t`Unlock card editing` : t`Lock card`}
             onClick={() =>
               setLockedView((v) => {
                 const next = !v;
@@ -330,22 +323,22 @@ export function LoomWorkflowLlmCard({
             }
             className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
               lockedView
-                ? "bg-[#EFEFF2] text-[#141518]"
-                : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             {lockedView ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
           </button>
-          <div className="mx-0.5 h-3.5 w-px bg-[#E6E7EB]" />
+          <div className="mx-0.5 h-3.5 w-px bg-border" />
           <button
             type="button"
-            title="删除节点"
-            aria-label="删除节点"
+            title={t`Delete node`}
+            aria-label={t`Delete node`}
             onClick={(e) => {
               e.stopPropagation();
               onDeleteNode();
             }}
-            className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-120 hover:bg-[#FFDAD6] hover:text-[#93000A]"
+            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/15 hover:text-destructive"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -355,8 +348,8 @@ export function LoomWorkflowLlmCard({
       {/* Outside Eyebrow Header (Matches ai.html) */}
       <div className="flex cursor-grab items-center justify-between gap-2 px-1 active:cursor-grabbing">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-medium leading-[20px] tracking-[-0.07px] text-[#141518]">
-            <Bot className="size-3.5 shrink-0 text-[#5B5E66]" />
+          <span className="flex min-w-0 items-center gap-1.5 text-body font-medium leading-[20px] tracking-[-0.07px] text-foreground">
+            <Bot className="size-3.5 shrink-0 text-muted-foreground" />
             {editingTitle ? (
               <input
                 type="text"
@@ -373,7 +366,7 @@ export function LoomWorkflowLlmCard({
                     setEditingTitle(false);
                   }
                 }}
-                className="nodrag w-28 rounded-md border border-[#E6E7EB] bg-white px-1.5 py-0.5 text-[13px] font-medium text-[#141518] outline-none"
+                className="nodrag w-28 rounded-md border border-input bg-card px-1.5 py-0.5 text-body-sm font-medium text-foreground outline-none"
               />
             ) : (
               <button
@@ -382,31 +375,29 @@ export function LoomWorkflowLlmCard({
                 onDoubleClick={() => {
                   if (!lockedView) setEditingTitle(true);
                 }}
-                className="truncate text-left hover:text-black"
-                title="双击重命名"
+                className="truncate text-left hover:text-foreground"
+                title={t`Double-click to rename`}
               >
                 {node.title}
               </button>
             )}
           </span>
-          <span className="truncate rounded-full border border-[#E6E7EB] bg-white/90 px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
+          <span className="truncate rounded-full border border-border bg-card/90 px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
             {subtitleLabel}
           </span>
         </div>
 
-        <div className="nodrag flex shrink-0 items-center gap-1">
-          {statusBadge}
-        </div>
+        <div className="nodrag flex shrink-0 items-center gap-1">{statusBadge}</div>
       </div>
 
       {/* Outer Card Shell */}
       <article
-        className={`relative flex flex-col gap-2 rounded-[24px] border bg-white p-2 transition-all duration-150 ${cardRingClass}`}
+        className={`relative flex flex-col gap-2 rounded-[24px] border bg-card p-2 transition-all duration-150 ${cardRingClass}`}
       >
         {/* Left Input Port (•) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="target"
@@ -419,12 +410,12 @@ export function LoomWorkflowLlmCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !shadow-md"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !shadow-md"
         >
           <span
             aria-hidden="true"
             className={`pointer-events-none size-2 rounded-full ${
-              hasUpstreamInput ? "bg-[#2E9E5B]" : "bg-[#5B5E66]"
+              hasUpstreamInput ? "bg-success" : "bg-muted-foreground"
             }`}
           />
         </Handle>
@@ -432,7 +423,7 @@ export function LoomWorkflowLlmCard({
         {/* Right Output Port (+) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="source"
@@ -445,7 +436,7 @@ export function LoomWorkflowLlmCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !text-[#5B5E66] !shadow-md transition-colors hover:!border-[#141518] hover:!text-[#141518]"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !text-muted-foreground !shadow-md transition-colors hover:!border-foreground hover:!text-foreground"
         >
           <Plus className="pointer-events-none size-3.5" />
         </Handle>
@@ -453,13 +444,13 @@ export function LoomWorkflowLlmCard({
         {/* Bottom-Right Corner Accent */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-[#141518]/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
+          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-foreground/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
         />
 
         {/* SECTION 1: Prompt & Selector Bar */}
         <section
           onMouseDown={stopCanvasInteraction}
-          className={`nodrag relative flex flex-col gap-3 rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] p-3 ${
+          className={`nodrag relative flex flex-col gap-3 rounded-[16px] border border-border/80 bg-background p-3 ${
             openOverlay === "agent" || openOverlay === "model" || mentionOpen ? "z-30" : ""
           }`}
         >
@@ -468,7 +459,7 @@ export function LoomWorkflowLlmCard({
               ref={promptRef}
               rows={4}
               disabled={lockedView}
-              aria-label="指令输入"
+              aria-label={t`Prompt input`}
               value={promptValue}
               onChange={(e) => {
                 const nextVal = e.target.value;
@@ -480,19 +471,19 @@ export function LoomWorkflowLlmCard({
                   setMentionOpen(false);
                 }
               }}
-              placeholder="告诉助手要做什么，敲 @ 可引用其他卡片的产出..."
-              className="w-full resize-none bg-transparent text-[13.5px] leading-[1.6] text-[#141518] placeholder:text-[#8E929B] focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
+              placeholder={t`Tell the assistant what to do; type @ to reference another card's output...`}
+              className="w-full resize-none bg-transparent text-body leading-[1.6] text-foreground placeholder:text-faint-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
             />
 
             {mentionOpen && refNodes.length > 0 && (
               <div
                 role="menu"
-                aria-label="引用其他卡片"
+                aria-label={t`Reference another card`}
                 onMouseDown={stopCanvasInteraction}
-                className="nodrag absolute left-0 top-[calc(100%+4px)] z-50 w-64 rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(20,21,24,0.12)] backdrop-blur-xl"
+                className="nodrag absolute left-0 top-[calc(100%+4px)] z-[var(--z-popover,50)] w-64 rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
               >
-                <div className="px-2.5 py-1 text-[11px] font-medium text-[#8E929B]">
-                  引用上游或关联卡片产出
+                <div className="px-2.5 py-1 text-caption font-medium text-faint-foreground">
+                  {t`Reference upstream or linked card output`}
                 </div>
                 <div className="flex max-h-44 flex-col gap-0.5 overflow-y-auto">
                   {refNodes.map((refNode) => (
@@ -500,10 +491,10 @@ export function LoomWorkflowLlmCard({
                       key={refNode.id}
                       type="button"
                       onClick={() => handleInsertMention(refNode.title)}
-                      className="flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] text-[#141518] transition-colors hover:bg-[#EFEFF2]"
+                      className="flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors hover:bg-muted"
                     >
                       <span className="truncate font-medium">@{refNode.title}</span>
-                      <span className="ml-2 shrink-0 text-[11px] text-[#8E929B]">
+                      <span className="ml-2 shrink-0 text-caption text-faint-foreground">
                         {refNode.kind}
                       </span>
                     </button>
@@ -526,7 +517,7 @@ export function LoomWorkflowLlmCard({
                   setMentionOpen(false);
                   setOpenOverlay((v) => (v === "agent" ? null : "agent"));
                 }}
-                className="inline-flex h-7 max-w-[132px] items-center gap-1.5 rounded-full border border-[#E6E7EB] bg-white px-2 text-[12px] font-medium text-[#141518] shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#EFEFF2] disabled:cursor-not-allowed disabled:opacity-75"
+                className="inline-flex h-7 max-w-[132px] items-center gap-1.5 rounded-full border border-border bg-card px-2 text-label font-medium text-foreground shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-75"
               >
                 {executionMode === "agent" && activeBot ? (
                   <BotAvatar
@@ -536,7 +527,7 @@ export function LoomWorkflowLlmCard({
                     size={18}
                   />
                 ) : (
-                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-[#C7BEDB]/50 text-[#141518]">
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-[#C7BEDB]/50 text-foreground">
                     {executionMode === "model" ? (
                       <Sparkles className="size-2.5" />
                     ) : (
@@ -545,7 +536,7 @@ export function LoomWorkflowLlmCard({
                   </span>
                 )}
                 <span className="truncate">{activeAgentLabel}</span>
-                <ChevronDown className="size-3 shrink-0 text-[#8E929B]" />
+                <ChevronDown className="size-3 shrink-0 text-faint-foreground" />
               </button>
 
               {/* Model Picker Trigger */}
@@ -558,15 +549,15 @@ export function LoomWorkflowLlmCard({
                   setMentionOpen(false);
                   setOpenOverlay((v) => (v === "model" ? null : "model"));
                 }}
-                className="inline-flex h-7 max-w-[132px] items-center gap-1.5 rounded-full border border-[#E6E7EB] bg-white px-2 text-[12px] font-medium text-[#141518] shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#EFEFF2] disabled:cursor-not-allowed disabled:opacity-75"
+                className="inline-flex h-7 max-w-[132px] items-center gap-1.5 rounded-full border border-border bg-card px-2 text-label font-medium text-foreground shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-75"
               >
                 {modelDisplay.mark ? (
                   <ModelMarkIcon mark={modelDisplay.mark} className="size-3.5 shrink-0" />
                 ) : (
-                  <Zap className="size-3 shrink-0 text-[#5B5E66]" />
+                  <Zap className="size-3 shrink-0 text-muted-foreground" />
                 )}
                 <span className="truncate">{activeModelDisplay}</span>
-                <ChevronDown className="size-3 shrink-0 text-[#8E929B]" />
+                <ChevronDown className="size-3 shrink-0 text-faint-foreground" />
               </button>
             </div>
 
@@ -583,42 +574,42 @@ export function LoomWorkflowLlmCard({
                   return next;
                 })
               }
-              className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 ${
+              className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
                 extrasOpen
-                  ? "bg-[#EFEFF2] text-[#141518]"
-                  : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >
-              <span>技能/知识</span>
+              <span>{t`Skills / Knowledge`}</span>
               {extrasCount > 0 && (
-                <span className="rounded-full bg-[#141518] px-1.5 py-px font-mono text-[10px] text-white">
+                <span className="rounded-full bg-primary px-1.5 py-px font-mono text-caption text-primary-foreground">
                   {extrasCount}
                 </span>
               )}
             </button>
 
-            {/* Popover A: Assistant Picker ("选择助手") */}
+            {/* Popover A: Assistant Picker */}
             {openOverlay === "agent" && (
               <div
                 role="menu"
-                aria-label="选择助手"
+                aria-label={t`Select assistant`}
                 onMouseDown={stopCanvasInteraction}
-                className="nodrag absolute bottom-[calc(100%+8px)] left-0 z-50 flex w-80 flex-col gap-2 rounded-[20px] border border-[#E6E7EB] bg-white/95 p-2.5 shadow-[0_16px_40px_rgba(20,21,24,0.16)] backdrop-blur-2xl"
+                className="nodrag absolute bottom-[calc(100%+8px)] left-0 z-[var(--z-popover,50)] flex w-80 flex-col gap-2 rounded-[16px] border border-border bg-popover p-2.5 shadow-[0_16px_40px_rgba(20,21,24,0.14)]"
               >
-                <div className="flex items-center gap-2 rounded-[12px] border border-[#E6E7EB] bg-[#EFEFF2] px-3 py-1.5">
-                  <Search className="size-3.5 shrink-0 text-[#5B5E66]" />
-                  <input
-                    type="search"
-                    value={agentSearch}
-                    onChange={(e) => setAgentSearch(e.target.value)}
-                    placeholder="搜索助手"
-                    aria-label="搜索助手"
-                    className="w-full border-0 bg-transparent p-0 text-[12px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
-                  />
-                </div>
+                <ListSearchInput
+                  query={agentSearch}
+                  setQuery={setAgentSearch}
+                  label={t`Search assistants`}
+                  placeholder={t`Search assistants`}
+                  shape="default"
+                  size="sm"
+                  surface="muted"
+                />
 
                 <div className="flex flex-col gap-1">
-                  <span className="px-1 text-[11px] font-medium text-[#8E929B]">执行方式</span>
+                  <span className="px-1 text-caption font-medium text-faint-foreground">
+                    {t`Execution Mode`}
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
@@ -627,28 +618,30 @@ export function LoomWorkflowLlmCard({
                       });
                       setOpenOverlay(null);
                     }}
-                    className={`flex w-full items-center justify-between rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-[#EFEFF2] ${
-                      executionMode === "model" ? "bg-[#EFEFF2]" : ""
+                    className={`flex w-full items-center justify-between rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted ${
+                      executionMode === "model" ? "bg-muted" : ""
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className="flex size-7 items-center justify-center rounded-[10px] bg-[#EFEFF2] text-[#5B5E66]">
+                      <span className="flex size-7 items-center justify-center rounded-[10px] bg-muted text-muted-foreground">
                         <Sparkles className="size-3.5" />
                       </span>
                       <span className="flex flex-col">
-                        <span className="text-[12.5px] font-medium text-[#141518]">
-                          仅用模型（轻量快跑）
+                        <span className="text-body-sm font-medium text-foreground">
+                          {t`Model only (lightweight & fast)`}
                         </span>
-                        <span className="text-[11px] text-[#5B5E66]">无工具 · 快速省成本</span>
+                        <span className="text-caption text-muted-foreground">
+                          {t`No tools · Fast & cost-effective`}
+                        </span>
                       </span>
                     </span>
-                    {executionMode === "model" && <Check className="size-3.5 text-[#141518]" />}
+                    {executionMode === "model" && <Check className="size-3.5 text-foreground" />}
                   </button>
                 </div>
 
                 <div className="flex max-h-52 flex-col gap-1 overflow-y-auto">
-                  <span className="px-1 text-[11px] font-medium text-[#8E929B]">
-                    指定助手（可调工具与记忆）
+                  <span className="px-1 text-caption font-medium text-faint-foreground">
+                    {t`Specific assistant (tools & memory enabled)`}
                   </span>
                   {filteredBots.length > 0 ? (
                     filteredBots.map((bot) => {
@@ -667,8 +660,8 @@ export function LoomWorkflowLlmCard({
                             });
                             setOpenOverlay(null);
                           }}
-                          className={`flex w-full items-center justify-between rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-[#EFEFF2] ${
-                            isPicked ? "bg-[#EFEFF2]" : ""
+                          className={`flex w-full items-center justify-between rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted ${
+                            isPicked ? "bg-muted" : ""
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
@@ -681,15 +674,15 @@ export function LoomWorkflowLlmCard({
                               />
                             </span>
                             <span className="flex min-w-0 flex-col">
-                              <span className="truncate text-[12.5px] font-medium text-[#141518]">
+                              <span className="truncate text-body-sm font-medium text-foreground">
                                 {bot.name}
                               </span>
-                              <span className="truncate text-[11px] text-[#5B5E66]">
-                                {bot.model || "默认工作区模型"}
+                              <span className="truncate text-caption text-muted-foreground">
+                                {bot.model || t`Default workspace model`}
                               </span>
                             </span>
                           </span>
-                          {isPicked && <Check className="size-3.5 shrink-0 text-[#141518]" />}
+                          {isPicked && <Check className="size-3.5 shrink-0 text-foreground" />}
                         </button>
                       );
                     })
@@ -706,23 +699,25 @@ export function LoomWorkflowLlmCard({
                         });
                         setOpenOverlay(null);
                       }}
-                      className={`flex w-full items-center justify-between rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-[#EFEFF2] ${
-                        executionMode === "agent" && !activeAgentId ? "bg-[#EFEFF2]" : ""
+                      className={`flex w-full items-center justify-between rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted ${
+                        executionMode === "agent" && !activeAgentId ? "bg-muted" : ""
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
-                        <span className="flex size-7 items-center justify-center rounded-full bg-[#C7BEDB] text-[#141518]">
+                        <span className="flex size-7 items-center justify-center rounded-full bg-[#C7BEDB] text-foreground">
                           <Bot className="size-3.5" />
                         </span>
                         <span className="flex flex-col">
-                          <span className="text-[12.5px] font-medium text-[#141518]">
-                            默认执行助手
+                          <span className="text-body-sm font-medium text-foreground">
+                            {t`Default Assistant`}
                           </span>
-                          <span className="text-[11px] text-[#5B5E66]">自动使用当前工作区助手</span>
+                          <span className="text-caption text-muted-foreground">
+                            {t`Automatically use the current workspace assistant`}
+                          </span>
                         </span>
                       </span>
                       {executionMode === "agent" && !activeAgentId && (
-                        <Check className="size-3.5 text-[#141518]" />
+                        <Check className="size-3.5 text-foreground" />
                       )}
                     </button>
                   )}
@@ -750,43 +745,45 @@ export function LoomWorkflowLlmCard({
         {extrasOpen && (
           <div onMouseDown={stopCanvasInteraction} className="nodrag flex flex-col gap-2">
             {/* Skills Subcard */}
-            <section className="flex flex-col gap-2 rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] p-3">
+            <section className="flex flex-col gap-2 rounded-[16px] border border-border/80 bg-background p-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-[13.5px] font-semibold text-[#141518]">技能 (Skills)</h3>
+                <h3 className="text-body font-semibold text-foreground">{t`Skills`}</h3>
                 <button
                   type="button"
                   disabled={lockedView}
                   onClick={() =>
                     setOpenOverlay((v) => (v === "skills-drawer" ? null : "skills-drawer"))
                   }
-                  className={`inline-flex items-center gap-1 rounded-[10px] border px-2 py-1 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-label font-medium transition-colors ${
                     openOverlay === "skills-drawer"
-                      ? "border-[#141518] bg-[#141518] text-white"
-                      : "border-[#E6E7EB] bg-white text-[#141518] hover:border-[#8E929B]"
+                      ? "border-foreground bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground hover:border-foreground/30"
                   } disabled:opacity-60`}
                 >
                   <Plus className="size-3.5" />
-                  <span>添加技能</span>
+                  <span>{t`Add Skill`}</span>
                 </button>
               </div>
               {mountedSkills.length === 0 ? (
-                <div className="rounded-[12px] border border-dashed border-[#8E929B]/60 px-3 py-3 text-center">
-                  <p className="text-[12px] text-[#5B5E66]">不选则仅按当前助手默认能力执行</p>
+                <div className="rounded-[12px] border border-dashed border-foreground/25 px-3 py-3 text-center">
+                  <p className="text-label text-muted-foreground">
+                    {t`If none selected, runs with the assistant's default capabilities`}
+                  </p>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {mountedSkills.map((skill) => (
                     <span
                       key={skill}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#E6E7EB] bg-white px-2.5 py-1 text-[12px] font-medium text-[#141518]"
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-label font-medium text-foreground"
                     >
                       <span>{skill}</span>
                       {!lockedView && (
                         <button
                           type="button"
-                          aria-label={`移除技能 ${skill}`}
+                          aria-label={t`Remove skill ${skill}`}
                           onClick={() => handleToggleSkill(skill)}
-                          className="text-[#8E929B] hover:text-[#141518]"
+                          className="text-faint-foreground hover:text-foreground"
                         >
                           <X className="size-3" />
                         </button>
@@ -798,29 +795,29 @@ export function LoomWorkflowLlmCard({
             </section>
 
             {/* Reference Materials Subcard */}
-            <section className="flex flex-col gap-2 rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] p-3">
+            <section className="flex flex-col gap-2 rounded-[16px] border border-border/80 bg-background p-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-[13.5px] font-semibold text-[#141518]">参考资料</h3>
+                <h3 className="text-body font-semibold text-foreground">{t`References`}</h3>
                 <button
                   type="button"
                   disabled={lockedView}
                   onClick={() =>
                     setOpenOverlay((v) => (v === "refs-drawer" ? null : "refs-drawer"))
                   }
-                  className={`inline-flex items-center gap-1 rounded-[10px] border px-2 py-1 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-label font-medium transition-colors ${
                     openOverlay === "refs-drawer"
-                      ? "border-[#141518] bg-[#141518] text-white"
-                      : "border-[#E6E7EB] bg-white text-[#141518] hover:border-[#8E929B]"
+                      ? "border-foreground bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground hover:border-foreground/30"
                   } disabled:opacity-60`}
                 >
                   <FolderOpen className="size-3.5" />
-                  <span>选资料</span>
+                  <span>{t`Select`}</span>
                 </button>
               </div>
               {selectedAssets.length === 0 ? (
-                <div className="rounded-[12px] border border-dashed border-[#8E929B]/60 px-3 py-3 text-center">
-                  <p className="text-[12px] text-[#5B5E66]">
-                    从资料库精准指定参考文档或图片（防跑偏）
+                <div className="rounded-[12px] border border-dashed border-foreground/25 px-3 py-3 text-center">
+                  <p className="text-label text-muted-foreground">
+                    {t`Pin reference docs or images from Library to keep results on track`}
                   </p>
                 </div>
               ) : (
@@ -828,7 +825,7 @@ export function LoomWorkflowLlmCard({
                   {selectedAssets.map((asset) => (
                     <div
                       key={asset.id}
-                      className="flex items-center justify-between gap-2 rounded-[10px] border border-[#E6E7EB] bg-white px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-2.5 py-1.5"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         {asset.kind === "image" ? (
@@ -838,16 +835,16 @@ export function LoomWorkflowLlmCard({
                             className="size-5 shrink-0 rounded-[4px] object-cover"
                           />
                         ) : (
-                          <FileText className="size-3.5 shrink-0 text-[#5B5E66]" />
+                          <FileText className="size-3.5 shrink-0 text-muted-foreground" />
                         )}
-                        <span className="truncate text-[12px] text-[#141518]">{asset.name}</span>
+                        <span className="truncate text-label text-foreground">{asset.name}</span>
                       </span>
                       {!lockedView && (
                         <button
                           type="button"
-                          aria-label={`移除参考资料 ${asset.name}`}
+                          aria-label={t`Remove reference ${asset.name}`}
                           onClick={() => handleToggleAsset(asset.id)}
-                          className="shrink-0 text-[#8E929B] hover:text-[#141518]"
+                          className="shrink-0 text-faint-foreground hover:text-foreground"
                         >
                           <X className="size-3.5" />
                         </button>
@@ -864,36 +861,38 @@ export function LoomWorkflowLlmCard({
         {stepRun?.outputText && (
           <div
             onMouseDown={stopCanvasInteraction}
-            className="nodrag flex flex-col gap-1.5 rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] p-3"
+            className="nodrag flex flex-col gap-1.5 rounded-[16px] border border-border/80 bg-background p-3"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#5B5E66]">输出预览</span>
+              <span className="text-caption font-medium text-muted-foreground">
+                {t`Output Preview`}
+              </span>
               <button
                 type="button"
-                title="复制输出"
+                title={t`Copy output`}
                 onClick={() => {
                   void navigator.clipboard.writeText(stepRun.outputText || "");
                   setCopiedOutput(true);
-                  toast.success("已复制节点输出");
+                  toast.success(t`Node output copied`);
                   setTimeout(() => setCopiedOutput(false), 1500);
                 }}
-                className="text-[#8E929B] hover:text-[#141518]"
+                className="text-faint-foreground hover:text-foreground"
               >
                 {copiedOutput ? (
-                  <Check className="size-3.5 text-[#2E9E5B]" />
+                  <Check className="size-3.5 text-success" />
                 ) : (
                   <Copy className="size-3.5" />
                 )}
               </button>
             </div>
-            <p className="line-clamp-4 whitespace-pre-wrap text-[12px] leading-[18.5px] text-[#141518]">
+            <p className="line-clamp-4 whitespace-pre-wrap text-label leading-[18.5px] text-foreground">
               {stepRun.outputText}
             </p>
           </div>
         )}
 
         {stepRun?.status === "failed" && stepRun.error && (
-          <div className="rounded-[12px] bg-[#FFDAD6] px-3 py-2 text-[11.5px] text-[#93000A]">
+          <div className="rounded-[12px] bg-destructive/15 px-3 py-2 text-label text-destructive">
             {stepRun.error}
           </div>
         )}
@@ -907,14 +906,18 @@ export function LoomWorkflowLlmCard({
             if (stepRun) onRerunStep();
             else onRunWorkflow();
           }}
-          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-[16px] bg-[#141518] py-2.5 text-[14px] font-medium text-white shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-black active:scale-[0.99] disabled:opacity-50"
+          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2.5 text-body font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-primary-hover active:scale-[0.99] disabled:opacity-50"
         >
           {isRunningWorkflow ? (
-            <Loader2 className="size-4 animate-spin" />
+            <LoaderCircle className="size-4 animate-spin" />
           ) : (
             <>
-              <span>{stepRun ? "重新运行" : "运行步骤"}</span>
-              {stepRun ? <RotateCw className="size-3.5" /> : <Play className="size-3.5 fill-current" />}
+              <span>{stepRun ? t`Rerun` : t`Run Step`}</span>
+              {stepRun ? (
+                <RotateCw className="size-3.5" />
+              ) : (
+                <Play className="size-3.5 fill-current" />
+              )}
             </>
           )}
         </button>
@@ -922,25 +925,25 @@ export function LoomWorkflowLlmCard({
         {/* Right Column Floating Drawer C: 挂载技能 (Top-Aligned to Outer White Card) */}
         {openOverlay === "skills-drawer" && (
           <aside
-            aria-label="挂载技能"
+            aria-label={t`Attach skills`}
             onMouseDown={stopCanvasInteraction}
-            className="nodrag nowheel absolute left-[calc(100%+48px)] top-0 z-50 flex w-80 flex-col gap-3 rounded-[24px] border border-[#E6E7EB] bg-white/95 p-3 shadow-2xl backdrop-blur-2xl"
+            className="nodrag nowheel absolute left-[calc(100%+48px)] top-0 z-50 flex w-80 flex-col gap-3 rounded-[24px] border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518]">
-                挂载技能
+              <h3 className="text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground">
+                {t`Attach Skills`}
               </h3>
               <button
                 type="button"
-                aria-label="关闭挂载技能浮层"
+                aria-label={t`Close attach skills drawer`}
                 onClick={() => setOpenOverlay(null)}
-                className="rounded-full p-0.5 text-[#8E929B] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                className="rounded-full p-0.5 text-faint-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="size-3.5" />
               </button>
             </div>
-            <div className="flex items-center gap-2 rounded-[16px] border border-[#E6E7EB] bg-[#EFEFF2] px-3 py-1.5 transition-colors duration-120 focus-within:border-[#8E929B] focus-within:bg-white">
-              <Search className="size-3.5 shrink-0 text-[#5B5E66]" />
+            <div className="flex items-center gap-2 rounded-[16px] border border-border bg-muted px-3 py-1.5 transition-colors duration-120 focus-within:border-foreground/30 focus-within:bg-card">
+              <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <input
                 type="text"
                 value={skillInput}
@@ -951,9 +954,9 @@ export function LoomWorkflowLlmCard({
                     handleAddCustomSkill(skillInput);
                   }
                 }}
-                placeholder="搜索已安装技能，或输入名称回车..."
-                aria-label="搜索或添加技能"
-                className="w-full border-0 bg-transparent p-0 text-[13px] leading-[20px] text-[#141518] placeholder:text-[#5B5E66] focus:outline-none"
+                placeholder={t`Search installed skills, or type a name and press Enter...`}
+                aria-label={t`Search or add skill`}
+                className="w-full border-0 bg-transparent p-0 text-body-sm leading-[20px] text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
             </div>
 
@@ -966,20 +969,20 @@ export function LoomWorkflowLlmCard({
                     type="button"
                     onClick={() => handleToggleSkill(sk.name)}
                     className={`flex w-full items-center justify-between gap-2 rounded-[12px] px-2.5 py-2 text-left transition-colors ${
-                      isMounted ? "bg-[#EFEFF2]" : "hover:bg-[#EFEFF2]/70"
+                      isMounted ? "bg-muted" : "hover:bg-muted/70"
                     }`}
                   >
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate text-[12.5px] font-medium text-[#141518]">
+                      <span className="truncate text-body-sm font-medium text-foreground">
                         #{sk.name}
                       </span>
                       {sk.description && (
-                        <span className="line-clamp-1 text-[11px] text-[#5B5E66]">
+                        <span className="line-clamp-1 text-caption text-muted-foreground">
                           {sk.description}
                         </span>
                       )}
                     </span>
-                    {isMounted && <Check className="size-3.5 shrink-0 text-[#141518]" />}
+                    {isMounted && <Check className="size-3.5 shrink-0 text-foreground" />}
                   </button>
                 );
               })}
@@ -988,16 +991,16 @@ export function LoomWorkflowLlmCard({
                 <button
                   type="button"
                   onClick={() => handleAddCustomSkill(trimmedSkillQuery)}
-                  className="flex w-full items-center gap-1.5 rounded-[12px] border border-dashed border-[#8E929B]/60 px-2.5 py-2 text-left text-[12px] font-medium text-[#141518] hover:bg-[#EFEFF2]"
+                  className="flex w-full items-center gap-1.5 rounded-[12px] border border-dashed border-foreground/25 px-2.5 py-2 text-left text-label font-medium text-foreground hover:bg-muted"
                 >
                   <Plus className="size-3.5 shrink-0" />
-                  <span className="truncate">手动挂载「{trimmedSkillQuery}」</span>
+                  <span className="truncate">{t`Manually attach "${trimmedSkillQuery}"`}</span>
                 </button>
               )}
 
               {filteredInstalledSkills.length === 0 && !trimmedSkillQuery && (
-                <p className="py-3 text-center text-[12px] text-[#5B5E66]">
-                  当前工作区暂无已安装技能，输入名称回车可手动挂载
+                <p className="py-3 text-center text-label text-muted-foreground">
+                  {t`No installed skills in this workspace yet. Type a name and press Enter to attach manually.`}
                 </p>
               )}
             </div>
@@ -1007,14 +1010,14 @@ export function LoomWorkflowLlmCard({
         {/* Right Column Floating Drawer D: 参考资料 (Top-Aligned & Styled 1:1 with Asset 资料库 Drawer) */}
         {openOverlay === "refs-drawer" && (
           <aside
-            aria-label="参考资料"
+            aria-label={t`References`}
             onMouseDown={stopCanvasInteraction}
-            className="nodrag nowheel absolute left-[calc(100%+48px)] top-0 z-50 flex w-80 flex-col gap-3 rounded-[24px] border border-[#E6E7EB] bg-white/95 p-3 shadow-2xl backdrop-blur-2xl"
+            className="nodrag nowheel absolute left-[calc(100%+48px)] top-0 z-50 flex w-80 flex-col gap-3 rounded-[24px] border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-2xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518]">
-                资料库
+              <h3 className="text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground">
+                {t`Library`}
               </h3>
               <div className="flex items-center gap-2">
                 {onUploadAssets && (
@@ -1022,17 +1025,17 @@ export function LoomWorkflowLlmCard({
                     type="button"
                     disabled={uploadingAssets || lockedView}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[#5B5E66] transition-colors duration-120 hover:text-[#141518] disabled:opacity-50"
+                    className="inline-flex items-center gap-1 text-label font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground disabled:opacity-50"
                   >
                     <Upload className="size-3.5" />
-                    <span>{uploadingAssets ? "上传中" : "上传"}</span>
+                    <span>{uploadingAssets ? t`Uploading` : t`Upload`}</span>
                   </button>
                 )}
                 <button
                   type="button"
-                  aria-label="关闭资料库"
+                  aria-label={t`Close Library`}
                   onClick={() => setOpenOverlay(null)}
-                  className="rounded-full p-0.5 text-[#8E929B] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                  className="rounded-full p-0.5 text-faint-foreground hover:bg-muted hover:text-foreground"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -1040,25 +1043,23 @@ export function LoomWorkflowLlmCard({
             </div>
 
             {/* Searchbar */}
-            <div className="flex items-center gap-2 rounded-[16px] border border-[#E6E7EB] bg-[#EFEFF2] px-3 py-1.5 transition-colors duration-120 focus-within:border-[#8E929B] focus-within:bg-white">
-              <Search className="size-3.5 shrink-0 text-[#5B5E66]" />
-              <input
-                type="search"
-                value={refSearch}
-                onChange={(e) => setRefSearch(e.target.value)}
-                placeholder="搜索文件"
-                aria-label="搜索文件"
-                className="w-full border-0 bg-transparent p-0 text-[14px] leading-[21px] text-[#141518] placeholder:text-[#5B5E66] focus:outline-none"
-              />
-            </div>
+            <ListSearchInput
+              query={refSearch}
+              setQuery={setRefSearch}
+              label={t`Search files`}
+              placeholder={t`Search files`}
+              shape="default"
+              size="sm"
+              surface="muted"
+            />
 
             {/* Filter Tabs */}
             <div className="flex items-center gap-1">
               {(
                 [
-                  { id: "all", label: "最近" },
-                  { id: "image", label: "图片" },
-                  { id: "file", label: "文件" },
+                  { id: "all", label: t`Recent` },
+                  { id: "image", label: t`Images` },
+                  { id: "file", label: t`Files` },
                 ] as const
               ).map((tab) => {
                 const active = refFilter === tab.id;
@@ -1067,10 +1068,10 @@ export function LoomWorkflowLlmCard({
                     key={tab.id}
                     type="button"
                     onClick={() => setRefFilter(tab.id)}
-                    className={`rounded-full px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] transition-colors duration-120 ${
+                    className={`rounded-full px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] transition-colors duration-120 ${
                       active
-                        ? "bg-[#EFEFF2] text-[#141518]"
-                        : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
                     {tab.label}
@@ -1081,8 +1082,10 @@ export function LoomWorkflowLlmCard({
 
             {/* 3-Column Asset Grid */}
             {filteredAssets.length === 0 ? (
-              <div className="rounded-[12px] bg-[#F5F5F7] py-8 text-center text-[12px] text-[#8E929B]">
-                {personalAssets.length === 0 ? "资料库暂无素材，请点击右上角上传" : "无匹配素材"}
+              <div className="rounded-[12px] bg-background py-8 text-center text-label text-faint-foreground">
+                {personalAssets.length === 0
+                  ? t`No assets in Library yet. Click Upload above to add.`
+                  : t`No matching assets`}
               </div>
             ) : (
               <div className="grid max-h-64 grid-cols-3 gap-2.5 overflow-y-auto p-1">
@@ -1101,24 +1104,24 @@ export function LoomWorkflowLlmCard({
                       <div
                         className={`relative h-16 w-full overflow-hidden rounded-[12px] transition-all duration-120 ${
                           isSel
-                            ? "border-2 border-[#141518]"
-                            : "border border-[#E6E7EB] hover:border-[#8E929B]"
+                            ? "border-2 border-foreground"
+                            : "border border-border hover:border-foreground/30"
                         }`}
                       >
                         {isImage ? (
                           <img src={imgUrl} alt={asset.name} className="size-full object-cover" />
                         ) : (
-                          <div className="flex size-full items-center justify-center bg-[#EFEFF2] text-[#5B5E66]">
+                          <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
                             <FileText className="size-4" />
                           </div>
                         )}
                         {isSel && (
-                          <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-[#141518] text-white">
+                          <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
                             <Check className="size-2.5" />
                           </span>
                         )}
                       </div>
-                      <span className="w-full truncate text-[12px] leading-[18px] text-[#141518]">
+                      <span className="w-full truncate text-label leading-[18px] text-foreground">
                         {asset.name}
                       </span>
                     </button>

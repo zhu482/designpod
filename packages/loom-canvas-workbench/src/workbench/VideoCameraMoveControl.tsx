@@ -69,6 +69,7 @@ export function VideoCameraMoveControl({
     contentClassName: 'video-node-camera-popover',
     ariaLabel,
     role: 'dialog',
+    side: 'top',
     portalContainer,
     wrapDomainMenu: false,
     trigger: renderTrigger ? renderTrigger({ open, summary }) : (

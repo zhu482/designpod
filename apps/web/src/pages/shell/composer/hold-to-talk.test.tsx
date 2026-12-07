@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { toast } from "@opendesignbot/ui-web";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -119,6 +120,7 @@ describe("hold to talk", () => {
   });
 
   it("treats a quick tap as a tap: nothing is sent and the hint shows", () => {
+    const infoSpy = vi.spyOn(toast, "info").mockImplementation(() => "");
     const mic = button("Hold to talk");
     pointer(mic, "pointerdown");
     pointer(mic, "pointerup");
@@ -126,7 +128,8 @@ describe("hold to talk", () => {
     expect(dictation.submitHold).not.toHaveBeenCalled();
     expect(dictation.stop).toHaveBeenCalledWith("cancel");
     expect(onText).not.toHaveBeenCalled();
-    expect(container?.textContent).toContain("Hold to talk, release to send");
+    expect(infoSpy).toHaveBeenCalledWith("Hold to talk, release to send");
+    infoSpy.mockRestore();
   });
 
   it("locks when the hold slides up, then sends only on Send", () => {

@@ -1,6 +1,7 @@
 import { Button } from "@loom/components";
 import { ExternalLink, Eye, Film, FolderOpen, Plus, Send } from "lucide-react";
 import React from "react";
+import { isZhLocale } from "../locale-utils";
 import { type LoomWorkspaceFileSyncPort, publishLoomLiveFocusWith } from "../workspace/live-focus-sync";
 import { CopyIconButton, createReactPanelMount, type LoomPanelMountHandle, type LoomPanelToastAdapter } from "./shared";
 
@@ -102,7 +103,7 @@ export interface LoomStoryboardDetailWorkspaceProps {
 }
 
 export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspaceProps) {
-  const isEn = (props.locale ?? "zh-CN").toLowerCase().startsWith("en");
+  const isEn = !isZhLocale(props.locale);
   const [internalRawMode, setInternalRawMode] = React.useState(false);
   const [placing, setPlacing] = React.useState(false);
 
@@ -142,7 +143,9 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
   const handleAddToCanvas = async () => {
     if (!parsed || placing) return;
     if (props.readOnly) {
-      props.toast?.error?.("当前为只读权限，无法修改共享画布");
+      props.toast?.error?.(
+        isEn ? "Read-only permission: cannot modify shared canvas" : "当前为只读权限，无法修改共享画布",
+      );
       return;
     }
     setPlacing(true);
@@ -178,8 +181,10 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
         detail: {
           id: `storyboard:${props.filePath}`,
           kind: "canvas",
-          label: `分镜 · ${displayTitle}`,
-          hiddenContext: `引用分镜脚本「${displayTitle}」（${props.filePath}）`,
+          label: isEn ? `Storyboard · ${displayTitle}` : `分镜 · ${displayTitle}`,
+          hiddenContext: isEn
+            ? `Referenced storyboard "${displayTitle}" (${props.filePath})`
+            : `引用分镜脚本「${displayTitle}」（${props.filePath}）`,
           openChat: true,
         },
       }),
@@ -201,7 +206,9 @@ export function LoomStoryboardDetailWorkspace(props: LoomStoryboardDetailWorkspa
           </h2>
           {parsed ? (
             <span className="loom-ppt-counter">
-              {`${parsed.aspectRatio} · ${parsed.shots.length} 镜 · ${parsed.totalSeconds}s`}
+              {isEn
+                ? `${parsed.aspectRatio} · ${parsed.shots.length} shots · ${parsed.totalSeconds}s`
+                : `${parsed.aspectRatio} · ${parsed.shots.length} 镜 · ${parsed.totalSeconds}s`}
             </span>
           ) : null}
         </div>

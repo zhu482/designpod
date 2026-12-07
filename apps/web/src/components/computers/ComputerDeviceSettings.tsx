@@ -5,6 +5,7 @@ import { Button, Label, Switch } from "@opendesignbot/ui-web";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { useId } from "react";
+import { useConfirm } from "../ConfirmDialog";
 import { listUserDevices, removeUserDevice } from "../../lib/auth/user-devices";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { useQueryUserId, useSave } from "../../lib/query/query";
@@ -14,9 +15,7 @@ import { SettingsGroup, SettingsRow } from "../settings/SettingsRows";
 type ThisComputer = { allowed: boolean; setAllowed: (allowed: boolean) => Promise<unknown> };
 
 /** A remote server pairs this computer; the app-managed local stack runs bots on it directly. */
-async function thisComputerAccess(
-  desktop: OdbDesktop | undefined,
-): Promise<ThisComputer | null> {
+async function thisComputerAccess(desktop: OdbDesktop | undefined): Promise<ThisComputer | null> {
   const device = desktop?.device;
   const paired = await device?.state().catch(() => null);
   if (device && paired) return { allowed: paired.allowed, setAllowed: device.setAllowed };
@@ -74,6 +73,7 @@ export function ComputerDeviceSettings() {
   const { t } = useLingui();
   const { thisComputer, plainHttp, queryKey: thisComputerKey } = useThisComputer();
   const queryClient = useQueryClient();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const devicesQuery = userDevicesQuery(useQueryUserId());
   const devicesRead = useQuery(devicesQuery);
   const devices = devicesRead.data ?? [];
@@ -171,12 +171,18 @@ export function ComputerDeviceSettings() {
               aria-label={t`Remove ${device.name}`}
               disabled={pending}
               className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive active:bg-destructive/20 dark:hover:bg-destructive/20 dark:active:bg-destructive/30"
-              onClick={() =>
+              onClick={async () => {
+                const ok = await confirm({
+                  title: t`Remove ${device.name}?`,
+                  description: t`This device will be unpaired and lose access until it is linked again.`,
+                  confirmLabel: t`Remove`,
+                });
+                if (!ok) return;
                 change.run({
                   action: () => removeUserDevice(device.deviceId),
                   failure: t`Could not remove`,
-                })
-              }
+                });
+              }}
             >
               <Trash2 />
             </Button>
@@ -188,6 +194,7 @@ export function ComputerDeviceSettings() {
           {change.input?.failure}
         </p>
       ) : null}
+      {confirmDialog}
     </SettingsGroup>
   );
 }

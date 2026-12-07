@@ -6,7 +6,7 @@ import {
   Check,
   ChevronDown,
   GitBranch,
-  Loader2,
+  LoaderCircle,
   Lock,
   Play,
   Plus,
@@ -15,12 +15,13 @@ import {
   LockOpen as Unlock,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ModelMarkIcon } from "../../../components/models/ModelMarkIcon";
-import {
-  LoomWorkflowModelPopover,
-  resolveWorkflowModelDisplay,
-} from "./LoomWorkflowModelPopover";
+import { LoomWorkflowModelPopover, resolveWorkflowModelDisplay } from "./LoomWorkflowModelPopover";
 
 export interface ConditionRouteItem {
   id: string;
@@ -29,44 +30,47 @@ export interface ConditionRouteItem {
 }
 
 export const DEFAULT_CONDITION_ROUTES: readonly ConditionRouteItem[] = [
-  { id: "yes", label: "是", condition: "" },
-  { id: "no", label: "否", condition: "" },
+  { id: "yes", label: "Yes", condition: "" },
+  { id: "no", label: "No", condition: "" },
 ];
 
 const REASONING_LABELS: ReadonlyArray<{
   id: "low" | "medium" | "high";
-  label: string;
-  desc: string;
+  label: MessageDescriptor;
+  desc: MessageDescriptor;
 }> = [
-  { id: "low", label: "低", desc: "快速判断" },
-  { id: "medium", label: "中", desc: "均衡推理" },
-  { id: "high", label: "高", desc: "深度校验" },
+  { id: "low", label: msg`Low`, desc: msg`Quick check` },
+  { id: "medium", label: msg`Medium`, desc: msg`Balanced reasoning` },
+  { id: "high", label: msg`High`, desc: msg`Deep verification` },
 ];
 const LOOP_CYCLE = [1, 2, 3, 5] as const;
 
 export function normalizeConditionRoutes(raw: unknown): ConditionRouteItem[] {
+  const defaultRoutes: ConditionRouteItem[] = [
+    { id: "yes", label: coreT`Yes`, condition: "" },
+    { id: "no", label: coreT`No`, condition: "" },
+  ];
   if (!Array.isArray(raw)) {
-    return DEFAULT_CONDITION_ROUTES.map((item) => ({ ...item }));
+    return defaultRoutes;
   }
   const parsed = raw
-    .filter(
-      (item): item is { id?: unknown; label?: unknown; condition?: unknown } =>
-        Boolean(item && typeof item === "object"),
+    .filter((item): item is { id?: unknown; label?: unknown; condition?: unknown } =>
+      Boolean(item && typeof item === "object"),
     )
     .map((item, idx) => {
-      const fallback = DEFAULT_CONDITION_ROUTES[idx];
+      const fallback = defaultRoutes[idx];
       const id =
         typeof item.id === "string" && item.id.trim().length > 0
           ? item.id.trim()
-          : fallback?.id ?? `route-${idx + 1}`;
+          : (fallback?.id ?? `route-${idx + 1}`);
       const label =
         typeof item.label === "string" && item.label.trim().length > 0
           ? item.label
-          : fallback?.label ?? `条件 ${idx + 1}`;
+          : (fallback?.label ?? coreT`Condition ${idx + 1}`);
       const condition = typeof item.condition === "string" ? item.condition : "";
       return { id, label, condition };
     });
-  return parsed.length >= 2 ? parsed : DEFAULT_CONDITION_ROUTES.map((item) => ({ ...item }));
+  return parsed.length >= 2 ? parsed : defaultRoutes;
 }
 
 function resolveReasoningIndex(raw: unknown): number {
@@ -82,7 +86,11 @@ export interface LoomWorkflowConditionCardProps {
   selected: boolean;
   hasUpstreamInput: boolean;
   isRunningWorkflow: boolean;
-  onUpdateNode: (patch: { title?: string; subtitle?: string; config?: Record<string, unknown> }) => void;
+  onUpdateNode: (patch: {
+    title?: string;
+    subtitle?: string;
+    config?: Record<string, unknown>;
+  }) => void;
   onDeleteNode: () => void;
   onRunWorkflow: (triggerInput?: string) => void;
   onRerunStep: () => void;
@@ -102,6 +110,7 @@ export function LoomWorkflowConditionCard({
   onRerunStep,
   statusBadge,
 }: LoomWorkflowConditionCardProps) {
+  const { t, i18n } = useLingui();
   const cardRootRef = useRef<HTMLDivElement | null>(null);
   const updateNodeInternals = useUpdateNodeInternals();
 
@@ -154,17 +163,17 @@ export function LoomWorkflowConditionCard({
   }, [node.id, routeSignature, updateNodeInternals]);
 
   const ruleText = typeof node.config.rule === "string" ? node.config.rule : "";
-  const activeModelKey =
-    typeof node.config.model === "string" ? node.config.model.trim() : "";
+  const activeModelKey = typeof node.config.model === "string" ? node.config.model.trim() : "";
   const modelDisplay = useMemo(
     () => resolveWorkflowModelDisplay(connectedModels, activeModelKey),
     [connectedModels, activeModelKey],
   );
-  const activeModelLabel = modelDisplay.label || "默认模型";
+  const activeModelLabel = modelDisplay.label || t`Default model`;
   const reasoningIdx = resolveReasoningIndex(node.config.reasoning);
   const reasoningEntry = REASONING_LABELS[reasoningIdx]!;
   const maxLoops =
-    typeof node.config.maxLoops === "number" && LOOP_CYCLE.includes(node.config.maxLoops as (typeof LOOP_CYCLE)[number])
+    typeof node.config.maxLoops === "number" &&
+    LOOP_CYCLE.includes(node.config.maxLoops as (typeof LOOP_CYCLE)[number])
       ? node.config.maxLoops
       : 2;
 
@@ -186,10 +195,7 @@ export function LoomWorkflowConditionCard({
       seq += 1;
       nextId = `route-${seq}`;
     }
-    updateRoutes([
-      ...routes,
-      { id: nextId, label: `条件 ${routes.length + 1}`, condition: "" },
-    ]);
+    updateRoutes([...routes, { id: nextId, label: t`Condition ${routes.length + 1}`, condition: "" }]);
   };
 
   const handleRemoveRoute = (idx: number) => {
@@ -210,11 +216,11 @@ export function LoomWorkflowConditionCard({
   const subtitleLabel =
     node.subtitle && node.subtitle !== "条件分流" && node.subtitle !== "分支判断"
       ? node.subtitle
-      : "画布 · 表单卡(分流)";
+      : t`Canvas · Form Card (Branch)`;
 
   const cardRingClass = selected
-    ? "border-[#141518] ring-[3px] ring-[#141518]/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
-    : "border-[#E6E7EB] shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-[#8E929B]/70";
+    ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
+    : "border-border shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-foreground/25";
 
   return (
     <div
@@ -227,14 +233,14 @@ export function LoomWorkflowConditionCard({
       {selected && (
         <div
           role="toolbar"
-          aria-label="节点操作"
+          aria-label={t`Node actions`}
           onMouseDown={stopCanvasInteraction}
-          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-[#E6E7EB] bg-white/95 px-2 py-1 shadow-lg backdrop-blur-xl"
+          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-1 shadow-lg backdrop-blur-xl"
         >
           <button
             type="button"
-            title={lockedView ? "解锁卡片编辑" : "锁定卡片"}
-            aria-label={lockedView ? "解锁卡片编辑" : "锁定卡片"}
+            title={lockedView ? t`Unlock card editing` : t`Lock card`}
+            aria-label={lockedView ? t`Unlock card editing` : t`Lock card`}
             onClick={() =>
               setLockedView((v) => {
                 const next = !v;
@@ -244,22 +250,22 @@ export function LoomWorkflowConditionCard({
             }
             className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
               lockedView
-                ? "bg-[#EFEFF2] text-[#141518]"
-                : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             {lockedView ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
           </button>
-          <div className="mx-0.5 h-3.5 w-px bg-[#E6E7EB]" />
+          <div className="mx-0.5 h-3.5 w-px bg-border" />
           <button
             type="button"
-            title="删除节点"
-            aria-label="删除节点"
+            title={t`Delete node`}
+            aria-label={t`Delete node`}
             onClick={(e) => {
               e.stopPropagation();
               onDeleteNode();
             }}
-            className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-120 hover:bg-[#FFDAD6] hover:text-[#93000A]"
+            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/15 hover:text-destructive"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -269,8 +275,8 @@ export function LoomWorkflowConditionCard({
       {/* Outside Eyebrow Header (Matches html (6).html) */}
       <div className="flex cursor-grab items-center justify-between gap-2 px-1 active:cursor-grabbing">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-medium leading-[20px] tracking-[-0.07px] text-[#141518]">
-            <GitBranch className="size-3.5 shrink-0 text-[#5B5E66]" />
+          <span className="flex min-w-0 items-center gap-1.5 text-body font-medium leading-[20px] tracking-[-0.07px] text-foreground">
+            <GitBranch className="size-3.5 shrink-0 text-muted-foreground" />
             {editingTitle ? (
               <input
                 type="text"
@@ -287,7 +293,7 @@ export function LoomWorkflowConditionCard({
                     setEditingTitle(false);
                   }
                 }}
-                className="nodrag w-28 rounded-md border border-[#E6E7EB] bg-white px-1.5 py-0.5 text-[13px] font-medium text-[#141518] outline-none"
+                className="nodrag w-28 rounded-md border border-input bg-card px-1.5 py-0.5 text-body-sm font-medium text-foreground outline-none"
               />
             ) : (
               <button
@@ -296,14 +302,14 @@ export function LoomWorkflowConditionCard({
                 onDoubleClick={() => {
                   if (!lockedView) setEditingTitle(true);
                 }}
-                className="truncate text-left hover:text-black"
-                title="双击重命名"
+                className="truncate text-left hover:text-foreground"
+                title={t`Double-click to rename`}
               >
                 {node.title}
               </button>
             )}
           </span>
-          <span className="truncate rounded-full border border-[#E6E7EB] bg-white/90 px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
+          <span className="truncate rounded-full border border-border bg-card/90 px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
             {subtitleLabel}
           </span>
         </div>
@@ -311,27 +317,27 @@ export function LoomWorkflowConditionCard({
         <div className="nodrag flex shrink-0 items-center gap-1.5">
           {statusBadge}
           <span
-            className="inline-flex items-center gap-1 rounded-full border border-[#E6E7EB] bg-white/85 px-2.5 py-0.5 text-[11px] font-medium leading-[16px] text-[#5B5E66]"
-            title="上游输入状态"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card/85 px-2.5 py-0.5 text-caption font-medium leading-[16px] text-muted-foreground"
+            title={t`Upstream input status`}
           >
             <span
               className={`size-1.5 rounded-full ${
-                hasUpstreamInput ? "bg-[#2E9E5B]" : "bg-[#8E929B]"
+                hasUpstreamInput ? "bg-success" : "bg-[#8E929B]"
               }`}
             />
-            <span>{hasUpstreamInput ? "已接上游" : "未接上游"}</span>
+            <span>{hasUpstreamInput ? t`Input connected` : t`No upstream`}</span>
           </span>
         </div>
       </div>
 
       {/* Outer White Node Card */}
       <article
-        className={`relative flex flex-col gap-2 rounded-[24px] border bg-white p-2 transition-all duration-150 ${cardRingClass}`}
+        className={`relative flex flex-col gap-2 rounded-[24px] border bg-card p-2 transition-all duration-150 ${cardRingClass}`}
       >
         {/* Left-Side Input Port (•) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="target"
@@ -344,12 +350,12 @@ export function LoomWorkflowConditionCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !shadow-md"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !shadow-md"
         >
           <span
             aria-hidden="true"
             className={`pointer-events-none size-2 rounded-full ${
-              hasUpstreamInput ? "bg-[#2E9E5B]" : "bg-[#8E929B]"
+              hasUpstreamInput ? "bg-success" : "bg-[#8E929B]"
             }`}
           />
         </Handle>
@@ -357,7 +363,7 @@ export function LoomWorkflowConditionCard({
         {/* SECTION 1: Criteria Textarea & Model Controls */}
         <div
           onMouseDown={stopCanvasInteraction}
-          className={`nodrag relative flex flex-col gap-3 rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] p-3 ${
+          className={`nodrag relative flex flex-col gap-3 rounded-[16px] border border-border/80 bg-background p-3 ${
             openPopover !== null ? "z-30" : ""
           }`}
         >
@@ -368,8 +374,8 @@ export function LoomWorkflowConditionCard({
             onChange={(e) => {
               onUpdateNode({ config: { ...node.config, rule: e.target.value } });
             }}
-            placeholder="判断标准：例如，如果文案符合极简轻奢风且预算合理则通过，否则走否..."
-            className="w-full resize-none bg-transparent text-[13px] leading-[1.6] text-[#141518] placeholder:text-[#8E929B] focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
+            placeholder={t`Criteria: e.g., pass if copy matches minimal luxury tone and budget fits, otherwise No...`}
+            className="w-full resize-none bg-transparent text-body-sm leading-[1.6] text-foreground placeholder:text-faint-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
           />
 
           {/* Bottom Controls Bar inside Criteria Box */}
@@ -386,15 +392,15 @@ export function LoomWorkflowConditionCard({
                     if (lockedView) return;
                     setOpenPopover((v) => (v === "model" ? null : "model"));
                   }}
-                  className="flex h-7 max-w-[132px] items-center gap-1.5 rounded-full border border-[#E6E7EB] bg-white px-2.5 text-[12px] font-medium text-[#141518] shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#EFEFF2] disabled:cursor-not-allowed disabled:opacity-75"
+                  className="flex h-7 max-w-[132px] items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-label font-medium text-foreground shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-75"
                 >
                   {modelDisplay.mark ? (
                     <ModelMarkIcon mark={modelDisplay.mark} className="size-3.5 shrink-0" />
                   ) : (
-                    <Sparkles className="size-3.5 shrink-0 text-[#5B5E66]" />
+                    <Sparkles className="size-3.5 shrink-0 text-muted-foreground" />
                   )}
                   <span className="truncate">{activeModelLabel}</span>
-                  <ChevronDown className="size-3 shrink-0 text-[#8E929B]" />
+                  <ChevronDown className="size-3 shrink-0 text-faint-foreground" />
                 </button>
 
                 {openPopover === "model" && (
@@ -421,22 +427,24 @@ export function LoomWorkflowConditionCard({
                     if (lockedView) return;
                     setOpenPopover((v) => (v === "reasoning" ? null : "reasoning"));
                   }}
-                  title="选择推理深度"
-                  className="flex h-7 items-center gap-1 rounded-full border border-[#E6E7EB] bg-white px-2.5 text-[12px] font-medium text-[#5B5E66] shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#EFEFF2] hover:text-[#141518] disabled:cursor-not-allowed disabled:opacity-75"
+                  title={t`Select reasoning depth`}
+                  className="flex h-7 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-label font-medium text-muted-foreground shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-75"
                 >
-                  <span>推理</span>
-                  <span className="text-[#141518]">{reasoningEntry.label}</span>
-                  <ChevronDown className="size-3 text-[#8E929B]" />
+                  <span>{t`Reasoning`}</span>
+                  <span className="text-foreground">{i18n._(reasoningEntry.label)}</span>
+                  <ChevronDown className="size-3 text-faint-foreground" />
                 </button>
 
                 {openPopover === "reasoning" && (
                   <div
                     role="menu"
-                    aria-label="推理深度"
+                    aria-label={t`Reasoning depth`}
                     onMouseDown={stopCanvasInteraction}
-                    className="nodrag absolute left-0 top-[calc(100%+6px)] z-50 w-44 rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(20,21,24,0.12)] backdrop-blur-xl"
+                    className="nodrag absolute left-0 top-[calc(100%+6px)] z-[var(--z-popover,50)] w-44 rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
                   >
-                    <div className="px-2.5 py-1 text-[11px] font-medium text-[#8E929B]">推理深度</div>
+                    <div className="px-2.5 py-1 text-caption font-medium text-faint-foreground">
+                      {t`Reasoning depth`}
+                    </div>
                     {REASONING_LABELS.map((item) => {
                       const isActive = reasoningEntry.id === item.id;
                       return (
@@ -447,15 +455,17 @@ export function LoomWorkflowConditionCard({
                             onUpdateNode({ config: { ...node.config, reasoning: item.id } });
                             setOpenPopover(null);
                           }}
-                          className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] text-[#141518] transition-colors hover:bg-[#EFEFF2] ${
-                            isActive ? "bg-[#EFEFF2]" : ""
+                          className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors hover:bg-muted ${
+                            isActive ? "bg-muted" : ""
                           }`}
                         >
                           <span className="flex items-center gap-2">
-                            <span className="font-medium">{item.label}</span>
-                            <span className="text-[11px] text-[#8E929B]">{item.desc}</span>
+                            <span className="font-medium">{i18n._(item.label)}</span>
+                            <span className="text-caption text-faint-foreground">
+                              {i18n._(item.desc)}
+                            </span>
                           </span>
-                          {isActive && <Check className="size-3.5 text-[#141518]" />}
+                          {isActive && <Check className="size-3.5 text-foreground" />}
                         </button>
                       );
                     })}
@@ -474,23 +484,25 @@ export function LoomWorkflowConditionCard({
                   if (lockedView) return;
                   setOpenPopover((v) => (v === "loop" ? null : "loop"));
                 }}
-                title="设置允许的最大回流判断次数"
-                className="flex h-7 items-center gap-1 rounded-full border border-[#E6E7EB] bg-white px-2.5 text-[11px] font-medium text-[#5B5E66] shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#EFEFF2] hover:text-[#141518] disabled:cursor-not-allowed disabled:opacity-75"
+                title={t`Set maximum loop retries allowed`}
+                className="flex h-7 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-caption font-medium text-muted-foreground shadow-[0_1px_2px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-75"
               >
-                <span>循环上限</span>
-                <span className="font-mono text-[#141518]">{maxLoops}</span>
-                <span>次</span>
-                <ChevronDown className="size-3 text-[#8E929B]" />
+                <span>{t`Loop cap`}</span>
+                <span className="font-mono text-foreground">{maxLoops}</span>
+                <span>{t`×`}</span>
+                <ChevronDown className="size-3 text-faint-foreground" />
               </button>
 
               {openPopover === "loop" && (
                 <div
                   role="menu"
-                  aria-label="循环上限"
+                  aria-label={t`Loop cap`}
                   onMouseDown={stopCanvasInteraction}
-                  className="nodrag absolute right-0 top-[calc(100%+6px)] z-50 w-40 rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(20,21,24,0.12)] backdrop-blur-xl"
+                  className="nodrag absolute right-0 top-[calc(100%+6px)] z-[var(--z-popover,50)] w-40 rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
                 >
-                  <div className="px-2.5 py-1 text-[11px] font-medium text-[#8E929B]">循环上限</div>
+                  <div className="px-2.5 py-1 text-caption font-medium text-faint-foreground">
+                    {t`Loop cap`}
+                  </div>
                   {LOOP_CYCLE.map((count) => {
                     const isActive = maxLoops === count;
                     return (
@@ -501,12 +513,12 @@ export function LoomWorkflowConditionCard({
                           onUpdateNode({ config: { ...node.config, maxLoops: count } });
                           setOpenPopover(null);
                         }}
-                        className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] font-medium text-[#141518] transition-colors hover:bg-[#EFEFF2] ${
-                          isActive ? "bg-[#EFEFF2]" : ""
+                        className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm font-medium text-foreground transition-colors hover:bg-muted ${
+                          isActive ? "bg-muted" : ""
                         }`}
                       >
-                        <span className="font-mono">{count} 次</span>
-                        {isActive && <Check className="size-3.5 text-[#141518]" />}
+                        <span className="font-mono">{t`${count} loops`}</span>
+                        {isActive && <Check className="size-3.5 text-foreground" />}
                       </button>
                     );
                   })}
@@ -523,7 +535,7 @@ export function LoomWorkflowConditionCard({
             return (
               <div
                 key={route.id}
-                className="relative flex min-h-[42px] items-center justify-between gap-2 rounded-[16px] border border-[#E6E7EB]/70 bg-[#F5F5F7] px-3 py-2"
+                className="relative flex min-h-[42px] items-center justify-between gap-2 rounded-[16px] border border-border/70 bg-background px-3 py-2"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-1.5">
                   <input
@@ -536,9 +548,9 @@ export function LoomWorkflowConditionCard({
                       );
                       updateRoutes(updated);
                     }}
-                    placeholder={idx === 0 ? "是" : idx === 1 ? "否" : `条件 ${idx + 1}`}
-                    aria-label="分支名称"
-                    className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-[#141518] placeholder:text-[#8E929B] focus:outline-none disabled:cursor-not-allowed"
+                    placeholder={idx === 0 ? t`Yes` : idx === 1 ? t`No` : t`Condition ${idx + 1}`}
+                    aria-label={t`Branch name`}
+                    className="min-w-0 flex-1 bg-transparent text-body-sm font-medium text-foreground placeholder:text-faint-foreground focus:outline-none disabled:cursor-not-allowed"
                   />
                   {idx >= 2 && (
                     <input
@@ -551,9 +563,9 @@ export function LoomWorkflowConditionCard({
                         );
                         updateRoutes(updated);
                       }}
-                      placeholder="补充条件..."
-                      aria-label="补充条件"
-                      className="w-32 shrink-0 bg-transparent text-right text-[11.5px] text-[#5B5E66] placeholder:text-[#9EA3AE] focus:text-[#141518] focus:outline-none disabled:cursor-not-allowed"
+                      placeholder={t`Extra condition...`}
+                      aria-label={t`Extra condition`}
+                      className="w-32 shrink-0 bg-transparent text-right text-label text-muted-foreground placeholder:text-faint-foreground focus:text-foreground focus:outline-none disabled:cursor-not-allowed"
                     />
                   )}
                 </div>
@@ -562,10 +574,10 @@ export function LoomWorkflowConditionCard({
                   {isRemovable && (
                     <button
                       type="button"
-                      title="删除路线"
-                      aria-label="删除路线"
+                      title={t`Delete route`}
+                      aria-label={t`Delete route`}
                       onClick={() => handleRemoveRoute(idx)}
-                      className="flex size-5 items-center justify-center rounded-full text-[#8E929B] transition-colors hover:bg-[#EFEFF2] hover:text-[#141518]"
+                      className="flex size-5 items-center justify-center rounded-full text-faint-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
                       <X className="size-3.5" />
                     </button>
@@ -576,13 +588,13 @@ export function LoomWorkflowConditionCard({
                 <span
                   aria-hidden="true"
                   style={{ left: "calc(100% + 9px)" }}
-                  className="pointer-events-none absolute top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+                  className="pointer-events-none absolute top-1/2 h-px w-3 -translate-y-1/2 bg-border"
                 />
                 <Handle
                   id={route.id}
                   type="source"
                   position={Position.Right}
-                  title={`从「${route.label || route.id}」分支连线`}
+                  title={t`Connect from "${route.label || route.id}" branch`}
                   style={{
                     left: "calc(100% + 21px)",
                     right: "auto",
@@ -591,7 +603,7 @@ export function LoomWorkflowConditionCard({
                     width: 28,
                     height: 28,
                   }}
-                  className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !text-[#5B5E66] !shadow-md transition-colors hover:!border-[#141518] hover:!text-[#141518]"
+                  className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !text-muted-foreground !shadow-md transition-colors hover:!border-foreground hover:!text-foreground"
                 >
                   <Plus className="pointer-events-none size-3.5" />
                 </Handle>
@@ -600,46 +612,48 @@ export function LoomWorkflowConditionCard({
           })}
         </div>
 
-        {/* + 添加路线 Button */}
+        {/* + Add Route Button */}
         <button
           type="button"
           disabled={lockedView}
           onMouseDown={stopCanvasInteraction}
           onClick={handleAddRoute}
-          className="nodrag flex items-center justify-center gap-1.5 rounded-[14px] py-2 text-[13px] font-medium text-[#5B5E66] transition-colors duration-120 hover:bg-[#EFEFF2] hover:text-[#141518] disabled:cursor-not-allowed disabled:opacity-60"
+          className="nodrag flex items-center justify-center gap-1.5 rounded-lg py-2 text-body-sm font-medium text-muted-foreground transition-colors duration-120 hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Plus className="size-3.5" />
-          <span>添加路线</span>
+          <span>{t`Add route`}</span>
         </button>
 
         {/* Live Step Run Branch Badge (when workflow executed) */}
         {stepRun?.branchTaken && (
-          <div className="flex items-center justify-between rounded-[12px] bg-[#F5F5F7] px-3 py-1.5 text-[11.5px]">
-            <span className="text-[#5B5E66]">
-              命中分支{stepRun.loopCount ? `（第 ${stepRun.loopCount} 轮）` : ""}
+          <div className="flex items-center justify-between rounded-[12px] bg-background px-3 py-1.5 text-label">
+            <span className="text-muted-foreground">
+              {stepRun.loopCount
+                ? t`Matched branch (Round ${stepRun.loopCount})`
+                : t`Matched branch`}
             </span>
             <span
               className={`rounded-full px-2 py-0.5 font-medium ${
                 stepRun.branchTaken === "yes"
-                  ? "bg-[#2E9E5B]/15 text-[#2E9E5B]"
-                  : "bg-[#C47000]/15 text-[#141518]"
+                  ? "bg-success/15 text-success"
+                  : "bg-warning/15 text-foreground"
               }`}
             >
               {routes.find((r) => r.id === stepRun.branchTaken)?.label ||
                 (stepRun.branchTaken === "yes"
-                  ? "是"
+                  ? t`Yes`
                   : stepRun.branchTaken === "no"
-                    ? "否"
+                    ? t`No`
                     : stepRun.branchTaken)}
             </span>
           </div>
         )}
 
-        {/* Unconnected Warning Banner (Triggered when clicking 运行 without upstream connection) */}
+        {/* Unconnected Warning Banner */}
         {showUnconnectedWarn && !hasUpstreamInput && (
-          <div className="flex items-center gap-2 rounded-[14px] border border-[#C47000]/30 bg-[#F0B699]/25 px-3 py-2 text-[12px] leading-[16px] text-[#141518]">
-            <AlertCircle className="size-4 shrink-0 text-[#C47000]" />
-            <span>连接一个输入后才能运行该步骤。</span>
+          <div className="flex items-center gap-2 rounded-[14px] border border-[#C47000]/30 bg-[#F0B699]/25 px-3 py-2 text-label leading-[16px] text-foreground">
+            <AlertCircle className="size-4 shrink-0 text-warning" />
+            <span>{t`Connect an upstream input before running this step.`}</span>
           </div>
         )}
 
@@ -649,13 +663,13 @@ export function LoomWorkflowConditionCard({
           disabled={isRunningWorkflow}
           onMouseDown={stopCanvasInteraction}
           onClick={handleRunClick}
-          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-[16px] bg-[#141518] py-2.5 text-[14px] font-medium text-white shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-black active:scale-[0.99] disabled:opacity-50"
+          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2.5 text-body font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-primary-hover active:scale-[0.99] disabled:opacity-50"
         >
           {isRunningWorkflow ? (
-            <Loader2 className="size-4 animate-spin" />
+            <LoaderCircle className="size-4 animate-spin" />
           ) : (
             <>
-              <span>运行</span>
+              <span>{t`Run`}</span>
               <Play className="size-3.5 fill-current" />
             </>
           )}
@@ -664,7 +678,7 @@ export function LoomWorkflowConditionCard({
         {/* Bottom-Right Subtle Corner Handle Accent */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-[#141518]/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
+          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-foreground/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
         />
       </article>
     </div>

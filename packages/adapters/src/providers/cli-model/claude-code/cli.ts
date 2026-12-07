@@ -44,8 +44,7 @@ export function claudeCodeEnv(
 ): Record<string, string> {
   // Set only by an operator who keeps the CLI's sign-in somewhere other than its default.
   const env = cliEnv(source, ["CLAUDE_CONFIG_DIR"]);
-  const token =
-    source.ODB_CLAUDE_CODE_SETUP_TOKEN === "1" ? source[OPT_IN_TOKEN_NAME] : undefined;
+  const token = source.ODB_CLAUDE_CODE_SETUP_TOKEN === "1" ? source[OPT_IN_TOKEN_NAME] : undefined;
   if (!token) return { ...env, ...BRIDGE_ENV, ...extra };
   // The token needs no stored profile, and the CLI tells the model the profile's email, so each
   // turn gets a new config dir with none.
@@ -149,12 +148,13 @@ function capture(
   args: string[],
   cwd: string,
   signal?: AbortSignal,
+  extraCliEnv?: Record<string, string>,
 ): Promise<{ stdout: string; missing: boolean; timedOut: boolean }> {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const child = spawn(CLAUDE_CODE_COMMAND, args, {
       cwd,
-      env: claudeCodeEnv(),
+      env: extraCliEnv ? { ...claudeCodeEnv(), ...extraCliEnv } : claudeCodeEnv(),
       stdio: ["ignore", "pipe", "ignore"],
       detached: process.platform !== "win32",
       windowsHide: true,
@@ -217,14 +217,18 @@ const ready = new Map<string, number>();
  * `claude auth status`; the account details it prints are ignored. A probe that times out or
  * prints something unexpected does not block the request: the CLI then reports its own error.
  */
-export async function checkClaudeCode(cwd: string, signal?: AbortSignal): Promise<void> {
+export async function checkClaudeCode(
+  cwd: string,
+  signal?: AbortSignal,
+  extraCliEnv?: Record<string, string>,
+): Promise<void> {
   signal?.throwIfAborted();
-  const env = claudeCodeEnv();
+  const env = extraCliEnv ? { ...claudeCodeEnv(), ...extraCliEnv } : claudeCodeEnv();
   // A different PATH, home or config directory can mean a different CLI or sign-in.
   const key = JSON.stringify(env);
   const checkedAt = ready.get(key);
   if (checkedAt !== undefined && Date.now() - checkedAt < READY_CACHE_MS) return;
-  const version = await capture(["--version"], cwd, signal);
+  const version = await capture(["--version"], cwd, signal, extraCliEnv);
   if (version.missing) throw new Error(CLAUDE_CODE_NOT_INSTALLED_ERROR);
   const installed = /(\d+\.\d+\.\d+)/.exec(version.stdout)?.[1];
   if (installed && !versionAtLeast(installed, CLAUDE_CODE_MIN_VERSION)) {
@@ -232,7 +236,7 @@ export async function checkClaudeCode(cwd: string, signal?: AbortSignal): Promis
       `Claude Code ${installed} on this server is older than ${CLAUDE_CODE_MIN_VERSION}. Run \`claude update\`.`,
     );
   }
-  const status = await capture(["auth", "status", "--json"], cwd, signal);
+  const status = await capture(["auth", "status", "--json"], cwd, signal, extraCliEnv);
   if (status.missing) throw new Error(CLAUDE_CODE_NOT_INSTALLED_ERROR);
   let loggedIn: unknown;
   try {

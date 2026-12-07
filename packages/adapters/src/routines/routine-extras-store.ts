@@ -1,6 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
+import { withAdvisoryFileLockSync } from "@loom/engine/atomic-fs";
+import { assertOutboundHttpUrl } from "@loom/engine/inspiration/public-fetch";
+import {
+  deliverToNotificationChannel,
+  LoomNotificationChannelStore,
+} from "@loom/engine/notification-channels";
+import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import { createAesSecretCipher } from "../runs/tools/run-tools-loom-shared.js";
 
 export type RoutineWebhookFilterRule = {
   pointer: string;
@@ -24,6 +32,11 @@ export type RoutineDeliveryTarget =
   | {
       kind: "group";
       groupId: string;
+      label?: string;
+    }
+  | {
+      kind: "notification_channel";
+      channelId: string;
       label?: string;
     };
 
@@ -184,30 +197,55 @@ export function readAllRoutineExtras(
   return result;
 }
 
+function mutateExtrasStoreLocked<T>(
+  dataDir: string | undefined,
+  mutator: (all: Record<string, RoutineExtrasEntry>) => { changed: boolean; result: T },
+): T {
+  const filePath = extrasFilePath(dataDir);
+  return withAdvisoryFileLockSync(`${filePath}.lock`, () => {
+    const all = readExtrasStore(dataDir);
+    const { changed, result } = mutator(all);
+    if (changed) {
+      writeJsonStore(filePath, { routines: all });
+    }
+    return result;
+  });
+}
+
+function normalizeEntry(found: RoutineExtrasEntry | undefined): RoutineExtrasEntry {
+  if (!found) return emptyEntry();
+  return {
+    config: found.config && typeof found.config === "object" ? found.config : {},
+    deliveries: Array.isArray(found.deliveries) ? found.deliveries : [],
+    activity: Array.isArray(found.activity) ? found.activity : [],
+  };
+}
+
 export function updateRoutineExtrasConfig(
   routineId: string,
   patch: Partial<RoutineExtrasConfig>,
   dataDir?: string,
 ): RoutineExtrasEntry {
-  const all = readExtrasStore(dataDir);
-  const existing = readRoutineExtras(routineId, dataDir);
-  const next: RoutineExtrasEntry = {
-    ...existing,
-    config: {
-      ...existing.config,
-      ...patch,
-    },
-  };
-  all[routineId] = next;
-  writeJsonStore(extrasFilePath(dataDir), { routines: all });
-  return next;
+  return mutateExtrasStoreLocked(dataDir, (all) => {
+    const existing = normalizeEntry(all[routineId]);
+    const next: RoutineExtrasEntry = {
+      ...existing,
+      config: {
+        ...existing.config,
+        ...patch,
+      },
+    };
+    all[routineId] = next;
+    return { changed: true, result: next };
+  });
 }
 
 export function deleteRoutineExtras(routineId: string, dataDir?: string): void {
-  const all = readExtrasStore(dataDir);
-  if (!(routineId in all)) return;
-  delete all[routineId];
-  writeJsonStore(extrasFilePath(dataDir), { routines: all });
+  mutateExtrasStoreLocked(dataDir, (all) => {
+    if (!(routineId in all)) return { changed: false, result: undefined };
+    delete all[routineId];
+    return { changed: true, result: undefined };
+  });
 }
 
 export function appendRoutineActivity(
@@ -215,18 +253,18 @@ export function appendRoutineActivity(
   item: Omit<RoutineActivityRecord, "id">,
   dataDir?: string,
 ): RoutineActivityRecord {
-  const all = readExtrasStore(dataDir);
-  const existing = readRoutineExtras(routineId, dataDir);
-  const record: RoutineActivityRecord = {
-    id: randomUUID(),
-    ...item,
-  };
-  all[routineId] = {
-    ...existing,
-    activity: [record, ...existing.activity].slice(0, MAX_ACTIVITY),
-  };
-  writeJsonStore(extrasFilePath(dataDir), { routines: all });
-  return record;
+  return mutateExtrasStoreLocked(dataDir, (all) => {
+    const existing = normalizeEntry(all[routineId]);
+    const record: RoutineActivityRecord = {
+      id: randomUUID(),
+      ...item,
+    };
+    all[routineId] = {
+      ...existing,
+      activity: [record, ...existing.activity].slice(0, MAX_ACTIVITY),
+    };
+    return { changed: true, result: record };
+  });
 }
 
 export function recordRoutineDelivery(
@@ -234,15 +272,15 @@ export function recordRoutineDelivery(
   record: RoutineDeliveryRecord,
   dataDir?: string,
 ): RoutineDeliveryRecord {
-  const all = readExtrasStore(dataDir);
-  const existing = readRoutineExtras(routineId, dataDir);
-  const rest = existing.deliveries.filter((item) => item.runId !== record.runId);
-  all[routineId] = {
-    ...existing,
-    deliveries: [record, ...rest].slice(0, MAX_DELIVERIES),
-  };
-  writeJsonStore(extrasFilePath(dataDir), { routines: all });
-  return record;
+  return mutateExtrasStoreLocked(dataDir, (all) => {
+    const existing = normalizeEntry(all[routineId]);
+    const rest = existing.deliveries.filter((item) => item.runId !== record.runId);
+    all[routineId] = {
+      ...existing,
+      deliveries: [record, ...rest].slice(0, MAX_DELIVERIES),
+    };
+    return { changed: true, result: record };
+  });
 }
 
 function lookupPointerValue(
@@ -349,12 +387,12 @@ export async function deliverRoutineResultWebhook(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    return { ok: false, error: "投递地址格式无效" };
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { ok: false, error: "仅支持 http 或 https 投递地址" };
+    parsed = await assertOutboundHttpUrl(rawUrl.trim());
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "投递地址格式无效或受安全策略拦截",
+    };
   }
 
   const formattedText = `[${body.routineName} · ${body.botName}]\n${body.text}`;
@@ -457,4 +495,52 @@ export function findRoutineFeedByToken(
   const feeds = readFeedsStore(dataDir);
   const match = feeds.find((f) => f.token === trimmed);
   return match ? { userId: match.userId, spaceId: match.spaceId } : null;
+}
+
+/**
+ * Delivers a routine output through a configured Loom external notification channel
+ * (`notification-channels.json` — Feishu, DingTalk, WeCom, Slack, Telegram, signed Webhook),
+ * unifying external notification targets across Workflows and Scheduled Tasks.
+ */
+export async function deliverRoutineNotificationChannel(input: {
+  spaceId: string;
+  channelId: string;
+  title: string;
+  message: string;
+  runId: string;
+  dataDir?: string;
+  encryptionKey?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<
+  { ok: true; channelName: string } | { ok: false; error: string; channelName?: string }
+> {
+  const engineDataRoot = join(resolveSharedLoomDataDir(input.dataDir), "loom-engine");
+  const cipher = createAesSecretCipher(input.encryptionKey || resolveEncryptionKey(process.env));
+  const store = new LoomNotificationChannelStore(engineDataRoot, cipher);
+  const spaceKey = input.spaceId.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 128) || "default";
+  const channel = store.getDecrypted(spaceKey, input.channelId);
+  if (!channel) {
+    return { ok: false, error: `找不到通知渠道 ${input.channelId}` };
+  }
+  if (!channel.enabled) {
+    return { ok: false, error: `通知渠道「${channel.name}」已停用`, channelName: channel.name };
+  }
+  try {
+    await deliverToNotificationChannel(
+      channel,
+      {
+        title: input.title,
+        message: input.message,
+        runId: input.runId,
+      },
+      input.fetchImpl,
+    );
+    return { ok: true, channelName: channel.name };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      channelName: channel.name,
+    };
+  }
 }

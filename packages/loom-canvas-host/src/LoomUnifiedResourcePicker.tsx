@@ -6,12 +6,9 @@ import type {
   PresentationTemplateReference,
   ReferenceImageAsset,
 } from "@loom/canvas-workbench";
+import type { ProjectFileCanvasAddOptions, ProjectFileDragPayload } from "@loom/contracts";
+import { PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@loom/contracts";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
-import {
-  PROJECT_FILE_ADD_TO_CANVAS_EVENT,
-  type ProjectFileCanvasAddOptions,
-  type ProjectFileDragPayload,
-} from "@loom/contracts";
 import {
   Check,
   FileCode2,
@@ -38,17 +35,33 @@ import {
   StaticHtmlThumb,
 } from "./html-thumbnail";
 import { buildLoomFileUrl } from "./ipc-transport";
+import { pickLocaleText } from "./locale-utils";
+import { dedupeProjectFiles } from "./project-file-dedup";
 import {
   isWhiteboardPersonalAsset,
   materializeWhiteboardAssetFile,
   personalAssetFileUrl,
 } from "./PersonalAssetsTab";
+
+function matchesPickerAgentFilter(
+  sourceProjectId: string | null | undefined,
+  filter: string,
+): boolean {
+  if (filter === "all") return true;
+  const raw = (sourceProjectId ?? "").trim();
+  if (!raw) return false;
+  if (raw === filter) return true;
+  const sep = raw.lastIndexOf("::");
+  return sep >= 0 && raw.slice(sep + 2).trim() === filter;
+}
+
 import type {
   LoomCanvasBackend,
   LoomCanvasFileInfo,
   LoomLibraryFileItem,
   LoomPersonalAssetItem,
 } from "./types";
+import type { UnifiedResourceKind } from "./unified-resource-picker-helpers";
 import {
   classifyLibraryFileKind,
   classifyPersonalAssetKind,
@@ -57,7 +70,6 @@ import {
   matchesTemplateMode,
   toProjectFileKindForCanvas,
   toSafeWorkspaceImportPath,
-  type UnifiedResourceKind,
   unifiedResourceKindLabel,
 } from "./unified-resource-picker-helpers";
 
@@ -115,7 +127,9 @@ function loadWhiteboardThumb(url: string, filename: string): Promise<string | nu
     .then((content) => {
       if (!content) return null;
       const envelope = parseReasoningFileEnvelope(content, filename || "board.reasoning.json");
-      const dataUrl = envelope?.snapshot ? renderReasoningSnapshotFallbackDataUrl(envelope.snapshot, false) : null;
+      const dataUrl = envelope?.snapshot
+        ? renderReasoningSnapshotFallbackDataUrl(envelope.snapshot, false)
+        : null;
       whiteboardThumbCache.set(url, dataUrl);
       while (whiteboardThumbCache.size > 48) {
         const firstKey = whiteboardThumbCache.keys().next().value;
@@ -132,7 +146,9 @@ function loadWhiteboardThumb(url: string, filename: string): Promise<string | nu
 }
 
 function WhiteboardPickerThumb({ url, filename }: { url: string; filename: string }) {
-  const [dataUrl, setDataUrl] = React.useState<string | null>(() => whiteboardThumbCache.get(url) ?? null);
+  const [dataUrl, setDataUrl] = React.useState<string | null>(
+    () => whiteboardThumbCache.get(url) ?? null,
+  );
   React.useEffect(() => {
     let active = true;
     void loadWhiteboardThumb(url, filename).then((next) => {
@@ -150,7 +166,7 @@ function WhiteboardPickerThumb({ url, filename }: { url: string; filename: strin
         alt=""
         draggable={false}
         decoding="async"
-        style={{ width: "100%", height: "100%", objectFit: "contain", background: "#ffffff" }}
+        style={{ width: "100%", height: "100%", objectFit: "contain", background: "var(--openbot-bg-grouped, var(--muted, #f5f5f7))" }}
       />
     );
   }
@@ -214,10 +230,21 @@ function extensionForMime(mime: string, fallbackName: string): string {
   return "";
 }
 
-async function fetchUrlAsFile(url: string, name: string, fallbackMime = "application/octet-stream"): Promise<File> {
+async function fetchUrlAsFile(
+  url: string,
+  name: string,
+  fallbackMime = "application/octet-stream",
+  locale?: string | null,
+): Promise<File> {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) {
-    throw new Error(`读取资源失败：${name} (${response.status})`);
+    throw new Error(
+      pickLocaleText(
+        locale,
+        `读取资源失败：${name} (${response.status})`,
+        `Failed to load resource: ${name} (${response.status})`,
+      ),
+    );
   }
   const blob = await response.blob();
   const mime = blob.type || fallbackMime;
@@ -246,7 +273,9 @@ function buildAgentFilterItems(
     ...agents.filter((agent) => agent.id !== currentAgentId),
   ];
   const entries =
-    ordered.length > 0 ? ordered : [{ id: currentAgentId, name: isChinese ? "当前智能体" : "Current bot" }];
+    ordered.length > 0
+      ? ordered
+      : [{ id: currentAgentId, name: isChinese ? "当前智能体" : "Current bot" }];
   return [
     { value: "all", label: isChinese ? "全部智能体" : "All bots" },
     ...entries.map((agent) => ({
@@ -265,7 +294,9 @@ function useCatalogData(
   options: { loadWorkspace?: boolean; agentId?: string },
 ) {
   const [personalAssets, setPersonalAssets] = React.useState<readonly LoomPersonalAssetItem[]>([]);
-  const [agents, setAgents] = React.useState<readonly { readonly id: string; readonly name: string }[]>([]);
+  const [agents, setAgents] = React.useState<
+    readonly { readonly id: string; readonly name: string }[]
+  >([]);
   const [libraryFiles, setLibraryFiles] = React.useState<readonly LoomLibraryFileItem[]>([]);
   const [workspaceFiles, setWorkspaceFiles] = React.useState<readonly LoomCanvasFileInfo[]>([]);
   const [loadingPersonal, setLoadingPersonal] = React.useState(false);
@@ -295,7 +326,9 @@ function useCatalogData(
         .listPersonalAssets()
         .then((res) => {
           if (!active) return;
-          setPersonalAssets((res.assets ?? []).filter((item) => item.kind !== "folder" && !item.deletedAt));
+          setPersonalAssets(
+            (res.assets ?? []).filter((item) => item.kind !== "folder" && !item.deletedAt),
+          );
         })
         .catch(() => {
           if (active) {
@@ -334,8 +367,10 @@ function useCatalogData(
         .then((rows) => {
           if (!active) return;
           setWorkspaceFiles(
-            [...(rows ?? [])]
-              .filter((file) => isVisibleWorkspaceFile(file.path))
+            dedupeProjectFiles(
+              [...(rows ?? [])].filter((file) => isVisibleWorkspaceFile(file.path)),
+            )
+              .map((entry) => entry.file)
               .sort((left, right) => right.mtimeMs - left.mtimeMs),
           );
         })
@@ -399,13 +434,24 @@ function UnifiedGrid({
             aria-pressed={checked}
             onClick={() => onToggle(item.id)}
           >
-            <span className={`minimax-resource-thumb${aspect === "wide" ? " is-artifact-template" : ""}`}>
+            <span
+              className={`minimax-resource-thumb${aspect === "wide" ? " is-artifact-template" : ""}`}
+            >
               {item.kind === "image" && item.previewUrl ? (
-                <img src={item.previewUrl} alt="" draggable={false} loading="lazy" decoding="async" />
+                <img
+                  src={item.previewUrl}
+                  alt=""
+                  draggable={false}
+                  loading="lazy"
+                  decoding="async"
+                />
               ) : item.kind === "video" && item.previewUrl ? (
                 <video src={item.previewUrl} muted preload="metadata" playsInline />
               ) : item.kind === "whiteboard" && item.whiteboardUrl ? (
-                <WhiteboardPickerThumb url={item.whiteboardUrl} filename={item.whiteboardFilename || item.name} />
+                <WhiteboardPickerThumb
+                  url={item.whiteboardUrl}
+                  filename={item.whiteboardFilename || item.name}
+                />
               ) : (item.kind === "webpage" || item.kind === "slides") &&
                 (item.htmlSourceUrl || item.cachedThumbnailUrl) ? (
                 <StaticHtmlThumb
@@ -624,7 +670,7 @@ function LoomUnifiedMediaPickerModal({
       .filter((asset) => {
         const kind = classifyPersonalAssetKind(asset);
         if (!matchesAcceptedKinds(kind, acceptedKinds)) return false;
-        if (agentFilter !== "all" && (asset.source.projectId || "") !== agentFilter) return false;
+        if (!matchesPickerAgentFilter(asset.source.projectId, agentFilter)) return false;
         return true;
       })
       .map((asset) => {
@@ -637,7 +683,9 @@ function LoomUnifiedMediaPickerModal({
         return {
           id: asset.id,
           name: asset.name,
-          meta: [unifiedResourceKindLabel(kind, isChinese), ...asset.tags.slice(0, 2)].filter(Boolean).join(" · "),
+          meta: [unifiedResourceKindLabel(kind, isChinese), ...asset.tags.slice(0, 2)]
+            .filter(Boolean)
+            .join(" · "),
           kind,
           previewUrl: kind === "image" || kind === "video" ? url : null,
           whiteboardUrl: kind === "whiteboard" ? url : null,
@@ -662,13 +710,18 @@ function LoomUnifiedMediaPickerModal({
   }, [acceptedKinds, agentFilter, ctx.backend, isChinese, personalAssets]);
 
   const personalTotalCount = React.useMemo(
-    () => personalAssets.filter((asset) => matchesAcceptedKinds(classifyPersonalAssetKind(asset), acceptedKinds)).length,
+    () =>
+      personalAssets.filter((asset) =>
+        matchesAcceptedKinds(classifyPersonalAssetKind(asset), acceptedKinds),
+      ).length,
     [acceptedKinds, personalAssets],
   );
 
   const unlinkedLibraryTotalCount = React.useMemo(
     () =>
-      unlinkedLibraryFiles.filter((file) => matchesAcceptedKinds(classifyLibraryFileKind(file), acceptedKinds)).length,
+      unlinkedLibraryFiles.filter((file) =>
+        matchesAcceptedKinds(classifyLibraryFileKind(file), acceptedKinds),
+      ).length,
     [acceptedKinds, unlinkedLibraryFiles],
   );
 
@@ -684,7 +737,9 @@ function LoomUnifiedMediaPickerModal({
         return {
           id: file.id,
           name: file.name,
-          meta: [unifiedResourceKindLabel(kind, isChinese), file.conversationTitle ?? ""].filter(Boolean).join(" · "),
+          meta: [unifiedResourceKindLabel(kind, isChinese), file.conversationTitle ?? ""]
+            .filter(Boolean)
+            .join(" · "),
           kind,
           previewUrl: kind === "image" || kind === "video" ? file.previewUrl : null,
         };
@@ -709,7 +764,9 @@ function LoomUnifiedMediaPickerModal({
     return activeRawItems.filter((item) => {
       if (kindFilter !== "all" && item.kind !== kindFilter) return false;
       if (!normalizedQuery) return true;
-      return `${item.name} ${item.meta} ${item.searchHint ?? ""}`.toLocaleLowerCase().includes(normalizedQuery);
+      return `${item.name} ${item.meta} ${item.searchHint ?? ""}`
+        .toLocaleLowerCase()
+        .includes(normalizedQuery);
     });
   }, [activeRawItems, kindFilter, normalizedQuery]);
 
@@ -745,13 +802,21 @@ function LoomUnifiedMediaPickerModal({
         const chosenPersonal = personalAssets.filter((asset) => selectedIds.includes(asset.id));
         const chosenPersonalIds = new Set(chosenPersonal.map((asset) => asset.id));
         const chosenLibrary = unlinkedLibraryFiles.filter(
-          (file) => !chosenPersonalIds.has(file.id) && selectedIds.includes(file.id) && Boolean(file.previewUrl),
+          (file) =>
+            !chosenPersonalIds.has(file.id) &&
+            selectedIds.includes(file.id) &&
+            Boolean(file.previewUrl),
         );
         const personalFiles = await Promise.all(
           chosenPersonal.map((asset) => {
             const version = asset.versions.at(-1);
             const url = personalAssetFileUrl(asset.id, version?.id, asset.revision);
-            return fetchUrlAsFile(url, version?.filename || asset.name, version?.mime || "image/png");
+            return fetchUrlAsFile(
+              url,
+              version?.filename || asset.name,
+              version?.mime || "image/png",
+              ctx.locale,
+            );
           }),
         );
         const personalMeta: ReferenceImageAsset[] = chosenPersonal.map((asset) => {
@@ -770,7 +835,9 @@ function LoomUnifiedMediaPickerModal({
           };
         });
         const libraryConvertedFiles = await Promise.all(
-          chosenLibrary.map((file) => fetchUrlAsFile(file.previewUrl!, file.name, file.mimeType || "image/png")),
+          chosenLibrary.map((file) =>
+            fetchUrlAsFile(file.previewUrl!, file.name, file.mimeType || "image/png", ctx.locale),
+          ),
         );
         const libraryMeta: ReferenceImageAsset[] = chosenLibrary.map((file) => ({
           id: file.id,
@@ -794,7 +861,13 @@ function LoomUnifiedMediaPickerModal({
         return;
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : isChinese ? "添加资源失败，请重试" : "Failed to add resource");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : isChinese
+            ? "添加资源失败，请重试"
+            : "Failed to add resource",
+      );
       setApplying(false);
     }
   };
@@ -812,7 +885,13 @@ function LoomUnifiedMediaPickerModal({
         props.onClose();
       })
       .catch((reason) => {
-        setError(reason instanceof Error ? reason.message : isChinese ? "上传失败，请重试" : "Upload failed");
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : isChinese
+              ? "上传失败，请重试"
+              : "Upload failed",
+        );
       })
       .finally(() => setApplying(false));
   };
@@ -1073,7 +1152,7 @@ function LoomArtifactTemplateModal({
       .filter((asset) => {
         const kind = classifyPersonalAssetKind(asset);
         if (!matchesTemplateMode(kind, props.mode)) return false;
-        if (agentFilter !== "all" && (asset.source.projectId || "") !== agentFilter) return false;
+        if (!matchesPickerAgentFilter(asset.source.projectId, agentFilter)) return false;
         return true;
       })
       .map((asset) => {
@@ -1085,7 +1164,9 @@ function LoomArtifactTemplateModal({
         return {
           id: asset.id,
           name: asset.name,
-          meta: [unifiedResourceKindLabel(kind, isChinese), ...asset.tags.slice(0, 2)].filter(Boolean).join(" · "),
+          meta: [unifiedResourceKindLabel(kind, isChinese), ...asset.tags.slice(0, 2)]
+            .filter(Boolean)
+            .join(" · "),
           kind,
           htmlSourceUrl: isHtmlLike ? url : null,
           htmlCacheKey: isHtmlLike ? `pa:${asset.id}@r${asset.revision}` : null,
@@ -1107,13 +1188,18 @@ function LoomArtifactTemplateModal({
   }, [agentFilter, ctx.backend, isChinese, personalAssets, props.mode]);
 
   const personalCount = React.useMemo(
-    () => personalAssets.filter((asset) => matchesTemplateMode(classifyPersonalAssetKind(asset), props.mode)).length,
+    () =>
+      personalAssets.filter((asset) =>
+        matchesTemplateMode(classifyPersonalAssetKind(asset), props.mode),
+      ).length,
     [personalAssets, props.mode],
   );
 
   const unlinkedTemplateCount = React.useMemo(
     () =>
-      unlinkedLibraryFiles.filter((file) => matchesTemplateMode(classifyLibraryFileKind(file), props.mode)).length,
+      unlinkedLibraryFiles.filter((file) =>
+        matchesTemplateMode(classifyLibraryFileKind(file), props.mode),
+      ).length,
     [props.mode, unlinkedLibraryFiles],
   );
 
@@ -1129,7 +1215,9 @@ function LoomArtifactTemplateModal({
         return {
           id: file.id,
           name: file.name,
-          meta: [unifiedResourceKindLabel(kind, isChinese), file.conversationTitle ?? ""].filter(Boolean).join(" · "),
+          meta: [unifiedResourceKindLabel(kind, isChinese), file.conversationTitle ?? ""]
+            .filter(Boolean)
+            .join(" · "),
           kind,
         };
       });
@@ -1162,7 +1250,10 @@ function LoomArtifactTemplateModal({
         let prompt = asset.prompt?.text || asset.description || "";
         let referencePath = "";
         if (ctx.backend.usePersonalAssetInWorkspace) {
-          const used = await ctx.backend.usePersonalAssetInWorkspace({ assetId: asset.id, agentId: ctx.agentId });
+          const used = await ctx.backend.usePersonalAssetInWorkspace({
+            assetId: asset.id,
+            agentId: ctx.agentId,
+          });
           referencePath = used.file.path;
           ctx.onFilesMutated?.();
         }
@@ -1176,7 +1267,9 @@ function LoomArtifactTemplateModal({
         template = {
           id: asset.id,
           title: asset.name,
-          description: asset.description || unifiedResourceKindLabel(classifyPersonalAssetKind(asset), isChinese),
+          description:
+            asset.description ||
+            unifiedResourceKindLabel(classifyPersonalAssetKind(asset), isChinese),
           category: asset.tags[0] || (isChinese ? "资料库" : "Library"),
           posterUrl: "",
           referencePath,
@@ -1184,9 +1277,14 @@ function LoomArtifactTemplateModal({
         };
       } else {
         const file = unlinkedLibraryFiles.find((item) => item.id === selectedId);
-        if (!file?.previewUrl) throw new Error(isChinese ? "无法读取该资料库文件" : "Cannot read library file");
+        if (!file?.previewUrl)
+          throw new Error(isChinese ? "无法读取该资料库文件" : "Cannot read library file");
         const response = await fetch(file.previewUrl, { cache: "no-store" });
-        if (!response.ok) throw new Error(`读取模板失败 (${response.status})`);
+        if (!response.ok) {
+          throw new Error(
+            isChinese ? `读取模板失败 (${response.status})` : `Failed to load template (${response.status})`,
+          );
+        }
         const content = await response.text();
         const targetPath = toSafeWorkspaceImportPath("inputs/templates", file.name);
         const written = await ctx.backend.writeFile({
@@ -1210,7 +1308,13 @@ function LoomArtifactTemplateModal({
         props.onClose();
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : isChinese ? "应用模板失败" : "Failed to apply template");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : isChinese
+            ? "应用模板失败"
+            : "Failed to apply template",
+      );
       setApplying(false);
     }
   };
@@ -1231,9 +1335,15 @@ function LoomArtifactTemplateModal({
           <>
             <header className="minimax-resource-head">
               <h2 id="loom-artifact-template-title">
-                {isChinese ? `选择${props.artifactLabel}模板` : `Choose ${props.artifactLabel} template`}
+                {isChinese
+                  ? `选择${props.artifactLabel}模板`
+                  : `Choose ${props.artifactLabel} template`}
               </h2>
-              <button type="button" onClick={props.onClose} aria-label={isChinese ? "关闭模板选择" : "Close"}>
+              <button
+                type="button"
+                onClick={props.onClose}
+                aria-label={isChinese ? "关闭模板选择" : "Close"}
+              >
                 <X size={18} />
               </button>
             </header>
@@ -1269,7 +1379,9 @@ function LoomArtifactTemplateModal({
                   type="text"
                   value={query}
                   onChange={(event) => setQuery(event.currentTarget.value)}
-                  placeholder={isChinese ? `搜索${props.artifactLabel}模板...` : "Search templates..."}
+                  placeholder={
+                    isChinese ? `搜索${props.artifactLabel}模板...` : "Search templates..."
+                  }
                 />
               </label>
             </div>
@@ -1317,7 +1429,13 @@ function LoomArtifactTemplateModal({
                 disabled={!selectedId || applying}
                 onClick={() => void applyTemplate()}
               >
-                {applying ? (isChinese ? "加载中…" : "Loading…") : isChinese ? "使用模板" : "Use template"}
+                {applying
+                  ? isChinese
+                    ? "加载中…"
+                    : "Loading…"
+                  : isChinese
+                    ? "使用模板"
+                    : "Use template"}
               </button>
             </footer>
           </>
@@ -1362,7 +1480,8 @@ function LoomDesignSystemPickerModal({
     setErrorMessage("");
     void fetch("/api/loom/design-systems", { cache: "no-store", credentials: "include" })
       .then(async (res) => {
-        if (!res.ok) throw new Error(isChinese ? "设计资产库加载失败" : "Could not load design assets");
+        if (!res.ok)
+          throw new Error(isChinese ? "设计资产库加载失败" : "Could not load design assets");
         const payload = (await res.json()) as {
           ok?: boolean;
           assets?: DesignSystemAssetSummary[];
@@ -1501,8 +1620,14 @@ function LoomDesignSystemPickerModal({
         children: (
           <>
             <header className="minimax-resource-head">
-              <h2 id="loom-design-system-title">{isChinese ? "选择设计规范" : "Choose design system"}</h2>
-              <button type="button" onClick={props.onClose} aria-label={isChinese ? "关闭设计规范" : "Close"}>
+              <h2 id="loom-design-system-title">
+                {isChinese ? "选择设计规范" : "Choose design system"}
+              </h2>
+              <button
+                type="button"
+                onClick={props.onClose}
+                aria-label={isChinese ? "关闭设计规范" : "Close"}
+              >
                 <X size={18} />
               </button>
             </header>
@@ -1571,7 +1696,8 @@ function LoomDesignSystemPickerModal({
                     ? isChinese
                       ? "正在读取设计资产库…"
                       : "Loading design assets…"
-                    : errorMessage || (isChinese ? "没有匹配的设计规范" : "No matching design systems")}
+                    : errorMessage ||
+                      (isChinese ? "没有匹配的设计规范" : "No matching design systems")}
                 </div>
               </div>
             ) : (
@@ -1652,7 +1778,9 @@ function LoomDesignSystemPickerModal({
                     </button>
                   );
                 })}
-                {hasMore ? <div ref={sentinelRef} className="loom-picker-sentinel" aria-hidden="true" /> : null}
+                {hasMore ? (
+                  <div ref={sentinelRef} className="loom-picker-sentinel" aria-hidden="true" />
+                ) : null}
               </div>
             )}
 
@@ -1685,7 +1813,10 @@ function LoomDesignSystemPickerModal({
   );
 }
 
-export function renderLoomAssetPicker(props: CanvasAssetPickerProps, ctx: LoomAssetPickerContext): React.ReactNode {
+export function renderLoomAssetPicker(
+  props: CanvasAssetPickerProps,
+  ctx: LoomAssetPickerContext,
+): React.ReactNode {
   if (!props.open) return null;
   if (props.kind === "design-system") {
     return <LoomDesignSystemPickerModal props={props} ctx={ctx} />;
@@ -1745,7 +1876,11 @@ export function LoomTextReferenceModal({
 
   const canvasItems = React.useMemo<UnifiedGridCardItem[]>(() => {
     return workspaceFiles.map((file) => {
-      const kind = classifyWorkspaceFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
+      const kind = classifyWorkspaceFileKind(
+        file.path,
+        file.mimeType,
+        Boolean(file.isPresentation),
+      );
       const name = formatWorkspaceFileTitle(file);
       const url = `${buildLoomFileUrl(ctx.agentId, file.path, ctx.serverId)}?v=${Math.floor(file.mtimeMs)}`;
       const isHtmlLike = kind === "webpage" || kind === "slides";
@@ -1761,7 +1896,9 @@ export function LoomTextReferenceModal({
         whiteboardUrl: kind === "whiteboard" ? url : null,
         whiteboardFilename: name,
         htmlSourceUrl: isHtmlLike ? url : null,
-        htmlCacheKey: isHtmlLike ? `ws:${ctx.agentId}:${file.path}@${Math.floor(file.mtimeMs)}` : null,
+        htmlCacheKey: isHtmlLike
+          ? `ws:${ctx.agentId}:${file.path}@${Math.floor(file.mtimeMs)}`
+          : null,
         cachedThumbnailUrl: isHtmlLike ? (file.thumbnailUrl ?? null) : null,
         pdfUrl: pdf ? url : null,
         excerpt: file.excerpt ?? null,
@@ -1788,7 +1925,7 @@ export function LoomTextReferenceModal({
 
   const personalItems = React.useMemo<UnifiedGridCardItem[]>(() => {
     return personalAssets
-      .filter((asset) => agentFilter === "all" || (asset.source.projectId || "") === agentFilter)
+      .filter((asset) => matchesPickerAgentFilter(asset.source.projectId, agentFilter))
       .map((asset) => {
         const kind = classifyPersonalAssetKind(asset);
         const version = asset.versions.at(-1);
@@ -1799,7 +1936,9 @@ export function LoomTextReferenceModal({
         return {
           id: asset.id,
           name: asset.name,
-          meta: [unifiedResourceKindLabel(kind, isChinese), ...asset.tags.slice(0, 2)].filter(Boolean).join(" · "),
+          meta: [unifiedResourceKindLabel(kind, isChinese), ...asset.tags.slice(0, 2)]
+            .filter(Boolean)
+            .join(" · "),
           kind,
           previewUrl: kind === "image" || kind === "video" ? url : null,
           whiteboardUrl: kind === "whiteboard" ? url : null,
@@ -1831,7 +1970,9 @@ export function LoomTextReferenceModal({
         return {
           id: file.id,
           name: file.name,
-          meta: [unifiedResourceKindLabel(kind, isChinese), file.conversationTitle ?? ""].filter(Boolean).join(" · "),
+          meta: [unifiedResourceKindLabel(kind, isChinese), file.conversationTitle ?? ""]
+            .filter(Boolean)
+            .join(" · "),
           kind,
           previewUrl: kind === "image" || kind === "video" ? file.previewUrl : null,
           whiteboardUrl: kind === "whiteboard" ? file.previewUrl : null,
@@ -1868,7 +2009,9 @@ export function LoomTextReferenceModal({
     return activeRawItems.filter((item) => {
       if (kindFilter !== "all" && item.kind !== kindFilter) return false;
       if (!normalizedQuery) return true;
-      return `${item.name} ${item.meta} ${item.searchHint ?? ""}`.toLocaleLowerCase().includes(normalizedQuery);
+      return `${item.name} ${item.meta} ${item.searchHint ?? ""}`
+        .toLocaleLowerCase()
+        .includes(normalizedQuery);
     });
   }, [activeRawItems, kindFilter, normalizedQuery]);
 
@@ -1895,7 +2038,11 @@ export function LoomTextReferenceModal({
       if (tab === "canvas") {
         const chosen = workspaceFiles.filter((file) => selectedIds.includes(file.path));
         for (const file of chosen) {
-          const kind = classifyWorkspaceFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
+          const kind = classifyWorkspaceFileKind(
+            file.path,
+            file.mimeType,
+            Boolean(file.isPresentation),
+          );
           await dispatchReferenceLink({
             projectId: ctx.agentId,
             name: file.path,
@@ -1910,7 +2057,9 @@ export function LoomTextReferenceModal({
         const chosenPersonal = personalAssets.filter((asset) => selectedIds.includes(asset.id));
         const chosenPersonalIds = new Set(chosenPersonal.map((asset) => asset.id));
         if (chosenPersonal.length > 0 && !ctx.backend.usePersonalAssetInWorkspace) {
-          throw new Error(isChinese ? "当前环境不支持引用资料库文件" : "Cannot use library assets here");
+          throw new Error(
+            isChinese ? "当前环境不支持引用资料库文件" : "Cannot use library assets here",
+          );
         }
         for (const asset of chosenPersonal) {
           const { file: rawFile } = await ctx.backend.usePersonalAssetInWorkspace!({
@@ -1938,11 +2087,18 @@ export function LoomTextReferenceModal({
           });
         }
         const chosenLibrary = unlinkedLibraryFiles.filter(
-          (file) => !chosenPersonalIds.has(file.id) && selectedIds.includes(file.id) && Boolean(file.previewUrl),
+          (file) =>
+            !chosenPersonalIds.has(file.id) &&
+            selectedIds.includes(file.id) &&
+            Boolean(file.previewUrl),
         );
         for (const item of chosenLibrary) {
           const response = await fetch(item.previewUrl!, { cache: "no-store" });
-          if (!response.ok) throw new Error(`读取资料库文件失败：${item.name}`);
+          if (!response.ok) {
+            throw new Error(
+              isChinese ? `读取资料库文件失败：${item.name}` : `Failed to load library file: ${item.name}`,
+            );
+          }
           const buffer = await response.arrayBuffer();
           const targetPath = toSafeWorkspaceImportPath("inputs/library", item.name);
           const written = await ctx.backend.writeFile({
@@ -1965,7 +2121,13 @@ export function LoomTextReferenceModal({
       if (mutated) ctx.onFilesMutated?.();
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : isChinese ? "引用资源失败，请重试" : "Failed to link resource");
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : isChinese
+            ? "引用资源失败，请重试"
+            : "Failed to link resource",
+      );
       setApplying(false);
     }
   };
@@ -1996,7 +2158,9 @@ export function LoomTextReferenceModal({
       ctx.onFilesMutated?.();
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : isChinese ? "上传失败，请重试" : "Upload failed");
+      setError(
+        reason instanceof Error ? reason.message : isChinese ? "上传失败，请重试" : "Upload failed",
+      );
       setApplying(false);
     }
   };
@@ -2034,7 +2198,11 @@ export function LoomTextReferenceModal({
           <>
             <header className="minimax-resource-head">
               <h2 id="loom-text-reference-title">{isChinese ? "选择资源" : "Choose resource"}</h2>
-              <button type="button" onClick={onClose} aria-label={isChinese ? "关闭选择资源" : "Close picker"}>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={isChinese ? "关闭选择资源" : "Close picker"}
+              >
                 <X size={18} />
               </button>
             </header>
@@ -2055,7 +2223,8 @@ export function LoomTextReferenceModal({
                     value: "canvas",
                     label: (
                       <>
-                        {isChinese ? "画布上的资源" : "On canvas"} <span>({canvasItems.length})</span>
+                        {isChinese ? "画布上的资源" : "On canvas"}{" "}
+                        <span>({canvasItems.length})</span>
                       </>
                     ),
                   },
@@ -2065,7 +2234,8 @@ export function LoomTextReferenceModal({
                           value: "library",
                           label: (
                             <>
-                              {isChinese ? "资料库" : "Library"} <span>({mergedLibraryTotalCount})</span>
+                              {isChinese ? "资料库" : "Library"}{" "}
+                              <span>({mergedLibraryTotalCount})</span>
                             </>
                           ),
                         },

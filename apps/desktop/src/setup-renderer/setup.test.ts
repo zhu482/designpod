@@ -13,11 +13,14 @@ import type { Deferred } from "@opendesignbot/core/test-async";
 import { deferred } from "@opendesignbot/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ZH_CN_MESSAGES } from "../main/locales/zh-CN.js";
+
 type DesktopSetupResult = Awaited<ReturnType<OdbSetup["save"]>>;
 
 const DEFAULT_LOCAL_URL = "http://127.0.0.1:45173";
 const CLOUD_URL = "https://app.opendesignbot.dev";
-const ZH_LOCALE: OdbSetup["locale"] = { lang: "zh-CN", dir: "ltr", messages: {} };
+const ZH_LOCALE: OdbSetup["locale"] = { lang: "zh-CN", dir: "ltr", messages: ZH_CN_MESSAGES };
+const EN_LOCALE: OdbSetup["locale"] = { lang: "en", dir: "ltr", messages: {} };
 
 const srcDir = path.dirname(fileURLToPath(import.meta.url));
 const setupBody = readFileSync(path.join(srcDir, "setup.html"), "utf8").match(
@@ -50,7 +53,11 @@ async function flush(ticks = 30): Promise<void> {
   for (let i = 0; i < ticks; i += 1) await Promise.resolve();
 }
 
-function mount(saved: DesktopSetup | null = null, platform = "darwin") {
+function mount(
+  saved: DesktopSetup | null = null,
+  platform = "darwin",
+  locale: OdbSetup["locale"] = ZH_LOCALE,
+) {
   document.body.innerHTML = setupBody ?? "";
   const stateCalls: Array<Deferred<DesktopSetupState>> = [];
   const stackStateCalls: Array<Deferred<DesktopLocalStackState>> = [];
@@ -63,7 +70,7 @@ function mount(saved: DesktopSetup | null = null, platform = "darwin") {
 
   const bridge: OdbSetup = {
     platform,
-    locale: ZH_LOCALE,
+    locale,
     state: () => {
       const call = deferred<DesktopSetupState>();
       stateCalls.push(call);
@@ -174,5 +181,21 @@ describe("Loom local boot splash", () => {
     element<HTMLButtonElement>("retry").click();
     await flush();
     expect(ui.links).toEqual(["docker-download"]);
+  });
+
+  it("renders English UI strings when the desktop locale is English", async () => {
+    const ui = mount(null, "darwin", EN_LOCALE);
+    await flush();
+
+    ui.resolveStackState(stackState("idle"));
+    await flush();
+    ui.startResult.resolve(stackState("starting"));
+    await flush();
+    expect(element("stack-phase").textContent).toContain("Starting local creative studio");
+
+    ui.resolveStackState(stackState("failed", { message: "Port 45173 is in use" }));
+    await flush();
+    expect(element("recovery-panel").hidden).toBe(false);
+    expect(element("retry").textContent).toBe("Retry launch");
   });
 });

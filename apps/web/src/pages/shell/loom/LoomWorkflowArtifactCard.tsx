@@ -14,7 +14,7 @@ import {
   Layers,
   LayoutGrid as LayoutDashboard,
   LayoutGrid,
-  Loader2,
+  LoaderCircle,
   Lock,
   Maximize2,
   Play,
@@ -26,99 +26,103 @@ import {
   Type,
   LockOpen as Unlock,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type ArtifactModality = "image" | "video" | "document" | "whiteboard" | "webpage" | "slides";
 
 const MODALITY_SPECS: ReadonlyArray<{
   id: ArtifactModality;
-  label: string;
-  badge: string;
-  cta: string;
-  placeholder: string;
+  label: MessageDescriptor;
+  badge: MessageDescriptor;
+  cta: MessageDescriptor;
+  placeholder: MessageDescriptor;
   icon: typeof ImageIcon;
 }> = [
   {
     id: "image",
-    label: "图片",
-    badge: "画布 · 原生生图卡",
-    cta: "生成图片",
-    placeholder: "描述画面构图、风格与主体细节（将自动融合上游输入）",
+    label: msg`Image`,
+    badge: msg`Canvas · Native Image Card`,
+    cta: msg`Generate Image`,
+    placeholder: msg`Describe composition, style, and subject details (upstream input will be merged automatically)`,
     icon: ImageIcon,
   },
   {
     id: "video",
-    label: "视频",
-    badge: "画布 · 原生视频卡",
-    cta: "生成视频",
-    placeholder: "描述镜头动作、节奏与画面氛围（将自动融合上游输入）",
+    label: msg`Video`,
+    badge: msg`Canvas · Native Video Card`,
+    cta: msg`Generate Video`,
+    placeholder: msg`Describe camera motion, pacing, and mood (upstream input will be merged automatically)`,
     icon: Film,
   },
   {
     id: "document",
-    label: "文档",
-    badge: "画布 · 原生文本卡",
-    cta: "生成文档",
-    placeholder: "描述文档结构、语气与重点内容（将自动融合上游输入）",
+    label: msg`Document`,
+    badge: msg`Canvas · Native Text Card`,
+    cta: msg`Generate Document`,
+    placeholder: msg`Describe document structure, tone, and key points (upstream input will be merged automatically)`,
     icon: FileText,
   },
   {
     id: "whiteboard",
-    label: "白板",
-    badge: "画布 · 原生白板卡",
-    cta: "生成白板",
-    placeholder: "描述思维导图 / 推演白板的主题分支与逻辑层级",
+    label: msg`Whiteboard`,
+    badge: msg`Canvas · Native Whiteboard Card`,
+    cta: msg`Generate Whiteboard`,
+    placeholder: msg`Describe mind map / whiteboard topic branches and hierarchy`,
     icon: LayoutGrid,
   },
   {
     id: "webpage",
-    label: "网页",
-    badge: "画布 · 原生网页卡",
-    cta: "生成网页",
-    placeholder: "描述互动网页的版式风格、核心模块与交互需求",
+    label: msg`Webpage`,
+    badge: msg`Canvas · Native Webpage Card`,
+    cta: msg`Generate Webpage`,
+    placeholder: msg`Describe interactive webpage layout style, core modules, and interactions`,
     icon: Globe,
   },
   {
     id: "slides",
-    label: "演示文稿",
-    badge: "画布 · 原生 PPT 卡",
-    cta: "生成演示文稿",
-    placeholder: "描述演示文稿的汇报主题、受众与视觉基调",
+    label: msg`Slides`,
+    badge: msg`Canvas · Native Slides Card`,
+    cta: msg`Generate Slides`,
+    placeholder: msg`Describe presentation topic, audience, and visual tone`,
     icon: Presentation,
   },
 ];
 
 const IMAGE_ASPECT_OPTIONS = [
-  { id: "1:1", label: "1:1 · 方形" },
-  { id: "16:9", label: "16:9 · 横屏" },
-  { id: "9:16", label: "9:16 · 竖屏" },
-  { id: "4:3", label: "4:3 · 标准" },
-  { id: "3:4", label: "3:4 · 竖版" },
+  { id: "1:1", label: msg`1:1 · Square` },
+  { id: "16:9", label: msg`16:9 · Landscape` },
+  { id: "9:16", label: msg`9:16 · Portrait` },
+  { id: "4:3", label: msg`4:3 · Standard` },
+  { id: "3:4", label: msg`3:4 · Vertical` },
 ] as const;
 
 const IMAGE_RESOLUTION_OPTIONS = [
-  { id: "1K", label: "1K 标清" },
-  { id: "2K", label: "2K 高清" },
-  { id: "4K", label: "4K 超清" },
+  { id: "1K", label: msg`1K Standard` },
+  { id: "2K", label: msg`2K HD` },
+  { id: "4K", label: msg`4K Ultra HD` },
 ] as const;
 
 const IMAGE_BACKGROUND_OPTIONS = [
-  { id: "opaque", label: "不透明" },
-  { id: "transparent", label: "透明" },
+  { id: "opaque", label: msg`Opaque` },
+  { id: "transparent", label: msg`Transparent` },
 ] as const;
 
 const VIDEO_ASPECT_OPTIONS = [
-  { id: "16:9", label: "16:9 · 横屏" },
-  { id: "9:16", label: "9:16 · 竖屏" },
-  { id: "1:1", label: "1:1 · 方形" },
+  { id: "16:9", label: msg`16:9 · Landscape` },
+  { id: "9:16", label: msg`9:16 · Portrait` },
+  { id: "1:1", label: msg`1:1 · Square` },
 ] as const;
 
 const VIDEO_LENGTH_OPTIONS = [
-  { id: 5, label: "5 秒" },
-  { id: 6, label: "6 秒" },
-  { id: 8, label: "8 秒" },
-  { id: 10, label: "10 秒" },
-  { id: 15, label: "15 秒" },
+  { id: 5, label: msg`5s` },
+  { id: 6, label: msg`6s` },
+  { id: 8, label: msg`8s` },
+  { id: 10, label: msg`10s` },
+  { id: 15, label: msg`15s` },
 ] as const;
 
 const VIDEO_RES_OPTIONS = [
@@ -127,14 +131,14 @@ const VIDEO_RES_OPTIONS = [
 ] as const;
 
 const DETAIL_LEVEL_OPTIONS = [
-  { id: "compact", label: "精简（核心要点）" },
-  { id: "standard", label: "标准（结构完整）" },
-  { id: "detailed", label: "详尽（深度拆解）" },
+  { id: "compact", label: msg`Compact (key points)` },
+  { id: "standard", label: msg`Standard (full structure)` },
+  { id: "detailed", label: msg`Detailed (deep breakdown)` },
 ] as const;
 
 const DESTINATION_OPTIONS = [
-  { id: "canvas", label: "自动落进当前设计画布", deliver: true },
-  { id: "downstream", label: "仅传给下游节点", deliver: false },
+  { id: "canvas", label: msg`Auto-place on current canvas`, deliver: true },
+  { id: "downstream", label: msg`Pass to downstream nodes only`, deliver: false },
 ] as const;
 
 export interface LoomWorkflowArtifactCardProps {
@@ -144,11 +148,16 @@ export interface LoomWorkflowArtifactCardProps {
   selected: boolean;
   hasUpstreamInput: boolean;
   isRunningWorkflow: boolean;
-  onUpdateNode: (patch: { title?: string; subtitle?: string; config?: Record<string, unknown> }) => void;
+  onUpdateNode: (patch: {
+    title?: string;
+    subtitle?: string;
+    config?: Record<string, unknown>;
+  }) => void;
   onDeleteNode: () => void;
   onRunWorkflow: (triggerInput?: string) => void;
   onRerunStep: () => void;
   onPreviewImage?: ((url: string, title: string) => void) | undefined;
+  onOpenCanvasCard?: ((cardId: string) => void) | undefined;
   statusBadge?: ReactNode;
 }
 
@@ -164,8 +173,10 @@ export function LoomWorkflowArtifactCard({
   onRunWorkflow,
   onRerunStep,
   onPreviewImage,
+  onOpenCanvasCard,
   statusBadge,
 }: LoomWorkflowArtifactCardProps) {
+  const { t, i18n } = useLingui();
   const cardRootRef = useRef<HTMLDivElement | null>(null);
   const promptRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -219,8 +230,7 @@ export function LoomWorkflowArtifactCard({
           : "image"
         : "document";
 
-  const currentSpec =
-    MODALITY_SPECS.find((m) => m.id === modality) ?? MODALITY_SPECS[2]!;
+  const currentSpec = MODALITY_SPECS.find((m) => m.id === modality) ?? MODALITY_SPECS[2]!;
   const ModIcon = currentSpec.icon;
 
   const modelId = typeof node.config.model === "string" ? node.config.model : "";
@@ -233,15 +243,13 @@ export function LoomWorkflowArtifactCard({
     (node.config.resolution === "720p" || node.config.resolution === "1080p")
       ? node.config.resolution
       : "720p";
-  const background =
-    node.config.background === "transparent" ? "transparent" : "opaque";
+  const background = node.config.background === "transparent" ? "transparent" : "opaque";
   const videoLength = typeof node.config.length === "number" ? node.config.length : 5;
   const detailLevel =
     node.config.detailLevel === "compact" || node.config.detailLevel === "detailed"
       ? node.config.detailLevel
       : "standard";
-  const artifactTitle =
-    typeof node.config.title === "string" ? node.config.title : "";
+  const artifactTitle = typeof node.config.title === "string" ? node.config.title : "";
   const deliverToCanvas = node.config.deliverToCanvas !== false;
 
   const promptText =
@@ -252,16 +260,16 @@ export function LoomWorkflowArtifactCard({
   const videoModelSpecs = mediaModels?.video ?? [];
 
   const ASPECT_SUFFIX: Readonly<Record<string, string>> = {
-    "1:1": "方形",
-    "16:9": "横屏",
-    "9:16": "竖屏",
-    "4:3": "标准",
-    "3:4": "竖版",
+    "1:1": t`Square`,
+    "16:9": t`Landscape`,
+    "9:16": t`Portrait`,
+    "4:3": t`Standard`,
+    "3:4": t`Vertical`,
   };
   const RES_SUFFIX: Readonly<Record<string, string>> = {
-    "1K": "标清",
-    "2K": "高清",
-    "4K": "超清",
+    "1K": t`Standard`,
+    "2K": t`HD`,
+    "4K": t`Ultra HD`,
   };
 
   const imageAspectChoices =
@@ -270,7 +278,7 @@ export function LoomWorkflowArtifactCard({
           id,
           label: ASPECT_SUFFIX[id] ? `${id} · ${ASPECT_SUFFIX[id]}` : id,
         }))
-      : IMAGE_ASPECT_OPTIONS;
+      : IMAGE_ASPECT_OPTIONS.map((o) => ({ id: o.id, label: i18n._(o.label) }));
 
   const videoAspectChoices =
     mediaModels?.aspects && mediaModels.aspects.length > 0
@@ -278,7 +286,7 @@ export function LoomWorkflowArtifactCard({
           id,
           label: ASPECT_SUFFIX[id] ? `${id} · ${ASPECT_SUFFIX[id]}` : id,
         }))
-      : VIDEO_ASPECT_OPTIONS;
+      : VIDEO_ASPECT_OPTIONS.map((o) => ({ id: o.id, label: i18n._(o.label) }));
 
   const imageResolutionChoices =
     mediaModels?.resolutions && mediaModels.resolutions.length > 0
@@ -286,25 +294,24 @@ export function LoomWorkflowArtifactCard({
           id,
           label: RES_SUFFIX[id] ? `${id} ${RES_SUFFIX[id]}` : id,
         }))
-      : IMAGE_RESOLUTION_OPTIONS;
+      : IMAGE_RESOLUTION_OPTIONS.map((o) => ({ id: o.id, label: i18n._(o.label) }));
 
   const videoLengthChoices =
     mediaModels?.videoLengthsSec && mediaModels.videoLengthsSec.length > 0
       ? mediaModels.videoLengthsSec.map((sec) => ({
           id: String(sec),
-          label: `${sec} 秒`,
+          label: t`${sec}s`,
         }))
       : VIDEO_LENGTH_OPTIONS.map((v) => ({
           id: String(v.id),
-          label: v.label,
+          label: i18n._(v.label),
         }));
 
   const activeModelList = modality === "video" ? videoModelSpecs : imageModelSpecs;
-  const defaultModelLabel = modality === "video" ? "默认视频模型" : "默认生图模型";
+  const defaultModelLabel =
+    modality === "video" ? t`Default video model` : t`Default image model`;
   const activeModelLabel =
-    activeModelList.find((m) => m.id === modelId)?.label ||
-    modelId ||
-    defaultModelLabel;
+    activeModelList.find((m) => m.id === modelId)?.label || modelId || defaultModelLabel;
 
   const toggleMenu = (key: string) => {
     if (lockedView) return;
@@ -326,7 +333,7 @@ export function LoomWorkflowArtifactCard({
     return (
       <div
         key={opts.menuKey}
-        className={`relative border-t border-[#E6E7EB]/60 ${
+        className={`relative border-t border-border/60 ${
           opts.isLast ? "rounded-b-[16px]" : ""
         } ${isOpen ? "z-30" : ""}`}
       >
@@ -335,17 +342,17 @@ export function LoomWorkflowArtifactCard({
           disabled={lockedView}
           aria-expanded={isOpen}
           onClick={() => toggleMenu(opts.menuKey)}
-          className={`flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors duration-120 hover:bg-[#EFEFF2]/70 disabled:cursor-not-allowed disabled:opacity-75 ${
+          className={`flex w-full items-center justify-between px-3 py-2.5 text-left transition-colors duration-120 hover:bg-muted/70 disabled:cursor-not-allowed disabled:opacity-75 ${
             opts.isLast ? "rounded-b-[16px]" : ""
           }`}
         >
-          <span className="flex items-center gap-2 text-[#5B5E66]">
+          <span className="flex items-center gap-2 text-muted-foreground">
             <RowIcon className="size-3.5 shrink-0" />
-            <span className="text-[13px] font-medium">{opts.label}</span>
+            <span className="text-body-sm font-medium">{opts.label}</span>
           </span>
-          <span className="flex min-w-0 items-center gap-1 text-[#141518]">
-            <span className="max-w-[175px] truncate text-[12.5px]">{opts.valueLabel}</span>
-            <ChevronDown className="size-3.5 shrink-0 text-[#8E929B]" />
+          <span className="flex min-w-0 items-center gap-1 text-foreground">
+            <span className="max-w-[175px] truncate text-body-sm">{opts.valueLabel}</span>
+            <ChevronDown className="size-3.5 shrink-0 text-faint-foreground" />
           </span>
         </button>
 
@@ -354,7 +361,7 @@ export function LoomWorkflowArtifactCard({
             role="menu"
             aria-label={opts.label}
             onMouseDown={stopCanvasInteraction}
-            className="nodrag absolute right-1 top-[calc(100%+4px)] z-50 flex min-w-44 max-h-52 flex-col gap-0.5 overflow-y-auto rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(20,21,24,0.14)] backdrop-blur-2xl"
+            className="nodrag absolute right-1 top-[calc(100%+4px)] z-[var(--z-popover,50)] flex min-w-44 max-h-52 flex-col gap-0.5 overflow-y-auto rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
           >
             {opts.choices.map((choice) => {
               const isSelected = choice.id === opts.selectedId;
@@ -366,12 +373,12 @@ export function LoomWorkflowArtifactCard({
                     opts.onSelect(choice.id);
                     setOpenMenu(null);
                   }}
-                  className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] text-[#141518] transition-colors ${
-                    isSelected ? "bg-[#EFEFF2] font-medium" : "hover:bg-[#EFEFF2]/70"
+                  className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors ${
+                    isSelected ? "bg-muted font-medium" : "hover:bg-muted/70"
                   }`}
                 >
                   <span className="truncate">{choice.label}</span>
-                  {isSelected && <Check className="size-3.5 shrink-0 text-[#141518]" />}
+                  {isSelected && <Check className="size-3.5 shrink-0 text-foreground" />}
                 </button>
               );
             })}
@@ -382,15 +389,13 @@ export function LoomWorkflowArtifactCard({
   };
 
   const subtitleLabel =
-    node.subtitle &&
-    node.subtitle !== "画布产物" &&
-    node.subtitle !== "生图/生视频/网页"
+    node.subtitle && node.subtitle !== "画布产物" && node.subtitle !== "生图/生视频/网页"
       ? node.subtitle
-      : currentSpec.badge;
+      : i18n._(currentSpec.badge);
 
   const cardRingClass = selected
-    ? "border-[#141518] ring-[3px] ring-[#141518]/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
-    : "border-[#E6E7EB] shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-[#8E929B]/70";
+    ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
+    : "border-border shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-foreground/25";
 
   return (
     <div
@@ -403,14 +408,14 @@ export function LoomWorkflowArtifactCard({
       {selected && (
         <div
           role="toolbar"
-          aria-label="节点操作"
+          aria-label={t`Node actions`}
           onMouseDown={stopCanvasInteraction}
-          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-[#E6E7EB] bg-white/95 px-2 py-1 shadow-lg backdrop-blur-xl"
+          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-1 shadow-lg backdrop-blur-xl"
         >
           <button
             type="button"
-            title={lockedView ? "解锁卡片编辑" : "锁定卡片"}
-            aria-label={lockedView ? "解锁卡片编辑" : "锁定卡片"}
+            title={lockedView ? t`Unlock card editing` : t`Lock card`}
+            aria-label={lockedView ? t`Unlock card editing` : t`Lock card`}
             onClick={() =>
               setLockedView((v) => {
                 const next = !v;
@@ -420,22 +425,22 @@ export function LoomWorkflowArtifactCard({
             }
             className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
               lockedView
-                ? "bg-[#EFEFF2] text-[#141518]"
-                : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             {lockedView ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
           </button>
-          <div className="mx-0.5 h-3.5 w-px bg-[#E6E7EB]" />
+          <div className="mx-0.5 h-3.5 w-px bg-border" />
           <button
             type="button"
-            title="删除节点"
-            aria-label="删除节点"
+            title={t`Delete node`}
+            aria-label={t`Delete node`}
             onClick={(e) => {
               e.stopPropagation();
               onDeleteNode();
             }}
-            className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-120 hover:bg-[#FFDAD6] hover:text-[#93000A]"
+            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/15 hover:text-destructive"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -445,8 +450,8 @@ export function LoomWorkflowArtifactCard({
       {/* Outside Eyebrow Header (Matches html (13).html) */}
       <div className="flex cursor-grab items-center justify-between gap-2 px-1 active:cursor-grabbing">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-medium leading-[20px] tracking-[-0.07px] text-[#141518]">
-            <ModIcon className="size-3.5 shrink-0 text-[#5B5E66]" />
+          <span className="flex min-w-0 items-center gap-1.5 text-body font-medium leading-[20px] tracking-[-0.07px] text-foreground">
+            <ModIcon className="size-3.5 shrink-0 text-muted-foreground" />
             {editingTitle ? (
               <input
                 type="text"
@@ -463,7 +468,7 @@ export function LoomWorkflowArtifactCard({
                     setEditingTitle(false);
                   }
                 }}
-                className="nodrag w-28 rounded-md border border-[#E6E7EB] bg-white px-1.5 py-0.5 text-[13px] font-medium text-[#141518] outline-none"
+                className="nodrag w-28 rounded-md border border-input bg-card px-1.5 py-0.5 text-body-sm font-medium text-foreground outline-none"
               />
             ) : (
               <button
@@ -472,31 +477,29 @@ export function LoomWorkflowArtifactCard({
                 onDoubleClick={() => {
                   if (!lockedView) setEditingTitle(true);
                 }}
-                className="truncate text-left hover:text-black"
-                title="双击重命名"
+                className="truncate text-left hover:text-foreground"
+                title={t`Double-click to rename`}
               >
                 {node.title}
               </button>
             )}
           </span>
-          <span className="truncate rounded-full border border-[#E6E7EB] bg-white/90 px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
+          <span className="truncate rounded-full border border-border bg-card/90 px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
             {subtitleLabel}
           </span>
         </div>
 
-        <div className="nodrag flex shrink-0 items-center gap-1">
-          {statusBadge}
-        </div>
+        <div className="nodrag flex shrink-0 items-center gap-1">{statusBadge}</div>
       </div>
 
       {/* Outer Card Shell */}
       <article
-        className={`relative flex flex-col gap-2 rounded-[24px] border bg-white p-2 transition-all duration-150 ${cardRingClass}`}
+        className={`relative flex flex-col gap-2 rounded-[24px] border bg-card p-2 transition-all duration-150 ${cardRingClass}`}
       >
         {/* Left Input Port (•) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="target"
@@ -509,12 +512,12 @@ export function LoomWorkflowArtifactCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !shadow-md"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !shadow-md"
         >
           <span
             aria-hidden="true"
             className={`pointer-events-none size-2 rounded-full ${
-              hasUpstreamInput ? "bg-[#2E9E5B]" : "bg-[#5B5E66]"
+              hasUpstreamInput ? "bg-success" : "bg-muted-foreground"
             }`}
           />
         </Handle>
@@ -522,7 +525,7 @@ export function LoomWorkflowArtifactCard({
         {/* Right Output Port (+) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="source"
@@ -535,7 +538,7 @@ export function LoomWorkflowArtifactCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !text-[#5B5E66] !shadow-md transition-colors hover:!border-[#141518] hover:!text-[#141518]"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !text-muted-foreground !shadow-md transition-colors hover:!border-foreground hover:!text-foreground"
         >
           <Plus className="pointer-events-none size-3.5" />
         </Handle>
@@ -543,13 +546,13 @@ export function LoomWorkflowArtifactCard({
         {/* Bottom-Right Corner Accent */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-[#141518]/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
+          className="pointer-events-none absolute -bottom-1 -right-1 size-4 rounded-br-[22px] border-b-2 border-r-2 border-foreground/65 opacity-0 transition-opacity duration-150 group-hover/wfnode:opacity-100"
         />
 
         {/* SECTION 1: Tonal Parameter Container */}
         <div
           onMouseDown={stopCanvasInteraction}
-          className={`nodrag relative flex flex-col rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] ${
+          className={`nodrag relative flex flex-col rounded-[16px] border border-border/80 bg-background ${
             openMenu !== null ? "z-30" : ""
           }`}
         >
@@ -560,25 +563,25 @@ export function LoomWorkflowArtifactCard({
               disabled={lockedView}
               aria-expanded={openMenu === "type"}
               onClick={() => toggleMenu("type")}
-              className="flex w-full items-center justify-between rounded-t-[16px] px-3 py-2.5 text-left transition-colors duration-120 hover:bg-[#EFEFF2]/70 disabled:cursor-not-allowed disabled:opacity-75"
+              className="flex w-full items-center justify-between rounded-t-[16px] px-3 py-2.5 text-left transition-colors duration-120 hover:bg-muted/70 disabled:cursor-not-allowed disabled:opacity-75"
             >
-              <span className="flex items-center gap-2 text-[#5B5E66]">
+              <span className="flex items-center gap-2 text-muted-foreground">
                 <Shapes className="size-3.5 shrink-0" />
-                <span className="text-[13px] font-medium">产物类型</span>
+                <span className="text-body-sm font-medium">{t`Output Type`}</span>
               </span>
-              <span className="flex items-center gap-1.5 text-[#141518]">
-                <ModIcon className="size-3.5 text-[#5B5E66]" />
-                <span className="text-[13px] font-semibold">{currentSpec.label}</span>
-                <ChevronDown className="size-3.5 text-[#8E929B]" />
+              <span className="flex items-center gap-1.5 text-foreground">
+                <ModIcon className="size-3.5 text-muted-foreground" />
+                <span className="text-body-sm font-semibold">{i18n._(currentSpec.label)}</span>
+                <ChevronDown className="size-3.5 text-faint-foreground" />
               </span>
             </button>
 
             {openMenu === "type" && (
               <div
                 role="menu"
-                aria-label="选择产物类型"
+                aria-label={t`Select output type`}
                 onMouseDown={stopCanvasInteraction}
-                className="nodrag absolute right-1 top-[calc(100%+4px)] z-50 flex w-52 flex-col gap-0.5 rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(20,21,24,0.14)] backdrop-blur-2xl"
+                className="nodrag absolute right-1 top-[calc(100%+4px)] z-[var(--z-popover,50)] flex w-52 flex-col gap-0.5 rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
               >
                 {MODALITY_SPECS.map((spec) => {
                   const SpecIcon = spec.icon;
@@ -600,15 +603,15 @@ export function LoomWorkflowArtifactCard({
                         });
                         setOpenMenu(null);
                       }}
-                      className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-[13px] text-[#141518] transition-colors ${
-                        isSel ? "bg-[#EFEFF2] font-medium" : "hover:bg-[#EFEFF2]/70"
+                      className={`flex w-full items-center justify-between rounded-[10px] px-2.5 py-1.5 text-left text-body-sm text-foreground transition-colors ${
+                        isSel ? "bg-muted font-medium" : "hover:bg-muted/70"
                       }`}
                     >
                       <span className="flex items-center gap-2">
-                        <SpecIcon className="size-3.5 text-[#5B5E66]" />
-                        <span>{spec.label}</span>
+                        <SpecIcon className="size-3.5 text-muted-foreground" />
+                        <span>{i18n._(spec.label)}</span>
                       </span>
-                      {isSel && <Check className="size-3.5 text-[#141518]" />}
+                      {isSel && <Check className="size-3.5 text-foreground" />}
                     </button>
                   );
                 })}
@@ -621,58 +624,57 @@ export function LoomWorkflowArtifactCard({
             <>
               {renderSelectRow({
                 menuKey: "image-model",
-                label: "生成模型",
+                label: t`Model`,
                 icon: Sparkles,
                 valueLabel: activeModelLabel,
                 selectedId: modelId,
                 choices: [
-                  { id: "", label: "默认生图模型" },
+                  { id: "", label: t`Default image model` },
                   ...imageModelSpecs.map((m) => ({
                     id: m.id,
                     label: m.label || m.id,
                   })),
                 ],
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, model: id } }),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, model: id } }),
               })}
 
               {renderSelectRow({
                 menuKey: "image-aspect",
-                label: "画面比例",
+                label: t`Aspect Ratio`,
                 icon: Maximize2,
                 valueLabel:
-                  imageAspectChoices.find((a) => a.id === imageAspect)?.label ||
-                  imageAspect,
+                  imageAspectChoices.find((a) => a.id === imageAspect)?.label || imageAspect,
                 selectedId: imageAspect,
                 choices: imageAspectChoices,
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, aspect: id } }),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, aspect: id } }),
               })}
 
               {renderSelectRow({
                 menuKey: "image-resolution",
-                label: "清晰度",
+                label: t`Resolution`,
                 icon: Sparkles,
                 valueLabel:
                   imageResolutionChoices.find((r) => r.id === imageResolution)?.label ||
                   imageResolution,
                 selectedId: imageResolution,
                 choices: imageResolutionChoices,
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, resolution: id } }),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, resolution: id } }),
               })}
 
               {renderSelectRow({
                 menuKey: "image-bg",
-                label: "背景",
+                label: t`Background`,
                 icon: Layers,
-                valueLabel:
-                  IMAGE_BACKGROUND_OPTIONS.find((b) => b.id === background)?.label ||
-                  "不透明",
+                valueLabel: (() => {
+                  const found = IMAGE_BACKGROUND_OPTIONS.find((b) => b.id === background);
+                  return found ? i18n._(found.label) : t`Opaque`;
+                })(),
                 selectedId: background,
-                choices: IMAGE_BACKGROUND_OPTIONS,
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, background: id } }),
+                choices: IMAGE_BACKGROUND_OPTIONS.map((b) => ({
+                  id: b.id,
+                  label: i18n._(b.label),
+                })),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, background: id } }),
               })}
             </>
           )}
@@ -681,54 +683,49 @@ export function LoomWorkflowArtifactCard({
             <>
               {renderSelectRow({
                 menuKey: "video-model",
-                label: "生成模型",
+                label: t`Model`,
                 icon: Sparkles,
                 valueLabel: activeModelLabel,
                 selectedId: modelId,
                 choices: [
-                  { id: "", label: "默认视频模型" },
+                  { id: "", label: t`Default video model` },
                   ...videoModelSpecs.map((m) => ({
                     id: m.id,
                     label: m.label || m.id,
                   })),
                 ],
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, model: id } }),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, model: id } }),
               })}
 
               {renderSelectRow({
                 menuKey: "video-aspect",
-                label: "画面比例",
+                label: t`Aspect Ratio`,
                 icon: Maximize2,
                 valueLabel:
-                  videoAspectChoices.find((a) => a.id === videoAspect)?.label ||
-                  videoAspect,
+                  videoAspectChoices.find((a) => a.id === videoAspect)?.label || videoAspect,
                 selectedId: videoAspect,
                 choices: videoAspectChoices,
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, aspect: id } }),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, aspect: id } }),
               })}
 
               {renderSelectRow({
                 menuKey: "video-length",
-                label: "视频时长",
+                label: t`Duration`,
                 icon: Clock,
-                valueLabel: `${videoLength} 秒`,
+                valueLabel: t`${videoLength}s`,
                 selectedId: String(videoLength),
                 choices: videoLengthChoices,
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, length: Number(id) } }),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, length: Number(id) } }),
               })}
 
               {renderSelectRow({
                 menuKey: "video-res",
-                label: "清晰度",
+                label: t`Resolution`,
                 icon: Film,
                 valueLabel: videoResolution,
                 selectedId: videoResolution,
                 choices: VIDEO_RES_OPTIONS,
-                onSelect: (id) =>
-                  onUpdateNode({ config: { ...node.config, resolution: id } }),
+                onSelect: (id) => onUpdateNode({ config: { ...node.config, resolution: id } }),
               })}
             </>
           )}
@@ -738,10 +735,10 @@ export function LoomWorkflowArtifactCard({
             modality === "webpage" ||
             modality === "slides") && (
             <>
-              <div className="flex items-center justify-between gap-2 border-t border-[#E6E7EB]/60 px-3 py-2.5">
-                <span className="flex shrink-0 items-center gap-2 text-[#5B5E66]">
+              <div className="flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2.5">
+                <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
                   <Type className="size-3.5" />
-                  <span className="text-[13px] font-medium">成品名称</span>
+                  <span className="text-body-sm font-medium">{t`Output Title`}</span>
                 </span>
                 <input
                   type="text"
@@ -750,24 +747,27 @@ export function LoomWorkflowArtifactCard({
                   onChange={(e) =>
                     onUpdateNode({ config: { ...node.config, title: e.target.value } })
                   }
-                  placeholder="自动命名，或输入成品标题"
-                  aria-label="成品名称"
-                  className="w-44 border-0 bg-transparent p-0 text-right text-[12.5px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none disabled:opacity-75"
+                  placeholder={t`Auto-named, or enter title`}
+                  aria-label={t`Output title`}
+                  className="w-44 border-0 bg-transparent p-0 text-right text-body-sm text-foreground placeholder:text-faint-foreground focus:outline-none disabled:opacity-75"
                 />
               </div>
 
               {(modality === "document" || modality === "slides") &&
                 renderSelectRow({
                   menuKey: "detail-level",
-                  label: "篇幅档位",
+                  label: t`Detail Level`,
                   icon: AlignLeft,
-                  valueLabel:
-                    DETAIL_LEVEL_OPTIONS.find((d) => d.id === detailLevel)?.label ||
-                    "标准（结构完整）",
+                  valueLabel: (() => {
+                    const found = DETAIL_LEVEL_OPTIONS.find((d) => d.id === detailLevel);
+                    return found ? i18n._(found.label) : t`Standard (full structure)`;
+                  })(),
                   selectedId: detailLevel,
-                  choices: DETAIL_LEVEL_OPTIONS,
-                  onSelect: (id) =>
-                    onUpdateNode({ config: { ...node.config, detailLevel: id } }),
+                  choices: DETAIL_LEVEL_OPTIONS.map((d) => ({
+                    id: d.id,
+                    label: i18n._(d.label),
+                  })),
+                  onSelect: (id) => onUpdateNode({ config: { ...node.config, detailLevel: id } }),
                 })}
             </>
           )}
@@ -775,12 +775,14 @@ export function LoomWorkflowArtifactCard({
           {/* Destination Row (Always Last) */}
           {renderSelectRow({
             menuKey: "destination",
-            label: "落到画布",
+            label: t`Canvas Delivery`,
             icon: LayoutDashboard,
             isLast: true,
-            valueLabel: deliverToCanvas ? "自动落进当前设计画布" : "仅传给下游节点",
+            valueLabel: deliverToCanvas
+              ? t`Auto-place on current canvas`
+              : t`Pass to downstream nodes only`,
             selectedId: deliverToCanvas ? "canvas" : "downstream",
-            choices: DESTINATION_OPTIONS.map((d) => ({ id: d.id, label: d.label })),
+            choices: DESTINATION_OPTIONS.map((d) => ({ id: d.id, label: i18n._(d.label) })),
             onSelect: (id) =>
               onUpdateNode({
                 config: { ...node.config, deliverToCanvas: id === "canvas" },
@@ -791,13 +793,13 @@ export function LoomWorkflowArtifactCard({
         {/* SECTION 2: Prompt Input Box */}
         <div
           onMouseDown={stopCanvasInteraction}
-          className="nodrag flex flex-col gap-1.5 rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7] p-2.5"
+          className="nodrag flex flex-col gap-1.5 rounded-[16px] border border-border/80 bg-background p-2.5"
         >
           <textarea
             ref={promptRef}
             rows={3}
             disabled={lockedView}
-            aria-label="产物生成提示词"
+            aria-label={t`Output generation prompt`}
             value={promptText}
             onChange={(e) =>
               onUpdateNode({
@@ -808,10 +810,10 @@ export function LoomWorkflowArtifactCard({
                 },
               })
             }
-            placeholder={currentSpec.placeholder}
-            className="w-full resize-none bg-transparent text-[13px] leading-[1.6] text-[#141518] placeholder:text-[#8E929B] focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
+            placeholder={i18n._(currentSpec.placeholder)}
+            className="w-full resize-none bg-transparent text-body-sm leading-[1.6] text-foreground placeholder:text-faint-foreground focus:outline-none disabled:cursor-not-allowed disabled:opacity-75"
           />
-          <div className="flex items-center justify-between border-t border-[#E6E7EB]/60 pt-1.5">
+          <div className="flex items-center justify-between border-t border-border/60 pt-1.5">
             <button
               type="button"
               disabled={lockedView}
@@ -826,12 +828,14 @@ export function LoomWorkflowArtifactCard({
                 });
                 setTimeout(() => promptRef.current?.focus(), 0);
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-[#E6E7EB] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#5B5E66] transition-colors hover:bg-[#EFEFF2] hover:text-[#141518] disabled:opacity-60"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-label font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
             >
               <AtSign className="size-3" />
-              <span>引用上游输入</span>
+              <span>{t`Reference upstream input`}</span>
             </button>
-            <span className="font-mono text-[11.5px] text-[#5B5E66]">{promptText.length} 字</span>
+            <span className="font-mono text-label text-muted-foreground">
+              {t`${promptText.length} chars`}
+            </span>
           </div>
         </div>
 
@@ -840,8 +844,8 @@ export function LoomWorkflowArtifactCard({
           <div
             onMouseDown={stopCanvasInteraction}
             onClick={() => onPreviewImage?.(stepRun.outputImageUrl!, node.title)}
-            title="点击查看大图"
-            className="nodrag cursor-pointer overflow-hidden rounded-[14px] border border-[#E6E7EB] bg-[#F5F5F7]"
+            title={t`Click to preview`}
+            className="nodrag cursor-pointer overflow-hidden rounded-[14px] border border-border bg-background"
           >
             <img
               src={stepRun.outputImageUrl}
@@ -850,13 +854,24 @@ export function LoomWorkflowArtifactCard({
             />
           </div>
         ) : stepRun?.outputText ? (
-          <div className="rounded-[12px] bg-[#2E9E5B]/10 px-3 py-2 text-[11.5px] text-[#2E9E5B] line-clamp-2">
+          <div className="rounded-[12px] bg-success/10 px-3 py-2 text-label text-success line-clamp-2">
             {stepRun.outputText}
           </div>
         ) : null}
 
+        {stepRun?.status === "succeeded" && stepRun.outputCanvasCardId && onOpenCanvasCard ? (
+          <button
+            type="button"
+            onMouseDown={stopCanvasInteraction}
+            onClick={() => onOpenCanvasCard(stepRun.outputCanvasCardId!)}
+            className="nodrag flex w-full items-center justify-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-3 py-1.5 text-label font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <span>{t`Created on canvas · View on Canvas ↗`}</span>
+          </button>
+        ) : null}
+
         {stepRun?.status === "failed" && stepRun.error && (
-          <div className="rounded-[12px] bg-[#FFDAD6] px-3 py-2 text-[11.5px] text-[#93000A]">
+          <div className="rounded-[12px] bg-destructive/15 px-3 py-2 text-label text-destructive">
             {stepRun.error}
           </div>
         )}
@@ -870,13 +885,13 @@ export function LoomWorkflowArtifactCard({
             if (stepRun) onRerunStep();
             else onRunWorkflow();
           }}
-          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-[16px] bg-[#141518] py-2.5 text-[14px] font-medium text-white shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-black active:scale-[0.99] disabled:opacity-50"
+          className="nodrag flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2.5 text-body font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-all duration-120 hover:bg-primary-hover active:scale-[0.99] disabled:opacity-50"
         >
           {isRunningWorkflow ? (
-            <Loader2 className="size-4 animate-spin" />
+            <LoaderCircle className="size-4 animate-spin" />
           ) : (
             <>
-              <span>{currentSpec.cta}</span>
+              <span>{i18n._(currentSpec.cta)}</span>
               <Play className="size-3.5 fill-current" />
             </>
           )}

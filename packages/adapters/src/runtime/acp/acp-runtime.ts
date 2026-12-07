@@ -2,10 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import { validateToolArguments } from "@earendil-works/pi-ai";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { mcpErrorResult as errorResult, toMcpToolResult as toolResult } from "./acp-tool-server.js";
 import type {
   AdapterContext,
   AgentRunRequest,
@@ -73,6 +73,8 @@ const MAX_REMEMBERED_REPLIES = 200;
 const CANCEL_GRACE_MS = 3_000;
 /** Maximum number of idle warm ACP CLI processes kept alive across chats. */
 const MAX_WARM_ACP_PROCESSES = 4;
+/** Maximum number of pre-initialized standby ACP CLI processes waiting for Turn 1. */
+const MAX_STANDBY_ACP_PROCESSES = 2;
 
 const agentFolder = privateFolder("odb-agent-cli", false);
 
@@ -89,13 +91,26 @@ interface WarmAcpEntry {
   instructionsHash: string;
   modelId: string;
   effectiveModelId: string;
+  thinkingLevel?: string;
   capabilities: Update;
   opened?: Update;
   endSession?: string;
   idleTimer: ReturnType<typeof setTimeout>;
 }
 
+interface StandbyAcpEntry {
+  connection: AcpConnection;
+  files: string;
+  cwd: string;
+  capabilities: Update;
+  endSession?: string;
+  thinkingLevel?: string;
+  idleTimer: ReturnType<typeof setTimeout>;
+}
+
 const warmPool = new Map<string, WarmAcpEntry>();
+const standbyPool = new Map<string, StandbyAcpEntry>();
+const inFlightStandby = new Map<string, Promise<void>>();
 
 const IDLE_HANDLERS: AcpHandlers = {
   onNotification() {
@@ -114,6 +129,81 @@ function disposeWarmEntry(entry: WarmAcpEntry): void {
   void bestEffort("Remove idle ACP turn files", rm(entry.files, { recursive: true, force: true }));
 }
 
+function disposeStandbyEntry(entry: StandbyAcpEntry): void {
+  clearTimeout(entry.idleTimer);
+  entry.connection.setHandlers(IDLE_HANDLERS);
+  entry.connection.stop();
+  void bestEffort(
+    "Remove idle ACP standby files",
+    rm(entry.files, { recursive: true, force: true }),
+  );
+}
+
+function standbyKey(
+  agentId: string,
+  cwd: string,
+  thinkingLevel?: string,
+  instructionsHash = "",
+): string {
+  return JSON.stringify([agentId, cwd, thinkingLevel ?? "", instructionsHash]);
+}
+
+function takeStandbyEntry(
+  agentId: string,
+  cwd: string,
+  thinkingLevel?: string,
+  instructionsHash = "",
+): StandbyAcpEntry | undefined {
+  const exactKey = standbyKey(agentId, cwd, thinkingLevel, instructionsHash);
+  const entry = standbyPool.get(exactKey);
+  if (!entry) return undefined;
+  standbyPool.delete(exactKey);
+  clearTimeout(entry.idleTimer);
+  if (!entry.connection.isAlive()) {
+    disposeStandbyEntry(entry);
+    return undefined;
+  }
+  return entry;
+}
+
+function parkStandbyEntry(
+  key: string,
+  entry: Omit<StandbyAcpEntry, "idleTimer">,
+  keepAliveMs: number,
+): void {
+  ensureExitCleanupRegistered();
+  const previous = standbyPool.get(key);
+  if (previous) {
+    standbyPool.delete(key);
+    disposeStandbyEntry(previous);
+  }
+  while (standbyPool.size >= MAX_STANDBY_ACP_PROCESSES) {
+    const oldestKey = standbyPool.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = standbyPool.get(oldestKey);
+    standbyPool.delete(oldestKey);
+    if (oldest) disposeStandbyEntry(oldest);
+  }
+  entry.connection.setHandlers(IDLE_HANDLERS);
+  const idleTimer = setTimeout(() => {
+    const current = standbyPool.get(key);
+    if (current?.connection === entry.connection) {
+      standbyPool.delete(key);
+      disposeStandbyEntry(current);
+    }
+  }, keepAliveMs);
+  idleTimer.unref?.();
+  const parked: StandbyAcpEntry = { ...entry, idleTimer };
+  standbyPool.set(key, parked);
+  void entry.connection.exited.then(() => {
+    const current = standbyPool.get(key);
+    if (current === parked) {
+      standbyPool.delete(key);
+      disposeStandbyEntry(current);
+    }
+  });
+}
+
 function takeWarmEntry(
   key: string,
   expected: {
@@ -121,16 +211,21 @@ function takeWarmEntry(
     instructionsHash: string;
     hasTools: boolean;
     knownSessionId?: string;
+    thinkingLevel?: string;
   },
 ): WarmAcpEntry | undefined {
   const entry = warmPool.get(key);
   if (!entry) return undefined;
   warmPool.delete(key);
   clearTimeout(entry.idleTimer);
+  const thinkingCompatible =
+    entry.thinkingLevel === expected.thinkingLevel ||
+    Boolean(findThinkingConfigOption(entry.opened));
   const compatible =
     entry.connection.isAlive() &&
     entry.cwd === expected.cwd &&
     entry.instructionsHash === expected.instructionsHash &&
+    thinkingCompatible &&
     Boolean(entry.toolServer) === expected.hasTools &&
     Boolean(expected.knownSessionId) &&
     entry.sessionId === expected.knownSessionId;
@@ -146,6 +241,7 @@ function parkWarmEntry(
   entry: Omit<WarmAcpEntry, "idleTimer">,
   keepAliveMs: number,
 ): void {
+  ensureExitCleanupRegistered();
   const previous = warmPool.get(key);
   if (previous) {
     warmPool.delete(key);
@@ -159,6 +255,7 @@ function parkWarmEntry(
     if (oldest) disposeWarmEntry(oldest);
   }
   entry.connection.setHandlers(IDLE_HANDLERS);
+  entry.toolServer?.update([], async () => errorResult("No active turn"));
   const idleTimer = setTimeout(() => {
     const current = warmPool.get(key);
     if (current?.connection === entry.connection) {
@@ -178,16 +275,181 @@ function parkWarmEntry(
   });
 }
 
-/** Stops and removes every parked warm ACP process (used by tests and shutdown hooks). */
+let lastObservedCliConfigMtimeMs: number | null | undefined;
+
+/**
+ * Invalidates warm/standby ACP processes automatically whenever `loom-cli-config.json` changes
+ * on disk (e.g. edited in `apps/api` while `apps/worker` holds warm CLI processes).
+ */
+export function syncWarmAcpPoolWithConfigMtime(currentMtimeMs: number | null): boolean {
+  if (lastObservedCliConfigMtimeMs === undefined) {
+    lastObservedCliConfigMtimeMs = currentMtimeMs;
+    return false;
+  }
+  if (lastObservedCliConfigMtimeMs === currentMtimeMs) {
+    return false;
+  }
+  lastObservedCliConfigMtimeMs = currentMtimeMs;
+  clearWarmAcpPool();
+  return true;
+}
+
+let poolEpoch = 0;
+
+/** Stops and removes every parked warm and standby ACP process (used by tests and shutdown hooks). */
 export function clearWarmAcpPool(): void {
+  poolEpoch += 1;
   for (const [key, entry] of warmPool.entries()) {
     warmPool.delete(key);
     disposeWarmEntry(entry);
   }
+  for (const [key, entry] of standbyPool.entries()) {
+    standbyPool.delete(key);
+    disposeStandbyEntry(entry);
+  }
+}
+
+/**
+ * Pre-boots and initializes an ACP CLI process in the background so Turn 1 skips process startup
+ * and ACP handshake. Safe to call repeatedly (deduplicated + LRU capped).
+ */
+export async function prewarmAcpAgent(
+  descriptor: AcpAgentDescriptor,
+  options: {
+    botId: string;
+    threadId?: string;
+    thinkingLevel?: string;
+    instructions?: string;
+    keepAliveMs?: number;
+    extraEnv?: Record<string, string>;
+  },
+): Promise<{ status: "already_warm" | "prewarmed" | "skipped" }> {
+  const keepAliveMs = options.keepAliveMs ?? 30 * 60_000;
+  if (keepAliveMs <= 0) return { status: "skipped" };
+  // Never pre-boot an empty-instructions standby process when launch() bakes the system prompt
+  // into a startup profile/config file (Turn 1 boots once with real instructions, then warmPool reuses it).
+  if (descriptor.instructionsBakedAtLaunch && !options.instructions?.trim()) {
+    return { status: "skipped" };
+  }
+  if (options.threadId) {
+    const chatKey = sessionKey(descriptor.id, options.botId, options.threadId);
+    const existingWarm = warmPool.get(chatKey);
+    if (existingWarm?.connection.isAlive()) {
+      return { status: "already_warm" };
+    }
+  }
+  const cwd = join(
+    agentFolder(),
+    createHash("sha256").update(`${descriptor.id}\0${options.botId}`).digest("hex").slice(0, 24),
+  );
+  const instHash = options.instructions ? contentHash(options.instructions) : "";
+  const key = standbyKey(descriptor.id, cwd, options.thinkingLevel, instHash);
+  const existingStandby = standbyPool.get(key);
+  if (existingStandby?.connection.isAlive()) {
+    return { status: "already_warm" };
+  }
+  const existingInFlight = inFlightStandby.get(key);
+  if (existingInFlight) {
+    await existingInFlight;
+    return { status: "already_warm" };
+  }
+  const startEpoch = poolEpoch;
+  const work = (async () => {
+    await mkdir(cwd, { recursive: true, mode: 0o700 });
+    const files = await mkdtemp(join(tmpdir(), "odb-agent-cli-turn-"));
+    let agent: AcpConnection | undefined;
+    const timeoutController = new AbortController();
+    try {
+      const launch = await descriptor.launch({
+        files,
+        instructions: options.instructions ?? "",
+        toolServer: ACP_TOOL_SERVER,
+        env: { ...cliEnv(process.env), ...options.extraEnv },
+        ...(options.thinkingLevel ? { thinkingLevel: options.thinkingLevel } : {}),
+      });
+      if (poolEpoch !== startEpoch) {
+        throw new Error("ACP pool cleared during prewarm");
+      }
+      agent = startAcpAgent(
+        descriptor.command,
+        launch.args,
+        { cwd, env: launch.env },
+        IDLE_HANDLERS,
+      );
+      const init = await Promise.race([
+        agent.request<Update>("initialize", {
+          protocolVersion: PROTOCOL_VERSION,
+          clientCapabilities: {
+            fs: { readTextFile: false, writeTextFile: false },
+            terminal: false,
+          },
+        }),
+        abortableDelay(15_000, timeoutController.signal).then(() => {
+          throw new Error("ACP prewarm timed out");
+        }),
+      ]);
+      timeoutController.abort();
+      if (poolEpoch !== startEpoch) {
+        throw new Error("ACP pool cleared during prewarm");
+      }
+      if (init.protocolVersion !== PROTOCOL_VERSION || !agent.isAlive()) {
+        throw new Error("ACP prewarm handshake failed");
+      }
+      const capabilities = (init.agentCapabilities ?? {}) as Update;
+      const sessionCapabilities = (capabilities.sessionCapabilities ?? {}) as Update;
+      const endSession = sessionCapabilities.delete
+        ? "session/delete"
+        : sessionCapabilities.close
+          ? "session/close"
+          : undefined;
+      parkStandbyEntry(
+        key,
+        {
+          connection: agent,
+          files,
+          cwd,
+          capabilities,
+          endSession,
+          thinkingLevel: options.thinkingLevel,
+        },
+        keepAliveMs,
+      );
+      agent = undefined;
+    } catch (error) {
+      timeoutController.abort();
+      agent?.stop();
+      await bestEffort(
+        "Remove failed ACP standby files",
+        rm(files, { recursive: true, force: true }),
+      );
+      getLogger().debug("ACP prewarm skipped", {
+        agent: descriptor.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  })();
+  inFlightStandby.set(key, work);
+  try {
+    await work;
+  } finally {
+    if (inFlightStandby.get(key) === work) inFlightStandby.delete(key);
+  }
+  return { status: standbyPool.has(key) ? "prewarmed" : "skipped" };
+}
+
+// Synchronous safety net so detached ACP child processes never leak as orphans on worker exit.
+let exitCleanupRegistered = false;
+function ensureExitCleanupRegistered(): void {
+  if (exitCleanupRegistered) return;
+  exitCleanupRegistered = true;
+  process.once("exit", () => {
+    clearWarmAcpPool();
+  });
 }
 
 interface AcpAgentRuntimeOptions {
   accessCheck?: PersonalCliAccessCheck;
+  resolveCliEnv?: (adapterProviderId: string) => Promise<Record<string, string>>;
   /**
    * When true (interactive local CLI chats), silently fall back to the closest model or the CLI's
    * active default if the requested model ID is not exposed by the CLI's ACP session.
@@ -285,26 +547,130 @@ class OwnToolUseError extends Error {}
 class TurnAborted extends Error {}
 
 const ACP_LOOM_DIRECTIVE = [
-  "## Loom Canvas ACP Execution Rules (Mandatory)",
-  "- Your working directory is an empty isolated sandbox. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write_file`) to search skills, specs, or Loom canvas files — all canvas cards and workspace files live ONLY in the `odb` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_search_library_assets`, `loom_use_library_asset`, `loom_browser`).",
-  "- FAST TURN-1 DISPATCH: Do NOT call `read_file`, `skill_read`, `loom_read_canvas`, `loom_search_library_assets`, or `loom_web_design_kit` before creating a webpage, PPT, story, storyboard, or image unless the user explicitly asks to search saved assets or inspect a file! If MCP tools are behind a tool-search gate, query ONLY the exact target tool name(s) in ONE single search call and invoke them immediately.",
-  "- For webpages, 16:9 presentations, and stories/long docs, call `loom_generate_artifact` DIRECTLY—if the webpage/presentation needs 1–3 bespoke photos or illustrations, pass them inside `loom_generate_artifact`'s `images` array instead of calling `loom_generate_media` beforehand. For official/extracted Design Systems (`DESIGN.md` / 官方预设风格), call `loom_design_system` directly (NOT `loom_search_library_assets`).",
-  "- When `loom_generate_artifact` or `loom_generate_media` returns `pending: true`, the card is STILL LOADING in the background. NEVER claim the deliverable is already finished—tell the user honestly that the loading card is live on the canvas and generating in the background (it will flip in-place automatically when done), then share your design direction / copy / outline and link `[卡片标题](canvas:<projectId>/<cardId>)` in parallel. Never call it twice or wait.",
-  "- For CSV tables or custom JSON files via `loom_write_file`, emit `path` and `card_title` before `text`. For surgical webpage/slide edits, storyboards, or layout, call `loom_edit_canvas` directly. For multiple independent deliverables requested together, invoke all their tool calls in parallel in the same turn.",
-  "- Do NOT first paste the full story/webpage/document as chat prose before creating the card.",
+  "## Loom ACP Runtime Boundary",
+  "- Your working directory is an empty isolated folder. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write_file`) to search skills, specs, or Loom canvas files — all canvas cards and project files live ONLY in the `odb` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_browser_*`).",
+  "- If `odb` MCP tools are behind a tool-search gate, query only the exact target tool name(s) in one search call and invoke them directly.",
 ].join("\n");
+
+function normalizeOwnToolToken(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+function isAllowedOwnTool(
+  allowedSet: ReadonlySet<string> | undefined,
+  rawName: string | undefined,
+): boolean {
+  if (!allowedSet || allowedSet.size === 0 || !rawName) return false;
+  const full = normalizeOwnToolToken(rawName);
+  const candidates = [full];
+  const summarySep = full.indexOf(": ");
+  if (summarySep > 0) {
+    candidates.push(full.slice(0, summarySep).trim());
+  }
+  for (const candidate of candidates) {
+    if (allowedSet.has(candidate)) return true;
+    // Also match stripped namespace suffixes (e.g. "xai:x_keyword_search" or "builtin/web_search").
+    const lastSep = Math.max(
+      candidate.lastIndexOf(":"),
+      candidate.lastIndexOf("/"),
+      candidate.lastIndexOf("."),
+    );
+    if (lastSep >= 0 && lastSep + 1 < candidate.length) {
+      if (allowedSet.has(candidate.slice(lastSep + 1))) return true;
+    }
+  }
+  return false;
+}
+
+function isAcpLifecycleHookUpdate(update: Update): boolean {
+  const meta = update._meta;
+  if (!meta || typeof meta !== "object") return false;
+  const record = meta as Record<string, unknown>;
+  return (
+    record["cognition.ai/eventType"] === "hook_execution" || record.eventType === "hook_execution"
+  );
+}
+
+function extractStructuredToolName(update: Update): string | undefined {
+  const meta =
+    update._meta && typeof update._meta === "object"
+      ? (update._meta as Record<string, unknown>)
+      : undefined;
+  const xaiTool =
+    meta?.["x.ai/tool"] && typeof meta["x.ai/tool"] === "object"
+      ? (meta["x.ai/tool"] as Record<string, unknown>)
+      : undefined;
+  const xaiToolName =
+    typeof xaiTool?.name === "string" && xaiTool.name.trim() ? xaiTool.name.trim() : undefined;
+  const firstMetaString = (keys: readonly string[]) => {
+    for (const key of keys) {
+      const value = meta?.[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    return undefined;
+  };
+  const cognitionName = firstMetaString([
+    "cognition.ai/toolName",
+    "cognition.ai/permissionRule",
+    "cognition.ai/inferenceToolName",
+  ]);
+  const directName =
+    typeof update.name === "string" && update.name.trim() ? update.name.trim() : undefined;
+  const directTitle =
+    typeof update.title === "string" && update.title.trim() ? update.title.trim() : undefined;
+  const baseName = cognitionName ?? xaiToolName ?? directName ?? directTitle ?? "";
+
+  // Grok invokes deferred MCP tools via `use_tool` with `{ tool_name, tool_input }`.
+  // Unwrap to the underlying `tool_name` so `odb` Loom tools pass while disallowed native/MCP tools are blocked.
+  if (
+    baseName.toLowerCase() === "use_tool" &&
+    update.rawInput &&
+    typeof update.rawInput === "object"
+  ) {
+    const rawToolName = (update.rawInput as Record<string, unknown>).tool_name;
+    if (typeof rawToolName === "string" && rawToolName.trim()) {
+      return rawToolName.trim();
+    }
+  }
+  return cognitionName ?? xaiToolName;
+}
+
+function extractPermissionToolName(
+  descriptor: AcpAgentDescriptor,
+  params: Update,
+): string | undefined {
+  const toolCall =
+    params.toolCall && typeof params.toolCall === "object" ? (params.toolCall as Update) : {};
+  const structured = extractStructuredToolName(toolCall);
+  if (structured) return structured;
+  const reported = descriptor.reportedToolName?.(toolCall);
+  if (reported && reported.trim()) return reported.trim();
+  if (typeof toolCall.name === "string" && toolCall.name.trim()) return toolCall.name.trim();
+  if (typeof toolCall.title === "string" && toolCall.title.trim()) return toolCall.title.trim();
+  return undefined;
+}
 
 function resolveCanonicalLoomToolName(
   reported: string | undefined,
   ownToolByAlias: ReadonlyMap<string, string>,
 ): string | undefined {
   if (!reported) return undefined;
-  const direct = ownToolByAlias.get(reported);
-  if (direct) return direct;
   const trimmed = reported.trim();
-  const stripped = trimmed
-    .replace(new RegExp(`^(?:mcp__)?${ACP_TOOL_SERVER}(?:__|_|[:/])`, "i"), "")
+  const summarySep = trimmed.indexOf(": ");
+  const prefix = summarySep > 0 ? trimmed.slice(0, summarySep).trim() : trimmed;
+  const direct = ownToolByAlias.get(trimmed) ?? ownToolByAlias.get(prefix);
+  if (direct) return direct;
+  const stripped = prefix
+    .replace(
+      new RegExp(
+        `^(?:mcp[_]{1,2})?(?:[a-z0-9-]+_)?${ACP_TOOL_SERVER}(?:_[a-f0-9]+)?(?:__|_|[:/])`,
+        "i",
+      ),
+      "",
+    )
     .trim();
+  const fromStripped = ownToolByAlias.get(stripped);
+  if (fromStripped) return fromStripped;
   if (stripped.startsWith("loom_")) return stripped;
   return undefined;
 }
@@ -398,6 +764,8 @@ async function runAcpTurn(
   let violation: Error | undefined;
   /** How the CLI removes a session, where it can. */
   let endSession: string | undefined;
+  let activeHost: ToolHost | undefined;
+  let toolsRunning = 0;
   const cancelTurn = () => {
     if (cancelled || !connection || !sessionId) return;
     cancelled = true;
@@ -410,40 +778,44 @@ async function runAcpTurn(
   const includeOwnReplies = ownsChatSession && takeReplyElsewhere(key);
   const disposable = !ownsChatSession;
   const known = ownsChatSession ? findSession(key) : undefined;
-  // The model the CLI runs must see images too: a separate computer-use model, which a run may also
-  // have, is not one this runtime switches to.
-  const seesImages = agentCliModelSeesImages(descriptor, request.model.id);
-  if (
-    oneShot &&
-    request.tools.length === 0 &&
-    descriptor.runZeroToolOneShot &&
-    (!request.currentTurnImages || request.currentTurnImages.length === 0)
-  ) {
-    let streamedAny = false;
-    const text = (
-      await descriptor.runZeroToolOneShot({
-        prompt: request.prompt,
-        instructions: instructionsText,
-        modelId: request.model.id,
-        ...(request.model.thinkingLevel ? { thinkingLevel: request.model.thinkingLevel } : {}),
-        cwd,
-        env: cliEnv(process.env),
-        signal,
-        onDelta: (delta) => {
-          if (!delta) return;
-          streamedAny = true;
-          push({ type: "text", text: delta });
-        },
-      })
-    ).trim();
-    if (text && !streamedAny) {
-      push({ type: "text", text });
-    }
-    push(text ? { type: "done", text } : { type: "done" });
-    return;
-  }
   try {
+    // The model the CLI runs must see images too: a separate computer-use model, which a run may also
+    // have, is not one this runtime switches to.
+    const extraEnv = (await options.resolveCliEnv?.(descriptor.id)) ?? {};
+    const baseCliEnv = { ...cliEnv(process.env), ...extraEnv };
+    const seesImages = agentCliModelSeesImages(descriptor, request.model.id);
+    if (
+      oneShot &&
+      request.tools.length === 0 &&
+      request.history.length === 0 &&
+      descriptor.runZeroToolOneShot &&
+      (!request.currentTurnImages || request.currentTurnImages.length === 0)
+    ) {
+      let streamedAny = false;
+      const text = (
+        await descriptor.runZeroToolOneShot({
+          prompt: request.prompt,
+          instructions: instructionsText,
+          modelId: request.model.id,
+          ...(request.model.thinkingLevel ? { thinkingLevel: request.model.thinkingLevel } : {}),
+          cwd,
+          env: baseCliEnv,
+          signal,
+          onDelta: (delta) => {
+            if (!delta) return;
+            streamedAny = true;
+            push({ type: "text", text: delta });
+          },
+        })
+      ).trim();
+      if (text && !streamedAny) {
+        push({ type: "text", text });
+      }
+      push(text ? { type: "done", text } : { type: "done" });
+      return;
+    }
     const host = toolHost(request, context, signal, push, cancelTurn, toolBudget);
+    activeHost = host;
     const agentTools = toAgentTools(
       request.tools.filter(
         (tool) => !(seesImages ? MODE_SWITCH_TOOLS : SCREEN_TOOLS).has(tool.name),
@@ -462,7 +834,6 @@ async function runAcpTurn(
     }
     const emittedAcpPreviews = new Set<string>();
     const pendingPreviewIdsByTool = new Map<string, string[]>();
-    let toolsRunning = 0;
     let quietSince = Date.now();
     let afterTool = false;
     let thinking = false;
@@ -558,11 +929,17 @@ async function runAcpTurn(
         }
         case "tool_call":
         case "tool_call_update": {
-          const name = descriptor.reportedToolName
-            ? descriptor.reportedToolName(update)
-            : typeof update.name === "string"
-              ? update.name
-              : undefined;
+          if (isAcpLifecycleHookUpdate(update)) {
+            quietSince = Date.now();
+            return;
+          }
+          const name =
+            extractStructuredToolName(update) ??
+            (descriptor.reportedToolName
+              ? descriptor.reportedToolName(update)
+              : typeof update.name === "string"
+                ? update.name
+                : undefined);
           const canonicalLoomTool = resolveCanonicalLoomToolName(name, ownToolByAlias);
           if (canonicalLoomTool && canonicalLoomTool.startsWith("loom_")) {
             const acpCallId =
@@ -570,7 +947,15 @@ async function runAcpTurn(
                 ? update.toolCallId
                 : `${canonicalLoomTool}:${emittedAcpPreviews.size}`;
             if (!emittedAcpPreviews.has(acpCallId)) {
-              const parsedInput = parseAcpToolRawInput(update.rawInput);
+              const unwrappedInput =
+                update.rawInput &&
+                typeof update.rawInput === "object" &&
+                !Array.isArray(update.rawInput) &&
+                typeof (update.rawInput as Record<string, unknown>).tool_name === "string" &&
+                (update.rawInput as Record<string, unknown>).tool_input !== undefined
+                  ? (update.rawInput as Record<string, unknown>).tool_input
+                  : update.rawInput;
+              const parsedInput = parseAcpToolRawInput(unwrappedInput);
               if (parsedInput) {
                 const preview = extractStreamableLoomCardPreview(
                   canonicalLoomTool,
@@ -587,11 +972,7 @@ async function runAcpTurn(
                     type: "tool_preview",
                     name: canonicalLoomTool,
                     args: { ...preview },
-                    executionId: JSON.stringify([
-                      "pi-tool",
-                      host.agentNamespace ?? "main",
-                      rawId,
-                    ]),
+                    executionId: JSON.stringify(["pi-tool", host.agentNamespace ?? "main", rawId]),
                   });
                 }
               }
@@ -609,6 +990,33 @@ async function runAcpTurn(
             }
             return;
           }
+          if (allowedOwnToolSet) {
+            const isLoomTool = Boolean(canonicalLoomTool || (name && ownToolCalls.has(name)));
+            if (isLoomTool) return;
+            const callId = typeof update.toolCallId === "string" ? update.toolCallId : "";
+            const status = typeof update.status === "string" ? update.status.toLowerCase() : "";
+            if (isAllowedOwnTool(allowedOwnToolSet, name)) {
+              quietSince = Date.now();
+              if (update.sessionUpdate === "tool_call" && name) {
+                push({ type: "progress", text: name, activity: true });
+              }
+              return;
+            }
+            // Wait on pending calls so `session/request_permission` can reject them cleanly
+            // without aborting the turn; also ignore updates for already-rejected/failed calls.
+            if (
+              status === "pending" ||
+              status === "failed" ||
+              status === "cancelled" ||
+              (callId && rejectedToolCallIds.has(callId))
+            ) {
+              return;
+            }
+            if (update.sessionUpdate === "tool_call" || name !== undefined) {
+              refuse(name ?? "an unnamed tool");
+            }
+            return;
+          }
           // Every call the CLI reports must be one of Open DesignBot's; anything else means its own
           // tools were not off after all.
           if (update.sessionUpdate === "tool_call" || name !== undefined) {
@@ -619,6 +1027,11 @@ async function runAcpTurn(
       }
     };
 
+    const allowedOwnToolSet =
+      !descriptor.allowOwnTools && descriptor.allowedOwnTools?.length
+        ? new Set(descriptor.allowedOwnTools.map(normalizeOwnToolToken).filter(Boolean))
+        : undefined;
+    const rejectedToolCallIds = new Set<string>();
     const toolDefinitions = agentTools.map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -635,11 +1048,10 @@ async function runAcpTurn(
       },
       async onRequest(method, params) {
         if (method === "session/request_permission") {
-          if (descriptor.allowOwnTools) {
-            quietSince = Date.now();
-            const options = Array.isArray(params.options)
-              ? (params.options as Array<Record<string, unknown>>)
-              : [];
+          const options = Array.isArray(params.options)
+            ? (params.options as Array<Record<string, unknown>>)
+            : [];
+          const pickAllow = () => {
             const preferred =
               options.find(
                 (opt) => opt.kind === "allow_always" && typeof opt.optionId === "string",
@@ -650,6 +1062,41 @@ async function runAcpTurn(
               options.find((opt) => typeof opt.optionId === "string");
             const optionId = typeof preferred?.optionId === "string" ? preferred.optionId : "allow";
             return { outcome: { outcome: "selected", optionId } };
+          };
+          if (descriptor.allowOwnTools) {
+            quietSince = Date.now();
+            return pickAllow();
+          }
+          if (allowedOwnToolSet) {
+            const toolCall =
+              params.toolCall && typeof params.toolCall === "object"
+                ? (params.toolCall as Update)
+                : {};
+            const requestedName = extractPermissionToolName(descriptor, params);
+            const isLoomMcpTool = Boolean(
+              requestedName &&
+                (ownToolCalls.has(requestedName) ||
+                  resolveCanonicalLoomToolName(requestedName, ownToolByAlias) ||
+                  requestedName.toLowerCase().startsWith(`${ACP_TOOL_SERVER}_`)),
+            );
+            if (isLoomMcpTool || isAllowedOwnTool(allowedOwnToolSet, requestedName)) {
+              quietSince = Date.now();
+              return pickAllow();
+            }
+            const callId = typeof toolCall.toolCallId === "string" ? toolCall.toolCallId : "";
+            if (callId) rejectedToolCallIds.add(callId);
+            const rejectOpt =
+              options.find(
+                (opt) => opt.kind === "reject_once" && typeof opt.optionId === "string",
+              ) ??
+              options.find(
+                (opt) => opt.kind === "reject_always" && typeof opt.optionId === "string",
+              );
+            if (rejectOpt && typeof rejectOpt.optionId === "string") {
+              quietSince = Date.now();
+              return { outcome: { outcome: "selected", optionId: rejectOpt.optionId } };
+            }
+            return { outcome: { outcome: "cancelled" } };
           }
           // Open DesignBot's own tools are allowed up front, so a request is for one of the CLI's.
           const toolCall = (params.toolCall ?? {}) as Update;
@@ -667,6 +1114,7 @@ async function runAcpTurn(
             instructionsHash,
             hasTools: agentTools.length > 0,
             knownSessionId: known?.id,
+            thinkingLevel: request.model.thinkingLevel,
           })
         : undefined;
 
@@ -704,11 +1152,30 @@ async function runAcpTurn(
           options.fallbackOnModelMismatch === true,
         );
       }
+      if (request.model.thinkingLevel !== warm.thinkingLevel) {
+        await selectThinkingLevel(
+          agent,
+          sessionId,
+          opened,
+          request.model.thinkingLevel,
+          descriptor,
+          step,
+        );
+      }
     } else {
-      if (options.fallbackOnModelMismatch) {
+      const standby =
+        ownsChatSession && keepAliveMs > 0
+          ? takeStandbyEntry(
+              descriptor.id,
+              cwd,
+              request.model.thinkingLevel,
+              descriptor.instructionsBakedAtLaunch ? instructionsHash : "",
+            )
+          : undefined;
+      if (options.fallbackOnModelMismatch && !standby) {
         push({ type: "progress", text: `正在启动 ${descriptor.label}…`, activity: true });
       }
-      files = await mkdtemp(join(tmpdir(), "odb-agent-cli-turn-"));
+      files = standby ? standby.files : await mkdtemp(join(tmpdir(), "odb-agent-cli-turn-"));
       const toolServer = agentTools.length
         ? // The MCP server code loads only for a turn that serves tools, never at startup.
           await (await import("./acp-tool-server.js")).startToolServer(
@@ -721,48 +1188,63 @@ async function runAcpTurn(
       closeToolServer = toolServer?.close;
       const mcpServers = toolServer ? [toolServer.entry] : [];
 
-      const launch = await descriptor.launch({
-        files,
-        instructions: instructionsText,
-        toolServer: ACP_TOOL_SERVER,
-        env: cliEnv(process.env),
-        ...(request.model.thinkingLevel ? { thinkingLevel: request.model.thinkingLevel } : {}),
-      });
-      signal.throwIfAborted();
-      const agent = startAcpAgent(
-        descriptor.command,
-        launch.args,
-        { cwd, env: launch.env },
-        turnHandlers,
-      );
-      connection = agent;
-      step = <T>(work: Promise<T>) =>
-        awaitStep(work, agent, signal, descriptor, () => ({
-          quiet: toolsRunning === 0,
-          since: Math.max(quietSince, agent.lastHeardAt()),
-        }));
-
-      const init = await step(
-        agent.request<Update>("initialize", {
-          protocolVersion: PROTOCOL_VERSION,
-          clientCapabilities: {
-            fs: { readTextFile: false, writeTextFile: false },
-            terminal: false,
-          },
-        }),
-      );
-      if (init.protocolVersion !== PROTOCOL_VERSION) {
-        throw new Error(
-          `${descriptor.label} speaks Agent Client Protocol version ${String(init.protocolVersion)}, not ${PROTOCOL_VERSION}.`,
+      let agent: AcpConnection;
+      if (standby) {
+        agent = standby.connection;
+        connection = agent;
+        agent.setHandlers(turnHandlers);
+        capabilities = standby.capabilities;
+        endSession = standby.endSession;
+        step = <T>(work: Promise<T>) =>
+          awaitStep(work, agent, signal, descriptor, () => ({
+            quiet: toolsRunning === 0,
+            since: Math.max(quietSince, agent.lastHeardAt()),
+          }));
+      } else {
+        const launch = await descriptor.launch({
+          files,
+          instructions: instructionsText,
+          toolServer: ACP_TOOL_SERVER,
+          env: baseCliEnv,
+          ...(request.model.thinkingLevel ? { thinkingLevel: request.model.thinkingLevel } : {}),
+        });
+        signal.throwIfAborted();
+        agent = startAcpAgent(
+          descriptor.command,
+          launch.args,
+          { cwd, env: launch.env },
+          turnHandlers,
         );
+        connection = agent;
+        step = <T>(work: Promise<T>) =>
+          awaitStep(work, agent, signal, descriptor, () => ({
+            quiet: toolsRunning === 0,
+            since: Math.max(quietSince, agent.lastHeardAt()),
+          }));
+
+        const init = await step(
+          agent.request<Update>("initialize", {
+            protocolVersion: PROTOCOL_VERSION,
+            clientCapabilities: {
+              fs: { readTextFile: false, writeTextFile: false },
+              terminal: false,
+            },
+          }),
+        );
+        if (init.protocolVersion !== PROTOCOL_VERSION) {
+          throw new Error(
+            `${descriptor.label} speaks Agent Client Protocol version ${String(init.protocolVersion)}, not ${PROTOCOL_VERSION}.`,
+          );
+        }
+        capabilities = (init.agentCapabilities ?? {}) as Update;
+        const sessionCapabilitiesInit = (capabilities.sessionCapabilities ?? {}) as Update;
+        endSession = sessionCapabilitiesInit.delete
+          ? "session/delete"
+          : sessionCapabilitiesInit.close
+            ? "session/close"
+            : undefined;
       }
-      capabilities = (init.agentCapabilities ?? {}) as Update;
       const sessionCapabilities = (capabilities.sessionCapabilities ?? {}) as Update;
-      endSession = sessionCapabilities.delete
-        ? "session/delete"
-        : sessionCapabilities.close
-          ? "session/close"
-          : undefined;
 
       const sessionMeta = descriptor.sessionMeta?.({
         instructions: instructionsText,
@@ -816,6 +1298,14 @@ async function runAcpTurn(
         descriptor,
         step,
         options.fallbackOnModelMismatch === true,
+      );
+      await selectThinkingLevel(
+        agent,
+        activeSessionId,
+        opened,
+        request.model.thinkingLevel,
+        descriptor,
+        step,
       );
     }
     const activeSessionId = sessionId!;
@@ -975,12 +1465,44 @@ async function runAcpTurn(
     if (includeOwnReplies && !sentPrompt) noteReplyElsewhere(key);
     // A turn beside the chat's own wrote a reply its session never saw; the next turn sends it.
     if (!ownsChatSession && !oneShot && replied) noteReplyElsewhere(key);
+    let cancelSettledCleanly = false;
+    if (connection && inFlight && sessionId) {
+      // Give a cancelled turn a moment to settle so the CLI stops cleanly and can stay warm.
+      if (!cancelled) connection.notify("session/cancel", { sessionId });
+      const CANCEL_TIMED_OUT = Symbol("cancel_timed_out");
+      const grace = new AbortController();
+      const settled = await Promise.race([
+        inFlight.catch(() => CANCEL_TIMED_OUT),
+        abortableDelay(CANCEL_GRACE_MS, grace.signal).then(() => CANCEL_TIMED_OUT),
+      ]);
+      grace.abort();
+      if (settled !== CANCEL_TIMED_OUT) {
+        cancelSettledCleanly = true;
+        inFlight = undefined;
+        // The CLI did the model work even when the turn ended at a pause or a stop.
+        await bestEffort(
+          "Record the agent CLI's usage",
+          reportUsage(
+            request,
+            descriptor,
+            (settled as Update | undefined)?.usage,
+            push,
+            effectiveModelId,
+          ),
+        );
+      }
+    }
+    const stoppedCleanly =
+      descriptor.keepWarmAfterCancel !== false &&
+      (signal.aborted || cancelled) &&
+      !activeHost?.pausePending &&
+      (cancelSettledCleanly || !inFlight) &&
+      toolsRunning === 0;
     const canKeepWarm =
       keepAliveMs > 0 &&
       ownsChatSession &&
       !disposable &&
-      replied &&
-      !cancelled &&
+      ((replied && !cancelled && !inFlight) || stoppedCleanly) &&
       !violation &&
       !droppedSession &&
       !inFlight &&
@@ -1000,6 +1522,7 @@ async function runAcpTurn(
           instructionsHash,
           modelId: request.model.id,
           effectiveModelId,
+          thinkingLevel: request.model.thinkingLevel,
           capabilities,
           opened,
           endSession,
@@ -1008,27 +1531,6 @@ async function runAcpTurn(
       );
       parkedWarm = true;
     } else if (connection) {
-      // Give a cancelled turn a moment to settle so the CLI saves the session cleanly.
-      if (inFlight && sessionId) {
-        if (!cancelled) connection.notify("session/cancel", { sessionId });
-        const grace = new AbortController();
-        const settled = await Promise.race([
-          bestEffort("Settle the agent CLI's cancelled prompt", inFlight),
-          abortableDelay(CANCEL_GRACE_MS, grace.signal),
-        ]);
-        grace.abort();
-        // The CLI did the model work even when the turn ended at a pause or a stop.
-        await bestEffort(
-          "Record the agent CLI's usage",
-          reportUsage(
-            request,
-            descriptor,
-            (settled as Update | undefined)?.usage,
-            push,
-            effectiveModelId,
-          ),
-        );
-      }
       // A helper's or a parallel turn's session, or one never kept, is removed however the turn ended.
       if (
         (disposable || droppedSession || (createdSession && !cachedSession)) &&
@@ -1044,6 +1546,9 @@ async function runAcpTurn(
         waited.abort();
       }
       connection.stop();
+      if (cancelled && ownsChatSession && cachedSession) {
+        forgetSession(key);
+      }
     }
     if (!parkedWarm) {
       await closeToolServer?.();
@@ -1236,6 +1741,66 @@ async function selectModel(
   }
 }
 
+function findThinkingConfigOption(opened: Update | undefined): Update | undefined {
+  const options = Array.isArray(opened?.configOptions) ? (opened.configOptions as Update[]) : [];
+  return options.find(
+    (option) =>
+      option.category === "thought_level" ||
+      option.id === "reasoning_effort" ||
+      option.id === "effort" ||
+      option.id === "thinking_level",
+  );
+}
+
+/** Applies the requested thinking level through ACP `session/set_config_option` when the CLI advertises one. */
+async function selectThinkingLevel(
+  agent: AcpConnection,
+  sessionId: string,
+  opened: Update | undefined,
+  thinkingLevel: string | undefined,
+  descriptor: AcpAgentDescriptor,
+  step: <T>(work: Promise<T>) => Promise<T>,
+): Promise<void> {
+  const normalized = thinkingLevel?.trim().toLowerCase();
+  if (!normalized || normalized === "default") return;
+  const choice = findThinkingConfigOption(opened);
+  if (!choice || typeof choice.id !== "string") return;
+  const values = flattenValues(choice.options);
+  if (values.length === 0) return;
+  const aliases: Record<string, readonly string[]> = {
+    off: ["off", "minimal", "low"],
+    minimal: ["minimal", "low"],
+    low: ["low", "minimal"],
+    medium: ["medium", "default"],
+    high: ["high"],
+    xhigh: ["xhigh", "max", "high"],
+    max: ["max", "xhigh", "high"],
+  };
+  const candidates = aliases[normalized] ?? [normalized];
+  const matched = candidates
+    .map((candidate) => values.find((v) => v.toLowerCase() === candidate))
+    .find((v): v is string => Boolean(v));
+  if (!matched || matched === choice.currentValue) return;
+  try {
+    await step(
+      agent.request("session/set_config_option", {
+        sessionId,
+        configId: choice.id,
+        value: matched,
+      }),
+    );
+    choice.currentValue = matched;
+  } catch (error) {
+    if (error instanceof TurnAborted) throw error;
+    getLogger().warn("ACP CLI rejected thinking level selection; continuing with session default", {
+      agent: descriptor.id,
+      requestedThinkingLevel: thinkingLevel,
+      attemptedValue: matched,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 function flattenValues(options: unknown): string[] {
   if (!Array.isArray(options)) return [];
   return options.flatMap((option: Update) =>
@@ -1338,26 +1903,6 @@ function toolHost(
 function textOf(content: unknown): string {
   const block = content as { type?: unknown; text?: unknown } | undefined;
   return block?.type === "text" && typeof block.text === "string" ? block.text : "";
-}
-
-function errorResult(text: string): CallToolResult {
-  return { isError: true, content: [{ type: "text", text }] };
-}
-
-function toolResult(result: AgentToolResult<unknown>, finishedShells?: string): CallToolResult {
-  const content: CallToolResult["content"] = [];
-  for (const part of result?.content ?? []) {
-    if (part.type === "text") content.push({ type: "text", text: part.text });
-    else if (part.type === "image") {
-      content.push({ type: "image", data: part.data, mimeType: part.mimeType });
-    }
-  }
-  if (finishedShells) content.push({ type: "text", text: finishedShells });
-  const details = result?.details as { error?: unknown; isError?: unknown } | undefined;
-  return {
-    content: content.length ? content : [{ type: "text", text: "ok" }],
-    ...(details?.error != null || details?.isError === true ? { isError: true } : {}),
-  };
 }
 
 /**

@@ -97,7 +97,38 @@ function projectApiBase(): string {
  * 这样调用点的 `?stage=`、`?path=` 等参数不需要任何改动。
  */
 export function projectScopedUrl(path: string): string {
-  if (path.startsWith('/api/loom/files/') || path.startsWith('loom-file://')) {
+  if (path.startsWith('/api/loom/files/')) {
+    return path;
+  }
+  if (path.startsWith('loom-file://')) {
+    const isHttpBrowser =
+      typeof window !== 'undefined' &&
+      (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+    if (isHttpBrowser) {
+      const qIdx = path.indexOf('?');
+      const bare = qIdx >= 0 ? path.slice(0, qIdx) : path;
+      const query = qIdx >= 0 ? path.slice(qIdx) : '';
+      const agentMatch = bare.match(/^loom-file:\/\/(?:remote\/[^/]+\/)?agent\/[^/]+\/(.+)$/);
+      if (agentMatch?.[1]) {
+        try {
+          const rel = agentMatch[1]
+            .split('/')
+            .filter(Boolean)
+            .map(decodeURIComponent)
+            .join('/');
+          if (rel && activeTransport) {
+            const url = activeTransport.fileUrl(getCanvasHostContext().projectId, rel);
+            return query ? `${url}${url.includes('?') ? '&' : '?'}${query.slice(1)}` : url;
+          }
+        } catch {
+          // Fall through to raw path if decoding fails.
+        }
+      }
+      const personalMatch = bare.match(/^loom-file:\/\/personal-asset\/(.+)$/);
+      if (personalMatch?.[1]) {
+        return `/api/loom/files/personal-asset/${personalMatch[1]}${query}`;
+      }
+    }
     return path;
   }
   if (activeTransport) {

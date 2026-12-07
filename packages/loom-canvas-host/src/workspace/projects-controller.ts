@@ -1,6 +1,7 @@
 import { isDynamicRecord } from "@loom/contracts/decoding";
 import type { LoomProjectSummary } from "@loom/contracts/ipc";
 import { isReasoningFilePath, reasoningDisplayName } from "../blocksuite";
+import { pickLocaleText } from "../locale-utils";
 import { isPresentationFilePath, presentationDisplayName } from "../presentation";
 import { isWebPageFilePath, webPageDisplayName } from "../webpage";
 
@@ -119,11 +120,15 @@ export function basenameOfWorkspacePath(filePath: string): string {
   return leaf || filePath;
 }
 
-export function resolveWorkspaceFileDisplayName(filePath: string, fallbackName?: string): string {
+export function resolveWorkspaceFileDisplayName(
+  filePath: string,
+  fallbackName?: string,
+  locale?: string | null,
+): string {
   const rawName = fallbackName || basenameOfWorkspacePath(filePath);
-  if (isReasoningFilePath(filePath)) return reasoningDisplayName(filePath);
-  if (isPresentationFilePath(filePath)) return presentationDisplayName(filePath);
-  if (isWebPageFilePath(filePath)) return webPageDisplayName(filePath);
+  if (isReasoningFilePath(filePath)) return reasoningDisplayName(filePath, locale);
+  if (isPresentationFilePath(filePath)) return presentationDisplayName(filePath, locale);
+  if (isWebPageFilePath(filePath)) return webPageDisplayName(filePath, locale);
   return rawName;
 }
 
@@ -131,7 +136,11 @@ export function projectCanvasStateRelativePath(projectId: string): string {
   return projectId === "default" ? ".loom/canvas-state.json" : `.loom/projects/${projectId}/canvas-state.json`;
 }
 
-export function parseCanvasCardsFromStateJson(projectId: string, rawJson: string): LoomCanvasCardSummary[] {
+export function parseCanvasCardsFromStateJson(
+  projectId: string,
+  rawJson: string,
+  locale?: string | null,
+): LoomCanvasCardSummary[] {
   try {
     const parsed: unknown = JSON.parse(rawJson);
     if (!isDynamicRecord(parsed)) return [];
@@ -144,14 +153,14 @@ export function parseCanvasCardsFromStateJson(projectId: string, rawJson: string
       cards.push({ id: `${projectId}/${id}`, title: cleanTitle, kindLabel });
     };
     const kindMap = (kind: unknown, format: unknown) => {
-      if (format === "presentation") return "演示文稿";
-      if (kind === "page" || kind === "artifact") return "网页";
-      if (kind === "text") return "文档";
-      if (kind === "sketch") return "白板";
-      if (kind === "image") return "图片";
-      if (kind === "video") return "视频";
-      if (kind === "storyboard") return "分镜";
-      return "卡片";
+      if (format === "presentation") return pickLocaleText(locale, "演示文稿", "Presentation");
+      if (kind === "page" || kind === "artifact") return pickLocaleText(locale, "网页", "Webpage");
+      if (kind === "text") return pickLocaleText(locale, "文档", "Document");
+      if (kind === "sketch") return pickLocaleText(locale, "白板", "Whiteboard");
+      if (kind === "image") return pickLocaleText(locale, "图片", "Image");
+      if (kind === "video") return pickLocaleText(locale, "视频", "Video");
+      if (kind === "storyboard") return pickLocaleText(locale, "分镜", "Storyboard");
+      return pickLocaleText(locale, "卡片", "Card");
     };
     if (Array.isArray(parsed.workbenchBasicNodes)) {
       for (const item of parsed.workbenchBasicNodes) {
@@ -166,9 +175,10 @@ export function parseCanvasCardsFromStateJson(projectId: string, rawJson: string
       }
     }
     if (Array.isArray(parsed.workbenchImages)) {
+      const imageLabel = pickLocaleText(locale, "图片", "Image");
       for (const item of parsed.workbenchImages) {
         if (!isDynamicRecord(item)) continue;
-        pushCard(item.id, item.title ?? item.caption ?? "图片", "图片");
+        pushCard(item.id, item.title ?? item.caption ?? imageLabel, imageLabel);
       }
     }
     return cards;
@@ -202,10 +212,18 @@ export function parseOpenFocusTargetEvent(event: Event): { projectId: string; fi
   return { projectId, filePath };
 }
 
-export function formatLoomFocusPrefix(target: LoomFocusTarget | null): string | null {
+export function formatLoomFocusPrefix(target: LoomFocusTarget | null, locale?: string | null): string | null {
   if (!target) return null;
   if (target.kind === "file") {
-    return `[聚焦项目：${target.projectTitle} (projectId: ${target.projectId}) / 作品：${target.filePath}]`;
+    return pickLocaleText(
+      locale,
+      `[聚焦项目：${target.projectTitle} (projectId: ${target.projectId}) / 作品：${target.filePath}]`,
+      `[Focused Project: ${target.projectTitle} (projectId: ${target.projectId}) / Artifact: ${target.filePath}]`,
+    );
   }
-  return `[聚焦项目：${target.projectTitle} (projectId: ${target.projectId})]`;
+  return pickLocaleText(
+    locale,
+    `[聚焦项目：${target.projectTitle} (projectId: ${target.projectId})]`,
+    `[Focused Project: ${target.projectTitle} (projectId: ${target.projectId})]`,
+  );
 }

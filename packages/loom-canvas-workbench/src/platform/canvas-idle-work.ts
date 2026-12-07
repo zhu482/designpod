@@ -4,29 +4,68 @@ import React from 'react';
 export function createCanvasIdleWork() {
   let active = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let rafId: number | undefined;
   let quietUntil = 0;
   let wakeAt = 0;
   const jobs = new Map<() => void, number>();
+  const cancelPending = () => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    if (rafId !== undefined && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(rafId);
+      rafId = undefined;
+    }
+  };
+  const scheduleDrainFrame = () => {
+    if (active || !jobs.size) return;
+    if (typeof requestAnimationFrame === "function") {
+      if (rafId !== undefined) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = undefined;
+        drain();
+      });
+      return;
+    }
+    if (timer !== undefined) return;
+    wakeAt = Date.now() + 16;
+    timer = setTimeout(drain, 16);
+  };
   const arm = () => {
     if (active || !jobs.size) return;
+    const now = Date.now();
     const due = Math.max(quietUntil, Math.min(...jobs.values()));
-    const nextWake = Math.max(Date.now() + 16, due);
+    if (due <= now) {
+      scheduleDrainFrame();
+      return;
+    }
+    const nextWake = Math.max(now + 16, due);
     if (timer !== undefined && nextWake >= wakeAt) return;
     if (timer !== undefined) clearTimeout(timer);
     wakeAt = nextWake;
-    timer = setTimeout(drain, nextWake - Date.now());
+    timer = setTimeout(() => {
+      timer = undefined;
+      scheduleDrainFrame();
+    }, nextWake - now);
   };
   const drain = () => {
     timer = undefined;
+    rafId = undefined;
     if (active) return;
     const now = Date.now();
+    const frameStart = typeof performance !== "undefined" ? performance.now() : now;
     let count = 0;
-    // Limit React commits/loads per frame as well as waiting for quiet time.
+    // Strict per-frame budget (~3.5ms / max 2 jobs) so cross-threshold zoom wake-ups
+    // stagger smoothly across frames without causing a single-frame spike.
     for (const [job, due] of jobs) {
       if (due > now || quietUntil > now) continue;
       jobs.delete(job);
       job();
-      if (++count >= 4 || active) break;
+      count += 1;
+      if (active) break;
+      const elapsed = (typeof performance !== "undefined" ? performance.now() : Date.now()) - frameStart;
+      if (count >= 2 || elapsed >= 3.5) break;
     }
     arm();
   };
@@ -35,8 +74,7 @@ export function createCanvasIdleWork() {
     setActive(value: boolean) {
       if (value === active) return;
       active = value;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
+      cancelPending();
       if (!value) quietUntil = Date.now() + 180;
       arm();
     },
@@ -47,8 +85,7 @@ export function createCanvasIdleWork() {
     },
     clear() {
       jobs.clear();
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
+      cancelPending();
     },
   };
 }

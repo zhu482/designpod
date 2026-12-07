@@ -23,11 +23,17 @@ export function SpaceSettingOverrides({
   onClose,
   onBusyChange,
   hideUntilCustomized = false,
+  include,
+  exclude,
+  title,
 }: {
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
   /** Shows nothing while the Space follows every account setting. */
   hideUntilCustomized?: boolean;
+  include?: readonly SpaceSetting[];
+  exclude?: readonly SpaceSetting[];
+  title?: string;
 }) {
   const { t } = useLingui();
   const queries = useSpaceQueries();
@@ -103,22 +109,33 @@ export function SpaceSettingOverrides({
     ) : null;
   }
   const customized = overrides.data;
-  if (hideUntilCustomized && customized.length === 0) return null;
-  const confirmTitle = settings.find(({ id }) => id === confirmingReset)?.resetConfirmation;
+  const visibleSettings = settings.filter(
+    (item) =>
+      (!include || include.includes(item.id)) && (!exclude || !exclude.includes(item.id)),
+  );
+  if (visibleSettings.length === 0) return null;
+  if (hideUntilCustomized && !visibleSettings.some((item) => customized.includes(item.id))) {
+    return null;
+  }
+  const confirmTitle = visibleSettings.find(({ id }) => id === confirmingReset)?.resetConfirmation;
 
   return (
     <div className="space-y-3">
-      <SettingsGroup title={t`Settings for this Space`} data-testid="space-setting-overrides">
-        {settings.map(({ id, label, panel, resetConfirmation, busy }) => {
+      <SettingsGroup title={title ?? t`Settings for this Space`} data-testid="space-setting-overrides">
+        {visibleSettings.map(({ id, label, panel, resetConfirmation, busy }) => {
           const custom = customized.includes(id);
           return (
             <div key={id} data-testid={`space-setting-${id}`}>
               <SettingsRow
                 label={
                   <>
-                    <p>{label}</p>
+                    <div className="text-body leading-[20px] font-semibold tracking-[-0.01em] text-foreground">
+                      {label}
+                    </div>
                     {custom ? null : (
-                      <p className="text-body-sm text-muted-foreground">{t`Same as your account`}</p>
+                      <p className="mt-0.5 text-label leading-[18px] text-muted-foreground">
+                        {t`Same as your account`}
+                      </p>
                     )}
                   </>
                 }
@@ -126,6 +143,7 @@ export function SpaceSettingOverrides({
                   <Button
                     variant="secondary"
                     size="sm"
+                    className="rounded-full"
                     aria-label={
                       custom ? t`Use account settings for ${label}` : t`Customize ${label}`
                     }

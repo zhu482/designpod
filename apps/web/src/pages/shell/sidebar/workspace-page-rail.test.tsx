@@ -307,7 +307,6 @@ describe("WorkspacePageRail model & usage quick switcher", () => {
             activeBot={sampleBot}
             onBotSaved={onBotSaved}
             user={{ name: "Demo", email: "shenzhihui940@gmail.com" }}
-            boardEnabled={false}
             navLinks={[]}
             navigate={vi.fn()}
             openSettings={openSettings}
@@ -341,7 +340,7 @@ describe("WorkspacePageRail model & usage quick switcher", () => {
         (el) => el.textContent ?? "",
       );
       expect(
-        tooltipTexts.some((txt) => txt.includes("每周额度") && txt.includes("剩余 100%")),
+        tooltipTexts.some((txt) => txt.includes("Weekly limit") && txt.includes("100% left")),
       ).toBe(true);
 
       // Default channel view shows all connected channels (subscription + CLIs + API)

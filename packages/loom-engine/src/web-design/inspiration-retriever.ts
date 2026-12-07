@@ -1,0 +1,1312 @@
+/**
+ * Fast, precision webpage design reference retriever & 4-level fallback engine:
+ * - Track classification: cleanly separates C-side showcase/brand pages from B-side admin consoles & dashboards.
+ * - L0: Explicit user-provided DESIGN.md / personal library brand spec (highest priority).
+ * - L1: Bilingual precision search over Loom's 14,479-item local web inspiration library,
+ *       delivering REAL cached reference screenshots (`thumbnailUrl`) + optional live-URL structural DNA (`liveUrl`)
+ *       directly to the multimodal webpage generator (never empty 4-word captions).
+ * - L2: 16 shared curated DESIGN.md presets (12 C-side + 4 B-side) emitted as a crisp 10-line compact token card
+ *       (never a bloated 330-line YAML dump that contradicts visual references).
+ * - L3: Deterministic Golden Skeleton safety net when primary output fails rendering/audit gates.
+ */
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { writeFileAtomicSync } from "../atomic-fs.js";
+import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
+import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import type { WebInspirationItem } from "@loom/contracts/inspiration";
+import { compileDesignSystemSpec } from "../design-system/compiler.js";
+import {
+  BUILT_IN_DESIGN_SYSTEM_PRESETS,
+  type BuiltInDesignSystemPreset,
+} from "../design-system/presets.js";
+
+export type WebpageTrack = "c-side-showcase" | "b-side-admin" | "b-side-dashboard";
+
+export type ReferenceResolutionLevel = "L0-explicit" | "L1-inspiration" | "L2-preset" | "L3-golden";
+
+export type SupportedRefImageMimeType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+
+export interface RetrievedInspirationRef {
+  readonly id: string;
+  readonly title: string;
+  readonly scope: "full-site" | "module";
+  readonly category: string;
+  readonly styles: readonly string[];
+  readonly description: string;
+  readonly thumbnailUrl?: string;
+  readonly liveUrl?: string;
+  readonly detailUrl?: string;
+  readonly sourceName?: string;
+}
+
+export interface LiveSiteStructuralDna {
+  readonly url: string;
+  readonly fetchedAt: string;
+  readonly pageTitle?: string;
+  readonly metaDescription?: string;
+  readonly themeColor?: string;
+  readonly navItems: readonly string[];
+  readonly headings: readonly string[];
+  readonly sectionCount: number;
+  readonly fontHints: readonly string[];
+  readonly colorHints: readonly string[];
+}
+
+export interface HydratedInspirationReference {
+  readonly ref: RetrievedInspirationRef;
+  readonly screenshotPath?: string;
+  readonly screenshotMimeType?: SupportedRefImageMimeType;
+  readonly liveStructure?: LiveSiteStructuralDna;
+}
+
+export interface MatchedV4DesignSystem {
+  readonly id: string;
+  readonly name: string;
+  readonly coverImageUrl?: string;
+  readonly liveUrl?: string;
+  readonly score: number;
+}
+
+export interface WebDesignReferenceResolution {
+  readonly track: WebpageTrack;
+  readonly level: ReferenceResolutionLevel;
+  readonly presetId?: string;
+  readonly presetName?: string;
+  readonly presetMarkdown?: string;
+  readonly compactTokensBlock?: string;
+  readonly matchedDesignSystem?: MatchedV4DesignSystem;
+  readonly inspirationRefs: readonly RetrievedInspirationRef[];
+  readonly promptBlock: string;
+  readonly retrievalMs: number;
+}
+
+interface CachedV4DesignSystemIndex {
+  readonly filePath: string;
+  readonly mtimeMs: number;
+  readonly size: number;
+  readonly summaries: readonly DesignSystemAssetSummary[];
+}
+
+let cachedV4DsIndex: CachedV4DesignSystemIndex | null = null;
+
+interface CachedInspirationIndex {
+  readonly filePath: string;
+  readonly mtimeMs: number;
+  readonly items: readonly WebInspirationItem[];
+  readonly liveUrlByBrand: ReadonlyMap<string, string>;
+}
+
+let cachedIndex: CachedInspirationIndex | null = null;
+
+/**
+ * Classifies a webpage request into one of three distinct tracks so C-side marketing/brand
+ * pages and B-side admin/dashboard tools never share conflicting visual rules.
+ */
+export function classifyWebpageTrack(prompt: string, designSystemText?: string): WebpageTrack {
+  const raw = `${prompt}\n${designSystemText ?? ""}`;
+  const hay = raw.toLowerCase();
+
+  const isDashboard =
+    /(?:仪表盘|监控台|监控大屏|数据看板|观测视图|实时监控|集群监控|指标看板|bi\s*看板|数据大屏|dashboard|telemetry|observability|analytics\s+panel|metrics\s+console|monitoring\s+ui|ops\s+console)/i.test(
+      hay,
+    );
+
+  const isAdmin =
+    /(?:b\s*端|后台管理|管理后台|管理系统|后台页面|运营后台|订单履约|库存调度|仓储|wms|erp|crm|oa\s*系统|工单系统|审批流|权限管理|数据表格|批量操作|调拨单|控制台页面|admin\s+panel|admin\s+console|backoffice|back-office|management\s+console|order\s+management|inventory\s+console)/i.test(
+      hay,
+    );
+
+  const explicitMarketing =
+    /(?:landing\s*page|着陆页|产品发布页|发布会|品牌官网|官方网站|个人作品集|portfolio|官网首页|宣传页|营销页)/i.test(
+      hay,
+    );
+
+  if (!explicitMarketing) {
+    if (isAdmin && !isDashboard) return "b-side-admin";
+    if (isDashboard && !isAdmin) return "b-side-dashboard";
+    if (isAdmin && isDashboard) {
+      return /(?:仪表盘|监控|观测|dashboard|telemetry)/i.test(prompt)
+        ? "b-side-dashboard"
+        : "b-side-admin";
+    }
+  }
+
+  return "c-side-showcase";
+}
+
+function normalizeBrandKey(title: string): string {
+  return title
+    .split(/[·|—–-]/)[0]!
+    .trim()
+    .toLowerCase();
+}
+
+function loadLocalInspirationIndex(dataDir?: string): CachedInspirationIndex | null {
+  const candidates: string[] = [];
+  if (dataDir) {
+    candidates.push(
+      path.join(
+        dataDir,
+        "loom-engine",
+        "loom-inspiration",
+        "web-inspiration",
+        "web-inspiration.json",
+      ),
+    );
+    candidates.push(
+      path.join(dataDir, "loom-inspiration", "web-inspiration", "web-inspiration.json"),
+    );
+  }
+  candidates.push(
+    path.resolve(
+      process.cwd(),
+      "data/loom-engine/loom-inspiration/web-inspiration/web-inspiration.json",
+    ),
+  );
+
+  for (const candidate of candidates) {
+    try {
+      if (!existsSync(candidate)) continue;
+      const stat = statSync(candidate);
+      if (
+        cachedIndex &&
+        cachedIndex.filePath === candidate &&
+        cachedIndex.mtimeMs === stat.mtimeMs
+      ) {
+        return cachedIndex;
+      }
+      const parsed = JSON.parse(readFileSync(candidate, "utf8")) as {
+        items?: WebInspirationItem[];
+      };
+      const items = Array.isArray(parsed.items) ? parsed.items : [];
+      const liveUrlByBrand = new Map<string, string>();
+      for (const item of items) {
+        if (!item.liveUrl || !item.title) continue;
+        const key = normalizeBrandKey(item.title);
+        if (key.length >= 3 && !liveUrlByBrand.has(key)) {
+          liveUrlByBrand.set(key, item.liveUrl);
+        }
+      }
+      cachedIndex = { filePath: candidate, mtimeMs: stat.mtimeMs, items, liveUrlByBrand };
+      return cachedIndex;
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
+interface DomainMatchRule {
+  readonly id: string;
+  readonly pattern: RegExp;
+  readonly fullSiteCategories: readonly string[];
+  readonly preferredStyles: readonly string[];
+  /** Bilingual terms matched against English/Chinese titles, descriptions, and tags. */
+  readonly includeTerms: readonly string[];
+  /** Reject blatantly off-topic results (e.g. checkout screenshots, neon CDs, crypto). */
+  readonly excludePattern?: RegExp;
+  readonly presetIds: readonly string[];
+}
+
+const DOMAIN_RULES: readonly DomainMatchRule[] = [
+  {
+    id: "architecture-spatial",
+    pattern:
+      /建筑|室内|空间|民宿|茶室|书店|画廊|美术馆|家居|家具|architecture|interior|spatial|gallery|hotel|ceramic/i,
+    fullSiteCategories: ["金融与空间", "创意机构"],
+    preferredStyles: ["极简克制", "编辑杂志"],
+    includeTerms: [
+      "architect",
+      "architecture",
+      "interior",
+      "spatial",
+      "residential",
+      "building",
+      "housing",
+      "timber",
+      "concrete",
+      "hospitality",
+      "gallery",
+      "furniture",
+      "home",
+      "建筑",
+      "空间",
+    ],
+    excludePattern: /\b(checkout|crypto|web3|nft|saas|pricing|login|dashboard|gambling|neon)\b/i,
+    presetIds: [
+      "preset-architectural-daylight",
+      "preset-editorial-archival-serif",
+      "preset-swiss-editorial-hairline",
+    ],
+  },
+  {
+    id: "hardware-industrial",
+    pattern:
+      /硬件|耳机|音箱|旋钮|计时器|手表|相机|手机|汽车|工业设计|hardware|dial|headphone|camera|watch|industrial/i,
+    fullSiteCategories: ["电商消费", "AI 与科技", "SaaS 工具", "金融与空间", "创意机构"],
+    preferredStyles: ["科技未来", "极简克制", "3D 立体"],
+    includeTerms: [
+      "hardware",
+      "industrial",
+      "device",
+      "wearable",
+      "audio",
+      "speaker",
+      "headphone",
+      "camera",
+      "watch",
+      "timer",
+      "clock",
+      "object",
+      "physical",
+      "rimowa",
+      "logitech",
+      "product design",
+      "hardware startup",
+      "gadget",
+      "bike",
+      "lamp",
+    ],
+    excludePattern:
+      /\b(checkout|coming-soon|neon\s+green|laser|crypto|nft|web3|defi|portfolio\s+hero|resume|blog)\b/i,
+    presetIds: [
+      "preset-dark-hardware-atelier",
+      "preset-swiss-grid-vermilion",
+      "preset-raycast-crimson-dark",
+    ],
+  },
+  {
+    id: "consumer-dtc",
+    pattern:
+      /饮品|咖啡|烘焙|餐饮|食品|美妆|香水|潮牌|服饰|消费品|电商|零售|coffee|bakery|beverage|fashion|ecommerce|dtc/i,
+    fullSiteCategories: ["电商消费", "金融与空间", "SaaS 工具"],
+    preferredStyles: ["插画趣味", "编辑杂志", "极简克制"],
+    includeTerms: [
+      "coffee",
+      "drink",
+      "beverage",
+      "bakery",
+      "food",
+      "restaurant",
+      "skincare",
+      "perfume",
+      "fragrance",
+      "fashion",
+      "apparel",
+      "store",
+      "shop",
+      "brand",
+      "bottle",
+    ],
+    excludePattern: /\b(checkout|crypto|nft|saas|developer|api)\b/i,
+    presetIds: [
+      "preset-bold-consumer-pop",
+      "preset-editorial-archival-serif",
+      "preset-tactile-paper-zine",
+    ],
+  },
+  {
+    id: "developer-devtools",
+    pattern:
+      /cli|终端|开源|sdk|api|编译器|数据库|基础设施|开发者|developer|terminal|devtools|infra|open\s*source/i,
+    fullSiteCategories: ["AI 与科技", "SaaS 工具"],
+    preferredStyles: ["科技未来", "极简克制"],
+    includeTerms: [
+      "developer",
+      "cli",
+      "terminal",
+      "database",
+      "api",
+      "sdk",
+      "cloud",
+      "infrastructure",
+      "code",
+      "deploy",
+      "open source",
+      "runtime",
+      "engine",
+    ],
+    excludePattern: /\b(checkout|fashion|restaurant|wedding|jewelry)\b/i,
+    presetIds: [
+      "preset-retro-phosphor-terminal",
+      "preset-raycast-crimson-dark",
+      "preset-swiss-editorial-hairline",
+    ],
+  },
+  {
+    id: "studio-editorial",
+    pattern:
+      /工作室|设计机构|作品集|艺术|策展|出版|杂志|博客|写作|studio|agency|portfolio|editorial|zine/i,
+    fullSiteCategories: ["创意机构", "个人作品集", "文化内容"],
+    preferredStyles: ["编辑杂志", "复古印刷", "极简克制"],
+    includeTerms: [
+      "studio",
+      "agency",
+      "editorial",
+      "portfolio",
+      "creative",
+      "magazine",
+      "publication",
+      "typography",
+      "brand",
+      "exhibition",
+    ],
+    excludePattern: /\b(checkout|crypto|nft|gambling)\b/i,
+    presetIds: [
+      "preset-tactile-paper-zine",
+      "preset-brutalist-print-poster",
+      "preset-editorial-archival-serif",
+    ],
+  },
+  {
+    id: "fintech-finance",
+    pattern: /金融|支付|银行|理财|财税|fintech|finance|treasury|billing|accounting/i,
+    fullSiteCategories: ["金融与空间", "SaaS 工具"],
+    preferredStyles: ["极简克制", "科技未来"],
+    includeTerms: [
+      "finance",
+      "fintech",
+      "banking",
+      "payment",
+      "treasury",
+      "wealth",
+      "capital",
+      "card",
+      "money",
+    ],
+    excludePattern: /\b(checkout|meme|casino|gambling)\b/i,
+    presetIds: [
+      "preset-swiss-grid-vermilion",
+      "preset-swiss-editorial-hairline",
+      "preset-b2b-finance-ledger",
+    ],
+  },
+  {
+    id: "ai-saas-productivity",
+    pattern:
+      /ai|语音|笔记|知识|效率|协作|桌面软件|saas|工具|产品|app|software|productivity|workspace/i,
+    fullSiteCategories: ["AI 与科技", "SaaS 工具"],
+    preferredStyles: ["极简克制", "毛玻璃", "科技未来"],
+    includeTerms: [
+      "app",
+      "workspace",
+      "productivity",
+      "notes",
+      "mac",
+      "desktop",
+      "writing",
+      "calendar",
+      "ai",
+      "agent",
+      "software",
+      "tool",
+      "editor",
+      "canvas",
+    ],
+    excludePattern: /\b(checkout|crypto|nft|fashion|wedding)\b/i,
+    presetIds: [
+      "preset-ethereal-mist-obsidian",
+      "preset-celoxis-frosted-glass",
+      "preset-swiss-grid-vermilion",
+    ],
+  },
+];
+
+function selectPresetForTrackAndPrompt(
+  track: WebpageTrack,
+  prompt: string,
+  excludePresetIds?: readonly string[],
+): BuiltInDesignSystemPreset {
+  const excluded = new Set(excludePresetIds ?? []);
+  const byId = (id: string) =>
+    !excluded.has(id) ? BUILT_IN_DESIGN_SYSTEM_PRESETS.find((p) => p.presetId === id) : undefined;
+
+  if (track === "b-side-dashboard") {
+    const isFinance = /金融|财务|营收|结算|账单|bi|财报|finance|revenue|ledger/i.test(prompt);
+    const isLightExplicit = /浅色|亮色|白底|light\s*mode/i.test(prompt);
+    if (isFinance || isLightExplicit) {
+      return (
+        byId("preset-b2b-finance-ledger") ??
+        byId("preset-b2b-precision-light") ??
+        BUILT_IN_DESIGN_SYSTEM_PRESETS[0]!
+      );
+    }
+    return (
+      byId("preset-b2b-ops-dark-console") ??
+      byId("preset-b2b-finance-ledger") ??
+      BUILT_IN_DESIGN_SYSTEM_PRESETS[0]!
+    );
+  }
+
+  if (track === "b-side-admin") {
+    const isDarkExplicit = /暗色|深色|黑底|dark\s*mode/i.test(prompt);
+    const isLinearStyle = /协作|项目|任务|工单|issue|sprint|linear|研发/i.test(prompt);
+    const isFinance = /财务|结算|对账|资金|账单|finance|billing/i.test(prompt);
+    if (isDarkExplicit) {
+      return byId("preset-b2b-ops-dark-console") ?? BUILT_IN_DESIGN_SYSTEM_PRESETS[0]!;
+    }
+    if (isFinance) {
+      return (
+        byId("preset-b2b-finance-ledger") ??
+        byId("preset-b2b-precision-light") ??
+        BUILT_IN_DESIGN_SYSTEM_PRESETS[0]!
+      );
+    }
+    if (isLinearStyle) {
+      return (
+        byId("preset-b2b-linear-workspace") ??
+        byId("preset-b2b-precision-light") ??
+        BUILT_IN_DESIGN_SYSTEM_PRESETS[0]!
+      );
+    }
+    return byId("preset-b2b-precision-light") ?? BUILT_IN_DESIGN_SYSTEM_PRESETS[0]!;
+  }
+
+  for (const rule of DOMAIN_RULES) {
+    if (rule.pattern.test(prompt)) {
+      for (const id of rule.presetIds) {
+        const hit = byId(id);
+        if (hit) return hit;
+      }
+    }
+  }
+  return byId("preset-swiss-grid-vermilion") ?? BUILT_IN_DESIGN_SYSTEM_PRESETS[0]!;
+}
+
+/**
+ * Formats a crisp 8-line visual token anchor from a shared L2 preset,
+ * replacing the old 330-line full Material 3 YAML dump that diluted instructions.
+ */
+export function formatCompactPresetTokens(preset: BuiltInDesignSystemPreset): string {
+  const ir = preset.ir;
+  const isDark = /dark polarity|matte-dark/i.test(`${ir.colorsSummary} ${ir.description}`);
+  const scheme = isDark ? ir.colors.dark : ir.colors.light;
+  const accents = ir.colors.accents ?? {};
+  const brandAccent = accents["brand-accent"] ?? scheme.primary;
+  const surfaceAlt = accents["surface-alt"] ?? scheme["surface-container"];
+  const hairline = accents["hairline-border"] ?? scheme["outline-variant"];
+
+  return [
+    `[基础视觉令牌锚点 · ${ir.name}（${isDark ? "深色" : "浅色"}极性）]`,
+    `- 色彩：画布底色 ${scheme.background} · 表层 ${scheme.surface} · 次表面 ${surfaceAlt} · 主文字 ${scheme["on-background"]} · 辅助字 ${scheme["on-surface-variant"]} · 细线 ${hairline} · 唯一强调色 ${brandAccent}`,
+    `- 字体：${ir.typographySummary}（使用 var(--loom-font-display) / var(--loom-font-body) / var(--loom-font-mono)）`,
+    `- 质感与边界：${ir.materialsSummary}`,
+    `- 工艺纪律：${ir.craftSummary}`,
+  ].join("\n");
+}
+
+function isStandardImageUrl(url?: string): boolean {
+  if (!url) return false;
+  return /\.(?:jpe?g|png|webp|gif)(?:[?#]|$)/i.test(url);
+}
+
+function tokenizeLatinKeywords(text: string): string[] {
+  const stop = new Set([
+    "page",
+    "landing",
+    "website",
+    "design",
+    "style",
+    "with",
+    "from",
+    "that",
+    "this",
+    "for",
+    "and",
+    "the",
+  ]);
+  return [
+    ...new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !stop.has(w))),
+  ].slice(0, 12);
+}
+
+function pickLocalInspirationRefs(
+  index: CachedInspirationIndex | null,
+  prompt: string,
+): RetrievedInspirationRef[] {
+  if (!index || index.items.length === 0) return [];
+  const matchedRule = DOMAIN_RULES.find((r) => r.pattern.test(prompt));
+  const targetCats = new Set(
+    matchedRule?.fullSiteCategories ?? ["AI 产品", "SaaS 工具", "产品落地页"],
+  );
+  const targetStyles = new Set(matchedRule?.preferredStyles ?? ["极简留白", "编辑杂志"]);
+  const includeTerms = matchedRule?.includeTerms ?? [];
+  const excludePattern = matchedRule?.excludePattern;
+  const promptLatin = tokenizeLatinKeywords(prompt);
+
+  const scoreFullSite = (item: WebInspirationItem): { score: number; domainHits: number } => {
+    const titleDesc =
+      `${item.title} ${item.description ?? ""} ${(item.tags ?? []).join(" ")}`.toLowerCase();
+    if (excludePattern && excludePattern.test(titleDesc)) {
+      return { score: -100, domainHits: 0 };
+    }
+    // Reject stub descriptions like "Checkout Page screenshot"
+    if (/screenshot$/i.test((item.description ?? "").trim())) {
+      return { score: -100, domainHits: 0 };
+    }
+
+    let score = 0;
+    let domainHits = 0;
+
+    for (const term of includeTerms) {
+      if (titleDesc.includes(term.toLowerCase())) {
+        domainHits += 1;
+        score += 5;
+      }
+    }
+    for (const kw of promptLatin) {
+      if (titleDesc.includes(kw)) {
+        domainHits += 1;
+        score += 4;
+      }
+    }
+
+    if (targetCats.has(item.category)) score += 4;
+    if (item.styles?.some((s) => targetStyles.has(s))) score += 2;
+
+    const resolvedLiveUrl = item.liveUrl || index.liveUrlByBrand.get(normalizeBrandKey(item.title));
+    if (resolvedLiveUrl) score += 4;
+    if (item.thumbnailUrl) score += 2;
+    if (isStandardImageUrl(item.thumbnailUrl)) score += 2;
+    if ((item.description ?? "").trim().length >= 40) score += 2;
+
+    return { score, domainHits };
+  };
+
+  const candidates = index.items
+    .filter((it) => it.scope === "full-site" && Boolean(it.thumbnailUrl))
+    .map((item) => {
+      const { score, domainHits } = scoreFullSite(item);
+      return { item, score, domainHits };
+    })
+    // Strict domain relevance gate: must match at least 1 real domain term OR exact category + liveUrl
+    .filter(
+      (x) =>
+        x.score >= 10 &&
+        (x.domainHits >= 1 || (targetCats.has(x.item.category) && Boolean(x.item.liveUrl))),
+    )
+    .sort((a, b) => b.score - a.score);
+
+  const primary = candidates[0]?.item;
+  if (!primary) return [];
+
+  const toRef = (it: WebInspirationItem): RetrievedInspirationRef => {
+    const liveUrl = it.liveUrl || index.liveUrlByBrand.get(normalizeBrandKey(it.title));
+    return {
+      id: it.id,
+      title: it.title,
+      scope: it.scope === "module" ? "module" : "full-site",
+      category: it.category,
+      styles: it.styles ?? [],
+      description: (it.description ?? "").trim().slice(0, 220),
+      ...(it.thumbnailUrl ? { thumbnailUrl: it.thumbnailUrl } : {}),
+      ...(liveUrl ? { liveUrl } : {}),
+      ...(it.detailUrl ? { detailUrl: it.detailUrl } : {}),
+      ...(it.sourceName ? { sourceName: it.sourceName } : {}),
+    };
+  };
+
+  // Quality over noise: 1 genuinely relevant primary full-site reference (+ optional 2nd full-site only if strongly matched and distinct)
+  const selected: RetrievedInspirationRef[] = [toRef(primary)];
+  const primaryKey = normalizeBrandKey(primary.title);
+  const secondary = candidates.find(
+    (c) =>
+      normalizeBrandKey(c.item.title) !== primaryKey &&
+      c.domainHits >= 1 &&
+      isStandardImageUrl(c.item.thumbnailUrl) &&
+      c.score >= candidates[0]!.score - 4,
+  );
+  if (secondary) {
+    selected.push(toRef(secondary.item));
+  }
+
+  return selected;
+}
+
+function loadLocalV4DesignSystems(dataDir?: string): readonly DesignSystemAssetSummary[] {
+  const candidates: string[] = [];
+  if (dataDir) {
+    const roots = [path.join(dataDir, "loom-engine", "design-systems"), path.join(dataDir, "design-systems")];
+    for (const root of roots) {
+      candidates.push(path.join(root, "default", "index.json"));
+      try {
+        if (existsSync(root)) {
+          for (const entry of readdirSync(root, { withFileTypes: true })) {
+            if (entry.isDirectory() && entry.name !== "default" && entry.name !== "shared-media") {
+              candidates.push(path.join(root, entry.name, "index.json"));
+            }
+          }
+        }
+      } catch {
+        // ignore unreadable root
+      }
+    }
+  } else {
+    candidates.push(path.resolve(process.cwd(), "data/loom-engine/design-systems/default/index.json"));
+  }
+
+  for (const candidate of candidates) {
+    try {
+      if (!existsSync(candidate)) continue;
+      const stat = statSync(candidate);
+      if (
+        cachedV4DsIndex &&
+        cachedV4DsIndex.filePath === candidate &&
+        cachedV4DsIndex.mtimeMs === stat.mtimeMs &&
+        cachedV4DsIndex.size === stat.size
+      ) {
+        return cachedV4DsIndex.summaries;
+      }
+      const parsed = JSON.parse(readFileSync(candidate, "utf8")) as {
+        summaries?: DesignSystemAssetSummary[];
+      };
+      const summaries = Array.isArray(parsed.summaries)
+        ? parsed.summaries.filter((s) => s && s.isPreset && s.schemaVersion === "4.0")
+        : [];
+      cachedV4DsIndex = {
+        filePath: candidate,
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+        summaries,
+      };
+      return summaries;
+    } catch {
+      // try next candidate
+    }
+  }
+  return [];
+}
+
+export function pickMatchingV4DesignSystem(
+  summaries: readonly DesignSystemAssetSummary[],
+  prompt: string,
+  track: WebpageTrack,
+): MatchedV4DesignSystem | undefined {
+  if (summaries.length === 0 || !prompt.trim()) return undefined;
+  const queryLower = prompt.toLowerCase();
+  const matchedRules = DOMAIN_RULES.filter((r) => r.pattern.test(prompt));
+  const includeTerms = matchedRules.flatMap((r) => r.includeTerms);
+  const promptLatin = tokenizeLatinKeywords(prompt);
+  const wantsDark = /(?:暗黑|深色|黑金|暗调|夜色|obsidian|crimson|midnight|neon|\bdark\b)/i.test(prompt);
+  const wantsLight = /(?:浅色|亮色|明亮|米白|纸感|奶油|alabaster|daylight|ivory|\blight\b)/i.test(prompt);
+
+  let best: { summary: DesignSystemAssetSummary; score: number } | undefined;
+
+  for (const s of summaries) {
+    const searchable = [
+      s.name,
+      s.description,
+      s.descriptionEn ?? "",
+      s.tags.join(" "),
+      (s.tagsEn ?? []).join(" "),
+      (s.facets?.domain ?? []).join(" "),
+      (s.facets?.style ?? []).join(" "),
+      (s.facets?.layout ?? []).join(" "),
+      (s.facets?.mood ?? []).join(" "),
+      (s.facets?.pageType ?? []).join(" "),
+      s.displayFont ?? "",
+      s.bodyFont ?? "",
+      s.materialArchetype ?? "",
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    if (matchedRules.some((r) => r.excludePattern?.test(searchable))) {
+      continue;
+    }
+
+    let score = 0;
+    let domainHits = 0;
+
+    const cleanName = s.name.trim().toLowerCase();
+    if (cleanName.length >= 3 && queryLower.includes(cleanName)) {
+      score += 18;
+      domainHits += 2;
+    }
+
+    for (const term of includeTerms) {
+      if (searchable.includes(term.toLowerCase())) {
+        score += 4;
+        domainHits += 1;
+      }
+    }
+    for (const kw of promptLatin) {
+      if (searchable.includes(kw)) {
+        score += 5;
+        domainHits += 1;
+      }
+    }
+
+    // Match domain-bearing 2-char Han terms against Chinese tags/descriptions
+    const cjkSkip = new Set(["设计", "官网", "系统", "风格", "页面", "一个", "这个", "那个", "做个", "制作", "网页"]);
+    const seenCjk = new Set<string>();
+    for (const run of prompt.match(/[\u4e00-\u9fff]{2,}/g) ?? []) {
+      for (let i = 0; i <= run.length - 2; i += 1) {
+        const bg = run.slice(i, i + 2);
+        if (cjkSkip.has(bg) || seenCjk.has(bg)) continue;
+        seenCjk.add(bg);
+        if (searchable.includes(bg)) {
+          score += 3;
+          domainHits += 1;
+        }
+      }
+    }
+
+    if (track === "b-side-admin" || track === "b-side-dashboard") {
+      if (/(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(searchable)) {
+        score += 6;
+        domainHits += 1;
+      } else if (/(luxury|editorial|ceramic|fashion|restaurant|杂志|建筑|时尚|餐饮)/i.test(searchable)) {
+        score -= 6;
+      }
+    } else if (s.coverImageUrl) {
+      score += 2;
+    }
+
+    const isDark = s.previewTheme?.isDark === true;
+    if (wantsDark) score += isDark ? 6 : -8;
+    if (wantsLight) score += !isDark ? 6 : -8;
+
+    if (score >= 12 && domainHits >= 1 && (!best || score > best.score)) {
+      best = { summary: s, score };
+    }
+  }
+
+  if (!best) return undefined;
+  return {
+    id: best.summary.id,
+    name: best.summary.name,
+    ...(best.summary.coverImageUrl ? { coverImageUrl: best.summary.coverImageUrl } : {}),
+    ...(best.summary.liveUrl ? { liveUrl: best.summary.liveUrl } : {}),
+    score: best.score,
+  };
+}
+
+/**
+ * Resolves the active webpage track + 4-level visual/design-system reference in < 10ms.
+ */
+export function retrieveWebDesignReference(input: {
+  prompt: string;
+  title?: string;
+  dataDir?: string;
+  explicitDesignSystem?: { readonly name: string; readonly markdown: string };
+  fastMode?: boolean;
+  excludePresetIds?: readonly string[];
+}): WebDesignReferenceResolution {
+  const start = Date.now();
+  const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
+  const track = classifyWebpageTrack(fullQuery, input.explicitDesignSystem?.markdown);
+
+  // L0: User explicitly attached or recalled a DESIGN.md
+  if (input.explicitDesignSystem?.markdown?.trim()) {
+    return {
+      track,
+      level: "L0-explicit",
+      presetName: input.explicitDesignSystem.name,
+      inspirationRefs: [],
+      promptBlock: [
+        `[设计寻源 · L0 用户绑定规范（轨道=${track}）]`,
+        `- 严格锁定设计规范「${input.explicitDesignSystem.name}」，不擅自漂移色彩与字体。`,
+      ].join("\n"),
+      retrievalMs: Date.now() - start,
+    };
+  }
+
+  const preset = selectPresetForTrackAndPrompt(track, fullQuery, input.excludePresetIds);
+  const presetMarkdown = compileDesignSystemSpec(preset.ir).markdown;
+  const compactTokensBlock = formatCompactPresetTokens(preset);
+  const v4Summaries = input.fastMode ? [] : loadLocalV4DesignSystems(input.dataDir);
+  const matchedDesignSystem = input.fastMode
+    ? undefined
+    : pickMatchingV4DesignSystem(v4Summaries, fullQuery, track);
+  const matchedDsLine = matchedDesignSystem
+    ? `[官方 v4.0 设计系统自动匹配：${matchedDesignSystem.name}（id: ${matchedDesignSystem.id}）${matchedDesignSystem.coverImageUrl ? " · 已附带真实视觉封面截图参考" : ""}]`
+    : undefined;
+
+  // B-side admin & dashboard go straight to L2 B-side shared presets (plus optional matched v4 spec)
+  if (track !== "c-side-showcase" || input.fastMode) {
+    return {
+      track,
+      level: "L2-preset",
+      presetId: preset.presetId,
+      presetName: preset.ir.name,
+      presetMarkdown,
+      compactTokensBlock,
+      ...(matchedDesignSystem ? { matchedDesignSystem } : {}),
+      inspirationRefs: [],
+      promptBlock: matchedDsLine ? `${matchedDsLine}\n\n${compactTokensBlock}` : compactTokensBlock,
+      retrievalMs: Date.now() - start,
+    };
+  }
+
+  // L1: C-side showcase searches our 14,479-item local web inspiration library with bilingual precision
+  const index = loadLocalInspirationIndex(input.dataDir);
+  const refs = pickLocalInspirationRefs(index, fullQuery);
+
+  if (refs.length > 0) {
+    return {
+      track,
+      level: "L1-inspiration",
+      presetId: preset.presetId,
+      presetName: preset.ir.name,
+      presetMarkdown,
+      compactTokensBlock,
+      ...(matchedDesignSystem ? { matchedDesignSystem } : {}),
+      inspirationRefs: refs,
+      promptBlock: [
+        ...(matchedDsLine ? [matchedDsLine, ""] : []),
+        formatReferenceSummaryBlock(refs),
+        "",
+        compactTokensBlock,
+      ].join("\n"),
+      retrievalMs: Date.now() - start,
+    };
+  }
+
+  // Fallback to L2 when local inspiration index has no strongly matched site
+  return {
+    track,
+    level: "L2-preset",
+    presetId: preset.presetId,
+    presetName: preset.ir.name,
+    presetMarkdown,
+    compactTokensBlock,
+    ...(matchedDesignSystem ? { matchedDesignSystem } : {}),
+    inspirationRefs: [],
+    promptBlock: matchedDsLine ? `${matchedDsLine}\n\n${compactTokensBlock}` : compactTokensBlock,
+    retrievalMs: Date.now() - start,
+  };
+}
+
+function formatReferenceSummaryBlock(refs: readonly RetrievedInspirationRef[]): string {
+  const lines = refs.map((r, idx) => {
+    const urlPart = r.liveUrl ? ` · 官网：${r.liveUrl}` : "";
+    const styleStr = r.styles.length ? r.styles.join("/") : "现代克制";
+    const descPart = r.description ? ` — ${r.description}` : "";
+    return `${idx + 1}. 《${r.title}》（${r.category} · ${styleStr}${urlPart}）${descPart}`;
+  });
+  return [
+    `[真实获奖网站视觉参考（Sample, don't bite）]`,
+    ...lines,
+    `- 用法：若同时附带了上述网站的真实截图与页面结构，请**直接照着参考图的版式比例、首屏留白、区块节奏与字号反差来搭骨架**，将品牌、文案、交互与数据 100% 替换为本次中文需求，严禁照抄原站文字或品牌名。`,
+  ].join("\n");
+}
+
+function sanitizeCacheKey(id: string): string {
+  return id.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 96);
+}
+
+function mimeFromUrlOrHeader(
+  url: string,
+  contentType?: string | null,
+): { mime: SupportedRefImageMimeType; ext: string } | null {
+  const ct = (contentType ?? "").toLowerCase();
+  if (ct.includes("image/jpeg") || ct.includes("image/jpg"))
+    return { mime: "image/jpeg", ext: ".jpg" };
+  if (ct.includes("image/png")) return { mime: "image/png", ext: ".png" };
+  if (ct.includes("image/webp")) return { mime: "image/webp", ext: ".webp" };
+  if (ct.includes("image/gif")) return { mime: "image/gif", ext: ".gif" };
+  const cleanUrl = url.split(/[?#]/)[0]!.toLowerCase();
+  if (cleanUrl.endsWith(".jpg") || cleanUrl.endsWith(".jpeg"))
+    return { mime: "image/jpeg", ext: ".jpg" };
+  if (cleanUrl.endsWith(".png")) return { mime: "image/png", ext: ".png" };
+  if (cleanUrl.endsWith(".webp")) return { mime: "image/webp", ext: ".webp" };
+  if (cleanUrl.endsWith(".gif")) return { mime: "image/gif", ext: ".gif" };
+  return null;
+}
+
+function stripTags(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractLiveSiteStructuralDnaFromHtml(url: string, html: string): LiveSiteStructuralDna {
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const pageTitle = titleMatch ? stripTags(titleMatch[1] ?? "").slice(0, 100) : undefined;
+
+  const metaDescMatch =
+    /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i.exec(html) ??
+    /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i.exec(html);
+  const metaDescription = metaDescMatch?.[1]?.trim().slice(0, 180);
+
+  const themeColorMatch =
+    /<meta[^>]+name=["']theme-color["'][^>]+content=["']([^"']+)["']/i.exec(html) ??
+    /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']theme-color["']/i.exec(html);
+  const themeColor = themeColorMatch?.[1]?.trim();
+
+  // Extract concise navigation link labels from <header> or <nav>
+  const navBlock =
+    /<nav\b[^>]*>([\s\S]*?)<\/nav>/i.exec(html)?.[1] ??
+    /<header\b[^>]*>([\s\S]*?)<\/header>/i.exec(html)?.[1] ??
+    "";
+  const navItems: string[] = [];
+  for (const m of navBlock.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const label = stripTags(m[1] ?? "");
+    if (label && label.length <= 28 && !navItems.includes(label)) {
+      navItems.push(label);
+      if (navItems.length >= 7) break;
+    }
+  }
+
+  // Extract top H1 / H2 headings in document order
+  const headings: string[] = [];
+  for (const m of html.matchAll(/<(h[12])\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const text = stripTags(m[2] ?? "");
+    if (text && text.length >= 2 && text.length <= 90 && !headings.includes(text)) {
+      headings.push(`${m[1]!.toUpperCase()}: ${text}`);
+      if (headings.length >= 8) break;
+    }
+  }
+
+  const sectionCount = (html.match(/<section\b/gi) ?? []).length;
+
+  // Detect webfont families from Google Fonts links or inline font-family rules
+  const fontSet = new Set<string>();
+  for (const m of html.matchAll(/fonts\.googleapis\.com\/css2?\?[^"'>]*family=([^"'&>]+)/gi)) {
+    const fam = decodeURIComponent(m[1] ?? "")
+      .split(":")[0]!
+      .replace(/\+/g, " ")
+      .trim();
+    if (fam && fam.length <= 40) fontSet.add(fam);
+  }
+  for (const m of html.matchAll(/font-family\s*:\s*["']?([A-Za-z][A-Za-z0-9\s-]{2,28})/gi)) {
+    const fam = (m[1] ?? "").trim();
+    if (
+      fam &&
+      !/^(inherit|sans-serif|serif|monospace|system-ui|ui-sans-serif|-apple-system)$/i.test(fam)
+    ) {
+      fontSet.add(fam);
+      if (fontSet.size >= 4) break;
+    }
+  }
+
+  // Detect recurring hex colors from inline <style> blocks
+  const styleText = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)]
+    .map((m) => m[1] ?? "")
+    .join("\n")
+    .slice(0, 60_000);
+  const colorCounts = new Map<string, number>();
+  for (const m of styleText.matchAll(/#[0-9a-fA-F]{6}\b/g)) {
+    const hex = m[0].toUpperCase();
+    colorCounts.set(hex, (colorCounts.get(hex) ?? 0) + 1);
+  }
+  const colorHints = [...colorCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([hex]) => hex);
+
+  return {
+    url,
+    fetchedAt: new Date().toISOString(),
+    ...(pageTitle ? { pageTitle } : {}),
+    ...(metaDescription ? { metaDescription } : {}),
+    ...(themeColor ? { themeColor } : {}),
+    navItems,
+    headings,
+    sectionCount,
+    fontHints: [...fontSet].slice(0, 4),
+    colorHints,
+  };
+}
+
+/**
+ * Downloads & caches reference screenshots (`thumbnailUrl`) and lightweight live-site structural DNA (`liveUrl`)
+ * so the multimodal webpage generator ACTUALLY SEES the winning reference site and its real page skeleton.
+ * Cached on disk under `<dataDir>/loom-engine/loom-inspiration/ref-cache/` so repeat hits take 0ms.
+ * Never throws; any timeout/network failure gracefully degrades.
+ */
+export async function hydrateInspirationReferences(
+  refs: readonly RetrievedInspirationRef[],
+  options?: {
+    readonly dataDir?: string;
+    readonly maxRefs?: number;
+    readonly fetchLiveUrl?: boolean;
+    readonly timeoutMs?: number;
+  },
+): Promise<HydratedInspirationReference[]> {
+  if (refs.length === 0) return [];
+  const maxRefs = Math.max(1, Math.min(2, options?.maxRefs ?? 1));
+  const screenshotTimeoutMs = options?.timeoutMs ?? 8_000;
+  const liveTimeoutMs = Math.min(options?.timeoutMs ?? 5_000, 6_000);
+  const fetchLive = options?.fetchLiveUrl !== false;
+
+  const cacheDir = options?.dataDir
+    ? path.join(options.dataDir, "loom-engine", "loom-inspiration", "ref-cache")
+    : path.resolve(process.cwd(), "data/loom-engine/loom-inspiration/ref-cache");
+
+  try {
+    mkdirSync(cacheDir, { recursive: true });
+  } catch {
+    return refs.slice(0, maxRefs).map((ref) => ({ ref }));
+  }
+
+  const hydrateOne = async (
+    ref: RetrievedInspirationRef,
+  ): Promise<HydratedInspirationReference> => {
+    const safeKey = sanitizeCacheKey(ref.id);
+    let screenshotPath: string | undefined;
+    let screenshotMimeType: SupportedRefImageMimeType | undefined;
+    let liveStructure: LiveSiteStructuralDna | undefined;
+
+    // 1. Hydrate reference screenshot (thumbnailUrl) with disk cache
+    if (ref.thumbnailUrl) {
+      const exts: Array<{ ext: string; mime: SupportedRefImageMimeType }> = [
+        { ext: ".webp", mime: "image/webp" },
+        { ext: ".jpg", mime: "image/jpeg" },
+        { ext: ".png", mime: "image/png" },
+        { ext: ".gif", mime: "image/gif" },
+      ];
+      for (const candidate of exts) {
+        const cachedFile = path.join(cacheDir, `${safeKey}${candidate.ext}`);
+        if (existsSync(cachedFile)) {
+          screenshotPath = cachedFile;
+          screenshotMimeType = candidate.mime;
+          break;
+        }
+      }
+      if (!screenshotPath) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), screenshotTimeoutMs);
+        try {
+          const safeThumbUrl = (await assertOutboundHttpUrl(ref.thumbnailUrl)).toString();
+          const resp = await fetch(safeThumbUrl, {
+            signal: controller.signal,
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              Accept: "image/webp,image/png,image/jpeg,image/*,*/*;q=0.8",
+            },
+          });
+          if (resp.ok) {
+            const len = Number(resp.headers.get("content-length") ?? "0");
+            const detected = mimeFromUrlOrHeader(
+              ref.thumbnailUrl,
+              resp.headers.get("content-type"),
+            );
+            if (detected && (!Number.isFinite(len) || len <= 6 * 1024 * 1024)) {
+              const buf = Buffer.from(await resp.arrayBuffer());
+              if (buf.length > 512 && buf.length <= 6 * 1024 * 1024) {
+                const outPath = path.join(cacheDir, `${safeKey}${detected.ext}`);
+                writeFileAtomicSync(outPath, buf);
+                screenshotPath = outPath;
+                screenshotMimeType = detected.mime;
+              }
+            }
+          }
+        } catch {
+          // Non-blocking: proceed without cached screenshot
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    }
+
+    // 2. Hydrate lightweight live-URL structural DNA (with disk cache)
+    if (fetchLive && ref.liveUrl) {
+      const siteCachePath = path.join(cacheDir, `${safeKey}.site.json`);
+      if (existsSync(siteCachePath)) {
+        try {
+          liveStructure = JSON.parse(readFileSync(siteCachePath, "utf8")) as LiveSiteStructuralDna;
+        } catch {
+          // Re-fetch if corrupted
+        }
+      }
+      if (!liveStructure) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), liveTimeoutMs);
+        try {
+          const safeLiveUrl = (await assertOutboundHttpUrl(ref.liveUrl)).toString();
+          const resp = await fetch(safeLiveUrl, {
+            signal: controller.signal,
+            redirect: "follow",
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+            },
+          });
+          if (resp.ok) {
+            const ct = resp.headers.get("content-type") ?? "";
+            if (ct.includes("html") || ct === "") {
+              const html = (await resp.text()).slice(0, 220_000);
+              liveStructure = extractLiveSiteStructuralDnaFromHtml(ref.liveUrl, html);
+              writeFileAtomicSync(siteCachePath, JSON.stringify(liveStructure, null, 2));
+            }
+          }
+        } catch {
+          // Non-blocking: screenshot alone is still valuable
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    }
+
+    return {
+      ref,
+      ...(screenshotPath ? { screenshotPath } : {}),
+      ...(screenshotMimeType ? { screenshotMimeType } : {}),
+      ...(liveStructure ? { liveStructure } : {}),
+    };
+  };
+
+  // Hydrate candidates in order and ensure we keep references whose real screenshot downloaded cleanly
+  const hydratedAll = await Promise.all(refs.slice(0, Math.max(maxRefs, 2)).map(hydrateOne));
+  const withScreenshots = hydratedAll.filter((h) => Boolean(h.screenshotPath));
+  if (withScreenshots.length >= maxRefs) {
+    return withScreenshots.slice(0, maxRefs);
+  }
+  return hydratedAll.slice(0, maxRefs);
+}
+
+/**
+ * Formats hydrated visual screenshots + real live-site structural DNA into a crisp prompt block.
+ */
+export function formatHydratedReferencePromptBlock(
+  hydrated: readonly HydratedInspirationReference[],
+): string {
+  if (hydrated.length === 0) return "";
+  const lines: string[] = [
+    "[真实获奖网站视觉参考（已附带参考截图，请直接看图吸收版式与留白节奏）]",
+  ];
+
+  for (let i = 0; i < hydrated.length; i++) {
+    const item = hydrated[i]!;
+    const ref = item.ref;
+    const parts: string[] = [`${i + 1}. 《${ref.title}》（${ref.category}）`];
+    if (ref.liveUrl) parts.push(`原站：${ref.liveUrl}`);
+    if (item.screenshotPath) parts.push(`已附带视觉参考图 #${i + 1}`);
+    lines.push(parts.join(" · "));
+
+    if (ref.description) {
+      lines.push(`   - 站点特征：${ref.description}`);
+    }
+    const dna = item.liveStructure;
+    if (dna) {
+      const dnaBits: string[] = [];
+      if (dna.navItems.length > 0) {
+        dnaBits.push(`导航结构(${dna.navItems.length}项)：${dna.navItems.slice(0, 5).join(" / ")}`);
+      }
+      if (dna.sectionCount > 0) {
+        dnaBits.push(`页面主区块数：约 ${dna.sectionCount} 段`);
+      }
+      if (dna.fontHints.length > 0) {
+        dnaBits.push(`字体气质：${dna.fontHints.join(", ")}`);
+      }
+      if (dna.themeColor || dna.colorHints.length > 0) {
+        const colors = [dna.themeColor, ...dna.colorHints].filter(Boolean).slice(0, 5);
+        dnaBits.push(`实测色板参考：${colors.join(" ")}`);
+      }
+      if (dna.headings.length > 0) {
+        dnaBits.push(`实站标题节奏示例：${dna.headings.slice(0, 4).join(" | ")}`);
+      }
+      if (dnaBits.length > 0) {
+        lines.push(`   - 实站结构拆解：${dnaBits.join("；")}`);
+      }
+    }
+  }
+
+  lines.push(
+    "- **强指令（Sample, don't bite）**：请直接观察附带参考图的**首屏构图比例、留白密度、非对称网格、字号反差、细线分割与去卡片化手法**并迁移到本次页面；若参考图与下方默认锚点的明暗极性不同，以参考图与用户需求为准（保持高对比，禁混搭脏色）；品牌名、中文文案、真实交互与数据必须 100% 属于本次用户需求，严禁照抄原站内容。",
+  );
+  return lines.join("\n");
+}
+
+/**
+ * Builds a concise surgical repair prompt fed ONLY the verified audit defects (fast 1-pass auto-fix).
+ */
+export function buildSurgicalAuditRepairPrompt(input: {
+  html: string;
+  issues: readonly {
+    readonly severity: string;
+    readonly code: string;
+    readonly message: string;
+    readonly viewport: string;
+  }[];
+  track: WebpageTrack;
+}): string {
+  const defectLines = input.issues.map(
+    (issue, idx) =>
+      `${idx + 1}. [${issue.severity.toUpperCase()} · ${issue.viewport} · ${issue.code}] ${issue.message}`,
+  );
+  return [
+    "[Loom 视觉审计定点精修指令]",
+    "无头浏览器刚对当前网页做了桌面(1440px)与移动(390px)双端实机检测，发现以下必须修复的真实缺陷：",
+    ...defectLines,
+    "",
+    "精修要求：",
+    "1. 只做手术刀式修复上述每一项缺陷（例如修复低对比度文字颜色、消除移动端横向溢出、修好 0 宽高 SVG 或折行短按钮、减少多余圆角盒子嵌套），保留页面原本的优秀排版与完整交互功能。",
+    input.track === "c-side-showcase"
+      ? "2. 若同时发现任何浅底白字、深底黑字或简笔画假插画问题，一并修正为高对比度与干净排版。"
+      : "2. 保持 B 端工作台高可读性、等宽数字与零冗余装饰。",
+    "3. 直接返回修复后的完整独立 HTML5 文档（<!DOCTYPE html> 开头，</html> 结尾），不要输出解释。",
+    "",
+    "```html",
+    input.html.slice(0, 95_000),
+    "```",
+  ].join("\n");
+}
+
+/**
+ * L3 Ultimate Safe Fallback: if primary HTML generation fails completely or remains broken,
+ * produces a clean, accessible, zero-error golden-skeleton page grounded in the matched L2 preset.
+ */
+export function buildEmergencyGoldenSkeletonHtml(input: {
+  title: string;
+  prompt: string;
+  track: WebpageTrack;
+}): string {
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const safeTitle = esc(input.title.trim() || "ODB 网页预览");
+  const safeDesc = esc(input.prompt.trim().slice(0, 360));
+  const isDark = input.track === "b-side-dashboard";
+  const bg = isDark ? "#0B0D11" : "#FFFFFF";
+  const surface = isDark ? "#131720" : "#F7F8FA";
+  const ink = isDark ? "#EEF1F6" : "#111318";
+  const muted = isDark ? "#8B95A7" : "#555E6D";
+  const border = isDark ? "#232A36" : "#E4E7EC";
+  const accent = isDark ? "#F59E0B" : "#111318";
+  const onAccent = isDark ? "#0B0D11" : "#FFFFFF";
+
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${safeTitle}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: ${bg}; color: ${ink}; font-family: var(--loom-font-body, -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif); line-height: 1.65; }
+    header { border-bottom: 1px solid ${border}; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+    main { max-width: 960px; margin: 0 auto; padding: 64px 28px 80px; }
+    h1 { font-family: var(--loom-font-display, inherit); font-size: clamp(32px, 5vw, 56px); font-weight: 500; line-height: 1.12; letter-spacing: -0.03em; margin: 0 0 20px; }
+    p.lead { font-size: 16px; color: ${muted}; max-width: 640px; margin: 0 0 32px; }
+    .panel { background: ${surface}; border: 1px solid ${border}; border-radius: 8px; padding: 24px; }
+    .cta { display: inline-flex; align-items: center; padding: 10px 20px; background: ${accent}; color: ${onAccent}; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500; border: 0; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">${safeTitle}</span>
+    <span style="font-size:12px;color:${muted};">安全兜底预览</span>
+  </header>
+  <main>
+    <h1>${safeTitle}</h1>
+    <p class="lead">${safeDesc}</p>
+    <section class="panel">
+      <p style="margin:0 0 16px;color:${muted};font-size:14px;">当前页面已通过安全黄金骨架兜底渲染，确保高对比度可读与零脚本报错。你可以直接在右侧对话中继续补充细节或点击重新生成。</p>
+      <button type="button" class="cta" onclick="window.location.reload()">刷新视图</button>
+    </section>
+  </main>
+</body>
+</html>`;
+}

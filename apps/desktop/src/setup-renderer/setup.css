@@ -1,3 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --splash-bg: #ffffff;
+  --splash-fg: #191b23;
+  --splash-muted: #5c5e68;
+  --splash-border: #e3e3dc;
+  --splash-subtle-bg: #f7f7f4;
+  --splash-hover-bg: rgba(25, 27, 35, 0.06);
+  --splash-art-border: rgba(25, 27, 35, 0.1);
+  --splash-track: #eaeae4;
+  --splash-panel: #ffffff;
+  --splash-primary-bg: #191b23;
+  --splash-primary-hover: #2d3039;
+  --splash-primary-fg: #ffffff;
+  --splash-error: #ba1a1a;
+  --splash-ok: #1e8e54;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --splash-bg: #121316;
+    --splash-fg: #f5f5f7;
+    --splash-muted: #a1a5ae;
+    --splash-border: #2e3037;
+    --splash-subtle-bg: #26282e;
+    --splash-hover-bg: rgba(245, 245, 247, 0.08);
+    --splash-art-border: rgba(245, 245, 247, 0.12);
+    --splash-track: #26282e;
+    --splash-panel: #1e2025;
+    --splash-primary-bg: #f5f5f7;
+    --splash-primary-hover: #e6e7eb;
+    --splash-primary-fg: #141518;
+    --splash-error: #ff6463;
+    --splash-ok: #2e9e5b;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -9,8 +46,8 @@ body {
 }
 
 body {
-  background: #ffffff;
-  color: #191b23;
+  background: var(--splash-bg);
+  color: var(--splash-fg);
   font-family:
     "Instrument Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Segoe UI", Inter, sans-serif;
@@ -47,7 +84,7 @@ html[data-platform="darwin"] .titlebar {
   -webkit-app-region: no-drag;
   background: transparent;
   border: 0;
-  color: #5c5e68;
+  color: var(--splash-muted);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -58,8 +95,8 @@ html[data-platform="darwin"] .titlebar {
 }
 
 .titlebar-quit:hover {
-  color: #191b23;
-  background: rgba(25, 27, 35, 0.06);
+  color: var(--splash-fg);
+  background: var(--splash-hover-bg);
 }
 
 .splash-shell {
@@ -79,7 +116,7 @@ html[data-platform="darwin"] .titlebar {
 
 .splash-inner {
   flex: 1;
-  background: #ffffff;
+  background: var(--splash-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -93,17 +130,17 @@ html[data-platform="darwin"] .titlebar {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
 }
 
 .art-frame {
-  width: 96px;
-  height: 96px;
-  border-radius: 24px;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
   overflow: hidden;
-  background: #f2f2ee;
-  border: 1px solid #e3e3dc;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  background: var(--splash-panel);
+  border: 1px solid var(--splash-art-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 
 .art-image {
@@ -117,7 +154,7 @@ html[data-platform="darwin"] .titlebar {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .brand-row {
@@ -126,30 +163,19 @@ html[data-platform="darwin"] .titlebar {
   gap: 8px;
 }
 
-.brand-badge {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: #191b23;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .brand-title {
   margin: 0;
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.2px;
-  color: #191b23;
+  color: var(--splash-fg);
   line-height: 24px;
 }
 
 .progress-track {
   width: 176px;
   height: 4px;
-  background: #eaeae4;
+  background: var(--splash-track);
   border-radius: 9999px;
   overflow: hidden;
   position: relative;
@@ -157,7 +183,7 @@ html[data-platform="darwin"] .titlebar {
 
 .progress-fill {
   height: 100%;
-  background: #191b23;
+  background: var(--splash-fg);
   border-radius: 9999px;
   width: 0%;
   transition: width 240ms ease;
@@ -182,29 +208,29 @@ html[data-platform="darwin"] .titlebar {
   font-size: 12px;
   line-height: 18px;
   font-weight: 400;
-  color: #5c5e68;
+  color: var(--splash-muted);
   text-align: center;
 }
 
 .phase-text[data-tone="error"] {
-  color: #ba1a1a;
+  color: var(--splash-error);
 }
 
 .phase-text[data-tone="ok"] {
-  color: #1e8e54;
+  color: var(--splash-ok);
 }
 
 .detail-text {
   margin: -6px 0 0;
   font-size: 12px;
-  color: #5c5e68;
+  color: var(--splash-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .recovery-panel {
   width: 100%;
-  background: #ffffff;
-  border: 1px solid #e3e3dc;
+  background: var(--splash-panel);
+  border: 1px solid var(--splash-border);
   border-radius: 16px;
   padding: 16px 20px;
   display: flex;
@@ -219,7 +245,7 @@ html[data-platform="darwin"] .titlebar {
 .status-text {
   margin: 0;
   font-size: 13px;
-  color: #ba1a1a;
+  color: var(--splash-error);
   line-height: 1.5;
   user-select: text;
 }
@@ -231,7 +257,7 @@ html[data-platform="darwin"] .titlebar {
 .hint-text {
   margin: 0;
   font-size: 12px;
-  color: #5c5e68;
+  color: var(--splash-muted);
   line-height: 1.5;
 }
 
@@ -247,8 +273,8 @@ html[data-platform="darwin"] .titlebar {
   padding: 0 24px;
   border-radius: 9999px;
   border: 0;
-  background: #191b23;
-  color: #ffffff;
+  background: var(--splash-primary-bg);
+  color: var(--splash-primary-fg);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -257,7 +283,7 @@ html[data-platform="darwin"] .titlebar {
 }
 
 .primary-pill:hover:not(:disabled) {
-  background: #2d3039;
+  background: var(--splash-primary-hover);
 }
 
 .primary-pill:disabled {
@@ -269,9 +295,9 @@ html[data-platform="darwin"] .titlebar {
   height: 40px;
   padding: 0 16px;
   border-radius: 9999px;
-  border: 1px solid #e3e3dc;
-  background: #ffffff;
-  color: #5c5e68;
+  border: 1px solid var(--splash-border);
+  background: var(--splash-panel);
+  color: var(--splash-muted);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -279,8 +305,8 @@ html[data-platform="darwin"] .titlebar {
 }
 
 .ghost-pill:hover {
-  color: #191b23;
-  background: #f7f7f4;
+  color: var(--splash-fg);
+  background: var(--splash-subtle-bg);
 }
 
 .stack-output {
@@ -289,8 +315,8 @@ html[data-platform="darwin"] .titlebar {
   max-height: 140px;
   overflow: auto;
   border-radius: 12px;
-  background: #f7f7f4;
-  color: #5c5e68;
+  background: var(--splash-subtle-bg);
+  color: var(--splash-muted);
   font-family: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   line-height: 1.45;

@@ -535,6 +535,7 @@ export interface NativeAiBriefItem {
   readonly title: string;
   readonly titleEn?: string | undefined;
   readonly reason: string;
+  readonly reasonEn?: string | undefined;
   readonly url: string;
   readonly originalSource: string;
   readonly category?: string | undefined;
@@ -548,6 +549,7 @@ export interface NativeAiTopicDigest {
   readonly id: string;
   readonly slug: string;
   readonly label: string;
+  readonly labelEn?: string | undefined;
   readonly fullTitle: string;
   readonly date: string;
   readonly url: string;
@@ -567,6 +569,9 @@ export interface NativeAiDailyDigestResponse {
 }
 
 export type WebInspirationScope = "full-site" | "module";
+export type WebInspirationPlatform = "web" | "mobile";
+export type WebInspirationWebScope = "full-site" | "section" | "b-end";
+export type WebInspirationTone = "light" | "dark";
 export type WebInspirationCarrier = "live-page" | "screenshot";
 
 export interface WebInspirationItem {
@@ -583,6 +588,10 @@ export interface WebInspirationItem {
   readonly imageWidth?: number | undefined;
   readonly imageHeight?: number | undefined;
   readonly scope: WebInspirationScope;
+  readonly platform?: WebInspirationPlatform | undefined;
+  readonly webScope?: WebInspirationWebScope | undefined;
+  readonly tone?: WebInspirationTone | undefined;
+  readonly industry?: string | undefined;
   readonly carrier: WebInspirationCarrier;
   readonly liveUrl?: string | undefined;
   readonly detailUrl?: string | undefined;
@@ -606,6 +615,10 @@ export interface WebInspirationSourceStat {
 
 export interface WebInspirationQueryInput {
   readonly scope?: "all" | WebInspirationScope | undefined;
+  readonly platform?: "all" | WebInspirationPlatform | undefined;
+  readonly webScope?: "all" | WebInspirationWebScope | undefined;
+  readonly tone?: "all" | WebInspirationTone | undefined;
+  readonly industry?: string | undefined;
   readonly carrier?: "all" | WebInspirationCarrier | undefined;
   readonly category?: string | undefined;
   readonly style?: string | undefined;
@@ -625,14 +638,31 @@ export interface WebInspirationResponse {
     readonly fullSite: number;
     readonly module: number;
   };
+  readonly platformCounts?: {
+    readonly web: number;
+    readonly mobile: number;
+  } | undefined;
+  readonly webScopeCounts?: {
+    readonly all: number;
+    readonly fullSite: number;
+    readonly section: number;
+    readonly bEnd: number;
+  } | undefined;
+  readonly toneCounts?: {
+    readonly all: number;
+    readonly light: number;
+    readonly dark: number;
+  } | undefined;
   readonly carrierCounts: {
     readonly all: number;
     readonly livePage: number;
     readonly screenshot: number;
   };
+  readonly categories?: readonly PromptGalleryFacetValue[] | undefined;
   readonly fullSiteCategories: readonly PromptGalleryFacetValue[];
   readonly moduleCategories: readonly PromptGalleryFacetValue[];
   readonly styles: readonly PromptGalleryFacetValue[];
+  readonly industries?: readonly PromptGalleryFacetValue[] | undefined;
   readonly sources: readonly WebInspirationSourceStat[];
   readonly updatedAt: string | null;
   readonly refreshing: boolean;

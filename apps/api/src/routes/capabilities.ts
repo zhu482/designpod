@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ORPCError } from "@orpc/server";
+import { syncLoomSkillRenameOrDelete } from "@loom/engine/lifecycle-cleanup";
 import {
   applyMcpSourcePreset,
   createPluginMarketplace,
@@ -28,6 +28,7 @@ import {
   personalOrOrganizationItemIn,
   spaceAvailability,
 } from "@opendesignbot/db";
+import { ORPCError } from "@orpc/server";
 import { requireAdmin } from "../auth/admins.js";
 import { searchIntegrationCatalog } from "../integrations/integration-catalog.js";
 import { assertMcpRemoteEndpoint, mayUsePrivateEndpoint } from "../integrations/mcp-servers.js";
@@ -55,9 +56,32 @@ export function capabilitiesRoutes(ctx: RouterContext) {
   const pluginMirror = createPluginMarketplaceMirror({ dataDir: deps.dataDir });
   const pluginFetcher = deps.pluginRepoFetcher ?? pluginMirror.createRepoFetcher();
   /** Removes an install and, for a plugin, the servers, secrets and skills it added. */
+  const resolveSpacesForSkillScope = async (
+    actor: Actor,
+    scope: { organizationId: string | null; allSpaces: boolean; spaceIds: readonly string[] },
+  ): Promise<string[]> => {
+    if (scope.organizationId) {
+      const orgSpaces = await deps.prisma.space.findMany({
+        where: { organizationId: scope.organizationId, deletingAt: null },
+        select: { id: true },
+      });
+      return orgSpaces.map((s) => s.id);
+    }
+    if (scope.allSpaces) {
+      const memberSpaces = await deps.prisma.spaceMember.findMany({
+        where: { userId: actor.userId, space: { deletingAt: null } },
+        select: { spaceId: true },
+      });
+      return [...new Set([actor.spaceId, ...memberSpaces.map((m) => m.spaceId)])];
+    }
+    return [...new Set([actor.spaceId, ...scope.spaceIds])];
+  };
+
   const removeInstall = async (actor: Actor, id: string) => {
     const notify: Array<{ threadId: string; seq: number }> = [];
-    const organizationId = await deps.prisma.$transaction(async (tx) => {
+    const removedPluginSkillNames: string[] = [];
+    const removedSecrets: Array<{ id: string; ciphertext: string }> = [];
+    const installScope = await deps.prisma.$transaction(async (tx) => {
       // Parts changes hold this lock while adding children; reading them without it could
       // miss a connector committed meanwhile and leave its secret behind.
       const managedId = await managedOrganizationId(tx, actor);
@@ -65,8 +89,9 @@ export function capabilitiesRoutes(ctx: RouterContext) {
       if (managedId) await lockPluginInstalls(tx, actor, managedId);
       const existing = await tx.capabilityInstall.findFirst({
         where: { id, ...personalOrOrganizationItemIn(actor) },
+        include: { availableIn: { select: { spaceId: true } } },
       });
-      if (!existing) return;
+      if (!existing) return null;
       if (existing.organizationId && existing.organizationId !== managedId) {
         throw new OrganizationAdminRequiredError();
       }
@@ -76,8 +101,13 @@ export function capabilitiesRoutes(ctx: RouterContext) {
           select: { id: true, secretId: true, organizationId: true },
         });
         for (const server of servers) {
-          notify.push(...(await removeMcpServerInTransaction(tx, actor, server)));
+          notify.push(...(await removeMcpServerInTransaction(tx, actor, server, removedSecrets)));
         }
+        const pluginSkills = await tx.agentSkill.findMany({
+          where: { installId: existing.id },
+          select: { name: true },
+        });
+        for (const s of pluginSkills) removedPluginSkillNames.push(s.name);
         await tx.agentSkill.deleteMany({ where: { installId: existing.id } });
       }
       await tx.capabilityInstall.delete({ where: { id: existing.id } });
@@ -86,14 +116,31 @@ export function capabilitiesRoutes(ctx: RouterContext) {
           where: { secretId: existing.secretId },
         });
         if (shared === 0) {
-          await tx.secret.deleteMany({
-            where: { id: existing.secretId, ...itemSecretIn(actor) },
+          const secretWhere = { id: existing.secretId, ...itemSecretIn(actor) };
+          const secretRow = await tx.secret.findFirst({
+            where: secretWhere,
+            select: { id: true, ciphertext: true },
           });
+          if (secretRow) removedSecrets.push(secretRow);
+          await tx.secret.deleteMany({ where: secretWhere });
         }
       }
-      return existing.organizationId;
+      return {
+        organizationId: existing.organizationId,
+        allSpaces: existing.allSpaces,
+        spaceIds: existing.availableIn.map((entry) => entry.spaceId),
+      };
     });
-    if (organizationId) await onOrganizationChange(organizationId);
+    for (const secret of removedSecrets) {
+      await deps.secrets.delete(secret.ciphertext, secret.id).catch(() => undefined);
+    }
+    if (installScope?.organizationId) await onOrganizationChange(installScope.organizationId);
+    if (installScope && removedPluginSkillNames.length > 0 && deps.dataDir) {
+      const targetSpaces = await resolveSpacesForSkillScope(actor, installScope);
+      for (const skillName of removedPluginSkillNames) {
+        syncLoomSkillRenameOrDelete(deps.dataDir, targetSpaces, skillName, null);
+      }
+    }
     for (const event of notify) await deps.events.notify(event.threadId, event.seq);
   };
   return {
@@ -341,6 +388,7 @@ export function capabilitiesRoutes(ctx: RouterContext) {
       }),
       pluginParts: authed.capabilities.pluginParts.handler(async ({ context, input }) => {
         const notify: Array<{ threadId: string; seq: number }> = [];
+        const removedSecrets: Array<{ id: string; ciphertext: string }> = [];
         const install = await setPluginParts(
           {
             prisma: deps.prisma,
@@ -349,12 +397,24 @@ export function capabilitiesRoutes(ctx: RouterContext) {
             onOrganizationChange,
             assertEndpoint: (endpoint) => assertMcpRemoteEndpoint(endpoint, deps),
             removeServer: async (tx, server) =>
-              notify.push(...(await removeMcpServerInTransaction(tx, context.actor, server))),
+              notify.push(
+                ...(await removeMcpServerInTransaction(tx, context.actor, server, removedSecrets)),
+              ),
+            onSkillsRemoved: async (skillNames, scope) => {
+              if (!deps.dataDir || skillNames.length === 0) return;
+              const targetSpaces = await resolveSpacesForSkillScope(context.actor, scope);
+              for (const skillName of skillNames) {
+                syncLoomSkillRenameOrDelete(deps.dataDir, targetSpaces, skillName, null);
+              }
+            },
           },
           context.actor,
           input,
           context.signal,
         );
+        for (const secret of removedSecrets) {
+          await deps.secrets.delete(secret.ciphertext, secret.id).catch(() => undefined);
+        }
         for (const event of notify) await deps.events.notify(event.threadId, event.seq);
         if (!install) await removeInstall(context.actor, input.id);
         return { install };

@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import type { LoomPersonalAsset } from "@loom/contracts";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
 import { describe, expect, it } from "vitest";
+
+i18n.load("en", {});
+i18n.activate("en");
 import {
   buildDesignSystemMentions,
   buildLibraryAssetMentions,
@@ -55,7 +59,7 @@ describe("loom-composer-ecosystem", () => {
       cardKind: "image",
       previewUrl: "/api/loom/files/agent/bot-chief/media/shiba%201.png",
       filePath: "media/shiba 1.png",
-      subtitle: "当前画布 · 图片 · 1:1",
+      subtitle: "Current canvas · Image · 1:1",
     });
     expect(mentions[1]?.previewUrl).toBeUndefined();
     expect(mentions[2]).toMatchObject({
@@ -63,7 +67,7 @@ describe("loom-composer-ecosystem", () => {
       id: "deck-1",
       name: "品牌发布会",
       cardKind: "presentation",
-      subtitle: "当前画布 · 演示文稿",
+      subtitle: "Current canvas · Slides",
     });
   });
 
@@ -126,7 +130,7 @@ describe("loom-composer-ecosystem", () => {
       id: "asset-1",
       name: "主视觉参考",
       previewUrl: "/api/loom/files/personal-asset/asset-1/v1",
-      subtitle: "资料库 · 图片",
+      subtitle: "Library · Image",
     });
 
     const wfMentions = buildWorkflowMentions(workflows);
@@ -135,7 +139,7 @@ describe("loom-composer-ecosystem", () => {
       kind: "workflow",
       id: "wf-1",
       name: "电商详情图流水线",
-      subtitle: "工作流 · 2 个节点",
+      subtitle: "Workflow · 2 nodes",
     });
 
     const block = buildLoomMentionContextBlock(
@@ -188,7 +192,7 @@ describe("loom-composer-ecosystem", () => {
       kind: "canvas_card",
       cardKind: "design-system",
       filePath: "design-system:ds-railway-1",
-      subtitle: "当前画布 · 设计规范",
+      subtitle: "Current canvas · Design System",
     });
     expect(extractMentionDesignSystemId(canvasMentions[0]!)).toBe("ds-railway-1");
 
@@ -220,5 +224,21 @@ describe("loom-composer-ecosystem", () => {
     );
     expect(block).toContain("[引用设计规范：My Extracted Brand（id: ds-my-1）]");
     expect(block).toContain("primary: #141518");
+  });
+
+  it("includes P0 slash commands for Figma, clip editing, export, browser collect, and diagnostics", () => {
+    const ids = LOOM_SLASH_COMMANDS.map((c) => c.id);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "import-figma",
+        "edit-clip",
+        "export-artifact",
+        "browser-collect",
+        "workspace-diagnostics",
+      ]),
+    );
+    const diag = filterLoomSlashCommands({ start: 0, query: "/诊断" }, LOOM_SLASH_COMMANDS);
+    expect(diag[0]?.id).toBe("workspace-diagnostics");
+    expect(diag[0]?.buildPrompt?.("")).toContain("loom_list_media_models");
   });
 });

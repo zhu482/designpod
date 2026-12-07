@@ -205,9 +205,29 @@ export async function listAgentSkillRecords(prisma: PrismaClient, owner: SkillOw
 type SkillKey = Pick<AgentSkillRow, "id" | "name">;
 type SkillLookup = { skillId?: string; name?: string };
 
+function resolveLegacyLoomSkillAlias(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (/^builtin:Loom\s+/i.test(trimmed)) {
+    return `builtin:ODB ${trimmed.slice("builtin:Loom ".length).trimStart()}`;
+  }
+  if (/^Loom\s+/i.test(trimmed)) {
+    return `ODB ${trimmed.slice("Loom ".length).trimStart()}`;
+  }
+  return null;
+}
+
 function matchSkill<T extends SkillKey>(skills: readonly T[], input: SkillLookup) {
-  if (input.skillId) return skills.find((skill) => skill.id === input.skillId);
-  return input.name ? findSkillByName(skills, input.name) : undefined;
+  if (input.skillId) {
+    const exact = skills.find((skill) => skill.id === input.skillId);
+    if (exact) return exact;
+    const aliasId = resolveLegacyLoomSkillAlias(input.skillId);
+    return aliasId ? skills.find((skill) => skill.id === aliasId) : undefined;
+  }
+  if (!input.name) return undefined;
+  const exact = findSkillByName(skills, input.name);
+  if (exact) return exact;
+  const aliasName = resolveLegacyLoomSkillAlias(input.name);
+  return aliasName ? findSkillByName(skills, aliasName) : undefined;
 }
 
 async function findOwnedSkill(prisma: PrismaClient, owner: SkillOwner, input: SkillLookup) {

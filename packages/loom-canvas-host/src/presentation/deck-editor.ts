@@ -1,3 +1,4 @@
+import { pickLocaleText } from "../locale-utils";
 import type { LoomWebSelectionContext } from "../webpage/web-editor";
 
 export interface MountLoomPresentationEditorOptions {
@@ -130,7 +131,7 @@ export function mountLoomPresentationEditor(
   container.innerHTML = "";
   const iframe = document.createElement("iframe");
   iframe.src = resolveWindcraftEmbedUrl();
-  iframe.title = options.title || "幻灯片可视化编辑器";
+  iframe.title = options.title || pickLocaleText(options.locale, "幻灯片可视化编辑器", "Presentation Visual Editor");
   iframe.style.width = "100%";
   iframe.style.height = "100%";
   iframe.style.border = "0";
@@ -155,7 +156,7 @@ export function mountLoomPresentationEditor(
         t: "init",
         mode: "presentation",
         theme: options.theme ?? "light",
-        locale: options.locale ?? "zh-CN",
+        locale: options.locale ?? "en",
         tailwind: false,
         ...(options.slideSize ? { slideSize: options.slideSize } : {}),
         ui: { panels: true, nav: true, tools: ["move", "hand", "shape", "rect", "ellipse", "line", "arrow", "text", "add"] },
@@ -177,7 +178,7 @@ export function mountLoomPresentationEditor(
           description: "",
           tags: [],
           project: { id: options.agentId, name: "Open DesignBot" },
-          categories: [{ group: "Slides", items: [{ slug: "presentation", name: "幻灯片" }] }],
+          categories: [{ group: "Slides", items: [{ slug: "presentation", name: pickLocaleText(options.locale, "幻灯片", "Slides") }] }],
           plane: [],
         },
       });

@@ -9,8 +9,13 @@ import type {
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
-import { canonicalPiProviderId, DEFAULT_THINKING_LEVEL, usableModelId } from "@opendesignbot/contracts";
+import {
+  canonicalPiProviderId,
+  DEFAULT_THINKING_LEVEL,
+  usableModelId,
+} from "@opendesignbot/contracts";
 import { DEFAULT_OPENROUTER_MODEL_ID } from "../../models/deployment-model.js";
+import { withAzureRouting } from "../../models/endpoints/azure-openai-routing.js";
 import { withDataRetention } from "../../models/endpoints/data-retention.js";
 import { withVertexRouting } from "../../models/endpoints/google-vertex-routing.js";
 import { PiRuntimeCredentialStore, toOAuthCredential } from "./models/pi-credentials.js";
@@ -136,6 +141,7 @@ export function resolveRuntimeModel(modelConfig: AgentRunRequest["model"]): {
         // another provider would ship our key to a vendor it was not issued for.
         (modelConfig.apiKey ??
         (provider === "openrouter" ? process.env.OPENROUTER_API_KEY : undefined));
+  if (model) model = withAzureRouting(model, modelConfig);
   if (model) model = withVertexRouting(model, modelConfig);
   if (model) model = withDataRetention(model, modelConfig);
   return { provider, modelId, models, model, apiKey, credentials };

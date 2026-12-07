@@ -5,6 +5,7 @@ import type { Actor } from "@opendesignbot/contracts";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildBackgroundArtifactPrompt,
   extractGeneratedHtml,
   mountLoomCanvasArtifactJobRoutes,
 } from "./loom-canvas-artifact-jobs.js";
@@ -44,9 +45,7 @@ describe("extractGeneratedHtml", () => {
 
   it("strips surrounding prose from un-fenced HTML documents", () => {
     const raw = "好的，页面如下：\n<!doctype html><html><body><p>Hello</p></body></html>\n完毕";
-    expect(extractGeneratedHtml(raw)).toBe(
-      "<!doctype html><html><body><p>Hello</p></body></html>",
-    );
+    expect(extractGeneratedHtml(raw)).toBe("<!doctype html><html><body><p>Hello</p></body></html>");
   });
 
   it("wraps valid HTML body fragments into a complete document", () => {
@@ -115,9 +114,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     expect(runningRes.status).toBe(200);
     expect(((await runningRes.json()) as { job: { status: string } }).job.status).toBe("running");
 
-    resolveRun(
-      "```html\n<!DOCTYPE html><html><body><h1>Portfolio</h1></body></html>\n```",
-    );
+    resolveRun("```html\n<!DOCTYPE html><html><body><h1>Portfolio</h1></body></html>\n```");
     await vi.waitFor(async () => {
       const poll = await app.request(
         `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
@@ -143,13 +140,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
 
   it("includes existing workspace HTML when updating an existing outputPath", async () => {
     const dataDir = makeDataDir();
-    const pagePath = join(
-      dataDir,
-      "loom-workspaces",
-      "space-a",
-      "chief",
-      "outputs/pages",
-    );
+    const pagePath = join(dataDir, "loom-workspaces", "space-a", "chief", "outputs/pages");
     mkdirSync(pagePath, { recursive: true });
     writeFileSync(
       join(pagePath, "canvas-web-existing.html"),
@@ -201,33 +192,27 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       runPersonalAssetPrompt: async () => "<!DOCTYPE html><html><body>OK</body></html>",
     });
 
-    const badPathRes = await app.request(
-      "/api/loom/agents/chief/canvas/generate-artifact/jobs",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: "生成网页",
-          format: "html",
-          outputPath: "../evil.html",
-        }),
-      },
-    );
+    const badPathRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: "生成网页",
+        format: "html",
+        outputPath: "../evil.html",
+      }),
+    });
     expect(badPathRes.status).toBe(400);
 
-    const badSourceRes = await app.request(
-      "/api/loom/agents/chief/canvas/generate-artifact/jobs",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: "生成网页",
-          format: "html",
-          outputPath: "outputs/pages/canvas-web-1.html",
-          sourcePath: "../secret.html",
-        }),
-      },
-    );
+    const badSourceRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: "生成网页",
+        format: "html",
+        outputPath: "outputs/pages/canvas-web-1.html",
+        sourcePath: "../secret.html",
+      }),
+    });
     expect(badSourceRes.status).toBe(400);
 
     const startRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
@@ -338,7 +323,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     const dataDir = makeDataDir();
     const runPersonalAssetPrompt = vi.fn(
       async (_scope: { userId: string; spaceId: string }, _prompt: string) =>
-        "<!DOCTYPE html><html><body><section class=\"slide\">Bound Deck</section></body></html>",
+        '<!DOCTYPE html><html><body><section class="slide">Bound Deck</section></body></html>',
     );
     const app = new Hono();
     mountLoomCanvasArtifactJobRoutes(app, {
@@ -369,7 +354,26 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     });
 
     const passedPrompt = String(runPersonalAssetPrompt.mock.calls[0]?.[1] ?? "");
-    expect(passedPrompt).toContain("[必须严格遵循的设计规范：Ethereal Mist & Sculpted Obsidian Studio]");
+    expect(passedPrompt).toContain(
+      "[必须严格遵循的设计规范：Ethereal Mist & Sculpted Obsidian Studio]",
+    );
     expect(passedPrompt).toContain("## Materials & Surface Craft");
+  });
+
+  it("includes concise anti-slop craft rules, compact visual tokens, contrast floor, and 390px reflow in webpage prompts", () => {
+    const prompt = buildBackgroundArtifactPrompt({
+      prompt: "做一个极简智能硬件官网首页",
+      format: "html",
+      outputPath: "outputs/pages/hardware.html",
+    });
+
+    expect(prompt).toContain("去 AI 模板化");
+    expect(prompt).toContain("4.5:1");
+    expect(prompt).toContain("var(--loom-font-display)");
+    expect(prompt).toContain("data-loom-icon");
+    expect(prompt).toContain("390px");
+    // Compact token anchor replaces the bloated 330-line YAML dump
+    expect(prompt).toContain("基础视觉令牌锚点");
+    expect(prompt).not.toContain("surface-container-highest");
   });
 });

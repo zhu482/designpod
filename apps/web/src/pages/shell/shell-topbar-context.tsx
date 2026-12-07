@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { WindowChrome } from "../../components/WindowChrome";
 import {
@@ -36,13 +36,11 @@ export function ShellTopBarProvider({
   children: ReactNode;
 }) {
   const [chatLeftSlotElement, setChatLeftSlotElement] = useState<HTMLElement | null>(null);
-  return (
-    <ShellTopBarContext
-      value={{ slotElement, activeOwner, chatLeftSlotElement, setChatLeftSlotElement }}
-    >
-      {children}
-    </ShellTopBarContext>
+  const value = useMemo(
+    () => ({ slotElement, activeOwner, chatLeftSlotElement, setChatLeftSlotElement }),
+    [slotElement, activeOwner, chatLeftSlotElement],
   );
+  return <ShellTopBarContext value={value}>{children}</ShellTopBarContext>;
 }
 
 export function useShellTopBar() {

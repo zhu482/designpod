@@ -1,6 +1,11 @@
 "use client";
 
-import { Button } from "@loom/components";
+import {
+  Button,
+  RichInlineImageChip,
+  RichInlinePillChip,
+  RichInlineSurface,
+} from "@loom/components";
 import type { ProjectFileDragPayload } from "@loom/contracts";
 import {
   IMAGE_GENERATION_RATIOS,
@@ -41,9 +46,9 @@ import {
   ViewportPortal,
 } from "@xyflow/react";
 import {
-  ArrowUp,
   Clock,
   Download,
+  FileText,
   Image as ImageIcon,
   ImagePlus,
   Lock,
@@ -70,7 +75,7 @@ import { CanvasContextMenu } from "./CanvasContextMenu";
 import { CanvasEmptyState } from "./CanvasEmptyState";
 import { CanvasGeneratingWave } from "./CanvasGeneratingWave";
 import { CanvasMiniMap } from "./CanvasMiniMap";
-import { CanvasGroupMemberAction } from "./CanvasNodeActions";
+import { CanvasGroupMemberActionProvider } from "./CanvasNodeActions";
 import { CanvasPreviewImage } from "./CanvasPreviewImage";
 import {
   CanvasConnectionLine,
@@ -109,7 +114,10 @@ import type { TaskDraft } from "./model/canvas-domain";
 import { canvasEdgeNodeStates } from "./canvas-edge-geometry";
 import {
   canvasConnectionError,
-  isGeneratedCanvasEdge,
+  isDataFlowCanvasEdge,
+  isProvenanceCanvasEdge,
+  isStructuralCanvasEdge,
+  resolveCanvasEdgeKind,
   stableCanvasHandleId,
 } from "./canvas-edge-rules";
 import { classifyImportableFile } from "./canvas-file-import";
@@ -141,12 +149,11 @@ import { useCanvasIdleWork } from "../platform/canvas-idle-work";
 import { useCanvasLocale } from "../platform/canvas-locale";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import { BasicCanvasNode } from "./BasicCanvasNode";
-import {
-  CanvasComposerAttachment,
-  CanvasComposerFocusProvider,
-  CanvasComposerHeader,
-  CanvasComposerShell,
-} from "./CanvasComposerChrome";
+import { CanvasCardComposer } from "./CanvasCardComposer";
+import { CanvasCollabCardBadges } from "./CanvasCollabCardBadges";
+import { CanvasCollabLiveLayer } from "./CanvasCollabLiveLayer";
+import { CanvasComposerFocusProvider } from "./CanvasComposerChrome";
+import { useInlineAttachmentEditor } from "./useInlineCanvasTokens";
 import { CanvasFailedState } from "./CanvasFailedState";
 import { CanvasEmptyCardSurface } from "./CanvasNodeStarter";
 import { CanvasFormCard } from "./CanvasFormCard";
@@ -157,6 +164,12 @@ import { CanvasSelectionToolbar } from "./CanvasSelectionToolbar";
 import { CanvasShortcutsOverlay } from "./CanvasShortcutsOverlay";
 import { CanvasWorkflowFlowFrame } from "./CanvasWorkflowFlowFrame";
 import { CompositionSafeTextarea } from "./CompositionSafeField";
+import {
+  cleanupGpuDragSession,
+  createGpuDragSession,
+  updateGpuDragSession,
+  type GpuDragSession,
+} from "./canvas-gpu-drag";
 import type { GroupMemberGeometry } from "./canvas-group-operations";
 import {
   computeLayeredZIndices,
@@ -331,6 +344,7 @@ function MiniMaxImageGeneratorNode({
     canvasResources,
     primaryImage,
     primaryImageCropSaving,
+    primaryImageCutoutBusy,
     primaryImageActions,
     onDraftChange,
     onDraftPatch,
@@ -341,6 +355,7 @@ function MiniMaxImageGeneratorNode({
     onRemove,
     onDuplicate,
   } = data;
+  const isZh = useCanvasLocale() === "zh-CN";
   const { setNodes } = useReactFlow();
   const updateNodeInternals = useUpdateNodeInternals();
   const [expanded, setExpanded] = React.useState(false);
@@ -354,7 +369,13 @@ function MiniMaxImageGeneratorNode({
   const selectedPromptImageRef = React.useRef<string | null>(null);
   const mediaCatalog = useCanvasMediaCatalog();
   const selectedModel = resolveVisualModelSelection(draft.models?.[0], mediaCatalog);
-  const modelOptions = mediaCatalog.image.map((model) => ({ value: model.id, label: model.label }));
+  const modelOptions = mediaCatalog.image.map((model) => ({
+    value: model.id,
+    label: model.label,
+    provider: model.provider,
+    ...(model.transport ? { transport: model.transport } : {}),
+    ...(model.health ? { health: model.health } : {}),
+  }));
   const modelAvailable = modelOptions.some((option) => option.value === selectedModel);
   const selectedRatio: VisualRatio = draft.imageRatios?.[0] || draft.imageRatio || "1:1";
   const [primaryNatural, setPrimaryNatural] = React.useState({
@@ -389,12 +410,15 @@ function MiniMaxImageGeneratorNode({
       return;
     onDraftPatch(instance.id, { models: [selectedModel] });
   }, [draft.models, generating, instance.id, mediaCatalog, onDraftPatch, selectedModel]);
-  const failed = Boolean(feedback && /失败|错误|error|No such file/i.test(feedback));
+  const hasPrimaryImage = Boolean(primaryImage?.path || primaryImage?.src);
+  const primaryImageFailed = Boolean(!hasPrimaryImage && primaryImage?.status === "failed");
+  const failed = Boolean(
+    primaryImageFailed || (feedback && /失败|错误|error|No such file/i.test(feedback)),
+  );
   const hasValidAttachments = draft.attachments.some((attachment) => !attachment.validationError);
   const canSubmit = Boolean(
     !generating && modelAvailable && (draft.text.trim() || hasValidAttachments),
   );
-  const hasPrimaryImage = Boolean(primaryImage?.path || primaryImage?.src);
   const imageReady = !generating && !failed && hasPrimaryImage;
   // A new attempt never replaces an existing result with a loading/error slab.
   const displayPrimaryImage = hasPrimaryImage;
@@ -502,6 +526,51 @@ function MiniMaxImageGeneratorNode({
     });
     return true;
   };
+
+  const attachmentByPath = React.useMemo(
+    () => new Map(draft.attachments.map((attachment) => [attachment.path, attachment])),
+    [draft.attachments],
+  );
+  const visualInlineItems = React.useMemo(
+    () =>
+      draft.attachments.map((attachment) => ({
+        id: attachment.path,
+        kind: (attachment.mimeType.startsWith("image/") ? "image" : "pill") as "image" | "pill",
+        locked: Boolean(attachment.sourceNodeId),
+      })),
+    [draft.attachments],
+  );
+  const handleVisualDraftTextChange = React.useCallback(
+    (text: string) => onDraftChange(instance.id, text),
+    [instance.id, onDraftChange],
+  );
+  const handleVisualRemoveInline = React.useCallback(
+    (path: string) => {
+      const target = attachmentByPath.get(path);
+      if (!target || target.sourceNodeId || generating) return;
+      onRemoveAttachment(instance.id, path);
+    },
+    [attachmentByPath, generating, instance.id, onRemoveAttachment],
+  );
+  const visualInlineEditor = useInlineAttachmentEditor({
+    ownerKey: instance.id,
+    externalText: draft.text,
+    items: visualInlineItems,
+    onTextChange: handleVisualDraftTextChange,
+    onRemoveItem: handleVisualRemoveInline,
+    indexPrefix: isZh ? "图" : "Image",
+  });
+  const visualImageOrder = React.useMemo(() => {
+    const order = new Map<string, number>();
+    let n = 0;
+    for (const tok of visualInlineEditor.tokens) {
+      if (tok.kind === "image") {
+        n += 1;
+        order.set(tok.id, n);
+      }
+    }
+    return order;
+  }, [visualInlineEditor.tokens]);
 
   const selectWholeImageCard = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || selected) return;
@@ -632,12 +701,14 @@ function MiniMaxImageGeneratorNode({
               error={primaryImage?.error || feedback}
               onRetry={
                 primaryImage &&
-                ((primaryImage.assetKind === "cutout" && primaryImage.cutoutSourceImageId) ||
-                  (primaryImage.taskId && primaryImage.slotId))
+                primaryImage.assetKind === "cutout" &&
+                primaryImage.cutoutSourceImageId
                   ? () => primaryImageActions.onRetry?.(primaryImage.id)
                   : canSubmit
                     ? () => submit()
-                    : undefined
+                    : primaryImage && primaryImage.taskId && primaryImage.slotId
+                      ? () => primaryImageActions.onRetry?.(primaryImage.id)
+                      : undefined
               }
             />
           ) : (
@@ -645,7 +716,7 @@ function MiniMaxImageGeneratorNode({
               className="minimax-image-empty"
               frameClassName="minimax-image-dropzone"
               icon={<ImagePlus size={22} strokeWidth={1.75} />}
-              hint={feedback || "拖入图片，或点击输入提示词生成"}
+              hint={feedback || (isZh ? "拖入图片，或点击输入提示词生成" : "Drop an image or enter a prompt below")}
             />
           )}
 
@@ -675,11 +746,15 @@ function MiniMaxImageGeneratorNode({
                       className="has-label loom-tooltip"
                       data-tooltip={xy().cutoutTitle}
                       aria-label={xy().cutout}
-                      disabled={Boolean(primaryImage.cutoutTaskId)}
+                      disabled={primaryImageCutoutBusy ?? Boolean(primaryImage.cutoutTaskId)}
                       onClick={() => primaryImageActions.onCutout?.(primaryImage.id)}
                     >
                       <CutoutIcon />
-                      <span>{primaryImage.cutoutTaskId ? xy().cuttingOut : xy().cutout}</span>
+                      <span>
+                        {(primaryImageCutoutBusy ?? Boolean(primaryImage.cutoutTaskId))
+                          ? xy().cuttingOut
+                          : xy().cutout}
+                      </span>
                     </Button>
                   )}
                   <Button
@@ -729,7 +804,7 @@ function MiniMaxImageGeneratorNode({
                     extraItems={[
                       {
                         id: "rotate-image",
-                        label: "旋转 90°",
+                        label: isZh ? "旋转 90°" : "Rotate 90°",
                         icon: <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />,
                         disabled: Boolean(primaryImageCropSaving),
                         onSelect: () => {
@@ -830,170 +905,180 @@ function MiniMaxImageGeneratorNode({
               error={primaryImage?.error || feedback || xy().thisGenFailedKept}
               onRetry={
                 primaryImage &&
-                ((primaryImage.assetKind === "cutout" && primaryImage.cutoutSourceImageId) ||
-                  (primaryImage.taskId && primaryImage.slotId))
+                primaryImage.assetKind === "cutout" &&
+                primaryImage.cutoutSourceImageId
                   ? () => primaryImageActions.onRetry?.(primaryImage.id)
                   : canSubmit
                     ? () => submit()
-                    : undefined
+                    : primaryImage && primaryImage.taskId && primaryImage.slotId
+                      ? () => primaryImageActions.onRetry?.(primaryImage.id)
+                      : undefined
               }
             />
           ) : null}
         </div>
         {selected && !cropping && !adjusting && !annotating && !rotating && (
-          <CanvasComposerShell
+          <CanvasCardComposer
             ownerId={instance.id}
+            variant="image"
             expanded={expanded}
+            onToggleExpand={() => setExpanded((value) => !value)}
+            dataActionUiId="visual-image-composer"
             onSubmit={(event) => {
               event.preventDefault();
               submit();
             }}
-            data-action-ui-id="visual-image-composer"
-          >
-            <CanvasComposerHeader
-              attachmentsLabel={xy().referenceAssets}
-              addLabel={xy().addReference}
-              addDisabled={generating}
-              expanded={expanded}
-              onExpand={() => setExpanded((value) => !value)}
-              onAdd={() => setResourcePickerOpen(true)}
-            >
-              {draft.attachments.map((attachment, idx) => (
-                <CanvasComposerAttachment
-                  key={attachment.path}
-                  name={attachment.name}
-                  mimeType={attachment.mimeType}
-                  src={
-                    attachment.mimeType.startsWith("image/")
-                      ? imageFileUrl(attachment.path)
-                      : undefined
-                  }
-                  indexLabel={draft.attachments.length > 1 ? String(idx + 1) : undefined}
-                  draggable={draft.attachments.length > 1 && !generating}
-                  dropTarget={
-                    dropAttachmentPath === attachment.path &&
-                    draggingAttachmentPath !== attachment.path
-                  }
-                  onDragStart={() => setDraggingAttachmentPath(attachment.path)}
-                  onDragOver={(event) => {
-                    if (!draggingAttachmentPath || draggingAttachmentPath === attachment.path)
-                      return;
-                    event.preventDefault();
-                    setDropAttachmentPath(attachment.path);
-                  }}
-                  onDragLeave={() => {
-                    if (dropAttachmentPath === attachment.path) setDropAttachmentPath(null);
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    if (draggingAttachmentPath && draggingAttachmentPath !== attachment.path) {
-                      const nextOrder = reorderAttachmentPaths(
-                        draft.attachments.map((entry) => entry.path),
-                        draggingAttachmentPath,
-                        attachment.path,
-                      );
-                      const byPath = new Map(draft.attachments.map((entry) => [entry.path, entry]));
-                      const reordered = nextOrder
-                        .map((path) => byPath.get(path))
-                        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
-                      onDraftPatch(instance.id, {
-                        attachments: reordered,
-                        attachmentOrder: nextOrder,
-                      });
-                    }
-                    setDraggingAttachmentPath(null);
-                    setDropAttachmentPath(null);
-                  }}
-                  onDragEnd={() => {
-                    setDraggingAttachmentPath(null);
-                    setDropAttachmentPath(null);
-                  }}
-                >
-                  {!generating && !attachment.sourceNodeId && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={xy().removeAttachment(attachment.name)}
-                      onClick={() => onRemoveAttachment(instance.id, attachment.path)}
-                    >
-                      ×
-                    </Button>
-                  )}
-                </CanvasComposerAttachment>
-              ))}
-            </CanvasComposerHeader>
-
-            <div className="minimax-image-prompt-wrap">
-              <CompositionSafeTextarea
-                value={draft.text}
+            editor={
+              <RichInlineSurface
+                editorRef={visualInlineEditor.editorRef}
+                value={visualInlineEditor.richValue}
+                tokens={visualInlineEditor.tokens}
                 maxLength={7500}
                 disabled={generating}
                 placeholder={xy().describeWanted}
-                aria-label={xy().imagePrompt}
-                onValueChange={(text) => onDraftChange(instance.id, text)}
+                ariaLabel={xy().imagePrompt}
+                className="loom-card-composer-editor"
+                onChange={visualInlineEditor.handleEditorChange}
                 onKeyDown={(event) => {
-                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
                     submit();
                   }
                 }}
+                renderToken={(token, { focusCaret }) => {
+                  const attachment = attachmentByPath.get(token.id);
+                  if (!attachment) return null;
+                  const canRemove = !generating && !attachment.sourceNodeId;
+                  if (attachment.mimeType.startsWith("image/")) {
+                    const idx = visualImageOrder.get(token.id);
+                    const draggable = draft.attachments.length > 1 && !generating;
+                    return (
+                      <RichInlineImageChip
+                        src={imageFileUrl(attachment.path)}
+                        alt={attachment.name}
+                        badge={idx ? (isZh ? `图${idx}` : `Image${idx}`) : undefined}
+                        title={
+                          draggable
+                            ? `${attachment.name} · ${cr().dragToReorderInput}`
+                            : attachment.name
+                        }
+                        draggable={draggable}
+                        dropTarget={
+                          dropAttachmentPath === attachment.path &&
+                          draggingAttachmentPath !== attachment.path
+                        }
+                        onDragStart={() => setDraggingAttachmentPath(attachment.path)}
+                        onDragOver={(event) => {
+                          if (!draggingAttachmentPath || draggingAttachmentPath === attachment.path)
+                            return;
+                          event.preventDefault();
+                          setDropAttachmentPath(attachment.path);
+                        }}
+                        onDragLeave={() => {
+                          if (dropAttachmentPath === attachment.path) setDropAttachmentPath(null);
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (
+                            draggingAttachmentPath &&
+                            draggingAttachmentPath !== attachment.path
+                          ) {
+                            const nextOrder = reorderAttachmentPaths(
+                              draft.attachments.map((entry) => entry.path),
+                              draggingAttachmentPath,
+                              attachment.path,
+                            );
+                            const byPath = new Map(
+                              draft.attachments.map((entry) => [entry.path, entry]),
+                            );
+                            const reordered = nextOrder
+                              .map((path) => byPath.get(path))
+                              .filter((entry): entry is NonNullable<typeof entry> =>
+                                Boolean(entry),
+                              );
+                            onDraftPatch(instance.id, {
+                              attachments: reordered,
+                              attachmentOrder: nextOrder,
+                            });
+                          }
+                          setDraggingAttachmentPath(null);
+                          setDropAttachmentPath(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingAttachmentPath(null);
+                          setDropAttachmentPath(null);
+                        }}
+                        onFocusEdge={(side) =>
+                          focusCaret(side === "before" ? token.start : token.end)
+                        }
+                        onRemove={
+                          canRemove ? () => visualInlineEditor.removeItemById(token.id) : undefined
+                        }
+                        removeLabel={xy().removeAttachment(attachment.name)}
+                      />
+                    );
+                  }
+                  return (
+                    <RichInlinePillChip
+                      label={attachment.name}
+                      icon={<FileText size={13} strokeWidth={1.75} />}
+                      onFocusEdge={(side) =>
+                        focusCaret(side === "before" ? token.start : token.end)
+                      }
+                      onRemove={
+                        canRemove ? () => visualInlineEditor.removeItemById(token.id) : undefined
+                      }
+                      removeLabel={xy().removeAttachment(attachment.name)}
+                    />
+                  );
+                }}
               />
-              <span className="minimax-image-prompt-count">{draft.text.length} / 7500</span>
-            </div>
-
-            <div className="minimax-image-toolbar">
-              <div className="minimax-image-toolbar-left">
-                <ImageGenerationOptionControls
-                  model={selectedModel}
-                  modelOptions={modelOptions}
-                  ratio={selectedRatio}
-                  ratioOptions={VISUAL_RATIOS}
-                  selectedRatios={[selectedRatio]}
-                  resolution={selectedResolution}
-                  resolutionOptions={VISUAL_RESOLUTIONS}
-                  onModelChange={(model) =>
-                    onDraftPatch(instance.id, { models: [model as VisualModel] })
-                  }
-                  onRatioChange={(ratio) =>
-                    onDraftPatch(instance.id, {
-                      imageRatio: ratio as VisualRatio,
-                      imageRatios: [ratio as VisualRatio],
-                    })
-                  }
-                  onResolutionChange={(resolution) =>
-                    onDraftPatch(instance.id, { imageResolution: resolution as VisualResolution })
-                  }
-                  count={imageCount}
-                  onCountChange={(imageCount) => onDraftPatch(instance.id, { imageCount })}
-                />
-              </div>
-
-              <div className="minimax-image-toolbar-right">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="icon"
-                  className="minimax-image-submit"
-                  disabled={!canSubmit}
-                  aria-busy={generating}
-                  aria-label={generating ? xy().generatingImage : xy().generateImage}
-                  title={
-                    !modelAvailable
-                      ? xy().selectAvailableModel
-                      : canSubmit
-                        ? xy().generateImage
-                        : xy().needPrompt
-                  }
-                >
-                  {generating ? (
-                    <span className="minimax-image-submit-spinner" aria-hidden="true" />
-                  ) : (
-                    <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                </Button>
-              </div>
-            </div>
-          </CanvasComposerShell>
+            }
+            showAddButton
+            addLabel={xy().addReference}
+            addDisabled={generating}
+            onAddPointerDown={visualInlineEditor.captureSelection}
+            onAdd={() => setResourcePickerOpen(true)}
+            toolbarLeft={
+              <ImageGenerationOptionControls
+                model={selectedModel}
+                modelOptions={modelOptions}
+                ratio={selectedRatio}
+                ratioOptions={VISUAL_RATIOS}
+                selectedRatios={[selectedRatio]}
+                resolution={selectedResolution}
+                resolutionOptions={VISUAL_RESOLUTIONS}
+                onModelChange={(model) =>
+                  onDraftPatch(instance.id, { models: [model as VisualModel] })
+                }
+                onRatioChange={(ratio) =>
+                  onDraftPatch(instance.id, {
+                    imageRatio: ratio as VisualRatio,
+                    imageRatios: [ratio as VisualRatio],
+                  })
+                }
+                onResolutionChange={(resolution) =>
+                  onDraftPatch(instance.id, { imageResolution: resolution as VisualResolution })
+                }
+                count={imageCount}
+                onCountChange={(imageCount) => onDraftPatch(instance.id, { imageCount })}
+              />
+            }
+            charCount={visualInlineEditor.visibleCharCount}
+            maxLength={7500}
+            submitDisabled={!canSubmit}
+            submitBusy={generating}
+            submitLabel={generating ? xy().generatingImage : xy().generateImage}
+            submitTitle={
+              !modelAvailable
+                ? xy().selectAvailableModel
+                : canSubmit
+                  ? xy().generateImage
+                  : xy().needPrompt
+            }
+            submitButtonClassName="minimax-image-submit"
+          />
         )}
         <Handle
           type="target"
@@ -1030,10 +1115,13 @@ function MiniMaxImageGeneratorNode({
   );
 }
 
-function WorkbenchCardNode(props: NodeProps<Node<WorkbenchCardData>>) {
-  if (props.data.instance.kind === "plan") return null;
-  return <OtherWorkbenchCardNode {...props} />;
-}
+const WorkbenchCardNode = React.memo(
+  function WorkbenchCardNode(props: NodeProps<Node<WorkbenchCardData>>) {
+    if (props.data.instance.kind === "plan") return null;
+    return <OtherWorkbenchCardNode {...props} />;
+  },
+  (previous, next) => previous.data === next.data && previous.selected === next.selected,
+);
 
 function OtherWorkbenchCardNode({ data, selected }: NodeProps<Node<WorkbenchCardData>>) {
   if (data.instance.kind === "visual") {
@@ -1350,7 +1438,8 @@ function ProcessRoundEvaluation({
  * 评测自动修改触发的意见（以「关联评测」开头）内容与下方评测卡完全重复，
  * 这里直接不显示，详情看本轮评测卡即可，避免画布冗余。
  */
-function WorkflowStageNode({ id, data }: NodeProps<Node<WorkflowStageData>>) {
+const WorkflowStageNode = React.memo(
+  function WorkflowStageNode({ id, data }: NodeProps<Node<WorkflowStageData>>) {
   const connections = useNodeConnections({ id, handleType: "source" });
   const connectedSourceHandles = connections.flatMap((connection) =>
     connection.sourceHandle ? [connection.sourceHandle] : [],
@@ -1422,7 +1511,12 @@ function WorkflowStageNode({ id, data }: NodeProps<Node<WorkflowStageData>>) {
       <CanvasNodeActions onRemove={data.onRemove} removeLabel={xy().deletePlanCard} />
     </>
   );
-}
+  },
+  (previous, next) =>
+    previous.id === next.id &&
+    previous.data === next.data &&
+    previous.selected === next.selected,
+);
 
 /**
  * 生成中的占位卡：骨架屏 + 一句在等什么。
@@ -1431,7 +1525,8 @@ function WorkflowStageNode({ id, data }: NodeProps<Node<WorkflowStageData>>) {
  * 这样它和随后顶替它的真结果卡是同一个外形，切换时不会突然换一张卡。
  * 没有任何按钮——这个阶段用户没什么可操作的，给按钮只会让人点了没反应。
  */
-function WorkflowPendingNode({ data }: NodeProps<Node<WorkflowPendingData>>) {
+const WorkflowPendingNode = React.memo(
+  function WorkflowPendingNode({ data }: NodeProps<Node<WorkflowPendingData>>) {
   const failed = data.status === "failed";
   return (
     <article className={`canvas-node workflow-pending-card status-${failed ? "failed" : "review"}`}>
@@ -1462,7 +1557,9 @@ function WorkflowPendingNode({ data }: NodeProps<Node<WorkflowPendingData>>) {
       </div>
     </article>
   );
-}
+  },
+  (previous, next) => previous.data === next.data && previous.selected === next.selected,
+);
 
 const nodeTypes = {
   workbenchCard: WorkbenchCardNode,
@@ -1503,19 +1600,25 @@ const FLOW_CONNECTION_LINE_STYLE = {
   stroke: "var(--canvas-edge-active, #98a2b3)",
   strokeWidth: 1.35,
 };
+const FLOW_MULTI_SELECT_KEYS = ["Shift", "Meta", "Control"];
+const FLOW_PAN_ON_DRAG_HAND = [0, 1];
+const FLOW_PAN_ON_DRAG_POINTER = [1];
 
 function toRFEdges(edges: CanvasEdge[]): Edge[] {
-  return edges.map((edge) => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    sourceHandle: stableCanvasHandleId(edge.sourceHandle) ?? undefined,
-    targetHandle: stableCanvasHandleId(edge.targetHandle) ?? undefined,
-    data: { ...edge.data, generated: isGeneratedCanvasEdge(edge.id) },
-    reconnectable: !isGeneratedCanvasEdge(edge.id),
-    deletable: !isGeneratedCanvasEdge(edge.id),
-    zIndex: -1,
-  }));
+  return edges.map((edge) => {
+    const structural = isStructuralCanvasEdge(edge);
+    return {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: stableCanvasHandleId(edge.sourceHandle) ?? undefined,
+      targetHandle: stableCanvasHandleId(edge.targetHandle) ?? undefined,
+      data: { ...edge.data, generated: structural },
+      reconnectable: !structural,
+      deletable: !structural,
+      zIndex: -1,
+    };
+  });
 }
 
 function fromRFEdges(edges: Edge[]): CanvasEdge[] {
@@ -1549,7 +1652,8 @@ function edgesEqual(a: CanvasEdge[], b: CanvasEdge[]) {
       edge.target === b[index]?.target &&
       (edge.sourceHandle ?? null) === (b[index]?.sourceHandle ?? null) &&
       (edge.targetHandle ?? null) === (b[index]?.targetHandle ?? null) &&
-      Boolean(edge.data?.paused) === Boolean(b[index]?.data?.paused),
+      Boolean(edge.data?.paused) === Boolean(b[index]?.data?.paused) &&
+      resolveCanvasEdgeKind(edge) === resolveCanvasEdgeKind(b[index]!),
   );
 }
 
@@ -1571,8 +1675,10 @@ type CanvasSurfaceProps = {
   getTaskDraft?: (instanceId: string) => TaskDraft | undefined;
   onPasteClipboard?: (
     snapshot: CanvasClipboardSnapshot,
-    options?: { anchor?: { x: number; y: number } },
+    options?: { anchor?: { x: number; y: number }; cascadeStep?: number; suppressFocus?: boolean },
   ) => { createdIds: string[]; nextSnapshot: CanvasClipboardSnapshot } | null;
+  onBatchSaveAssets?: (nodeIds: readonly string[]) => void;
+  onBatchDownload?: (nodeIds: readonly string[]) => void;
   onProjectFileDrop?: (
     file: ProjectFileDragPayload,
     flowPosition: { x: number; y: number },
@@ -1601,6 +1707,88 @@ type CanvasSurfaceProps = {
   empty?: boolean;
 };
 
+type AlignmentGuidesStore = {
+  get: () => CanvasAlignmentGuide[];
+  set: (next: CanvasAlignmentGuide[]) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+function sameAlignmentGuides(
+  a: readonly CanvasAlignmentGuide[],
+  b: readonly CanvasAlignmentGuide[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const ga = a[i]!;
+    const gb = b[i]!;
+    if (
+      ga.orientation !== gb.orientation ||
+      ga.pos !== gb.pos ||
+      ga.from !== gb.from ||
+      ga.to !== gb.to
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function createAlignmentGuidesStore(): AlignmentGuidesStore {
+  let current: CanvasAlignmentGuide[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    get: () => current,
+    set: (next) => {
+      if (sameAlignmentGuides(current, next)) return;
+      current = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+const SmartAlignmentGuidesLayer = React.memo(function SmartAlignmentGuidesLayer({
+  store,
+}: {
+  store: AlignmentGuidesStore;
+}) {
+  const guides = React.useSyncExternalStore(store.subscribe, store.get, store.get);
+  return (
+    <ViewportPortal>
+      <div className="canvas-smart-guides-layer" aria-hidden="true">
+        {guides.map((guide, index) => {
+          const start = Math.min(guide.from, guide.to);
+          const span = Math.max(0, Math.abs(guide.to - guide.from));
+          return guide.orientation === "vertical" ? (
+            <div
+              key={`v-${index}`}
+              className="canvas-smart-guide-line is-vertical"
+              style={{
+                transform: `translate3d(${guide.pos}px, ${start}px, 0)`,
+                height: `${span}px`,
+              }}
+            />
+          ) : (
+            <div
+              key={`h-${index}`}
+              className="canvas-smart-guide-line is-horizontal"
+              style={{
+                transform: `translate3d(${start}px, ${guide.pos}px, 0)`,
+                width: `${span}px`,
+              }}
+            />
+          );
+        })}
+      </div>
+    </ViewportPortal>
+  );
+});
+
 function CanvasSurface({
   nodes: desiredNodes,
   edges: desiredEdges,
@@ -1618,6 +1806,8 @@ function CanvasSurface({
   onPasteText,
   getTaskDraft,
   onPasteClipboard,
+  onBatchSaveAssets,
+  onBatchDownload,
   onProjectFileDrop,
   onAddNode,
   onGroupSelectedImages,
@@ -1643,8 +1833,35 @@ function CanvasSurface({
   const [isFileDrag, setIsFileDrag] = React.useState(false);
   const [isConnecting, setIsConnecting] = React.useState(false);
   const [hoveredEdgeId, setHoveredEdgeId] = React.useState<string | null>(null);
+  const hoveredEdgeTimerRef = React.useRef<number | null>(null);
+  const [tidyReviewVisible, setTidyReviewVisible] = React.useState(false);
+  const altDragClonedRef = React.useRef(false);
   const [hoveredNodeId, setHoveredNodeId] = React.useState<string | null>(null);
-  const [alignmentGuides, setAlignmentGuides] = React.useState<CanvasAlignmentGuide[]>([]);
+  const hoveredNodeTimerRef = React.useRef<number | null>(null);
+  const clearHoverTimers = React.useCallback(() => {
+    if (hoveredNodeTimerRef.current !== null) {
+      window.clearTimeout(hoveredNodeTimerRef.current);
+      hoveredNodeTimerRef.current = null;
+    }
+    if (hoveredEdgeTimerRef.current !== null) {
+      window.clearTimeout(hoveredEdgeTimerRef.current);
+      hoveredEdgeTimerRef.current = null;
+    }
+  }, []);
+  React.useEffect(() => clearHoverTimers, [clearHoverTimers]);
+  const alignmentGuidesStoreRef = React.useRef<AlignmentGuidesStore | null>(null);
+  if (!alignmentGuidesStoreRef.current) {
+    alignmentGuidesStoreRef.current = createAlignmentGuidesStore();
+  }
+  const dragOtherBoxesCacheRef = React.useRef<{
+    dragNodeId: string;
+    boxes: CanvasNodeBox[];
+  } | null>(null);
+  const gpuDragSessionRef = React.useRef<GpuDragSession | null>(null);
+  const lastCommittedGpuDragPositionsRef = React.useRef<Map<string, { x: number; y: number }> | null>(
+    null,
+  );
+  const lastPersistedViewportRef = React.useRef<CanvasViewport | null>(null);
   const [contextMenu, setContextMenu] = React.useState<{
     open: boolean;
     x: number;
@@ -1683,22 +1900,25 @@ function CanvasSurface({
     }
   }, [lockedStorageKey, persistedLockedIds, setPersistedLockedIds]);
   React.useEffect(() => {
-    const onAltDown = (event: KeyboardEvent) => {
-      if (event.key === "Alt") altKeyDownRef.current = true;
+    const syncAlt = (event: KeyboardEvent | PointerEvent | MouseEvent) => {
+      altKeyDownRef.current = Boolean(event.altKey);
     };
-    const onAltUp = (event: KeyboardEvent) => {
-      if (event.key === "Alt") altKeyDownRef.current = false;
-    };
-    const onBlur = () => {
+    const clearAlt = () => {
       altKeyDownRef.current = false;
     };
-    window.addEventListener("keydown", onAltDown);
-    window.addEventListener("keyup", onAltUp);
-    window.addEventListener("blur", onBlur);
+    window.addEventListener("keydown", syncAlt, true);
+    window.addEventListener("keyup", syncAlt, true);
+    window.addEventListener("pointerdown", syncAlt, true);
+    window.addEventListener("mousedown", syncAlt, true);
+    window.addEventListener("blur", clearAlt);
+    document.addEventListener("visibilitychange", clearAlt);
     return () => {
-      window.removeEventListener("keydown", onAltDown);
-      window.removeEventListener("keyup", onAltUp);
-      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("keydown", syncAlt, true);
+      window.removeEventListener("keyup", syncAlt, true);
+      window.removeEventListener("pointerdown", syncAlt, true);
+      window.removeEventListener("mousedown", syncAlt, true);
+      window.removeEventListener("blur", clearAlt);
+      document.removeEventListener("visibilitychange", clearAlt);
     };
   }, []);
   const [connectionNotice, setConnectionNotice] = React.useState("");
@@ -1741,11 +1961,17 @@ function CanvasSurface({
     committedSelectedIdsKeyRef.current = selectedIdsKey;
   }
   const committedSelectedIdsKey = committedSelectedIdsKeyRef.current;
+  const draggingRef = React.useRef(false);
   const minimapNodesRef = React.useRef(nodes);
-  if (!isMarqueeSelecting) {
+  if (!isMarqueeSelecting && !draggingRef.current) {
     minimapNodesRef.current = nodes;
   }
   const minimapNodes = minimapNodesRef.current;
+  const toolbarSelectedNodesRef = React.useRef(selectedNodes);
+  if (!isMarqueeSelecting && !draggingRef.current) {
+    toolbarSelectedNodesRef.current = selectedNodes;
+  }
+  const toolbarSelectedNodes = toolbarSelectedNodesRef.current;
   const selectedImageIds = React.useMemo(
     () =>
       selectedNodes.every((node) => node.type === "imageAsset" && !node.parentId)
@@ -1771,15 +1997,20 @@ function CanvasSurface({
   }, [fitView]);
   const flowWidth = useStore((state) => state.width);
   const flowHeight = useStore((state) => state.height);
-  const draggingRef = React.useRef(false);
   const movingRef = React.useRef(false);
   const wheelGesturingRef = React.useRef(false);
   const commitLiveWheelZoomRef = React.useRef<(() => void) | null>(null);
   const interactionActiveRef = React.useRef(false);
   const movementIdleTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const setCanvasInteractionActive = useCanvasInteractionActivity();
+  const movingClassActiveRef = React.useRef(false);
   const syncInteractionActivity = React.useCallback(() => {
-    const active = draggingRef.current || movingRef.current || selectingRef.current;
+    const moving = movingRef.current;
+    if (movingClassActiveRef.current !== moving) {
+      movingClassActiveRef.current = moving;
+      canvasRootRef.current?.classList.toggle("is-moving", moving);
+    }
+    const active = draggingRef.current || moving || selectingRef.current;
     if (interactionActiveRef.current === active) return;
     interactionActiveRef.current = active;
     canvasRootRef.current?.classList.toggle("is-interacting", active);
@@ -1789,6 +2020,10 @@ function CanvasSurface({
   React.useEffect(
     () => () => {
       if (movementIdleTimer.current) clearTimeout(movementIdleTimer.current);
+      if (gpuDragSessionRef.current) {
+        cleanupGpuDragSession(gpuDragSessionRef.current, canvasRootRef.current);
+        gpuDragSessionRef.current = null;
+      }
       interactionActiveRef.current = false;
       setCanvasInteractionActive(false);
     },
@@ -1820,12 +2055,13 @@ function CanvasSurface({
 
   const focusNodesById = React.useCallback(
     (nodeIds: string[]) => {
+      const currentNodes = liveDragNodes.current;
       const wanted = new Set(nodeIds);
-      const targets = nodes.filter((node) => wanted.has(node.id));
+      const targets = currentNodes.filter((node) => wanted.has(node.id));
       if (targets.length === 0) return false;
       if (targets.length === 1) {
         const target = targets[0]!;
-        const byId = new Map(nodes.map((n) => [n.id, n]));
+        const byId = new Map(currentNodes.map((n) => [n.id, n]));
         let worldX = target.position.x;
         let worldY = target.position.y;
         let cursor = target.parentId ? byId.get(target.parentId) : undefined;
@@ -1862,12 +2098,12 @@ function CanvasSurface({
       });
       return true;
     },
-    [fitView, flowHeight, flowWidth, nodes, setViewport],
+    [fitView, flowHeight, flowWidth, setViewport],
   );
 
   const activateNodeById = React.useCallback(
     (nodeId: string) => {
-      const target = nodes.find((node) => node.id === nodeId);
+      const target = liveDragNodes.current.find((node) => node.id === nodeId);
       if (!target) {
         pendingActivationNodeIdRef.current = nodeId;
         return false;
@@ -1875,7 +2111,9 @@ function CanvasSurface({
       pendingActivationNodeIdRef.current = null;
       selectedNodeIdsRef.current = new Set([nodeId]);
       setEdges((current) =>
-        current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
+        current.some((edge) => edge.selected)
+          ? current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge))
+          : current,
       );
       const active = document.activeElement;
       if (
@@ -1891,13 +2129,13 @@ function CanvasSurface({
       );
       return true;
     },
-    [nodes, setNodes],
+    [setNodes],
   );
 
   React.useEffect(() => {
     const pendingNodeId = pendingActivationNodeIdRef.current;
     if (pendingNodeId) activateNodeById(pendingNodeId);
-  }, [activateNodeById]);
+  }, [activateNodeById, nodes]);
 
   // interactionMode 由上层注入：可含「空格按住」的临时抓手
   const isHandMode = interactionMode === "hand";
@@ -1924,12 +2162,13 @@ function CanvasSurface({
       if (detail?.projectId && detail.projectId !== getCanvasHostContext().projectId) return;
       const fileName = normalizedProjectFilePath(detail?.fileName);
       if (!fileName) return;
-      const ids = projectFileNodeIds(nodes, fileName);
+      const currentNodes = liveDragNodes.current;
+      const ids = projectFileNodeIds(currentNodes, fileName);
       const currentIndex = ids.findIndex((id) =>
-        nodes.some((node) => node.id === id && node.selected),
+        currentNodes.some((node) => node.id === id && node.selected),
       );
       const targetId = ids[(currentIndex + 1) % ids.length];
-      const target = targetId ? nodes.find((node) => node.id === targetId) : undefined;
+      const target = targetId ? currentNodes.find((node) => node.id === targetId) : undefined;
       emitLoomCanvasEvent("loom:project-file-location-result", {
         fileName: detail.fileName,
         found: Boolean(target),
@@ -1946,7 +2185,7 @@ function CanvasSurface({
         });
       });
     });
-  }, [fitView, nodes, setNodes]);
+  }, [fitView, setNodes]);
 
   const [aiHighlightIds, setAiHighlightIds] = React.useState<readonly string[]>([]);
   const aiHighlightTimerRef = React.useRef<number | null>(null);
@@ -1977,10 +2216,14 @@ function CanvasSurface({
     [],
   );
 
+  const lastEmittedSelectionSignatureRef = React.useRef("");
   React.useEffect(() => {
     const selectedIds: string[] = JSON.parse(committedSelectedIdsKey);
     const idSet = new Set(selectedIds);
     const selectedMeta = desiredNodes.filter((node) => idSet.has(node.id)).map(resolveNodeSummary);
+    const signature = JSON.stringify([selectedIds, selectedMeta]);
+    if (signature === lastEmittedSelectionSignatureRef.current) return;
+    lastEmittedSelectionSignatureRef.current = signature;
     emitLoomCanvasEvent("loom:canvas-selection-changed", {
       selectedIds,
       selectedNodes: selectedMeta,
@@ -2118,7 +2361,7 @@ function CanvasSurface({
             : [];
       if (ids.length === 0) return;
       const idSet = new Set(ids);
-      const targets = nodes.filter((node) => idSet.has(node.id));
+      const targets = liveDragNodes.current.filter((node) => idSet.has(node.id));
       if (targets.length === 0) {
         pendingLocateRef.current = { ids, expiresAt: Date.now() + 6000 };
         return;
@@ -2143,7 +2386,7 @@ function CanvasSurface({
       if (Array.isArray(detail?.nodeIds) && detail.nodeIds.length > 0) {
         flashAiHighlight(detail.nodeIds, 3400);
         const idSet = new Set(detail.nodeIds);
-        const touchedNodes = nodes.filter((node) => idSet.has(node.id));
+        const touchedNodes = liveDragNodes.current.filter((node) => idSet.has(node.id));
         const root = canvasRootRef.current;
         let offscreen = false;
         if (root && touchedNodes.length > 0) {
@@ -2208,7 +2451,7 @@ function CanvasSurface({
       offLocateNode();
       offAiTouched();
     };
-  }, [fitView, flashAiHighlight, getViewport, nodes, resolveNodeSummary, scheduleFitToNodeIds, setNodes]);
+  }, [fitView, flashAiHighlight, getViewport, resolveNodeSummary, scheduleFitToNodeIds, setNodes]);
 
   const [deliverableNodeIds, setDeliverableNodeIds] = React.useState<Set<string>>(() => new Set());
 
@@ -2321,7 +2564,7 @@ function CanvasSurface({
             endpointStates.get(edge.target)!.edgeFloor,
             isRelated && hasLineageFocus ? 12 : -1,
           ),
-          ariaLabel: `${titles.get(edge.source) ?? xy().source} → ${titles.get(edge.target) ?? xy().target}，${isGeneratedCanvasEdge(edge.id) ? xy().genSource : xy().assetRef}`,
+          ariaLabel: `${titles.get(edge.source) ?? xy().source} → ${titles.get(edge.target) ?? xy().target}，${isStructuralCanvasEdge(edge) ? xy().genSource : isProvenanceCanvasEdge(edge) ? cr().provenanceLink : xy().assetRef}`,
           data: {
             ...edge.data,
             sourceTitle: titles.get(edge.source),
@@ -2330,7 +2573,9 @@ function CanvasSurface({
           },
           className: [
             edge.id === hoveredEdgeId ? "is-hover-highlight" : "",
-            edge.data?.paused ? "is-paused" : "",
+            isStructuralCanvasEdge(edge) ? "is-structural" : "",
+            isProvenanceCanvasEdge(edge) ? "is-provenance" : "",
+            isDataFlowCanvasEdge(edge) && edge.data?.paused ? "is-paused" : "",
             hasLineageFocus
               ? isUpstream
                 ? "is-related is-lineage-upstream"
@@ -2472,6 +2717,25 @@ function CanvasSurface({
     desiredNodePositionsRef.current = new Map(
       desiredNodes.map((node) => [node.id, { x: node.position.x, y: node.position.y }]),
     );
+    const pendingActivationId = pendingActivationNodeIdRef.current;
+    const shouldActivatePending =
+      Boolean(pendingActivationId) && desiredNodes.some((node) => node.id === pendingActivationId);
+    if (shouldActivatePending && pendingActivationId) {
+      pendingActivationNodeIdRef.current = null;
+      selectedNodeIdsRef.current = new Set([pendingActivationId]);
+      setEdges((current) =>
+        current.some((edge) => edge.selected)
+          ? current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge))
+          : current,
+      );
+      const active = document.activeElement;
+      if (
+        !(active instanceof HTMLElement) ||
+        active.closest(".react-flow__node")?.getAttribute("data-id") !== pendingActivationId
+      ) {
+        canvasRootRef.current?.focus({ preventScroll: true });
+      }
+    }
     setNodes((currentNodes) => {
       const currentById = new Map(currentNodes.map((node) => [node.id, node]));
       let changed = currentNodes.length !== desiredNodes.length;
@@ -2479,7 +2743,9 @@ function CanvasSurface({
         const existing = currentById.get(desired.id);
         if (!existing) {
           changed = true;
-          return desired;
+          return shouldActivatePending
+            ? { ...desired, selected: desired.id === pendingActivationId }
+            : desired;
         }
         const previousDesiredPosition = previousDesiredPositions.get(desired.id);
         const positionChangedUpstream =
@@ -2498,7 +2764,15 @@ function CanvasSurface({
           positionChangedUpstream || parentRebased || existing.parentId !== desired.parentId
             ? desired
             : { ...desired, position: existing.position };
-        if (sameNode(existing, reconciledDesired)) return existing;
+        const nextSelected = shouldActivatePending
+          ? desired.id === pendingActivationId
+          : (reconciledDesired.selected ?? existing.selected);
+        if (
+          sameNode(existing, reconciledDesired) &&
+          Boolean(existing.selected) === Boolean(nextSelected)
+        ) {
+          return existing;
+        }
         changed = true;
         const desiredW = nodeDim(reconciledDesired, "width");
         const desiredH = nodeDim(reconciledDesired, "height");
@@ -2511,7 +2785,7 @@ function CanvasSurface({
           ...(desiredH !== undefined ? { height: desiredH } : {}),
           parentId: reconciledDesired.parentId,
           hidden: reconciledDesired.hidden,
-          selected: reconciledDesired.selected ?? existing.selected,
+          selected: nextSelected,
           measured:
             sizeChanged && desiredW !== undefined && desiredH !== undefined
               ? { width: desiredW, height: desiredH }
@@ -2602,7 +2876,7 @@ function CanvasSurface({
     const previousById = new Map(edgesRef.current.map((edge) => [edge.id, edge]));
     const next = toRFEdges(desiredEdges).map((edge) => {
       const prev = previousById.get(edge.id);
-      const isNew = edgeSyncReadyRef.current && !prev && !isGeneratedCanvasEdge(edge.id);
+      const isNew = edgeSyncReadyRef.current && !prev && !isStructuralCanvasEdge(edge);
       return {
         ...edge,
         ...(prev?.selected ? { selected: true } : {}),
@@ -2625,6 +2899,7 @@ function CanvasSurface({
           Boolean(prev.selected) === Boolean(edge.selected) &&
           Boolean(prev.data?.paused) === Boolean(edge.data?.paused) &&
           Boolean(prev.data?.skipSourceContext) === Boolean(edge.data?.skipSourceContext) &&
+          resolveCanvasEdgeKind(prev) === resolveCanvasEdgeKind(edge) &&
           prev.data?.payloadSummary === edge.data?.payloadSummary &&
           prev.data?.connectedAt === edge.data?.connectedAt
         );
@@ -2639,6 +2914,16 @@ function CanvasSurface({
     // flight. Ignore the old viewport bundled in that response; onMoveEnd will
     // persist the animation's final viewport once it has settled.
     if (performance.now() < focusViewportLockUntilRef.current) return;
+    const echoed = lastPersistedViewportRef.current;
+    if (
+      echoed &&
+      Math.abs(echoed.x - viewport.x) < 0.5 &&
+      Math.abs(echoed.y - viewport.y) < 0.5 &&
+      Math.abs(echoed.scale - viewport.scale) < 0.0005
+    ) {
+      viewportReady.current = true;
+      return;
+    }
     const next = { x: viewport.x, y: viewport.y, zoom: viewport.scale };
     void setViewport(next);
     viewportReady.current = true;
@@ -2730,10 +3015,51 @@ function CanvasSurface({
 
   const sortByTaskType = React.useCallback(() => {
     applyLayout(computeTypePositions(nodes, edges));
+    setTidyReviewVisible(true);
     window.setTimeout(() => {
       void fitView({ padding: 0.16, minZoom: 0.02, maxZoom: 1, duration: 220 });
     }, 60);
   }, [applyLayout, edges, fitView, nodes]);
+
+  const sortByConnectionsAction = React.useCallback(() => {
+    applyLayout(computeTidyPositions(nodes, edges));
+    setTidyReviewVisible(true);
+    window.setTimeout(() => {
+      void fitView({ padding: 0.16, minZoom: 0.02, maxZoom: 1, duration: 220 });
+    }, 60);
+  }, [applyLayout, edges, fitView, nodes]);
+
+  const revertLayoutAction = React.useCallback(() => {
+    const previous = priorLayoutRef.current ?? priorLayout;
+    setTidyReviewVisible(false);
+    if (!previous) return;
+    const currentRoots = new Set(
+      nodes
+        .filter(
+          (node) => !node.parentId || !nodes.some((parent) => parent.id === node.parentId),
+        )
+        .map((node) => node.id),
+    );
+    const restorable = previous.filter(
+      (position) =>
+        currentRoots.has(position.id) ||
+        ("parentId" in position &&
+          nodes.some((node) => node.id === position.id && node.parentId === position.parentId)),
+    );
+    const map = new Map(restorable.map((position) => [position.id, position]));
+    setNodes((current) =>
+      current.map((node) => {
+        const position = map.get(node.id);
+        return position ? { ...node, position: { x: position.x, y: position.y } } : node;
+      }),
+    );
+    history.run(() => onNodePositionsCommit(restorable));
+    priorLayoutRef.current = null;
+    onPriorLayoutPersist?.(null);
+    window.setTimeout(() => {
+      void fitView({ padding: 0.16, minZoom: 0.02, maxZoom: 1, duration: 220 });
+    }, 60);
+  }, [fitView, history, nodes, onNodePositionsCommit, onPriorLayoutPersist, priorLayout, setNodes]);
 
   React.useEffect(() => {
     if (!apiRef) return;
@@ -2767,43 +3093,9 @@ function CanvasSurface({
         }
         return sizes;
       },
-      sortByConnections: () => {
-        applyLayout(computeTidyPositions(nodes, edges));
-        window.setTimeout(() => {
-          void fitView({ padding: 0.16, minZoom: 0.02, maxZoom: 1, duration: 220 });
-        }, 60);
-      },
+      sortByConnections: sortByConnectionsAction,
       sortByTaskType,
-      revertLayout: () => {
-        const previous = priorLayoutRef.current ?? priorLayout;
-        if (!previous) return;
-        const currentRoots = new Set(
-          nodes
-            .filter(
-              (node) => !node.parentId || !nodes.some((parent) => parent.id === node.parentId),
-            )
-            .map((node) => node.id),
-        );
-        const restorable = previous.filter(
-          (position) =>
-            currentRoots.has(position.id) ||
-            ("parentId" in position &&
-              nodes.some((node) => node.id === position.id && node.parentId === position.parentId)),
-        );
-        const map = new Map(restorable.map((position) => [position.id, position]));
-        setNodes((current) =>
-          current.map((node) => {
-            const position = map.get(node.id);
-            return position ? { ...node, position: { x: position.x, y: position.y } } : node;
-          }),
-        );
-        history.run(() => onNodePositionsCommit(restorable));
-        priorLayoutRef.current = null;
-        onPriorLayoutPersist?.(null);
-        window.setTimeout(() => {
-          void fitView({ padding: 0.16, minZoom: 0.02, maxZoom: 1, duration: 220 });
-        }, 60);
-      },
+      revertLayout: revertLayoutAction,
     };
     return () => {
       apiRef.current = null;
@@ -2821,8 +3113,10 @@ function CanvasSurface({
     onNodePositionsCommit,
     onPriorLayoutPersist,
     priorLayout,
+    revertLayoutAction,
     screenToFlowPosition,
     setViewport,
+    sortByConnectionsAction,
     sortByTaskType,
     zoomIn,
     zoomOut,
@@ -2881,10 +3175,36 @@ function CanvasSurface({
     }
   }, [nodes, setNodes, onNodePositionsCommit]);
 
+  const flushGpuDragSession = React.useCallback((): Map<string, { x: number; y: number }> | null => {
+    const session = gpuDragSessionRef.current;
+    if (!session) return null;
+    gpuDragSessionRef.current = null;
+    const committedPositions = cleanupGpuDragSession(session, canvasRootRef.current);
+    lastCommittedGpuDragPositionsRef.current = committedPositions;
+    if (committedPositions.size > 0) {
+      setNodes((current) => {
+        let changed = false;
+        const next = current.map((node) => {
+          const pos = committedPositions.get(node.id);
+          if (!pos) return node;
+          if (node.position.x === pos.x && node.position.y === pos.y && !node.dragging) {
+            return node;
+          }
+          changed = true;
+          return { ...node, position: { x: pos.x, y: pos.y }, dragging: false };
+        });
+        const resolved = changed ? next : current;
+        liveDragNodes.current = resolved;
+        return resolved;
+      });
+    }
+    return committedPositions;
+  }, [setNodes]);
+
   const onNodesChange: OnNodesChange<Node> = React.useCallback(
     (changes) => {
-      // Fast-path pure selection updates (marquee drag / click select) to avoid scanning
-      // all nodes for drag bounds, alignment guides, and lock filters on every frame.
+      // Apply pure selection updates directly so marquee sweeping highlights and
+      // un-highlights cards in real time while the floating toolbar stays hidden until drop.
       if (changes.length > 0 && changes.every((c) => c.type === "select")) {
         setNodes((current) => {
           const next = applyNodeChanges(changes, current);
@@ -2893,6 +3213,129 @@ function CanvasSurface({
         });
         return;
       }
+
+      // Zero-React GPU direct-drag fast path for top-level single-card & multi-card drags:
+      // push DOM transforms + smart guides + connected edges directly at 120fps, then
+      // commit snapped coordinates once on drag stop.
+      const isPureActivePositionDrag =
+        changes.length > 0 &&
+        changes.every((c) => c.type === "position" && c.dragging === true && Boolean(c.position));
+      if (isPureActivePositionDrag) {
+        const unlockedPosChanges = changes.filter(
+          (c): c is Extract<typeof c, { type: "position" }> =>
+            c.type === "position" &&
+            c.dragging === true &&
+            Boolean(c.position) &&
+            !lockedNodeIdsRef.current.has(c.id),
+        );
+        if (unlockedPosChanges.length === 0) return;
+
+        let session = gpuDragSessionRef.current;
+        const rootEl = canvasRootRef.current;
+        if (!session && rootEl) {
+          const current = liveDragNodes.current;
+          session = createGpuDragSession({
+            rootEl,
+            currentNodes: current,
+            currentEdges: edgesRef.current,
+            draggedIds: unlockedPosChanges.map((c) => c.id),
+          });
+          if (session) {
+            gpuDragSessionRef.current = session;
+            lastCommittedGpuDragPositionsRef.current = null;
+            if (!dragBaseline.current) dragBaseline.current = current;
+            if (!draggingRef.current) {
+              draggingRef.current = true;
+              syncInteractionActivity();
+            }
+          }
+        }
+
+        if (session) {
+          const positionsById = new Map<string, { x: number; y: number }>();
+          for (let i = 0; i < unlockedPosChanges.length; i += 1) {
+            const c = unlockedPosChanges[i]!;
+            positionsById.set(c.id, { x: c.position!.x, y: c.position!.y });
+          }
+
+          if (unlockedPosChanges.length === 1 && session.rootIds.size === 1 && !altKeyDownRef.current) {
+            const moveChange = unlockedPosChanges[0]!;
+            const current = liveDragNodes.current;
+            const movingNode = current.find((n) => n.id === moveChange.id);
+            if (movingNode && !movingNode.parentId && moveChange.position) {
+              const movingSize = tidyNodeSize(movingNode);
+              const movingBox: CanvasNodeBox = {
+                id: movingNode.id,
+                x: moveChange.position.x,
+                y: moveChange.position.y,
+                width: movingSize.w,
+                height: movingSize.h,
+              };
+              let otherBoxes: CanvasNodeBox[];
+              if (dragOtherBoxesCacheRef.current?.dragNodeId === movingNode.id) {
+                otherBoxes = dragOtherBoxesCacheRef.current.boxes;
+              } else {
+                otherBoxes = [];
+                for (const candidate of current) {
+                  if (
+                    candidate.id === movingNode.id ||
+                    candidate.hidden ||
+                    candidate.parentId ||
+                    candidate.type === "promptCard"
+                  )
+                    continue;
+                  const size = tidyNodeSize(candidate);
+                  otherBoxes.push({
+                    id: candidate.id,
+                    x: candidate.position.x,
+                    y: candidate.position.y,
+                    width: size.w,
+                    height: size.h,
+                  });
+                }
+                dragOtherBoxesCacheRef.current = { dragNodeId: movingNode.id, boxes: otherBoxes };
+              }
+              const snap = computeSmartAlignmentGuides(movingBox, otherBoxes, 7);
+              alignmentGuidesStoreRef.current?.set(snap.guides);
+              if (snap.snappedX !== movingBox.x || snap.snappedY !== movingBox.y) {
+                positionsById.set(movingNode.id, { x: snap.snappedX, y: snap.snappedY });
+              }
+            }
+          } else {
+            alignmentGuidesStoreRef.current?.set([]);
+          }
+
+          updateGpuDragSession(session, positionsById);
+          emitLoomCanvasEvent("loom:canvas-collab-local-drag", {
+            active: true,
+            nodes: Array.from(positionsById, ([id, pos]) => ({ id, x: pos.x, y: pos.y })),
+          });
+          return;
+        }
+      }
+
+      if (
+        gpuDragSessionRef.current &&
+        changes.some((change) => change.type === "position" && change.dragging === false)
+      ) {
+        dragOtherBoxesCacheRef.current = null;
+        alignmentGuidesStoreRef.current?.set([]);
+        flushGpuDragSession();
+        emitLoomCanvasEvent("loom:canvas-collab-local-drag", { active: false, nodes: [] });
+        // If every change in this batch was just the drag-end marker, we already committed it.
+        if (changes.every((change) => change.type === "position" && change.dragging === false)) {
+          window.setTimeout(() => {
+            if (!draggingRef.current) return;
+            draggingRef.current = false;
+            dragBaseline.current = null;
+            dragOtherBoxesCacheRef.current = null;
+            alignmentGuidesStoreRef.current?.set([]);
+            syncInteractionActivity();
+          }, 0);
+          return;
+        }
+      }
+
       const guidesBox: { value: CanvasAlignmentGuide[] | null } = { value: null };
       setNodes((current) => {
         const safe = changes
@@ -2927,23 +3370,29 @@ function CanvasSurface({
               width: movingSize.w,
               height: movingSize.h,
             };
-            const otherBoxes: CanvasNodeBox[] = [];
-            for (const candidate of current) {
-              if (
-                candidate.id === movingNode.id ||
-                candidate.hidden ||
-                candidate.parentId ||
-                candidate.type === "promptCard"
-              )
-                continue;
-              const size = tidyNodeSize(candidate);
-              otherBoxes.push({
-                id: candidate.id,
-                x: candidate.position.x,
-                y: candidate.position.y,
-                width: size.w,
-                height: size.h,
-              });
+            let otherBoxes: CanvasNodeBox[];
+            if (dragOtherBoxesCacheRef.current?.dragNodeId === movingNode.id) {
+              otherBoxes = dragOtherBoxesCacheRef.current.boxes;
+            } else {
+              otherBoxes = [];
+              for (const candidate of current) {
+                if (
+                  candidate.id === movingNode.id ||
+                  candidate.hidden ||
+                  candidate.parentId ||
+                  candidate.type === "promptCard"
+                )
+                  continue;
+                const size = tidyNodeSize(candidate);
+                otherBoxes.push({
+                  id: candidate.id,
+                  x: candidate.position.x,
+                  y: candidate.position.y,
+                  width: size.w,
+                  height: size.h,
+                });
+              }
+              dragOtherBoxesCacheRef.current = { dragNodeId: movingNode.id, boxes: otherBoxes };
             }
             const snap = computeSmartAlignmentGuides(movingBox, otherBoxes, 7);
             guidesBox.value = snap.guides;
@@ -2965,10 +3414,7 @@ function CanvasSurface({
         return next;
       });
       if (guidesBox.value !== null) {
-        const guidesToSet = guidesBox.value;
-        setAlignmentGuides((prev) =>
-          prev.length === 0 && guidesToSet.length === 0 ? prev : guidesToSet,
-        );
+        alignmentGuidesStoreRef.current?.set(guidesBox.value);
       }
       const started = changes.some(
         (change) => change.type === "position" && change.dragging === true,
@@ -2979,19 +3425,43 @@ function CanvasSurface({
       if (started) {
         draggingRef.current = true;
         syncInteractionActivity();
+        const fallbackDragNodes: Array<{ id: string; x: number; y: number }> = [];
+        for (const change of changes) {
+          if (
+            change.type === "position" &&
+            change.dragging === true &&
+            change.position &&
+            !lockedNodeIdsRef.current.has(change.id)
+          ) {
+            fallbackDragNodes.push({
+              id: change.id,
+              x: change.position.x,
+              y: change.position.y,
+            });
+          }
+        }
+        if (fallbackDragNodes.length > 0) {
+          emitLoomCanvasEvent("loom:canvas-collab-local-drag", {
+            active: true,
+            nodes: fallbackDragNodes,
+          });
+        }
       }
       if (ended) {
-        setAlignmentGuides((prev) => (prev.length === 0 ? prev : []));
+        emitLoomCanvasEvent("loom:canvas-collab-local-drag", { active: false, nodes: [] });
+        dragOtherBoxesCacheRef.current = null;
+        alignmentGuidesStoreRef.current?.set([]);
         window.setTimeout(() => {
           if (!draggingRef.current) return;
           draggingRef.current = false;
           dragBaseline.current = null;
-          setAlignmentGuides((prev) => (prev.length === 0 ? prev : []));
+          dragOtherBoxesCacheRef.current = null;
+          alignmentGuidesStoreRef.current?.set([]);
           syncInteractionActivity();
         }, 0);
       }
     },
-    [setNodes, syncInteractionActivity],
+    [flushGpuDragSession, setNodes, syncInteractionActivity],
   );
 
   /**
@@ -3001,17 +3471,29 @@ function CanvasSurface({
    */
   const onNodeDragStop: OnNodeDrag<Node> = React.useCallback(
     (_event, node, draggedNodes) => {
+      const flushedPositions = flushGpuDragSession() ?? lastCommittedGpuDragPositionsRef.current;
+      lastCommittedGpuDragPositionsRef.current = null;
       draggingRef.current = false;
-      setAlignmentGuides((prev) => (prev.length === 0 ? prev : []));
+      emitLoomCanvasEvent("loom:canvas-collab-local-drag", { active: false, nodes: [] });
+      altDragClonedRef.current = false;
+      dragOtherBoxesCacheRef.current = null;
+      alignmentGuidesStoreRef.current?.set([]);
       const stoppedNodes = (draggedNodes.length > 0 ? draggedNodes : [node]).filter(
         (item) => !lockedNodeIdsRef.current.has(item.id),
       );
       const positions = Array.from(
         new Map(
-          stoppedNodes.map((item) => [
-            item.id,
-            { id: item.id, x: item.position.x, y: item.position.y },
-          ]),
+          stoppedNodes.map((item) => {
+            const snapped = flushedPositions?.get(item.id);
+            return [
+              item.id,
+              {
+                id: item.id,
+                x: snapped ? snapped.x : item.position.x,
+                y: snapped ? snapped.y : item.position.y,
+              },
+            ];
+          }),
         ).values(),
       );
       if (dragBaseline.current) {
@@ -3020,7 +3502,8 @@ function CanvasSurface({
         const touchedGroups = live.filter((n) => {
           const isAutoFitGroup =
             n.type === "storyboardGallery" ||
-            n.type === "organizationGroup" ||
+            (n.type === "organizationGroup" &&
+              !(n.data as { group?: { collapsed?: boolean } } | undefined)?.group?.collapsed) ||
             (n.type === "workflowFlowFrame" &&
               !(n.data as { flow?: { collapsed?: boolean } } | undefined)?.flow?.collapsed);
           if (!isAutoFitGroup) return false;
@@ -3040,7 +3523,12 @@ function CanvasSurface({
         for (const n of live.filter(
           (n) => touched.has(n.id) || (n.parentId && !n.hidden && touched.has(n.parentId)),
         )) {
-          const value = { id: n.id, x: n.position.x, y: n.position.y };
+          const snapped = flushedPositions?.get(n.id);
+          const value = {
+            id: n.id,
+            x: snapped ? snapped.x : n.position.x,
+            y: snapped ? snapped.y : n.position.y,
+          };
           const index = positions.findIndex((p) => p.id === n.id);
           if (index >= 0) positions[index] = value;
           else positions.push(value);
@@ -3050,7 +3538,7 @@ function CanvasSurface({
       if (positions.length > 0) history.run(() => onNodePositionsCommit(positions));
       syncInteractionActivity();
     },
-    [history, onNodePositionsCommit, syncInteractionActivity],
+    [flushGpuDragSession, history, onNodePositionsCommit, syncInteractionActivity],
   );
 
   /**
@@ -3097,7 +3585,7 @@ function CanvasSurface({
       );
       if (!selectedList.length) {
         const selectedEdges = edgesRef.current.filter(
-          (edge) => edge.selected && !isGeneratedCanvasEdge(edge.id),
+          (edge) => edge.selected && !isStructuralCanvasEdge(edge),
         );
         if (selectedEdges.length > 0) {
           event.preventDefault();
@@ -3133,26 +3621,24 @@ function CanvasSurface({
     (connection: Connection | Edge) => {
       const sourceNode = nodes.find((node) => node.id === connection.source);
       const targetNode = nodes.find((node) => node.id === connection.target);
-      const sourceKind =
-        sourceNode?.type === "basicCanvas"
-          ? (sourceNode.data as BasicCanvasNodeData).node.kind
-          : undefined;
-      const targetKind =
-        targetNode?.type === "basicCanvas"
-          ? (targetNode.data as BasicCanvasNodeData).node.kind
-          : undefined;
+      const resolveKind = (node: Node | undefined): string | undefined => {
+        if (!node) return undefined;
+        if (node.type === "basicCanvas") return (node.data as BasicCanvasNodeData).node.kind;
+        if (node.type === "imageAsset") return "image";
+        if (node.type === "workbenchCard") {
+          const kind = (node.data as WorkbenchCardData).instance.kind;
+          return kind === "visual" ? "image" : kind;
+        }
+        if (node.type === "imageGroup") return "imageGroup";
+        if (node.type === "organizationGroup") return "organizationGroup";
+        return node.type;
+      };
+      const sourceKind = resolveKind(sourceNode);
+      const targetKind = resolveKind(targetNode);
       if (!sourceNode || !targetNode) return false;
       if (targetNode.type === "organizationGroup") return false;
       if (sourceNode.type === "organizationGroup") {
         if (!(sourceNode.data as OrganizationGroupData).referenceReady) return false;
-        if (
-          !(
-            targetKind === "page" ||
-            (targetNode.type === "workbenchCard" &&
-              (targetNode.data as WorkbenchCardData).instance.kind === "visual")
-          )
-        )
-          return false;
       }
       const membershipEdges = nodes
         .filter((node) => node.parentId)
@@ -3190,7 +3676,8 @@ function CanvasSurface({
 
   const disconnectEdge = React.useCallback(
     (id: string) => {
-      if (isGeneratedCanvasEdge(id)) return;
+      const target = edgesRef.current.find((edge) => edge.id === id);
+      if (!target || isStructuralCanvasEdge(target)) return;
       const next = edgesRef.current.filter((edge) => edge.id !== id);
       edgesRef.current = next;
       setEdges(next);
@@ -3202,7 +3689,8 @@ function CanvasSurface({
 
   const togglePauseEdge = React.useCallback(
     (id: string) => {
-      if (isGeneratedCanvasEdge(id)) return;
+      const target = edgesRef.current.find((edge) => edge.id === id);
+      if (!target || !isDataFlowCanvasEdge(target)) return;
       let nextPaused = false;
       const next = edgesRef.current.map((edge) => {
         if (edge.id !== id) return edge;
@@ -3229,7 +3717,7 @@ function CanvasSurface({
   const onReconnect = React.useCallback(
     (edge: Edge, connection: Connection) => {
       if (connectionCancelledRef.current) return;
-      if (isGeneratedCanvasEdge(edge.id)) return;
+      if (isStructuralCanvasEdge(edge)) return;
       reconnectingIdRef.current = edge.id;
       if (!isValidConnection(connection)) return;
       const next = edgesRef.current.map((item) =>
@@ -3300,11 +3788,15 @@ function CanvasSurface({
       syncInteractionActivity();
       if (!viewportReady.current) return;
       pendingViewport.current?.cancel();
-      const save = () => onViewportPersist({ x: next.x, y: next.y, scale: next.zoom });
+      const save = () => {
+        const nextVp = { x: next.x, y: next.y, scale: next.zoom };
+        lastPersistedViewportRef.current = nextVp;
+        onViewportPersist(nextVp);
+      };
       const cancel = idleWork.schedule(() => {
         pendingViewport.current = null;
         save();
-      }, 360);
+      }, 900);
       pendingViewport.current = { save, cancel };
     },
     [onViewportPersist, syncInteractionActivity, idleWork],
@@ -3322,7 +3814,8 @@ function CanvasSurface({
     let wheelRafId: number | null = null;
     let cachedRootRect: DOMRect | null = null;
     let cachedViewportEl: HTMLElement | null = null;
-    let liveZoomViewport: RFViewport | null = null;
+    let cachedBgLayers: HTMLElement[] | null = null;
+    let liveGestureViewport: RFViewport | null = null;
     let pendingPanX = 0;
     let pendingPanY = 0;
     let pendingZoomStep = 0;
@@ -3335,21 +3828,40 @@ function CanvasSurface({
       return cachedViewportEl;
     };
 
+    const getBgLayers = (): HTMLElement[] => {
+      if (cachedBgLayers && cachedBgLayers.every((el) => root.contains(el))) return cachedBgLayers;
+      cachedBgLayers = Array.from(root.querySelectorAll<HTMLElement>(".xy-background-layer"));
+      return cachedBgLayers;
+    };
+
+    const syncGpuBackground = (vp: RFViewport) => {
+      const layers = getBgLayers();
+      for (let i = 0; i < layers.length; i += 1) {
+        const el = layers[i]!;
+        const gap = Number(el.dataset.bgGap);
+        if (!Number.isFinite(gap) || gap <= 0) continue;
+        const ox = ((vp.x % gap) + gap) % gap;
+        const oy = ((vp.y % gap) + gap) % gap;
+        el.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0)`;
+      }
+    };
+
     const finishWheelGesture = (finalViewport?: RFViewport) => {
       if (wheelEndTimer !== undefined) {
         clearTimeout(wheelEndTimer);
         wheelEndTimer = undefined;
       }
-      const pendingZoom = liveZoomViewport;
-      liveZoomViewport = null;
+      const pendingViewportState = liveGestureViewport;
+      liveGestureViewport = null;
       cachedRootRect = null;
+      cachedBgLayers = null;
       root.classList.remove("is-zooming");
-      const target = pendingZoom ?? finalViewport;
-      if (pendingZoom) {
+      const target = pendingViewportState ?? finalViewport;
+      if (pendingViewportState) {
         // Keep wheelGesturingRef true across the single commit setViewport so its
         // synchronous synthetic onMoveEnd does not double-run; finalize right after.
         wheelGesturingRef.current = true;
-        void setViewport(pendingZoom);
+        void setViewport(pendingViewportState);
       }
       wheelGesturingRef.current = false;
       if (target) onMoveEnd(null, target);
@@ -3361,14 +3873,14 @@ function CanvasSurface({
     };
 
     commitLiveWheelZoomRef.current = () => {
-      if (liveZoomViewport || wheelGesturingRef.current) {
-        finishWheelGesture(liveZoomViewport ?? getViewport());
+      if (liveGestureViewport || wheelGesturingRef.current) {
+        finishWheelGesture(liveGestureViewport ?? getViewport());
       }
     };
 
     const scheduleWheelEnd = (nextViewport: RFViewport) => {
       if (wheelEndTimer !== undefined) clearTimeout(wheelEndTimer);
-      wheelEndTimer = setTimeout(() => finishWheelGesture(nextViewport), 130);
+      wheelEndTimer = setTimeout(() => finishWheelGesture(nextViewport), 110);
     };
 
     const flushWheelFrame = () => {
@@ -3381,9 +3893,8 @@ function CanvasSurface({
       pendingZoomStep = 0;
       if (panX === 0 && panY === 0 && zoomStep === 0) return;
 
-      const current = liveZoomViewport ?? getViewport();
+      const current = liveGestureViewport ?? getViewport();
       let nextViewport: RFViewport = current;
-      const isZoomFrame = zoomStep !== 0 || liveZoomViewport !== null;
 
       if (zoomStep !== 0) {
         if (!root.classList.contains("is-zooming")) root.classList.add("is-zooming");
@@ -3420,17 +3931,16 @@ function CanvasSurface({
       wheelGesturingRef.current = true;
       onMoveStart();
 
-      if (isZoomFrame) {
-        // Pure GPU compositor zoom: mutate the single promoted viewport transform
-        // directly at 60-120fps with zero React/Zustand/d3-zoom/SVG-background work
-        // until the pinch gesture settles.
-        const viewportEl = getViewportEl();
-        if (viewportEl) {
-          liveZoomViewport = nextViewport;
-          viewportEl.style.transform = `translate(${nextViewport.x}px, ${nextViewport.y}px) scale(${nextViewport.zoom})`;
-          scheduleWheelEnd(nextViewport);
-          return;
-        }
+      // Pure GPU compositor pan & zoom: mutate the single promoted viewport transform
+      // and lockstep CSS tile background directly at 60-120fps with zero React/Zustand/d3-zoom
+      // work until the wheel gesture settles.
+      const viewportEl = getViewportEl();
+      if (viewportEl) {
+        liveGestureViewport = nextViewport;
+        viewportEl.style.transform = `translate3d(${nextViewport.x}px, ${nextViewport.y}px, 0) scale(${nextViewport.zoom})`;
+        syncGpuBackground(nextViewport);
+        scheduleWheelEnd(nextViewport);
+        return;
       }
 
       void setViewport(nextViewport);
@@ -3445,12 +3955,19 @@ function CanvasSurface({
 
     const onWindowResize = () => {
       cachedRootRect = null;
+      cachedBgLayers = null;
+    };
+    const onPointerDownCapture = () => {
+      if (liveGestureViewport) {
+        finishWheelGesture(liveGestureViewport);
+      }
     };
     window.addEventListener("resize", onWindowResize);
+    root.addEventListener("pointerdown", onPointerDownCapture, { capture: true, passive: true });
 
     const handleWheelCapture = (event: WheelEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (!target || target.closest(`${CANVAS_OVERLAY_SELECTOR}, [data-loom-portal-layer]`)) return;
+      if (!target) return;
 
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -3460,6 +3977,14 @@ function CanvasSurface({
             : 1;
       const dx = event.deltaX * unit;
       const dy = event.deltaY * unit;
+
+      if (target.closest(`${CANVAS_OVERLAY_SELECTOR}, [data-loom-portal-layer]`)) {
+        // Still block horizontal trackpad swipe-back when hovering non-horizontally-scrollable overlays.
+        if (Math.abs(dx) > Math.abs(dy) && !canInnerScroll(target, dx, dy)) {
+          event.preventDefault();
+        }
+        return;
+      }
 
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
@@ -3489,10 +4014,12 @@ function CanvasSurface({
       if (wheelEndTimer !== undefined) clearTimeout(wheelEndTimer);
       commitLiveWheelZoomRef.current = null;
       wheelGesturingRef.current = false;
-      liveZoomViewport = null;
+      liveGestureViewport = null;
       cachedRootRect = null;
+      cachedBgLayers = null;
       root.classList.remove("is-zooming");
       window.removeEventListener("resize", onWindowResize);
+      root.removeEventListener("pointerdown", onPointerDownCapture, { capture: true });
       root.removeEventListener("wheel", handleWheelCapture, { capture: true });
     };
   }, [getViewport, onMoveEnd, onMoveStart, setViewport, syncInteractionActivity]);
@@ -3585,25 +4112,29 @@ function CanvasSurface({
   const endMarqueeSelection = React.useCallback(() => {
     if (!selectingRef.current) return;
     selectingRef.current = false;
-    setIsMarqueeSelecting(false);
+    canvasRootRef.current?.classList.remove("is-marquee-selecting");
+    setIsMarqueeSelecting((prev) => (prev ? false : prev));
     syncInteractionActivity();
   }, [syncInteractionActivity]);
 
   const onSelectionStart = React.useCallback(() => {
     if (selectingRef.current) return;
     selectingRef.current = true;
+    canvasRootRef.current?.classList.add("is-marquee-selecting");
     setIsMarqueeSelecting(true);
-    setHoveredNodeId(null);
-    setHoveredEdgeId(null);
+    setHoveredNodeId((prev) => (prev === null ? prev : null));
+    setHoveredEdgeId((prev) => (prev === null ? prev : null));
     syncInteractionActivity();
   }, [syncInteractionActivity]);
 
   React.useEffect(() => {
     if (!isMarqueeSelecting) return;
     window.addEventListener("pointerup", endMarqueeSelection, true);
+    window.addEventListener("mouseup", endMarqueeSelection, true);
     window.addEventListener("blur", endMarqueeSelection);
     return () => {
       window.removeEventListener("pointerup", endMarqueeSelection, true);
+      window.removeEventListener("mouseup", endMarqueeSelection, true);
       window.removeEventListener("blur", endMarqueeSelection);
     };
   }, [endMarqueeSelection, isMarqueeSelecting]);
@@ -3689,7 +4220,9 @@ function CanvasSurface({
         return;
       }
       setEdges((current) =>
-        current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
+        current.some((edge) => edge.selected)
+          ? current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge))
+          : current,
       );
       setNodes((current) => {
         const selectedIds = new Set<string>();
@@ -3710,7 +4243,7 @@ function CanvasSurface({
       if (
         clickedNode.type === "organizationGroup" ||
         clickedNode.type === "imageGroup" ||
-        nodes.some(
+        liveDragNodes.current.some(
           (node) =>
             node.id === clickedNode.parentId &&
             (node.type === "organizationGroup" || node.type === "imageGroup"),
@@ -3721,7 +4254,7 @@ function CanvasSurface({
       }
       focusNodesById([clickedNode.id]);
     },
-    [activateNodeById, focusNodesById, nodes],
+    [activateNodeById, focusNodesById],
   );
 
   const isChineseLocale = useCanvasLocale() !== "en";
@@ -3787,12 +4320,14 @@ function CanvasSurface({
       if (runner.canRun()) runnableIds.add(id);
       if (runner.isStale()) staleIds.add(id);
     }
-    const edgeInfos = edgesRef.current.map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      paused: Boolean(edge.data?.paused),
-    }));
+    const edgeInfos = edgesRef.current
+      .filter((edge) => isDataFlowCanvasEdge(edge))
+      .map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        paused: Boolean(edge.data?.paused),
+      }));
     const plan = planDownstreamCascade(new Set([sourceNodeId]), edgeInfos, staleIds, runnableIds);
     return {
       total: plan.orderedNodeIds.length,
@@ -3816,12 +4351,14 @@ function CanvasSurface({
         if (runner.canRun()) runnableIds.add(id);
         if (runner.isStale()) staleIds.add(id);
       }
-      const edgeInfos = edgesRef.current.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        paused: Boolean(edge.data?.paused),
-      }));
+      const edgeInfos = edgesRef.current
+        .filter((edge) => isDataFlowCanvasEdge(edge))
+        .map((edge) => ({
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          paused: Boolean(edge.data?.paused),
+        }));
       const plan = planDownstreamCascade(new Set([sourceNodeId]), edgeInfos, staleIds, runnableIds);
       const queue = options?.onlyStale ? plan.staleNodeIds : plan.orderedNodeIds;
       if (queue.length === 0) {
@@ -4004,6 +4541,27 @@ function CanvasSurface({
   const duplicateNodes = React.useCallback(
     (targetNodes: Node[]) => {
       if (targetNodes.length === 0) return;
+      if (onPasteClipboard) {
+        const snapshot = captureCanvasClipboardSnapshot(targetNodes, "copy", {
+          allNodes: nodes,
+          edges,
+          getTaskDraft,
+        });
+        if (snapshot && snapshot.entries.length > 0) {
+          const result = onPasteClipboard(snapshot);
+          if (result && result.createdIds.length > 0) {
+            const edgeCount = snapshot.edges?.length ?? 0;
+            showQuickNotice(
+              isChineseLocale
+                ? edgeCount > 0
+                  ? `已复制 ${result.createdIds.length} 张卡片（保留 ${edgeCount} 条连线）`
+                  : `已复制 ${result.createdIds.length} 张卡片`
+                : `Duplicated ${result.createdIds.length}`,
+            );
+            return;
+          }
+        }
+      }
       let duplicated = 0;
       history.run(() => {
         duplicated = executeCanvasNodeDuplication(targetNodes);
@@ -4014,7 +4572,7 @@ function CanvasSurface({
         );
       }
     },
-    [history, isChineseLocale, showQuickNotice],
+    [edges, getTaskDraft, history, isChineseLocale, nodes, onPasteClipboard, showQuickNotice],
   );
 
   const copySelectedNodes = React.useCallback(
@@ -4022,6 +4580,7 @@ function CanvasSurface({
       if (targetNodes.length === 0) return;
       const snapshot = captureCanvasClipboardSnapshot(targetNodes, "copy", {
         allNodes: nodes,
+        edges,
         getTaskDraft,
       });
       if (!snapshot) return;
@@ -4031,13 +4590,53 @@ function CanvasSurface({
       } catch {
         // Clipboard write may require secure context
       }
+      const edgeCount = snapshot.edges?.length ?? 0;
       showQuickNotice(
         isChineseLocale
-          ? `已复制 ${snapshot.entries.length} 张卡片，按 ⌘V 粘贴`
+          ? edgeCount > 0
+            ? `已复制 ${snapshot.entries.length} 张卡片与 ${edgeCount} 条连线，按 ⌘V 粘贴`
+            : `已复制 ${snapshot.entries.length} 张卡片，按 ⌘V 粘贴`
           : `Copied ${snapshot.entries.length} cards`,
       );
     },
-    [getTaskDraft, isChineseLocale, nodes, showQuickNotice],
+    [edges, getTaskDraft, isChineseLocale, nodes, showQuickNotice],
+  );
+
+  const onNodeDragStart: OnNodeDrag<Node> = React.useCallback(
+    (event, node, draggedNodes) => {
+      setTidyReviewVisible(false);
+      // Strictly trust the live pointer/mouse event's altKey state so a missed OS keyup
+      // (e.g. macOS Option shortcuts or window switch) can NEVER trigger accidental clones.
+      const isAltPressed = "altKey" in event ? Boolean(event.altKey) : false;
+      altKeyDownRef.current = isAltPressed;
+      if (!isAltPressed || altDragClonedRef.current || !onPasteClipboard) {
+        altDragClonedRef.current = false;
+        return;
+      }
+      const candidates = (draggedNodes.length > 0 ? draggedNodes : [node]).filter(
+        (item) =>
+          !item.parentId &&
+          item.type !== "promptCard" &&
+          !lockedNodeIdsRef.current.has(item.id),
+      );
+      if (candidates.length === 0) return;
+      const snapshot = captureCanvasClipboardSnapshot(candidates, "copy", {
+        allNodes: nodes,
+        edges,
+        getTaskDraft,
+      });
+      if (!snapshot || snapshot.entries.length === 0) return;
+      altDragClonedRef.current = true;
+      const result = onPasteClipboard(snapshot, { cascadeStep: 0, suppressFocus: true });
+      if (result && result.createdIds.length > 0) {
+        showQuickNotice(
+          isChineseLocale
+            ? `已克隆 ${result.createdIds.length} 张卡片`
+            : `Cloned ${result.createdIds.length} card(s)`,
+        );
+      }
+    },
+    [edges, getTaskDraft, isChineseLocale, nodes, onPasteClipboard, showQuickNotice],
   );
 
   const alignSelectedNodes = React.useCallback(
@@ -4134,6 +4733,7 @@ function CanvasSurface({
       if (deletable.length === 0) return;
       const snapshot = captureCanvasClipboardSnapshot(deletable, "cut", {
         allNodes: nodes,
+        edges,
         getTaskDraft,
       });
       if (snapshot) {
@@ -4152,7 +4752,7 @@ function CanvasSurface({
           : `Cut ${count} cards`,
       );
     },
-    [getTaskDraft, isChineseLocale, nodes, persistNodeDeletion, showQuickNotice],
+    [edges, getTaskDraft, isChineseLocale, nodes, persistNodeDeletion, showQuickNotice],
   );
 
   const pasteClipboardSnapshot = React.useCallback(
@@ -4360,16 +4960,51 @@ function CanvasSurface({
     showQuickNotice,
   ]);
 
-  // Global designer keyboard shortcut handler (Figma / Miro / Lovart muscle memory)
+  // Global designer keyboard shortcut handler (Figma / Miro / Lovart / LibTV muscle memory)
   React.useEffect(() => {
     const onDesignerKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing) return;
       const root = canvasRootRef.current;
       if (!root || root.offsetParent === null) return;
 
       const target = event.target instanceof HTMLElement ? event.target : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const checkEl = target ?? active;
+
+      // Option + Shift + F: Tidy canvas with reversible review capsule
+      if (
+        event.altKey &&
+        event.shiftKey &&
+        !(event.metaKey || event.ctrlKey) &&
+        event.code === "KeyF"
+      ) {
+        if (isCanvasShortcutBlockedElement(checkEl, CANVAS_INPUT_SELECTOR)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        sortByConnectionsAction();
+        return;
+      }
+
+      if (event.altKey) return;
+
+      // Cmd/Ctrl+F: open Project Files / Canvas Assets drawer and focus its search input
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "f") {
+        const insideAssetsDrawer = Boolean(checkEl?.closest(".loom-assets-drawer"));
+        if (
+          !insideAssetsDrawer &&
+          checkEl &&
+          (checkEl.closest(CANVAS_INPUT_SELECTOR) ||
+            checkEl.closest(
+              '.clip-canvas-node, [data-testid="user-settings"], .composer-editor-surface, .rk-chat-composer, .rk-loom-detail-pane',
+            ))
+        ) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        emitLoomCanvasEvent("loom:toggle-project-assets", { open: true, focusSearch: true });
+        return;
+      }
 
       // Toggle cheat sheet anytime with `?` unless typing in an input
       const isQuestionKey =
@@ -4609,6 +5244,7 @@ function CanvasSurface({
     selectedNodes,
     setViewport,
     shortcutsOpen,
+    sortByConnectionsAction,
     toggleLockNodes,
     ungroupSelection,
     zoomIn,
@@ -4764,7 +5400,7 @@ function CanvasSurface({
       <CanvasCascadeContext.Provider value={cascadeController}>
         <CanvasEdgeActions.Provider value={edgeActions}>
           <CanvasSourceMenuRequest.Provider value={sourceMenuRequest}>
-            <CanvasGroupMemberAction.Provider
+            <CanvasGroupMemberActionProvider
               value={
                 onRemoveGroupMembers &&
                 selectedNodes.length === 1 &&
@@ -4789,35 +5425,63 @@ function CanvasSurface({
                     nodeTypes={nodeTypes}
                     edgeTypes={FLOW_EDGE_TYPES}
                     onEdgeMouseEnter={(_event, edge) => {
-                      if (!selectingRef.current) setHoveredEdgeId(edge.id);
+                      if (selectingRef.current || draggingRef.current || movingRef.current) return;
+                      if (hoveredEdgeTimerRef.current !== null) {
+                        window.clearTimeout(hoveredEdgeTimerRef.current);
+                      }
+                      hoveredEdgeTimerRef.current = window.setTimeout(() => {
+                        hoveredEdgeTimerRef.current = null;
+                        if (!selectingRef.current && !draggingRef.current && !movingRef.current) {
+                          setHoveredEdgeId((prev) => (prev === edge.id ? prev : edge.id));
+                        }
+                      }, 35);
                     }}
                     onEdgeMouseLeave={() => {
-                      if (!selectingRef.current) setHoveredEdgeId(null);
+                      if (hoveredEdgeTimerRef.current !== null) {
+                        window.clearTimeout(hoveredEdgeTimerRef.current);
+                        hoveredEdgeTimerRef.current = null;
+                      }
+                      if (!selectingRef.current) {
+                        setHoveredEdgeId((prev) => (prev === null ? prev : null));
+                      }
                     }}
                     onNodeMouseEnter={(_event, node) => {
                       if (
-                        !draggingRef.current &&
-                        !movingRef.current &&
-                        !selectingRef.current &&
-                        nodesWithEdges.has(node.id)
+                        draggingRef.current ||
+                        movingRef.current ||
+                        selectingRef.current ||
+                        selectedNodeIdsRef.current.size > 0 ||
+                        !nodesWithEdges.has(node.id)
                       ) {
-                        setHoveredNodeId(node.id);
+                        return;
                       }
+                      if (hoveredNodeTimerRef.current !== null) {
+                        window.clearTimeout(hoveredNodeTimerRef.current);
+                      }
+                      hoveredNodeTimerRef.current = window.setTimeout(() => {
+                        hoveredNodeTimerRef.current = null;
+                        if (
+                          !draggingRef.current &&
+                          !movingRef.current &&
+                          !selectingRef.current &&
+                          selectedNodeIdsRef.current.size === 0
+                        ) {
+                          setHoveredNodeId((prev) => (prev === node.id ? prev : node.id));
+                        }
+                      }, 60);
                     }}
                     onNodeMouseLeave={(_event, node) => {
+                      if (hoveredNodeTimerRef.current !== null) {
+                        window.clearTimeout(hoveredNodeTimerRef.current);
+                        hoveredNodeTimerRef.current = null;
+                      }
                       if (!selectingRef.current) {
                         setHoveredNodeId((current) => (current === node.id ? null : current));
                       }
                     }}
                     onPaneContextMenu={(event) => {
                       event.preventDefault();
-                      setContextMenu({
-                        open: true,
-                        x: event.clientX,
-                        y: event.clientY,
-                        flow: screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-                        nodeId: null,
-                      });
+                      setContextMenu((prev) => (prev.open ? { ...prev, open: false } : prev));
                     }}
                     onNodeContextMenu={(event, node) => {
                       event.preventDefault();
@@ -4833,6 +5497,7 @@ function CanvasSurface({
                       });
                     }}
                     onNodesChange={onNodesChange}
+                    onNodeDragStart={onNodeDragStart}
                     onNodeDragStop={onNodeDragStop}
                     onEdgesChange={onEdgesChange}
                     onConnect={onConnect}
@@ -4884,9 +5549,9 @@ function CanvasSurface({
                     selectNodesOnDrag={false}
                     selectionOnDrag={!isHandMode}
                     selectionMode={SelectionMode.Partial}
-                    panOnDrag={isHandMode ? [0, 1] : [1]}
+                    panOnDrag={isHandMode ? FLOW_PAN_ON_DRAG_HAND : FLOW_PAN_ON_DRAG_POINTER}
                     panActivationKeyCode={null}
-                    multiSelectionKeyCode={["Shift", "Meta", "Control"]}
+                    multiSelectionKeyCode={FLOW_MULTI_SELECT_KEYS}
                     panOnScroll={false}
                     panOnScrollMode={PanOnScrollMode.Free}
                     panOnScrollSpeed={1}
@@ -4902,33 +5567,8 @@ function CanvasSurface({
                     connectionLineStyle={FLOW_CONNECTION_LINE_STYLE}
                   >
                     {background !== "none" && <AdaptiveCanvasBackground pattern={background} />}
-                    {alignmentGuides.length > 0 && (
-                      <ViewportPortal>
-                        <svg className="canvas-smart-guides-layer" aria-hidden="true">
-                          {alignmentGuides.map((guide, index) =>
-                            guide.orientation === "vertical" ? (
-                              <line
-                                key={`v-${index}`}
-                                className="canvas-smart-guide-line"
-                                x1={guide.pos}
-                                y1={guide.from}
-                                x2={guide.pos}
-                                y2={guide.to}
-                              />
-                            ) : (
-                              <line
-                                key={`h-${index}`}
-                                className="canvas-smart-guide-line"
-                                x1={guide.from}
-                                y1={guide.pos}
-                                x2={guide.to}
-                                y2={guide.pos}
-                              />
-                            ),
-                          )}
-                        </svg>
-                      </ViewportPortal>
-                    )}
+                    <SmartAlignmentGuidesLayer store={alignmentGuidesStoreRef.current} />
+                    <CanvasCollabLiveLayer rootRef={canvasRootRef} />
                     <CanvasMiniMap
                       nodes={minimapNodes}
                       lockedIds={lockedNodeIds}
@@ -4965,10 +5605,11 @@ function CanvasSurface({
                   </ReactFlow>
                 </CanvasRenderPolicyProvider>
               </CanvasComposerFocusProvider>
-            </CanvasGroupMemberAction.Provider>
+            </CanvasGroupMemberActionProvider>
           </CanvasSourceMenuRequest.Provider>
         </CanvasEdgeActions.Provider>
       </CanvasCascadeContext.Provider>
+      <CanvasCollabCardBadges rootRef={canvasRootRef} />
       {cascadeProgress.active && (
         <div className="canvas-cascade-progress nodrag nopan" role="status" aria-live="polite">
           <span className="canvas-cascade-progress-dot" aria-hidden="true" />
@@ -4988,6 +5629,34 @@ function CanvasSurface({
         </div>
       )}
 
+      {tidyReviewVisible && (
+        <div
+          className="canvas-tidy-review-bar nodrag nopan"
+          role="status"
+          aria-live="polite"
+          data-testid="canvas-tidy-review-bar"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <span>{isChineseLocale ? "已整理画布，是否保留结果？" : "Canvas arranged — keep layout?"}</span>
+          <div className="canvas-tidy-review-actions">
+            <button
+              type="button"
+              className="canvas-tidy-review-btn is-secondary"
+              onClick={revertLayoutAction}
+            >
+              {isChineseLocale ? "还原" : "Revert"}
+            </button>
+            <button
+              type="button"
+              className="canvas-tidy-review-btn is-primary"
+              onClick={() => setTidyReviewVisible(false)}
+            >
+              {isChineseLocale ? "保留" : "Keep"}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="xy-drop-hint" aria-hidden="true">
         <span className="xy-drop-hint-pill">
           <ImagePlus size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -4996,7 +5665,7 @@ function CanvasSurface({
       </div>
 
       <CanvasSelectionToolbar
-        nodes={isMarqueeSelecting ? emptySelectedNodesRef.current : selectedNodes}
+        nodes={isMarqueeSelecting ? emptySelectedNodesRef.current : toolbarSelectedNodes}
         onGroup={groupSelection}
         onClear={clearCanvasSelection}
         onSendToAi={() => {
@@ -5011,6 +5680,16 @@ function CanvasSurface({
             : undefined
         }
         onAlign={alignSelectedNodes}
+        onSaveAssets={
+          onBatchSaveAssets && selectedNodes.length > 0
+            ? () => onBatchSaveAssets(selectedNodes.map((node) => node.id))
+            : undefined
+        }
+        onDownloadAll={
+          onBatchDownload && selectedNodes.length > 0
+            ? () => onBatchDownload(selectedNodes.map((node) => node.id))
+            : undefined
+        }
         onDuplicate={() => duplicateNodes(selectedNodes)}
         onDelete={() => persistNodeDeletion(selectedNodes)}
         allLocked={

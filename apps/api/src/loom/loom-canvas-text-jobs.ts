@@ -1,8 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, extname, join, resolve } from "node:path";
+import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
+import {
+  LOOM_PROJECT_STAGE_LABELS,
+  normalizeProjectMeta,
+  projectMetaFilePath,
+} from "@loom/engine/project-meta";
 import type { Actor } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
+import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@loom/engine";
+
+const RESTART_ERROR_ZH = "后台服务已重启，请点击重新生成";
+const RESTART_ERROR_EN = "Background service restarted; please click to regenerate";
 
 export type LoomCanvasTextJobStatus = "running" | "succeeded" | "failed";
 
@@ -12,6 +22,7 @@ export interface LoomCanvasTextJobRecord {
   readonly agentId: string;
   readonly outputKind: "text" | "storyboard";
   readonly status: LoomCanvasTextJobStatus;
+  readonly locale?: LoomLocale;
   readonly content?: string;
   readonly error?: string;
   readonly createdAt: string;
@@ -23,6 +34,7 @@ export interface LoomCanvasTextJobPublic {
   readonly agentId: string;
   readonly outputKind: "text" | "storyboard";
   readonly status: LoomCanvasTextJobStatus;
+  readonly locale?: LoomLocale;
   readonly content?: string;
   readonly error?: string;
   readonly createdAt: string;
@@ -62,14 +74,22 @@ function sanitizeSegment(raw: string): string | null {
   return trimmed.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 128) || null;
 }
 
-function toPublicJob(record: LoomCanvasTextJobRecord): LoomCanvasTextJobPublic {
+function toPublicJob(
+  record: LoomCanvasTextJobRecord,
+  requestLocale?: LoomLocale,
+): LoomCanvasTextJobPublic {
+  const effectiveLocale = requestLocale ?? record.locale;
+  const error =
+    record.error === RESTART_ERROR_ZH || record.error === RESTART_ERROR_EN
+      ? pickLoomText(effectiveLocale, RESTART_ERROR_ZH, RESTART_ERROR_EN)
+      : record.error;
   return {
     id: record.id,
     agentId: record.agentId,
     outputKind: record.outputKind,
     status: record.status,
     ...(record.content !== undefined ? { content: record.content } : {}),
-    ...(record.error !== undefined ? { error: record.error } : {}),
+    ...(error !== undefined ? { error } : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
@@ -109,7 +129,7 @@ function loadJobsFromDisk(filePath: string): Map<string, LoomCanvasTextJobRecord
         status: normalizedStatus,
         ...(typeof entry.content === "string" ? { content: entry.content } : {}),
         ...(status === "running"
-          ? { error: "后台服务已重启，请点击重新生成" }
+          ? { error: RESTART_ERROR_ZH }
           : typeof entry.error === "string"
             ? { error: entry.error }
             : {}),
@@ -133,13 +153,18 @@ function loadJobsFromDisk(filePath: string): Map<string, LoomCanvasTextJobRecord
 
 function persistJobsToDisk(filePath: string, jobs: Map<string, LoomCanvasTextJobRecord>): void {
   const now = Date.now();
-  const kept = [...jobs.values()]
+  const activeRunning = [...jobs.values()].filter((job) => job.status === "running");
+  const inactiveKept = [...jobs.values()]
     .filter((job) => {
+      if (job.status === "running") return false;
       const createdMs = Date.parse(job.createdAt);
       return !Number.isFinite(createdMs) || now - createdMs <= JOB_TTL_MS;
     })
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .slice(0, MAX_STORED_JOBS);
+    .slice(0, Math.max(0, MAX_STORED_JOBS - activeRunning.length));
+  const kept = [...activeRunning, ...inactiveKept].sort(
+    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+  );
 
   if (kept.length !== jobs.size) {
     jobs.clear();
@@ -148,70 +173,107 @@ function persistJobsToDisk(filePath: string, jobs: Map<string, LoomCanvasTextJob
     }
   }
 
+  const tmpPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`;
   try {
-    const tmpPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`;
     writeFileSync(tmpPath, JSON.stringify(kept, null, 2), "utf8");
     renameSync(tmpPath, filePath);
   } catch {
-    // Best-effort persistence; in-memory job state remains authoritative for active requests.
+    try {
+      rmSync(tmpPath, { force: true });
+    } catch {
+      /* ignore */
+    }
   }
 }
 
-export function mountLoomCanvasTextJobRoutes(
-  app: Hono,
-  deps: MountLoomCanvasTextJobRoutesDeps,
-): void {
-  const engineDataRoot = resolve(deps.dataDir, "loom-engine");
-  mkdirSync(engineDataRoot, { recursive: true });
-  const storePath = join(engineDataRoot, "loom-canvas-text-jobs.json");
-  const jobs = loadJobsFromDisk(storePath);
+export interface CanvasTextGenerationRequest {
+  readonly engineDataRoot: string;
+  readonly actor: Actor;
+  readonly cleanAgent: string;
+  readonly prompt: string;
+  readonly outputKind: "text" | "storyboard";
+  readonly rawImages: readonly unknown[];
+  readonly runPersonalAssetPrompt: NonNullable<
+    MountLoomCanvasTextJobRoutesDeps["runPersonalAssetPrompt"]
+  >;
+  readonly tempFolderId?: string;
+  readonly timeoutMs?: number;
+}
 
-  const ownerKeyFor = (actor: Actor, cleanAgent: string): string =>
-    `${actor.spaceId}::${actor.userId}::${cleanAgent}`;
-
-  app.post("/api/loom/agents/:agentId/canvas/generate-text/jobs", async (c) => {
-    const actor = await deps.sessionActor(c.req.raw);
-    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const cleanAgent = sanitizeSegment(c.req.param("agentId"));
-    if (!cleanAgent) return c.json({ ok: false, error: "Invalid agentId" }, 400);
-    if (!deps.runPersonalAssetPrompt) {
-      return c.json({ error: "AI 后台生成能力暂不可用" }, 503);
+/**
+ * Single shared execution path for both async `/canvas/generate-text/jobs`
+ * and legacy sync fallback `/canvas/generate-text`, eliminating duplicated
+ * image decoding, timeout policy, and temp-file cleanup.
+ */
+function buildTextJobContextPrefix(req: CanvasTextGenerationRequest): string {
+  const sections: string[] = [];
+  const dataDir = dirname(resolve(req.engineDataRoot));
+  try {
+    const habitsPrompt = readConfirmedLoomBotHabitsPrompt(
+      dataDir,
+      req.actor.spaceId,
+      req.cleanAgent,
+      { includeVisualBoards: false },
+    );
+    if (habitsPrompt.trim()) {
+      sections.push(habitsPrompt.trim());
     }
+  } catch {
+    // Non-fatal: continue if habits store is absent.
+  }
 
-    const body = await c.req.json().catch(() => null);
-    if (!isPlainObject(body) || typeof body.prompt !== "string" || !body.prompt.trim()) {
-      return c.json({ error: "prompt is required" }, 400);
+  try {
+    const spaceSeg = sanitizeSegment(req.actor.spaceId) ?? "default";
+    const workspaceRoot = join(dataDir, "loom-workspaces", spaceSeg, req.cleanAgent);
+    let projectId = "default";
+    const projectsIdx = join(workspaceRoot, ".loom", "projects.json");
+    if (existsSync(projectsIdx)) {
+      const idxParsed = JSON.parse(readFileSync(projectsIdx, "utf8")) as {
+        activeProjectId?: unknown;
+      };
+      if (typeof idxParsed?.activeProjectId === "string" && idxParsed.activeProjectId.trim()) {
+        projectId = idxParsed.activeProjectId.trim();
+      }
     }
+    const metaPath = projectMetaFilePath(workspaceRoot, projectId);
+    if (existsSync(metaPath)) {
+      const raw = JSON.parse(readFileSync(metaPath, "utf8")) as unknown;
+      const meta = normalizeProjectMeta(raw, projectId);
+      const stageLabel = LOOM_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
+      const metaLines: string[] = [];
+      if (meta.stage !== "brief" || meta.brief.goal || meta.brief.audience || meta.brief.styleNotes) {
+        metaLines.push(`阶段：${stageLabel}`);
+      }
+      if (meta.brief.goal) metaLines.push(`目标：${meta.brief.goal}`);
+      if (meta.brief.audience) metaLines.push(`受众：${meta.brief.audience}`);
+      if (meta.brief.styleNotes) metaLines.push(`风格：${meta.brief.styleNotes}`);
+      if (metaLines.length > 0) {
+        sections.push(`【当前项目上下文 (${projectId})】\n${metaLines.join("\n")}`);
+      }
+    }
+  } catch {
+    // Non-fatal: continue without project meta if absent or unreadable.
+  }
 
-    const prompt = body.prompt.trim();
-    const outputKind = body.outputKind === "storyboard" ? "storyboard" : "text";
-    const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
-    const isBotAgent = cleanAgent !== "default" && !cleanAgent.startsWith("group-");
-    const maxTokens = outputKind === "storyboard" ? 6000 : 4096;
-    const timeoutMs = outputKind === "storyboard" ? 180_000 : 120_000;
+  return sections.join("\n\n");
+}
 
-    const jobId = randomUUID();
-    const nowIso = new Date().toISOString();
-    const ownerKey = ownerKeyFor(actor, cleanAgent);
-    const initial: LoomCanvasTextJobRecord = {
-      id: jobId,
-      ownerKey,
-      agentId: cleanAgent,
-      outputKind,
-      status: "running",
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    jobs.set(jobId, initial);
-    persistJobsToDisk(storePath, jobs);
-
-    let tmpDir: string | null = null;
-    const imagePaths: string[] = [];
-    if (rawImages.length > 0) {
-      tmpDir = join(engineDataRoot, "tmp-canvas-gen", jobId);
+export async function executeCanvasTextGeneration(
+  req: CanvasTextGenerationRequest,
+): Promise<string> {
+  const isBotAgent = req.cleanAgent !== "default" && !req.cleanAgent.startsWith("group-");
+  const maxTokens = req.outputKind === "storyboard" ? 6000 : 4096;
+  const timeoutMs = req.timeoutMs ?? (req.outputKind === "storyboard" ? 180_000 : 120_000);
+  let tmpDir: string | null = null;
+  const imagePaths: string[] = [];
+  const contextPrefix = buildTextJobContextPrefix(req);
+  const effectivePrompt = contextPrefix ? `${contextPrefix}\n\n${req.prompt}` : req.prompt;
+  try {
+    if (req.rawImages.length > 0) {
+      tmpDir = join(req.engineDataRoot, "tmp-canvas-gen", req.tempFolderId ?? randomUUID());
       mkdirSync(tmpDir, { recursive: true });
-      for (let idx = 0; idx < rawImages.length; idx += 1) {
-        const entry = rawImages[idx];
+      for (let idx = 0; idx < req.rawImages.length; idx += 1) {
+        const entry = req.rawImages[idx];
         if (!isPlainObject(entry) || typeof entry.base64 !== "string" || !entry.base64.trim()) {
           continue;
         }
@@ -236,20 +298,97 @@ export function mountLoomCanvasTextJobRoutes(
       }
     }
 
+    return await req.runPersonalAssetPrompt(
+      { userId: req.actor.userId, spaceId: req.actor.spaceId },
+      effectivePrompt,
+      imagePaths.length > 0 ? imagePaths : undefined,
+      {
+        agentId: isBotAgent ? req.cleanAgent : undefined,
+        executionMode: isBotAgent ? "agent" : "model",
+        maxTokens,
+        timeoutMs,
+      },
+    );
+  } finally {
+    if (tmpDir) {
+      try {
+        rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // Ignore temp file cleanup failure.
+      }
+    }
+  }
+}
+
+export function mountLoomCanvasTextJobRoutes(
+  app: Hono,
+  deps: MountLoomCanvasTextJobRoutesDeps,
+): void {
+  const engineDataRoot = resolve(deps.dataDir, "loom-engine");
+  mkdirSync(engineDataRoot, { recursive: true });
+  const storePath = join(engineDataRoot, "loom-canvas-text-jobs.json");
+  const jobs = loadJobsFromDisk(storePath);
+
+  const ownerKeyFor = (actor: Actor, cleanAgent: string): string =>
+    `${actor.spaceId}::${actor.userId}::${cleanAgent}`;
+
+  app.post("/api/loom/agents/:agentId/canvas/generate-text/jobs", async (c) => {
+    const actor = await deps.sessionActor(c.req.raw);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const cleanAgent = sanitizeSegment(c.req.param("agentId"));
+    if (!cleanAgent) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    if (!deps.runPersonalAssetPrompt) {
+      return c.json(
+        {
+          error: pickLoomText(
+            locale,
+            "AI 后台生成能力暂不可用",
+            "Background AI generation is unavailable",
+          ),
+        },
+        503,
+      );
+    }
+
+    const body = await c.req.json().catch(() => null);
+    if (!isPlainObject(body) || typeof body.prompt !== "string" || !body.prompt.trim()) {
+      return c.json({ error: "prompt is required" }, 400);
+    }
+
+    const prompt = body.prompt.trim();
+    const outputKind = body.outputKind === "storyboard" ? "storyboard" : "text";
+    const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
+
+    const jobId = randomUUID();
+    const nowIso = new Date().toISOString();
+    const ownerKey = ownerKeyFor(actor, cleanAgent);
+    const initial: LoomCanvasTextJobRecord = {
+      id: jobId,
+      ownerKey,
+      agentId: cleanAgent,
+      outputKind,
+      status: "running",
+      locale,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    jobs.set(jobId, initial);
+    persistJobsToDisk(storePath, jobs);
+
     const runner = deps.runPersonalAssetPrompt;
     void (async () => {
       try {
-        const content = await runner(
-          { userId: actor.userId, spaceId: actor.spaceId },
+        const content = await executeCanvasTextGeneration({
+          engineDataRoot,
+          actor,
+          cleanAgent,
           prompt,
-          imagePaths.length > 0 ? imagePaths : undefined,
-          {
-            agentId: isBotAgent ? cleanAgent : undefined,
-            executionMode: isBotAgent ? "agent" : "model",
-            maxTokens,
-            timeoutMs,
-          },
-        );
+          outputKind,
+          rawImages,
+          runPersonalAssetPrompt: runner,
+          tempFolderId: jobId,
+        });
         const current = jobs.get(jobId);
         if (current) {
           jobs.set(jobId, {
@@ -266,35 +405,31 @@ export function mountLoomCanvasTextJobRoutes(
           jobs.set(jobId, {
             ...current,
             status: "failed",
-            error: error instanceof Error ? error.message : "生成失败",
+            error:
+              error instanceof Error
+                ? error.message
+                : pickLoomText(locale, "生成失败", "Generation failed"),
             updatedAt: new Date().toISOString(),
           });
           persistJobsToDisk(storePath, jobs);
         }
-      } finally {
-        if (tmpDir) {
-          try {
-            rmSync(tmpDir, { recursive: true, force: true });
-          } catch {
-            // Ignore temp file cleanup failure.
-          }
-        }
       }
     })();
 
-    return c.json({ job: toPublicJob(initial) }, 202);
+    return c.json({ job: toPublicJob(initial, locale) }, 202);
   });
 
   app.get("/api/loom/agents/:agentId/canvas/generate-text/jobs/:jobId", async (c) => {
     const actor = await deps.sessionActor(c.req.raw);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const cleanAgent = sanitizeSegment(c.req.param("agentId"));
     if (!cleanAgent) return c.json({ ok: false, error: "Invalid agentId" }, 400);
     const jobId = c.req.param("jobId");
     const record = jobs.get(jobId);
     if (!record || record.ownerKey !== ownerKeyFor(actor, cleanAgent)) {
-      return c.json({ error: "任务不存在" }, 404);
+      return c.json({ error: pickLoomText(locale, "任务不存在", "Job not found") }, 404);
     }
-    return c.json({ job: toPublicJob(record) });
+    return c.json({ job: toPublicJob(record, locale) });
   });
 }

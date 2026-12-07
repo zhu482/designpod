@@ -6,9 +6,11 @@ import {
   appendToolCallSegment,
   appendToolStep,
   appToolLabel,
+  classifyToolStep,
   containsSecret,
   createStreamingRedactor,
   endsSentence,
+  formatLoomToolStepLabel,
   humanizeToolName,
   isRunTerminalEvent,
   liveActivityLine,
@@ -1298,5 +1300,38 @@ describe("runFailureError emoji limit", () => {
     });
     expect(error).toBe(`${"a".repeat(299)}…`);
     expect(() => encodeURIComponent(error ?? "")).not.toThrow();
+  });
+});
+
+describe("Loom localized labels and step classification", () => {
+  it("formats Chinese action-aware labels for Loom tools and preserves casing in appendToolStep", () => {
+    expect(formatLoomToolStepLabel("loom_design_system", { action: "extract_url" })).toBe(
+      "设计规范 · 从网页提取",
+    );
+    expect(formatLoomToolStepLabel("loom_import_figma")).toBe("导入 Figma 设计稿");
+    expect(humanizeToolName("loom_list_media_models")).toBe("工作区诊断与模型检查");
+    expect(appendToolStep([], "导入 Figma 设计稿")).toEqual([
+      { label: "导入 Figma 设计稿", count: 1 },
+    ]);
+  });
+
+  it("classifies Loom skill, web, workflow, file, and canvas tools accurately", () => {
+    expect(classifyToolStep("loom_bot_skills", { skill_name: "Loom Media" })).toEqual({
+      category: "skill",
+      source: "Loom Media",
+    });
+    expect(classifyToolStep("loom_skill_marketplace", { query: "ui" })).toEqual({
+      category: "skill",
+      source: "ui",
+    });
+    expect(classifyToolStep("loom_search_library_assets")).toEqual({ category: "file" });
+    expect(classifyToolStep("loom_export_artifact")).toEqual({ category: "file" });
+    expect(classifyToolStep("loom_user_chrome")).toEqual({ category: "web" });
+    expect(classifyToolStep("loom_inspiration")).toEqual({ category: "web" });
+    expect(classifyToolStep("loom_notification", { channel_id: "feishu-1" })).toEqual({
+      category: "workflow",
+      source: "feishu-1",
+    });
+    expect(classifyToolStep("loom_design_system")).toEqual({ category: "canvas" });
   });
 });

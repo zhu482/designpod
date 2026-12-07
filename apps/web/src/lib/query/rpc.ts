@@ -7,7 +7,7 @@ import { displayIdentityEvent, displayIdentityResult } from "@opendesignbot/core
 import { identityLabels } from "@opendesignbot/i18n/identity-display";
 import { clientCorrelationHeaders, responseCorrelation } from "@opendesignbot/logging/monitoring";
 import { authClient } from "../auth/auth";
-import { i18n } from "../locale/i18n";
+import { getActiveUiLocale, i18n } from "../locale/i18n";
 import { CLIENT_BUILD } from "../platform/client-build";
 import { reportClientError } from "../platform/monitoring";
 
@@ -58,7 +58,7 @@ export function clearSpaceSelection(): void {
   }
 }
 
-/** Adds `x-odb-space-id` when a space is selected. */
+/** Adds `x-odb-space-id` when a space is selected and `x-odb-locale` for the active UI locale. */
 export function withSpaceHeaders(
   init?: HeadersInit,
   spaceId: string | null = selectedSpaceId(),
@@ -66,6 +66,9 @@ export function withSpaceHeaders(
   const headers = new Headers(init);
   if (spaceId) headers.set("x-odb-space-id", spaceId);
   else headers.delete("x-odb-space-id");
+  if (!headers.has("x-odb-locale")) {
+    headers.set("x-odb-locale", getActiveUiLocale());
+  }
   return headers;
 }
 

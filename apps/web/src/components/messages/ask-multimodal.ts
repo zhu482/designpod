@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import type { AskAction } from "@opendesignbot/contracts";
 import { resolveAskChoice } from "@opendesignbot/core";
 import type { AskBlock } from "./AskCard";
@@ -23,11 +24,16 @@ export function isInteractiveMultiModeAsk(block: AskBlock): boolean {
   return Boolean(block.allowMultiple || block.assetPicker?.enabled || block.allowCustomInput);
 }
 
-const SOURCE_LABELS: Record<AskResolvedAssetForAnswer["source"], string> = {
-  canvas: "画布",
-  library: "资料库",
-  upload: "本地上传",
-};
+function sourceLabelFor(source: AskResolvedAssetForAnswer["source"]): string {
+  switch (source) {
+    case "canvas":
+      return t`Canvas`;
+    case "library":
+      return t`Library`;
+    case "upload":
+      return t`Local upload`;
+  }
+}
 
 /**
  * Formats user selections from a multimodal AskCard into a single durable answer string.
@@ -53,12 +59,12 @@ export function formatMultimodalAskAnswer({
   if (selectedActions.length > 0) {
     const formattedChoices = selectedActions
       .map((action) => `${action.label} (${action.id})`)
-      .join("、");
-    sections.push(`已选选项：${formattedChoices}`);
+      .join(", ");
+    sections.push(t`Selected options: ${formattedChoices}`);
   }
   if (assets.length > 0) {
     const assetLines = assets.map((asset) => {
-      const sourceLabel = SOURCE_LABELS[asset.source];
+      const sourceLabel = sourceLabelFor(asset.source);
       const tag = asset.kindLabel ? `${sourceLabel} · ${asset.kindLabel}` : sourceLabel;
       const meta = [
         asset.canvasRef,
@@ -68,10 +74,11 @@ export function formatMultimodalAskAnswer({
         .join(", ");
       return `- [${tag}] ${asset.title}${meta ? ` (${meta})` : ""}`;
     });
-    sections.push(`已选资产：\n${assetLines.join("\n")}`);
+    const joinedAssets = assetLines.join("\n");
+    sections.push(t`Selected assets:\n${joinedAssets}`);
   }
   if (note) {
-    sections.push(`补充说明：${note}`);
+    sections.push(t`Additional notes: ${note}`);
   }
   return sections.join("\n");
 }
@@ -100,15 +107,18 @@ export function parseAnsweredMultimodalSummary(
 
   for (const rawLine of answer.split("\n")) {
     const line = rawLine.trimEnd();
-    if (line.startsWith("已选选项：")) {
+    const optionsPrefix = ["Selected options:", "已选选项："].find((prefix) =>
+      line.startsWith(prefix),
+    );
+    if (optionsPrefix) {
       section = "none";
-      const body = line.slice("已选选项：".length);
+      const body = line.slice(optionsPrefix.length);
       if (actions?.length) {
         for (const action of actions) {
           if (
             body.includes(`(${action.id})`) ||
             body
-              .split("、")
+              .split(/[、,]/)
               .some((part) => part.trim().toLowerCase() === action.label.trim().toLowerCase())
           ) {
             if (!selectedActionIds.includes(action.id)) {
@@ -119,13 +129,16 @@ export function parseAnsweredMultimodalSummary(
       }
       continue;
     }
-    if (line === "已选资产：") {
+    if (line === "Selected assets:" || line === "已选资产：") {
       section = "assets";
       continue;
     }
-    if (line.startsWith("补充说明：")) {
+    const notePrefix = ["Additional notes:", "补充说明："].find((prefix) =>
+      line.startsWith(prefix),
+    );
+    if (notePrefix) {
       section = "note";
-      const rest = line.slice("补充说明：".length).trim();
+      const rest = line.slice(notePrefix.length).trim();
       if (rest) customNoteLines.push(rest);
       continue;
     }

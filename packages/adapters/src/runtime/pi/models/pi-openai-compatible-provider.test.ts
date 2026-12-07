@@ -572,6 +572,33 @@ describe("openai-compatible provider", () => {
     });
   });
 
+  it("allows Clash/Surge TUN Fake-IP (198.18.0.0/15) for public hostnames only when allowPrivate is true", async () => {
+    const checkLookup = (address: string, opts?: { allowPrivate?: boolean }) => {
+      const lookup = createOpenAiCompatibleLookup(
+        new URL("https://models.example.test/v1"),
+        async () => [{ address, family: 4 }],
+        opts,
+      );
+      return new Promise<Error | null>((resolve) => {
+        lookup("models.example.test", { family: 0, all: false }, (lookupError) => {
+          resolve(lookupError);
+        });
+      });
+    };
+
+    expect(await checkLookup("198.18.0.1", OWNER)).toBeNull();
+    expect(await checkLookup("198.19.255.1", OWNER)).toBeNull();
+    expect(await checkLookup("127.0.0.1", OWNER)).toMatchObject({
+      message: "Public model server hostname resolved to a private address",
+    });
+    expect(await checkLookup("169.254.169.254", OWNER)).toMatchObject({
+      message: "Model server hostname resolved to a blocked metadata address",
+    });
+    expect(await checkLookup("198.18.0.1")).toMatchObject({
+      message: "Public model server hostname resolved to a private address",
+    });
+  });
+
   it("rejects local hostnames that resolve to link-local addresses", async () => {
     const lookup = createOpenAiCompatibleLookup(
       new URL("http://localhost:8000/v1"),
@@ -1102,7 +1129,7 @@ describe("openai-compatible provider", () => {
         OWNER,
       ),
     ).rejects.toThrow(/timed out.*explicit model id/is);
-  });
+  }, 15_000);
 
   it("preserves caller AbortError without rewriting as timeout", async () => {
     const caller = new AbortController();

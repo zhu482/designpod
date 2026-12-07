@@ -1,5 +1,4 @@
-import { t } from "@lingui/core/macro";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { BotAvatarSet } from "@opendesignbot/contracts";
 import type { CroodlesAvatarSpec } from "@opendesignbot/core";
 import {
@@ -94,8 +93,8 @@ function cropImageFileToDataUrl(file: File, onReady: (dataUrl: string) => void) 
 /**
  * Simplified Bot look picker:
  * - 6 randomized Croodles quick-pick avatars (each with its own random look & color)
- * - "随机头像" button refreshes all 6 picks + colors and selects a fresh avatar
- * - "上传头像" custom image upload button
+ * - "Randomize" button refreshes all 6 picks + colors and selects a fresh avatar
+ * - "Upload avatar" custom image upload button
  * - Single-row color dots
  */
 export function BotLookPicker({
@@ -110,6 +109,7 @@ export function BotLookPicker({
   onAvatarSetChange?: (set: BotAvatarSet, value: string) => void;
   onChange: (value: string, identity?: string) => void;
 }) {
+  const { t } = useLingui();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { photo } = botLookState(value);
   const parsedCroodles = parseCroodlesAvatarValue(value);
@@ -147,7 +147,7 @@ export function BotLookPicker({
             <button
               key={`${index}-${choiceVal}`}
               type="button"
-              aria-label={`随机候选头像 ${index + 1}`}
+              aria-label={t`Random avatar option ${index + 1}`}
               aria-pressed={selected}
               onClick={() => onChange(choiceVal)}
               className={`flex size-12 items-center justify-center rounded-full p-0.5 transition-transform hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
@@ -171,7 +171,7 @@ export function BotLookPicker({
           className="h-9 gap-1.5 rounded-full text-label font-medium"
         >
           <Shuffle size={14} />
-          随机头像
+          {t`Randomize`}
         </Button>
 
         <Button
@@ -183,7 +183,7 @@ export function BotLookPicker({
           className="h-9 gap-1.5 rounded-full text-label font-medium"
         >
           <Upload size={14} />
-          {photo ? "更换头像" : "上传头像"}
+          {photo ? t`Change avatar` : t`Upload avatar`}
         </Button>
 
         <input
@@ -245,6 +245,7 @@ export function AvatarStudioPopover({
   onChange,
   disabled = false,
 }: AvatarStudioPopoverProps) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 

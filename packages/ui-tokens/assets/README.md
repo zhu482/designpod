@@ -1,54 +1,24 @@
 # App icon source
 
-`Rakazo.icon` is the shared editable source for macOS and iOS. Open it in Apple's
-Icon Composer with Xcode 26 or newer. The orange foreground keeps its original
-lighting, sits 90 points below center, and uses the system dark background.
+`packages/ui-tokens/assets/app-icons/default.png` is the single canonical 1024×1024 brand icon
+source for Open DesignBot (Croodles-inspired hand-scribbled ink cat on crisp white).
 
-macOS packaging compiles the source into a Tahoe asset catalog and generates the
-legacy ICNS fallback. Expo copies the same source into the iOS project.
+Run the export scripts after updating `default.png`:
 
-The platform exports are:
+```bash
+pnpm --filter @opendesignbot/ui-tokens export:brand
+pnpm --filter @opendesignbot/ui-tokens export:app-icons
+```
 
-- `apps/desktop/assets/icon-macos.png`: Icon Composer's default appearance,
-  1024-pixel macOS pre-Tahoe export, including Dock margins for development launches.
-- `apps/mobile/assets/icon.png`: opaque 1024-pixel square for the generic/legacy icon,
-  with no rounded mask or Dock margins.
-- `apps/mobile/assets/adaptive-icon.png`: transparent 1024-pixel Android foreground;
-  the bot is 820 pixels wide, centered horizontally and offset 179 pixels from the top.
-  Its face stays inside the launcher's safe area and the body extends below the mask.
-- `apps/mobile/assets/icon-background.png`: opaque Android background using the
-  shared dark background token.
-- `apps/mobile/assets/monochrome-icon.png`: matching Android alpha silhouette with
-  transparent eyes for themed launchers.
+## Platform exports
 
-Refresh platform exports after changing the source. Android supplies its own mask;
-never bake Mac corners, a rim, or an outer shadow into adaptive layers.
-
-Run `pnpm --filter @opendesignbot/ui-tokens export:brand` to refresh the web and marketing
-favicons, install icons, marketing mark, Windows/Linux icons, mobile splash, and
-mobile web favicon. These use the same orange foreground with the shared dark
-background, a rounded mask for small browser marks, and transparent splash padding.
-The notification export uses the Android monochrome silhouette so its eyes remain
-transparent. Apple Icon Composer and Android launcher exports remain separate
-because their system masks and safe areas differ.
-
-After exporting, run `pnpm exec tsx apps/www/src/marketing/scripts/render-og.mjs` to refresh the
-marketing page social cards; set `CHROME_PATH` to a headless Chrome executable when
-it is not available at the script's default location.
-
-## Alternate app icons
-
-`app-icons/` holds the 512-pixel opaque squares people can pick as the app's icon in settings,
-named by their id in `APP_ICONS` (`packages/contracts/src/clients/app-icons.ts`). The default is
-the primary icon above. Run `pnpm --filter @opendesignbot/ui-tokens export:app-icons` after adding or
-changing one: it writes the desktop Dock and taskbar files, the 180-pixel mobile images the iOS
-build resizes into its alternate icon sets, and the web picker thumbnails.
-
-## Animated vector avatars
-
-The animated Open DesignBot avatar uses SVG paths and gradients in the shared
-`logo-avatar-art.ts` definition. Its contour is sampled from this canonical
-source's alpha silhouette. The hands and lighting are simplified vector shapes;
-the original photographic skin grain is intentionally not reproduced. No raster
-body is embedded or loaded by the vector renderer. The canonical icon and its
-platform exports remain unchanged.
+- `apps/desktop/assets/icon.png`: 1024×1024 full-bleed square for Linux and generic desktop targets.
+- `apps/desktop/assets/icon-macos.png`: 1024×1024 macOS Dock plate (824px rounded plate with inset
+  margins and subtle rim/shadow) used for macOS development launches.
+- `apps/desktop/assets/icon.icns`: native macOS icon bundle compiled from `icon-macos.png` via
+  `iconutil` during `export:brand` on macOS.
+- `apps/desktop/assets/icon.ico`: multi-size Windows icon (`16–256px`).
+- `apps/desktop/assets/app-icons/default*.png` and `apps/web/public/app-icons/default.webp`:
+  runtime Dock/taskbar and settings picker thumbnails.
+- `apps/web/public/favicon*`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`: web browser
+  favicons and PWA install icons.

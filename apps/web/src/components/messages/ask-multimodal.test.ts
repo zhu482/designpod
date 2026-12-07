@@ -63,16 +63,16 @@ describe("ask-multimodal", () => {
       allowMultiple: true,
     });
 
-    expect(formatted).toContain("已选选项：极简白昼 (choice-1)、胶片复古 (choice-3)");
-    expect(formatted).toContain("- [画布 · 图片] 主海报图 (canvas:proj-1/card-img-1, path: images/hero.png)");
-    expect(formatted).toContain("- [资料库 · SVG] 品牌图标.svg (path: assets/brand.svg)");
-    expect(formatted).toContain("补充说明：保留左上角留白");
+    expect(formatted).toContain("Selected options: 极简白昼 (choice-1), 胶片复古 (choice-3)");
+    expect(formatted).toContain("- [Canvas · 图片] 主海报图 (canvas:proj-1/card-img-1, path: images/hero.png)");
+    expect(formatted).toContain("- [Library · SVG] 品牌图标.svg (path: assets/brand.svg)");
+    expect(formatted).toContain("Additional notes: 保留左上角留白");
 
     const parsed = parseAnsweredMultimodalSummary(formatted, actions);
     expect(parsed.selectedActionIds).toEqual(["choice-1", "choice-3"]);
     expect(parsed.assetLines).toEqual([
-      "[画布 · 图片] 主海报图 (canvas:proj-1/card-img-1, path: images/hero.png)",
-      "[资料库 · SVG] 品牌图标.svg (path: assets/brand.svg)",
+      "[Canvas · 图片] 主海报图 (canvas:proj-1/card-img-1, path: images/hero.png)",
+      "[Library · SVG] 品牌图标.svg (path: assets/brand.svg)",
     ]);
     expect(parsed.customNote).toBe("保留左上角留白");
   });

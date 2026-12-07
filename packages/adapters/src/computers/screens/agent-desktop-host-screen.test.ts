@@ -270,7 +270,7 @@ describe("agent-desktop host screen", () => {
   });
 
   it("shrinks a large screenshot and still observes a window that refuses capture", async () => {
-    const fitImage = vi.fn(() => ({ png: Buffer.from("small"), width: 1568, height: 784 }));
+    const fitImage = vi.fn(() => ({ png: Buffer.from("small"), width: 1024, height: 512 }));
     const run = vi.fn(async (args: readonly string[]) =>
       args[0] === "list-windows"
         ? ok(notepad)
@@ -280,9 +280,9 @@ describe("agent-desktop host screen", () => {
     );
     const screen = createAgentDesktopHostScreen({ run, selfPid: 99, fitImage });
     await expect(screen.observe(scope, "notepad")).resolves.toMatchObject({
-      image: { data: Buffer.from("small").toString("base64"), width: 1568, height: 784 },
+      image: { data: Buffer.from("small").toString("base64"), width: 1024, height: 512 },
     });
-    expect(fitImage).toHaveBeenCalledWith(expect.any(Buffer), 1568);
+    expect(fitImage).toHaveBeenCalledWith(expect.any(Buffer), 1024);
     const { screen: refusing } = cli({ screenshot: () => refused("PERM_DENIED") });
     const observed = await refusing.observe(scope, "notepad");
     expect(observed.image).toBeUndefined();

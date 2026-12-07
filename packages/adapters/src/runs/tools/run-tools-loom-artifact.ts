@@ -1,21 +1,33 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
 import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
 import {
+  auditAiSlopSignals,
+  auditRenderedWebpageHtml,
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
+  buildEmergencyGoldenSkeletonHtml,
+  buildSurgicalAuditRepairPrompt,
   extractVideoPosterAndFrames,
+  formatHydratedReferencePromptBlock,
+  hydrateInspirationReferences,
   injectResolvedVideoSlotsIntoHtml,
   postProcessGeneratedWebpageHtml,
   resolveEffectiveMediaTier,
   resolveMotionRecipe,
+  retrieveWebDesignReference,
+  type HydratedInspirationReference,
   type LoomMediaCapabilities,
   type LoomMediaCapabilityTier,
   type LoomMediaTierPreference,
   type LoomVideoSlotSpec,
   type ResolvedArtifactVideoAsset,
+  type WebDesignReferenceResolution,
 } from "@loom/engine/web-design";
+import type { AgentInputImage } from "@opendesignbot/adapter-kit";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
@@ -170,12 +182,7 @@ export async function waitForBackgroundArtifactJobs(): Promise<void> {
 
 export function normalizeLoomArtifactFormat(raw: unknown): LoomArtifactFormat {
   const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
-  if (
-    value === "presentation" ||
-    value === "ppt" ||
-    value === "slides" ||
-    value === "deck"
-  ) {
+  if (value === "presentation" || value === "ppt" || value === "slides" || value === "deck") {
     return "presentation";
   }
   if (
@@ -306,7 +313,9 @@ export function extractGeneratedArtifactHtml(raw: string): string | null {
 export function extractGeneratedDocumentMarkdown(raw: string): string | null {
   let trimmed = raw.trim();
   if (!trimmed) return null;
-  const wrappedFence = trimmed.match(/^```(?:markdown|md|text|txt)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+  const wrappedFence = trimmed.match(
+    /^```(?:markdown|md|text|txt)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i,
+  );
   if (wrappedFence?.[1]) {
     trimmed = wrappedFence[1].trim();
   }
@@ -316,7 +325,7 @@ export function extractGeneratedDocumentMarkdown(raw: string): string | null {
 const HTML_GENERATOR_INSTRUCTIONS = [
   "You are a dedicated high-speed, text-only HTML5 visual design & presentation generator for Loom Canvas with NO tools.",
   "Output ONLY one complete, self-contained HTML5 document starting with <!DOCTYPE html> and ending with </html>.",
-  "STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><title>...</title><style>...</style></head><body>` FIRST (putting ALL CSS inside `<head><style>` BEFORE `<body>`), then emit `<header>` and each semantic `<section>` strictly top-to-bottom in visual reading order, and put any inline `<script>` ONLY at the very end right before `</body>`.",
+  'STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>...</title><style>...</style></head><body>` FIRST (putting ALL CSS inside `<head><style>` BEFORE `<body>`), then emit `<header>` and each semantic `<section>` strictly top-to-bottom in visual reading order, and put any inline `<script>` ONLY at the very end right before `</body>`.',
   "NEVER call any tools, NEVER read local files or skills, NEVER ask clarifying questions, NEVER include markdown prose or explanations outside the HTML.",
   "Craft rules: clear typographic hierarchy, crisp contrast, generous spacing, cohesive light or dark surface palette, responsive layout, zero broken external links or fake local file paths, zero placeholder TODO/Lorem ipsum text.",
 ].join("\n");
@@ -372,15 +381,12 @@ export function injectResolvedImageSlotsIntoHtml(
       `<(div|figure|span|aside|picture)\\b([^>]*\\bdata-loom-img-slot=["']${escapedSlot}["'][^>]*)>([\\s\\S]*?)<\\/\\1>`,
       "gi",
     );
-    output = output.replace(
-      boxTagRe,
-      (_match, tag: string, attrs: string, inner: string) => {
-        if (/<img\b/i.test(inner)) {
-          return `<${tag}${attrs}>${inner}</${tag}>`;
-        }
-        return `<${tag}${attrs}><img src="${safeUrl}" alt="${safeAlt}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;" /></${tag}>`;
-      },
-    );
+    output = output.replace(boxTagRe, (_match, tag: string, attrs: string, inner: string) => {
+      if (/<img\b/i.test(inner)) {
+        return `<${tag}${attrs}>${inner}</${tag}>`;
+      }
+      return `<${tag}${attrs}><img src="${safeUrl}" alt="${safeAlt}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;" /></${tag}>`;
+    });
   }
 
   return output;
@@ -446,7 +452,12 @@ export function buildLoomArtifactPrompt(input: {
   title: string;
   prompt: string;
   slides?: number;
+  dataDir?: string;
+  fastMode?: boolean;
   designSystem?: { readonly name: string; readonly markdown: string };
+  designSystemHasCoverImage?: boolean;
+  preResolvedRef?: WebDesignReferenceResolution;
+  hydratedRefs?: readonly HydratedInspirationReference[];
   existingContent?: string;
   generatedImages?: readonly GeneratedArtifactImageRef[];
   pendingImageSlots?: readonly ArtifactImageSpec[];
@@ -455,6 +466,24 @@ export function buildLoomArtifactPrompt(input: {
   preferredTier?: LoomMediaTierPreference;
 }): string {
   const lines: string[] = [`产物标题：${input.title}`];
+  const refResolution =
+    input.format === "webpage"
+      ? (input.preResolvedRef ??
+        retrieveWebDesignReference({
+          prompt: input.prompt,
+          title: input.title,
+          dataDir: input.dataDir,
+          explicitDesignSystem: input.designSystem,
+          fastMode: input.fastMode,
+        }))
+      : undefined;
+  const effectiveDesignSystem =
+    input.designSystem ??
+    (refResolution?.presetMarkdown && refResolution.presetName
+      ? { name: refResolution.presetName, markdown: refResolution.presetMarkdown }
+      : undefined);
+  const hasExplicitL0DesignSystem = Boolean(input.designSystem?.markdown?.trim());
+  const isL1VisualRef = refResolution?.level === "L1-inspiration";
 
   if (input.format === "presentation") {
     const slideHint =
@@ -469,26 +498,56 @@ export function buildLoomArtifactPrompt(input: {
     lines.push(
       "输出形态：结构清晰、文风自然的完整 Markdown 文档/故事，直接输出正文（首行以 `# 标题` 开头），不附带多余解释。",
     );
+  } else if (refResolution && refResolution.track !== "c-side-showcase") {
+    lines.push(
+      "输出形态：高可读、零冗余装饰的企业级 B 端后台 / 数据观测单页 HTML 应用（严禁套用 C 端营销海报或 WebGL 背景着色器）。",
+      [
+        "核心工艺底线：",
+        "1. 信息效率优先：导航清晰、筛选明确、顶部主操作按钮唯一（其余降级为次按钮）、详情优先右侧非阻断抽屉、全部数值/单号右对齐等宽（`tabular-nums`）。",
+        "2. 字体与对比度：全页无衬线 + 等宽字体（使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)`，禁文艺衬线）；状态标签用 10% 浅微底 + 高对比深字；文字对比度 ≥ `4.5:1`。",
+        '3. 真交互与响应式：筛选、搜索、多选批量栏、抽屉/排序/时间范围切换必须真实联动；图标用 `<i data-loom-icon="lucide:search" data-size="16" data-stroke="1.5"></i>`；390px 移动端表格支持独立横滚、外层 0px 溢出。',
+      ].join("\n"),
+    );
   } else {
     lines.push(
-      "输出形态：灵动、有呼吸感、具 Z 轴空间深度与真实交互的高级响应式单页 HTML 网页（绝不输出死板工程师排版或 AI 模板页）。",
+      "输出形态：具备真实审美判断、清晰版式节奏与克制交互的响应式单页 HTML5 网页。",
       [
-        "v4 灵动呼吸感与反 AI 味精工铁律：",
-        "1. **三层空间叠层与真实产品舞台**：弃用呆板矩形线框牢笼，优先构建「底层呼吸感氛围光影场 + 中层超大品牌字标/雕塑标题 + 前景透光毛玻璃或深空微高光活产品交互窗口（可点击切空间、可打字过滤 ⌘K、可拖拽/切换的真实微交互）」，区块间用柔和弧线或暗角融边过渡；严禁套用「顶部带点小胶囊 + 双按钮 + 3 个 KPI 数字条 + 右侧方卡片」僵尸首屏。",
-        "2. **中文轻盈纯色排版与反 AI 蓝紫铁律**：中文主标题严禁使用 700/800 粗重方块黑体，也**严禁渐变文字**！统一采用 `400/500` **纯色主文字**（短标题与按钮末尾不加句号）；严禁紫蓝/粉紫跨色相渐变、严禁彩色发光光晕与发光雷达图、严禁全大写科幻眉标与中间点假遥测串、严禁装饰性脉冲圆点或 Emoji 图标、严禁凭空编造 `99.9% / 10,000+` 虚假数据；导航与边框保持静默，把丰富度集中到 1 个核心主角上。",
-        "3. **真物理动效与 60fps 微光手感**：允许轻量引入 `Lenis` 平滑惯性滚动与 `GSAP 3 + ScrollTrigger`（CDN 加载并做离线与 `prefers-reduced-motion` 无损降级）驱动连续跟手视差，并给交互玻璃面板配 `inset 0 1px 0` 顶边高光与 60fps 鼠标追踪径向微光描边；首屏入场严禁永久 `opacity: 0` 白坑（延迟 < 0.15s，采用 `backwards`）。",
-        "4. **字体、单家族图标与真图融合**：字体使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)`；图标锁定 1 套开源家族写 `<i data-loom-icon=\"lucide:sparkles\" data-size=\"18\" data-stroke=\"1.5\"></i>`（支持 lucide/phosphor/tabler/remix/heroicons/solar）。若已提供真实配图/氛围光影底图，务必配合径向羽化遮罩或透光毛玻璃自然融为一体；严禁虚构不存在的图片路径。",
+        "核心工艺底线：",
+        "1. 去 AI 模板化：严禁满屏雷同的 `rounded-2xl border` 圆角小卡片墙，严禁「带点胶囊 + 双按钮 + 3 个 KPI 条」僵尸首屏；善用非对称栅格、1px 细线、大留白与 `4.5×–8×` 标题正文反差，首屏只留 **1 个主行动按钮**。",
+        "2. 克制视觉纪律：中文主标题用 `400/500` **纯色主文字**（严禁渐变文字、紫蓝/粉紫跨色相渐变、霓虹发光阴影、全大写科幻眉标、脉冲圆点、Emoji 图标及虚构 `99.9% / 10,000+` 指标）；全页锁 **2 个字重 + 1 条缓动曲线**；高对比度（严禁浅底白字），首屏立即可见不留透明坑。",
+        "3. 真图优先、禁假简笔画：有配图槽位时自然融入版式；纯代码无图模式下严禁用幼稚简笔画 SVG 冒充建筑、人物或场景摄影——改用超大排版海报、精密真实可交互界面或结构化规格档案撑场面。",
+        '4. 字体与图标规范：使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)` 与 `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>`；390px 移动端真重排、0px 横向溢出。',
       ].join("\n"),
     );
   }
 
   lines.push(`创作与修改要求：\n${input.prompt.trim()}`);
 
-  if (input.format !== "document") {
+  if (refResolution) {
+    if (isL1VisualRef && input.hydratedRefs && input.hydratedRefs.length > 0) {
+      lines.push(formatHydratedReferencePromptBlock(input.hydratedRefs));
+      if (refResolution.compactTokensBlock) {
+        lines.push(refResolution.compactTokensBlock);
+      }
+    } else {
+      lines.push(refResolution.promptBlock);
+    }
+  }
+
+  // Only route a fixed motion recipe when NOT overridden by a real L1 visual website reference
+  // (or for presentations / explicit full-media video stages / B-side structural archetypes).
+  const shouldInjectMotionRecipe =
+    input.format === "presentation" ||
+    (input.format === "webpage" &&
+      (!isL1VisualRef ||
+        input.preferredTier === "full-media" ||
+        Boolean(input.pendingVideoSlots?.length)));
+
+  if (shouldInjectMotionRecipe) {
     const routed = resolveMotionRecipe({
       format: input.format === "presentation" ? "presentation" : "webpage",
       prompt: `${input.title}\n${input.prompt}`,
-      designSystemText: input.designSystem?.markdown,
+      designSystemText: effectiveDesignSystem?.markdown,
       preferredTier: input.preferredTier,
       capabilities: input.mediaCapabilities ?? {
         hasImage: Boolean(input.generatedImages?.length || input.pendingImageSlots?.length),
@@ -530,10 +589,15 @@ export function buildLoomArtifactPrompt(input: {
     );
   }
 
-  if (input.format !== "document" && input.designSystem?.markdown?.trim()) {
-    const clippedSpec = input.designSystem.markdown.trim().slice(0, 20_000);
+  // Only dump full DESIGN.md markdown when the user explicitly attached their own custom L0 brand spec
+  // (auto-selected L2 presets already emit their crisp compact token anchor above without 330 lines of YAML bloat!).
+  if (input.format !== "document" && hasExplicitL0DesignSystem && input.designSystem?.markdown) {
+    const clippedSpec = input.designSystem.markdown.trim().slice(0, 14_000);
+    const coverInstruction = input.designSystemHasCoverImage
+      ? "\n注意：本次对话已同步附上该设计系统的真实视觉封面参考图——请直接看图吸收其首屏版式比例、留白节奏、表面明暗层次与材质质感（仅替换品牌文案与业务数据，绝不照抄原图文字）。"
+      : "";
     lines.push(
-      `[必须严格遵循的设计系统规范：${input.designSystem.name}]\n严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：\n\`\`\`markdown\n${clippedSpec}\n\`\`\``,
+      `[必须严格遵循的用户设计系统规范：${input.designSystem.name}]${coverInstruction}\n严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：\n\`\`\`markdown\n${clippedSpec}\n\`\`\``,
     );
   }
 
@@ -640,7 +704,23 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
 
   const services = getLoomServices(ctx.deps.dataDir);
   const { canvasStore } = services;
-  const projectId = await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId);
+  let projectId: string;
+  try {
+    projectId = await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId);
+  } catch (error) {
+    if (pre) {
+      await upsertNodeOnCanvas(canvasStore, scoped.key, {
+        projectId: pre.projectId,
+        cardId: pre.cardId,
+        title: pre.title,
+        kind: pre.kind,
+        status: "failed",
+        error: error instanceof Error ? error.message : String(error),
+        phase: "failed",
+      }).catch(() => undefined);
+    }
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
 
   const initialTitle = resolveSmartCardTitle({
     explicitTitle,
@@ -707,15 +787,32 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const shutdownSignal = ctx.deps.shutdownSignal;
   const turnSignal = ctx.context?.signal;
   const cardIdForJob = activeCardId!;
+  const initialPreResolvedRef =
+    format === "webpage" && !requestedDesignSystemId
+      ? retrieveWebDesignReference({
+          prompt,
+          title: initialTitle,
+          dataDir: ctx.deps.dataDir,
+        })
+      : undefined;
+  const initialAutoMatchedDs = initialPreResolvedRef?.matchedDesignSystem
+    ? {
+        id: initialPreResolvedRef.matchedDesignSystem.id,
+        name: initialPreResolvedRef.matchedDesignSystem.name,
+      }
+    : undefined;
 
   const executeGeneration = async (): Promise<CompletedArtifactPayload> => {
     // Step 2: Hydrate optional DESIGN.md + optional existing file content.
     let designSystem: { readonly name: string; readonly markdown: string } | undefined;
-    if (format !== "document" && requestedDesignSystemId) {
+    let designSystemAsset: DesignSystemAsset | undefined;
+    let autoMatchedDesignSystem: { readonly id: string; readonly name: string } | undefined;
+    const dsStore = format !== "document" ? services.getDesignSystemStore(scoped.spaceKey) : undefined;
+    if (dsStore && requestedDesignSystemId) {
       try {
-        const dsStore = services.getDesignSystemStore(scoped.spaceKey);
         const asset = await dsStore.getWithMirror(requestedDesignSystemId);
         if (asset?.markdown?.trim()) {
+          designSystemAsset = asset;
           designSystem = { name: asset.name, markdown: asset.markdown };
         }
       } catch {
@@ -919,12 +1016,101 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         ? undefined
         : resolveEffectiveMediaTier(mediaCapabilities, preferredTier);
 
+    const preResolvedRef =
+      format === "webpage"
+        ? !designSystem && initialPreResolvedRef
+          ? initialPreResolvedRef
+          : retrieveWebDesignReference({
+              prompt,
+              title: initialTitle,
+              dataDir: ctx.deps.dataDir,
+              explicitDesignSystem: designSystem,
+            })
+        : undefined;
+    if (!designSystemAsset && dsStore && preResolvedRef?.matchedDesignSystem?.id) {
+      try {
+        const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
+        if (autoAsset?.markdown?.trim()) {
+          designSystemAsset = autoAsset;
+          designSystem = { name: autoAsset.name, markdown: autoAsset.markdown };
+          autoMatchedDesignSystem = { id: autoAsset.id, name: autoAsset.name };
+        }
+      } catch {
+        // Non-blocking: fallback cleanly to compact preset tokens + L1 refs
+      }
+    }
+    const webpageTrack = preResolvedRef?.track;
+    const hydratedRefs =
+      preResolvedRef && preResolvedRef.inspirationRefs.length > 0 && !process.env.VITEST
+        ? await hydrateInspirationReferences(preResolvedRef.inspirationRefs, {
+            dataDir: ctx.deps.dataDir,
+            maxRefs: 1,
+            fetchLiveUrl: true,
+          }).catch(() => [])
+        : [];
+    const referenceTurnImages: AgentInputImage[] = [];
+    let hasDesignSystemCoverImage = false;
+    if (designSystemAsset?.coverImageUrl && dsStore) {
+      try {
+        const coverPath = process.env.VITEST
+          ? dsStore.resolveLocalMediaPath(designSystemAsset.coverImageUrl)
+          : await dsStore.resolveOrFetchLocalMediaPath(designSystemAsset.coverImageUrl);
+        if (coverPath) {
+          const ext = path.extname(coverPath).toLowerCase();
+          const coverMime =
+            ext === ".webp"
+              ? "image/webp"
+              : ext === ".png"
+                ? "image/png"
+                : ext === ".jpg" || ext === ".jpeg"
+                  ? "image/jpeg"
+                  : ext === ".gif"
+                    ? "image/gif"
+                    : null;
+          if (coverMime) {
+            const bytes = readFileSync(coverPath);
+            if (bytes.length > 0) {
+              referenceTurnImages.push({
+                name: path.basename(coverPath),
+                mimeType: coverMime,
+                data: new Uint8Array(bytes),
+              });
+              hasDesignSystemCoverImage = true;
+            }
+          }
+        }
+      } catch {
+        // Non-blocking: proceed with markdown tokens alone if cover unreadable
+      }
+    }
+    for (const item of hydratedRefs) {
+      if (referenceTurnImages.length >= 2) break;
+      if (!item.screenshotPath || !item.screenshotMimeType) continue;
+      const base = path.basename(item.screenshotPath);
+      if (referenceTurnImages.some((existing) => existing.name === base)) continue;
+      try {
+        const bytes = readFileSync(item.screenshotPath);
+        if (bytes.length > 0) {
+          referenceTurnImages.push({
+            name: base,
+            mimeType: item.screenshotMimeType,
+            data: new Uint8Array(bytes),
+          });
+        }
+      } catch {
+        // Non-blocking: proceed without image bytes if cache unreadable
+      }
+    }
     const builtPrompt = buildLoomArtifactPrompt({
       format,
       title: initialTitle,
       prompt,
       slides,
+      dataDir: ctx.deps.dataDir,
       designSystem,
+      ...(hasDesignSystemCoverImage ? { designSystemHasCoverImage: true } : {}),
+      preResolvedRef,
+      hydratedRefs,
       existingContent,
       mediaCapabilities,
       preferredTier,
@@ -970,6 +1156,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           instructions:
             format === "document" ? DOCUMENT_GENERATOR_INSTRUCTIONS : HTML_GENERATOR_INSTRUCTIONS,
           prompt: builtPrompt,
+          ...(referenceTurnImages.length > 0 ? { currentTurnImages: referenceTurnImages } : {}),
           history: [],
           tools: [],
           allowSilentEmpty: true,
@@ -1003,7 +1190,16 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         format === "document"
           ? extractGeneratedDocumentMarkdown(rawOutput)
           : extractGeneratedArtifactHtml(rawOutput);
-      if (!extractedBody) {
+      const safeExtractedBody =
+        extractedBody ||
+        (format === "webpage"
+          ? buildEmergencyGoldenSkeletonHtml({
+              title: initialTitle,
+              prompt,
+              track: webpageTrack ?? "c-side-showcase",
+            })
+          : null);
+      if (!safeExtractedBody) {
         throw new Error(
           format === "document"
             ? "未能生成有效的文档内容，请重试或补充需求描述。"
@@ -1012,20 +1208,88 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       }
       const withImagesBody =
         format !== "document" && resolvedImages.size > 0
-          ? injectResolvedImageSlotsIntoHtml(extractedBody, resolvedImages, imageSpecs)
-          : extractedBody;
+          ? injectResolvedImageSlotsIntoHtml(safeExtractedBody, resolvedImages, imageSpecs)
+          : safeExtractedBody;
       const withMediaBody =
         format !== "document" && resolvedVideos.size > 0
           ? injectResolvedVideoSlotsIntoHtml(withImagesBody, resolvedVideos, videoSpecs)
           : withImagesBody;
-      const generatedBody =
+      let generatedBody =
         format === "webpage"
           ? (
               await postProcessGeneratedWebpageHtml(withMediaBody, {
                 designSystemText: designSystem?.markdown,
+                track: webpageTrack,
               }).catch(() => ({ html: withMediaBody }))
             ).html
           : withMediaBody;
+
+      // Fast conditional visual audit + 1-pass surgical repair (only triggers when real error-level defects exist!)
+      if (format === "webpage" && extractedBody && !linkedSignal.aborted && !process.env.VITEST) {
+        try {
+          const audit = await auditRenderedWebpageHtml(generatedBody, { checkMobile: true });
+          const blockingErrors = audit.issues.filter((i) => i.severity === "error");
+          if (blockingErrors.length > 0 && !audit.skippedReason) {
+            const repairPrompt = buildSurgicalAuditRepairPrompt({
+              html: generatedBody,
+              issues: blockingErrors,
+              track: webpageTrack ?? "c-side-showcase",
+            });
+            const repairChunks: string[] = [];
+            let repairDone: string | undefined;
+            const repairAbort = new AbortController();
+            const repairTimer = setTimeout(() => repairAbort.abort(), 45_000);
+            try {
+              const repairRunId = `loom-artifact-repair-${randomUUID()}`;
+              for await (const event of runtime.run(
+                {
+                  botId,
+                  threadId: repairRunId,
+                  runId: repairRunId,
+                  model: runModel,
+                  instructions: HTML_GENERATOR_INSTRUCTIONS,
+                  prompt: repairPrompt,
+                  history: [],
+                  tools: [],
+                  allowSilentEmpty: true,
+                  usageOperationKind: "answer",
+                },
+                {
+                  operationId: repairRunId,
+                  traceId: traceId ?? repairRunId,
+                  spaceId,
+                  userId,
+                  botId,
+                  runId: repairRunId,
+                  signal: AbortSignal.any([linkedSignal, repairAbort.signal]),
+                },
+              )) {
+                if (event.type === "text" && event.text) repairChunks.push(event.text);
+                else if (
+                  event.type === "done" &&
+                  typeof event.text === "string" &&
+                  event.text.trim()
+                ) {
+                  repairDone = event.text;
+                }
+              }
+              const repairedRaw = repairChunks.join("").trim() || repairDone || "";
+              const repairedHtml = extractGeneratedArtifactHtml(repairedRaw);
+              if (repairedHtml) {
+                const postRepaired = await postProcessGeneratedWebpageHtml(repairedHtml, {
+                  designSystemText: designSystem?.markdown,
+                  track: webpageTrack,
+                }).catch(() => ({ html: repairedHtml }));
+                generatedBody = postRepaired.html;
+              }
+            } finally {
+              clearTimeout(repairTimer);
+            }
+          }
+        } catch {
+          // Non-blocking: never break artifact delivery if headless Chromium is unavailable.
+        }
+      }
 
       // Step 4: Save file + resolve final smart title + upgrade exact card in-place with SSE delta.
       const finalTitle = resolveSmartCardTitle({
@@ -1145,6 +1409,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         }
       }
 
+      const staticSlopWarnings = format === "webpage" ? auditAiSlopSignals(generatedBody) : [];
+
       return {
         ok: true,
         nodeId: finished.nodeId,
@@ -1152,7 +1418,17 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         filePath: saved.path,
         title: finalTitle,
         format,
+        ...(autoMatchedDesignSystem ? { matchedDesignSystem: autoMatchedDesignSystem } : {}),
         ...(effectiveMediaTier ? { mediaTier: effectiveMediaTier } : {}),
+        ...(staticSlopWarnings.length > 0
+          ? {
+              auditWarnings: staticSlopWarnings.map((issue) => ({
+                code: issue.code,
+                severity: issue.severity,
+                message: issue.message,
+              })),
+            }
+          : {}),
         bytes: saved.size,
         elapsedMs: Date.now() - startedAt,
       };
@@ -1204,6 +1480,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     });
   activeBackgroundArtifactJobs.add(bgPromise);
 
+  const autoMatchNote = initialAutoMatchedDs
+    ? ` 本次已为你自动匹配 v4.0 设计系统《${initialAutoMatchedDs.name}》（${initialAutoMatchedDs.id}）作为视觉基调与封面参考——请在回复中用一句自然的话告知用户参考了《${initialAutoMatchedDs.name}》风格，不满意可直接指定换风重出。`
+    : "";
+
   return call.finish({
     ok: true,
     pending: true,
@@ -1213,8 +1493,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     filePath: outputPath,
     title: initialTitle,
     format,
+    ...(initialAutoMatchedDs ? { matchedDesignSystem: initialAutoMatchedDs } : {}),
     elapsedMs: Date.now() - startedAt,
-    note: "状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立完成配图与内容生成，完成后会自动翻面填入这张卡片。重要：严禁在回复中声称「已生成完成 / 已做好」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成，稍后会自动翻面显示」，然后立刻同步写出配套文案、结构说明和卡片链接，不要等待也不要重复调用。",
+    note: `状态为 pending（后台生成中）：加载中的卡片已经立刻出现在画布上，后台正在独立完成配图与内容生成，完成后会自动翻面填入这张卡片。${autoMatchNote}重要：严禁在回复中声称「已生成完成 / 已做好」，请如实告诉用户「已在画布上创建加载中的卡片，后台正在生成，稍后会自动翻面显示」，然后立刻同步写出配套文案、结构说明和卡片链接，不要等待也不要重复调用。`,
   });
 }
 

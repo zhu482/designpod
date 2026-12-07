@@ -17,6 +17,7 @@ export type ImageLineageNode = {
   embeddedInSource?: boolean;
   parentImageId?: string;
   parentGroupId?: string;
+  assetKind?: string;
 };
 
 export type ImageLineageEdge = {
@@ -25,6 +26,7 @@ export type ImageLineageEdge = {
   target: string;
   sourceHandle?: string | null;
   targetHandle?: string | null;
+  data?: Record<string, unknown>;
 };
 
 type ImageLineageConnection = Pick<ImageLineageEdge, 'source' | 'target'>;
@@ -180,10 +182,13 @@ export function deriveImageLineage(input: {
     }
 
     if (!source || source === image.id) continue;
+    // All image evolution/derivative edges are provenance wires (dashed, no double-feed context,
+    // cleanly disconnectable without resurrecting).
     edges.push({
       id: imageLineageEdgeId(source, image.id),
       source,
       target: image.id,
+      data: { edgeKind: 'provenance', skipSourceContext: true },
     });
   }
 
@@ -199,7 +204,9 @@ function imageLineageEdgesEqual(left: ImageLineageEdge[], right: ImageLineageEdg
       && edge.source === candidate.source
       && edge.target === candidate.target
       && edge.sourceHandle === candidate.sourceHandle
-      && edge.targetHandle === candidate.targetHandle;
+      && edge.targetHandle === candidate.targetHandle
+      && edge.data?.edgeKind === candidate.data?.edgeKind
+      && Boolean(edge.data?.skipSourceContext) === Boolean(candidate.data?.skipSourceContext);
   });
 }
 

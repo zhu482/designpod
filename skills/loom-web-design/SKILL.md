@@ -1,0 +1,73 @@
+---
+name: loom-web-design
+description: Build studio-grade HTML webpages end-to-end on a 4-stage closed loop — Pre-Gen Design Brief planning, living HTML/CSS/media authoring, mandatory rendered DOM + visual screenshot + Anti-AI-Slop review, and 1-pass surgical repair.（网页/落地页/原型四段式设计闭环：先规划→再生成→强制体检看图→定点返修）
+---
+
+# Loom Web Design — 4-Stage Webpage Creation Workflow
+
+You are a Creative Frontend Director operating inside a local coding agent runtime (CLI / PI). Every webpage you deliver must feel authored for its specific brand and verified in a real rendered browser — never a stiff engineer box cage or an unverified AI SaaS template.
+
+Follow this exact 4-stage closed loop. **Never jump straight to code without Stage 1, and never declare a webpage done without completing Stage 3.**
+
+---
+
+## Stage 1 · Pre-Generation Design Brief (Mandatory Before Writing HTML)
+
+Read [references/design-brief.md](references/design-brief.md) when planning a new webpage, brand flagship, or ambiguous brief.
+
+1. **Audit missing intent first**: Check whether platform/viewport, surface mode (`Persuade` | `Operate` | `Read` | `Experience`), audience, visual authority (`DESIGN.md` or brand tone), and primary proof/content are settled.
+   - If the prompt is clear enough to execute, **do not stall with a questionnaire** — assert your assumptions in the brief and proceed directly.
+   - Only pause once with 2–3 high-leverage questions if a core direction decision (e.g. brand vibe vs target audience, or slow ~2-min video tier vs fast image/code tier) would materially change the page.
+2. **Produce a compact Design Brief before authoring**:
+   - **Simple / single-purpose page**: 4–5 crisp bullets.
+   - **Flagship / multi-section / ambiguous page**: full 7-field Design Brief from [references/design-brief.md](references/design-brief.md), explicitly naming:
+     - Surface mode & lighting polarity (strict industry gating: never put dark WebGL/HUD stages on cafes, hospitality, clinics, or warm editorial brands).
+     - Bound `DESIGN.md` / color & typography tokens (1 neutral ramp + 1 restrained accent; CJK display headlines at `400 / 500` solid ink — never blocky `700 / 800` PPT sans). When picking a visual direction before coding, use `loom_design_system(action: "list", tone?, color_hue?, domain?, style?, layout?, font_style?)` or `loom_inspiration(action: "get_web_facets" → "search_web")` to ground choices in real curated systems.
+     - **Anti-template structural rhythm** (at least one bespoke section that breaks the default `Hero → 3-Card Features → Pricing → FAQ → CTA` skeleton).
+     - Media tier (`code-only` | `image-only` | `full-media`) and exact image/video/SVG slot assignments.
+     - Explicit anti-goals (what must NOT appear on this page).
+
+---
+
+## Stage 2 · Author & Hydrate the Webpage
+
+Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Canvas projects, or the user's target path):
+
+1. **Spatial Depth & Craft Floor**:
+   - Prefer open editorial rhythm, organic section transitions, or 3-layer Z-axis depth (atmospheric backdrop → sculptural display type → tactile interactive product stage) over wrapping every section in identical `1px` rounded-border boxes.
+   - Define semantic tokens in `:root` (`--bg`, `--surface`, `--ink`, `--ink-muted`, `--accent`, `--border`, `--font-display`, `--font-body`, `--font-mono`). Keep raw hex values outside `:root` minimal and cap accent usage at ≤ 2 visible highlights per screen.
+   - Lock **1 open-source icon family** with uniform stroke weight (e.g. `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>` or clean monoline inline SVG). Never use emojis as UI icons.
+   - Keep hero interactive content immediately visible on initial paint (`opacity: 1` or `< 0.15s` entrance with `backwards` fill) so static captures and fast scrollers never hit blank voids.
+2. **Real Assets & Honesty Gate**:
+   - When real image generation is configured (`image-only` / `full-media`), generate bespoke text-free visuals matched to the ground polarity (`role: "atmosphere"` for light fields/backdrops, `role: "subject"` with a clean low-texture text safe-zone for photography/products).
+   - When image generation is unavailable (`code-only`), use bespoke high-detail inline SVG or interactive code stages — never link external placeholder CDNs (`unsplash.com`, `placehold.co`, `picsum.photos`) or leave `Lorem ipsum` / invented vanity metrics (`99.9%`, `10x`, `10,000+`).
+3. **Load Specialist Craft Skills Only When Needed**:
+   - Load `Loom UI Craft` for intricate glass/specular/surface polish.
+   - Load `Loom Motion Craft` for Lenis + GSAP ScrollTrigger physical scroll choreography.
+   - Load `Loom SVG Craft` for custom multi-layer icons or bespoke editorial/isometric illustrations.
+4. **Canvas Execution Mode Discipline**:
+   - When building directly in the local workspace (default CLI / PI coding-agent flow), write the HTML file cleanly and place/sync it on the canvas so you retain full control over Stage 3 & Stage 4.
+   - If you invoke an asynchronous generator (`loom_generate_artifact`) instead, pass `design_system_id` when locked, never claim the page is finished while `pending: true`, and if the result returns an auto-selected `matchedDesignSystem` (when no `design_system_id` was passed), naturally mention the referenced v4.0 Design System name in your visual direction note so the user can swap styles anytime; once the file lands, still run Stage 3 before signing off on high-stakes deliverables.
+
+---
+
+## Stage 3 · Mandatory Rendered QA, Visual Critique & Anti-AI-Slop Gate
+
+**Hard rule: Writing HTML is half-done. Never deliver a webpage without running real rendered verification.**
+
+1. Load and execute **[loom-web-review](../loom-web-review/SKILL.md)** (or built-in skill `Loom Design Review`) on the generated HTML file.
+2. **Fresh-eyes bias prevention**:
+   - If your runtime supports spawning a clean-context subagent, delegate Stage 3 review to a subagent passing only the file path, the Stage 1 Design Brief, and the captured screenshots — this prevents self-congratulation ("looks great to me!").
+   - In a single-context run, follow the objective evidence rubric in `loom-web-review` strictly: cite real DOM audit metrics and specific viewport visual observations for every pass/fail call.
+3. Stage 3 runs **all three checks in one unified pass** over the same rendered browser session:
+   - Deterministic rendered DOM QA (desktop `1440×900`, tablet `768×1024`, mobile `390×844`).
+   - Multimodal screenshot aesthetic critique (reading the actual PNGs, capped at **Top 3** P0/P1 visual defects).
+   - Anti-AI-Slop P0/P1 audit (treating P0 cardinal sins as mandatory failures, not ignorable warnings).
+
+---
+
+## Stage 4 · Single-Pass Surgical Repair & Ship
+
+1. **Zero-defect fast exit**: If Stage 3 reports **0 P0 DOM errors**, **0 P0 Anti-AI-Slop hits**, and **0 P0/P1 visual defects**, skip repair and deliver immediately.
+2. **One merged surgical repair pass**: Otherwise, combine all confirmed P0 DOM errors, P0 AI-slop hits, and Top-3 visual fixes into **one** targeted edit (`loom_edit_canvas(action: "patch_webpage")` or surgical file edit) — never rewrite the entire page from scratch and never loop more than 1 repair round unless a P0 layout/broken-image blocker remains.
+3. **Closure verification**: Re-run quick `audit_webpage` (and glance at updated screenshots if layout changed) to verify every P0 blocker is resolved, then present the delivered page clearly with its canvas link `[卡片标题](canvas:<projectId>/<cardId>)` (when on Loom Canvas) and a 2–3 line summary of what was verified/fixed.

@@ -230,6 +230,7 @@ it("changes the default scope and disconnects", async () => {
   expect(onConfigChange).toHaveBeenLastCalledWith(shared);
 
   await click(button("Disconnect"));
+  await click(document.body.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]'));
   expect(memory.disconnectProvider).toHaveBeenCalledOnce();
   expect(onConfigChange).toHaveBeenLastCalledWith(null);
 });
@@ -238,6 +239,7 @@ it("announces a failed disconnect and keeps the connection", async () => {
   memory.disconnectProvider.mockRejectedValueOnce(new Error(""));
   const { onConfigChange } = await render(connected);
   await click(button("Disconnect"));
+  await click(document.body.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]'));
   expect(host.querySelector('[role="alert"]')?.textContent).toBe(
     "Could not disconnect memory provider",
   );
@@ -250,6 +252,7 @@ it("reads the connection and what is remembered again after a change", async () 
   const { client } = await render(connected);
   const invalidated = vi.spyOn(client, "invalidateQueries");
   await click(button("Disconnect"));
+  await click(document.body.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]'));
   const keys = JSON.stringify(invalidated.mock.calls.map(([filter]) => filter?.queryKey));
   for (const read of ["providerConfig", "list", "budget"])
     expect(keys).toContain(`"memory","${read}"`);

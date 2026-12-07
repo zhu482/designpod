@@ -24,7 +24,7 @@ export type ConnectableProvider = {
   id: string;
   name: string;
   baseUrl?: string;
-  category?: "coding-plan" | "cloud" | "local";
+  category?: "subscription" | "coding-plan" | "cloud" | "local";
   badge?: string;
   keywords?: readonly string[];
 };

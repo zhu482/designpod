@@ -8,6 +8,7 @@ import {
 } from "@opendesignbot/core";
 import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import { bestEffort } from "@opendesignbot/logging";
+import { deleteRoutineExtras } from "./routine-extras-store.js";
 import { postRoutineNotice } from "./routine-notice.js";
 
 type RoutineTiming = { crons: string[]; watch: unknown };
@@ -79,6 +80,7 @@ export function newRoutineEnd(
 type SpentRoutineDeps = {
   prisma: PrismaClient;
   events: Pick<ThreadEvents, "notify" | "publishSpaceChange">;
+  dataDir?: string | undefined;
 };
 
 type EndedRoutine = { spaceId: string; botId: string; threadId: string | null; name: string };
@@ -147,6 +149,7 @@ async function deleteIfSpent(
     },
   });
   if (!deleted.count) return false;
+  deleteRoutineExtras(input.routineId, deps.dataDir);
   if (ended) await announceEnded(deps, { ...routine, spaceId: input.spaceId });
   else {
     await bestEffort(
@@ -173,6 +176,7 @@ export async function endRoutinePastItsEnd(
     where: { ...due, runs: { none: { status: { in: [...ACTIVE_RUN_STATUSES] } } } },
   });
   if (deleted.count) {
+    deleteRoutineExtras(routine.id, deps.dataDir);
     await announceEnded(deps, routine);
     return true;
   }

@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import type { UserMessageContextTag } from "../../../lib/loom/chat-message-display";
 
 export interface FocusedCanvasCard {
@@ -7,28 +8,41 @@ export interface FocusedCanvasCard {
   readonly browserUrl?: string | undefined;
   readonly browserSessionId?: string | undefined;
   readonly filePath?: string | undefined;
+  readonly previewUrl?: string | undefined;
   readonly textExcerpt?: string | undefined;
 }
 
-const KIND_LABELS: Record<string, string> = {
-  browser: "浏览器",
-  image: "图片",
-  imageAsset: "图片",
-  text: "文本",
-  page: "网页",
-  webpage: "网页",
-  presentation: "演示文稿",
-  sketch: "白板",
-  storyboard: "分镜",
-  video: "视频",
-  clip: "剪辑",
-  table: "表格",
-  chart: "图表",
-  audio: "音频",
-};
-
 export function canvasCardKindLabel(kind: string): string {
-  return KIND_LABELS[kind] ?? "卡片";
+  switch (kind) {
+    case "browser":
+      return t`Browser`;
+    case "image":
+    case "imageAsset":
+      return t`Image`;
+    case "text":
+      return t`Text`;
+    case "page":
+    case "webpage":
+      return t`Webpage`;
+    case "presentation":
+      return t`Slides`;
+    case "sketch":
+      return t`Whiteboard`;
+    case "storyboard":
+      return t`Storyboard`;
+    case "video":
+      return t`Video`;
+    case "clip":
+      return t`Clip`;
+    case "table":
+      return t`Table`;
+    case "chart":
+      return t`Chart`;
+    case "audio":
+      return t`Audio`;
+    default:
+      return t`Card`;
+  }
 }
 
 function browserSessionKeyForNode(nodeId: string): string {
@@ -82,6 +96,10 @@ export function parseFocusedCanvasCards(rawNodes: unknown): FocusedCanvasCard[] 
           : undefined;
     const filePath =
       typeof rec.filePath === "string" && rec.filePath.trim() ? rec.filePath.trim() : undefined;
+    const previewUrl =
+      typeof rec.previewUrl === "string" && rec.previewUrl.trim()
+        ? rec.previewUrl.trim()
+        : undefined;
     const textExcerpt =
       typeof rec.textExcerpt === "string" && rec.textExcerpt.trim()
         ? rec.textExcerpt.trim()
@@ -94,6 +112,7 @@ export function parseFocusedCanvasCards(rawNodes: unknown): FocusedCanvasCard[] 
       ...(browserUrl ? { browserUrl } : {}),
       ...(browserSessionId ? { browserSessionId } : {}),
       ...(filePath ? { filePath } : {}),
+      ...(previewUrl ? { previewUrl } : {}),
       ...(textExcerpt ? { textExcerpt } : {}),
     });
   }

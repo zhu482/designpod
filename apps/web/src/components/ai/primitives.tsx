@@ -104,5 +104,13 @@ export function SuccessPop({ label }: { label: string }) {
 
 /** Card shell for every card in the chat. */
 export function BuiCard({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
-  return <div {...props} className={cn("rounded-2xl bg-card", className)} />;
+  return (
+    <div
+      {...props}
+      className={cn(
+        "rounded-2xl border border-border/80 bg-card shadow-[0_1px_2px_rgba(20,21,24,0.04)]",
+        className,
+      )}
+    />
+  );
 }

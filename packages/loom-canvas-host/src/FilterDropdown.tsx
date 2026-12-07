@@ -1,3 +1,4 @@
+import { useAnchoredFloatingPosition } from "@loom/components";
 import { Check, ChevronDown } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -28,13 +29,23 @@ export function FilterDropdown({
   footerAction,
 }: FilterDropdownProps) {
   const [open, setOpen] = React.useState(false);
-  const [pos, setPos] = React.useState<{ left: number; top: number; minWidth: number } | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
   const selectedLabel = options.find((opt) => opt.value === value)?.label ?? options[0]?.label ?? "";
 
   const close = React.useCallback(() => setOpen(false), []);
+
+  useAnchoredFloatingPosition({
+    open,
+    anchorRef: triggerRef,
+    floatingRef: menuRef,
+    side: "bottom",
+    align: "start",
+    sideOffset: 4,
+    margin: 8,
+    matchMinWidth: 128,
+  });
 
   React.useEffect(() => {
     if (!open) return;
@@ -58,19 +69,7 @@ export function FilterDropdown({
   }, [open]);
 
   const toggleOpen = () => {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const estWidth = Math.max(128, Math.round(rect.width + 24));
-    const estHeight = Math.min(280, (options.length + (footerAction ? 1 : 0)) * 30 + 18);
-    const left = Math.min(Math.max(8, rect.left), window.innerWidth - estWidth - 8);
-    const top =
-      rect.bottom + 4 + estHeight <= window.innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - estHeight - 4);
-    setPos({ left, top, minWidth: estWidth });
-    setOpen(true);
+    setOpen((prev) => !prev);
   };
 
   return (
@@ -88,14 +87,14 @@ export function FilterDropdown({
         <ChevronDown size={12} className="loom-filter-trigger-caret" />
       </button>
 
-      {open && pos && typeof document !== "undefined"
+      {open && typeof document !== "undefined"
         ? createPortal(
             <div
               ref={menuRef}
               className="loom-filter-menu"
               role="listbox"
               aria-label={ariaLabel}
-              style={{ left: pos.left, top: pos.top, minWidth: pos.minWidth }}
+              style={{ position: "fixed" }}
               onPointerDown={(event) => event.stopPropagation()}
             >
               {options.map((option) => {

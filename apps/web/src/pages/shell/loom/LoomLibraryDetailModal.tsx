@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
 import type { Artifact, Bot } from "@opendesignbot/contracts";
 import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
@@ -16,7 +19,7 @@ import {
   FileCode2,
   FileText,
   Headphones,
-  Loader2,
+  LoaderCircle,
   MessageSquare,
   PlusSquare,
   Sparkles,
@@ -80,16 +83,16 @@ export interface LibraryItem {
   readonly artifact?: (Artifact & { versionCount: number }) | undefined;
 }
 
-const MODALITY_LABELS: Record<LibraryModality, string> = {
-  image: "图片",
-  video: "视频",
-  webpage: "网页",
-  presentation: "演示文稿",
-  whiteboard: "白板",
-  doc: "文档",
-  audio: "音频",
-  table: "表格",
-  code: "代码",
+const MODALITY_LABELS: Record<LibraryModality, MessageDescriptor> = {
+  image: msg`Image`,
+  video: msg`Video`,
+  webpage: msg`Webpage`,
+  presentation: msg`Presentation`,
+  whiteboard: msg`Whiteboard`,
+  doc: msg`Document`,
+  audio: msg`Audio`,
+  table: msg`Spreadsheet`,
+  code: msg`Code`,
 };
 
 export function formatLibraryBytes(bytes: number): string {
@@ -140,9 +143,12 @@ export function LoomLibraryDetailModal({
   onAddToCanvas: (item: LibraryItem) => Promise<void>;
   onDelete: (item: LibraryItem) => Promise<void>;
   onPersonalAssetUpdated: (updated: LoomPersonalAsset) => void;
-  onAnalyzeAsset?: ((assetId: string, kind?: LoomPersonalAssetAnalysisKind) => Promise<void>) | undefined;
+  onAnalyzeAsset?:
+    | ((assetId: string, kind?: LoomPersonalAssetAnalysisKind) => Promise<void>)
+    | undefined;
   onSavedArtifact?: (() => void) | undefined;
 }) {
+  const { t, i18n } = useLingui();
   const queries = useSpaceQueries();
   const artifactQuery = useQuery(
     queries.artifacts.getById.queryOptions({
@@ -242,9 +248,7 @@ export function LoomLibraryDetailModal({
         ? artifactObjectUrl
         : undefined;
   const textBody =
-    item.sourceType === "personal" || item.sourceType === "workspace"
-      ? personalText
-      : artifactText;
+    item.sourceType === "personal" || item.sourceType === "workspace" ? personalText : artifactText;
 
   const handleDownload = async () => {
     if (item.sourceType === "artifact") {
@@ -309,14 +313,14 @@ export function LoomLibraryDetailModal({
 
   const sourceTitle =
     item.sourceType === "personal"
-      ? "个人素材库"
+      ? t`Personal Library`
       : item.sourceType === "workspace"
         ? bot
-          ? `${bot.name} · ${item.projectTitle || "画布创作"}`
-          : item.projectTitle || "画布创作"
+          ? `${bot.name} · ${item.projectTitle || t`Canvas Creation`}`
+          : item.projectTitle || t`Canvas Creation`
         : bot
-          ? `智能体 · ${bot.name}`
-          : "会话产物";
+          ? t`Assistant · ${bot.name}`
+          : t`Session Output`;
 
   const stageBadgeLeft = `${sourceTitle} · ${item.extLabel}`;
   const stageBadgeRight =
@@ -324,10 +328,7 @@ export function LoomLibraryDetailModal({
       ? `${naturalDim.w} × ${naturalDim.h}`
       : formatLibraryBytes(item.sizeBytes);
 
-  const categoryBadge = [
-    MODALITY_LABELS[item.modality],
-    item.style || item.usage || "",
-  ]
+  const categoryBadge = [i18n._(MODALITY_LABELS[item.modality]), item.style || item.usage || ""]
     .filter(Boolean)
     .join(" · ");
 
@@ -341,8 +342,8 @@ export function LoomLibraryDetailModal({
     if (isLoadingArtifact) {
       return (
         <div className="flex items-center gap-2 text-body-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          <span>正在加载预览…</span>
+          <LoaderCircle className="size-4 animate-spin" />
+          <span>{t`Loading preview…`}</span>
         </div>
       );
     }
@@ -379,14 +380,18 @@ export function LoomLibraryDetailModal({
         />
       );
     }
-    if (item.modality === "whiteboard" || item.subkind === "clip" || item.subkind === "storyboard") {
+    if (
+      item.modality === "whiteboard" ||
+      item.subkind === "clip" ||
+      item.subkind === "storyboard"
+    ) {
       const badgeLabel =
         item.modality === "whiteboard"
-          ? "思考白板"
+          ? t`Whiteboard`
           : item.subkind === "clip"
-            ? "视频剪辑工程"
-            : "分镜脚本";
-      let summaryHint = "点击右侧「加入画布」即可在专业编辑器中继续创作";
+            ? t`Video Edit Project`
+            : t`Storyboard`;
+      let summaryHint = t`Click "Add to canvas" on the right to continue editing`;
       if (textBody) {
         try {
           const parsed = JSON.parse(textBody) as Record<string, unknown>;
@@ -401,9 +406,9 @@ export function LoomLibraryDetailModal({
               ? parsed.scenes.length
               : null;
           if (nodesCount !== null) {
-            summaryHint = `包含 ${nodesCount} 个白板元素 · 可直接加入画布继续编辑`;
+            summaryHint = t`Contains ${nodesCount} whiteboard elements · Add to canvas to continue editing`;
           } else if (tracksCount !== null) {
-            summaryHint = `包含 ${tracksCount} 条轨道 / 镜头 · 可直接加入画布继续剪辑`;
+            summaryHint = t`Contains ${tracksCount} tracks / scenes · Add to canvas to continue editing`;
           }
         } catch {
           // Keep default summary hint
@@ -411,25 +416,25 @@ export function LoomLibraryDetailModal({
       }
       return (
         <div className="flex w-full max-w-md flex-col items-center gap-3.5 rounded-2xl border border-border/50 bg-card/95 px-8 py-9 text-center shadow-[0_16px_44px_rgba(20,21,24,0.08)] backdrop-blur-md">
-          <span className="inline-flex items-center rounded-full bg-[#C7BEDB]/30 px-3 py-1 text-[12px] font-medium text-foreground">
+          <span className="inline-flex items-center rounded-full bg-[#C7BEDB]/30 px-3 py-1 text-label font-medium text-foreground">
             {badgeLabel}
           </span>
-          <p className="max-w-xs break-words text-[15px] font-semibold text-foreground">
+          <p className="max-w-xs break-words text-body-lg font-semibold text-foreground">
             {item.name}
           </p>
-          <p className="text-[12.5px] leading-relaxed text-muted-foreground">{summaryHint}</p>
+          <p className="text-body-sm leading-relaxed text-muted-foreground">{summaryHint}</p>
         </div>
       );
     }
     if (item.modality === "audio" && mediaSrc) {
       return (
         <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border/50 bg-card/95 p-7 shadow-[0_16px_44px_rgba(20,21,24,0.10)] backdrop-blur-md">
-          <div className="flex size-14 items-center justify-center rounded-2xl bg-[#F4F2F7] text-foreground dark:bg-muted">
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-foreground">
             <Headphones className="size-6" />
           </div>
           <div className="text-center">
-            <p className="text-[14px] font-semibold text-foreground">{item.name}</p>
-            <p className="mt-0.5 font-mono text-[12px] text-muted-foreground">
+            <p className="text-body font-semibold text-foreground">{item.name}</p>
+            <p className="mt-0.5 font-mono text-label text-muted-foreground">
               {item.extLabel} · {formatLibraryBytes(item.sizeBytes)}
             </p>
           </div>
@@ -463,7 +468,7 @@ export function LoomLibraryDetailModal({
     }
     if (textBody) {
       return (
-        <pre className="rk-scroll h-full w-full overflow-auto bg-card p-5 font-mono text-[12px] leading-relaxed text-foreground">
+        <pre className="rk-scroll h-full w-full overflow-auto bg-card p-5 font-mono text-label leading-relaxed text-foreground">
           {textBody}
         </pre>
       );
@@ -478,7 +483,7 @@ export function LoomLibraryDetailModal({
         <span className="max-w-xs break-all text-body-sm font-medium text-foreground">
           {item.name}
         </span>
-        <span className="text-[12px]">点击右上角下载按钮获取原文件</span>
+        <span className="text-label">{t`Click Download above to get the original file`}</span>
       </div>
     );
   };
@@ -497,27 +502,25 @@ export function LoomLibraryDetailModal({
       allowFullscreen={item.modality !== "audio"}
       onPrev={onPrev}
       onNext={onNext}
-      prevLabel="上一个资料 (←)"
-      nextLabel="下一个资料 (→)"
+      prevLabel={t`Previous item (←)`}
+      nextLabel={t`Next item (→)`}
       onClose={onClose}
       stageContent={renderStageBody(false)}
       fullscreenContent={renderStageBody(true)}
       topRightActions={
         <>
           <AssetIconButton
-            label={starred ? "取消星标" : "星标收藏"}
+            label={starred ? t`Unstar` : t`Star`}
             onClick={() => onToggleStar(item)}
           >
-            <Star
-              className={`size-4 ${starred ? "fill-[#F0B699] text-[#C47000]" : ""}`}
-            />
+            <Star className={`size-4 ${starred ? "fill-[#F0B699] text-warning" : ""}`} />
           </AssetIconButton>
-          <AssetIconButton label="下载原文件" onClick={() => void handleDownload()}>
+          <AssetIconButton label={t`Download original`} onClick={() => void handleDownload()}>
             <Download className="size-4" />
           </AssetIconButton>
           <AssetIconButton
             danger
-            label="删除"
+            label={t`Delete`}
             disabled={deleting}
             onClick={async () => {
               setDeleting(true);
@@ -529,7 +532,7 @@ export function LoomLibraryDetailModal({
             }}
           >
             {deleting ? (
-              <Loader2 className="size-4 animate-spin" />
+              <LoaderCircle className="size-4 animate-spin" />
             ) : (
               <Trash2 className="size-4" />
             )}
@@ -539,7 +542,7 @@ export function LoomLibraryDetailModal({
       primaryAction={
         <AssetPrimaryButton onClick={() => onUseInChat(item)}>
           <MessageSquare className="size-4" />
-          <span>发到对话使用</span>
+          <span>{t`Use in chat`}</span>
         </AssetPrimaryButton>
       }
       secondaryActions={
@@ -556,11 +559,11 @@ export function LoomLibraryDetailModal({
             }}
           >
             {addingCanvas ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <LoaderCircle className="size-3.5 animate-spin" />
             ) : (
               <PlusSquare className="size-3.5" />
             )}
-            <span>加入画布</span>
+            <span>{t`Add to canvas`}</span>
           </AssetSecondaryButton>
 
           {item.sourceType === "artifact" && artifactBytes ? (
@@ -585,32 +588,32 @@ export function LoomLibraryDetailModal({
               }}
             >
               {savingToLib ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <LoaderCircle className="size-3.5 animate-spin" />
               ) : savedToLib ? (
-                <BookmarkCheck className="size-3.5 text-[#2E9E5B]" />
+                <BookmarkCheck className="size-3.5 text-success" />
               ) : (
                 <BookmarkPlus className="size-3.5" />
               )}
-              <span>{savedToLib ? "已存入资料库" : "存入资料库"}</span>
+              <span>{savedToLib ? t`Saved to library` : t`Save to library`}</span>
             </AssetSecondaryButton>
           ) : (
             <AssetSecondaryButton onClick={() => void handleDownload()}>
               <Download className="size-3.5" />
-              <span>下载原文件</span>
+              <span>{t`Download original`}</span>
             </AssetSecondaryButton>
           )}
         </>
       }
       footerLeft={sourceTitle}
       footerRight={
-        <span className="font-mono text-[12px] text-muted-foreground">{item.mimeType}</span>
+        <span className="font-mono text-label text-muted-foreground">{item.mimeType}</span>
       }
     >
       {item.sourceType === "personal" ? (
         <>
           {/* AI Reverse Prompt Editorial Card */}
           <AssetEditorialCard
-            title="AI 复刻提示词"
+            title={t`AI Reverse Prompt`}
             action={
               <div className="flex items-center gap-1.5">
                 {item.personalAsset?.prompt?.text ? (
@@ -624,14 +627,14 @@ export function LoomLibraryDetailModal({
                         window.setTimeout(() => setCopiedPrompt(false), 1800);
                       });
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[12px] font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] transition-colors hover:bg-muted"
+                    className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-label font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] transition-colors hover:bg-muted"
                   >
                     {copiedPrompt ? (
-                      <Check className="size-3 text-[#2E9E5B]" />
+                      <Check className="size-3 text-success" />
                     ) : (
                       <Copy className="size-3" />
                     )}
-                    <span>{copiedPrompt ? "已复制" : "复制"}</span>
+                    <span>{copiedPrompt ? t`Copied` : t`Copy`}</span>
                   </button>
                 ) : null}
                 {onAnalyzeAsset ? (
@@ -650,20 +653,20 @@ export function LoomLibraryDetailModal({
                         setTriggeringPrompt(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#F4F2F7] px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/40 disabled:opacity-60 dark:bg-card"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/40 disabled:opacity-60 dark:bg-card"
                   >
                     {triggeringPrompt ||
                     analysisState?.promptStatus === "queued" ||
                     analysisState?.promptStatus === "running" ? (
-                      <Loader2 className="size-3 animate-spin" />
+                      <LoaderCircle className="size-3 animate-spin" />
                     ) : (
                       <Wand2 className="size-3" />
                     )}
                     <span>
                       {analysisState?.promptStatus === "queued" ||
                       analysisState?.promptStatus === "running"
-                        ? "反推中…"
-                        : "AI 反推"}
+                        ? t`Extracting…`
+                        : t`AI Extract`}
                     </span>
                   </button>
                 ) : null}
@@ -672,23 +675,23 @@ export function LoomLibraryDetailModal({
           >
             {analysisState?.promptStatus === "failed" && analysisState.promptError ? (
               <InlineFieldError
-                message={`反推失败：${humanizeUiError(analysisState.promptError)}`}
+                message={t`Prompt extraction failed: ${humanizeUiError(analysisState.promptError)}`}
               />
             ) : null}
             {item.personalAsset?.prompt?.text ? (
-              <p className="max-h-36 overflow-y-auto whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground text-pretty">
+              <p className="max-h-36 overflow-y-auto whitespace-pre-wrap text-body-sm leading-relaxed text-muted-foreground text-pretty">
                 {item.personalAsset.prompt.text}
               </p>
             ) : (
-              <p className="text-[12px] leading-relaxed text-muted-foreground">
-                点击「AI 反推」，自动提炼可直接用于复刻生图或文档生成的结构化提示词。
+              <p className="text-label leading-relaxed text-muted-foreground">
+                {t`Click "AI Extract" to generate structured prompts ready for image remixing or document generation.`}
               </p>
             )}
           </AssetEditorialCard>
 
           {/* Personal Metadata Editor Card */}
           <AssetEditorialCard
-            title="素材档案编辑"
+            title={t`Asset Details`}
             action={
               <div className="flex items-center gap-1.5">
                 {onAnalyzeAsset ? (
@@ -707,20 +710,20 @@ export function LoomLibraryDetailModal({
                         setTriggeringAnalyze(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#F4F2F7] px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/40 disabled:opacity-60 dark:bg-card"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption font-medium text-foreground transition-colors hover:bg-[#C7BEDB]/40 disabled:opacity-60 dark:bg-card"
                   >
                     {triggeringAnalyze ||
                     analysisState?.metadataStatus === "queued" ||
                     analysisState?.metadataStatus === "running" ? (
-                      <Loader2 className="size-3 animate-spin" />
+                      <LoaderCircle className="size-3 animate-spin" />
                     ) : (
                       <Sparkles className="size-3" />
                     )}
                     <span>
                       {analysisState?.metadataStatus === "queued" ||
                       analysisState?.metadataStatus === "running"
-                        ? "总结中…"
-                        : "AI 总结"}
+                        ? t`Summarizing…`
+                        : t`AI Summary`}
                     </span>
                   </button>
                 ) : null}
@@ -729,13 +732,13 @@ export function LoomLibraryDetailModal({
                     <button
                       key={star}
                       type="button"
-                      aria-label={`${star} 星`}
+                      aria-label={t`${star} stars`}
                       onClick={() => setRatingDraft(ratingDraft === star ? 0 : star)}
                       className="p-0.5 text-muted-foreground hover:text-foreground"
                     >
                       <Star
                         className={`size-3.5 ${
-                          star <= ratingDraft ? "fill-[#F0B699] text-[#C47000]" : ""
+                          star <= ratingDraft ? "fill-[#F0B699] text-warning" : ""
                         }`}
                       />
                     </button>
@@ -746,65 +749,65 @@ export function LoomLibraryDetailModal({
           >
             {analysisState?.metadataStatus === "failed" && analysisState.metadataError ? (
               <InlineFieldError
-                message={`AI 总结失败：${humanizeUiError(analysisState.metadataError)}`}
+                message={t`AI summary failed: ${humanizeUiError(analysisState.metadataError)}`}
               />
             ) : null}
 
             <div className="flex flex-col gap-2.5">
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">名称</span>
+                <span className="text-caption font-medium text-muted-foreground">{t`Name`}</span>
                 <input
                   type="text"
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value)}
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">说明 / 摘要</span>
+                <span className="text-caption font-medium text-muted-foreground">{t`Description / Summary`}</span>
                 <textarea
                   rows={2}
                   value={descDraft}
                   onChange={(e) => setDescDraft(e.target.value)}
-                  placeholder="AI 自动总结或手写备注…"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`AI-generated summary or manual notes…`}
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">风格</span>
+                  <span className="text-caption font-medium text-muted-foreground">{t`Style`}</span>
                   <input
                     type="text"
                     value={styleDraft}
                     onChange={(e) => setStyleDraft(e.target.value)}
-                    placeholder="如：雾感极简"
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                    placeholder={t`e.g. Ethereal Minimal`}
+                    className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">用途</span>
+                  <span className="text-caption font-medium text-muted-foreground">{t`Use case`}</span>
                   <input
                     type="text"
                     value={usageDraft}
                     onChange={(e) => setUsageDraft(e.target.value)}
-                    placeholder="如：海报主视觉"
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                    placeholder={t`e.g. Hero Poster`}
+                    className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </label>
               </div>
 
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  标签（逗号分隔）
+                <span className="text-caption font-medium text-muted-foreground">
+                  {t`Tags (comma-separated)`}
                 </span>
                 <input
                   type="text"
                   value={tagsDraft}
                   onChange={(e) => setTagsDraft(e.target.value)}
-                  placeholder="品牌, 材质, 参考"
-                  className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                  placeholder={t`Brand, texture, reference`}
+                  className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
 
@@ -812,14 +815,14 @@ export function LoomLibraryDetailModal({
                 type="button"
                 disabled={savingMeta}
                 onClick={() => void handleSaveMeta()}
-                className="mt-0.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-card px-3 text-[12px] font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] ring-1 ring-border/50 transition-colors hover:bg-muted disabled:opacity-50"
+                className="mt-0.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-card px-3 text-label font-medium text-foreground shadow-[0_1px_4px_rgba(20,21,24,0.06)] ring-1 ring-border/50 transition-colors hover:bg-muted disabled:opacity-50"
               >
                 {savingMeta ? (
-                  <Loader2 className="size-3.5 animate-spin" />
+                  <LoaderCircle className="size-3.5 animate-spin" />
                 ) : savedFlag ? (
-                  <Check className="size-3.5 text-[#2E9E5B]" />
+                  <Check className="size-3.5 text-success" />
                 ) : null}
-                <span>{savedFlag ? "已保存修改" : "保存档案修改"}</span>
+                <span>{savedFlag ? t`Changes saved` : t`Save changes`}</span>
               </button>
             </div>
           </AssetEditorialCard>
@@ -829,26 +832,28 @@ export function LoomLibraryDetailModal({
       ) : (
         <>
           {item.description ? (
-            <AssetEditorialCard title="产物说明">
-              <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-muted-foreground text-pretty">
+            <AssetEditorialCard title={t`Output Description`}>
+              <p className="whitespace-pre-wrap text-body leading-relaxed text-muted-foreground text-pretty">
                 {item.description}
               </p>
             </AssetEditorialCard>
           ) : null}
 
-          <AssetEditorialCard title="产物信息">
-            <dl className="grid grid-cols-2 gap-y-2 text-[12px]">
-              <dt className="text-muted-foreground">所属智能体</dt>
-              <dd className="text-end font-medium text-foreground">{bot?.name ?? "当前空间"}</dd>
-              <dt className="text-muted-foreground">文件格式</dt>
+          <AssetEditorialCard title={t`Output Info`}>
+            <dl className="grid grid-cols-2 gap-y-2 text-label">
+              <dt className="text-muted-foreground">{t`Assistant`}</dt>
+              <dd className="text-end font-medium text-foreground">
+                {bot?.name ?? t`Current Space`}
+              </dd>
+              <dt className="text-muted-foreground">{t`Format`}</dt>
               <dd className="text-end font-mono text-foreground">{item.extLabel}</dd>
-              <dt className="text-muted-foreground">文件大小</dt>
+              <dt className="text-muted-foreground">{t`File size`}</dt>
               <dd className="text-end font-mono tabular-nums text-foreground">
                 {formatLibraryBytes(item.sizeBytes)}
               </dd>
               {item.artifact?.versionCount ? (
                 <>
-                  <dt className="text-muted-foreground">版本数</dt>
+                  <dt className="text-muted-foreground">{t`Versions`}</dt>
                   <dd className="text-end font-mono tabular-nums text-foreground">
                     v{item.artifact.versionCount}
                   </dd>

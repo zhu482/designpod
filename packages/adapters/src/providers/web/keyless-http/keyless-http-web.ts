@@ -28,10 +28,14 @@ export {
 } from "../../../web/web-limits.js";
 
 const DEFAULT_SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/";
+const BING_SEARCH_ENDPOINT = "https://www.bing.com/search";
+const BROWSER_SEARCH_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 export type KeylessHtmlSearchBackend = {
   id: string;
   endpoint: string;
+  userAgent?: string;
   parse(html: string, maxResults: number): Promise<WebSearchHit[]>;
 };
 
@@ -39,6 +43,7 @@ export type KeylessHttpWebOptions = {
   fetch?: typeof globalThis.fetch;
   resolveHostname?: ResolveHostname;
   searchBackend?: KeylessHtmlSearchBackend;
+  fallbackSearchBackends?: readonly KeylessHtmlSearchBackend[];
   searchTimeoutMs?: number;
   fetchTimeoutMs?: number;
   maxBufferBytes?: number;
@@ -52,6 +57,14 @@ export const duckDuckGoHtmlSearchBackend: KeylessHtmlSearchBackend = {
   parse: parseDuckDuckGoResults,
 };
 
+/** Keyless HTML search fallback using Bing web search (works when DuckDuckGo returns bot challenges). */
+export const bingHtmlSearchBackend: KeylessHtmlSearchBackend = {
+  id: "bing-html",
+  endpoint: BING_SEARCH_ENDPOINT,
+  userAgent: BROWSER_SEARCH_USER_AGENT,
+  parse: parseBingResults,
+};
+
 /** Every PDF starts with `%PDF-`, whatever type the server labels it. */
 function isPdf(body: Uint8Array): boolean {
   return new TextDecoder().decode(body.subarray(0, 5)) === "%PDF-";
@@ -62,6 +75,7 @@ export class KeylessHttpWebProvider implements WebProvider {
   private readonly fetchImpl?: typeof globalThis.fetch;
   private readonly resolveHostname?: ResolveHostname;
   private readonly searchBackend: KeylessHtmlSearchBackend;
+  private readonly fallbackSearchBackends: readonly KeylessHtmlSearchBackend[];
   private readonly searchTimeoutMs: number;
   private readonly fetchTimeoutMs: number;
   private readonly maxBufferBytes: number;
@@ -71,11 +85,14 @@ export class KeylessHttpWebProvider implements WebProvider {
     this.fetchImpl = options.fetch;
     this.resolveHostname = options.resolveHostname;
     this.searchBackend = options.searchBackend ?? duckDuckGoHtmlSearchBackend;
+    this.fallbackSearchBackends =
+      options.fallbackSearchBackends ?? (options.searchBackend ? [] : [bingHtmlSearchBackend]);
     this.searchTimeoutMs = options.searchTimeoutMs ?? 15_000;
     this.fetchTimeoutMs = options.fetchTimeoutMs ?? 15_000;
     this.maxBufferBytes = options.maxBufferBytes ?? 5 * 1024 * 1024;
     this.userAgent =
-      options.userAgent ?? "Open DesignBot/0.1 (+https://github.com/opendesignbot/open-designbot; web tools)";
+      options.userAgent ??
+      "Open DesignBot/0.1 (+https://github.com/opendesignbot/open-designbot; web tools)";
   }
 
   describe() {
@@ -97,17 +114,34 @@ export class KeylessHttpWebProvider implements WebProvider {
     const query = request.query.trim();
     if (!query) throw new Error("query is required");
     const maxResults = clampMaxResults(request.maxResults);
-    const searchUrl = new URL(this.searchBackend.endpoint);
-    searchUrl.searchParams.set("q", query);
-    const { body } = await fetchSafeWebText(searchUrl.href, {
-      fetch: this.fetchImpl,
-      resolveHostname: this.resolveHostname,
-      timeoutMs: this.searchTimeoutMs,
-      maxBytes: 1024 * 1024,
-      userAgent: this.userAgent,
-      signal: request.signal ?? context.signal,
-    });
-    return this.searchBackend.parse(body, maxResults);
+    const backends = [this.searchBackend, ...this.fallbackSearchBackends];
+    let lastError: unknown;
+    for (let i = 0; i < backends.length; i += 1) {
+      const backend = backends[i]!;
+      const searchUrl = new URL(backend.endpoint);
+      searchUrl.searchParams.set("q", query);
+      try {
+        const { body } = await fetchSafeWebText(searchUrl.href, {
+          fetch: this.fetchImpl,
+          resolveHostname: this.resolveHostname,
+          timeoutMs: this.searchTimeoutMs,
+          maxBytes: 1024 * 1024,
+          userAgent: backend.userAgent ?? this.userAgent,
+          signal: request.signal ?? context.signal,
+        });
+        const hits = await backend.parse(body, maxResults);
+        if (hits.length > 0 || i === backends.length - 1) {
+          return hits;
+        }
+      } catch (error) {
+        lastError = error;
+        if (i === backends.length - 1) {
+          throw error;
+        }
+      }
+    }
+    if (lastError) throw lastError;
+    return [];
   }
 
   async fetch(request: WebFetchRequest, context: AdapterContext): Promise<WebFetchResult> {
@@ -184,6 +218,50 @@ function unwrapDuckDuckGoUrl(rawUrl: string): string {
   } catch {
     return rawUrl;
   }
+}
+
+export function unwrapBingUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl, BING_SEARCH_ENDPOINT);
+    if (parsed.hostname.endsWith("bing.com") && parsed.pathname.startsWith("/ck/a")) {
+      const encoded = parsed.searchParams.get("u");
+      if (encoded && encoded.startsWith("a1")) {
+        const payload = encoded.slice(2).replace(/-/g, "+").replace(/_/g, "/");
+        const padded = payload.padEnd(Math.ceil(payload.length / 4) * 4, "=");
+        const decoded = Buffer.from(padded, "base64").toString("utf8");
+        if (/^https?:\/\//i.test(decoded)) return decoded;
+      }
+    }
+    return parsed.href;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export async function parseBingResults(html: string, maxResults: number): Promise<WebSearchHit[]> {
+  const { JSDOM } = await import("jsdom");
+  const dom = new JSDOM(html, { url: BING_SEARCH_ENDPOINT });
+  const document = dom.window.document;
+  const results: WebSearchHit[] = [];
+
+  for (const node of Array.from(document.querySelectorAll("li.b_algo"))) {
+    const link = node.querySelector("h2 a");
+    if (!link) continue;
+    const title = normalizeWhitespace(link.textContent ?? "");
+    let url: string;
+    try {
+      url = unwrapBingUrl(link.getAttribute("href") ?? "");
+      const parsed = new URL(url);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
+      url = parsed.href;
+    } catch {
+      continue;
+    }
+    const snippet = normalizeWhitespace(node.querySelector(".b_caption p, p")?.textContent ?? "");
+    if (title && url) results.push({ title, url, snippet });
+    if (results.length >= maxResults) break;
+  }
+  return results;
 }
 
 export async function extractReadableText(

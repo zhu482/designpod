@@ -1,15 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@opendesignbot/contracts";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@opendesignbot/ui-web";
-import {
-  ArrowLeft,
-  ArrowRight,
-  PanelLeft,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, PanelLeft, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
@@ -43,6 +35,7 @@ export function SidebarHeader({
   setNewSpaceOpen,
   openAgentImport,
   setCreateBotOpen,
+  topBarActive = true,
 }: {
   mini?: boolean;
   isMobile?: boolean;
@@ -67,6 +60,7 @@ export function SidebarHeader({
   setNewSpaceOpen: (open: boolean) => void;
   openAgentImport: () => void;
   setCreateBotOpen: (open: boolean) => void;
+  topBarActive?: boolean;
 }) {
   const { t } = useLingui();
   const shellTopBar = useShellTopBar();
@@ -158,26 +152,26 @@ export function SidebarHeader({
     <div className="flex items-center gap-2">
       <div className="flex min-w-0 items-center gap-1">
         {hasWindowChrome && isMobile ? <WindowChrome className="md:hidden" /> : null}
-        <h2 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-          AI 助手
+        <h2 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+          {t`AI Bots`}
         </h2>
         <div className="app-no-drag ms-0.5 flex items-center gap-0.5">
-          <IconTooltip label="返回上一页">
+          <IconTooltip label={t`Go back`}>
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="返回上一页"
+              aria-label={t`Go back`}
               onClick={() => window.history.back()}
               className="size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="前进下一页">
+          <IconTooltip label={t`Go forward`}>
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="前进下一页"
+              aria-label={t`Go forward`}
               onClick={() => window.history.forward()}
               className="size-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             >
@@ -206,7 +200,7 @@ export function SidebarHeader({
   return (
     <div className="flex flex-col gap-2.5 px-3 pt-3 pb-2.5">
       {portalToTopBar ? (
-        <ChatTopBarLeftSlot active={true}>{titleRow}</ChatTopBarLeftSlot>
+        <ChatTopBarLeftSlot active={topBarActive}>{titleRow}</ChatTopBarLeftSlot>
       ) : (
         <div className="flex items-center justify-between gap-2 px-1">{titleRow}</div>
       )}
@@ -229,7 +223,7 @@ export function SidebarHeader({
               onClearSearch?.();
               event.currentTarget.blur();
             }}
-            placeholder={activityMode ? t`Search runs` : "搜索助手或会话..."}
+            placeholder={activityMode ? t`Search runs` : t`Search bots or threads…`}
             aria-label={activityMode ? t`Search runs` : t`Search`}
             autoComplete="off"
             name="sidebar-search"

@@ -10,6 +10,7 @@ await unwrapEnvFromKeyManager();
 
 import {
   apnsVoipConfig,
+  clearWarmAcpPool,
   CodexCatalogCache,
   closeServerFoundation,
   configuredBotEmailProvider,
@@ -42,6 +43,9 @@ import {
   messagingEnvFromProcess,
   openAiCompatAllowPublicHosts,
   PiAgentRuntime,
+  disposeLoomServices,
+  registerLoomMediaCredentialResolver,
+  resolveInheritedMediaCredentials,
   PostgresRealtimeFanout,
   RUN_DRAIN_MS,
   RunJobPublisher,
@@ -67,7 +71,10 @@ import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   sandboxCommandTimeoutExceedsMax,
 } from "@opendesignbot/core/node/sandbox-command";
-import { resolveEncryptionKey, resolveSupervisorToken } from "@opendesignbot/core/node/secrets-guard";
+import {
+  resolveEncryptionKey,
+  resolveSupervisorToken,
+} from "@opendesignbot/core/node/secrets-guard";
 import {
   createBoardEvents,
   createDb,
@@ -117,6 +124,9 @@ async function main() {
   // Fail at boot rather than on the first catalog read, which would fail a run.
   liveModelCatalogEnabled(process.env);
   const env = runRuntimeEnvFromProcess(process.env);
+  registerLoomMediaCredentialResolver(env.dataDir, () =>
+    resolveInheritedMediaCredentials(prisma, secrets, env.dataDir),
+  );
   // Read per request by model connections; refuse a bad value at boot like the API does.
   openAiCompatAllowPublicHosts();
   const boardEvents = createBoardEvents(realtime);
@@ -318,6 +328,8 @@ async function main() {
         // wait is bounded; the process exits right after.
         await Promise.race([bestEffort("close database pool", pool.end()), abortableDelay(10_000)]);
       } finally {
+        clearWarmAcpPool();
+        await disposeLoomServices();
         await analytics?.flush();
         await shutdownPiTelemetry();
         await logger.flush({ timeoutMs: 2_000 });

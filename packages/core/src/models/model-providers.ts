@@ -1,4 +1,9 @@
-import type { Bot, ModelApiProtocol, ModelCatalogEntry, ModelSettings } from "@opendesignbot/contracts";
+import type {
+  Bot,
+  ModelApiProtocol,
+  ModelCatalogEntry,
+  ModelSettings,
+} from "@opendesignbot/contracts";
 import {
   canonicalPiProviderId,
   modelConnectionNames,
@@ -72,13 +77,26 @@ export function clampCatalogThinkingLevel(
 }
 
 /** The subscriptions a person can sign in with instead of pasting an API key, as they know them. */
-export const MODEL_SUBSCRIPTION_NAMES = ["ChatGPT", "Claude"] as const;
+export const MODEL_SUBSCRIPTION_NAMES = [
+  "ChatGPT",
+  "Claude",
+  "Kimi Code",
+  "MiniMax",
+  "OpenRouter",
+  "GitHub Copilot",
+  "SuperGrok",
+] as const;
 
 export const POPULAR_MODEL_PROVIDER_IDS = [
   "openai-codex",
   "anthropic",
-  "openai",
+  "kimi-coding",
+  "minimax-cn",
   "openrouter",
+  "github-copilot",
+  "xai",
+  "minimax",
+  "openai",
   "google",
 ] as const;
 

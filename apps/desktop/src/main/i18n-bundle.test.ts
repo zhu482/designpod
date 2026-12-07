@@ -31,20 +31,23 @@ it("loads packaged translations on demand and falls back when a catalog is missi
 
     const i18n: typeof I18n = await import(/* @vite-ignore */ pathToFileURL(bundle).href);
     const label = "Check for Updates…";
-    expect(i18n.startDesktopLocale("es-MX", "en")).toBe("es");
-    expect(i18n.t(label)).toBe("Buscar actualizaciones…");
+    expect(i18n.startDesktopLocale("zh-Hans", "en")).toBe("zh-CN");
+    expect(i18n.t(label)).toBe("检查更新…");
 
-    // Removing the catalog after startup makes an eager loader fail this check.
-    await rm(path.join(localeDirectory, "he.json"));
+    // Removing the catalog before a fresh load falls back to English.
+    await rm(path.join(localeDirectory, "zh-CN.json"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
+      const freshI18n: typeof I18n = await import(
+        /* @vite-ignore */ `${pathToFileURL(bundle).href}?missing=1`
+      );
       const save = vi.fn<(locale: string) => Promise<void>>(async () => {});
-      const reportLocale = i18n.createLocaleHandler(save, () => {});
-      await reportLocale(null, "he");
-      expect(save).toHaveBeenCalledExactlyOnceWith("he");
-      expect(i18n.desktopLocale()).toBe("en");
-      expect(i18n.desktopDirection()).toBe("ltr");
-      expect(i18n.t(label)).toBe(label);
+      const reportLocale = freshI18n.createLocaleHandler(save, () => {});
+      await reportLocale(null, "zh-CN");
+      expect(save).toHaveBeenCalledExactlyOnceWith("zh-CN");
+      expect(freshI18n.desktopLocale()).toBe("en");
+      expect(freshI18n.desktopDirection()).toBe("ltr");
+      expect(freshI18n.t(label)).toBe(label);
     } finally {
       warn.mockRestore();
     }

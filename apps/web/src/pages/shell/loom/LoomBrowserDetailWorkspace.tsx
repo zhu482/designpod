@@ -1,6 +1,8 @@
+import { t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
-import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
 import type { DesignSystemAsset } from "@loom/contracts/design-system";
+import { Checkbox, humanizeUiError, InlineFieldError, OptionSelect } from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,7 +18,7 @@ import {
   Hand,
   Home,
   Image as Images,
-  Loader2,
+  LoaderCircle,
   Lock,
   Monitor,
   Moon,
@@ -35,7 +37,18 @@ import {
 } from "lucide-react";
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
+import {
+  emitPersonalAssetsChanged,
+  loomDesignSystemsApi,
+  loomPersonalAssetsApi,
+} from "../../../lib/loom/loom-api-client";
+import { selectedSpaceId, withSpaceHeaders } from "../../../lib/query/rpc";
+
+function browserFetch(url: string, init?: RequestInit): Promise<Response> {
+  const headers = withSpaceHeaders(init?.headers);
+  return fetch(url, { credentials: "include", ...init, headers });
+}
+
 import { desktopBridge } from "../../../lib/platform/desktop";
 import {
   AssetEditorialCard,
@@ -71,7 +84,7 @@ const QUICK_LAUNCH_SITES: readonly QuickLaunchSite[] = [
   { id: "behance", name: "Behance", url: "https://www.behance.net" },
   { id: "fontsinuse", name: "Fonts In Use", url: "https://fontsinuse.com" },
   { id: "pinterest", name: "Pinterest", url: "https://www.pinterest.com" },
-  { id: "huaban", name: "花瓣", url: "https://huaban.com" },
+  { id: "huaban", name: "Huaban", url: "https://huaban.com" },
 ];
 
 function SiteBrandIcon({ id }: { readonly id: SiteBrandId }) {
@@ -140,7 +153,7 @@ function SiteBrandIcon({ id }: { readonly id: SiteBrandId }) {
       return (
         <span
           aria-hidden="true"
-          className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-border bg-secondary font-serif text-[10px] font-bold leading-none text-foreground"
+          className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-border bg-secondary font-serif text-caption font-bold leading-none text-foreground"
         >
           F
         </span>
@@ -149,7 +162,7 @@ function SiteBrandIcon({ id }: { readonly id: SiteBrandId }) {
       return (
         <span
           aria-hidden="true"
-          className="flex size-4 shrink-0 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white"
+          className="flex size-4 shrink-0 items-center justify-center rounded-full bg-red-600 text-caption font-bold leading-none text-white"
         >
           P
         </span>
@@ -208,15 +221,15 @@ interface BrowserSessionState {
 function detailCursorGestureTag(gesture?: BrowserAiCursor["gesture"]): string {
   switch (gesture) {
     case "click":
-      return "AI · 正在点击";
+      return coreT`AI · Clicking`;
     case "type":
-      return "AI · 正在输入";
+      return coreT`AI · Typing`;
     case "scroll":
-      return "AI · 正在滑动";
+      return coreT`AI · Scrolling`;
     case "scan":
-      return "AI · 正在识别";
+      return coreT`AI · Scanning`;
     default:
-      return "AI 操作中";
+      return coreT`AI acting`;
   }
 }
 
@@ -289,9 +302,9 @@ function formatCompactUrl(raw: string): string {
 }
 
 function roleLabel(role: ExtractedFont["role"]): string {
-  if (role === "display") return "标题";
-  if (role === "mono") return "等宽";
-  return "正文";
+  if (role === "display") return coreT`Display`;
+  if (role === "mono") return coreT`Mono`;
+  return coreT`Body`;
 }
 
 export interface LoomBrowserDetailWorkspaceProps {
@@ -318,6 +331,7 @@ export function LoomBrowserDetailWorkspace({
   onBackToCanvas,
   onNotice,
 }: LoomBrowserDetailWorkspaceProps) {
+  const { t } = useLingui();
   const nativeBrowser = desktopBridge()?.browser;
   const isNative = Boolean(nativeBrowser);
 
@@ -443,7 +457,7 @@ export function LoomBrowserDetailWorkspace({
         usage: "",
         spaceId: "",
         tagsText: "",
-        description: draftInput.pageTitle ? `来源：${draftInput.pageTitle}` : "",
+        description: draftInput.pageTitle ? t`Source: ${draftInput.pageTitle}` : "",
         rating: 0,
         autoAnalyze: true,
         pageUrl: draftInput.pageUrl,
@@ -481,7 +495,7 @@ export function LoomBrowserDetailWorkspace({
     (next: BrowserSessionState, options?: { captureFrame?: boolean }) => {
       if (!next.url && !next.title) return;
       onMetaChangeRef.current?.({
-        title: next.title || formatCompactUrl(next.url) || "浏览器",
+        title: next.title || formatCompactUrl(next.url) || coreT`Browser`,
         url: next.url || "",
       });
       if (!next.url) return;
@@ -507,7 +521,7 @@ export function LoomBrowserDetailWorkspace({
         sessionId,
         ...(nodeId ? { nodeId } : {}),
         url: next.url,
-        title: next.title || formatCompactUrl(next.url) || "浏览器",
+        title: next.title || formatCompactUrl(next.url) || coreT`Browser`,
         canGoBack: next.canGoBack,
         canGoForward: next.canGoForward,
         ...(prevCached?.url === next.url && prevCached.frameDataUrl
@@ -536,7 +550,10 @@ export function LoomBrowserDetailWorkspace({
               updatedAt: Date.now(),
             };
             w.__loomBrowserSyncCache![sessionId] = withFrame;
-            emitLoomCanvasEvent("loom:browser-sync", withFrame as unknown as Record<string, unknown>);
+            emitLoomCanvasEvent(
+              "loom:browser-sync",
+              withFrame as unknown as Record<string, unknown>,
+            );
           })
           .catch(() => undefined);
       }
@@ -588,7 +605,7 @@ export function LoomBrowserDetailWorkspace({
         if (nativeBrowser) {
           const payload = await nativeBrowser.extract(sessionId);
           if (!payload) {
-            throw new Error("设计嗅探失败");
+            throw new Error(coreT`Design inspection failed`);
           }
           setExtractedImages(payload.images ?? []);
           setExtractedText(payload.text ?? "");
@@ -596,13 +613,13 @@ export function LoomBrowserDetailWorkspace({
           setSniffedForUrl(targetUrl);
           return;
         }
-        const res = await fetch(
+        const res = await browserFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/extract`,
           { credentials: "include" },
         );
         const payload = (await res.json()) as PageExtractPayload;
         if (!res.ok || !payload.ok) {
-          throw new Error(payload.error || "设计嗅探失败");
+          throw new Error(payload.error || coreT`Design inspection failed`);
         }
         setExtractedImages(payload.images ?? []);
         setExtractedText(payload.text ?? "");
@@ -610,7 +627,7 @@ export function LoomBrowserDetailWorkspace({
         setSniffedForUrl(targetUrl);
       } catch (err) {
         if (force) {
-          notify(err instanceof Error ? err.message : "设计嗅探失败");
+          notify(err instanceof Error ? err.message : coreT`Design inspection failed`);
         }
       } finally {
         if (sniffInFlightUrlRef.current === targetUrl) {
@@ -661,11 +678,11 @@ export function LoomBrowserDetailWorkspace({
             viewportHeight: nextH,
           }));
           const labels: Record<BrowserViewportMode, string> = {
-            desktop: "桌面满屏",
-            tablet: "平板 768px",
-            mobile: "手机 390px",
+            desktop: coreT`Desktop full width`,
+            tablet: coreT`Tablet 768px`,
+            mobile: coreT`Mobile 390px`,
           };
-          notify(`已切换视口：${labels[nextMode]}`);
+          notify(coreT`Switched viewport: ${labels[nextMode]}`);
           return;
         }
         try {
@@ -693,7 +710,7 @@ export function LoomBrowserDetailWorkspace({
               loadError: null,
               active: false,
             }));
-            onMetaChangeRef.current?.({ title: "浏览器", url: "" });
+            onMetaChangeRef.current?.({ title: coreT`Browser`, url: "" });
             return;
           }
           if (next) {
@@ -714,7 +731,7 @@ export function LoomBrowserDetailWorkspace({
             syncMeta(merged);
           }
         } catch (err) {
-          const msg = err instanceof Error ? err.message : "浏览器加载失败";
+          const msg = err instanceof Error ? err.message : coreT`Failed to load page`;
           setState((prev) => ({ ...prev, loading: false, loadError: msg }));
         }
         return;
@@ -736,7 +753,7 @@ export function LoomBrowserDetailWorkspace({
       }
 
       try {
-        const res = await fetch(
+        const res = await browserFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/navigate`,
           {
             method: "POST",
@@ -753,7 +770,7 @@ export function LoomBrowserDetailWorkspace({
         );
         const payload = (await res.json()) as BrowserSessionState & { error?: string };
         if (!res.ok) {
-          throw new Error(payload.error || "浏览器导航失败");
+          throw new Error(payload.error || coreT`Browser navigation failed`);
         }
         setState(payload);
         frameMetaRef.current = {
@@ -775,20 +792,20 @@ export function LoomBrowserDetailWorkspace({
           setExtractedText("");
           setDesignSpecs(null);
           setInspectorOpen(false);
-          onMetaChangeRef.current?.({ title: "浏览器", url: "" });
+          onMetaChangeRef.current?.({ title: coreT`Browser`, url: "" });
         } else {
           syncMeta(payload);
         }
         if (action === "set-mode" && options?.mode) {
           const labels: Record<BrowserViewportMode, string> = {
-            desktop: "桌面满屏",
-            tablet: "平板 768px",
-            mobile: "手机 390px",
+            desktop: coreT`Desktop full width`,
+            tablet: coreT`Tablet 768px`,
+            mobile: coreT`Mobile 390px`,
           };
-          notify(`已切换视口：${labels[options.mode]}`);
+          notify(coreT`Switched viewport: ${labels[options.mode]}`);
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "浏览器加载失败";
+        const msg = err instanceof Error ? err.message : coreT`Failed to load page`;
         setState((prev) => ({ ...prev, loading: false, loadError: msg }));
       }
     },
@@ -847,7 +864,7 @@ export function LoomBrowserDetailWorkspace({
       }
 
       try {
-        const res = await fetch(
+        const res = await browserFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/state?mode=${initialMode}`,
           { credentials: "include" },
         );
@@ -903,14 +920,14 @@ export function LoomBrowserDetailWorkspace({
       if (evt.sessionId !== sessionId) return;
       if (evt.target === "canvas") {
         if (evt.kind === "selection" && evt.text) {
-          const cardTitle = evt.title || evt.pageTitle || "网页选区";
-          const md = `# ${cardTitle}\n\n来源：${evt.pageUrl}\n\n${evt.text}`;
+          const cardTitle = evt.title || evt.pageTitle || coreT`Web Selection`;
+          const md = `# ${cardTitle}\n\n${coreT`Source: ${evt.pageUrl}`}\n\n${evt.text}`;
           emitLoomCanvasEvent("loom:browser-spawn-text", {
             ...(nodeId ? { sourceNodeId: nodeId } : {}),
             title: cardTitle.slice(0, 28),
             text: md.slice(0, 6000),
           });
-          notify("已将选中文字采回画布");
+          notify(coreT`Added selected text to canvas`);
           returnToCanvas();
           return;
         }
@@ -919,14 +936,14 @@ export function LoomBrowserDetailWorkspace({
             try {
               let pathResult = "";
               if (evt.image?.base64) {
-                const upRes = await fetch("/api/loom/browser/upload-capture", {
+                const upRes = await browserFetch("/api/loom/browser/upload-capture", {
                   method: "POST",
                   credentials: "include",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({
                     agentId,
                     base64: evt.image.base64,
-                    title: evt.title || evt.pageTitle || "网页参考图",
+                    title: evt.title || evt.pageTitle || coreT`Web Reference Image`,
                   }),
                 });
                 const upJson = (await upRes.json()) as {
@@ -935,11 +952,11 @@ export function LoomBrowserDetailWorkspace({
                   error?: string;
                 };
                 if (!upRes.ok || !upJson.ok || !upJson.file?.path) {
-                  throw new Error(upJson.error || "保存图片失败");
+                  throw new Error(upJson.error || coreT`Failed to save image`);
                 }
                 pathResult = upJson.file.path;
               } else {
-                const res = await fetch(
+                const res = await browserFetch(
                   `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/save-image`,
                   {
                     method: "POST",
@@ -948,7 +965,7 @@ export function LoomBrowserDetailWorkspace({
                     body: JSON.stringify({
                       agentId,
                       imageUrl: evt.imageUrl,
-                      title: evt.title || evt.pageTitle || "网页参考图",
+                      title: evt.title || evt.pageTitle || coreT`Web Reference Image`,
                       target: "canvas",
                     }),
                   },
@@ -959,31 +976,31 @@ export function LoomBrowserDetailWorkspace({
                   error?: string;
                 };
                 if (!res.ok || !payload.ok || !payload.file?.path) {
-                  throw new Error(payload.error || "抓取图片失败");
+                  throw new Error(payload.error || coreT`Failed to fetch image`);
                 }
                 pathResult = payload.file.path;
               }
               emitLoomCanvasEvent("loom:browser-spawn-image", {
                 ...(nodeId ? { sourceNodeId: nodeId } : {}),
                 path: pathResult,
-                title: evt.title || evt.pageTitle || "网页参考图",
+                title: evt.title || evt.pageTitle || coreT`Web Reference Image`,
               });
-              notify("已将图片采回画布");
+              notify(coreT`Added image to canvas`);
               returnToCanvas();
             } catch (err) {
-              notify(err instanceof Error ? err.message : "图片入画布失败");
+              notify(err instanceof Error ? err.message : coreT`Failed to add image to canvas`);
             }
           })();
         }
         return;
       }
 
-      // Open Loom's official "保存到个人素材库" modal (same dialog used by Inspiration)
+      // Open Loom's official "Save to Personal Library" modal (same dialog used by Inspiration)
       const defaultName =
         evt.title?.trim() ||
         (evt.kind === "selection" && evt.text
           ? evt.text.replace(/\s+/g, " ").trim().slice(0, 28)
-          : evt.pageTitle || "网页采集");
+          : evt.pageTitle || coreT`Web Capture`);
       openSaveToLibraryModal({
         kind: evt.kind,
         name: defaultName,
@@ -1139,11 +1156,11 @@ export function LoomBrowserDetailWorkspace({
     if (nativeBrowser || !hasActiveUrl) return;
     let closed = false;
     const source = new EventSource(
-      `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/stream?mode=${initialMode}`,
+      `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/stream?mode=${initialMode}${selectedSpaceId() ? `&spaceId=${encodeURIComponent(selectedSpaceId()!)}` : ""}`,
       { withCredentials: true },
     );
     source.onopen = () => {
-      void fetch(
+      void browserFetch(
         `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/state?mode=${initialMode}`,
         { credentials: "include" },
       )
@@ -1298,7 +1315,7 @@ export function LoomBrowserDetailWorkspace({
 
   const postInput = useCallback(
     async (payload: Record<string, unknown>) => {
-      await fetch(`/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/input`, {
+      await browserFetch(`/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/input`, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
@@ -1361,7 +1378,7 @@ export function LoomBrowserDetailWorkspace({
       if (isNative || takingOver) return;
       setTakingOver(true);
       try {
-        const res = await fetch(
+        const res = await browserFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/control`,
           {
             method: "POST",
@@ -1376,17 +1393,17 @@ export function LoomBrowserDetailWorkspace({
           error?: string;
         };
         if (!res.ok || !payload.ok || !payload.state) {
-          throw new Error(payload.error || "切换控制权失败");
+          throw new Error(payload.error || coreT`Failed to switch control`);
         }
         setState(payload.state);
         if (mode === "user") {
           stageRef.current?.focus();
-          notify("已接管浏览器，可直接点击或输入");
+          notify(coreT`You are in control — click or type directly`);
         } else {
-          notify("已交回 AI 控制权");
+          notify(coreT`Control handed back to AI`);
         }
       } catch (err) {
-        notify(err instanceof Error ? err.message : "切换控制权失败");
+        notify(err instanceof Error ? err.message : coreT`Failed to switch control`);
       } finally {
         setTakingOver(false);
       }
@@ -1425,7 +1442,7 @@ export function LoomBrowserDetailWorkspace({
             nativeBrowser.capture(sessionId, false).catch(() => null),
           ]);
           if (!payload) {
-            throw new Error("未能读取当前页面结构，请稍后重试");
+            throw new Error(coreT`Unable to read page structure, please try again later`);
           }
           setExtractedImages(payload.images ?? []);
           setExtractedText(payload.text ?? "");
@@ -1455,13 +1472,13 @@ export function LoomBrowserDetailWorkspace({
             });
             asset = res.asset;
           } catch {
-            const sniffRes = await fetch(
+            const sniffRes = await browserFetch(
               `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/extract`,
               { credentials: "include" },
             );
             const sniffPayload = (await sniffRes.json()) as PageExtractPayload;
             if (!sniffRes.ok || !sniffPayload.ok) {
-              throw new Error(sniffPayload.error || "提取设计规范失败");
+              throw new Error(sniffPayload.error || coreT`Failed to extract design system`);
             }
             setExtractedImages(sniffPayload.images ?? []);
             setExtractedText(sniffPayload.text ?? "");
@@ -1498,9 +1515,13 @@ export function LoomBrowserDetailWorkspace({
         const active = isDark ? dark : light;
         const dots = Array.from(
           new Set(
-            [active.primary, ...topAccents, active.secondary, active.surface, active.background].filter(
-              (v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v)),
-            ),
+            [
+              active.primary,
+              ...topAccents,
+              active.secondary,
+              active.surface,
+              active.background,
+            ].filter((v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v))),
           ),
         ).slice(0, 5);
 
@@ -1535,9 +1556,11 @@ export function LoomBrowserDetailWorkspace({
             },
           },
         });
-        notify(`已提取「${asset.name}」规范，存入我的规范并在画布生成卡片`);
+        notify(
+          coreT`Extracted "${asset.name}" spec, saved to library and added to canvas`,
+        );
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "提取设计规范失败";
+        const msg = err instanceof Error ? err.message : coreT`Failed to extract design system`;
         setExtractAssetError(msg);
         notify(msg);
       } finally {
@@ -1558,7 +1581,7 @@ export function LoomBrowserDetailWorkspace({
 
   const handleOpenInspectorTab = (tab: InspectorTab) => {
     if (!state.url) {
-      notify("先打开一个网页，再进行设计规范提取");
+      notify(t`Open a webpage first to extract its design system`);
       return;
     }
     if (inspectorOpen && inspectorTab === tab) {
@@ -1572,7 +1595,7 @@ export function LoomBrowserDetailWorkspace({
 
   const handleToggleGrid = () => {
     if (!state.url) {
-      notify("打开网页后即可开启参考栅格");
+      notify(t`Open a webpage to toggle reference grids`);
       return;
     }
     const next: "off" | "columns" | "baseline8" =
@@ -1581,14 +1604,13 @@ export function LoomBrowserDetailWorkspace({
     if (nativeBrowser) {
       void nativeBrowser.setGrid(sessionId, next);
     }
-    const colCount =
-      state.viewportMode === "mobile" ? 4 : state.viewportMode === "tablet" ? 8 : 12;
+    const colCount = state.viewportMode === "mobile" ? 4 : state.viewportMode === "tablet" ? 8 : 12;
     notify(
       next === "columns"
-        ? `已开启 ${colCount} 栏响应式栅格（再点切 8px 网格）`
+        ? t`Enabled ${colCount}-column grid (click again for 8px baseline grid)`
         : next === "baseline8"
-          ? "已切换 8px / 32px 间距网格（再点关闭）"
-          : "已关闭参考栅格",
+          ? t`Switched to 8px / 32px spacing grid (click again to hide)`
+          : t`Reference grid hidden`,
     );
   };
 
@@ -1600,16 +1622,16 @@ export function LoomBrowserDetailWorkspace({
       if (nativeBrowser) {
         const shot = await nativeBrowser.capture(sessionId, fullPage);
         if (!shot?.base64) {
-          throw new Error("截屏失败");
+          throw new Error(t`Screenshot failed`);
         }
-        const uploadRes = await fetch("/api/loom/browser/upload-capture", {
+        const uploadRes = await browserFetch("/api/loom/browser/upload-capture", {
           method: "POST",
           credentials: "include",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             agentId,
             base64: shot.base64,
-            title: shot.title || state.title || "网页截屏",
+            title: shot.title || state.title || t`Web Screenshot`,
           }),
         });
         const uploadPayload = (await uploadRes.json()) as {
@@ -1618,11 +1640,11 @@ export function LoomBrowserDetailWorkspace({
           error?: string;
         };
         if (!uploadRes.ok || !uploadPayload.ok || !uploadPayload.file?.path) {
-          throw new Error(uploadPayload.error || "保存截屏失败");
+          throw new Error(uploadPayload.error || t`Failed to save screenshot`);
         }
         filePath = uploadPayload.file.path;
       } else {
-        const res = await fetch(
+        const res = await browserFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/capture`,
           {
             method: "POST",
@@ -1641,19 +1663,23 @@ export function LoomBrowserDetailWorkspace({
           error?: string;
         };
         if (!res.ok || !payload.ok || !payload.file?.path) {
-          throw new Error(payload.error || "截屏失败");
+          throw new Error(payload.error || t`Screenshot failed`);
         }
         filePath = payload.file.path;
       }
       emitLoomCanvasEvent("loom:browser-spawn-image", {
         ...(nodeId ? { sourceNodeId: nodeId } : {}),
         path: filePath,
-        title: state.title || "网页截屏",
+        title: state.title || t`Web Screenshot`,
       });
-      notify(fullPage ? "已整页截屏并采回画布" : "已截屏并生成画布图片卡");
+      notify(
+        fullPage
+          ? t`Full-page screenshot added to canvas`
+          : t`Screenshot captured as canvas card`,
+      );
       returnToCanvas();
     } catch (err) {
-      notify(err instanceof Error ? err.message : "截屏失败");
+      notify(err instanceof Error ? err.message : t`Screenshot failed`);
     } finally {
       setCapturing(false);
     }
@@ -1666,53 +1692,57 @@ export function LoomBrowserDetailWorkspace({
     } catch {
       // Ignore clipboard permission errors in restricted contexts.
     }
-    notify(`已复制色值 ${hex}`);
+    notify(t`Copied color ${hex}`);
   };
 
   const formatDesignSpecsMarkdown = useCallback(() => {
-    const title = state.title || formatCompactUrl(state.url) || "网页设计规范";
+    const title = state.title || formatCompactUrl(state.url) || coreT`Web Design Specs`;
     const colorsLine =
       designSpecs && designSpecs.colors.length > 0
         ? designSpecs.colors
-            .map((c) => `- \`${c.hex}\`（${c.role} · 出现 ${c.count} 处）`)
+            .map((c) => coreT`- \`${c.hex}\` (${c.role} · ${c.count} occurrences)`)
             .join("\n")
-        : "- 暂未检测到显式色值";
+        : coreT`- No explicit color tokens detected`;
     const fontsLine =
       designSpecs && designSpecs.fonts.length > 0
         ? designSpecs.fonts
-            .map((f) => `- **${roleLabel(f.role)}**：\`${f.family}\` · ${f.sizePx}px / ${f.weight}`)
+            .map((f) => `- **${roleLabel(f.role)}**: \`${f.family}\` · ${f.sizePx}px / ${f.weight}`)
             .join("\n")
-        : "- 暂未检测到字体信息";
+        : coreT`- No font information detected`;
     const summary =
-      designSpecs?.layoutSummary || "已完成网页视觉规范采集，可用于参考布局、配色与字体层级。";
-    return `# ${title} · 设计规范\n\n来源：${state.url}\n视口：${state.viewportWidth}px\n\n## 配色提取\n${colorsLine}\n\n## 字体与字阶\n${fontsLine}\n\n## 布局特征\n${summary}`;
+      designSpecs?.layoutSummary ||
+      coreT`Captured visual design tokens for layout, color, and typography reference.`;
+    return coreT`# ${title} · Design Specs\n\nSource: ${state.url}\nViewport: ${state.viewportWidth}px\n\n## Colors\n${colorsLine}\n\n## Typography\n${fontsLine}\n\n## Layout Notes\n${summary}`;
   }, [designSpecs, state.title, state.url, state.viewportWidth]);
 
   const handleSavePaletteToCanvas = () => {
     if (!state.url || !designSpecs?.colors.length) {
-      notify("暂未提取到有效色值");
+      notify(t`No valid colors extracted yet`);
       return;
     }
-    const md = `# ${state.title || formatCompactUrl(state.url)} · 配色板\n\n来源：${state.url}\n\n${designSpecs.colors
-      .map((c) => `- \`${c.hex}\`（${c.role}）`)
+    const pageTitle = state.title || formatCompactUrl(state.url);
+    const md = t`# ${pageTitle} · Color Palette\n\nSource: ${state.url}\n\n${designSpecs.colors
+      .map((c) => `- \`${c.hex}\` (${c.role})`)
       .join("\n")}`;
+    const shortName = (state.title || t`Webpage`).slice(0, 18);
     emitLoomCanvasEvent("loom:browser-spawn-text", {
       ...(nodeId ? { sourceNodeId: nodeId } : {}),
-      title: `${(state.title || "网页").slice(0, 18)} · 色板`,
+      title: t`${shortName} · Palette`,
       text: md,
     });
-    notify(`已将 ${designSpecs.colors.length} 个色值存为画布色板卡`);
+    notify(t`Saved ${designSpecs.colors.length} color(s) as a palette card on canvas`);
     returnToCanvas();
   };
 
   const handleSpawnSpecsToCanvas = () => {
     if (!state.url) return;
+    const shortName = (state.title || t`Webpage`).slice(0, 18);
     emitLoomCanvasEvent("loom:browser-spawn-text", {
       ...(nodeId ? { sourceNodeId: nodeId } : {}),
-      title: `${(state.title || "网页").slice(0, 18)} · 设计规范`,
+      title: t`${shortName} · Design Specs`,
       text: formatDesignSpecsMarkdown(),
     });
-    notify("已提取页面设计规范并生成画布卡片");
+    notify(t`Extracted page design specs and added to canvas`);
     returnToCanvas();
   };
 
@@ -1723,27 +1753,29 @@ export function LoomBrowserDetailWorkspace({
     emitLoomCanvasEvent("loom:stage-composer-context", {
       id: `design-spec:${extractedAsset?.id || state.url}`,
       kind: "canvas",
-      label: `设计规范 · ${assetName}`,
-      hiddenContext: `请严格遵循这份已提取的设计规范「${assetName}」进行设计或页面生成：\n\n${md}`,
+      label: t`Design Spec · ${assetName}`,
+      hiddenContext: t`Please strictly follow this extracted design system "${assetName}" when designing or generating the page:\n\n${md}`,
       openChat: true,
     });
-    notify("已将设计规范作为引用标签加入对话框");
+    notify(t`Attached design spec to chat composer`);
   };
 
   const handleExtractTextToCanvas = () => {
     if (!state.url) return;
     if (!extractedText.trim()) {
       void fetchDesignSniff(state.url, true);
-      notify("正在扫描网页正文，请稍后再试");
+      notify(t`Scanning page copy, please try again shortly`);
       return;
     }
-    const bodyText = `# ${state.title || "网页摘要"}\n\n来源：${state.url}\n\n${extractedText.trim()}`;
+    const pageHeading = state.title || t`Web Summary`;
+    const bodyText = `# ${pageHeading}\n\n${t`Source: ${state.url}`}\n\n${extractedText.trim()}`;
+    const shortName = (state.title || t`Webpage`).slice(0, 22);
     emitLoomCanvasEvent("loom:browser-spawn-text", {
       ...(nodeId ? { sourceNodeId: nodeId } : {}),
-      title: `${(state.title || "网页").slice(0, 22)} · 正文`,
+      title: t`${shortName} · Copy`,
       text: bodyText.slice(0, 6000),
     });
-    notify("已提取网页正文为文本卡");
+    notify(t`Extracted page copy as a text card`);
     returnToCanvas();
   };
 
@@ -1754,14 +1786,14 @@ export function LoomBrowserDetailWorkspace({
       if (nativeBrowser) {
         const fetched = await nativeBrowser.fetchImage(sessionId, img.src);
         if (fetched?.base64) {
-          const uploadRes = await fetch("/api/loom/browser/upload-capture", {
+          const uploadRes = await browserFetch("/api/loom/browser/upload-capture", {
             method: "POST",
             credentials: "include",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               agentId,
               base64: fetched.base64,
-              title: img.alt || state.title || "网页参考图",
+              title: img.alt || state.title || coreT`Web Reference Image`,
             }),
           });
           const uploadPayload = (await uploadRes.json()) as {
@@ -1775,7 +1807,7 @@ export function LoomBrowserDetailWorkspace({
       }
 
       if (!savedPath) {
-        const res = await fetch(
+        const res = await browserFetch(
           `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/save-image`,
           {
             method: "POST",
@@ -1784,7 +1816,7 @@ export function LoomBrowserDetailWorkspace({
             body: JSON.stringify({
               agentId,
               imageUrl: img.src,
-              title: img.alt || state.title || "网页参考图",
+              title: img.alt || state.title || coreT`Web Reference Image`,
               target: "canvas",
             }),
           },
@@ -1796,7 +1828,7 @@ export function LoomBrowserDetailWorkspace({
         };
         if (!res.ok || !payload.ok || !payload.file?.path) {
           if (!silent) {
-            throw new Error(payload.error || "抓取图片失败");
+            throw new Error(payload.error || coreT`Failed to fetch image`);
           }
           return false;
         }
@@ -1806,7 +1838,7 @@ export function LoomBrowserDetailWorkspace({
       emitLoomCanvasEvent("loom:browser-spawn-image", {
         ...(nodeId ? { sourceNodeId: nodeId } : {}),
         path: savedPath,
-        title: img.alt || state.title || "网页参考图",
+        title: img.alt || state.title || coreT`Web Reference Image`,
       });
       return true;
     },
@@ -1818,7 +1850,7 @@ export function LoomBrowserDetailWorkspace({
       if (nativeBrowser) {
         const fetched = await nativeBrowser.fetchImage(sessionId, img.src);
         if (fetched?.base64) {
-          const title = (img.alt || state.title || "网页参考图").slice(0, 64);
+          const title = (img.alt || state.title || coreT`Web Reference Image`).slice(0, 64);
           await loomPersonalAssetsApi.create({
             name: title,
             kind: "image",
@@ -1831,7 +1863,7 @@ export function LoomBrowserDetailWorkspace({
         }
       }
       if (!agentId) return false;
-      const res = await fetch(
+      const res = await browserFetch(
         `/api/loom/browser/sessions/${encodeURIComponent(sessionId)}/save-image`,
         {
           method: "POST",
@@ -1840,7 +1872,7 @@ export function LoomBrowserDetailWorkspace({
           body: JSON.stringify({
             agentId,
             imageUrl: img.src,
-            title: img.alt || state.title || "网页参考图",
+            title: img.alt || state.title || coreT`Web Reference Image`,
             target: "personal-asset",
           }),
         },
@@ -1848,10 +1880,11 @@ export function LoomBrowserDetailWorkspace({
       const payload = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !payload.ok) {
         if (!silent) {
-          throw new Error(payload.error || "保存到资料库失败");
+          throw new Error(payload.error || coreT`Failed to save to library`);
         }
         return false;
       }
+      emitPersonalAssetsChanged();
       return true;
     },
     [agentId, nativeBrowser, sessionId, state.title, state.url],
@@ -1863,11 +1896,11 @@ export function LoomBrowserDetailWorkspace({
     try {
       const saved = await saveOneImageToCanvas(img);
       if (saved) {
-        notify("已将图片采回画布");
+        notify(t`Added image to canvas`);
         returnToCanvas();
       }
     } catch (err) {
-      notify(err instanceof Error ? err.message : "抓取图片失败");
+      notify(err instanceof Error ? err.message : t`Failed to fetch image`);
     } finally {
       setSavingImageUrl(null);
     }
@@ -1877,10 +1910,10 @@ export function LoomBrowserDetailWorkspace({
     if (savingImageUrl || batchSavingLibrary) return;
     openSaveToLibraryModal({
       kind: "image",
-      name: img.alt || state.title || "网页参考图",
+      name: img.alt || state.title || t`Web Reference Image`,
       imageUrl: img.src,
       pageUrl: state.url,
-      pageTitle: state.title || formatCompactUrl(state.url) || "网页参考图",
+      pageTitle: state.title || formatCompactUrl(state.url) || t`Web Reference Image`,
     });
   };
 
@@ -1895,10 +1928,10 @@ export function LoomBrowserDetailWorkspace({
         if (ok) successCount += 1;
       }
       if (successCount > 0) {
-        notify(`已将 ${successCount} 项页面图片采回当前画布`);
+        notify(t`Added ${successCount} page image(s) to canvas`);
         returnToCanvas();
       } else {
-        notify("外链图片受防盗链限制，请使用「整页截屏入画布」");
+        notify(t`External images are hotlink-protected; use full-page screenshot instead`);
       }
     } finally {
       setBatchSavingImages(false);
@@ -1916,9 +1949,9 @@ export function LoomBrowserDetailWorkspace({
         if (ok) successCount += 1;
       }
       if (successCount > 0) {
-        notify(`已将 ${successCount} 项图片保存到资料库`);
+        notify(t`Saved ${successCount} image(s) to library`);
       } else {
-        notify("部分图片受防盗链限制，可在页面中右键直接保存");
+        notify(t`Some images are hotlink-protected; right-click on the page to save directly`);
       }
     } finally {
       setBatchSavingLibrary(false);
@@ -1929,18 +1962,19 @@ export function LoomBrowserDetailWorkspace({
     if (!state.url || savingSpecsLibrary) return;
     setSavingSpecsLibrary(true);
     try {
-      const title = state.title || formatCompactUrl(state.url) || "网页";
+      const title = state.title || formatCompactUrl(state.url) || t`Webpage`;
+      const shortTitle = title.slice(0, 48);
       await loomPersonalAssetsApi.create({
-        name: `${title.slice(0, 48)} · 设计规范`,
+        name: t`${shortTitle} · Design Specs`,
         kind: "text",
         content: formatDesignSpecsMarkdown(),
         filename: `${title.slice(0, 32)}-design-specs.md`,
         mime: "text/markdown",
         source: { url: state.url },
       });
-      notify("已将页面设计规范保存到资料库");
+      notify(t`Saved page design specs to library`);
     } catch (err) {
-      notify(err instanceof Error ? err.message : "保存规范失败");
+      notify(err instanceof Error ? err.message : t`Failed to save design specs`);
     } finally {
       setSavingSpecsLibrary(false);
     }
@@ -1950,7 +1984,7 @@ export function LoomBrowserDetailWorkspace({
     if (!collectDraft || savingCollect) return;
     const cleanName = collectDraft.name.trim();
     if (!cleanName) {
-      setCollectSaveError("请输入素材名称");
+      setCollectSaveError(t`Please enter an asset name`);
       return;
     }
     setSavingCollect(true);
@@ -1958,7 +1992,7 @@ export function LoomBrowserDetailWorkspace({
     try {
       const tags = collectDraft.tagsText
         .split(/[,，、\n]+/)
-        .map((t) => t.trim())
+        .map((tag) => tag.trim())
         .filter(Boolean);
       const description = collectDraft.description.trim();
       const style = collectDraft.style.trim();
@@ -1974,7 +2008,7 @@ export function LoomBrowserDetailWorkspace({
         skipAutoAnalyze: !collectDraft.autoAnalyze,
       };
       if (collectDraft.kind === "selection") {
-        const body = `# ${cleanName}\n\n来源：${collectDraft.pageUrl}\n\n${collectDraft.text || ""}`;
+        const body = `# ${cleanName}\n\n${t`Source: ${collectDraft.pageUrl}`}\n\n${collectDraft.text || ""}`;
         await loomPersonalAssetsApi.create({
           name: cleanName,
           kind: "text",
@@ -1989,7 +2023,7 @@ export function LoomBrowserDetailWorkspace({
           fetched = (await nativeBrowser.fetchImage(sessionId, collectDraft.imageUrl)) ?? undefined;
         }
         if (!fetched?.base64) {
-          throw new Error("未能读取图片数据，可改用「入画布」或整页截屏");
+          throw new Error(t`Failed to read image data; try adding to canvas or taking a full-page screenshot`);
         }
         await loomPersonalAssetsApi.create({
           name: cleanName,
@@ -2001,12 +2035,15 @@ export function LoomBrowserDetailWorkspace({
         });
       }
       notify(
-        collectDraft.autoAnalyze ? "已保存到资料库，AI 正在提炼标签与提示词" : "已保存到资料库",
+        collectDraft.autoAnalyze
+          ? t`Saved to library — AI is extracting tags and prompts`
+          : t`Saved to library`,
       );
       setCollectDraft(null);
       setCollectSaveError(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "保存到资料库失败，请稍后重试";
+      const msg =
+        err instanceof Error ? err.message : t`Failed to save to library, please try again later`;
       setCollectSaveError(msg);
       notify(msg);
     } finally {
@@ -2038,8 +2075,8 @@ export function LoomBrowserDetailWorkspace({
           <button
             type="button"
             disabled={isAiControlling || !state.canGoBack}
-            title="后退"
-            aria-label="后退"
+            title={t`Back`}
+            aria-label={t`Back`}
             onClick={() => void navigate("back")}
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
           >
@@ -2048,8 +2085,8 @@ export function LoomBrowserDetailWorkspace({
           <button
             type="button"
             disabled={isAiControlling || !state.canGoForward}
-            title="前进"
-            aria-label="前进"
+            title={t`Forward`}
+            aria-label={t`Forward`}
             onClick={() => void navigate("forward")}
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
           >
@@ -2058,8 +2095,8 @@ export function LoomBrowserDetailWorkspace({
           <button
             type="button"
             disabled={isAiControlling || !hasPage}
-            title="刷新"
-            aria-label="刷新"
+            title={t`Reload`}
+            aria-label={t`Reload`}
             onClick={() => void navigate("reload")}
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
           >
@@ -2068,8 +2105,8 @@ export function LoomBrowserDetailWorkspace({
           <button
             type="button"
             disabled={isAiControlling || !hasPage}
-            title="返回起始页"
-            aria-label="返回起始页"
+            title={t`Back to start page`}
+            aria-label={t`Back to start page`}
             onClick={() => void navigate("home")}
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
           >
@@ -2083,17 +2120,15 @@ export function LoomBrowserDetailWorkspace({
           className="col-span-5 flex min-w-0 justify-center lg:col-span-4"
         >
           <div className="relative w-full max-w-md">
-            <Search
-              className="pointer-events-none absolute start-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            />
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               ref={addressInputRef}
               type="text"
               value={addressDraft}
               readOnly={isAiControlling}
               disabled={isAiControlling}
-              placeholder="输入网址或搜索灵感…"
-              aria-label="浏览器地址栏"
+              placeholder={t`Enter URL or search inspiration…`}
+              aria-label={t`Browser address bar`}
               data-testid="browser-tab-url-input"
               onFocus={(event) => {
                 if (isAiControlling) {
@@ -2109,9 +2144,9 @@ export function LoomBrowserDetailWorkspace({
                 setAddressDraft(formatCompactUrl(state.url));
               }}
               onChange={(event) => setAddressDraft(event.target.value)}
-              className="h-8 w-full rounded-full border border-border/70 bg-secondary/75 ps-9 pe-11 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-70"
+              className="h-8 w-full rounded-full border border-border/70 bg-secondary/75 ps-9 pe-11 text-body-sm text-foreground placeholder:text-muted-foreground focus:border-primary/40 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-70"
             />
-            <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-muted-foreground">
+            <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 font-mono text-caption text-muted-foreground">
               ⌘L
             </span>
           </div>
@@ -2122,8 +2157,8 @@ export function LoomBrowserDetailWorkspace({
           <div className="hidden items-center rounded-full border border-border/60 bg-secondary/80 p-0.5 xl:inline-flex">
             <button
               type="button"
-              title="桌面满屏"
-              aria-label="桌面视口"
+              title={t`Desktop full width`}
+              aria-label={t`Desktop viewport`}
               onClick={() => void navigate("set-mode", { mode: "desktop" })}
               className={`flex size-7 items-center justify-center rounded-full transition-colors ${
                 state.viewportMode === "desktop"
@@ -2135,8 +2170,8 @@ export function LoomBrowserDetailWorkspace({
             </button>
             <button
               type="button"
-              title="平板视口 768px"
-              aria-label="平板视口"
+              title={t`Tablet viewport 768px`}
+              aria-label={t`Tablet viewport`}
               onClick={() => void navigate("set-mode", { mode: "tablet" })}
               className={`flex size-7 items-center justify-center rounded-full transition-colors ${
                 state.viewportMode === "tablet"
@@ -2148,8 +2183,8 @@ export function LoomBrowserDetailWorkspace({
             </button>
             <button
               type="button"
-              title="手机视口 390px"
-              aria-label="手机视口"
+              title={t`Mobile viewport 390px`}
+              aria-label={t`Mobile viewport`}
               onClick={() => void navigate("set-mode", { mode: "mobile" })}
               className={`flex size-7 items-center justify-center rounded-full transition-colors ${
                 state.viewportMode === "mobile"
@@ -2164,12 +2199,12 @@ export function LoomBrowserDetailWorkspace({
               type="button"
               title={
                 gridMode === "columns"
-                  ? "当前：响应式列栅格（点击切换 8px 间距网格）"
+                  ? t`Active: responsive column grid (click for 8px baseline grid)`
                   : gridMode === "baseline8"
-                    ? "当前：8px / 32px 间距网格（点击关闭）"
-                    : "开启参考栅格（列栅格 / 8px 网格）"
+                    ? t`Active: 8px / 32px spacing grid (click to hide)`
+                    : t`Toggle reference grid (columns / 8px grid)`
               }
-              aria-label="参考栅格"
+              aria-label={t`Reference grid`}
               aria-pressed={gridMode !== "off"}
               onClick={handleToggleGrid}
               className={`flex size-7 items-center justify-center rounded-full transition-colors ${
@@ -2185,25 +2220,25 @@ export function LoomBrowserDetailWorkspace({
           <button
             type="button"
             onClick={() => handleOpenInspectorTab("specs")}
-            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors ${
+            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-label font-medium transition-colors ${
               hasPage && inspectorOpen
                 ? "bg-primary text-primary-foreground shadow-2xs hover:bg-primary/90"
                 : "border border-border/70 bg-card text-foreground hover:bg-secondary/70"
             }`}
           >
             {extractingAsset ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <LoaderCircle className="size-3.5 animate-spin" />
             ) : (
               <Pipette className="size-3.5" />
             )}
-            <span>{extractingAsset ? "提取中…" : "提取规范"}</span>
+            <span>{extractingAsset ? t`Extracting…` : t`Extract Spec`}</span>
           </button>
 
           {hasPage ? (
             <button
               type="button"
-              title="在系统浏览器打开"
-              aria-label="在系统浏览器打开"
+              title={t`Open in system browser`}
+              aria-label={t`Open in system browser`}
               onClick={() => window.open(state.url, "_blank", "noopener,noreferrer")}
               className="hidden size-8 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground transition-colors hover:text-foreground sm:flex"
             >
@@ -2224,10 +2259,10 @@ export function LoomBrowserDetailWorkspace({
             <section className="flex flex-col items-center gap-5 pt-2 text-center">
               <div className="flex max-w-xl flex-col gap-1.5">
                 <h1 className="text-balance text-[28px] font-semibold tracking-[-0.025em] text-foreground sm:text-[34px]">
-                  发现与采撷设计灵感
+                  {t`Discover & Capture Design Inspiration`}
                 </h1>
-                <p className="text-pretty text-[14px] text-muted-foreground">
-                  浏览全球精选设计站点，实时嗅探配色与字体规范，一键采回当前画布。
+                <p className="text-pretty text-body text-muted-foreground">
+                  {t`Browse curated design sites, inspect live colors and typography, and capture straight to your canvas.`}
                 </p>
               </div>
 
@@ -2241,15 +2276,15 @@ export function LoomBrowserDetailWorkspace({
                     type="text"
                     value={startQuery}
                     onChange={(event) => setStartQuery(event.target.value)}
-                    placeholder="输入网址（如 godly.website）或搜索「极简建筑排版」「SaaS 仪表盘」…"
-                    aria-label="快速打开网址或搜索灵感"
-                    className="flex-1 border-none bg-transparent px-3 py-2 text-[14px] text-foreground placeholder:text-muted-foreground/85 focus:outline-none focus:ring-0"
+                    placeholder={t`Enter URL (e.g. godly.website) or search "minimal architecture" or "SaaS dashboard"…`}
+                    aria-label={t`Quick open URL or search inspiration`}
+                    className="flex-1 border-none bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/85 focus:outline-none focus:ring-0"
                   />
                   <button
                     type="submit"
-                    className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                    className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-2 text-body-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                   >
-                    前往浏览
+                    {t`Open`}
                   </button>
                 </form>
 
@@ -2260,10 +2295,10 @@ export function LoomBrowserDetailWorkspace({
                       key={site.url}
                       type="button"
                       onClick={() => void navigate("load", { url: site.url })}
-                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-3.5 py-1.5 text-[12px] font-medium text-foreground shadow-2xs transition-colors hover:border-border hover:bg-card"
+                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/60 bg-card/90 px-3.5 py-1.5 text-label font-medium text-foreground shadow-2xs transition-colors hover:border-border hover:bg-card"
                     >
                       <SiteBrandIcon id={site.id} />
-                      <span>{site.name}</span>
+                      <span>{site.id === "huaban" ? t`Huaban` : site.name}</span>
                     </button>
                   ))}
                 </div>
@@ -2271,9 +2306,7 @@ export function LoomBrowserDetailWorkspace({
             </section>
 
             {/* Curated Websites Section (29 Categorized Design & AI Inspiration Sites) */}
-            <LoomBrowserInspirationShowcase
-              onOpenUrl={(url) => void navigate("load", { url })}
-            />
+            <LoomBrowserInspirationShowcase onOpenUrl={(url) => void navigate("load", { url })} />
           </div>
         </main>
       ) : (
@@ -2301,24 +2334,26 @@ export function LoomBrowserDetailWorkspace({
 
             {state.loadError ? (
               <div className="m-auto max-w-md rounded-2xl border border-border/70 bg-card/95 p-6 text-center shadow-sm backdrop-blur-md">
-                <div className="text-[15px] font-semibold text-foreground">页面加载失败</div>
-                <p className="mt-1.5 break-all text-[12px] text-muted-foreground">
+                <div className="text-body-lg font-semibold text-foreground">
+                  {t`Failed to load page`}
+                </div>
+                <p className="mt-1.5 break-all text-label text-muted-foreground">
                   {state.loadError}
                 </p>
                 <div className="mt-4 flex items-center justify-center gap-2">
                   <button
                     type="button"
                     onClick={() => void navigate("reload")}
-                    className="rounded-full bg-primary px-4 py-1.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+                    className="rounded-full bg-primary px-4 py-1.5 text-label font-medium text-primary-foreground hover:bg-primary/90"
                   >
-                    重试
+                    {t`Retry`}
                   </button>
                   <button
                     type="button"
                     onClick={() => void navigate("home")}
-                    className="rounded-full border border-border/70 bg-card px-4 py-1.5 text-[12px] font-medium text-foreground hover:bg-secondary"
+                    className="rounded-full border border-border/70 bg-card px-4 py-1.5 text-label font-medium text-foreground hover:bg-secondary"
                   >
-                    返回首页
+                    {t`Back to Home`}
                   </button>
                 </div>
               </div>
@@ -2326,7 +2361,7 @@ export function LoomBrowserDetailWorkspace({
               <div
                 ref={stageRef}
                 role="application"
-                aria-label="内置浏览器视口"
+                aria-label={t`Built-in browser viewport`}
                 tabIndex={isAiControlling ? undefined : -1}
                 onKeyDown={(event) => {
                   if (isNative || isAiControlling || event.metaKey || event.ctrlKey) return;
@@ -2357,93 +2392,95 @@ export function LoomBrowserDetailWorkspace({
                       : "group/ai-stage relative h-full w-full max-w-[768px] overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_12px_36px_rgba(20,21,24,0.08)] outline-none dark:shadow-none"
                 }
               >
-                {!isNative && gridMode !== "off" ? (() => {
-                  const colCount =
-                    state.viewportMode === "mobile"
-                      ? 4
-                      : state.viewportMode === "tablet"
-                        ? 8
-                        : 12;
-                  const gutterPx =
-                    state.viewportMode === "mobile"
-                      ? 12
-                      : state.viewportMode === "tablet"
-                        ? 16
-                        : 20;
-                  const marginPx =
-                    state.viewportMode === "mobile"
-                      ? 16
-                      : state.viewportMode === "tablet"
-                        ? 24
-                        : 32;
-                  return (
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
-                    >
-                      {gridMode === "columns" ? (
-                        <>
-                          <div
-                            className="grid h-full w-full"
-                            style={{
-                              gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
-                              gap: `${gutterPx}px`,
-                              paddingInline: `${marginPx}px`,
-                            }}
-                          >
-                            {Array.from({ length: colCount }, (_, idx) => (
+                {!isNative && gridMode !== "off"
+                  ? (() => {
+                      const colCount =
+                        state.viewportMode === "mobile"
+                          ? 4
+                          : state.viewportMode === "tablet"
+                            ? 8
+                            : 12;
+                      const gutterPx =
+                        state.viewportMode === "mobile"
+                          ? 12
+                          : state.viewportMode === "tablet"
+                            ? 16
+                            : 20;
+                      const marginPx =
+                        state.viewportMode === "mobile"
+                          ? 16
+                          : state.viewportMode === "tablet"
+                            ? 24
+                            : 32;
+                      return (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+                        >
+                          {gridMode === "columns" ? (
+                            <>
                               <div
-                                key={`grid-col-${idx}`}
-                                className="relative h-full"
+                                className="grid h-full w-full"
                                 style={{
-                                  backgroundColor: "rgba(244, 63, 94, 0.09)",
-                                  borderInline: "1px solid rgba(244, 63, 94, 0.28)",
+                                  gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+                                  gap: `${gutterPx}px`,
+                                  paddingInline: `${marginPx}px`,
                                 }}
                               >
-                                <span
-                                  className="absolute top-1.5 left-1/2 -translate-x-1/2 font-mono text-[10px] font-medium leading-none"
-                                  style={{ color: "rgba(244, 63, 94, 0.85)" }}
-                                >
-                                  {idx + 1}
-                                </span>
+                                {Array.from({ length: colCount }, (_, idx) => (
+                                  <div
+                                    key={`grid-col-${idx}`}
+                                    className="relative h-full"
+                                    style={{
+                                      backgroundColor: "rgba(244, 63, 94, 0.09)",
+                                      borderInline: "1px solid rgba(244, 63, 94, 0.28)",
+                                    }}
+                                  >
+                                    <span
+                                      className="absolute top-1.5 left-1/2 -translate-x-1/2 font-mono text-caption font-medium leading-none"
+                                      style={{ color: "rgba(244, 63, 94, 0.85)" }}
+                                    >
+                                      {idx + 1}
+                                    </span>
+                                  </div>
+                                ))}
                               </div>
-                            ))}
+                              <div
+                                className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2"
+                                style={{
+                                  borderLeft: "1px dashed rgba(244, 63, 94, 0.42)",
+                                }}
+                              />
+                            </>
+                          ) : (
+                            <div
+                              className="h-full w-full"
+                              style={{
+                                backgroundImage: [
+                                  "linear-gradient(to right, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
+                                  "linear-gradient(to bottom, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
+                                  "linear-gradient(to right, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
+                                  "linear-gradient(to bottom, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
+                                ].join(", "),
+                                backgroundSize: "8px 8px, 8px 8px, 32px 32px, 32px 32px",
+                              }}
+                            />
+                          )}
+                          <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-foreground/85 px-2.5 py-1 font-mono text-caption font-medium text-white shadow-sm backdrop-blur-md">
+                            <span
+                              className="inline-block size-1.5 rounded-full"
+                              style={{ backgroundColor: "#F43F5E" }}
+                            />
+                            <span>
+                              {gridMode === "columns"
+                                ? t`${colCount} cols · ${gutterPx}px gutter · ${marginPx}px margin`
+                                : t`8px / 32px spacing grid`}
+                            </span>
                           </div>
-                          <div
-                            className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2"
-                            style={{
-                              borderLeft: "1px dashed rgba(244, 63, 94, 0.42)",
-                            }}
-                          />
-                        </>
-                      ) : (
-                        <div
-                          className="h-full w-full"
-                          style={{
-                            backgroundImage: [
-                              "linear-gradient(to right, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
-                              "linear-gradient(to bottom, rgba(244, 63, 94, 0.14) 1px, transparent 1px)",
-                              "linear-gradient(to right, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
-                              "linear-gradient(to bottom, rgba(244, 63, 94, 0.30) 1px, transparent 1px)",
-                            ].join(", "),
-                            backgroundSize: "8px 8px, 8px 8px, 32px 32px, 32px 32px",
-                          }}
-                        />
-                      )}
-                      <div className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#141518]/85 px-2.5 py-1 font-mono text-[11px] font-medium text-white shadow-sm backdrop-blur-md">
-                        <span
-                          className="inline-block size-1.5 rounded-full"
-                          style={{ backgroundColor: "#F43F5E" }}
-                        />
-                        <span>
-                          {gridMode === "columns"
-                            ? `${colCount} 栏 · ${gutterPx}px 槽 · ${marginPx}px 边距`
-                            : "8px / 32px 间距网格"}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })() : null}
+                        </div>
+                      );
+                    })()
+                  : null}
 
                 {!isNative ? (
                   <>
@@ -2527,9 +2564,9 @@ export function LoomBrowserDetailWorkspace({
 
                     {!hasFrame ? (
                       <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-card">
-                        <div className="flex items-center gap-2 rounded-full border border-border/60 bg-secondary/75 px-4 py-2 text-[13px] text-muted-foreground">
+                        <div className="flex items-center gap-2 rounded-full border border-border/60 bg-secondary/75 px-4 py-2 text-body-sm text-muted-foreground">
                           <RefreshCw className="size-3.5 animate-spin" />
-                          <span>正在加载网页…</span>
+                          <span>{t`Loading page…`}</span>
                         </div>
                       </div>
                     ) : null}
@@ -2572,7 +2609,7 @@ export function LoomBrowserDetailWorkspace({
                             />
                           </svg>
                           <span
-                            className={`absolute whitespace-nowrap rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background shadow-md ${
+                            className={`absolute whitespace-nowrap rounded-full bg-foreground px-2 py-0.5 text-caption font-medium text-background shadow-md ${
                               aiCursor.x / cursorVw > 0.7 ? "right-2" : "left-5"
                             } ${aiCursor.y / cursorVh > 0.78 ? "bottom-2" : "top-5"}`}
                           >
@@ -2588,7 +2625,9 @@ export function LoomBrowserDetailWorkspace({
                         onPointerDown={(event) => {
                           event.preventDefault();
                           event.stopPropagation();
-                          notify("AI 正在操作中，悬停下方提示并点击「接管」即可编辑");
+                          notify(
+                            t`AI is controlling this page. Hover the bar below and click "Take over" to edit`,
+                          );
                         }}
                         onWheel={(event) => {
                           event.preventDefault();
@@ -2613,24 +2652,24 @@ export function LoomBrowserDetailWorkspace({
                         {isAiControlling ? (
                           <Lock className="size-3 shrink-0 text-muted-foreground" />
                         ) : null}
-                        <span className="max-w-[280px] truncate text-[12px] font-medium text-foreground">
+                        <span className="max-w-[280px] truncate text-label font-medium text-foreground">
                           {isAiControlling
-                            ? state.aiActivity?.label || "AI 正在操作页面…"
-                            : "已由你接管 · 可点击与编辑"}
+                            ? state.aiActivity?.label || t`AI is operating on page…`
+                            : t`Under your control · Click and type freely`}
                         </span>
                         {isAiControlling ? (
                           <>
-                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-all group-hover/ai-stage:hidden">
-                              只读观看
+                            <span className="rounded-full bg-secondary px-2 py-0.5 text-caption font-medium text-muted-foreground transition-all group-hover/ai-stage:hidden">
+                              {t`View only`}
                             </span>
                             <button
                               type="button"
                               disabled={takingOver}
                               onClick={() => void handleControlMode("user")}
-                              className="hidden h-6.5 items-center gap-1 rounded-full bg-primary px-2.5 text-[11.5px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-55 group-hover/ai-stage:inline-flex"
+                              className="hidden h-6.5 items-center gap-1 rounded-full bg-primary px-2.5 text-label font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-55 group-hover/ai-stage:inline-flex"
                             >
                               <Hand className="size-3" />
-                              <span>{takingOver ? "切换中…" : "接管"}</span>
+                              <span>{takingOver ? t`Switching…` : t`Take over`}</span>
                             </button>
                           </>
                         ) : (
@@ -2638,10 +2677,10 @@ export function LoomBrowserDetailWorkspace({
                             type="button"
                             disabled={takingOver}
                             onClick={() => void handleControlMode("idle")}
-                            className="inline-flex h-6.5 items-center gap-1 rounded-full bg-secondary px-2.5 text-[11.5px] font-semibold text-foreground transition-colors hover:bg-secondary/80 disabled:opacity-55"
+                            className="inline-flex h-6.5 items-center gap-1 rounded-full bg-secondary px-2.5 text-label font-semibold text-foreground transition-colors hover:bg-secondary/80 disabled:opacity-55"
                           >
                             <Play className="size-3" />
-                            <span>{takingOver ? "切换中…" : "交回 AI"}</span>
+                            <span>{takingOver ? t`Switching…` : t`Hand back to AI`}</span>
                           </button>
                         )}
                       </div>
@@ -2661,8 +2700,8 @@ export function LoomBrowserDetailWorkspace({
               {/* Clean Top Header (No Resource Sniffing Tab, No 100-Score Pill) */}
               <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3.5">
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-foreground">
-                    设计规范
+                  <span className="text-body font-semibold tracking-[-0.01em] text-foreground">
+                    {t`Design System`}
                   </span>
                 </div>
 
@@ -2670,8 +2709,8 @@ export function LoomBrowserDetailWorkspace({
                   <button
                     type="button"
                     disabled={extractingAsset}
-                    title="重新提取当前页面规范"
-                    aria-label="重新提取当前页面规范"
+                    title={t`Re-extract current page spec`}
+                    aria-label={t`Re-extract current page spec`}
                     onClick={() => void extractAndSyncDesignSystem(state.url, true)}
                     className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40"
                   >
@@ -2679,8 +2718,8 @@ export function LoomBrowserDetailWorkspace({
                   </button>
                   <button
                     type="button"
-                    title="收起面板"
-                    aria-label="收起面板"
+                    title={t`Collapse panel`}
+                    aria-label={t`Collapse panel`}
                     onClick={() => setInspectorOpen(false)}
                     className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   >
@@ -2696,24 +2735,27 @@ export function LoomBrowserDetailWorkspace({
                     <div className="h-[196px] animate-pulse rounded-2xl bg-secondary/80" />
                     <div className="grid grid-cols-5 gap-2">
                       {Array.from({ length: 5 }, (_, idx) => (
-                        <div key={`sk-${idx}`} className="h-12 animate-pulse rounded-xl bg-secondary/70" />
+                        <div
+                          key={`sk-${idx}`}
+                          className="h-12 animate-pulse rounded-xl bg-secondary/70"
+                        />
                       ))}
                     </div>
                     <div className="h-24 animate-pulse rounded-2xl bg-secondary/60" />
-                    <p className="text-center text-[12px] text-muted-foreground">
-                      正在采集页面色板、字体、材质与对比度体检…
+                    <p className="text-center text-label text-muted-foreground">
+                      {t`Capturing page palette, typography, materials, and contrast audit…`}
                     </p>
                   </div>
                 ) : extractAssetError && !extractedAsset ? (
                   <div className="flex flex-col items-center gap-3 rounded-2xl border border-border/60 bg-secondary/50 p-5 text-center">
                     <Palette className="size-5 text-muted-foreground" />
-                    <p className="text-[12.5px] text-muted-foreground">{extractAssetError}</p>
+                    <p className="text-body-sm text-muted-foreground">{extractAssetError}</p>
                     <button
                       type="button"
                       onClick={() => void extractAndSyncDesignSystem(state.url, true)}
-                      className="rounded-full bg-primary px-4 py-1.5 text-[12px] font-medium text-primary-foreground"
+                      className="rounded-full bg-primary px-4 py-1.5 text-label font-medium text-primary-foreground"
                     >
-                      重试提取
+                      {t`Retry Extraction`}
                     </button>
                   </div>
                 ) : extractedAsset ? (
@@ -2742,26 +2784,22 @@ export function LoomBrowserDetailWorkspace({
                       (isDark ? "rgba(255,255,255,0.14)" : "rgba(12,18,24,0.10)");
                     const dots = Array.from(
                       new Set(
-                        [
-                          primary,
-                          ...topAccents.map(([, v]) => v),
-                          secondary,
-                          surface,
-                          bg,
-                        ].filter((v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v))),
+                        [primary, ...topAccents.map(([, v]) => v), secondary, surface, bg].filter(
+                          (v): v is string => Boolean(v && /^#[0-9A-Fa-f]{6}$/.test(v)),
+                        ),
                       ),
                     ).slice(0, 5);
                     const swatchOrder: Array<{ key: string; label: string }> = [
-                      { key: "primary", label: "主色" },
-                      { key: "primary-container", label: "主色容器" },
-                      { key: "secondary", label: "次级" },
-                      { key: "surface", label: "表面" },
-                      { key: "surface-container-low", label: "浅表面" },
-                      { key: "surface-container-high", label: "深表面" },
-                      { key: "background", label: "画布底色" },
-                      { key: "on-surface", label: "主文字" },
-                      { key: "on-surface-variant", label: "次文字" },
-                      { key: "outline", label: "描边" },
+                      { key: "primary", label: t`Primary` },
+                      { key: "primary-container", label: t`Primary Container` },
+                      { key: "secondary", label: t`Secondary` },
+                      { key: "surface", label: t`Surface` },
+                      { key: "surface-container-low", label: t`Surface Low` },
+                      { key: "surface-container-high", label: t`Surface High` },
+                      { key: "background", label: t`Background` },
+                      { key: "on-surface", label: t`On Surface` },
+                      { key: "on-surface-variant", label: t`Muted Text` },
+                      { key: "outline", label: t`Outline` },
                     ];
                     const swatches: Array<{ label: string; hex: string }> = [];
                     const seenHex = new Set<string>();
@@ -2776,18 +2814,19 @@ export function LoomBrowserDetailWorkspace({
                       }
                     }
                     for (const [k, v] of topAccents.slice(0, 4)) {
+                      const suffix = k.replace(/^accent-/, "");
                       swatches.push({
-                        label: k.replace(/^accent-/, "强调 "),
+                        label: t`Accent ${suffix}`,
                         hex: v.toUpperCase(),
                       });
                     }
 
                     const typoRows = [
-                      { key: "display-md", role: "展示标题" },
-                      { key: "headline-lg", role: "区块标题" },
-                      { key: "title-md", role: "卡片标题" },
-                      { key: "body-md", role: "正文内容" },
-                      { key: "mono-sm", role: "等宽数据" },
+                      { key: "display-md", role: t`Display Title` },
+                      { key: "headline-lg", role: t`Section Heading` },
+                      { key: "title-md", role: t`Card Title` },
+                      { key: "body-md", role: t`Body Text` },
+                      { key: "mono-sm", role: t`Monospace` },
                     ]
                       .map((r) => ({
                         ...r,
@@ -2801,7 +2840,10 @@ export function LoomBrowserDetailWorkspace({
                     const cardRadius = extractedAsset.parsed.rounded.lg || "16px";
                     const btnRadius = extractedAsset.parsed.rounded.full || "9999px";
                     const inputRadius = extractedAsset.parsed.rounded.md || "10px";
-                    const spacingEntries = Object.entries(extractedAsset.parsed.spacing).slice(0, 6);
+                    const spacingEntries = Object.entries(extractedAsset.parsed.spacing).slice(
+                      0,
+                      6,
+                    );
                     const radiusEntries = Object.entries(extractedAsset.parsed.rounded).slice(0, 6);
 
                     return (
@@ -2823,7 +2865,7 @@ export function LoomBrowserDetailWorkspace({
                                 Aa
                               </span>
                               <span
-                                className="mt-1 block truncate text-[11px]"
+                                className="mt-1 block truncate text-caption"
                                 style={{ color: mutedInk }}
                               >
                                 {extractedAsset.name}
@@ -2836,7 +2878,7 @@ export function LoomBrowserDetailWorkspace({
                                   <button
                                     key={`${hex}-${i}`}
                                     type="button"
-                                    title={`复制 ${hex}`}
+                                    title={t`Copy ${hex}`}
                                     onClick={() => void handleCopyColor(hex)}
                                     className="size-4 rounded-full transition-transform hover:scale-110"
                                     style={{
@@ -2850,8 +2892,10 @@ export function LoomBrowserDetailWorkspace({
                               </div>
                               <button
                                 type="button"
-                                onClick={() => setDrawerTheme((t) => (t === "dark" ? "light" : "dark"))}
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium backdrop-blur-xs"
+                                onClick={() =>
+                                  setDrawerTheme((prev) => (prev === "dark" ? "light" : "dark"))
+                                }
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-medium backdrop-blur-xs"
                                 style={{
                                   backgroundColor: isDark
                                     ? "rgba(255,255,255,0.10)"
@@ -2859,8 +2903,12 @@ export function LoomBrowserDetailWorkspace({
                                   color: ink,
                                 }}
                               >
-                                {isDark ? <Sun className="size-2.5" /> : <Moon className="size-2.5" />}
-                                <span>{isDark ? "深色" : "浅色"}</span>
+                                {isDark ? (
+                                  <Sun className="size-2.5" />
+                                ) : (
+                                  <Moon className="size-2.5" />
+                                )}
+                                <span>{isDark ? t`Dark` : t`Light`}</span>
                               </button>
                             </div>
                           </div>
@@ -2885,13 +2933,16 @@ export function LoomBrowserDetailWorkspace({
                               <div className="flex h-full flex-col justify-between p-3">
                                 <div>
                                   <div
-                                    className="truncate text-[13px] font-semibold"
-                                    style={{ color: ink, fontFamily: `"${displayFont}", sans-serif` }}
+                                    className="truncate text-body-sm font-semibold"
+                                    style={{
+                                      color: ink,
+                                      fontFamily: `"${displayFont}", sans-serif`,
+                                    }}
                                   >
                                     {extractedAsset.name}
                                   </div>
                                   <p
-                                    className="mt-1 line-clamp-2 text-[11px] leading-snug"
+                                    className="mt-1 line-clamp-2 text-caption leading-snug"
                                     style={{ color: mutedInk }}
                                   >
                                     {extractedAsset.description}
@@ -2899,16 +2950,16 @@ export function LoomBrowserDetailWorkspace({
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   <span
-                                    className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+                                    className="rounded-full px-2.5 py-0.5 text-caption font-semibold"
                                     style={{ backgroundColor: primary, color: onPrimary }}
                                   >
-                                    主操作
+                                    {t`Primary`}
                                   </span>
                                   <span
-                                    className="rounded-full px-2 py-0.5 text-[10px]"
+                                    className="rounded-full px-2 py-0.5 text-caption"
                                     style={{ border: `1px solid ${border}`, color: ink }}
                                   >
-                                    次操作
+                                    {t`Secondary`}
                                   </span>
                                 </div>
                               </div>
@@ -2919,14 +2970,16 @@ export function LoomBrowserDetailWorkspace({
                         {/* 2. Semantic Color System Grid */}
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center justify-between">
-                            <span className="text-[12px] font-semibold text-foreground">
-                              色彩系统
-                              <span className="ml-1.5 font-mono text-[11px] font-normal text-muted-foreground">
+                            <span className="text-label font-semibold text-foreground">
+                              {t`Color System`}
+                              <span className="ml-1.5 font-mono text-caption font-normal text-muted-foreground">
                                 {swatches.length}
                               </span>
                             </span>
-                            <span className="font-mono text-[10.5px] text-muted-foreground">
-                              {copiedColorHex ? `已复制 ${copiedColorHex}` : "点击色块复制"}
+                            <span className="font-mono text-caption text-muted-foreground">
+                              {copiedColorHex
+                                ? t`Copied ${copiedColorHex}`
+                                : t`Click swatch to copy`}
                             </span>
                           </div>
                           <div className="grid grid-cols-4 gap-2">
@@ -2942,7 +2995,7 @@ export function LoomBrowserDetailWorkspace({
                                   className="block h-10 w-full rounded-xl border border-border/70 shadow-2xs transition-transform group-hover:scale-[1.03]"
                                   style={{ backgroundColor: sw.hex }}
                                 />
-                                <span className="truncate text-[10.5px] font-medium text-foreground">
+                                <span className="truncate text-caption font-medium text-foreground">
                                   {sw.label}
                                 </span>
                                 <span className="truncate font-mono text-[9.5px] text-muted-foreground">
@@ -2955,24 +3008,26 @@ export function LoomBrowserDetailWorkspace({
 
                         {/* 3. Live Component Token Preview */}
                         <div className="flex flex-col gap-2">
-                          <span className="text-[12px] font-semibold text-foreground">组件质感预览</span>
+                          <span className="text-label font-semibold text-foreground">
+                            {t`Component Preview`}
+                          </span>
                           <div
                             className="flex flex-col gap-2.5 rounded-2xl p-3"
                             style={{ backgroundColor: bg, border: `1px solid ${border}` }}
                           >
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className="px-3 py-1 text-[11px] font-semibold"
+                                className="px-3 py-1 text-caption font-semibold"
                                 style={{
                                   borderRadius: btnRadius,
                                   backgroundColor: primary,
                                   color: onPrimary,
                                 }}
                               >
-                                主操作按钮
+                                {t`Primary Button`}
                               </span>
                               <span
-                                className="px-2.5 py-1 text-[11px] font-medium"
+                                className="px-2.5 py-1 text-caption font-medium"
                                 style={{
                                   borderRadius: btnRadius,
                                   backgroundColor: surface,
@@ -2980,10 +3035,10 @@ export function LoomBrowserDetailWorkspace({
                                   border: `1px solid ${border}`,
                                 }}
                               >
-                                次级操作
+                                {t`Secondary`}
                               </span>
                               <span
-                                className="px-2 py-0.5 font-mono text-[10px]"
+                                className="px-2 py-0.5 font-mono text-caption"
                                 style={{
                                   borderRadius: "9999px",
                                   backgroundColor: isDark
@@ -2996,7 +3051,7 @@ export function LoomBrowserDetailWorkspace({
                               </span>
                             </div>
                             <div
-                              className="flex items-center justify-between px-2.5 py-1.5 text-[11px]"
+                              className="flex items-center justify-between px-2.5 py-1.5 text-caption"
                               style={{
                                 borderRadius: inputRadius,
                                 backgroundColor: surface,
@@ -3004,28 +3059,35 @@ export function LoomBrowserDetailWorkspace({
                                 color: mutedInk,
                               }}
                             >
-                              <span>输入框容器示例</span>
-                              <span className="font-mono text-[10px] opacity-70">{inputRadius}</span>
+                              <span>{t`Input field example`}</span>
+                              <span className="font-mono text-caption opacity-70">
+                                {inputRadius}
+                              </span>
                             </div>
                           </div>
                         </div>
 
                         {/* 4. Typography Scale */}
                         <div className="flex flex-col gap-2">
-                          <span className="text-[12px] font-semibold text-foreground">字体与字阶</span>
+                          <span className="text-label font-semibold text-foreground">
+                            {t`Typography Scale`}
+                          </span>
                           <div className="divide-y divide-border/50 rounded-2xl border border-border/60 bg-secondary/40 px-3">
                             {typoRows.map(({ key, role, tier }) => (
-                              <div key={key} className="flex items-center justify-between gap-2 py-2">
+                              <div
+                                key={key}
+                                className="flex items-center justify-between gap-2 py-2"
+                              >
                                 <div className="min-w-0">
                                   <div
-                                    className="truncate text-[12.5px] font-semibold text-foreground"
+                                    className="truncate text-body-sm font-semibold text-foreground"
                                     style={{ fontFamily: `"${tier!.fontFamily}", sans-serif` }}
                                   >
                                     {tier!.fontFamily}
                                   </div>
-                                  <div className="text-[10.5px] text-muted-foreground">{role}</div>
+                                  <div className="text-caption text-muted-foreground">{role}</div>
                                 </div>
-                                <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                                <span className="shrink-0 font-mono text-caption text-muted-foreground tabular-nums">
                                   {tier!.fontSize} / {tier!.fontWeight}
                                 </span>
                               </div>
@@ -3035,7 +3097,9 @@ export function LoomBrowserDetailWorkspace({
 
                         {/* 5. Spacing & Border Radius Rulers */}
                         <div className="flex flex-col gap-2">
-                          <span className="text-[12px] font-semibold text-foreground">间距与圆角标尺</span>
+                          <span className="text-label font-semibold text-foreground">
+                            {t`Spacing & Radius`}
+                          </span>
                           <div className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-secondary/40 p-3">
                             <div className="grid grid-cols-3 gap-1.5">
                               {spacingEntries.map(([k, v]) => {
@@ -3051,8 +3115,12 @@ export function LoomBrowserDetailWorkspace({
                                         style={{ width: `${Math.max(4, Math.min(36, px))}px` }}
                                       />
                                     </div>
-                                    <span className="font-mono text-[10px] text-foreground">{v}</span>
-                                    <span className="truncate text-[9.5px] text-muted-foreground">{k}</span>
+                                    <span className="font-mono text-caption text-foreground">
+                                      {v}
+                                    </span>
+                                    <span className="truncate text-[9.5px] text-muted-foreground">
+                                      {k}
+                                    </span>
                                   </div>
                                 );
                               })}
@@ -3061,12 +3129,12 @@ export function LoomBrowserDetailWorkspace({
                               {radiusEntries.map(([k, v]) => (
                                 <span
                                   key={k}
-                                  className="rounded-full bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                                  className="rounded-full bg-card px-2 py-0.5 font-mono text-caption text-muted-foreground"
                                 >
                                   {k}: {v}
                                 </span>
                               ))}
-                              <span className="rounded-full bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                              <span className="rounded-full bg-card px-2 py-0.5 font-mono text-caption text-muted-foreground">
                                 card: {cardRadius}
                               </span>
                             </div>
@@ -3076,8 +3144,10 @@ export function LoomBrowserDetailWorkspace({
                         {/* 6. Brand & Style Overview */}
                         {extractedAsset.parsed.overview || extractedAsset.description ? (
                           <div className="flex flex-col gap-1.5">
-                            <span className="text-[12px] font-semibold text-foreground">风格摘要</span>
-                            <p className="rounded-2xl border border-border/60 bg-secondary/35 p-3 text-[11.5px] leading-relaxed text-muted-foreground">
+                            <span className="text-label font-semibold text-foreground">
+                              {t`Style Overview`}
+                            </span>
+                            <p className="rounded-2xl border border-border/60 bg-secondary/35 p-3 text-label leading-relaxed text-muted-foreground">
                               {extractedAsset.parsed.overview || extractedAsset.description}
                             </p>
                           </div>
@@ -3089,29 +3159,29 @@ export function LoomBrowserDetailWorkspace({
                             <button
                               type="button"
                               onClick={() => setShowRawMd((v) => !v)}
-                              className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-foreground"
+                              className="inline-flex items-center gap-1.5 text-label font-medium text-foreground"
                             >
                               <ChevronDown
                                 className={`size-3.5 text-muted-foreground transition-transform ${
                                   showRawMd ? "rotate-180" : ""
                                 }`}
                               />
-                              <span>DESIGN.md 规范源码</span>
+                              <span>{t`DESIGN.md Source`}</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => {
                                 void navigator.clipboard?.writeText(extractedAsset.markdown);
-                                notify("已复制完整 DESIGN.md");
+                                notify(t`Copied full DESIGN.md`);
                               }}
-                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
                             >
                               <Copy className="size-3" />
-                              <span>复制</span>
+                              <span>{t`Copy`}</span>
                             </button>
                           </div>
                           {showRawMd ? (
-                            <pre className="rk-scroll max-h-56 overflow-y-auto overflow-x-hidden border-t border-border/50 p-3 font-mono text-[10.5px] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-muted-foreground">
+                            <pre className="rk-scroll max-h-56 overflow-y-auto overflow-x-hidden border-t border-border/50 p-3 font-mono text-caption leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-muted-foreground">
                               {extractedAsset.markdown}
                             </pre>
                           ) : null}
@@ -3128,14 +3198,14 @@ export function LoomBrowserDetailWorkspace({
                   type="button"
                   disabled={!extractedAsset || extractingAsset}
                   onClick={handleSendSpecsToAi}
-                  className="flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary text-[13px] font-medium text-primary-foreground shadow-[0_6px_18px_rgba(20,21,24,0.16)] transition-all hover:bg-primary/90 disabled:opacity-45"
+                  className="flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary text-body-sm font-medium text-primary-foreground shadow-[0_6px_18px_rgba(20,21,24,0.16)] transition-all hover:bg-primary/90 disabled:opacity-45"
                 >
                   <Send className="size-3.5" />
-                  <span>发给 AI</span>
+                  <span>{t`Ask AI`}</span>
                 </button>
                 {extractedAsset ? (
-                  <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
-                    <span>已存至「我的提取」并生成画布卡片</span>
+                  <div className="flex items-center justify-between px-1 text-caption text-muted-foreground">
+                    <span>{t`Saved to My Extractions and placed on canvas`}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -3150,7 +3220,7 @@ export function LoomBrowserDetailWorkspace({
                       }}
                       className="shrink-0 font-medium text-foreground underline-offset-2 hover:underline"
                     >
-                      查看卡片
+                      {t`View Card`}
                     </button>
                   </div>
                 ) : null}
@@ -3164,14 +3234,14 @@ export function LoomBrowserDetailWorkspace({
         <LoomAssetPreviewModal
           open
           itemKey={collectDraft.imageUrl || collectDraft.pageUrl || collectDraft.name}
-          title="保存到个人素材库"
+          title={t`Save to Personal Library`}
           subtitleSpecs={[
             formatCompactUrl(collectDraft.pageUrl),
             collectNaturalDim ? `${collectNaturalDim.w} × ${collectNaturalDim.h}` : "",
-            "网页采集",
+            t`Web Capture`,
           ].filter(Boolean)}
-          categoryBadge="保存表单"
-          stageBadgeLeft={formatCompactUrl(collectDraft.pageUrl) || "网页采集"}
+          categoryBadge={t`Save form`}
+          stageBadgeLeft={formatCompactUrl(collectDraft.pageUrl) || t`Web Capture`}
           stageBadgeRight={
             collectNaturalDim ? `${collectNaturalDim.w} × ${collectNaturalDim.h}` : undefined
           }
@@ -3203,11 +3273,11 @@ export function LoomBrowserDetailWorkspace({
                 />
               ) : (
                 <div className="flex h-64 w-80 items-center justify-center text-body-sm text-muted-foreground">
-                  暂无预览图
+                  {t`No preview available`}
                 </div>
               )
             ) : (
-              <div className="max-h-[min(460px,56vh)] w-full max-w-xl overflow-y-auto whitespace-pre-wrap rounded-2xl border border-border/50 bg-card p-6 text-[14px] leading-relaxed text-foreground shadow-xs">
+              <div className="max-h-[min(460px,56vh)] w-full max-w-xl overflow-y-auto whitespace-pre-wrap rounded-2xl border border-border/50 bg-card p-6 text-body leading-relaxed text-foreground shadow-xs">
                 {collectDraft.text}
               </div>
             )
@@ -3228,16 +3298,16 @@ export function LoomBrowserDetailWorkspace({
               />
             ) : undefined
           }
-          footerLeft="保存后可在左侧「资料库」随时复用"
+          footerLeft={t`Access anytime in the Library from the left sidebar`}
           footerRight={
             /^https?:\/\//i.test(collectDraft.pageUrl) ? (
               <a
                 href={collectDraft.pageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground transition-colors hover:underline"
+                className="inline-flex items-center gap-1 text-label font-medium text-foreground transition-colors hover:underline"
               >
-                <span>在原站点查看</span>
+                <span>{t`View on original site`}</span>
                 <ExternalLink className="size-3.5" />
               </a>
             ) : null
@@ -3251,14 +3321,14 @@ export function LoomBrowserDetailWorkspace({
             className="flex flex-col gap-3.5"
           >
             <AssetEditorialCard
-              title="素材档案信息"
+              title={t`Asset Details`}
               action={
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
-                      aria-label={`${star} 星`}
+                      aria-label={t`${star} stars`}
                       onClick={() =>
                         setCollectDraft((prev) =>
                           prev ? { ...prev, rating: prev.rating === star ? 0 : star } : null,
@@ -3278,7 +3348,7 @@ export function LoomBrowserDetailWorkspace({
             >
               <div className="flex flex-col gap-2.5">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">素材名称</span>
+                  <span className="text-caption font-medium text-muted-foreground">{t`Asset name`}</span>
                   <input
                     type="text"
                     required
@@ -3286,14 +3356,14 @@ export function LoomBrowserDetailWorkspace({
                     onChange={(e) =>
                       setCollectDraft((prev) => (prev ? { ...prev, name: e.target.value } : null))
                     }
-                    placeholder="给这项参考素材起个好找的名字"
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                    placeholder={t`Give this reference asset a memorable name`}
+                    className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </label>
 
                 <div className="grid grid-cols-2 gap-2">
                   <label className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-muted-foreground">视觉风格</span>
+                    <span className="text-caption font-medium text-muted-foreground">{t`Visual style`}</span>
                     <input
                       type="text"
                       value={collectDraft.style}
@@ -3302,12 +3372,12 @@ export function LoomBrowserDetailWorkspace({
                           prev ? { ...prev, style: e.target.value } : null,
                         )
                       }
-                      placeholder="如：复古·印刷"
-                      className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                      placeholder={t`e.g. Vintage · Print`}
+                      className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-muted-foreground">适用用途</span>
+                    <span className="text-caption font-medium text-muted-foreground">{t`Use case`}</span>
                     <input
                       type="text"
                       value={collectDraft.usage}
@@ -3316,37 +3386,34 @@ export function LoomBrowserDetailWorkspace({
                           prev ? { ...prev, usage: e.target.value } : null,
                         )
                       }
-                      placeholder="如：海报·品牌"
-                      className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                      placeholder={t`e.g. Poster · Brand`}
+                      className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                     />
                   </label>
                 </div>
 
                 {librarySpaces.length > 0 ? (
-                  <label className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-muted-foreground">存入空间</span>
-                    <select
-                      value={collectDraft.spaceId}
-                      onChange={(e) =>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-caption font-medium text-muted-foreground">{t`Target space`}</span>
+                    <OptionSelect
+                      aria-label={t`Target space`}
+                      value={collectDraft.spaceId || "__default__"}
+                      options={[
+                        { value: "__default__", label: t`Default Space` },
+                        ...librarySpaces.map((sp) => ({ value: sp.id, label: sp.name })),
+                      ]}
+                      onValueChange={(next) =>
                         setCollectDraft((prev) =>
-                          prev ? { ...prev, spaceId: e.target.value } : null,
+                          prev ? { ...prev, spaceId: next === "__default__" ? "" : next } : null,
                         )
                       }
-                      className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
-                    >
-                      <option value="">默认空间</option>
-                      {librarySpaces.map((sp) => (
-                        <option key={sp.id} value={sp.id}>
-                          {sp.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    />
+                  </div>
                 ) : null}
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    标签（逗号分隔）
+                  <span className="text-caption font-medium text-muted-foreground">
+                    {t`Tags (comma-separated)`}
                   </span>
                   <input
                     type="text"
@@ -3356,13 +3423,15 @@ export function LoomBrowserDetailWorkspace({
                         prev ? { ...prev, tagsText: e.target.value } : null,
                       )
                     }
-                    placeholder="平面设计, 海报, 构图参考"
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                    placeholder={t`Graphic design, poster, layout`}
+                    className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11px] font-medium text-muted-foreground">说明 / 备注</span>
+                  <span className="text-caption font-medium text-muted-foreground">
+                    {t`Notes`}
+                  </span>
                   <textarea
                     rows={2}
                     value={collectDraft.description}
@@ -3371,44 +3440,46 @@ export function LoomBrowserDetailWorkspace({
                         prev ? { ...prev, description: e.target.value } : null,
                       )
                     }
-                    placeholder="记录为什么收藏这项内容，方便以后检索…"
-                    className="rounded-xl border border-border/60 bg-card px-3 py-1.5 text-[13px] text-foreground outline-none transition-colors focus:border-foreground/30"
+                    placeholder={t`Note why you saved this item for easier search later…`}
+                    className="rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1.5 text-body-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </label>
 
-                <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-[12px] text-foreground">
-                  <input
-                    type="checkbox"
+                <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-label text-foreground">
+                  <Checkbox
                     checked={collectDraft.autoAnalyze}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setCollectDraft((prev) =>
-                        prev ? { ...prev, autoAnalyze: e.target.checked } : null,
+                        prev ? { ...prev, autoAnalyze: Boolean(checked) } : null,
                       )
                     }
-                    className="size-3.5 rounded accent-primary"
                   />
-                  <span>保存后自动开启 AI 分析（自动补全标签与视觉提示词）</span>
+                  <span>{t`Auto-run AI analysis after saving (extracts tags & visual prompts)`}</span>
                 </label>
               </div>
             </AssetEditorialCard>
 
-            <InlineFieldError message={collectSaveError ? humanizeUiError(collectSaveError) : null} />
+            <InlineFieldError
+              message={collectSaveError ? humanizeUiError(collectSaveError) : null}
+            />
 
             <div className="flex flex-col gap-2">
               <AssetPrimaryButton type="submit" disabled={savingCollect}>
                 {savingCollect ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <LoaderCircle className="size-4 animate-spin" />
                 ) : (
                   <BookmarkPlus className="size-4" />
                 )}
-                <span>{savingCollect ? "正在保存到素材库…" : "确认保存到素材库"}</span>
+                <span>
+                  {savingCollect ? t`Saving to library…` : t`Confirm Save to Library`}
+                </span>
               </AssetPrimaryButton>
               <AssetSecondaryButton
                 disabled={savingCollect}
                 onClick={() => setCollectDraft(null)}
                 className="w-full"
               >
-                <span>取消</span>
+                <span>{t`Cancel`}</span>
               </AssetSecondaryButton>
             </div>
           </form>

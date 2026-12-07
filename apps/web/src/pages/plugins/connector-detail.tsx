@@ -6,6 +6,7 @@ import { catalogItemAccounts, catalogItemKey } from "@opendesignbot/core";
 import { Button, FieldGroup, Input, Spinner } from "@opendesignbot/ui-web";
 import { ChevronLeft, Plus } from "lucide-react";
 import { useState } from "react";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { ConnectionOwnerPicker } from "../../components/integrations/connection-owner-picker";
 import { ChatAppLink } from "./parts";
 import { ToolPermissions } from "./tool-permissions";
@@ -26,6 +27,7 @@ export function ConnectorDetail({
   onOpenChatApp?: () => void;
 }) {
   const { t } = useLingui();
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const {
     connections,
     pending,
@@ -82,7 +84,15 @@ export function ConnectorDetail({
             variant="secondary"
             size="sm"
             disabled={uninstalling || connecting}
-            onClick={() => void uninstall(item)}
+            onClick={async () => {
+              const ok = await confirm({
+                title: t`Uninstall ${item.name}?`,
+                description: t`Connected accounts for this app will be revoked and assistants will lose access until you reconnect it.`,
+                confirmLabel: t`Uninstall`,
+              });
+              if (!ok) return;
+              void uninstall(item);
+            }}
           >
             {uninstalling ? <Trans>Removing…</Trans> : <Trans>Uninstall</Trans>}
           </Button>
@@ -149,7 +159,15 @@ export function ConnectorDetail({
                 variant="ghost"
                 className="shrink-0 px-2.5 text-label text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-focus-within/account:opacity-100 pointer-fine:group-hover/account:opacity-100"
                 disabled={pending === row.id || uninstalling}
-                onClick={() => revokeAccount(row)}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: t`Remove ${row.displayName || item.name}?`,
+                    description: t`This will revoke the connected account’s access until you sign in again.`,
+                    confirmLabel: t`Remove`,
+                  });
+                  if (!ok) return;
+                  revokeAccount(row);
+                }}
               >
                 {pending === row.id ? <Trans>Removing…</Trans> : <Trans>Remove</Trans>}
               </Button>
@@ -201,6 +219,7 @@ export function ConnectorDetail({
           <ChatAppLink name={item.name} onOpen={onOpenChatApp} />
         </p>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }

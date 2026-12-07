@@ -63,7 +63,10 @@ function safetyClause(
   return { sql: parts.join(" AND "), args };
 }
 
-function excludeClause(col: string, ex: string[] | undefined): { sql: string; args: SQLInputValue[] } {
+function excludeClause(
+  col: string,
+  ex: string[] | undefined,
+): { sql: string; args: SQLInputValue[] } {
   if (!ex?.length) return { sql: "", args: [] };
   return { sql: `${col} NOT IN (${ex.map(() => "?").join(",")})`, args: ex };
 }
@@ -107,7 +110,8 @@ export function planGalleryQuery(raw: string): GalleryQueryPlan | null {
       ftsParts.push(`"${t.replace(/"/g, '""')}"*`);
     }
   }
-  if (ftsParts.length && likes.length) return { kind: "hybrid", fts: ftsParts.join(" "), needles: likes };
+  if (ftsParts.length && likes.length)
+    return { kind: "hybrid", fts: ftsParts.join(" "), needles: likes };
   if (likes.length) return { kind: "like", needles: likes };
   return { kind: "fts", expr: ftsParts.join(" ") };
 }
@@ -305,16 +309,21 @@ export class PromptGalleryStore {
     const key = `${st.dev}:${st.ino}`;
     if (this.db && key === this.openedKey) return this.db;
     this.close();
+    let db: DatabaseSync | null = null;
     try {
-      const db = new DatabaseSync(this.dbPath, { readOnly: true });
-      db.function("pg_nsfw_text", { deterministic: true }, (t: unknown, p: unknown, tags: unknown) =>
-        isNsfwText(
-          typeof t === "string" ? t : null,
-          typeof p === "string" ? p : null,
-          typeof tags === "string" ? tags : null,
-        )
-          ? 1
-          : 0,
+      db = new DatabaseSync(this.dbPath, { readOnly: true });
+      db.exec("PRAGMA busy_timeout = 5000;");
+      db.function(
+        "pg_nsfw_text",
+        { deterministic: true },
+        (t: unknown, p: unknown, tags: unknown) =>
+          isNsfwText(
+            typeof t === "string" ? t : null,
+            typeof p === "string" ? p : null,
+            typeof tags === "string" ? tags : null,
+          )
+            ? 1
+            : 0,
       );
       db.function("pg_aspect", { deterministic: true }, (params: unknown) => {
         if (typeof params !== "string" || !params) return "";
@@ -329,6 +338,11 @@ export class PromptGalleryStore {
       this.openedKey = key;
       return this.db;
     } catch {
+      try {
+        db?.close();
+      } catch {
+        /* ignore */
+      }
       this.db = null;
       return null;
     }
@@ -349,9 +363,9 @@ export class PromptGalleryStore {
   private hasScore(db: DatabaseSync): boolean {
     if (this.cachedHasScore !== null) return this.cachedHasScore;
     try {
-      this.cachedHasScore = (db.prepare("PRAGMA table_info(items)").all() as { name: string }[]).some(
-        (c) => c.name === "nsfw_score",
-      );
+      this.cachedHasScore = (
+        db.prepare("PRAGMA table_info(items)").all() as { name: string }[]
+      ).some((c) => c.name === "nsfw_score");
     } catch {
       this.cachedHasScore = false;
     }
@@ -388,7 +402,10 @@ export class PromptGalleryStore {
   search(p: PromptGallerySearchParams): PromptGallerySearchResponse | { error: "bad_cursor" } {
     const offset = decodeCursor(p.cursor);
     if (offset === null) return { error: "bad_cursor" };
-    const limit = Math.max(1, Math.min(PROMPT_GALLERY_MAX_LIMIT, Math.floor(p.limit ?? PROMPT_GALLERY_DEFAULT_LIMIT)));
+    const limit = Math.max(
+      1,
+      Math.min(PROMPT_GALLERY_MAX_LIMIT, Math.floor(p.limit ?? PROMPT_GALLERY_DEFAULT_LIMIT)),
+    );
     const db = this.conn();
     if (!db) return { items: [], nextCursor: null };
     this.syncDataVersion(db);
@@ -521,14 +538,18 @@ export class PromptGalleryStore {
       const batchSize = Math.min(400, limit * 2 + 24);
       const randExpr = `((i.rowid * ${seed > 0 ? seed : 1}) % 2147483647), i.rowid`;
       const idSql = `SELECT i.rowid AS rid FROM items i${idxWhere.length ? ` WHERE ${idxWhere.join(" AND ")}` : ""} ORDER BY ${randExpr} LIMIT ? OFFSET ?`;
-      const candIds = (db.prepare(idSql).all(...idxArgs, batchSize, offset) as Array<{ rid: number }>).map((r) => r.rid);
+      const candIds = (
+        db.prepare(idSql).all(...idxArgs, batchSize, offset) as Array<{ rid: number }>
+      ).map((r) => r.rid);
       if (candIds.length === 0) {
         return rememberSearch({ items: [], nextCursor: null });
       }
       const placeholders = candIds.map(() => "?").join(",");
       const extraScore = hasScoreCol ? ", i.nsfw_score" : "";
       const rowList = db
-        .prepare(`SELECT i.rowid AS rid, ${cols}${extraScore} FROM items i WHERE i.rowid IN (${placeholders})`)
+        .prepare(
+          `SELECT i.rowid AS rid, ${cols}${extraScore} FROM items i WHERE i.rowid IN (${placeholders})`,
+        )
         .all(...candIds) as unknown as Array<Row & { rid: number; nsfw_score?: number | null }>;
       const byRid = new Map(rowList.map((r) => [r.rid, r]));
       const filtered: PromptGalleryListItem[] = [];
@@ -537,7 +558,12 @@ export class PromptGalleryStore {
         if (!row) continue;
         if (hiddenSet.has(row.id)) continue;
         if (checkSensitive) {
-          if (hasScoreCol && typeof row.nsfw_score === "number" && row.nsfw_score >= NSFW_SCORE_THRESHOLD) continue;
+          if (
+            hasScoreCol &&
+            typeof row.nsfw_score === "number" &&
+            row.nsfw_score >= NSFW_SCORE_THRESHOLD
+          )
+            continue;
           if (isNsfwText(row.title, row.prompt, row.tags)) continue;
         }
         filtered.push(toListItem(row));
@@ -569,7 +595,9 @@ export class PromptGalleryStore {
              ORDER BY ${orderSql} LIMIT ? OFFSET ?`;
     }
     const needTaxPost = !!(p.purpose || styles.length) && !persisted;
-    const fetchN = needTaxPost ? Math.min(PROMPT_GALLERY_MAX_LIMIT * 20, Math.max(limit * 12, 240)) : limit + 1;
+    const fetchN = needTaxPost
+      ? Math.min(PROMPT_GALLERY_MAX_LIMIT * 20, Math.max(limit * 12, 240))
+      : limit + 1;
     const rows = db.prepare(sql).all(...args, fetchN, needTaxPost ? 0 : offset) as unknown as Row[];
     let items = rows.map(toListItem);
     if (needTaxPost) {
@@ -580,7 +608,10 @@ export class PromptGalleryStore {
       }
       const slice = items.slice(offset, offset + limit + 1);
       const more = slice.length > limit;
-      return rememberSearch({ items: slice.slice(0, limit), nextCursor: more ? encodeCursor(offset + limit) : null });
+      return rememberSearch({
+        items: slice.slice(0, limit),
+        nextCursor: more ? encodeCursor(offset + limit) : null,
+      });
     }
     const more = items.length > limit;
     return rememberSearch({
@@ -603,8 +634,13 @@ export class PromptGalleryStore {
     return {
       ...toListItem(r),
       description: r.description ?? null,
-      params: params && typeof params === "object" && !Array.isArray(params) ? (params as Record<string, unknown>) : {},
-      imageUrls: Array.isArray(imageUrls) ? imageUrls.filter((u): u is string => typeof u === "string") : [],
+      params:
+        params && typeof params === "object" && !Array.isArray(params)
+          ? (params as Record<string, unknown>)
+          : {},
+      imageUrls: Array.isArray(imageUrls)
+        ? imageUrls.filter((u): u is string => typeof u === "string")
+        : [],
       publishedAt: r.published_at ?? null,
       fetchedAt: r.fetched_at ?? null,
     };
@@ -685,7 +721,7 @@ export class PromptGalleryStore {
     let join = "";
     if (canFts && (plan?.kind === "fts" || plan?.kind === "hybrid")) {
       join = "JOIN items_fts f ON i.rowid = f.rowid";
-      conds.push("items_fts MATCH ?");
+      conds.unshift("items_fts MATCH ?");
       fargs.unshift(plan.kind === "fts" ? plan.expr : plan.fts);
     }
     if (!canFts && opts.q) {
@@ -736,20 +772,26 @@ export class PromptGalleryStore {
     const aspectCounts = new Map<string, number>();
     const styleSet = new Set(stylesFilter);
     const scanCols = persisted ? "i.purpose, i.style, i.params" : cols;
-    const allRows = db.prepare(`SELECT ${scanCols} FROM items i ${join} ${baseFilter}`).all(...fargs) as unknown as Row[];
+    const allRows = db
+      .prepare(`SELECT ${scanCols} FROM items i ${join} ${baseFilter}`)
+      .all(...fargs) as unknown as Row[];
     const matched: Row[] = [];
     for (const row of allRows) {
       const tax = resolveTax(row);
       row.purpose = tax.purpose;
       row.style = tax.style;
-      const asp = classifyAspect(parseJson<Record<string, unknown>>(row.params, {}).aspect as string | undefined);
+      const asp = classifyAspect(
+        parseJson<Record<string, unknown>>(row.params, {}).aspect as string | undefined,
+      );
       if (!stylesFilter.length || styleSet.has(tax.style)) {
         purposeCounts.set(tax.purpose, (purposeCounts.get(tax.purpose) ?? 0) + 1);
       }
       if (!opts.purpose || tax.purpose === opts.purpose) {
         styleCounts.set(tax.style, (styleCounts.get(tax.style) ?? 0) + 1);
       }
-      const inTax = (!opts.purpose || tax.purpose === opts.purpose) && (!stylesFilter.length || styleSet.has(tax.style));
+      const inTax =
+        (!opts.purpose || tax.purpose === opts.purpose) &&
+        (!stylesFilter.length || styleSet.has(tax.style));
       if (inTax) {
         matched.push(row);
         if (asp) aspectCounts.set(asp, (aspectCounts.get(asp) ?? 0) + 1);
@@ -760,7 +802,9 @@ export class PromptGalleryStore {
       const tc = new Map<string, number>();
       for (const row of matched) {
         if (row.model) mc.set(row.model, (mc.get(row.model) ?? 0) + 1);
-        for (const t of parseJson<unknown[]>(row.tags, []).filter((x): x is string => typeof x === "string")) {
+        for (const t of parseJson<unknown[]>(row.tags, []).filter(
+          (x): x is string => typeof x === "string",
+        )) {
           tc.set(t, (tc.get(t) ?? 0) + 1);
         }
       }
@@ -800,14 +844,18 @@ export class PromptGalleryStore {
     const db = this.conn();
     const out: Record<string, { count: number; lastCollectedAt: string | null }> = {};
     if (!db) return out;
-    for (const r of db.prepare("SELECT source, count(*) AS n FROM items GROUP BY source").all() as Array<{
+    for (const r of db
+      .prepare("SELECT source, count(*) AS n FROM items GROUP BY source")
+      .all() as Array<{
       source: string;
       n: number;
     }>) {
       out[r.source] = { count: r.n, lastCollectedAt: null };
     }
     try {
-      for (const r of db.prepare("SELECT source, max(finished_at) AS t FROM runs GROUP BY source").all() as Array<{
+      for (const r of db
+        .prepare("SELECT source, max(finished_at) AS t FROM runs GROUP BY source")
+        .all() as Array<{
         source: string;
         t: string | null;
       }>) {

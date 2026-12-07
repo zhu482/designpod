@@ -29,7 +29,33 @@ const keys = new Set([
   'workbenchLockedNodeIds',
   'workbenchNodeZIndices',
 ]);
-const equal = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
+const equal = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!equal(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const aRec = a as Record<string, unknown>;
+  const bRec = b as Record<string, unknown>;
+  const aKeys = Object.keys(aRec);
+  const bKeys = Object.keys(bRec);
+  let aDefined = 0;
+  for (let i = 0; i < aKeys.length; i += 1) {
+    const k = aKeys[i]!;
+    if (aRec[k] === undefined) continue;
+    aDefined += 1;
+    if (!equal(aRec[k], bRec[k])) return false;
+  }
+  let bDefined = 0;
+  for (let i = 0; i < bKeys.length; i += 1) {
+    if (bRec[bKeys[i]!] !== undefined) bDefined += 1;
+  }
+  return aDefined === bDefined;
+};
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const entities = (v: unknown): v is Array<Record<string, unknown> & { id: string }> => Array.isArray(v) && v.every(item => object(item) && typeof item.id === 'string');
 
@@ -52,6 +78,7 @@ function diff(before: unknown, after: unknown, path: Part[], output: Change[]) {
 function changes(before: State, after: State) {
   const result: Change[] = [];
   for (const key of keys) {
+    if (Object.is(before[key], after[key])) continue;
     const fallback =
       key === 'workbenchWorkflowRunGroups' ||
       key === 'dismissedWorkflowResults' ||

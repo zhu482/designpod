@@ -18,10 +18,8 @@ import {
   attachmentMaxBytes,
   attachmentMaxCount,
   canonicalPiProviderId,
-  LAB_FEATURES,
   modelCreditsUsd,
   resolveBotAvatarSet,
-  resolveLabs,
 } from "@opendesignbot/contracts";
 import { chatPreferencesSelect } from "@opendesignbot/db";
 import { isAdmin } from "../auth/admins.js";
@@ -48,7 +46,6 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
         botAvatarSet: true,
         ...chatPreferencesSelect,
         notificationSounds: true,
-        labs: true,
         signupSurvey: { select: { userId: true } },
       },
     }),
@@ -58,12 +55,10 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
   ]);
   // Where the deployment runs computers once an admin's choice in Settings applies.
   const sandboxProvider = effectiveSandboxProvider(setup.settings, deps.env.sandboxProvider);
-  const deploymentLabs = deps.env.deploymentLabs ?? [];
-  const labs = resolveLabs(user.labs, deploymentLabs);
   return {
-    labs,
-    labsAvailable: LAB_FEATURES.filter((feature) => !deploymentLabs.includes(feature)),
-    ticketBoardEnabled: labs.includes("board"),
+    labs: [],
+    labsAvailable: [],
+    ticketBoardEnabled: false,
     meetingsEnabled,
     inboundOrigin: deps.env.publishedInboundOrigin,
     phoneCallsEnabled: deps.env.phoneCallsEnabled === true,

@@ -1,4 +1,6 @@
 import type { LoomProjectCoverPreview, LoomProjectSummary } from "@loom/contracts/ipc";
+import { t as translate } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { loomProjectsApi, resolveInspirationImageUrl } from "../../../lib/loom/loom-api-client";
 
@@ -57,7 +59,10 @@ function resolveProjectCoverUrl(
 }
 
 function normalizeProject(project: LoomProjectSummary, agentId: string): LoomProjectSummary {
-  const title = project.id === "default" && project.title === "当前主画布" ? "默认项目" : project.title;
+  const title =
+    project.id === "default" && project.title === "当前主画布"
+      ? translate`Default Project`
+      : project.title;
   if (!project.coverPreview) {
     return title === project.title ? project : { ...project, title };
   }
@@ -70,6 +75,7 @@ function normalizeProject(project: LoomProjectSummary, agentId: string): LoomPro
 }
 
 export function useLoomProjects(agentId: string): UseLoomProjectsResult {
+  const { t } = useLingui();
   const [projects, setProjects] = useState<readonly LoomProjectSummary[]>([]);
   const [activeProjectId, setActiveProjectId] = useState<string>("default");
   const [loading, setLoading] = useState(false);
@@ -83,11 +89,11 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
       setProjects(res.projects.map((p) => normalizeProject(p, agentId)));
       setActiveProjectId(res.activeProjectId || res.projects[0]?.id || "default");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载画布项目失败");
+      setError(err instanceof Error ? err.message : t`Failed to load canvas projects`);
     } finally {
       setLoading(false);
     }
-  }, [agentId]);
+  }, [agentId, t]);
 
   useEffect(() => {
     void refreshProjects();
@@ -101,10 +107,10 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
         setProjects(res.projects.map((p) => normalizeProject(p, agentId)));
         setActiveProjectId(res.activeProjectId || projectId);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "切换项目失败");
+        setError(err instanceof Error ? err.message : t`Failed to switch project`);
       }
     },
-    [agentId],
+    [agentId, t],
   );
 
   const createProject = useCallback(
@@ -115,11 +121,11 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
         setActiveProjectId(created.id);
         return created;
       } catch (err) {
-        setError(err instanceof Error ? err.message : "新建项目失败");
+        setError(err instanceof Error ? err.message : t`Failed to create project`);
         return null;
       }
     },
-    [agentId, refreshProjects],
+    [agentId, refreshProjects, t],
   );
 
   const renameProject = useCallback(
@@ -130,10 +136,10 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
         await loomProjectsApi.renameProject(agentId, projectId, next);
         await refreshProjects();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "重命名项目失败");
+        setError(err instanceof Error ? err.message : t`Failed to rename project`);
       }
     },
-    [agentId, refreshProjects],
+    [agentId, refreshProjects, t],
   );
 
   const deleteProject = useCallback(
@@ -143,10 +149,10 @@ export function useLoomProjects(agentId: string): UseLoomProjectsResult {
         setProjects(res.projects.map((p) => normalizeProject(p, agentId)));
         setActiveProjectId(res.activeProjectId || res.projects[0]?.id || "default");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "删除项目失败");
+        setError(err instanceof Error ? err.message : t`Failed to delete project`);
       }
     },
-    [agentId],
+    [agentId, t],
   );
 
   const activeProject = useMemo(

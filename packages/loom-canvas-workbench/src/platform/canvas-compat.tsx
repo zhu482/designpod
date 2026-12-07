@@ -26,7 +26,6 @@ type CanvasHistoryApi = {
 
 type CanvasContextValue = {
   requestContext: CanvasHostContext;
-  history: CanvasHistoryApi;
   getState: () => CanvasState;
   subscribe: (key: string, listener: () => void) => () => void;
   setValue: <T>(key: string, value: React.SetStateAction<T>, defaultValue: T) => void;
@@ -45,6 +44,7 @@ const CANVAS_REVISION_POLL_MS = 1_500;
 const CANVAS_REVISION_MAX_RETRY_MS = 30_000;
 
 const CanvasContext = React.createContext<CanvasContextValue | null>(null);
+const CanvasHistoryContext = React.createContext<CanvasHistoryApi | null>(null);
 
 async function request<T>(context: CanvasHostContext, url: string, init?: RequestInit): Promise<T> {
   const response = await canvasFetchForContext(context, url, init);
@@ -63,8 +63,53 @@ function stableStringify(value: unknown): string {
   }
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * Structural equality matching JSON serialization semantics (omitting undefined
+ * object properties) while short-circuiting on identical object references in O(1).
+ * Avoids serializing the entire canvas array twice on every keystroke or drag commit.
+ */
 function sameValue(previous: unknown, next: unknown): boolean {
-  return Object.is(previous, next) || stableStringify(previous) === stableStringify(next);
+  if (Object.is(previous, next)) return true;
+  if (
+    previous === null ||
+    next === null ||
+    typeof previous !== 'object' ||
+    typeof next !== 'object'
+  ) {
+    return false;
+  }
+  if (Array.isArray(previous) || Array.isArray(next)) {
+    if (!Array.isArray(previous) || !Array.isArray(next)) return false;
+    if (previous.length !== next.length) return false;
+    for (let i = 0; i < previous.length; i += 1) {
+      if (!sameValue(previous[i], next[i])) return false;
+    }
+    return true;
+  }
+  if (isPlainRecord(previous) && isPlainRecord(next)) {
+    const prevKeys = Object.keys(previous);
+    const nextKeys = Object.keys(next);
+    let prevDefinedCount = 0;
+    for (let i = 0; i < prevKeys.length; i += 1) {
+      const k = prevKeys[i]!;
+      const pv = previous[k];
+      if (pv === undefined) continue;
+      prevDefinedCount += 1;
+      if (!sameValue(pv, next[k])) return false;
+    }
+    let nextDefinedCount = 0;
+    for (let i = 0; i < nextKeys.length; i += 1) {
+      if (next[nextKeys[i]!] !== undefined) nextDefinedCount += 1;
+    }
+    return prevDefinedCount === nextDefinedCount;
+  }
+  return stableStringify(previous) === stableStringify(next);
 }
 
 export interface LoomCanvasRefreshDelta {
@@ -199,13 +244,29 @@ function shareUnchangedFields(previous: CanvasState, next: CanvasState): CanvasS
   return changed ? next : previous;
 }
 
+const SNAPSHOT_HISTORY: CanvasHistoryApi = {
+  run: (action) => action(),
+  undo: () => false,
+  redo: () => false,
+  canUndo: false,
+  canRedo: false,
+  undoCount: 0,
+  redoCount: 0,
+};
+
 /** Immutable snapshot provider: no hydration requests, polling, autosave or history writes. */
 export function CanvasSnapshotProvider({ children, state, requestContext }: React.PropsWithChildren<{ state: CanvasState; requestContext: CanvasHostContext }>) {
   const value = React.useMemo<CanvasContextValue>(() => ({ requestContext, getState: () => state,
     subscribe: () => () => {}, setValue: () => {}, setInteractionActive: () => {}, isInteractionActive: () => false,
-    flush: async () => {}, history: { run: action => action(), undo: () => false, redo: () => false, canUndo: false, canRedo: false, undoCount: 0, redoCount: 0 },
+    flush: async () => {},
   }), [state, requestContext]);
-  return <CanvasContext.Provider value={value}>{children}</CanvasContext.Provider>;
+  return (
+    <CanvasContext.Provider value={value}>
+      <CanvasHistoryContext.Provider value={SNAPSHOT_HISTORY}>
+        {children}
+      </CanvasHistoryContext.Provider>
+    </CanvasContext.Provider>
+  );
 }
 
 export function CanvasSurfaceProvider({ snapshot, ...props }: React.ComponentProps<typeof CanvasCompatProvider> & { snapshot?: CanvasState }) {
@@ -217,36 +278,28 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
   onInteractionActiveChange?: (active: boolean) => void;
   requestContext: CanvasHostContext;
 }>) {
-  const [state, setState] = React.useState<CanvasState>({});
+  const stateRef = React.useRef<CanvasState>({});
   const idleWork = React.useMemo(createCanvasIdleWork, []);
   const listeners = React.useRef(new Map<string, Set<() => void>>());
-  const published = React.useRef(state);
-  React.useLayoutEffect(() => {
-    const previous = published.current;
-    published.current = state;
+  const commitState = React.useCallback((nextState: CanvasState) => {
+    const previous = stateRef.current;
+    if (Object.is(previous, nextState)) return;
+    stateRef.current = nextState;
     for (const [key, subscribers] of listeners.current) {
-      if (!Object.is(previous[key], state[key])) subscribers.forEach(notify => notify());
+      if (!Object.is(previous[key], nextState[key])) {
+        subscribers.forEach((notify) => notify());
+      }
     }
-  }, [state]);
+  }, []);
   React.useEffect(() => () => idleWork.clear(), [idleWork]);
   const historyRef = React.useRef(new CanvasHistory());
-  const [historyMeta, setHistoryMeta] = React.useState({ canUndo: false, canRedo: false, undoCount: 0, redoCount: 0 });
   const syncHistoryMeta = React.useCallback(() => {
-    const next = {
+    emitLoomCanvasEvent('loom:canvas-history-state', {
       canUndo: historyRef.current.canUndo,
       canRedo: historyRef.current.canRedo,
       undoCount: historyRef.current.undoCount,
       redoCount: historyRef.current.redoCount,
-    };
-    setHistoryMeta((prev) =>
-      prev.canUndo === next.canUndo &&
-      prev.canRedo === next.canRedo &&
-      prev.undoCount === next.undoCount &&
-      prev.redoCount === next.redoCount
-        ? prev
-        : next,
-    );
-    emitLoomCanvasEvent('loom:canvas-history-state', next);
+    });
   }, []);
   const transactionDepthRef = React.useRef(0);
   const historyScope = stableStringify(requestContext);
@@ -255,7 +308,6 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
     syncHistoryMeta();
   }, [historyScope, syncHistoryMeta]);
   const [hydrated, setHydrated] = React.useState(false);
-  const stateRef = React.useRef(state);
   const hydrateBusinessStateRef = React.useRef(hydrateBusinessState);
   const revisionRef = React.useRef(0);
   const lastAiEditAtRef = React.useRef(0);
@@ -267,13 +319,12 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
   const pendingChangesRef = React.useRef(new Map<string, PendingCanvasChange>());
   const saveQueueRef = React.useRef<Promise<void>>(Promise.resolve());
   const saveInFlightRef = React.useRef(false);
-  const flushScheduledRef = React.useRef(false);
+  const flushTimerRef = React.useRef<number | undefined>(undefined);
   const retryTimerRef = React.useRef<number | undefined>(undefined);
   const initialLoadSettledRef = React.useRef(false);
   const interactionActiveRef = React.useRef(false);
   const refreshRevisionNowRef = React.useRef<(() => void) | null>(null);
   const cancelRefreshRef = React.useRef<(() => void) | undefined>(undefined);
-  stateRef.current = state;
   hydrateBusinessStateRef.current = hydrateBusinessState;
 
   const setInteractionActive = React.useCallback((active: boolean) => {
@@ -377,8 +428,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
                 syncHistoryMeta();
               }
             }
-            stateRef.current = sharedState;
-            setState(sharedState);
+            commitState(sharedState);
           }
           for (const action of pendingAiActions) {
             emitLoomCanvasEvent('loom:ai-canvas-action', action);
@@ -446,8 +496,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
           if (dirtyVersionsRef.current.has('workbenchBasicNodes')) return;
           const patched = applyStreamingCanvasPatch(stateRef.current, detail.streamPatch);
           if (patched !== stateRef.current) {
-            stateRef.current = patched;
-            setState(patched);
+            commitState(patched);
           }
           return;
         }
@@ -468,8 +517,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
             if (historyRef.current.record(stateRef.current, merged)) {
               syncHistoryMeta();
             }
-            stateRef.current = merged;
-            setState(merged);
+            commitState(merged);
           }
           const aiEdit = detail.delta.loomLastAiEdit as
             | { nodeIds?: unknown; at?: unknown; phase?: unknown }
@@ -531,7 +579,10 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
   }, [requestContext]);
 
   const flushChanges = React.useCallback(() => {
-    flushScheduledRef.current = false;
+    if (flushTimerRef.current !== undefined) {
+      window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = undefined;
+    }
     if (retryTimerRef.current !== undefined) return saveQueueRef.current;
     if (saveInFlightRef.current) return saveQueueRef.current;
     if (!pendingChangesRef.current.size) return saveQueueRef.current;
@@ -570,8 +621,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
             }
             const sharedState = shareUnchangedFields(stateRef.current, nextState);
             if (sharedState !== stateRef.current) {
-              stateRef.current = sharedState;
-              setState(sharedState);
+              commitState(sharedState);
             }
           }
         } catch (error) {
@@ -599,19 +649,34 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
       })
       .finally(() => {
         saveInFlightRef.current = false;
-        if (pendingChangesRef.current.size && retryTimerRef.current === undefined) queueMicrotask(() => void flushChanges());
+        if (pendingChangesRef.current.size && retryTimerRef.current === undefined) {
+          if (flushTimerRef.current === undefined) {
+            flushTimerRef.current = window.setTimeout(() => {
+              flushTimerRef.current = undefined;
+              void flushChanges();
+            }, 120);
+          }
+        }
       });
     return saveQueueRef.current;
-  }, [requestContext]);
+  }, [commitState, requestContext]);
 
   const scheduleFlush = React.useCallback(() => {
-    if (flushScheduledRef.current) return;
-    flushScheduledRef.current = true;
-    queueMicrotask(() => void flushChanges());
+    if (flushTimerRef.current !== undefined) {
+      window.clearTimeout(flushTimerRef.current);
+    }
+    flushTimerRef.current = window.setTimeout(() => {
+      flushTimerRef.current = undefined;
+      void flushChanges();
+    }, 180);
   }, [flushChanges]);
 
   React.useEffect(() => {
     const flushNow = () => {
+      if (flushTimerRef.current !== undefined) {
+        window.clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = undefined;
+      }
       if (retryTimerRef.current !== undefined) clearTimeout(retryTimerRef.current);
       retryTimerRef.current = undefined;
       void flushChanges();
@@ -627,6 +692,7 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       flushNow();
+      if (flushTimerRef.current !== undefined) window.clearTimeout(flushTimerRef.current);
       if (retryTimerRef.current !== undefined) window.clearTimeout(retryTimerRef.current);
       window.removeEventListener('pagehide', flushNow);
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -654,10 +720,9 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
       baseValue: pending ? pending.baseValue : previous,
       version: mutationVersion,
     });
-    stateRef.current = nextState;
-    setState(nextState);
+    commitState(nextState);
     scheduleFlush();
-  }, [scheduleFlush]);
+  }, [commitState, scheduleFlush]);
 
   const run = React.useCallback(<T,>(action: () => T, options?: CanvasHistoryRecordOptions): T => {
     const before = stateRef.current;
@@ -704,12 +769,20 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
       run,
       undo: () => stepHistory(false),
       redo: () => stepHistory(true),
-      canUndo: historyMeta.canUndo,
-      canRedo: historyMeta.canRedo,
-      undoCount: historyMeta.undoCount,
-      redoCount: historyMeta.redoCount,
+      get canUndo() {
+        return historyRef.current.canUndo;
+      },
+      get canRedo() {
+        return historyRef.current.canRedo;
+      },
+      get undoCount() {
+        return historyRef.current.undoCount;
+      },
+      get redoCount() {
+        return historyRef.current.redoCount;
+      },
     }),
-    [run, stepHistory, historyMeta],
+    [run, stepHistory],
   );
   const flush = React.useCallback(async (keys?: readonly string[]) => {
     // A submission waits for its captured mutation, not for the whole canvas
@@ -732,18 +805,26 @@ export function CanvasCompatProvider({ children, hydrateBusinessState, onInterac
     subscribers.add(listener);
     return () => { subscribers.delete(listener); if (!subscribers.size) listeners.current.delete(key); };
   }, []);
-  const contextValue = React.useMemo(() => ({ requestContext, getState, subscribe, setValue, setInteractionActive, isInteractionActive, history, flush }),
-    [requestContext, getState, subscribe, setValue, setInteractionActive, isInteractionActive, history, flush]);
+  // Keep CanvasContext permanently referentially stable across history mutations
+  // so useCanvasState consumers never re-render just because undoCount incremented.
+  const contextValue = React.useMemo(
+    () => ({ requestContext, getState, subscribe, setValue, setInteractionActive, isInteractionActive, flush }),
+    [requestContext, getState, subscribe, setValue, setInteractionActive, isInteractionActive, flush],
+  );
 
   return (
-    <CanvasIdleWorkContext.Provider value={idleWork}><CanvasContext.Provider value={contextValue}>
-      {/*
-        Mounting state consumers against the temporary empty object lets their
-        default-seeding effects become dirty local writes before the first GET
-        resolves. Those writes can then overwrite persisted card positions.
-      */}
-      {hydrated ? children : null}
-    </CanvasContext.Provider></CanvasIdleWorkContext.Provider>
+    <CanvasIdleWorkContext.Provider value={idleWork}>
+      <CanvasContext.Provider value={contextValue}>
+        <CanvasHistoryContext.Provider value={history}>
+          {/*
+            Mounting state consumers against the temporary empty object lets their
+            default-seeding effects become dirty local writes before the first GET
+            resolves. Those writes can then overwrite persisted card positions.
+          */}
+          {hydrated ? children : null}
+        </CanvasHistoryContext.Provider>
+      </CanvasContext.Provider>
+    </CanvasIdleWorkContext.Provider>
   );
 }
 
@@ -777,9 +858,9 @@ export function useCanvasState<T>(key: string, defaultValue: T): [T, SetState<T>
 }
 
 export function useCanvasHistory() {
-  const context = React.useContext(CanvasContext);
-  if (!context) throw new Error('useCanvasHistory requires CanvasCompatProvider');
-  return context.history;
+  const history = React.useContext(CanvasHistoryContext);
+  if (!history) throw new Error('useCanvasHistory requires CanvasCompatProvider');
+  return history;
 }
 
 export function useCanvasFlush() {

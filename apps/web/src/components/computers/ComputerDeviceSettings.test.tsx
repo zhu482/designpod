@@ -20,6 +20,22 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@opendesignbot/ui-web", () => ({
+  AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+    open ? <div role="alertdialog">{children}</div> : null,
+  AlertDialogAction: ({
+    variant: _variant,
+    ...props
+  }: ComponentProps<"button"> & { variant?: string }) => (
+    <button type="button" data-slot="alert-dialog-action" {...props} />
+  ),
+  AlertDialogCancel: (props: ComponentProps<"button">) => (
+    <button type="button" data-slot="alert-dialog-cancel" {...props} />
+  ),
+  AlertDialogContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  AlertDialogDescription: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+  AlertDialogFooter: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  AlertDialogHeader: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  AlertDialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
   Button: ({
     variant: _variant,
     size: _size,
@@ -134,6 +150,9 @@ it("lists computers with their status and removes one", async () => {
   await act(async () =>
     host.querySelector<HTMLButtonElement>('[aria-label="Remove Desk PC"]')?.click(),
   );
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+  );
   expect(removeUserDevice).toHaveBeenCalledWith("d2");
   expect(host.textContent).not.toContain("Desk PC");
 });
@@ -167,6 +186,9 @@ it("reports a failed removal", async () => {
   await renderSettings();
   await act(async () =>
     host.querySelector<HTMLButtonElement>('[aria-label="Remove Laptop"]')?.click(),
+  );
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
   );
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Could not remove");
   // The removal may still have happened, so the list is read again.

@@ -9,6 +9,7 @@
     "./canvas-card-meta": "./src/canvas-card-meta.ts",
     "./canvas-layout": "./src/canvas-layout.ts",
     "./design-system": "./src/design-system.ts",
+    "./design-system-filters": "./src/design-system-filters.ts",
     "./habits": "./src/habits.ts",
     "./inspiration": "./src/inspiration.ts",
     "./ipc": "./src/ipc.ts",

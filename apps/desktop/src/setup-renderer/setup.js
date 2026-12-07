@@ -1,9 +1,18 @@
 (() => {
   const bridge = window.odbSetup;
   document.documentElement.dataset.platform = bridge?.platform ?? "browser";
-  const lang = bridge?.locale?.lang ?? "zh-CN";
+  const lang = bridge?.locale?.lang ?? "en";
   document.documentElement.lang = lang;
   document.documentElement.dir = bridge?.locale?.dir ?? "ltr";
+  const messages = bridge?.locale?.messages ?? {};
+
+  function t(message, values) {
+    const template = messages[message] ?? message;
+    if (!values) return template;
+    return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) =>
+      name in values ? String(values[name]) : match,
+    );
+  }
 
   const stackPhase = document.getElementById("stack-phase");
   const stackDetail = document.getElementById("stack-detail");
@@ -17,18 +26,28 @@
   const stackOutput = document.getElementById("stack-output");
   const quitButton = document.getElementById("quit");
 
+  if (document.title) document.title = t(document.title);
+  if (quitButton) quitButton.textContent = t(quitButton.textContent.trim());
+  if (stackProgress) {
+    const progressLabel = stackProgress.getAttribute("aria-label");
+    if (progressLabel) stackProgress.setAttribute("aria-label", t(progressLabel));
+  }
+  if (stackPhase) stackPhase.textContent = t(stackPhase.textContent.trim());
+  if (retryButton) retryButton.textContent = t(retryButton.textContent.trim());
+  if (stackDetails) stackDetails.textContent = t(stackDetails.textContent.trim());
+
   const STACK_POLL_MS = 1000;
   const DOCKER_RECHECK_MS = 3000;
   const dockerDesktop = bridge?.platform !== "linux";
 
   const PHASE_LABELS = {
-    idle: "正在启动本地创意工作室…",
-    "checking-docker": "正在检测本地运行环境…",
-    preparing: "正在准备本地创意工作室…",
-    pulling: "正在初始化本地运行组件…",
-    starting: "正在启动本地创意工作室…",
-    "waiting-healthy": "即将进入工作室…",
-    ready: "本地工作室已就绪，正在进入…",
+    idle: t("Starting local creative studio…"),
+    "checking-docker": t("Checking local runtime…"),
+    preparing: t("Preparing local creative studio…"),
+    pulling: t("Initializing local runtime components…"),
+    starting: t("Starting local creative studio…"),
+    "waiting-healthy": t("Almost ready to enter the studio…"),
+    ready: t("Local studio is ready. Launching…"),
   };
 
   const TERMINAL_PHASES = new Set([
@@ -93,7 +112,7 @@
   function downloadDetail(stack) {
     const { done, total, unsized } = downloadProgress(stack);
     if (total > 0) return `${formatBytes(done)} / ${formatBytes(total)}`;
-    return unsized > 0 ? `已下载 ${formatBytes(unsized)}` : "";
+    return unsized > 0 ? t("{size} downloaded", { size: formatBytes(unsized) }) : "";
   }
 
   function progressFor(stack) {
@@ -140,7 +159,7 @@
     }
   }
 
-  function showRecovery(message, hint = "", retryLabel = "重试启动") {
+  function showRecovery(message, hint = "", retryLabel = t("Retry launch")) {
     recoveryPanel.hidden = false;
     status.textContent = message;
     stackHint.hidden = !hint;
@@ -168,24 +187,32 @@
     stackDetail.textContent = detail;
 
     if (phase === "failed") {
-      stackPhase.textContent = "本地工作室启动遇到问题";
+      stackPhase.textContent = t("Could not start local studio");
       stackPhase.setAttribute("data-tone", "error");
-      showRecovery(stack.message || "本地服务未能正常启动，请点击重试。", "", "重试启动");
+      showRecovery(
+        stack.message || t("Local services failed to start. Click retry to try again."),
+        "",
+        t("Retry launch"),
+      );
     } else if (phase === "docker-missing") {
-      stackPhase.textContent = "需要本地运行环境";
+      stackPhase.textContent = t("Local runtime required");
       stackPhase.removeAttribute("data-tone");
       showRecovery(
-        stack.message || "尚未检测到 Docker 运行环境。",
+        stack.message || t("Docker runtime not detected."),
         dockerDesktop
-          ? "安装并打开 Docker Desktop 后，Open DesignBot 会自动继续启动。"
-          : "安装并启动 Docker Engine 后，Open DesignBot 会自动继续启动。",
-        dockerDesktop ? "下载 Docker Desktop" : "安装 Docker",
+          ? t("Install and open Docker Desktop, and Open DesignBot will continue automatically.")
+          : t("Install and start Docker Engine, and Open DesignBot will continue automatically."),
+        dockerDesktop ? t("Download Docker Desktop") : t("Install Docker"),
       );
       scheduleDockerRecheck();
     } else if (phase === "docker-not-running") {
-      stackPhase.textContent = "正在等待本地运行环境就绪…";
+      stackPhase.textContent = t("Waiting for local runtime…");
       stackPhase.removeAttribute("data-tone");
-      showRecovery(stack.message || "请先启动 Docker，启动后 Open DesignBot 会自动进入工作室。", "", "");
+      showRecovery(
+        stack.message || t("Start Docker first, and Open DesignBot will enter the studio automatically."),
+        "",
+        "",
+      );
       scheduleDockerRecheck();
     } else {
       stackPhase.textContent = PHASE_LABELS[phase] ?? PHASE_LABELS.starting;
@@ -238,14 +265,18 @@
       if (current?.defaultLocalUrl) defaultLocalUrl = current.defaultLocalUrl;
       const saved = await bridge.save({ mode: "new", serverUrl: defaultLocalUrl });
       if (!saved.ok) {
-        stackPhase.textContent = "无法连接到本地工作室";
+        stackPhase.textContent = t("Could not connect to local studio");
         stackPhase.setAttribute("data-tone", "error");
-        showRecovery(saved.error || "连接本地工作室失败，请重试。", "", "重试启动");
+        showRecovery(
+          saved.error || t("Failed to connect to local studio. Please try again."),
+          "",
+          t("Retry launch"),
+        );
       }
     } catch {
-      stackPhase.textContent = "无法连接到本地工作室";
+      stackPhase.textContent = t("Could not connect to local studio");
       stackPhase.setAttribute("data-tone", "error");
-      showRecovery("连接本地工作室失败，请重试。", "", "重试启动");
+      showRecovery(t("Failed to connect to local studio. Please try again."), "", t("Retry launch"));
     } finally {
       saving = false;
     }
@@ -268,9 +299,13 @@
         await waitForStackChange();
       }
     } catch {
-      stackPhase.textContent = "本地服务状态检查中断";
+      stackPhase.textContent = t("Local service status check interrupted");
       stackPhase.setAttribute("data-tone", "error");
-      showRecovery("无法获取本地服务状态，请点击重试。", "", "重试启动");
+      showRecovery(
+        t("Could not check local service status. Click retry to try again."),
+        "",
+        t("Retry launch"),
+      );
     } finally {
       stackPolling = false;
     }
@@ -285,9 +320,13 @@
       const started = await bridge.stack.start();
       if (started !== null && started.phase !== "idle") renderStack(started);
     } catch {
-      stackPhase.textContent = "本地工作室启动遇到问题";
+      stackPhase.textContent = t("Could not start local studio");
       stackPhase.setAttribute("data-tone", "error");
-      showRecovery("无法启动本地服务，请点击重试。", "", "重试启动");
+      showRecovery(
+        t("Could not start local services. Click retry to try again."),
+        "",
+        t("Retry launch"),
+      );
       return;
     }
     await followStack();
@@ -316,7 +355,7 @@
 
   async function init() {
     if (bridge === undefined) {
-      showRecovery("启动桥接未就绪，请重新打开 Open DesignBot。", "", "");
+      showRecovery(t("Startup bridge is unavailable. Please reopen Open DesignBot."), "", "");
       return;
     }
 
@@ -330,9 +369,9 @@
       if (state === null) throw new Error("Setup is not active");
       defaultLocalUrl = state.defaultLocalUrl;
       if (state.error) {
-        stackPhase.textContent = "本地工作室连接异常";
+        stackPhase.textContent = t("Local studio connection error");
         stackPhase.setAttribute("data-tone", "error");
-        showRecovery(state.error, "", "重试启动");
+        showRecovery(state.error, "", t("Retry launch"));
         return;
       }
 
@@ -348,9 +387,13 @@
         await followStack();
       }
     } catch {
-      stackPhase.textContent = "本地工作室初始化失败";
+      stackPhase.textContent = t("Local studio initialization failed");
       stackPhase.setAttribute("data-tone", "error");
-      showRecovery("无法初始化本地工作室，请退出后重新打开 Open DesignBot。", "", "重试启动");
+      showRecovery(
+        t("Could not initialize local studio. Please quit and reopen Open DesignBot."),
+        "",
+        t("Retry launch"),
+      );
     }
   }
 

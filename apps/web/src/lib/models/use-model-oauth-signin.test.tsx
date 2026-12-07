@@ -5,7 +5,11 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useModelOAuthSignIn } from "./use-model-oauth-signin";
 
-const models = vi.hoisted(() => ({ beginOAuth: vi.fn(), cancelOAuth: vi.fn() }));
+const models = vi.hoisted(() => ({
+  beginOAuth: vi.fn(),
+  cancelOAuth: vi.fn(),
+  finishOAuth: vi.fn(),
+}));
 const analytics = vi.hoisted(() => ({ modelSignInStep: vi.fn() }));
 const desktop = vi.hoisted(() => ({ bridge: undefined as unknown }));
 vi.mock("../query/space-rpc", () => ({ useSpaceRpc: () => ({ models, analytics }) }));
@@ -30,8 +34,9 @@ let latest: ReturnType<typeof useModelOAuthSignIn>;
 let root: Root;
 let container: HTMLDivElement;
 const onError = vi.fn();
+const onFinished = vi.fn();
 function Harness() {
-  latest = useModelOAuthSignIn({ onFinished: vi.fn(), onError });
+  latest = useModelOAuthSignIn({ onFinished, onError });
   return null;
 }
 beforeEach(() => {
@@ -44,6 +49,7 @@ beforeEach(() => {
     expiresInSeconds: 300,
   });
   models.cancelOAuth.mockResolvedValue(undefined);
+  models.finishOAuth.mockResolvedValue({ id: "cred-oauth", provider: "openrouter" });
   analytics.modelSignInStep.mockResolvedValue({ ok: true });
   container = document.createElement("div");
   document.body.append(container);
@@ -174,4 +180,28 @@ it("tells the server a sign-in the app gave up on was interrupted, not cancelled
 
   expect(onError).toHaveBeenCalledWith("Sign-in timed out");
   expect(models.cancelOAuth.mock.calls).toEqual([[{ loginId: "login", reason: "interrupted" }]]);
+});
+
+it("polls completion in background for OpenRouter loopback auth-url sign-in without submitOAuthCode", async () => {
+  models.beginOAuth.mockResolvedValueOnce({
+    mode: "auth-url",
+    provider: "openrouter",
+    loginId: "or-1",
+    verificationUri: "https://openrouter.ai/auth",
+    expiresInSeconds: 300,
+  });
+  waitForModelOAuth.mockResolvedValueOnce(undefined);
+
+  await act(async () => {
+    await latest.startSubscriptionSignIn({ provider: "openrouter" });
+  });
+
+  expect(waitForModelOAuth).toHaveBeenCalledTimes(1);
+  expect(models.finishOAuth).toHaveBeenCalledWith(
+    { loginId: "or-1" },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  expect(onFinished).toHaveBeenCalledTimes(1);
+  expect(latest.oauth).toBeNull();
+  expect(latest.oauthPending).toBe(false);
 });

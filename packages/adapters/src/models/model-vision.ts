@@ -2,6 +2,7 @@ import type { Models } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { canonicalPiProviderId } from "@opendesignbot/contracts";
 import { agentCli, agentCliModel } from "../cli-models/agent-clis.js";
+import { jsonCli, jsonCliModel } from "../cli-models/json-clis.js";
 import {
   CLAUDE_CODE_PROVIDER_ID,
   claudeCodeModel,
@@ -85,7 +86,9 @@ function visionModel(provider: string, id: string) {
   const models = catalogModels();
   if (provider === CLAUDE_CODE_PROVIDER_ID) return claudeCodeModel(id, models);
   const cli = agentCli(provider);
-  return cli ? agentCliVisionModel(cli, id, models) : models.getModel(provider, id);
+  if (cli) return agentCliVisionModel(cli, id, models);
+  const jCli = jsonCli(provider);
+  return jCli ? jsonCliModel(jCli, id) : models.getModel(provider, id);
 }
 
 function agentCliVisionModel(cli: AcpAgentDescriptor, id: string, models: Models) {

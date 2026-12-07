@@ -4,6 +4,7 @@ import type { WorkbenchImage } from './ImageAssetNode';
 import type { CanvasEdge } from './model/canvas-domain';
 import type { CanvasFormCardNode, CanvasFormCardRole } from './CanvasFormCard';
 import type { CanvasWorkflowFlowInstance } from './CanvasWorkflowFlowFrame';
+import { getCanvasActiveLocale } from '../platform/canvas-locale';
 
 const ANNOTATION_KINDS = new Set(['text', 'note', 'shape']);
 const FORM_ROLES = new Set<string>(['trigger', 'asset', 'prompt', 'approval', 'condition', 'output']);
@@ -54,26 +55,27 @@ function formRoleForWorkflowKind(kind: string): CanvasFormCardRole {
 }
 
 function defaultCardTitle(node: CanvasWorkflowGraphNode): string {
+  const isZh = getCanvasActiveLocale() === 'zh-CN';
   const explicit = strField(node, 'artifactTitle').trim()
     || strField(node, 'label').trim()
     || strField(node, 'title').trim();
   if (explicit) return explicit;
-  if (node.kind === 'trigger') return '入口';
-  if (node.kind === 'asset' || node.kind === 'prompt') return '素材';
-  if (node.kind === 'llm' || node.kind === 'agent') return 'AI 处理';
-  if (node.kind === 'approval') return '用户确认';
-  if (node.kind === 'condition') return '条件分流';
-  if (node.kind === 'output') return '输出';
+  if (node.kind === 'trigger') return isZh ? '入口' : 'Trigger';
+  if (node.kind === 'asset' || node.kind === 'prompt') return isZh ? '素材' : 'Asset';
+  if (node.kind === 'llm' || node.kind === 'agent') return isZh ? 'AI 处理' : 'AI Step';
+  if (node.kind === 'approval') return isZh ? '用户确认' : 'Approval';
+  if (node.kind === 'condition') return isZh ? '条件分流' : 'Condition';
+  if (node.kind === 'output') return isZh ? '输出' : 'Output';
   if (node.kind === 'image') {
     const artifact = strField(node, 'artifactKind') || strField(node, 'media') || 'image';
-    if (artifact === 'video') return '视频';
-    if (artifact === 'doc') return '文档';
-    if (artifact === 'webpage') return '网页';
-    if (artifact === 'presentation') return '演示文稿';
-    if (artifact === 'whiteboard') return '白板';
-    return '图片';
+    if (artifact === 'video') return isZh ? '视频' : 'Video';
+    if (artifact === 'doc') return isZh ? '文档' : 'Document';
+    if (artifact === 'webpage') return isZh ? '网页' : 'Webpage';
+    if (artifact === 'presentation') return isZh ? '演示文稿' : 'Slides';
+    if (artifact === 'whiteboard') return isZh ? '白板' : 'Whiteboard';
+    return isZh ? '图片' : 'Image';
   }
-  return '步骤';
+  return isZh ? '步骤' : 'Step';
 }
 
 /**
@@ -330,11 +332,12 @@ export function buildSpreadWorkflowFlow(
           height: box.height,
         });
       } else {
+        const isZh = getCanvasActiveLocale() === 'zh-CN';
         basicNodes.push({
           id: canvasId,
           kind: 'text',
           title,
-          text: prompt ? `【待生成文档】\n${prompt}` : '',
+          text: prompt ? `${isZh ? '【待生成文档】' : '[Pending Document]'}\n${prompt}` : '',
           textInstruction: prompt,
           x: absX,
           y: absY,
@@ -349,11 +352,12 @@ export function buildSpreadWorkflowFlow(
     // llm / agent -> native Canvas text card!
     nodeKinds[wfNode.id] = 'basicCanvas';
     const prompt = strField(wfNode, 'prompt').trim() || strField(wfNode, 'task').trim();
+    const isZh = getCanvasActiveLocale() === 'zh-CN';
     basicNodes.push({
       id: canvasId,
       kind: 'text',
       title,
-      text: prompt ? `【等待运行 AI 处理】\n${prompt}` : '',
+      text: prompt ? `${isZh ? '【等待运行 AI 处理】' : '[Pending AI Step]'}\n${prompt}` : '',
       textInstruction: prompt,
       x: absX,
       y: absY,

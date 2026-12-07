@@ -43,7 +43,7 @@ export function SettingsPageHeader({
       <div className="min-w-0">
         <h3
           data-testid="settings-page-title"
-          className="truncate text-[15px] font-semibold text-foreground"
+          className="truncate text-body-lg font-semibold text-foreground"
         >
           {title}
         </h3>

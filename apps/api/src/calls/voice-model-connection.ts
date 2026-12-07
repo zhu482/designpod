@@ -1,9 +1,11 @@
+import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
 import {
   listPiCatalog,
   listVoiceCatalog,
   modelProviderAllowed,
   modelProviderAllowlist,
   parseModelConnectionVoiceSecret,
+  resolveSharedLoomDataDir,
   voiceCatalogEntry,
 } from "@opendesignbot/adapters";
 import type { Actor, VoiceCatalogEntry } from "@opendesignbot/contracts";
@@ -26,11 +28,14 @@ export async function accountVoiceCatalog(
     catalog.map(async ({ modelConnection, ...entry }) => {
       // A model provider the deployment refuses can't lend voice a connection or a sign-in.
       if (!modelConnection || !modelProviderAllowed(allowlist, entry.id)) return entry;
-      const rows = await deps.prisma.userModelCredential.findMany({
-        where: { userId: actor.userId, provider: modelCredentialProviderFilter(entry.id) },
-        orderBy: newestModelCredentialOrder,
-        select: { id: true, provider: true, label: true },
-      });
+      const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
+      const rows = (
+        await deps.prisma.userModelCredential.findMany({
+          where: { userId: actor.userId, provider: modelCredentialProviderFilter(entry.id) },
+          orderBy: newestModelCredentialOrder,
+          select: { id: true, provider: true, label: true },
+        })
+      ).filter((row) => !disabledIds.has(row.id));
       const models = listPiCatalog().filter((model) => model.provider === entry.id);
       if (rows.length) {
         // Named as Models names them, so a connection reads the same in both places.

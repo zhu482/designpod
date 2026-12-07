@@ -101,7 +101,7 @@ describe("resolveCanvasCardPreview", () => {
     expect(resolveCanvasCardPreview(state, "sb-1", "bot-1")).toMatchObject({
       kind: "storyboard",
       status: "ready",
-      snippet: "3 个镜头",
+      snippet: "3 shots",
     });
     expect(resolveCanvasCardPreview(state, "missing", "bot-1")).toBeNull();
   });
@@ -195,7 +195,7 @@ describe("LoomCanvasCardInlinePreview", () => {
 
     // Click thumbnail/card opens lightbox dialog with borderless preview, download, and locate
     act(() => {
-      container.querySelector<HTMLButtonElement>('button[aria-label="预览 一只狗"]')?.click();
+      container.querySelector<HTMLButtonElement>('button[aria-label="Preview 一只狗"]')?.click();
     });
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
@@ -207,17 +207,17 @@ describe("LoomCanvasCardInlinePreview", () => {
       "/api/loom/files/agent/bot-chief/outputs/dog.png",
     );
 
-    // Click "画布查看" inside lightbox calls onOpenCanvasCard
+    // Click "View on canvas" inside lightbox calls onOpenCanvasCard
     const locateButton = [...dialog!.querySelectorAll("button")].find((btn) =>
-      btn.textContent?.includes("画布查看"),
+      btn.textContent?.includes("View on canvas"),
     );
     act(() => locateButton?.click());
     expect(onOpenCanvasCard).toHaveBeenCalledWith({ projectId: "proj-1", cardId: "img-1" });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 
-    // Click card right "画布" button calls onOpenCanvasCard directly without opening lightbox
+    // Click card right "Canvas" button calls onOpenCanvasCard directly without opening lightbox
     const cardCanvasBtn = [...container.querySelectorAll("button")].find(
-      (btn) => btn.textContent?.trim() === "画布",
+      (btn) => btn.textContent?.trim() === "Canvas",
     );
     expect(cardCanvasBtn).toBeTruthy();
     act(() => cardCanvasBtn?.click());
@@ -227,10 +227,14 @@ describe("LoomCanvasCardInlinePreview", () => {
 
   it("humanizes noisy CLI/provider failure reasons and renders a calm failed card", async () => {
     expect(humanizeCanvasCardError("Codex CLI 生图退出码 null: Reading...")).toBe(
-      "生成超时中断，可在画布重试",
+      "Generation timed out. Retry on canvas.",
     );
-    expect(humanizeCanvasCardError("429 Too Many Requests")).toBe("请求受限或额度不足，请稍后重试");
-    expect(humanizeCanvasCardError("401 Unauthorized")).toBe("模型渠道未登录或凭证失效");
+    expect(humanizeCanvasCardError("429 Too Many Requests")).toBe(
+      "Rate limit or quota exceeded. Try again later.",
+    );
+    expect(humanizeCanvasCardError("401 Unauthorized")).toBe(
+      "Provider not signed in or invalid credentials",
+    );
 
     const onOpenCanvasCard = vi.fn();
     vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValueOnce({
@@ -269,13 +273,13 @@ describe("LoomCanvasCardInlinePreview", () => {
       if (el?.dataset.cardStatus !== "failed") throw new Error("not failed");
       return el;
     });
-    expect(failedCard.textContent).toContain("生成超时中断，可在画布重试");
-    expect(failedCard.textContent).toContain("重新生成");
+    expect(failedCard.textContent).toContain("Generation timed out. Retry on canvas.");
+    expect(failedCard.textContent).toContain("Regenerate");
     expect(failedCard.textContent).not.toContain("生成失败");
     expect(failedCard.getAttribute("title")).toBe("Codex CLI 生图退出码 null: Reading prompt...");
 
     const retryBtn = [...failedCard.querySelectorAll("button")].find((btn) =>
-      btn.textContent?.includes("重新生成"),
+      btn.textContent?.includes("Regenerate"),
     );
     act(() => retryBtn?.click());
     expect(onOpenCanvasCard).toHaveBeenCalledWith({ projectId: "proj-1", cardId: "img-fail" });
@@ -353,14 +357,14 @@ describe("LoomCanvasCardInlinePreview", () => {
       "tbl-1",
       "bot-chief",
     );
-    expect(tablePreview).toMatchObject({ kind: "table", snippet: "1 行 · 2 列" });
+    expect(tablePreview).toMatchObject({ kind: "table", snippet: "1 rows · 2 cols" });
     expect(
       resolveCanvasCardPreview(
         { workbenchBasicNodes: [{ id: "pdf-1", kind: "text", sourceMime: "application/pdf" }] },
         "pdf-1",
         "bot-chief",
       ),
-    ).toMatchObject({ kind: "text", snippet: "PDF 文档" });
+    ).toMatchObject({ kind: "text", snippet: "PDF document" });
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     act(() =>
@@ -396,7 +400,7 @@ describe("LoomCanvasCardInlinePreview", () => {
 
     const failedCard = cards.find((el) => el.dataset.cardStatus === "failed")!;
     const retryBtn = [...failedCard.querySelectorAll("button")].find((btn) =>
-      btn.textContent?.includes("重新生成"),
+      btn.textContent?.includes("Regenerate"),
     );
     await act(async () => {
       retryBtn?.click();
@@ -409,9 +413,9 @@ describe("LoomCanvasCardInlinePreview", () => {
     });
 
     const deletedCard = cards.find((el) => el.dataset.cardStatus === "deleted")!;
-    expect(deletedCard.textContent).toContain("已从画布删除");
+    expect(deletedCard.textContent).toContain("Removed from canvas");
     const restoreBtn = [...deletedCard.querySelectorAll("button")].find((btn) =>
-      btn.textContent?.includes("恢复到画布"),
+      btn.textContent?.includes("Restore to canvas"),
     );
     await act(async () => {
       restoreBtn?.click();
@@ -420,5 +424,47 @@ describe("LoomCanvasCardInlinePreview", () => {
       projectId: "proj-1",
       cardId: "chat-text-deleted-1",
     });
+  });
+
+  it("localizes known default Chinese generating status strings", async () => {
+    vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValueOnce({
+      revision: 1,
+      state: {
+        workbenchBasicNodes: [
+          {
+            id: "page-gen-1",
+            kind: "page",
+            format: "webpage",
+            title: "Landing Page",
+            status: "generating",
+            statusText: "正在设计网页…",
+          },
+        ],
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <LoomCanvasNavigationProvider
+            agentId="bot-chief"
+            activeProjectId="proj-1"
+            onOpenCanvasCard={undefined}
+          >
+            <LoomCanvasCardInlinePreview
+              cardRef={{ projectId: "proj-1", cardId: "page-gen-1" }}
+              label="Landing Page"
+            />
+          </LoomCanvasNavigationProvider>
+        </QueryClientProvider>,
+      ),
+    );
+
+    const card = await vi.waitFor(() => {
+      const el = container.querySelector<HTMLElement>('[data-testid="loom-canvas-inline-card"]');
+      if (el?.dataset.cardStatus !== "generating") throw new Error("not generating");
+      return el;
+    });
+    expect(card.textContent).toContain("Designing webpage…");
   });
 });

@@ -28,7 +28,7 @@ export const LIBRARY_ASSET_TOOL_LIMITS = {
   tagMaxChars: 64,
   tagsMaxItems: 8,
   limitMin: 1,
-  limitMax: 10,
+  limitMax: 20,
   limitDefault: 5,
   defaultAssetIdMaxChars: 128,
 } as const;
@@ -44,6 +44,8 @@ export interface LibraryAssetSearchArguments {
   query?: string | undefined;
   tags?: readonly string[] | undefined;
   kind?: SearchableLibraryAssetKind | undefined;
+  folder_id?: string | undefined;
+  space_id?: string | undefined;
   only_current_agent?: boolean | undefined;
   limit?: number | undefined;
 }
@@ -145,6 +147,8 @@ export async function searchLibraryAssets(
       query: args.query,
       tags: args.tags,
       kind: args.kind,
+      folderId: args.folder_id,
+      spaceId: args.space_id,
       currentAgentId: agentId,
       onlyCurrentAgent: args.only_current_agent === true,
       limit: args.limit,

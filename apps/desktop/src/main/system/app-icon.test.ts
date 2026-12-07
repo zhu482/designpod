@@ -19,12 +19,12 @@ afterEach(async () => {
 describe("app icon", () => {
   it("keeps the picked icon across launches", async () => {
     const apply = vi.fn();
-    await expect(createAppIconSetHandler(userData, apply, vi.fn())(null, "cap")).resolves.toBe(
+    await expect(createAppIconSetHandler(userData, apply, vi.fn())(null, "default")).resolves.toBe(
       true,
     );
-    expect(apply).toHaveBeenCalledWith("cap");
-    await expect(loadAppIcon(userData)).resolves.toBe("cap");
-    expect(currentAppIcon()).toBe("cap");
+    expect(apply).toHaveBeenCalledWith("default");
+    await expect(loadAppIcon(userData)).resolves.toBe("default");
+    expect(currentAppIcon()).toBe("default");
   });
 
   it("refuses an icon the app does not ship", async () => {
@@ -37,16 +37,16 @@ describe("app icon", () => {
   });
 
   it("keeps the last saved icon when the new one cannot be shown", async () => {
-    await createAppIconSetHandler(userData, vi.fn(), vi.fn())(null, "cap");
+    await createAppIconSetHandler(userData, vi.fn(), vi.fn())(null, "default");
     const report = vi.fn();
     const apply = vi.fn(() => {
       throw new Error("bad icon file");
     });
-    await expect(createAppIconSetHandler(userData, apply, report)(null, "tie")).resolves.toBe(
+    await expect(createAppIconSetHandler(userData, apply, report)(null, "default")).resolves.toBe(
       false,
     );
     expect(report).toHaveBeenCalled();
-    await expect(loadAppIcon(userData)).resolves.toBe("cap");
+    await expect(loadAppIcon(userData)).resolves.toBe("default");
   });
 
   it("bundles every icon for each platform", () => {

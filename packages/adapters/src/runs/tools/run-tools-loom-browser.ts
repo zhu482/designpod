@@ -1,3 +1,4 @@
+import { pickLoomText } from "@loom/engine";
 import { resolve } from "node:path";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
 import type {
@@ -8,11 +9,16 @@ import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
 } from "@loom/engine/browser/agent-browser-service";
+import type { UserChromeActionInput } from "@loom/engine/browser/user-chrome-service";
+import { getSharedUserChromeService } from "@loom/engine/browser/user-chrome-service";
 import { imageSizeOfBytes } from "@loom/engine/image-size";
+import { readWorkspaceBrowserProfiles } from "@loom/engine/workspace-settings-reader";
+import { readWorkspaceBrowserPreference } from "../assembly/loom-turn-context.js";
 import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   getLoomServices,
+  resolveRunLocale,
   resolveTargetProjectId,
   scopedKeyForRun,
   upsertNodeOnCanvas,
@@ -64,6 +70,7 @@ async function upsertBrowserNodeMetaOnCanvas(
     text?: string;
   },
 ): Promise<{ nodeId: string; projectId: string }> {
+  const locale = await resolveRunLocale(ctx);
   const { canvasStore } = getLoomServices(dataDir);
   const resolvedProjectId = await resolveTargetProjectId(canvasStore, scopedKey, options.projectId);
   return withCanvasProjectLock(scopedKey, resolvedProjectId, async () => {
@@ -107,7 +114,7 @@ async function upsertBrowserNodeMetaOnCanvas(
         y: 120,
         width: 640,
         height: 460,
-        title: (options.title || "浏览器").slice(0, 48),
+        title: (options.title || pickLoomText(locale, "浏览器", "Browser")).slice(0, 48),
         browserUrl: options.url,
         browserTitle: options.title,
         browserMode: options.mode,
@@ -143,8 +150,10 @@ async function loomBrowserOpen(ctx: RunContext, call: ToolCall) {
     typeof call.args.node_id === "string" ? call.args.node_id.trim() || undefined : undefined;
   const placeOnCanvas = call.args.place_on_canvas !== false;
 
+  const locale = await resolveRunLocale(ctx);
   const engineDataRoot = resolve(ctx.deps.dataDir, "loom-engine");
   const browser = getSharedLoomBrowserService(engineDataRoot);
+  browser.setPolicyResolver((spaceId) => readWorkspaceBrowserProfiles(ctx.deps.dataDir, spaceId));
 
   try {
     let nodeId = requestedNodeId;
@@ -163,7 +172,7 @@ async function loomBrowserOpen(ctx: RunContext, call: ToolCall) {
         projectId,
         nodeId,
         url,
-        title: "AI 正在打开网页…",
+        title: pickLoomText(locale, "AI 正在打开网页…", "Opening webpage…"),
         mode,
       }).catch(() => undefined);
     }
@@ -174,7 +183,7 @@ async function loomBrowserOpen(ctx: RunContext, call: ToolCall) {
       { action: "load", url, mode },
       mode,
       scoped.spaceKey,
-      { actor: "ai" },
+      { actor: "ai", locale },
     );
     if (state.loadError) {
       return call.finish({
@@ -218,12 +227,14 @@ async function loomBrowserSnapshot(ctx: RunContext, call: ToolCall) {
   }
   const { rawSessionId, nodeId } = resolveSessionArg(call);
   const interactive = call.args.interactive !== false;
+  const locale = await resolveRunLocale(ctx);
   const engineDataRoot = resolve(ctx.deps.dataDir, "loom-engine");
   const browser = getSharedLoomBrowserService(engineDataRoot);
+  browser.setPolicyResolver((spaceId) => readWorkspaceBrowserProfiles(ctx.deps.dataDir, spaceId));
 
   try {
     const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
-    const snap = await browser.snapshot(scopedSession, { interactive, actor: "ai" });
+    const snap = await browser.snapshot(scopedSession, { interactive, actor: "ai", locale });
     return call.finish({
       ok: true,
       session_id: rawSessionId,
@@ -238,71 +249,143 @@ async function loomBrowserSnapshot(ctx: RunContext, call: ToolCall) {
   }
 }
 
+type ParsedBrowserStep =
+  | { kind: "ai"; action: LoomBrowserAiAction }
+  | { kind: "nav"; action: "back" | "forward" | "reload" };
+
+function parseSingleBrowserStep(
+  rawKind: string,
+  item: Record<string, unknown>,
+): ParsedBrowserStep | { error: string } {
+  const kind = rawKind.trim().toLowerCase();
+  if (kind === "back" || kind === "forward" || kind === "reload") {
+    return { kind: "nav", action: kind };
+  }
+  if (kind === "click") {
+    const target = typeof item.target === "string" ? item.target.trim() : "";
+    if (!target) {
+      return { error: "target (e.g. '@e1' or CSS selector) is required for click." };
+    }
+    return { kind: "ai", action: { kind: "click", target } };
+  }
+  if (kind === "fill" || kind === "type") {
+    const target = typeof item.target === "string" ? item.target.trim() : "";
+    const text = typeof item.text === "string" ? item.text : "";
+    if (!target) return { error: `target is required for ${kind}.` };
+    return { kind: "ai", action: { kind, target, text } };
+  }
+  if (kind === "press") {
+    const key = typeof item.key === "string" ? item.key.trim() : "";
+    if (!key) return { error: "key (e.g. 'Enter') is required for press." };
+    return { kind: "ai", action: { kind: "press", key } };
+  }
+  if (kind === "scroll") {
+    const dir = item.direction;
+    const direction =
+      dir === "up" || dir === "down" || dir === "left" || dir === "right" ? dir : "down";
+    const amount = typeof item.amount === "number" ? item.amount : 600;
+    return { kind: "ai", action: { kind: "scroll", direction, amount } };
+  }
+  if (kind === "wait") {
+    return {
+      kind: "ai",
+      action: {
+        kind: "wait",
+        ...(typeof item.ms === "number" ? { ms: item.ms } : {}),
+        ...(typeof item.target === "string" && item.target.trim()
+          ? { selector: item.target.trim() }
+          : typeof item.selector === "string" && item.selector.trim()
+            ? { selector: item.selector.trim() }
+            : {}),
+      },
+    };
+  }
+  return {
+    error: `Unsupported browser interaction '${kind || "(empty)"}'. Use click, fill, type, press, scroll, wait, back, forward, or reload.`,
+  };
+}
+
 async function loomBrowserAct(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
   if (!scoped || !ctx.deps.dataDir) {
     return call.finish({ error: "Unable to resolve Loom workspace for this chat." });
   }
-  const kind = typeof call.args.action === "string" ? call.args.action.trim() : "";
   const { rawSessionId, nodeId } = resolveSessionArg(call);
   const projectId =
     typeof call.args.project_id === "string" ? call.args.project_id.trim() || undefined : undefined;
+  const locale = await resolveRunLocale(ctx);
   const engineDataRoot = resolve(ctx.deps.dataDir, "loom-engine");
   const browser = getSharedLoomBrowserService(engineDataRoot);
+  browser.setPolicyResolver((spaceId) => readWorkspaceBrowserProfiles(ctx.deps.dataDir, spaceId));
 
-  let action: LoomBrowserAiAction;
-  if (kind === "click") {
-    const target = typeof call.args.target === "string" ? call.args.target.trim() : "";
-    if (!target)
-      return call.finish({ error: "target (e.g. '@e1' or CSS selector) is required for click." });
-    action = { kind: "click", target };
-  } else if (kind === "fill" || kind === "type") {
-    const target = typeof call.args.target === "string" ? call.args.target.trim() : "";
-    const text = typeof call.args.text === "string" ? call.args.text : "";
-    if (!target) return call.finish({ error: `target is required for ${kind}.` });
-    action = { kind, target, text };
-  } else if (kind === "press") {
-    const key = typeof call.args.key === "string" ? call.args.key.trim() : "";
-    if (!key) return call.finish({ error: "key (e.g. 'Enter') is required for press." });
-    action = { kind: "press", key };
-  } else if (kind === "scroll") {
-    const dir = call.args.direction;
-    const direction =
-      dir === "up" || dir === "down" || dir === "left" || dir === "right" ? dir : "down";
-    const amount = typeof call.args.amount === "number" ? call.args.amount : 600;
-    action = { kind: "scroll", direction, amount };
-  } else if (kind === "wait") {
-    action = {
-      kind: "wait",
-      ...(typeof call.args.ms === "number" ? { ms: call.args.ms } : {}),
-      ...(typeof call.args.target === "string" && call.args.target.trim()
-        ? { selector: call.args.target.trim() }
-        : {}),
-    };
+  const steps: ParsedBrowserStep[] = [];
+  if (Array.isArray(call.args.actions) && call.args.actions.length > 0) {
+    for (const rawItem of call.args.actions) {
+      if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) {
+        return call.finish({ error: "Each item in actions[] must be an object." });
+      }
+      const item = rawItem as Record<string, unknown>;
+      const stepKind =
+        typeof item.kind === "string"
+          ? item.kind
+          : typeof item.action === "string"
+            ? item.action
+            : typeof item.type === "string"
+              ? item.type
+              : "";
+      const parsed = parseSingleBrowserStep(stepKind, item);
+      if ("error" in parsed) return call.finish({ error: parsed.error });
+      steps.push(parsed);
+    }
   } else {
-    return call.finish({
-      error: `Unsupported action '${kind}'. Use click, fill, type, press, scroll, or wait.`,
-    });
+    const rawKind =
+      typeof call.args.interaction === "string" && call.args.interaction.trim()
+        ? call.args.interaction
+        : typeof call.args.kind === "string" && call.args.kind.trim()
+          ? call.args.kind
+          : typeof call.args.action === "string" && call.args.action.trim().toLowerCase() !== "act"
+            ? call.args.action
+            : "";
+    const parsed = parseSingleBrowserStep(rawKind, call.args);
+    if ("error" in parsed) return call.finish({ error: parsed.error });
+    steps.push(parsed);
   }
 
   try {
     const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
-    const state = await browser.act(scopedSession, action);
-    if (nodeId && state.url) {
+    let lastState:
+      | Awaited<ReturnType<typeof browser.act>>
+      | Awaited<ReturnType<typeof browser.navigate>>
+      | undefined;
+    for (const step of steps) {
+      if (step.kind === "nav") {
+        lastState = await browser.navigate(
+          scopedSession,
+          { action: step.action, mode: "desktop" },
+          "desktop",
+          scoped.spaceKey,
+          { actor: "ai", locale },
+        );
+      } else {
+        lastState = await browser.act(scopedSession, step.action, { locale });
+      }
+    }
+    if (nodeId && lastState?.url) {
       await upsertBrowserNodeMetaOnCanvas(ctx, ctx.deps.dataDir, scoped.key, {
         projectId,
         nodeId,
-        url: state.url,
-        title: state.title || state.url,
-        mode: state.viewportMode,
+        url: lastState.url,
+        title: lastState.title || lastState.url,
+        mode: lastState.viewportMode,
       }).catch(() => undefined);
     }
     return call.finish({
       ok: true,
       session_id: rawSessionId,
       ...(nodeId ? { node_id: nodeId } : {}),
-      url: state.url,
-      title: state.title,
+      stepsExecuted: steps.length,
+      url: lastState?.url ?? "",
+      title: lastState?.title ?? "",
     });
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
@@ -320,19 +403,21 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
     typeof call.args.project_id === "string" ? call.args.project_id.trim() || undefined : undefined;
   const addToCanvas = call.args.add_to_canvas !== false;
 
+  const locale = await resolveRunLocale(ctx);
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
   const engineDataRoot = resolve(ctx.deps.dataDir, "loom-engine");
   const browser = getSharedLoomBrowserService(engineDataRoot);
+  browser.setPolicyResolver((spaceId) => readWorkspaceBrowserProfiles(ctx.deps.dataDir, spaceId));
   const scopedSession = scopedBrowserSessionId(scoped.spaceKey, rawSessionId);
 
   try {
     if (mode === "screenshot") {
       const fullPage = call.args.full_page === true;
-      const shot = await browser.captureScreenshot(scopedSession, { fullPage, actor: "ai" });
+      const shot = await browser.captureScreenshot(scopedSession, { fullPage, actor: "ai", locale });
       const title =
         typeof call.args.title === "string" && call.args.title.trim()
           ? call.args.title.trim()
-          : shot.title || "网页截屏";
+          : shot.title || pickLoomText(locale, "网页截屏", "Web Screenshot");
       const relPath = `inputs/collected/${Date.now()}-${slugTitle(title, "browser-shot")}.png`;
       const saved = await canvasStore.writeFile({
         agentId: scoped.key,
@@ -361,12 +446,16 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
     }
 
     if (mode === "text") {
-      const content = await browser.extractPageContent(scopedSession, { actor: "ai" });
+      const content = await browser.extractPageContent(scopedSession, { actor: "ai", locale });
       const title =
         typeof call.args.title === "string" && call.args.title.trim()
           ? call.args.title.trim()
-          : `${(content.title || "网页").slice(0, 28)} · 摘要`;
-      const markdown = `# ${content.title || title}\n\n来源：${content.url}\n\n${content.text}`;
+          : pickLoomText(
+              locale,
+              `${(content.title || "网页").slice(0, 28)} · 摘要`,
+              `${(content.title || "Webpage").slice(0, 28)} · Summary`,
+            );
+      const markdown = `# ${content.title || title}\n\n${pickLoomText(locale, "来源：", "Source: ")}${content.url}\n\n${content.text}`;
       let card: { nodeId: string; revision: number; projectId: string } | undefined;
       if (addToCanvas) {
         card = await upsertNodeOnCanvas(canvasStore, scoped.key, {
@@ -399,7 +488,7 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
     }
 
     if (mode === "images") {
-      const content = await browser.extractPageContent(scopedSession, { actor: "ai" });
+      const content = await browser.extractPageContent(scopedSession, { actor: "ai", locale });
       const explicitUrls = Array.isArray(call.args.image_urls)
         ? call.args.image_urls.filter(
             (u): u is string => typeof u === "string" && u.trim().length > 0,
@@ -423,9 +512,11 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
       for (let i = 0; i < urlsToSave.length; i += 1) {
         const imgUrl = urlsToSave[i]!;
         try {
-          const fetched = await browser.fetchImageBytes(scopedSession, imgUrl);
+          const fetched = await browser.fetchImageBytes(scopedSession, imgUrl, locale);
           const matched = content.images.find((item) => item.src === imgUrl);
-          const label = matched?.alt || `${content.title || "网页图片"}-${i + 1}`;
+          const label =
+            matched?.alt ||
+            `${content.title || pickLoomText(locale, "网页图片", "Web Image")}-${i + 1}`;
           const relPath = `inputs/collected/${Date.now()}-${i}-${slugTitle(label, "web-img")}${fetched.ext}`;
           const saved = await canvasStore.writeFile({
             agentId: scoped.key,
@@ -469,7 +560,8 @@ async function loomBrowserCollect(ctx: RunContext, call: ToolCall) {
 }
 
 async function loomBrowserUnified(ctx: RunContext, call: ToolCall) {
-  const rawAction = typeof call.args.action === "string" ? call.args.action.trim().toLowerCase() : "";
+  const rawAction =
+    typeof call.args.action === "string" ? call.args.action.trim().toLowerCase() : "";
   switch (rawAction) {
     case "open":
     case "navigate":
@@ -490,10 +582,165 @@ async function loomBrowserUnified(ctx: RunContext, call: ToolCall) {
   }
 }
 
+async function loomUserChrome(ctx: RunContext, call: ToolCall) {
+  const action = typeof call.args.action === "string" ? call.args.action.trim().toLowerCase() : "";
+  const explicitCdp =
+    typeof call.args.cdp === "string" || typeof call.args.cdp === "number"
+      ? call.args.cdp
+      : undefined;
+  const savedCdp =
+    explicitCdp === undefined
+      ? readWorkspaceBrowserPreference(ctx.deps.dataDir, ctx.run.spaceId).userChromeCdp
+      : undefined;
+  const cdp = explicitCdp ?? savedCdp;
+  const chrome = getSharedUserChromeService();
+  const conn = cdp !== undefined ? { cdp } : undefined;
+
+  try {
+    switch (action) {
+      case "status": {
+        const result = await chrome.status(conn);
+        return call.finish({ ok: result.connected, ...result });
+      }
+      case "tabs": {
+        const result = await chrome.listTabs(conn);
+        return call.finish({ ok: true, count: result.tabs.length, tabs: result.tabs });
+      }
+      case "switch_tab": {
+        const tabIndex = Number(call.args.tab_index);
+        const result = await chrome.switchTab(tabIndex, conn);
+        return call.finish({ ok: true, ...result });
+      }
+      case "close_tab": {
+        const tabIndex = Number(call.args.tab_index);
+        const result = await chrome.closeTab(tabIndex, conn);
+        return call.finish({ ok: true, ...result });
+      }
+      case "open": {
+        const url = typeof call.args.url === "string" ? call.args.url.trim() : "";
+        const newTab = call.args.new_tab !== false;
+        const result = await chrome.open(url, { ...conn, newTab });
+        return call.finish({ ok: true, ...result });
+      }
+      case "snapshot": {
+        const interactive = call.args.interactive !== false;
+        const annotate = call.args.annotate === true;
+        const result = await chrome.snapshot({ ...conn, interactive, annotate });
+        const payload = {
+          ok: true,
+          url: result.url,
+          title: result.title,
+          truncated: result.truncated,
+          snapshot: result.snapshot,
+        };
+        if (result.screenshot && ctx.computer.acceptsImages) {
+          return call.finish({
+            kind: "agent_tool_result",
+            content: [
+              { type: "text", text: JSON.stringify(payload) },
+              {
+                type: "image",
+                data: result.screenshot.bytes.toString("base64"),
+                mimeType: result.screenshot.mimeType,
+              },
+            ],
+          });
+        }
+        return call.finish(payload);
+      }
+      case "act": {
+        const rawActions = Array.isArray(call.args.actions)
+          ? (call.args.actions as UserChromeActionInput[])
+          : [];
+        const snapshotAfter = call.args.snapshot_after !== false;
+        const result = await chrome.act(rawActions, { ...conn, snapshotAfter });
+        return call.finish({ ok: true, ...result });
+      }
+      case "text": {
+        const result = await chrome.readText(conn);
+        return call.finish({ ok: true, ...result });
+      }
+      case "screenshot": {
+        const annotate = call.args.annotate === true;
+        const fullPage = call.args.full_page === true;
+        const saveToCanvas = call.args.save_to_canvas === true;
+        const result = await chrome.screenshot({ ...conn, annotate, fullPage });
+        let savedPath: string | undefined;
+        let cardId: string | undefined;
+        let projectId: string | undefined;
+        if (saveToCanvas && ctx.deps.dataDir) {
+          const scoped = scopedKeyForRun(ctx);
+          if (scoped) {
+            const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+            const requestedProjectId =
+              typeof call.args.project_id === "string" ? call.args.project_id : undefined;
+            projectId = await resolveTargetProjectId(canvasStore, scoped.key, requestedProjectId);
+            const locale = await resolveRunLocale(ctx);
+            const title =
+              (typeof call.args.title === "string" && call.args.title.trim()) ||
+              result.title ||
+              pickLoomText(locale, "Chrome 截图", "Chrome Screenshot");
+            const relPath = `inputs/collected/${Date.now()}-${slugTitle(title, "chrome-shot")}.png`;
+            const saved = await canvasStore.writeFile({
+              agentId: scoped.key,
+              path: relPath,
+              base64: result.bytes.toString("base64"),
+            });
+            savedPath = saved.path;
+            const dims = imageSizeOfBytes(result.bytes);
+            const card = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+              projectId,
+              title: title.slice(0, 48),
+              kind: "image",
+              filePath: saved.path,
+              ...(dims ? { naturalWidth: dims.width, naturalHeight: dims.height } : {}),
+            });
+            cardId = card.nodeId;
+          }
+        }
+        const payload = {
+          ok: true,
+          url: result.url,
+          title: result.title,
+          bytes: result.bytes.byteLength,
+          ...(savedPath ? { path: savedPath } : {}),
+          ...(cardId ? { card_id: cardId, project_id: projectId } : {}),
+        };
+        if (ctx.computer.acceptsImages) {
+          return call.finish({
+            kind: "agent_tool_result",
+            content: [
+              { type: "text", text: JSON.stringify(payload) },
+              {
+                type: "image",
+                data: result.bytes.toString("base64"),
+                mimeType: result.mimeType,
+              },
+            ],
+          });
+        }
+        return call.finish(payload);
+      }
+      case "eval": {
+        const expression = typeof call.args.expression === "string" ? call.args.expression : "";
+        const result = await chrome.evalJs(expression, conn);
+        return call.finish({ ok: true, ...result });
+      }
+      default:
+        return call.finish({
+          error: `Unsupported loom_user_chrome action '${action || "(empty)"}'. Use status, tabs, switch_tab, close_tab, open, snapshot, act, text, screenshot, or eval.`,
+        });
+    }
+  } catch (error) {
+    return call.finish({ error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 export const loomBrowserToolHandlers: ToolHandlers = {
   loom_browser: loomBrowserUnified,
   loom_browser_open: loomBrowserOpen,
   loom_browser_snapshot: loomBrowserSnapshot,
   loom_browser_act: loomBrowserAct,
   loom_browser_collect: loomBrowserCollect,
+  loom_user_chrome: loomUserChrome,
 };

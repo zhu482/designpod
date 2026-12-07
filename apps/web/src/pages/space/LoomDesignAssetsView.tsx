@@ -1,3 +1,5 @@
+import { useLingui } from "@lingui/react/macro";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "@loom/canvas-workbench";
 import type {
   DesignSystemAsset,
   DesignSystemAssetSummary,
@@ -8,17 +10,21 @@ import {
   FailureStateCard,
   humanizeUiError,
   InlineFieldError,
+  ListSearchInput,
   Spinner,
   toast,
 } from "@opendesignbot/ui-web";
 import {
   ArrowLeft,
+  BookmarkCheck,
+  BookmarkPlus,
+  Compass,
   Download,
   FileCode2,
-  Film,
   Globe,
   Image as ImageIcon,
   Layers,
+  LoaderCircle,
   Plus,
   Search,
   Sparkles,
@@ -26,19 +32,41 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useConfirm } from "../../components/ConfirmDialog";
+import type { MiniSpecimenPalette } from "../../components/design-system/DesignSystemVisualizerCard";
 import {
   DesignSystemBrandMark,
   DesignSystemMiniScreen,
   DesignSystemVisualizerCard,
-  type MiniSpecimenPalette,
 } from "../../components/design-system/DesignSystemVisualizerCard";
+import {
+  type DesignSystemFilterState,
+  EMPTY_DESIGN_SYSTEM_FILTERS,
+  listActiveDesignSystemFilterChips,
+  matchesDesignSystemFilters,
+} from "../../components/design-system/design-system-filters";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 
 type SourceFilter = "all" | "preset" | "custom";
 type ToneFilter = "all" | "light" | "dark";
-type CreateMode = "url" | "image" | "video" | "markdown";
+type CreateMode = "url" | "image" | "markdown";
 const GALLERY_PAGE_SIZE = 24;
+
+function findScrollContainer(el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null;
+  const rkScroll = el.closest(".rk-scroll") as HTMLElement | null;
+  if (rkScroll) return rkScroll;
+  let cur: HTMLElement | null = el;
+  while (cur) {
+    const overflowY = window.getComputedStyle(cur).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") {
+      return cur;
+    }
+    cur = cur.parentElement;
+  }
+  return null;
+}
 
 function fileToBase64(file: File): Promise<string> {
   return file.arrayBuffer().then((buffer) => {
@@ -95,22 +123,61 @@ function summaryToMiniPalette(item: DesignSystemAssetSummary): MiniSpecimenPalet
   };
 }
 
+export type DesignAssetsScope = "all" | "market" | "library";
+
 export interface LoomDesignAssetsViewProps {
   readonly embedded?: boolean;
+  /**
+   * - `"all"` (default): shows both official presets and personal assets (standalone view).
+   * - `"market"`: shows official/public curated design systems inside 灵感 → 设计规范, with one-click adopt to Library.
+   * - `"library"`: shows ONLY user-owned design systems (created, extracted, or adopted from 灵感) inside 资料库 → 设计规范.
+   */
+  readonly scope?: DesignAssetsScope;
+  readonly hideToolbar?: boolean;
+  readonly externalQuery?: string;
+  readonly externalToneFilter?: ToneFilter;
+  readonly externalTagFilter?: string;
+  readonly externalFilters?: DesignSystemFilterState;
+  readonly createModalSignal?: number;
   readonly onCountChange?: (count: number) => void;
+  readonly onAssetsLoaded?: (assets: readonly DesignSystemAssetSummary[]) => void;
+  readonly onClearExternalFilters?: () => void;
+  readonly onRemoveExternalFilter?: (key: keyof DesignSystemFilterState) => void;
+  readonly onBrowseMarket?: () => void;
+  readonly onSelectTag?: (tag: string) => void;
+  readonly onUseInChat?: (
+    asset: Pick<DesignSystemAssetSummary, "id" | "name" | "description">,
+  ) => void;
 }
 
 const DESIGN_SYSTEMS_CACHE_TTL_MS = 60_000;
-let cachedDesignSystemsList: { at: number; assets: readonly DesignSystemAssetSummary[] } | null = null;
+let cachedDesignSystemsList: { at: number; assets: readonly DesignSystemAssetSummary[] } | null =
+  null;
 
 /**
  * Refero-inspired Editorial Design Assets Gallery & Detail View.
- * Embedded cleanly inside Loom's Library ("设计资产" modality tab).
+ * Renders as:
+ * - Public curated market under 灵感 → 画廊 → 设计规范 (`scope="market"`)
+ * - Personal design assets under 资料库 → 设计规范 (`scope="library"`)
  */
 export function LoomDesignAssetsView({
   embedded = false,
+  scope = "all",
+  hideToolbar = false,
+  externalQuery,
+  externalToneFilter,
+  externalTagFilter,
+  externalFilters,
+  createModalSignal,
   onCountChange,
+  onAssetsLoaded,
+  onClearExternalFilters,
+  onRemoveExternalFilter,
+  onBrowseMarket,
+  onSelectTag,
+  onUseInChat,
 }: LoomDesignAssetsViewProps = {}) {
+  const { i18n, t } = useLingui();
   const isTestMode =
     typeof import.meta !== "undefined" &&
     (import.meta as { env?: { MODE?: string } }).env?.MODE === "test";
@@ -130,10 +197,34 @@ export function LoomDesignAssetsView({
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
   const [toneFilter, setToneFilter] = useState<ToneFilter>("all");
   const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE);
+  const rootContainerRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const savedScrollTopRef = useRef<number | null>(null);
+  const prevSelectedIdRef = useRef<string | null>(null);
+  const detailRequestSeqRef = useRef(0);
+  const filterInitRef = useRef(false);
 
   const [selectedAsset, setSelectedAsset] = useState<DesignSystemAsset | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [adoptingId, setAdoptingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const lastCreateSignalRef = useRef(createModalSignal ?? 0);
+
+  const effectiveQuery = externalQuery !== undefined ? externalQuery : query;
+  const effectiveToneFilter =
+    externalFilters !== undefined
+      ? externalFilters.tone
+      : externalToneFilter !== undefined
+        ? externalToneFilter
+        : toneFilter;
+  const effectiveTagFilter = (externalTagFilter ?? "").trim().toLowerCase();
+  const mergedFilters = useMemo<DesignSystemFilterState>(
+    () =>
+      externalFilters
+        ? { ...externalFilters, tone: effectiveToneFilter }
+        : { ...EMPTY_DESIGN_SYSTEM_FILTERS, tone: effectiveToneFilter },
+    [externalFilters, effectiveToneFilter],
+  );
 
   // Create modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -148,6 +239,26 @@ export function LoomDesignAssetsView({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mdFileInputRef = useRef<HTMLInputElement>(null);
 
+  const countForScope = useCallback(
+    (list: readonly DesignSystemAssetSummary[]) => {
+      if (scope === "library") return list.filter((item) => !item.isPreset).length;
+      if (scope === "market") return list.filter((item) => item.isPreset).length;
+      return list.length;
+    },
+    [scope],
+  );
+
+  useEffect(() => {
+    if (!onAssetsLoaded) return;
+    if (scope === "market") {
+      onAssetsLoaded(assets.filter((item) => item.isPreset));
+    } else if (scope === "library") {
+      onAssetsLoaded(assets.filter((item) => !item.isPreset));
+    } else {
+      onAssetsLoaded(assets);
+    }
+  }, [assets, onAssetsLoaded, scope]);
+
   const loadList = useCallback(
     async (silent = false, force = false) => {
       if (
@@ -157,7 +268,7 @@ export function LoomDesignAssetsView({
         Date.now() - cachedDesignSystemsList.at < DESIGN_SYSTEMS_CACHE_TTL_MS
       ) {
         setAssets(cachedDesignSystemsList.assets);
-        onCountChange?.(cachedDesignSystemsList.assets.length);
+        onCountChange?.(countForScope(cachedDesignSystemsList.assets));
         setLoading(false);
         return;
       }
@@ -169,34 +280,121 @@ export function LoomDesignAssetsView({
           cachedDesignSystemsList = { at: Date.now(), assets: res.assets };
         }
         setAssets(res.assets);
-        onCountChange?.(res.assets.length);
+        onCountChange?.(countForScope(res.assets));
       } catch (err) {
         if (!silent) {
-          setError(err instanceof Error ? err.message : "加载设计资产列表失败");
+          setError(err instanceof Error ? err.message : t`Failed to load design systems`);
         }
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [isTestMode, onCountChange],
+    [countForScope, isTestMode, onCountChange],
   );
 
   useEffect(() => {
     void loadList();
   }, [loadList]);
 
-  const openDetail = useCallback(async (id: string) => {
-    setLoadingDetail(true);
-    setError(null);
-    try {
-      const res = await loomDesignSystemsApi.get(id);
-      setSelectedAsset(res.asset);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "加载设计资产详情失败");
-    } finally {
-      setLoadingDetail(false);
+  useEffect(() => {
+    return onLoomCanvasEvent("loom:design-systems-updated", (detail) => {
+      if (
+        detail &&
+        typeof detail === "object" &&
+        (detail as { action?: string }).action === "market-delete" &&
+        scope === "market"
+      ) {
+        return;
+      }
+      cachedDesignSystemsList = null;
+      void loadList(true, true);
+    });
+  }, [loadList, scope]);
+
+  useEffect(() => {
+    const nextSig = createModalSignal ?? 0;
+    if (nextSig > lastCreateSignalRef.current) {
+      lastCreateSignalRef.current = nextSig;
+      resetCreateModal();
+      setShowCreateModal(true);
     }
-  }, []);
+  }, [createModalSignal]);
+
+  const adoptedNameSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of assets) {
+      if (!item.isPreset) {
+        set.add(item.name.trim().toLowerCase());
+      }
+    }
+    return set;
+  }, [assets]);
+
+  const handleAdoptToLibrary = useCallback(
+    async (item: { id: string; name: string; coverImageUrl?: string; brandIconUrl?: string }) => {
+      if (adoptingId) return;
+      setAdoptingId(item.id);
+      setError(null);
+      try {
+        const detailRes = await loomDesignSystemsApi.get(item.id);
+        const detail = detailRes.asset;
+        const customTags = [
+          ...detail.tags.filter(
+            (tag) => !["官方精选", "官方预置", "Official Pick", "Official Preset"].includes(tag),
+          ),
+          t`From Inspiration`,
+        ];
+        const imported = await loomDesignSystemsApi.importMarkdown({
+          name: detail.name,
+          markdown: detail.markdown,
+          source: detail.source,
+          tags: [...new Set(customTags)],
+          ...(detail.coverImageUrl || item.coverImageUrl
+            ? { coverImageUrl: detail.coverImageUrl ?? item.coverImageUrl }
+            : {}),
+          ...(detail.brandIconUrl || item.brandIconUrl
+            ? { brandIconUrl: detail.brandIconUrl ?? item.brandIconUrl }
+            : {}),
+        });
+        cachedDesignSystemsList = null;
+        emitLoomCanvasEvent("loom:design-systems-updated", { assetId: imported.asset.id });
+        await loadList(true, true);
+        toast.success(t`Saved "${detail.name}" to Library`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : t`Failed to save to Library`;
+        setError(msg);
+        toast.error(humanizeUiError(err, t`Failed to save to Library`));
+      } finally {
+        setAdoptingId(null);
+      }
+    },
+    [adoptingId, loadList, t],
+  );
+
+  const openDetail = useCallback(
+    async (id: string) => {
+      if (!selectedAsset) {
+        const scroller = findScrollContainer(rootContainerRef.current);
+        savedScrollTopRef.current = scroller ? scroller.scrollTop : window.scrollY;
+      }
+      const seq = ++detailRequestSeqRef.current;
+      setLoadingDetail(true);
+      setError(null);
+      try {
+        const res = await loomDesignSystemsApi.get(id);
+        if (seq !== detailRequestSeqRef.current) return;
+        setSelectedAsset(res.asset);
+      } catch (err) {
+        if (seq !== detailRequestSeqRef.current) return;
+        setError(err instanceof Error ? err.message : t`Failed to load design system details`);
+      } finally {
+        if (seq === detailRequestSeqRef.current) {
+          setLoadingDetail(false);
+        }
+      }
+    },
+    [selectedAsset],
+  );
 
   const counts = useMemo(() => {
     let preset = 0;
@@ -209,41 +407,97 @@ export function LoomDesignAssetsView({
   }, [assets]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return assets.filter((item) => {
-      const isDark =
-        item.previewTheme?.isDark ??
-        /dark|暗黑/i.test(`${item.materialArchetype} ${item.tags.join(" ")}`);
-      if (sourceFilter === "preset" && !item.isPreset) return false;
-      if (sourceFilter === "custom" && item.isPreset) return false;
-      if (toneFilter === "dark" && !isDark) return false;
-      if (toneFilter === "light" && isDark) return false;
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.displayFont.toLowerCase().includes(q) ||
-        item.materialArchetype.toLowerCase().includes(q) ||
-        item.tags.some((tag) => tag.toLowerCase().includes(q))
-      );
+      if (scope === "market" && !item.isPreset) return false;
+      if (scope === "library" && item.isPreset) return false;
+      if (scope === "all") {
+        if (sourceFilter === "preset" && !item.isPreset) return false;
+        if (sourceFilter === "custom" && item.isPreset) return false;
+      }
+      return matchesDesignSystemFilters(item, mergedFilters, effectiveQuery, effectiveTagFilter);
     });
-  }, [assets, sourceFilter, toneFilter, query]);
+  }, [assets, scope, sourceFilter, mergedFilters, effectiveTagFilter, effectiveQuery]);
+
+  const activeChips = useMemo(
+    () => listActiveDesignSystemFilterChips(mergedFilters),
+    [mergedFilters],
+  );
+  const scopeTotalCount = useMemo(() => countForScope(assets), [assets, countForScope]);
 
   useEffect(() => {
     setVisibleCount(GALLERY_PAGE_SIZE);
-  }, [sourceFilter, toneFilter, query]);
+    if (!filterInitRef.current) {
+      filterInitRef.current = true;
+      return;
+    }
+    savedScrollTopRef.current = null;
+    setSelectedAsset((prev) => (prev ? null : prev));
+    const scroller = findScrollContainer(rootContainerRef.current);
+    if (scroller) scroller.scrollTop = 0;
+  }, [scope, sourceFilter, mergedFilters, effectiveTagFilter, effectiveQuery]);
 
-  const visibleItems = useMemo(
-    () => filtered.slice(0, visibleCount),
-    [filtered, visibleCount],
-  );
+  useLayoutEffect(() => {
+    const prevId = prevSelectedIdRef.current;
+    const nextId = selectedAsset?.id ?? null;
+    prevSelectedIdRef.current = nextId;
+
+    const scroller = findScrollContainer(rootContainerRef.current);
+
+    if (!prevId && nextId) {
+      if (scroller) {
+        scroller.scrollTop = 0;
+      } else {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+      return undefined;
+    }
+
+    if (prevId && !nextId && savedScrollTopRef.current !== null) {
+      const targetTop = savedScrollTopRef.current;
+      savedScrollTopRef.current = null;
+      const applyScroll = () => {
+        const currentScroller = findScrollContainer(rootContainerRef.current);
+        if (currentScroller) {
+          currentScroller.scrollTop = targetTop;
+        } else {
+          window.scrollTo({ top: targetTop, behavior: "auto" });
+        }
+      };
+      applyScroll();
+      const rafId = window.requestAnimationFrame(applyScroll);
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    return undefined;
+  }, [selectedAsset]);
+
+  useEffect(() => {
+    if (!selectedAsset || showCreateModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      setSelectedAsset(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedAsset, showCreateModal]);
+
+  const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const hasMore = visibleCount < filtered.length;
 
   useEffect(() => {
-    if (!hasMore) return;
+    if (!hasMore || loading || loadingDetail || selectedAsset) return;
     const node = loadMoreRef.current;
     if (!node) return;
-    const scrollRoot = node.closest(".rk-scroll") as HTMLElement | null;
+
+    const scrollRoot = findScrollContainer(node);
 
     const loadNextPage = () => {
       setVisibleCount((prev) => Math.min(filtered.length, prev + GALLERY_PAGE_SIZE));
@@ -257,24 +511,35 @@ export function LoomDesignAssetsView({
             loadNextPage();
           }
         },
-        { root: scrollRoot, rootMargin: "420px 0px" },
+        { root: scrollRoot, rootMargin: "480px 0px" },
       );
       observer.observe(node);
     }
 
-    const onScroll = () => {
-      if (!scrollRoot) return;
-      if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 480) {
-        loadNextPage();
+    const checkNearBottom = () => {
+      if (scrollRoot) {
+        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 520) {
+          loadNextPage();
+        }
+      } else {
+        const rect = node.getBoundingClientRect();
+        if (rect.top <= window.innerHeight + 480) {
+          loadNextPage();
+        }
       }
     };
-    scrollRoot?.addEventListener("scroll", onScroll, { passive: true });
+
+    const scrollTarget: HTMLElement | Window = scrollRoot ?? window;
+    scrollTarget.addEventListener("scroll", checkNearBottom, { passive: true });
+    // Also trigger if viewport is tall enough that sentinel is already near bottom
+    const rafId = window.requestAnimationFrame(checkNearBottom);
 
     return () => {
+      window.cancelAnimationFrame(rafId);
       observer?.disconnect();
-      scrollRoot?.removeEventListener("scroll", onScroll);
+      scrollTarget.removeEventListener("scroll", checkNearBottom);
     };
-  }, [hasMore, filtered.length, visibleCount]);
+  }, [hasMore, filtered.length, visibleCount, loading, loadingDetail, selectedAsset]);
 
   async function handleExport(id: string) {
     setError(null);
@@ -292,25 +557,56 @@ export function LoomDesignAssetsView({
         res.bundle.files["tokens.css"],
         "text/css;charset=utf-8",
       );
-      toast.success("已导出 DESIGN.md 与 tokens.css");
+      toast.success(t`Exported DESIGN.md and tokens.css`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "导出规范包失败");
+      setError(err instanceof Error ? err.message : t`Failed to export bundle`);
     }
   }
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
   async function handleDelete(item: { id: string; name: string; isPreset: boolean }) {
-    if (item.isPreset) {
-      setError("官方精选样板受保护，不可直接删除。");
+    if (deletingId) return;
+    const allowPresetDelete = scope === "market";
+    if (item.isPreset && !allowPresetDelete) {
+      setError(t`Official featured presets are protected and cannot be deleted directly.`);
       return;
     }
+    const ok = await confirm({
+      title: t`Delete design system "${item.name}"?`,
+      description: item.isPreset
+        ? t`This will remove the featured preset from the market and add it to the server sync deletion list. This cannot be undone.`
+        : t`This will permanently remove the design system and its version history. This cannot be undone.`,
+      confirmLabel: t`Delete`,
+    });
+    if (!ok) return;
+    setDeletingId(item.id);
     setError(null);
     try {
-      await loomDesignSystemsApi.remove(item.id);
+      await loomDesignSystemsApi.remove(item.id, item.isPreset && allowPresetDelete);
       if (selectedAsset?.id === item.id) setSelectedAsset(null);
-      await loadList(false, true);
-      toast.success(`已删除设计资产「${item.name}」`);
+      // Update list in-place to preserve exact scroll position during rapid manual curation!
+      setAssets((prev) => {
+        const next = prev.filter((a) => a.id !== item.id);
+        if (!isTestMode) {
+          cachedDesignSystemsList = { at: Date.now(), assets: next };
+        }
+        onCountChange?.(countForScope(next));
+        return next;
+      });
+      emitLoomCanvasEvent("loom:design-systems-updated", {
+        assetId: item.id,
+        action: item.isPreset ? "market-delete" : "delete",
+      });
+      toast.success(
+        item.isPreset
+          ? t`Deleted "${item.name}" (added to server sync deletion list)`
+          : t`Deleted design system "${item.name}"`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "删除设计资产失败");
+      setError(err instanceof Error ? err.message : t`Failed to delete design system`);
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -321,9 +617,9 @@ export function LoomDesignAssetsView({
       const res = await loomDesignSystemsApi.rollback(selectedAsset.id, versionId);
       setSelectedAsset(res.asset);
       await loadList(false, true);
-      toast.success(`已回退至版本 ${versionId}`);
+      toast.success(t`Rolled back to version ${versionId}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "版本回退失败");
+      setError(err instanceof Error ? err.message : t`Failed to roll back version`);
     }
   }
 
@@ -344,7 +640,7 @@ export function LoomDesignAssetsView({
       if (createMode === "url") {
         const cleanUrl = createUrl.trim();
         if (!/^https?:\/\//i.test(cleanUrl)) {
-          throw new Error("请输入以 http:// 或 https:// 开头的有效网址");
+          throw new Error(t`Enter a valid URL starting with http:// or https://`);
         }
         const res = await loomDesignSystemsApi.extract({
           mode: "url",
@@ -353,15 +649,13 @@ export function LoomDesignAssetsView({
           ...(createName.trim() ? { name: createName.trim() } : {}),
         });
         created = res.asset;
-      } else if (createMode === "image" || createMode === "video") {
+      } else if (createMode === "image") {
         if (!selectedFile) {
-          throw new Error(
-            createMode === "image" ? "请先选择一张参考图片" : "请先选择一段参考视频",
-          );
+          throw new Error(t`Select a reference image first`);
         }
         const base64 = await fileToBase64(selectedFile);
         const res = await loomDesignSystemsApi.extract({
-          mode: createMode,
+          mode: "image",
           base64,
           filename: selectedFile.name,
           mime: selectedFile.type,
@@ -371,7 +665,7 @@ export function LoomDesignAssetsView({
         created = res.asset;
       } else {
         if (!createMarkdown.trim()) {
-          throw new Error("请粘贴或上传 DESIGN.md 内容");
+          throw new Error(t`Paste or upload DESIGN.md content`);
         }
         const res = await loomDesignSystemsApi.importMarkdown({
           markdown: createMarkdown,
@@ -382,341 +676,551 @@ export function LoomDesignAssetsView({
 
       setShowCreateModal(false);
       resetCreateModal();
+      cachedDesignSystemsList = null;
+      emitLoomCanvasEvent("loom:design-systems-updated", { assetId: created.id });
       await loadList(false, true);
+      savedScrollTopRef.current = 0;
       setSelectedAsset(created);
-      toast.success(`设计资产「${created.name}」已生成并通过 ${created.audit.totalScore}/100 体检`);
+      toast.success(
+        t`Design system "${created.name}" created and scored ${created.audit.totalScore}/100`,
+      );
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "提取或导入失败");
+      setCreateError(err instanceof Error ? err.message : t`Failed to extract or import`);
     } finally {
       setCreating(false);
     }
   }
 
-  // Detail View (Refero Editorial Detail Layout)
-  if (selectedAsset) {
-    return (
-      <div
-        className={
-          embedded
-            ? "flex shrink-0 flex-col pt-1 pb-12"
-            : "rk-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5"
-        }
-      >
-        <div className="mx-auto mb-3 flex w-full max-w-[1160px] items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setSelectedAsset(null)}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>返回全部设计资产</span>
-          </button>
-        </div>
-
-        {error ? (
-          <FailureStateCard
-            variant="bar"
-            className="mx-auto mb-4 w-full max-w-[1160px]"
-            error={error}
-            reason={humanizeUiError(error)}
-            onDismiss={() => setError(null)}
-          />
-        ) : null}
-
-        <DesignSystemVisualizerCard
-          asset={selectedAsset}
-          onRollbackVersion={handleRollback}
-          onExport={() => void handleExport(selectedAsset.id)}
-          onDelete={() => void handleDelete(selectedAsset)}
-        />
-      </div>
-    );
-  }
-
-  // Refero-Style Gallery Grid View
+  // Keep gallery grid mounted (hidden) while Detail View is active so returning restores exact scroll & cached images instantly
   return (
     <div
+      ref={rootContainerRef}
       className={
         embedded
           ? "flex shrink-0 flex-col pt-1 pb-12"
           : "rk-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5"
       }
     >
-      {/* Clean Top Controls Bar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex h-9 w-72 max-w-full items-center gap-2 rounded-full border border-border/80 bg-card px-3.5 text-muted-foreground shadow-[0_2px_8px_rgba(20,21,24,0.03)]">
-            <Search className="size-3.5 shrink-0 opacity-70" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索风格、字体、材质或标签…"
-              className="min-w-0 flex-1 bg-transparent text-body-sm text-foreground placeholder:text-faint-foreground outline-none"
+      {/* Detail View (Refero Editorial Detail Layout) */}
+      {selectedAsset ? (
+        <div className="flex flex-col">
+          <div className="mx-auto mb-3 flex w-full max-w-[1160px] items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setSelectedAsset(null)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" />
+              <span>
+                {scope === "market"
+                  ? t`Back to design system market`
+                  : scope === "library"
+                    ? t`Back to my design systems`
+                    : t`Back to all design systems`}
+              </span>
+            </button>
+
+            {selectedAsset.isPreset ? (
+              <button
+                type="button"
+                disabled={adoptingId === selectedAsset.id}
+                onClick={() => void handleAdoptToLibrary(selectedAsset)}
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-4 text-body-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60"
+              >
+                {adoptingId === selectedAsset.id ? (
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                ) : adoptedNameSet.has(selectedAsset.name.trim().toLowerCase()) ? (
+                  <BookmarkCheck className="size-3.5" />
+                ) : (
+                  <BookmarkPlus className="size-3.5" />
+                )}
+                <span>
+                  {adoptingId === selectedAsset.id
+                    ? t`Saving…`
+                    : adoptedNameSet.has(selectedAsset.name.trim().toLowerCase())
+                      ? t`Save another copy to Library`
+                      : t`Save to Library`}
+                </span>
+              </button>
+            ) : null}
+          </div>
+
+          {error ? (
+            <FailureStateCard
+              variant="bar"
+              className="mx-auto mb-4 w-full max-w-[1160px]"
+              error={error}
+              reason={humanizeUiError(error)}
+              onDismiss={() => setError(null)}
             />
-          </div>
+          ) : null}
 
-          <div
-            role="group"
-            aria-label="设计资产来源筛选"
-            className="inline-flex items-center gap-0.5 rounded-full bg-muted/85 p-0.5"
-          >
-            {(
-              [
-                { id: "all", label: `全部 ${counts.all}` },
-                { id: "preset", label: `官方精选 ${counts.preset}` },
-                { id: "custom", label: `我的提取 ${counts.custom}` },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setSourceFilter(f.id)}
-                className={`h-7 whitespace-nowrap rounded-full px-3 text-[12px] font-medium tabular-nums transition-all ${
-                  sourceFilter === f.id
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          <div
-            role="group"
-            aria-label="设计资产明暗筛选"
-            className="inline-flex items-center gap-0.5 rounded-full bg-muted/70 p-0.5"
-          >
-            {(
-              [
-                { id: "all", label: "全部色系" },
-                { id: "light", label: "浅色" },
-                { id: "dark", label: "暗黑" },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setToneFilter(t.id)}
-                className={`h-7 whitespace-nowrap rounded-full px-2.5 text-[11.5px] font-medium transition-all ${
-                  toneFilter === t.id
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <DesignSystemVisualizerCard
+            asset={selectedAsset}
+            allowDeletePreset={scope === "market"}
+            onUseInChat={onUseInChat ? () => onUseInChat(selectedAsset) : undefined}
+            onSelectTag={(tag) => {
+              setSelectedAsset(null);
+              if (onSelectTag) {
+                onSelectTag(tag);
+              } else {
+                setQuery(tag);
+              }
+            }}
+            onRollbackVersion={handleRollback}
+            onExport={() => void handleExport(selectedAsset.id)}
+            onDelete={() => void handleDelete(selectedAsset)}
+          />
         </div>
-
-        <Button
-          size="sm"
-          onClick={() => {
-            resetCreateModal();
-            setShowCreateModal(true);
-          }}
-          className="h-9 gap-1.5 rounded-full px-4 shadow-[0_4px_14px_rgba(20,21,24,0.14)]"
-        >
-          <Plus className="size-4" />
-          <span>新建设计资产</span>
-        </Button>
-      </div>
-
-      {error ? (
-        <FailureStateCard
-          variant="bar"
-          className="mb-4"
-          error={error}
-          reason={humanizeUiError(error)}
-          onDismiss={() => setError(null)}
-        />
       ) : null}
 
-      {loading || loadingDetail ? (
-        <div className="grid flex-1 place-items-center py-20 text-body-sm text-muted-foreground">
-          <Spinner aria-label="正在加载设计资产…" />
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="grid flex-1 place-items-center py-16 text-center">
-          <div className="max-w-sm">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-              <Layers className="size-5" />
-            </div>
-            <h2 className="text-body-lg font-semibold text-foreground">
-              {sourceFilter === "custom" && counts.custom === 0
-                ? "还没有自己提取的设计资产"
-                : "暂无匹配的设计资产"}
-            </h2>
-            <p className="mt-1 text-body-sm text-muted-foreground">
-              {sourceFilter === "custom" && counts.custom === 0
-                ? "官方预置风格都在「官方精选」里；点击右上角「新建设计资产」，贴入网址、上传参考图/视频或导入 DESIGN.md，你的专属资产就会收录在这里。"
-                : "点击右上角「新建设计资产」，贴入网址、上传参考图/视频或导入 DESIGN.md 即可生成可视化设计规范。"}
-            </p>
-          </div>
-        </div>
-      ) : (
-        /* Refero-Style Spacious 2-Column Editorial Style Cards (Chunked Progressive Load) */
-        <>
-          <div className="grid grid-cols-1 gap-x-6 gap-y-8 lg:grid-cols-2">
-            {visibleItems.map((item) => {
-            const palette = summaryToMiniPalette(item);
-            const dots =
-              item.previewTheme?.dots && item.previewTheme.dots.length > 0
-                ? item.previewTheme.dots
-                : item.previewSwatches.map((s) => s.value);
+      {/* Refero-Style Gallery Grid View (stays mounted while detail is open to preserve scroll position) */}
+      <div
+        className={selectedAsset ? "hidden" : "flex min-h-0 flex-1 flex-col"}
+        aria-hidden={selectedAsset ? true : undefined}
+      >
+        {/* Clean Top Controls Bar */}
+        {!hideToolbar ? (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ListSearchInput
+                query={query}
+                setQuery={setQuery}
+                label={t`Search design systems`}
+                placeholder={
+                  scope === "library"
+                    ? t`Search my design systems, fonts, or tags…`
+                    : t`Search styles, fonts, materials, or tags…`
+                }
+                shape="pill"
+                size="default"
+                surface="card"
+                className="w-72 max-w-full"
+              />
 
-            return (
-              <article key={item.id} className="group flex flex-col">
-                {/* Living Style Specimen Card Frame (Refero Signature!) */}
+              {scope === "all" ? (
+                <div
+                  role="group"
+                  aria-label={t`Design system source filter`}
+                  className="inline-flex items-center gap-0.5 rounded-full bg-muted/85 p-0.5"
+                >
+                  {(
+                    [
+                      { id: "all", label: t`All ${counts.all}` },
+                      { id: "preset", label: t`Official ${counts.preset}` },
+                      { id: "custom", label: t`Extracted ${counts.custom}` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setSourceFilter(f.id)}
+                      className={`h-7 whitespace-nowrap rounded-full px-3 text-label font-medium tabular-nums transition-all ${
+                        sourceFilter === f.id
+                          ? "bg-card text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              <div
+                role="group"
+                aria-label={t`Design system theme filter`}
+                className="inline-flex items-center gap-0.5 rounded-full bg-muted/70 p-0.5"
+              >
+                {(
+                  [
+                    { id: "all", label: t`All tones` },
+                    { id: "light", label: t`Light` },
+                    { id: "dark", label: t`Dark` },
+                  ] as const
+                ).map((tone) => (
+                  <button
+                    key={tone.id}
+                    type="button"
+                    onClick={() => setToneFilter(tone.id)}
+                    className={`h-7 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-all ${
+                      toneFilter === tone.id
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tone.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {scope === "library" && onBrowseMarket ? (
                 <button
                   type="button"
-                  onClick={() => void openDetail(item.id)}
-                  className="relative flex w-full flex-col overflow-hidden rounded-[24px] text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_44px_rgba(12,18,24,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  style={{
-                    backgroundColor: palette.background,
-                    border: `1px solid ${palette.border}`,
-                  }}
+                  onClick={onBrowseMarket}
+                  className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-3.5 text-body-sm font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60"
                 >
-                  {/* Top Specimen Row: Giant Display Aa + Crisp Circular Palette Dots */}
-                  <div className="flex items-start justify-between gap-4 px-7 pt-6 pb-5">
-                    <span
-                      className="text-[44px] leading-none font-semibold tracking-[-1.2px]"
-                      style={{
-                        color: palette.ink,
-                        fontFamily: `"${item.displayFont}", sans-serif`,
-                      }}
-                    >
-                      Aa
-                    </span>
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1.5">
-                      {dots.slice(0, 5).map((hex, i) => (
-                        <span
-                          key={`${item.id}-dot-${i}`}
-                          title={hex}
-                          className="size-[22px] rounded-full shadow-xs"
-                          style={{
-                            backgroundColor: hex,
-                            border: palette.isDark
-                              ? "1px solid rgba(255,255,255,0.22)"
-                              : "1px solid rgba(12,18,24,0.12)",
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Flush-Bottom Inset Preview Window (Real Cover Image OR Live Token Specimen) */}
-                  <div
-                    className="mx-6 h-[204px] overflow-hidden rounded-t-[16px] shadow-[0_-2px_20px_rgba(12,18,24,0.06)] transition-transform duration-300 group-hover:scale-[1.012]"
-                    style={{
-                      borderTop: `1px solid ${palette.border}`,
-                      borderLeft: `1px solid ${palette.border}`,
-                      borderRight: `1px solid ${palette.border}`,
-                      backgroundColor: palette.surface,
-                    }}
-                  >
-                    {item.coverImageUrl ? (
-                      <img
-                        src={item.coverImageUrl}
-                        alt={item.name}
-                        loading="lazy"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    ) : (
-                      <DesignSystemMiniScreen palette={palette} variant="hero" />
-                    )}
-                  </div>
+                  <Compass className="size-3.5 text-muted-foreground" />
+                  <span>{t`Browse Inspiration`}</span>
                 </button>
+              ) : null}
+              <Button
+                size="sm"
+                onClick={() => {
+                  resetCreateModal();
+                  setShowCreateModal(true);
+                }}
+                className="h-9 gap-1.5 rounded-full px-4 shadow-[0_4px_14px_rgba(20,21,24,0.14)]"
+              >
+                <Plus className="size-4" />
+                <span>{t`New design system`}</span>
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
-                {/* Minimal Editorial Caption Outside Below Card (Refero Signature!) */}
-                <div className="mt-3 flex items-center justify-between gap-3 px-0.5">
+        {hideToolbar && (activeChips.length > 0 || effectiveQuery.trim().length > 0) ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-caption font-medium tabular-nums text-muted-foreground">
+                {t`${filtered.length} / ${scopeTotalCount} specs`}
+              </span>
+              {activeChips.map((chip) => {
+                const chipLabel = i18n._(chip.label);
+                return (
                   <button
+                    key={chip.key}
                     type="button"
-                    onClick={() => void openDetail(item.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    onClick={() => onRemoveExternalFilter?.(chip.key)}
+                    className="inline-flex h-6 items-center gap-1 rounded-full bg-card px-2.5 text-caption font-medium text-foreground shadow-2xs ring-1 ring-border/50 transition-colors hover:bg-secondary"
                   >
-                    {item.brandIconUrl ? (
-                      <img
-                        src={item.brandIconUrl}
-                        alt=""
-                        className="size-9 shrink-0 rounded-[11px] border border-border/70 object-cover shadow-xs"
-                      />
-                    ) : (
-                      <DesignSystemBrandMark
-                        primary={palette.primary}
-                        accent1={palette.accent1}
-                        accent2={palette.accent2}
-                        size="sm"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-[14px] font-semibold text-foreground group-hover:underline">
-                          {item.name}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-                        {item.description}
-                      </p>
-                    </div>
+                    <span>{chipLabel}</span>
+                    <X className="size-3 text-muted-foreground" aria-hidden="true" />
                   </button>
+                );
+              })}
+            </div>
+            {onClearExternalFilters ? (
+              <button
+                type="button"
+                onClick={onClearExternalFilters}
+                className="text-caption font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {t`Clear all`}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
-                  {/* Quiet Hover-Revealed Quick Actions */}
-                  <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
-                    <button
-                      type="button"
-                      title="导出规范包"
-                      aria-label={`导出 ${item.name}`}
-                      onClick={() => void handleExport(item.id)}
-                      className="flex size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:text-foreground"
+        {error ? (
+          <FailureStateCard
+            variant="bar"
+            className="mb-4"
+            error={error}
+            reason={humanizeUiError(error)}
+            onDismiss={() => setError(null)}
+          />
+        ) : null}
+
+        {loading ? (
+          <div className="grid flex-1 place-items-center py-20 text-body-sm text-muted-foreground">
+            <Spinner aria-label={t`Loading design systems…`} />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="grid flex-1 place-items-center py-16 text-center">
+            <div className="max-w-md">
+              <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                <Layers className="size-5" />
+              </div>
+              <h2 className="text-body-lg font-semibold text-foreground">
+                {(scope === "library" || sourceFilter === "custom") && counts.custom === 0
+                  ? t`No personal design systems in Library yet`
+                  : t`No matching design systems`}
+              </h2>
+              <p className="mt-1.5 text-body-sm text-muted-foreground">
+                {(scope === "library" || sourceFilter === "custom") && counts.custom === 0
+                  ? t`Curated official presets live in Inspiration -> Design Systems. Save any you like in one click, or create your own from a URL or image below.`
+                  : scope === "market"
+                    ? t`Try clearing your search or switching filters on the left to view all curated design systems.`
+                    : t`Click "New design system" in the top right to paste a URL, upload a reference image, or import DESIGN.md.`}
+              </p>
+              {scope === "library" && counts.custom === 0 ? (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  {onBrowseMarket ? (
+                    <Button
+                      size="sm"
+                      onClick={onBrowseMarket}
+                      className="h-9 gap-1.5 rounded-full px-4"
                     >
-                      <Download className="size-3.5" />
-                    </button>
-                    {!item.isPreset ? (
+                      <Compass className="size-4" />
+                      <span>{t`Browse Inspiration`}</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      resetCreateModal();
+                      setShowCreateModal(true);
+                    }}
+                    className="h-9 gap-1.5 rounded-full px-4"
+                  >
+                    <Plus className="size-4" />
+                    <span>{t`Create or extract design system`}</span>
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          /* Refero-Style Responsive Editorial Style Cards (1 -> 2 -> 3 default -> 4 max cols via @container) */
+          <>
+            <div className="@container">
+              <div className="grid grid-cols-1 gap-x-5 gap-y-7 @min-[580px]:grid-cols-2 @min-[840px]:grid-cols-3 @min-[1340px]:grid-cols-4">
+                {visibleItems.map((item) => {
+                  const palette = summaryToMiniPalette(item);
+                  const dots =
+                    item.previewTheme?.dots && item.previewTheme.dots.length > 0
+                      ? item.previewTheme.dots
+                      : item.previewSwatches.map((s) => s.value);
+
+                  return (
+                    <article key={item.id} className="group flex min-w-0 flex-col">
+                      {/* Living Style Specimen Card Frame (Refero Signature!) */}
                       <button
                         type="button"
-                        title="删除设计资产"
-                        aria-label={`删除 ${item.name}`}
-                        onClick={() => void handleDelete(item)}
-                        className="flex size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:border-destructive/40 hover:text-destructive"
+                        onClick={() => void openDetail(item.id)}
+                        className="relative flex w-full flex-col overflow-hidden rounded-[20px] text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(12,18,24,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        style={{
+                          backgroundColor: palette.background,
+                          border: `1px solid ${palette.border}`,
+                        }}
                       >
-                        <Trash2 className="size-3.5" />
+                        {/* Top Specimen Row: Crisp Display Aa + Circular Palette Dots */}
+                        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3.5">
+                          <span
+                            className="text-[34px] leading-none font-semibold tracking-[-1px]"
+                            style={{
+                              color: palette.ink,
+                              fontFamily: `"${item.displayFont}", sans-serif`,
+                            }}
+                          >
+                            Aa
+                          </span>
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                            {dots.slice(0, 5).map((hex, i) => (
+                              <span
+                                key={`${item.id}-dot-${i}`}
+                                title={hex}
+                                className="size-[18px] rounded-full shadow-xs"
+                                style={{
+                                  backgroundColor: hex,
+                                  border: palette.isDark
+                                    ? "1px solid rgba(255,255,255,0.22)"
+                                    : "1px solid rgba(12,18,24,0.12)",
+                                }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Flush-Bottom Inset Preview Window (16:10 Proportional Viewport for Real Cover OR Live Specimen) */}
+                        <div
+                          className="mx-4 aspect-[16/10] overflow-hidden rounded-t-[13px] shadow-[0_-2px_18px_rgba(12,18,24,0.06)] transition-transform duration-300 group-hover:scale-[1.012]"
+                          style={{
+                            borderTop: `1px solid ${palette.border}`,
+                            borderLeft: `1px solid ${palette.border}`,
+                            borderRight: `1px solid ${palette.border}`,
+                            backgroundColor: palette.surface,
+                          }}
+                        >
+                          {item.coverImageUrl ? (
+                            <img
+                              src={item.coverImageUrl}
+                              alt={item.name}
+                              loading="lazy"
+                              className="h-full w-full object-cover object-top"
+                            />
+                          ) : (
+                            <DesignSystemMiniScreen palette={palette} variant="hero" />
+                          )}
+                        </div>
                       </button>
-                    ) : null}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-          </div>
 
-          {hasMore ? (
-            <div ref={loadMoreRef} className="h-6 w-full" aria-hidden="true" />
-          ) : null}
-        </>
-      )}
+                      {/* Minimal Editorial Caption Outside Below Card */}
+                      <div className="mt-2.5 flex items-center justify-between gap-2 px-0.5">
+                        <button
+                          type="button"
+                          onClick={() => void openDetail(item.id)}
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                        >
+                          {item.brandIconUrl ? (
+                            <img
+                              src={item.brandIconUrl}
+                              alt=""
+                              className="size-8 shrink-0 rounded-[10px] border border-border/70 object-cover shadow-xs"
+                            />
+                          ) : (
+                            <DesignSystemBrandMark
+                              primary={palette.primary}
+                              accent1={palette.accent1}
+                              accent2={palette.accent2}
+                              size="sm"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-body font-semibold text-foreground group-hover:underline">
+                                {item.name}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-label text-muted-foreground">
+                              {item.description}
+                            </p>
+                          </div>
+                        </button>
 
-      {/* + 新建设计资产 Modal */}
+                        {/* Quick Actions (in Market mode keep delete accessible without extra hunting) */}
+                        <div
+                          className={`flex shrink-0 items-center gap-1 transition-opacity duration-150 ${
+                            scope === "market"
+                              ? "opacity-75 group-hover:opacity-100 focus-within:opacity-100"
+                              : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                          }`}
+                        >
+                          {onUseInChat ? (
+                            <button
+                              type="button"
+                              title={t`Use this design system in chat`}
+                              aria-label={t`Use ${item.name} in chat`}
+                              onClick={() => onUseInChat(item)}
+                              className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+                            >
+                              <span>{t`Use`}</span>
+                            </button>
+                          ) : null}
+                          {scope === "market" && item.isPreset ? (
+                            <button
+                              type="button"
+                              disabled={adoptingId === item.id}
+                              title={
+                                adoptedNameSet.has(item.name.trim().toLowerCase())
+                                  ? t`Saved to Library (click to save another copy)`
+                                  : t`Save to my Library`
+                              }
+                              aria-label={t`Save ${item.name} to Library`}
+                              onClick={() => void handleAdoptToLibrary(item)}
+                              className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium shadow-xs transition-colors disabled:opacity-60 ${
+                                onUseInChat
+                                  ? "border border-border bg-card text-foreground hover:bg-muted/60"
+                                  : "bg-primary text-primary-foreground hover:bg-primary/90"
+                              }`}
+                            >
+                              {adoptingId === item.id ? (
+                                <LoaderCircle className="size-3 animate-spin" />
+                              ) : adoptedNameSet.has(item.name.trim().toLowerCase()) ? (
+                                <BookmarkCheck className="size-3" />
+                              ) : (
+                                <BookmarkPlus className="size-3" />
+                              )}
+                              <span>
+                                {adoptedNameSet.has(item.name.trim().toLowerCase())
+                                  ? t`Saved`
+                                  : t`Save`}
+                              </span>
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            title={t`Export bundle`}
+                            aria-label={t`Export ${item.name}`}
+                            onClick={() => void handleExport(item.id)}
+                            className="flex size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:text-foreground"
+                          >
+                            <Download className="size-3.5" />
+                          </button>
+                          {!item.isPreset || scope === "market" ? (
+                            <button
+                              type="button"
+                              disabled={deletingId === item.id}
+                              title={
+                                item.isPreset
+                                  ? t`Remove from market (added to server sync deletion list)`
+                                  : t`Delete design system`
+                              }
+                              aria-label={t`Delete ${item.name}`}
+                              onClick={() => void handleDelete(item)}
+                              className="flex size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                            >
+                              {deletingId === item.id ? (
+                                <LoaderCircle className="size-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="size-3.5" />
+                              )}
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              ref={loadMoreRef}
+              className="mt-8 flex items-center justify-center gap-3 py-4 text-label text-muted-foreground"
+            >
+              {hasMore ? (
+                <>
+                  <span className="tabular-nums">
+                    {t`Loaded ${visibleItems.length} / ${filtered.length} design systems`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleCount((prev) => Math.min(filtered.length, prev + GALLERY_PAGE_SIZE))
+                    }
+                    className="rounded-full border border-border bg-card px-3.5 py-1 text-label font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60"
+                  >
+                    {t`Load more`}
+                  </button>
+                </>
+              ) : filtered.length > 0 ? (
+                <span className="tabular-nums">{t`Showing all ${filtered.length} design systems`}</span>
+              ) : null}
+            </div>
+          </>
+        )}
+      </div>
+
+      {loadingDetail && !selectedAsset ? (
+        <div className="pointer-events-none fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border/80 bg-card/95 px-4 py-2 text-label font-medium text-foreground shadow-lg backdrop-blur-sm">
+          <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" />
+          <span>{t`Opening design system details…`}</span>
+        </div>
+      ) : null}
+
       {showCreateModal ? (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="新建设计资产"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+          aria-label={t`New design system`}
+          className="fixed inset-0 z-[var(--z-modal,60)] flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg overflow-hidden rounded-[24px] border border-border bg-card shadow-[0_24px_64px_rgba(12,18,24,0.22)]">
+          <div className="w-full max-w-lg overflow-hidden rounded-[16px] border border-border/80 bg-dialog shadow-[0_18px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)]">
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
-                <h2 className="text-[15px] font-semibold text-foreground">新建设计资产</h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
-                  自动完成色彩/字体/质感提取与对比度体检，直出可视化卡片与 DESIGN.md
+                <h2 className="text-body-lg font-semibold text-foreground">{t`New design system`}</h2>
+                <p className="mt-0.5 text-label text-muted-foreground">
+                  {t`Automatically extracts colors, typography, and materials with contrast checks into visual cards and DESIGN.md`}
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="关闭弹窗"
+                aria-label={t`Close modal`}
                 onClick={() => setShowCreateModal(false)}
                 className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -725,13 +1229,12 @@ export function LoomDesignAssetsView({
             </div>
 
             <div className="space-y-4 p-5">
-              <div className="grid grid-cols-4 gap-1 rounded-2xl bg-muted p-1">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
                 {(
                   [
-                    { id: "url", label: "贴网址", icon: Globe },
-                    { id: "image", label: "传图片", icon: ImageIcon },
-                    { id: "video", label: "传视频", icon: Film },
-                    { id: "markdown", label: "导入 MD", icon: FileCode2 },
+                    { id: "url", label: t`URL`, icon: Globe },
+                    { id: "image", label: t`Image`, icon: ImageIcon },
+                    { id: "markdown", label: t`Import MD`, icon: FileCode2 },
                   ] as const
                 ).map((m) => {
                   const Icon = m.icon;
@@ -744,7 +1247,7 @@ export function LoomDesignAssetsView({
                         setCreateMode(m.id);
                         setCreateError(null);
                       }}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-medium transition-all ${
+                      className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-label font-medium transition-all ${
                         active
                           ? "bg-card text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
@@ -758,58 +1261,58 @@ export function LoomDesignAssetsView({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-[12px] font-medium text-foreground">
-                  资产名称（选填，留空自动命名）
+                <label className="mb-1.5 block text-label font-medium text-foreground">
+                  {t`Design system name (optional)`}
                 </label>
                 <input
                   type="text"
                   value={createName}
                   onChange={(e) => setCreateName(e.target.value)}
-                  placeholder="例如：极简磨砂玻璃设计系统"
-                  className="h-9 w-full rounded-xl border border-border bg-background px-3 text-[13px] text-foreground outline-none focus:border-foreground/40"
+                  placeholder={t`e.g. Minimal Frosted Glass System`}
+                  className="h-9 w-full rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </div>
 
               {createMode === "url" ? (
                 <div className="space-y-3">
                   <div>
-                    <label className="mb-1.5 block text-[12px] font-medium text-foreground">
-                      目标网页 URL
+                    <label className="mb-1.5 block text-label font-medium text-foreground">
+                      {t`Target webpage URL`}
                     </label>
                     <input
                       type="url"
                       value={createUrl}
                       onChange={(e) => setCreateUrl(e.target.value)}
                       placeholder="https://linear.app"
-                      className="h-9 w-full rounded-xl border border-border bg-background px-3 text-[13px] text-foreground outline-none focus:border-foreground/40"
+                      className="h-9 w-full rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
                     />
                   </div>
-                  <div className="flex items-center gap-2 text-[12px]">
-                    <span className="text-muted-foreground">采集档位：</span>
+                  <div className="flex items-center gap-2 text-label">
+                    <span className="text-muted-foreground">{t`Capture mode:`}</span>
                     {(["quick", "deep"] as const).map((m) => (
                       <button
                         key={m}
                         type="button"
                         onClick={() => setCaptureMode(m)}
-                        className={`rounded-full px-3 py-1 text-[11.5px] font-medium ${
+                        className={`rounded-full px-3 py-1 text-label font-medium ${
                           captureMode === m
                             ? "bg-primary text-primary-foreground"
                             : "bg-muted text-muted-foreground"
                         }`}
                       >
-                        {m === "quick" ? "快速提取（约 8 秒）" : "深度提取"}
+                        {m === "quick" ? t`Quick extract (~8s)` : t`Deep extract`}
                       </button>
                     ))}
                   </div>
                 </div>
               ) : null}
 
-              {createMode === "image" || createMode === "video" ? (
+              {createMode === "image" ? (
                 <div>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept={createMode === "image" ? "image/*" : "video/*"}
+                    accept="image/*"
                     className="hidden"
                     onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
                   />
@@ -819,15 +1322,13 @@ export function LoomDesignAssetsView({
                     className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/35 px-4 py-8 text-center transition-colors hover:border-foreground/30 hover:bg-muted/55"
                   >
                     <Upload className="mb-2 size-6 text-muted-foreground" />
-                    <div className="text-[13px] font-medium text-foreground">
+                    <div className="text-body-sm font-medium text-foreground">
                       {selectedFile
                         ? selectedFile.name
-                        : createMode === "image"
-                          ? "点击选择参考图（自动剥离展示图外框）"
-                          : "点击选择产品录屏视频（自动抽帧测动效）"}
+                        : t`Click to choose reference image (auto-strips showcase frames)`}
                     </div>
-                    <div className="mt-1 text-[11.5px] text-muted-foreground">
-                      {createMode === "image" ? "支持 PNG / JPG / WebP" : "支持 MP4 / MOV / WebM"}
+                    <div className="mt-1 text-label text-muted-foreground">
+                      {t`Supports PNG / JPG / WebP`}
                     </div>
                   </button>
                 </div>
@@ -836,8 +1337,8 @@ export function LoomDesignAssetsView({
               {createMode === "markdown" ? (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-[12px] font-medium text-foreground">
-                      粘贴 DESIGN.md 内容
+                    <label className="text-label font-medium text-foreground">
+                      {t`Paste DESIGN.md content`}
                     </label>
                     <input
                       ref={mdFileInputRef}
@@ -858,17 +1359,17 @@ export function LoomDesignAssetsView({
                     <button
                       type="button"
                       onClick={() => mdFileInputRef.current?.click()}
-                      className="text-[11.5px] font-medium text-foreground underline-offset-2 hover:underline"
+                      className="text-label font-medium text-foreground underline-offset-2 hover:underline"
                     >
-                      从本地 .md 文件载入
+                      {t`Load from local .md file`}
                     </button>
                   </div>
                   <textarea
                     rows={7}
                     value={createMarkdown}
                     onChange={(e) => setCreateMarkdown(e.target.value)}
-                    placeholder="粘贴符合 v2.4 / 标准 YAML 规范的 DESIGN.md…"
-                    className="w-full rounded-xl border border-border bg-background p-3 font-mono text-[11.5px] text-foreground outline-none focus:border-foreground/40"
+                    placeholder={t`Paste DESIGN.md following v2.4 / standard YAML spec…`}
+                    className="w-full rounded-lg border border-input bg-background p-3 font-mono text-label text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
                   />
                 </div>
               ) : null}
@@ -883,7 +1384,7 @@ export function LoomDesignAssetsView({
                 disabled={creating}
                 onClick={() => setShowCreateModal(false)}
               >
-                取消
+                {t`Cancel`}
               </Button>
               <Button
                 size="sm"
@@ -892,12 +1393,13 @@ export function LoomDesignAssetsView({
                 className="gap-1.5 rounded-full px-5"
               >
                 {creating ? <Spinner className="size-3.5" /> : <Sparkles className="size-3.5" />}
-                <span>{creating ? "提取与体检中…" : "立即生成设计资产"}</span>
+                <span>{creating ? t`Extracting & auditing…` : t`Generate design system`}</span>
               </Button>
             </div>
           </div>
         </div>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }

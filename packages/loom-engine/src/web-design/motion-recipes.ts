@@ -11,6 +11,9 @@
  * single shared WebGL2 backdrop canvas, play-once-then-freeze chapter openers, zero vertical slide scroll).
  */
 
+import { isLoomZhLocale, pickLoomText } from "../locale-utils.js";
+import { classifyWebpageTrack } from "./inspiration-retriever.js";
+
 export type LoomMediaCapabilityTier = "full-media" | "image-only" | "code-only";
 export type LoomMediaTierPreference = "auto" | LoomMediaCapabilityTier;
 export type LoomArtifactSurface = "webpage" | "presentation";
@@ -20,7 +23,9 @@ export type LoomMotionRecipeId =
   | "cursor-paper-tear"
   | "layered-curtain-parallax"
   | "scroll-scrubbed-stage"
-  | "liquid-glass-atelier";
+  | "liquid-glass-atelier"
+  | "b2b-precision-admin"
+  | "b2b-telemetry-dashboard";
 
 export interface LoomMediaCapabilities {
   readonly hasImage: boolean;
@@ -155,6 +160,55 @@ export const LOOM_MOTION_RECIPES: readonly LoomMotionRecipe[] = [
     fallbackDiscipline:
       "首屏所有主元素入场延迟 `< 0.15s` 且采用 `backwards` 防永久透明坑；离线或减动效环境平滑保留完整排版与交互。",
   },
+  {
+    id: "b2b-precision-admin",
+    title: "B2B Precision Enterprise Admin Workbench",
+    zhTitle: "B 端精密业务后台工作台（零 WebGL · 否定判据）",
+    supportedSurfaces: ["webpage"],
+    minimumTier: "code-only",
+    summary:
+      "High-legibility light-default enterprise admin console grounded in B-side page archetypes (list/filter/batch/table/right-drawer), 0.5px hairlines, concentric radii, 80%-tint badges, tabular numerals, and strict AvoidWhen rules — strictly zero WebGL or marketing bloat.",
+    webpageBlueprint: [
+      "### B 端精密工作台引擎（严禁 WebGL / 严禁营销页大字海报 / 严禁暗黑炫技）",
+      "- **默认浅色高可读架构**（除非用户显式要求暗色）：浅灰画布 `#F7F8FA` + 纯白 `#FFFFFF` 工作区 + 1px/0.5px `#E4E7EC` 精细分割线 + 单一克制企业主色（如 `#1D4ED8` 或黑曜石 `#111318`）。",
+      "- **六大骨架与七大否定判据（AvoidWhen）**：",
+      "  1. **模态 ≠ 阻断**：查看/编辑单条记录详情**首选右侧非阻断抽屉（Drawer）**保留列表上下文，仅高危删除才用确认弹窗。",
+      "  2. **主操作唯一性**：顶部工具栏严禁并排两个实心 Primary 按钮（主按钮仅 1 个，其余降级为白底细框次按钮）。",
+      "  3. **量级与控件匹配**：状态筛选 `<= 5` 项用分段标签/胶囊平铺，多选项（如仓库/部门）用下拉筛选；所有按钮与表头强制 `white-space: nowrap` 绝不折行。",
+      "  4. **数据扫读与状态克制**：表格数值/单号/数量/进度全量锁定 `font-variant-numeric: tabular-nums` 且右对齐；状态 Badge 一律用 **10% 浅色微底 + 高对比深字**（禁刺眼高饱和实心红绿块）。",
+      "  5. **无衬线 + 等宽字体**：标题与正文严格使用无衬线字体（`Inter` + 思源黑体），严禁在 B 端后台使用杂志衬线宋体。",
+    ].join("\n"),
+    presentationBlueprint: [
+      "### 幻灯片：精密业务架构与清晰数据表（16:9 离散翻页）",
+      "- 保持纯白/浅灰高可读表面、1px 细线表格与右对齐等宽数字，零装饰炫技。",
+    ].join("\n"),
+    fallbackDiscipline:
+      "纯静态与低配浏览器 100% 流畅；移动端自动收起左侧导航栏为抽屉按钮并为表格提供独立横向滚动容器（页面外层 0px 横向溢出）。",
+  },
+  {
+    id: "b2b-telemetry-dashboard",
+    title: "Real-Time Telemetry & Analytics Dashboard",
+    zhTitle: "实时观测与数据监控仪表盘（零 WebGL · 精密图表）",
+    supportedSurfaces: ["webpage"],
+    minimumTier: "code-only",
+    summary:
+      "Precision observability and BI dashboard with unified time-range switchers, 3-4 disciplined KPI tiles, interactive hover-crosshair SVG/Canvas charts, dense node/entity health tables, and filterable actionable alerts — strictly zero WebGL background noise or neon glows.",
+    webpageBlueprint: [
+      "### 实时观测与数据仪表盘引擎（严禁 WebGL 背景着色器 / 严禁霓虹光晕）",
+      "- **层次克制与色调准确**：运维/实时集群监控默认使用校准深灰阶梯（`#0B0D11` -> `#131720` -> `#1A202C` + `#232A36` 1px 细线，严禁纯黑配发光霓虹）；财务/经营 BI 看板默认使用高对比浅色账本（`#F5F7FA` + `#FFFFFF`）。",
+      "- **信息架构铁律**：",
+      "  1. 顶部统一放「时间范围切换（如 15m/1h/6h/24h）+ 集群/维度选择器」，点击切换必须真实联动刷新 KPI、趋势图、节点列表和告警数据。",
+      "  2. 核心 KPI 区严控 **3–4 张卡片**，数值全量锁定 `tabular-nums` 等宽字体与明确单位/同比趋势。",
+      "  3. 主图表区用精准矢量 SVG 曲线/柱状图，**必须支持鼠标悬停十字准星与实时采样数值浮层**，配色限 2 条主线（禁 6 色彩虹图）。",
+      "  4. 严禁装饰性 `animate-pulse` 呼吸圆点、严禁杂志衬线大标题、严禁 WebGL 背景拖慢浏览器。",
+    ].join("\n"),
+    presentationBlueprint: [
+      "### 幻灯片：核心指标与实时趋势数据页（16:9）",
+      "- 3-4 项等宽数字 KPI + 1 张双线对比趋势图，清晰留白，零发光特效。",
+    ].join("\n"),
+    fallbackDiscipline:
+      "零 WebGL 依赖，低功耗零卡顿；移动端 KPI 网格自动折为 2 列、列表保持可读且页面 0px 横向溢出。",
+  },
 ];
 
 export function detectMediaCapabilityTier(
@@ -187,6 +241,23 @@ export function resolveEffectiveMediaTier(
   return detected;
 }
 
+export function getMotionRecipeTitle(
+  recipe: Pick<LoomMotionRecipe, "title" | "zhTitle">,
+  locale?: string | null,
+): string {
+  return isLoomZhLocale(locale) ? recipe.zhTitle : recipe.title;
+}
+
+export function localizeMotionRecipe(
+  recipe: LoomMotionRecipe,
+  locale?: string | null,
+): LoomMotionRecipe & { readonly displayTitle: string } {
+  return {
+    ...recipe,
+    displayTitle: getMotionRecipeTitle(recipe, locale),
+  };
+}
+
 export function getMotionRecipeById(id: LoomMotionRecipeId): LoomMotionRecipe {
   return LOOM_MOTION_RECIPES.find((r) => r.id === id) ?? LOOM_MOTION_RECIPES[0]!;
 }
@@ -196,14 +267,23 @@ function extractBrandPaletteHint(designSystemText?: string): {
   readonly accent?: string;
 } {
   if (!designSystemText) return {};
-  const isDark = /measured dark polarity|matte-dark|dark mode|background:\s*["']?#0[0-9a-f]{5}/i.test(
+  const explicitLight = /measured light polarity/i.test(designSystemText);
+  const explicitDark = /measured dark polarity|matte-dark/i.test(designSystemText);
+  const isDark = explicitDark
+    ? true
+    : explicitLight
+      ? false
+      : /dark mode|^\s*background:\s*["']?#0[0-9a-f]{5}/im.test(designSystemText);
+  const darkBg = /dark:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
     designSystemText,
-  );
-  const darkBg = /dark:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(designSystemText)?.[1];
-  const lightBg = /light:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(designSystemText)?.[1];
-  const accent =
-    /(?:accent|primary):\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(designSystemText)?.[1];
-  const background = isDark ? darkBg ?? lightBg : lightBg ?? darkBg;
+  )?.[1];
+  const lightBg = /light:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
+    designSystemText,
+  )?.[1];
+  const accent = /(?:brand-accent|accent|primary):\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
+    designSystemText,
+  )?.[1];
+  const background = isDark ? (darkBg ?? lightBg) : (lightBg ?? darkBg);
   return {
     ...(background ? { background: background.toUpperCase() } : {}),
     ...(accent ? { accent: accent.toUpperCase() } : {}),
@@ -230,23 +310,67 @@ export function resolveMotionRecipe(input: {
   capabilities?: Partial<LoomMediaCapabilities>;
   preferredTier?: LoomMediaTierPreference;
   preferredRecipeId?: LoomMotionRecipeId;
+  locale?: string | null;
 }): ResolvedMotionRecipe {
   const tier = resolveEffectiveMediaTier(input.capabilities, input.preferredTier);
   const surface = input.format;
   const paletteHint = extractBrandPaletteHint(input.designSystemText);
+  const locale = input.locale;
 
   if (input.preferredRecipeId) {
     const recipe = getMotionRecipeById(input.preferredRecipeId);
-    return buildResolved(tier, surface, recipe, `显式指定招牌引擎 ${recipe.id}`, paletteHint);
+    return buildResolved(
+      tier,
+      surface,
+      recipe,
+      pickLoomText(locale, `显式指定招牌引擎 ${recipe.id}`, `Explicitly selected recipe ${recipe.id}`),
+      paletteHint,
+      locale,
+    );
   }
 
   const hay = `${input.prompt}\n${input.designSystemText ?? ""}`.toLowerCase();
-  const nonTech = isNonTechLifestyleDomain(hay);
+  const track = classifyWebpageTrack(input.prompt, input.designSystemText);
 
-  // 1. Explicit tear / playful studio / interactive portfolio / paper craft
+  // 0. Dedicated B-side tracks: NEVER route admin consoles or dashboards to showcase/WebGL recipes!
+  if (surface === "webpage" && track === "b-side-admin") {
+    const recipe = getMotionRecipeById("b2b-precision-admin");
+    return buildResolved(
+      tier,
+      surface,
+      recipe,
+      pickLoomText(
+        locale,
+        "B 端后台管理/业务系统题材（C/B 分轨） -> B 端精密工作台引擎（浅色高可读 · 零 WebGL）",
+        "B2B admin/operations track -> Precision Enterprise Admin Workbench (light-default, zero WebGL)",
+      ),
+      paletteHint,
+      locale,
+    );
+  }
+  if (surface === "webpage" && track === "b-side-dashboard") {
+    const recipe = getMotionRecipeById("b2b-telemetry-dashboard");
+    return buildResolved(
+      tier,
+      surface,
+      recipe,
+      pickLoomText(
+        locale,
+        "实时监控/数据仪表盘题材（C/B 分轨） -> 实时观测仪表盘引擎（等宽精密图表 · 零 WebGL）",
+        "Real-time monitoring/BI dashboard track -> Telemetry & Analytics Dashboard (tabular charts, zero WebGL)",
+      ),
+      paletteHint,
+      locale,
+    );
+  }
+
+  const promptHay = input.prompt.toLowerCase();
+  const nonTech = isNonTechLifestyleDomain(promptHay);
+
+  // 1. Explicit tear / playful studio / interactive portfolio / paper craft (match user prompt only so DESIGN.md prose never hijacks routing)
   if (
-    /撕纸|折页|手撕|物理卡片|叠堆|纸面|tear|peel|paper|playful|taffy|studio|实验室|作品集|portfolio|creative\s+agency/.test(
-      hay,
+    /撕纸|折页|手撕|物理卡片|叠堆|纸面|tear|peel|paper\s+craft|playful|taffy|创意工作室|设计工作室|实验室|作品集|portfolio|creative\s+agency/.test(
+      promptHay,
     )
   ) {
     const recipe = getMotionRecipeById("cursor-paper-tear");
@@ -254,15 +378,20 @@ export function resolveMotionRecipe(input: {
       tier,
       surface,
       recipe,
-      "创意/工作室/互动叙事题材 -> 光标撕纸与弹簧卡片引擎",
+      pickLoomText(
+        locale,
+        "创意/工作室/互动叙事题材 -> 光标撕纸与弹簧卡片引擎",
+        "Creative studio / interactive narrative -> Cursor Paper-Tear & Spring Physics Stage",
+      ),
       paletteHint,
+      locale,
     );
   }
 
   // 2. Physical consumer hardware / beverage / fashion / colorway showcase / mechanical instrument
   if (
     /耳机|音箱|硬件|计时器|旋钮|手机|相机|饮品|果汁|香水|美妆|球鞋|手表|汽车|配色|型号|展台|smoothie|bottle|headphone|hardware|timer|dial|product\s+launch|showcase|colorway/.test(
-      hay,
+      promptHay,
     )
   ) {
     const recipe = getMotionRecipeById("layered-curtain-parallax");
@@ -270,8 +399,13 @@ export function resolveMotionRecipe(input: {
       tier,
       surface,
       recipe,
-      "实体产品/工业硬件与多配色展示题材 -> 五层景深与 970ms 帘幕视差引擎",
+      pickLoomText(
+        locale,
+        "实体产品/工业硬件与多配色展示题材 -> 五层景深与 970ms 帘幕视差引擎",
+        "Physical hardware / colorway showcase -> 5-Layer Depth & 970ms Curtain-Wipe Showcase",
+      ),
       paletteHint,
+      locale,
     );
   }
 
@@ -285,8 +419,13 @@ export function resolveMotionRecipe(input: {
       tier,
       surface,
       recipe,
-      "非科技人文/实体空间题材（行业分流禁暗黑着色器） -> 自然光影留白与克制质感舞台",
+      pickLoomText(
+        locale,
+        "非科技人文/实体空间题材（行业分流禁暗黑着色器） -> 自然光影留白与克制质感舞台",
+        "Non-tech lifestyle / hospitality / editorial domain -> Natural Atmospheric Field & Tactile Stage",
+      ),
       paletteHint,
+      locale,
     );
   }
 
@@ -299,8 +438,13 @@ export function resolveMotionRecipe(input: {
       tier,
       surface,
       recipe,
-      "光影/材质/前沿科技题材 -> 原生 WebGL2 单色物理光学着色器引擎",
+      pickLoomText(
+        locale,
+        "光影/材质/前沿科技题材 -> 原生 WebGL2 单色物理光学着色器引擎",
+        "Optical / material / frontier tech -> Native WebGL2 Monochrome Optical Shader",
+      ),
       paletteHint,
+      locale,
     );
   }
 
@@ -317,9 +461,18 @@ export function resolveMotionRecipe(input: {
       surface,
       recipe,
       tier === "full-media"
-        ? "满配视频档/卷轴叙事题材 -> 90 帧卷轴搓帧舞台"
-        : "卷轴叙事题材（无视频自动平替） -> 程序化 Canvas 卷轴时间轴舞台",
+        ? pickLoomText(
+            locale,
+            "满配视频档/卷轴叙事题材 -> 90 帧卷轴搓帧舞台",
+            "Full-media / scroll narrative -> 90-Frame Scroll-Scrubbed Stage",
+          )
+        : pickLoomText(
+            locale,
+            "卷轴叙事题材（无视频自动平替） -> 程序化 Canvas 卷轴时间轴舞台",
+            "Scroll storytelling (procedural Canvas fallback without video) -> Procedural Timeline Stage",
+          ),
       paletteHint,
+      locale,
     );
   }
 
@@ -334,9 +487,18 @@ export function resolveMotionRecipe(input: {
       surface,
       recipe,
       surface === "presentation"
-        ? "纯代码档幻灯片默认 -> 五层神奇移动帘幕翻页"
-        : "纯代码档科技网页默认 -> WebGL2 单色光学材质（零图零视频高质感兜底）",
+        ? pickLoomText(
+            locale,
+            "纯代码档幻灯片默认 -> 五层神奇移动帘幕翻页",
+            "Code-only presentation default -> 5-Layer Magic Move Curtain Transition",
+          )
+        : pickLoomText(
+            locale,
+            "纯代码档科技网页默认 -> WebGL2 单色光学材质（零图零视频高质感兜底）",
+            "Code-only tech webpage default -> WebGL2 Monochrome Optical Shader",
+          ),
       paletteHint,
+      locale,
     );
   }
 
@@ -345,8 +507,13 @@ export function resolveMotionRecipe(input: {
     tier,
     surface,
     recipe,
-    "软件/工具/品牌默认 -> 三层呼吸光影 + 活产品工作台",
+    pickLoomText(
+      locale,
+      "软件/工具/品牌默认 -> 三层呼吸光影 + 活产品工作台",
+      "Software / tool / brand default -> 3-Layer Atmospheric Field + Liquid-Glass Workbench",
+    ),
     paletteHint,
+    locale,
   );
 }
 
@@ -356,30 +523,62 @@ function buildResolved(
   recipe: LoomMotionRecipe,
   reason: string,
   paletteHint?: { readonly background?: string; readonly accent?: string },
+  locale?: string | null,
 ): ResolvedMotionRecipe {
   const tierLabel =
     tier === "full-media"
-      ? "满配多媒体档（视频 + 生图 + 抠图）"
+      ? pickLoomText(
+          locale,
+          "满配多媒体档（视频 + 生图 + 抠图）",
+          "Full-Media Tier (video + image + cutout)",
+        )
       : tier === "image-only"
-        ? "图像档（生图可用，无视频模型）"
-        : "纯代码档（零图零视频，严禁虚构外部图片/视频路径，必须靠纯代码视觉与物理交互出彩）";
+        ? pickLoomText(
+            locale,
+            "图像档（生图可用，无视频模型）",
+            "Image-Only Tier (image generation available, no video model)",
+          )
+        : pickLoomText(
+            locale,
+            "纯代码档（零图零视频，严禁虚构外部图片/视频路径，必须靠纯代码视觉与物理交互出彩）",
+            "Code-Only Tier (no image/video assets; do not invent external media URLs; rely on pure-code visuals and physical interaction)",
+          );
 
   const paletteLine =
     paletteHint?.background || paletteHint?.accent
-      ? `- 品牌色盘强绑定（来自 DESIGN.md，Shader 与视觉层必须严格锁定，禁自由发挥成蓝紫）：底色 ${paletteHint.background ?? "跟随规范"} · 唯一强调色 ${paletteHint.accent ?? "克制单色"}`
-      : "- 反 AI 蓝紫默认色盘锁：无 DESIGN.md 时严禁青+蓝+紫三色极光渐变！请从「纯炭黑×暖钛银」「暖白棉纸×单色陶土/朱红」「纯黑暗房×单色琥珀」「1-bit 黑白印刷」中锁死一套单一中性灰阶 + 至多 1 个克制强调色。";
+      ? pickLoomText(
+          locale,
+          `- 品牌色盘绑定：底色 ${paletteHint.background ?? "跟随规范"} · 唯一强调色 ${paletteHint.accent ?? "克制单色"}`,
+          `- Brand palette binding: background ${paletteHint.background ?? "per spec"} · single accent ${paletteHint.accent ?? "restrained monochrome"}`,
+        )
+      : pickLoomText(
+          locale,
+          "- 色盘约束：严禁紫蓝/粉紫渐变，锁定单一中性灰阶 + 至多 1 个克制强调色。",
+          "- Palette discipline: strictly no purple-blue/pink-purple gradients; lock to a neutral scale + at most 1 restrained accent.",
+        );
 
   const body = surface === "presentation" ? recipe.presentationBlueprint : recipe.webpageBlueprint;
+  const header = pickLoomText(
+    locale,
+    `[交互与构图引擎 · ${recipe.zhTitle}（${recipe.id}）]`,
+    `[Motion & Composition Engine · ${recipe.title} (${recipe.id})]`,
+  );
+  const tierLine = pickLoomText(
+    locale,
+    `- 档位：${tierLabel}（依据：${reason}）`,
+    `- Tier: ${tierLabel} (Reason: ${reason})`,
+  );
+  const fallbackLine = pickLoomText(
+    locale,
+    `- 降级纪律：${recipe.fallbackDiscipline}`,
+    `- Fallback discipline: ${recipe.fallbackDiscipline}`,
+  );
   const promptBlock = [
-    `[Loom 能力路由与单一招牌引擎装配]`,
-    `- 当前能力档位：${tierLabel}`,
-    `- 命中招牌引擎：${recipe.zhTitle}（${recipe.id}）`,
-    `- 路由依据：${reason}`,
+    header,
+    tierLine,
     paletteLine,
-    `- 铁律：整页只把视觉与动效火力集中在这一套招牌引擎上，其余外壳（导航、边框、按钮、标签）保持静默。`,
-    `- 反 AI 味硬地板（吸收 taste-skill / hallmark / unslop / impeccable）：严禁紫蓝或粉紫跨色相渐变、严禁渐变文字（大标题一律用纯色）、严禁彩色发光阴影与发光霓虹雷达图、严禁标题上方全大写宽字距英文眉标（如 \`02 / ARCHITECTURE\`）、严禁中间点硬拼假遥测串（如 \`ENGINE · MODE · STAGE\`）、严禁装饰性脉冲小圆点、严禁短标题/按钮末尾加句号、严禁凭空编造 \`99.9% / 10,000+ / 10x\` 虚假数据或 Emoji 图标。`,
     body,
-    `- 兜底与降级纪律：${recipe.fallbackDiscipline}`,
+    fallbackLine,
   ].join("\n");
 
   return { tier, surface, recipe, reason, promptBlock };

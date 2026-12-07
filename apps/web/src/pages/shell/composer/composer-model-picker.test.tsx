@@ -38,7 +38,12 @@ vi.mock("../../../lib/query/rpc", () => {
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
     parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
-  return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
+  const i18n = {
+    locale: "en",
+    _: (d: { message?: string; id?: string } | string) =>
+      typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+  };
+  return { useLingui: () => ({ t, i18n }), Trans: ({ children }: { children: ReactNode }) => children };
 });
 
 const { rpc } = await import("../../../lib/query/rpc");

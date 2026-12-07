@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type {
   DesignSystemAsset,
@@ -12,7 +20,9 @@ import type {
   DesignSystemSpecIR,
   DesignSystemVersionSnapshot,
 } from "@loom/contracts/design-system";
+import { writeFileAtomicSync } from "../atomic-fs.js";
 import { resolveDesignSystemsMirrorBase } from "../cloud-mirror.js";
+import { isLoomZhLocale } from "../locale-utils.js";
 import {
   auditDesignSystemMarkdown,
   buildDesignTokensJson,
@@ -20,6 +30,57 @@ import {
   compileDesignSystemSpec,
 } from "./compiler.js";
 import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "./presets.js";
+
+const PRESET_TAG_ZH_TO_EN: Readonly<Record<string, string>> = {
+  官方精选: "Official Pick",
+  官方预置: "Official Preset",
+  浅色风格: "Light",
+  暗黑风格: "Dark",
+  来自灵感: "From Inspiration",
+  我的提取: "My Extracts",
+  网页提取: "Web Extract",
+  视频提取: "Video Extract",
+  图片提取: "Image Extract",
+  导入规范: "Imported Spec",
+};
+
+const BUILT_IN_PRESET_BY_ID = new Map(
+  BUILT_IN_DESIGN_SYSTEM_PRESETS.map((preset) => [preset.presetId, preset] as const),
+);
+
+function translatePresetTags(tags: readonly string[]): readonly string[] {
+  return tags.map((tag) => PRESET_TAG_ZH_TO_EN[tag] ?? tag);
+}
+
+export function localizeDesignSystemSummary(
+  summary: DesignSystemAssetSummary,
+  locale?: string | null,
+): DesignSystemAssetSummary {
+  if (isLoomZhLocale(locale)) return summary;
+  return {
+    ...summary,
+    description: summary.descriptionEn?.trim() || summary.description,
+    tags:
+      summary.tagsEn && summary.tagsEn.length > 0
+        ? summary.tagsEn
+        : translatePresetTags(summary.tags),
+  };
+}
+
+export function localizeDesignSystemAsset(
+  asset: DesignSystemAsset,
+  locale?: string | null,
+): DesignSystemAsset {
+  if (isLoomZhLocale(locale)) return asset;
+  return {
+    ...asset,
+    description: asset.descriptionEn?.trim() || asset.description,
+    tags:
+      asset.tagsEn && asset.tagsEn.length > 0
+        ? asset.tagsEn
+        : translatePresetTags(asset.tags),
+  };
+}
 
 interface PersistedDesignSystemLegacyState {
   readonly schemaVersion: 1;
@@ -36,7 +97,9 @@ interface PersistedDesignSystemIndex {
 export class DesignSystemReferencedError extends Error {
   readonly referencedBy: readonly string[];
   constructor(id: string, referencedBy: readonly string[]) {
-    super(`Design system "${id}" is currently referenced by ${referencedBy.length} canvas card(s).`);
+    super(
+      `Design system "${id}" is currently referenced by ${referencedBy.length} canvas card(s).`,
+    );
     this.name = "DesignSystemReferencedError";
     this.referencedBy = referencedBy;
   }
@@ -55,8 +118,10 @@ export function summarizeAsset(asset: DesignSystemAsset): DesignSystemAssetSumma
   const firstAccentEntry = hexTopAccents[0];
   const materialArchetype = String(asset.parsed.materials.archetype || "custom");
   const isDarkPrimary =
-    /dark|obsidian-beam|metal-beams/i.test(materialArchetype) ||
-    /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
+    asset.parsed.v3?.polarity !== undefined
+      ? asset.parsed.v3.polarity === "dark"
+      : /dark|obsidian-beam|metal-beams/i.test(materialArchetype) ||
+        /dark|暗黑/i.test(`${asset.name} ${asset.tags.join(" ")}`);
   const active = isDarkPrimary ? dark : light;
 
   const previewSwatches = [
@@ -89,23 +154,59 @@ export function summarizeAsset(asset: DesignSystemAsset): DesignSystemAssetSumma
     dots: uniqueDots,
   };
 
-  const displayFont = asset.parsed.typography["display-md"]?.fontFamily || "Inter";
-  const bodyFont = asset.parsed.typography["body-md"]?.fontFamily || "Inter";
+  const typoValues = Object.values(asset.parsed.typography);
+  const primaryFace = (raw: string | undefined, fallback: string): string => {
+    const first = (raw || "").split(",")[0]?.replace(/["']/g, "").trim();
+    return first || fallback;
+  };
+  const displayFont = primaryFace(
+    asset.parsed.typography["display-xl"]?.fontFamily ||
+      asset.parsed.typography["display-md"]?.fontFamily ||
+      asset.parsed.typography["headline-lg"]?.fontFamily ||
+      typoValues[0]?.fontFamily,
+    "Inter",
+  );
+  const bodyFont = primaryFace(
+    asset.parsed.typography["body-md"]?.fontFamily ||
+      asset.parsed.typography["body-lg"]?.fontFamily ||
+      typoValues[1]?.fontFamily,
+    "Inter",
+  );
+
+  const resolvedLiveUrl = asset.liveUrl || asset.parsed.v3?.liveUrl;
+  const resolvedFacets = asset.facets || asset.parsed.v3?.facets;
+  const resolvedMotionTier = asset.motionTier ?? asset.parsed.v3?.motionTier;
+  const resolvedSchemaVersion =
+    asset.schemaVersion ||
+    (asset.parsed.v3?.schema === "loom.design-system/v4"
+      ? "4.0"
+      : asset.parsed.v3
+        ? "3.0"
+        : undefined);
 
   return {
     id: asset.id,
     name: asset.name,
     description: asset.description,
+    ...(asset.descriptionEn ? { descriptionEn: asset.descriptionEn } : {}),
     source: asset.source,
+    ...(resolvedLiveUrl ? { liveUrl: resolvedLiveUrl } : {}),
+    ...(resolvedSchemaVersion ? { schemaVersion: resolvedSchemaVersion } : {}),
     modality: asset.modality,
     density: asset.density,
     confidence: asset.confidence,
     tags: asset.tags,
+    ...(asset.tagsEn && asset.tagsEn.length > 0 ? { tagsEn: asset.tagsEn } : {}),
+    ...(resolvedFacets ? { facets: resolvedFacets } : {}),
+    ...(resolvedMotionTier !== undefined ? { motionTier: resolvedMotionTier } : {}),
     isPreset: asset.isPreset,
     currentVersionId: asset.currentVersionId,
     versionCount: asset.versionCount,
     ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
     ...(asset.brandIconUrl ? { brandIconUrl: asset.brandIconUrl } : {}),
+    ...(asset.previewFrames && asset.previewFrames.length > 0
+      ? { previewFrames: asset.previewFrames }
+      : {}),
     previewSwatches,
     previewTheme,
     displayFont,
@@ -124,7 +225,13 @@ function normalizeDensity(raw: unknown): DesignSystemDensity {
 }
 
 function normalizeModality(raw: unknown): DesignSystemModality {
-  if (raw === "web" || raw === "image" || raw === "video" || raw === "markdown" || raw === "preset") {
+  if (
+    raw === "web" ||
+    raw === "image" ||
+    raw === "video" ||
+    raw === "markdown" ||
+    raw === "preset"
+  ) {
     return raw;
   }
   return "markdown";
@@ -148,7 +255,6 @@ export class LoomDesignSystemStore {
   private index: PersistedDesignSystemIndex;
   private readonly itemCache = new Map<string, DesignSystemAsset>();
   private readonly inflightItems = new Map<string, Promise<DesignSystemAsset | null>>();
-  private cloudIndexSynced = false;
   private lastIndexMtimeMs = 0;
 
   constructor(rootDir: string) {
@@ -182,10 +288,14 @@ export class LoomDesignSystemStore {
     }
   }
 
+  private lastIndexSize = 0;
+
   private syncMtime(): void {
     try {
       if (existsSync(this.indexPath)) {
-        this.lastIndexMtimeMs = statSync(this.indexPath).mtimeMs;
+        const info = statSync(this.indexPath);
+        this.lastIndexMtimeMs = info.mtimeMs;
+        this.lastIndexSize = info.size;
       }
     } catch {
       // ignore
@@ -195,12 +305,13 @@ export class LoomDesignSystemStore {
   private refreshIfChangedOnDisk(): void {
     try {
       if (!existsSync(this.indexPath)) return;
-      const mtime = statSync(this.indexPath).mtimeMs;
-      if (mtime > this.lastIndexMtimeMs) {
+      const info = statSync(this.indexPath);
+      if (info.mtimeMs !== this.lastIndexMtimeMs || info.size !== this.lastIndexSize) {
         const raw = JSON.parse(readFileSync(this.indexPath, "utf8")) as PersistedDesignSystemIndex;
         if (raw && Array.isArray(raw.summaries)) {
           this.index = raw;
-          this.lastIndexMtimeMs = mtime;
+          this.lastIndexMtimeMs = info.mtimeMs;
+          this.lastIndexSize = info.size;
           this.itemCache.clear();
         }
       }
@@ -211,8 +322,7 @@ export class LoomDesignSystemStore {
 
   private persistIndex(next: PersistedDesignSystemIndex): void {
     this.index = next;
-    if (!existsSync(this.rootDir)) mkdirSync(this.rootDir, { recursive: true });
-    writeFileSync(this.indexPath, JSON.stringify(next), "utf8");
+    writeFileAtomicSync(this.indexPath, JSON.stringify(next));
     this.syncMtime();
   }
 
@@ -272,6 +382,40 @@ export class LoomDesignSystemStore {
     const nextSummaries = [...current.summaries];
     let mutated = false;
 
+    // Backfill tagsEn / descriptionEn for already-seeded built-in presets on disk
+    for (let i = 0; i < nextSummaries.length; i++) {
+      const summary = nextSummaries[i]!;
+      if (!summary.isPreset) continue;
+      const preset = BUILT_IN_PRESET_BY_ID.get(summary.id);
+      if (!preset) continue;
+      const missingTagsEn = (!summary.tagsEn || summary.tagsEn.length === 0) && Boolean(preset.tagsEn?.length);
+      const missingDescEn = !summary.descriptionEn && Boolean(preset.descriptionEn);
+      if (!missingTagsEn && !missingDescEn) continue;
+      nextSummaries[i] = {
+        ...summary,
+        ...(missingDescEn && preset.descriptionEn ? { descriptionEn: preset.descriptionEn } : {}),
+        ...(missingTagsEn && preset.tagsEn ? { tagsEn: preset.tagsEn } : {}),
+      };
+      const itemPath = this.itemPath(summary.id);
+      if (existsSync(itemPath)) {
+        try {
+          const item = JSON.parse(readFileSync(itemPath, "utf8")) as DesignSystemAsset;
+          if (item && item.id === summary.id) {
+            this.writeItemFile({
+              ...item,
+              ...(missingDescEn && preset.descriptionEn
+                ? { descriptionEn: preset.descriptionEn }
+                : {}),
+              ...(missingTagsEn && preset.tagsEn ? { tagsEn: preset.tagsEn } : {}),
+            });
+          }
+        } catch {
+          // ignore corrupted item file during backfill
+        }
+      }
+      mutated = true;
+    }
+
     for (const preset of BUILT_IN_DESIGN_SYSTEM_PRESETS) {
       if (seeded.has(preset.presetId) || existingIds.has(preset.presetId)) continue;
       const compiled = compileDesignSystemSpec(preset.ir);
@@ -290,11 +434,13 @@ export class LoomDesignSystemStore {
         id: preset.presetId,
         name: preset.ir.name,
         description: preset.ir.description,
+        ...(preset.descriptionEn ? { descriptionEn: preset.descriptionEn } : {}),
         source: preset.ir.source,
         modality: "preset",
         density: preset.ir.density,
         confidence: preset.ir.confidence,
         tags: preset.tags,
+        ...(preset.tagsEn && preset.tagsEn.length > 0 ? { tagsEn: preset.tagsEn } : {}),
         isPreset: true,
         currentVersionId: versionId,
         versionCount: 1,
@@ -331,40 +477,149 @@ export class LoomDesignSystemStore {
   }
 
   /**
-   * Read-through cloud catalog bootstrap (matches Inspiration's LOOM_GALLERY_MIRROR_URL pattern).
-   * If local space has no cloud official catalog yet and mirror is configured, fetches `index.json`
-   * from cloud, caches locally, while preserving any user-extracted assets ("我的提取").
+   * Read-through cloud catalog bootstrap & conditional revalidation:
+   * - Uses ETag / Last-Modified + 5-minute TTL cache in `cloud-mirror-meta.json`.
+   * - Updates catalog on 200 OK, evicts stale/removed `items/<id>.json` cache files,
+   *   respects local `deleted-market-ids.json`, and preserves all `!isPreset` user extracts.
    */
-  async listWithMirror(): Promise<{
+  private cloudMetaPath(): string {
+    return join(this.rootDir, "cloud-mirror-meta.json");
+  }
+
+  private readCloudMeta(): { etag?: string; lastModified?: string; checkedAt?: number } {
+    try {
+      const p = this.cloudMetaPath();
+      if (!existsSync(p)) return {};
+      const parsed = JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
+      return {
+        ...(typeof parsed.etag === "string" && parsed.etag ? { etag: parsed.etag } : {}),
+        ...(typeof parsed.lastModified === "string" && parsed.lastModified
+          ? { lastModified: parsed.lastModified }
+          : {}),
+        ...(typeof parsed.checkedAt === "number" && Number.isFinite(parsed.checkedAt)
+          ? { checkedAt: parsed.checkedAt }
+          : {}),
+      };
+    } catch {
+      return {};
+    }
+  }
+
+  private writeCloudMeta(meta: { etag?: string; lastModified?: string; checkedAt: number }): void {
+    try {
+      writeFileAtomicSync(this.cloudMetaPath(), JSON.stringify(meta));
+    } catch {
+      // Non-fatal cache metadata failure
+    }
+  }
+
+  private readDeletedMarketIds(): Set<string> {
+    const out = new Set<string>();
+    try {
+      const ledgerPath = join(this.rootDir, "..", "deleted-market-ids.json");
+      if (!existsSync(ledgerPath)) return out;
+      const parsed = JSON.parse(readFileSync(ledgerPath, "utf8"));
+      if (!Array.isArray(parsed)) return out;
+      for (const entry of parsed) {
+        if (typeof entry === "string" && entry.trim()) {
+          out.add(entry.trim());
+        } else if (
+          entry &&
+          typeof entry === "object" &&
+          typeof (entry as { id?: unknown }).id === "string" &&
+          (entry as { id: string }).id.trim()
+        ) {
+          out.add((entry as { id: string }).id.trim());
+        }
+      }
+    } catch {
+      // ignore corrupted ledger
+    }
+    return out;
+  }
+
+  async listWithMirror(options?: { readonly force?: boolean }): Promise<{
     assets: readonly DesignSystemAssetSummary[];
   }> {
     this.refreshIfChangedOnDisk();
     const mirrorBase = resolveDesignSystemsMirrorBase();
+    if (!mirrorBase) {
+      return this.list();
+    }
+    const TTL_MS = 5 * 60 * 1000;
+    const meta = this.readCloudMeta();
     const hasCloudPresets = this.index.summaries.some((s) => s.isPreset && s.id.startsWith("ref-"));
-    if (mirrorBase && !hasCloudPresets && !this.cloudIndexSynced) {
-      this.cloudIndexSynced = true;
-      try {
-        const res = await fetch(`${mirrorBase}/index.json`, {
-          signal: AbortSignal.timeout(8_000),
+    const isFresh =
+      meta.checkedAt !== undefined && Date.now() - meta.checkedAt < TTL_MS;
+    if (options?.force !== true && hasCloudPresets && isFresh) {
+      return this.list();
+    }
+
+    try {
+      const headers: Record<string, string> = {};
+      if (hasCloudPresets && meta.etag) headers["If-None-Match"] = meta.etag;
+      if (hasCloudPresets && meta.lastModified) headers["If-Modified-Since"] = meta.lastModified;
+
+      const res = await fetch(`${mirrorBase}/index.json`, {
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
+        signal: AbortSignal.timeout(8_000),
+      });
+      const now = Date.now();
+      if (res.status === 304) {
+        this.writeCloudMeta({
+          ...(meta.etag ? { etag: meta.etag } : {}),
+          ...(meta.lastModified ? { lastModified: meta.lastModified } : {}),
+          checkedAt: now,
         });
-        if (res.ok) {
-          const remote = (await res.json()) as Partial<PersistedDesignSystemIndex>;
-          if (remote && Array.isArray(remote.summaries) && remote.summaries.length > 0) {
-            const userAssets = this.index.summaries.filter((s) => !s.isPreset);
-            const mergedSummaries = [...userAssets, ...remote.summaries];
-            const seededPresets = Array.from(
-              new Set([...(this.index.seededPresets ?? []), ...(remote.seededPresets ?? [])]),
-            );
-            this.persistIndex({
-              schemaVersion: 2,
-              seededPresets,
-              summaries: mergedSummaries,
-            });
-          }
-        }
-      } catch {
-        // Non-fatal: keep local index gracefully when mirror is unreachable
+        return this.list();
       }
+      if (res.ok) {
+        const remote = (await res.json()) as Partial<PersistedDesignSystemIndex>;
+        if (remote && Array.isArray(remote.summaries) && remote.summaries.length > 0) {
+          // Re-read disk after async fetch so any user design system created in-flight is preserved.
+          this.refreshIfChangedOnDisk();
+          const deletedIds = this.readDeletedMarketIds();
+          const filteredRemote = remote.summaries.filter((s) => !deletedIds.has(s.id));
+          const remoteById = new Map(filteredRemote.map((s) => [s.id, s] as const));
+
+          for (const prev of this.index.summaries) {
+            if (!prev.isPreset) continue;
+            const next = remoteById.get(prev.id);
+            if (!next && prev.id.startsWith("ref-")) {
+              this.removeItemFile(prev.id);
+            } else if (
+              next &&
+              (next.updatedAt !== prev.updatedAt || next.currentVersionId !== prev.currentVersionId)
+            ) {
+              this.removeItemFile(prev.id);
+            }
+          }
+
+          const userAssets = this.index.summaries.filter((s) => !s.isPreset);
+          const userIds = new Set(userAssets.map((s) => s.id));
+          const mergedSummaries = [
+            ...userAssets,
+            ...filteredRemote.filter((s) => !userIds.has(s.id)),
+          ];
+          const seededPresets = Array.from(
+            new Set([...(this.index.seededPresets ?? []), ...(remote.seededPresets ?? [])]),
+          );
+          this.persistIndex({
+            schemaVersion: 2,
+            seededPresets,
+            summaries: mergedSummaries,
+          });
+          const nextEtag = res.headers.get("etag") ?? undefined;
+          const nextLastMod = res.headers.get("last-modified") ?? undefined;
+          this.writeCloudMeta({
+            ...(nextEtag ? { etag: nextEtag } : {}),
+            ...(nextLastMod ? { lastModified: nextLastMod } : {}),
+            checkedAt: now,
+          });
+        }
+      }
+    } catch {
+      // Non-fatal: keep local index gracefully when mirror is unreachable
     }
     return this.list();
   }
@@ -378,7 +633,21 @@ export class LoomDesignSystemStore {
     const p = this.itemPath(id);
     if (!existsSync(p)) return null;
     try {
-      const parsed = JSON.parse(readFileSync(p, "utf8")) as DesignSystemAsset;
+      let parsed = JSON.parse(readFileSync(p, "utf8")) as DesignSystemAsset;
+      if (parsed?.isPreset) {
+        const preset = BUILT_IN_PRESET_BY_ID.get(parsed.id);
+        if (preset) {
+          const needsTagsEn = (!parsed.tagsEn || parsed.tagsEn.length === 0) && Boolean(preset.tagsEn?.length);
+          const needsDescEn = !parsed.descriptionEn && Boolean(preset.descriptionEn);
+          if (needsTagsEn || needsDescEn) {
+            parsed = {
+              ...parsed,
+              ...(needsDescEn && preset.descriptionEn ? { descriptionEn: preset.descriptionEn } : {}),
+              ...(needsTagsEn && preset.tagsEn ? { tagsEn: preset.tagsEn } : {}),
+            };
+          }
+        }
+      }
       this.itemCache.set(id, parsed);
       return parsed;
     } catch {
@@ -423,7 +692,9 @@ export class LoomDesignSystemStore {
       readonly ir: DesignSystemSpecIR;
       readonly customId?: string;
       readonly isPreset?: boolean;
+      readonly descriptionEn?: string;
       readonly tags?: readonly string[];
+      readonly tagsEn?: readonly string[];
       readonly note?: string;
       readonly coverImageUrl?: string;
       readonly brandIconUrl?: string;
@@ -448,7 +719,8 @@ export class LoomDesignSystemStore {
       const snap: DesignSystemVersionSnapshot = {
         versionId,
         createdAt: now,
-        note: entry.note || (isPreset ? "官方精选初始版本" : `由 ${entry.ir.modality} 批量导入创建`),
+        note:
+          entry.note || (isPreset ? "官方精选初始版本" : `由 ${entry.ir.modality} 批量导入创建`),
         markdown: compiled.markdown,
         tokensCss: compiled.tokensCss,
         audit: compiled.audit,
@@ -457,11 +729,13 @@ export class LoomDesignSystemStore {
         id,
         name: entry.ir.name,
         description: entry.ir.description,
+        ...(entry.descriptionEn ? { descriptionEn: entry.descriptionEn } : {}),
         source: entry.ir.source,
         modality: isPreset ? "preset" : entry.ir.modality,
         density: entry.ir.density,
         confidence: entry.ir.confidence,
         tags: entry.tags ?? (isPreset ? ["官方精选"] : ["我的提取"]),
+        ...(entry.tagsEn && entry.tagsEn.length > 0 ? { tagsEn: entry.tagsEn } : {}),
         isPreset,
         currentVersionId: versionId,
         versionCount: 1,
@@ -522,7 +796,9 @@ export class LoomDesignSystemStore {
   createFromSpecIr(
     ir: DesignSystemSpecIR,
     options?: {
+      descriptionEn?: string;
       tags?: readonly string[];
+      tagsEn?: readonly string[];
       note?: string;
       coverImageUrl?: string;
       brandIconUrl?: string;
@@ -547,6 +823,7 @@ export class LoomDesignSystemStore {
       id,
       name: ir.name,
       description: ir.description,
+      ...(options?.descriptionEn ? { descriptionEn: options.descriptionEn } : {}),
       source: ir.source,
       modality: ir.modality,
       density: ir.density,
@@ -554,6 +831,7 @@ export class LoomDesignSystemStore {
       tags: options?.tags ?? [
         ir.modality === "web" ? "网页提取" : ir.modality === "video" ? "视频提取" : "图片提取",
       ],
+      ...(options?.tagsEn && options.tagsEn.length > 0 ? { tagsEn: options.tagsEn } : {}),
       isPreset: false,
       currentVersionId: versionId,
       versionCount: 1,
@@ -592,7 +870,9 @@ export class LoomDesignSystemStore {
     const versionId = `v1-${randomUUID().slice(0, 6)}`;
     const name = input.name?.trim() || String(parsed.frontmatter.name || "Imported Design System");
     const description = String(
-      parsed.frontmatter.description || parsed.overview.slice(0, 140) || "Imported DESIGN.md specification",
+      parsed.frontmatter.description ||
+        parsed.overview.slice(0, 140) ||
+        "Imported DESIGN.md specification",
     );
     const source = input.source?.trim() || String(parsed.frontmatter.source || "DESIGN.md import");
     const snap: DesignSystemVersionSnapshot = {
@@ -603,16 +883,48 @@ export class LoomDesignSystemStore {
       tokensCss,
       audit,
     };
+    const resolvedLiveUrl = input.liveUrl?.trim() || parsed.v3?.liveUrl;
+    const resolvedFacets = input.facets ?? parsed.v3?.facets;
+    const resolvedTags =
+      input.tags && input.tags.length > 0
+        ? input.tags
+        : parsed.v3 && parsed.v3.tags.length > 0
+          ? parsed.v3.tags
+          : ["导入规范"];
+    const frontmatterDescriptionEn =
+      typeof parsed.frontmatter.descriptionEn === "string" &&
+      parsed.frontmatter.descriptionEn.trim()
+        ? parsed.frontmatter.descriptionEn.trim()
+        : undefined;
     const created: DesignSystemAsset = {
       id,
       name,
       description,
+      ...(frontmatterDescriptionEn ? { descriptionEn: frontmatterDescriptionEn } : {}),
       source,
+      ...(resolvedLiveUrl ? { liveUrl: resolvedLiveUrl } : {}),
+      ...(parsed.v3
+        ? {
+            schemaVersion: (parsed.v3.schema === "loom.design-system/v4" ? "4.0" : "3.0") as
+              | "3.0"
+              | "4.0",
+          }
+        : {}),
       modality: normalizeModality(parsed.frontmatter.modality || "markdown"),
       density: normalizeDensity(parsed.frontmatter.density),
       confidence: Number(parsed.frontmatter.confidence ?? 0.9),
-      tags: input.tags ?? ["导入规范"],
+      tags: resolvedTags,
+      ...(resolvedFacets ? { facets: resolvedFacets } : {}),
+      ...(parsed.v3 ? { motionTier: parsed.v3.motionTier } : {}),
       isPreset: false,
+      ...(input.coverImageUrl?.trim() ? { coverImageUrl: input.coverImageUrl.trim() } : {}),
+      ...(input.brandIconUrl?.trim() ? { brandIconUrl: input.brandIconUrl.trim() } : {}),
+      ...(input.previewFrames && input.previewFrames.length > 0
+        ? {
+            previewFrames: input.previewFrames,
+            previewImages: input.previewFrames.map((f) => f.url),
+          }
+        : {}),
       currentVersionId: versionId,
       versionCount: 1,
       versions: [snap],
@@ -720,11 +1032,51 @@ export class LoomDesignSystemStore {
     }
     this.removeItemFile(id);
     const remaining = this.index.summaries.filter((s) => s.id !== id);
+    const nextSeeded = existing.isPreset
+      ? [...new Set([...(this.index.seededPresets ?? []), id])]
+      : this.index.seededPresets;
     this.persistIndex({
       ...this.index,
+      ...(nextSeeded ? { seededPresets: nextSeeded } : {}),
       summaries: remaining,
     });
+    if (existing.isPreset && options?.force) {
+      this.recordDeletedMarketPreset(existing);
+    }
     return { deleted: true };
+  }
+
+  private recordDeletedMarketPreset(item: DesignSystemAssetSummary): void {
+    try {
+      const ledgerPath = join(this.rootDir, "..", "deleted-market-ids.json");
+      let entries: Array<{
+        id: string;
+        name: string;
+        source?: string;
+        coverImageUrl?: string;
+        brandIconUrl?: string;
+        deletedAt: string;
+      }> = [];
+      if (existsSync(ledgerPath)) {
+        const parsed = JSON.parse(readFileSync(ledgerPath, "utf8"));
+        if (Array.isArray(parsed)) entries = parsed;
+      }
+      if (!entries.some((e) => e.id === item.id)) {
+        entries.push({
+          id: item.id,
+          name: item.name,
+          ...(item.source ? { source: item.source } : {}),
+          ...(item.coverImageUrl ? { coverImageUrl: item.coverImageUrl } : {}),
+          ...(item.brandIconUrl ? { brandIconUrl: item.brandIconUrl } : {}),
+          deletedAt: new Date().toISOString(),
+        });
+        const tmp = `${ledgerPath}.tmp`;
+        writeFileSync(tmp, JSON.stringify(entries, null, 2), "utf8");
+        renameSync(tmp, ledgerPath);
+      }
+    } catch {
+      // Non-fatal: deletion in index.json already succeeded
+    }
   }
 
   resolveLocalMediaPath(urlOrFilename: string | undefined): string | null {
@@ -740,6 +1092,39 @@ export class LoomDesignSystemStore {
       if (existsSync(candidate)) return candidate;
     }
     return null;
+  }
+
+  /**
+   * Resolves a design-system media asset locally or downloads it from the cloud mirror into `shared-media/`.
+   */
+  async resolveOrFetchLocalMediaPath(urlOrFilename: string | undefined): Promise<string | null> {
+    const existing = this.resolveLocalMediaPath(urlOrFilename);
+    if (existing) return existing;
+    if (!urlOrFilename?.trim()) return null;
+    const cleaned = urlOrFilename
+      .trim()
+      .replace(/^\/api\/loom\/design-systems\/media\//, "")
+      .replace(/^\/+/, "");
+    if (!cleaned || cleaned.includes("..") || cleaned.includes("/")) return null;
+    const mirrorBase = resolveDesignSystemsMirrorBase();
+    if (!mirrorBase) return null;
+    try {
+      const res = await fetch(`${mirrorBase}/media/${encodeURIComponent(cleaned)}`, {
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (!res.ok) return null;
+      const len = Number(res.headers.get("content-length") ?? "0");
+      if (Number.isFinite(len) && len > 6 * 1024 * 1024) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length === 0 || buf.length > 6 * 1024 * 1024) return null;
+      const sharedDir = join(this.rootDir, "..", "shared-media");
+      if (!existsSync(sharedDir)) mkdirSync(sharedDir, { recursive: true });
+      const destPath = join(sharedDir, cleaned);
+      writeFileAtomicSync(destPath, buf);
+      return destPath;
+    } catch {
+      return null;
+    }
   }
 
   exportBundle(id: string): DesignSystemExportBundle | null {

@@ -111,7 +111,9 @@ describe("loom workflow tools", () => {
 
     const detail = await runTool("loom_list_workflows", ctx, { workflow_id: simpleWf.id });
     expect(detail.ok).toBe(true);
-    expect((detail.workflow as { nodes: unknown[] }).nodes).toHaveLength(2);
+    const detailNodes = (detail.workflow as { nodes: Array<{ id: string; config?: Record<string, unknown> }> }).nodes;
+    expect(detailNodes).toHaveLength(2);
+    expect(detailNodes[0]?.config?.triggerType).toBe("manual");
 
     const started = await runTool("loom_run_workflow", ctx, {
       action: "start",
@@ -138,6 +140,105 @@ describe("loom workflow tools", () => {
     expect(statusCheck.ok).toBe(true);
     expect((statusCheck.run as { id: string }).id).toBe(runObj.id);
   });
+
+  it("creates, auto-layouts, validates, and updates workflows via loom_save_workflow", async () => {
+    const dataDir = makeDataDir();
+    const ctx = fakeContext(dataDir);
+
+    // Rejects invalid edge targeting trigger
+    const invalidRes = await runTool("loom_save_workflow", ctx, {
+      name: "非法连线流",
+      nodes: [
+        { id: "n-trig", kind: "trigger", title: "入口" },
+        { id: "n-llm", kind: "llm", title: "处理" },
+      ],
+      edges: [{ source: "n-llm", target: "n-trig" }],
+    });
+    expect(invalidRes.error).toContain("cannot receive incoming edges");
+
+    // Creates a branching workflow with auto-layout and condition branch normalization
+    const created = await runTool("loom_save_workflow", ctx, {
+      name: "AI 搭建的新品策划流",
+      description: "自动排布与分支校验测试",
+      nodes: [
+        {
+          id: "n-trig",
+          kind: "trigger",
+          title: "需求入口",
+          config: { triggerType: "manual", defaultInput: "秋季新品手冲咖啡", includeCanvasContext: true },
+        },
+        {
+          id: "n-llm",
+          kind: "llm",
+          title: "创意策划",
+          config: { prompt: "围绕 {{input}} 撰写策划" },
+        },
+        {
+          id: "n-cond",
+          kind: "condition",
+          title: "质量检查",
+          config: {
+            rule: "方案完整走 yes，否则走 no",
+            routes: [
+              { id: "yes", label: "通过产出" },
+              { id: "no", label: "退回提醒" },
+            ],
+          },
+        },
+        {
+          id: "n-doc",
+          kind: "artifact",
+          title: "创意简报",
+          config: { kind: "document", title: "新品创意简报", deliverToCanvas: true },
+        },
+        {
+          id: "n-no",
+          kind: "notify",
+          title: "退回提示",
+          config: { target: "notify", message: "方案待补全" },
+        },
+      ],
+      edges: [
+        { source: "n-trig", target: "n-llm" },
+        { source: "n-llm", target: "n-cond" },
+        { source: "n-cond", target: "n-doc", branch: "yes" },
+        { source: "n-cond", target: "n-no", branch: "no" },
+      ],
+    });
+
+    expect(created.ok).toBe(true);
+    expect(created.action).toBe("created");
+    const wf = created.workflow as {
+      id: string;
+      name: string;
+      nodes: Array<{ id: string; position: { x: number; y: number } }>;
+      edges: Array<{ source: string; target: string; branch?: string; label?: string }>;
+    };
+    expect(wf.nodes).toHaveLength(5);
+    // Auto-layout advances x monotonically along DAG depth
+    const xById = new Map(wf.nodes.map((n) => [n.id, n.position.x]));
+    expect(xById.get("n-trig")!).toBeLessThan(xById.get("n-llm")!);
+    expect(xById.get("n-llm")!).toBeLessThan(xById.get("n-cond")!);
+    expect(xById.get("n-cond")!).toBeLessThan(xById.get("n-doc")!);
+    // Condition edge labels automatically hydrated from route labels
+    expect(wf.edges.find((e) => e.target === "n-doc")?.label).toBe("通过产出");
+    expect(wf.edges.find((e) => e.target === "n-no")?.label).toBe("退回提醒");
+
+    // Updates workflow in-place by workflow_id
+    const updated = await runTool("loom_save_workflow", ctx, {
+      workflow_id: wf.id,
+      name: "AI 搭建的新品策划流 v2",
+      nodes: [
+        { id: "n-trig", kind: "trigger", title: "入口", config: { triggerType: "schedule", scheduleFreq: "每天", scheduleTime: "09:00" } },
+        { id: "n-appr", kind: "approval", title: "人工拍板", config: { mode: "ai" } },
+      ],
+      edges: [{ source: "n-trig", target: "n-appr" }],
+    });
+    expect(updated.ok).toBe(true);
+    expect(updated.action).toBe("updated");
+    expect((updated.workflow as { name: string }).name).toBe("AI 搭建的新品策划流 v2");
+    expect((updated.warnings as string[])[0]).toContain("schedule/webhook");
+  });
 });
 
 describe("deferred Step 2 loom tools bridge", () => {
@@ -157,6 +258,10 @@ describe("deferred Step 2 loom tools bridge", () => {
       expect(deferredNames.has(name)).toBe(true);
       expect(listedNames.has(name)).toBe(false);
     }
+
+    // loom_save_workflow is Tier-1 core native so any assistant (including ACP/CLI) can build workflows directly
+    expect(listedNames.has("loom_save_workflow")).toBe(true);
+    expect(deferredNames.has("loom_save_workflow")).toBe(false);
 
     expect(listedNames.has("find_tool")).toBe(true);
     expect(listedNames.has("use_tool")).toBe(true);

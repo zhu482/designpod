@@ -31,7 +31,7 @@ import {
   oauthCallbackFrom,
 } from "../auth/oauth-callback.js";
 import { appWindowTargets, desktop } from "../desktop-state.js";
-import { t, withDetail } from "../i18n.js";
+import { desktopLocale, t, withDetail } from "../i18n.js";
 import { handleIpc } from "../ipc/ipc.js";
 import { PAGE_APPS_ARGUMENT, pageAppsSupported } from "../page-apps/page-apps-support.js";
 import {
@@ -244,7 +244,9 @@ async function captureActiveDisplay(
         return {
           ok: false,
           permissionDenied: true,
-          error: "请在「系统设置 → 隐私与安全性 → 录屏与系统录音」中开启权限后重试。",
+          error: desktopLocale().startsWith("zh")
+            ? "请在「系统设置 → 隐私与安全性 → 录屏与系统录音」中开启权限后重试。"
+            : "Enable Screen & System Audio Recording permission in System Settings → Privacy & Security, then try again.",
         };
       }
     } catch {
@@ -279,8 +281,12 @@ async function captureActiveDisplay(
         permissionDenied: process.platform === "darwin",
         error:
           process.platform === "darwin"
-            ? "未能获取屏幕画面，请确认已授予「录屏与系统录音」权限。"
-            : "未能获取屏幕画面，请重试。",
+            ? desktopLocale().startsWith("zh")
+              ? "未能获取屏幕画面，请确认已授予「录屏与系统录音」权限。"
+              : "Could not capture the screen. Confirm that Screen & System Audio Recording permission is granted."
+            : desktopLocale().startsWith("zh")
+              ? "未能获取屏幕画面，请重试。"
+              : "Could not capture the screen. Try again.",
       };
     }
 
@@ -294,7 +300,12 @@ async function captureActiveDisplay(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "截图失败，请重试。",
+      error:
+        error instanceof Error
+          ? error.message
+          : desktopLocale().startsWith("zh")
+            ? "截图失败，请重试。"
+            : "Screenshot failed. Try again.",
     };
   } finally {
     if (shouldRestore && win && !win.isDestroyed()) {

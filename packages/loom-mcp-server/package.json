@@ -1,0 +1,24 @@
+{
+  "name": "@loom/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Stdio Model Context Protocol (MCP) server exposing Loom Canvas, Library, Media, Workflows, Design Systems, and Inspiration to external coding agents.",
+  "main": "./src/index.ts",
+  "bin": {
+    "loom-mcp-server": "./src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsrs --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@loom/contracts": "workspace:*",
+    "@loom/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2"
+  }
+}

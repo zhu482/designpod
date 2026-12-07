@@ -129,5 +129,19 @@ describe("mountLoomCanvasTextJobRoutes", () => {
     const body = (await res.json()) as { job: { status: string; error?: string } };
     expect(body.job.status).toBe("failed");
     expect(body.job.error).toContain("重启");
+
+    const resEn = await app.request("/api/loom/agents/chief/canvas/generate-text/jobs/job-crashed", {
+      headers: { "x-odb-locale": "en" },
+    });
+    expect(resEn.status).toBe(200);
+    const bodyEn = (await resEn.json()) as { job: { status: string; error?: string } };
+    expect(bodyEn.job.status).toBe("failed");
+    expect(bodyEn.job.error).toBe("Background service restarted; please click to regenerate");
+
+    const missingEn = await app.request("/api/loom/agents/chief/canvas/generate-text/jobs/missing", {
+      headers: { "x-odb-locale": "en" },
+    });
+    expect(missingEn.status).toBe(404);
+    expect(await missingEn.json()).toEqual({ error: "Job not found" });
   });
 });

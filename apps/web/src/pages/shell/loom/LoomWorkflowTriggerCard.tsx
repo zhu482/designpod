@@ -6,7 +6,7 @@ import {
   Check,
   ChevronDown,
   Copy,
-  Loader2,
+  LoaderCircle,
   MessageSquare as MessageSquareText,
   MousePointerClick,
   Play,
@@ -15,46 +15,72 @@ import {
   Webhook,
   Zap,
 } from "lucide-react";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 
 type TriggerModeId = "chat" | "schedule" | "manual" | "webhook";
 
 const TRIGGER_MODE_LIST: ReadonlyArray<{
   id: TriggerModeId;
-  label: string;
+  label: MessageDescriptor;
   iconBg: string;
   icon: typeof CalendarClock;
 }> = [
   {
     id: "chat",
-    label: "对话唤起",
+    label: msg`Chat Mention`,
     iconBg: "bg-[#C7BEDB]/35",
     icon: MessageSquareText,
   },
   {
     id: "schedule",
-    label: "定时",
+    label: msg`Schedule`,
     iconBg: "bg-[#F0B699]/30",
     icon: CalendarClock,
   },
   {
     id: "manual",
-    label: "手动",
-    iconBg: "bg-[#EFEFF2]",
+    label: msg`Manual`,
+    iconBg: "bg-muted",
     icon: MousePointerClick,
   },
   {
     id: "webhook",
-    label: "Webhook",
-    iconBg: "bg-[#F4F2F7]",
+    label: msg`Webhook`,
+    iconBg: "bg-muted",
     icon: Webhook,
   },
 ];
 
-const FREQ_OPTIONS = ["一次", "每小时", "每天", "每周", "每月", "每年", "自定义"] as const;
+const FREQ_OPTIONS: ReadonlyArray<{ value: string; label: MessageDescriptor }> = [
+  { value: "一次", label: msg`Once` },
+  { value: "每小时", label: msg`Hourly` },
+  { value: "每天", label: msg`Daily` },
+  { value: "每周", label: msg`Weekly` },
+  { value: "每月", label: msg`Monthly` },
+  { value: "每年", label: msg`Yearly` },
+  { value: "自定义", label: msg`Custom` },
+];
 const TIME_PRESETS = ["09:00", "12:30", "18:00", "21:00"] as const;
-const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"] as const;
-const MONTH_DAYS = ["1 日", "5 日", "10 日", "15 日", "20 日", "25 日"] as const;
+const WEEKDAYS: ReadonlyArray<{ value: string; label: MessageDescriptor }> = [
+  { value: "周一", label: msg`Mon` },
+  { value: "周二", label: msg`Tue` },
+  { value: "周三", label: msg`Wed` },
+  { value: "周四", label: msg`Thu` },
+  { value: "周五", label: msg`Fri` },
+  { value: "周六", label: msg`Sat` },
+  { value: "周日", label: msg`Sun` },
+];
+const MONTH_DAYS: ReadonlyArray<{ value: string; label: MessageDescriptor }> = [
+  { value: "1 日", label: msg`1st` },
+  { value: "5 日", label: msg`5th` },
+  { value: "10 日", label: msg`10th` },
+  { value: "15 日", label: msg`15th` },
+  { value: "20 日", label: msg`20th` },
+  { value: "25 日", label: msg`25th` },
+];
 
 function buildCronFromSchedule(freq: string, subfreq: string, time: string): string {
   const [hourRaw, minRaw] = time.split(":");
@@ -65,7 +91,7 @@ function buildCronFromSchedule(freq: string, subfreq: string, time: string): str
 
   if (freq === "每小时") return `${m} * * * *`;
   if (freq === "每周") {
-    const idx = WEEKDAYS.indexOf(subfreq as (typeof WEEKDAYS)[number]);
+    const idx = WEEKDAYS.findIndex((item) => item.value === subfreq);
     const dow = idx >= 0 ? (idx + 1) % 7 : 1;
     return `${m} ${h} * * ${dow}`;
   }
@@ -77,10 +103,11 @@ function buildCronFromSchedule(freq: string, subfreq: string, time: string): str
   return `${m} ${h} * * *`;
 }
 
-function formatNextRunPreview(freq: string, time: string): string {
+function formatNextRunPreview(freq: string, time: string, locale: string): string {
   if (freq === "每小时") {
     const next = new Date(Date.now() + 60 * 60 * 1000);
-    return `${next.getMonth() + 1}月${next.getDate()}日 ${String(next.getHours()).padStart(2, "0")}:00`;
+    const datePart = next.toLocaleDateString(locale, { month: "short", day: "numeric" });
+    return `${datePart} ${String(next.getHours()).padStart(2, "0")}:00`;
   }
   const [hourRaw, minRaw] = time.split(":");
   const targetH = Number.parseInt(hourRaw || "9", 10) || 9;
@@ -90,8 +117,12 @@ function formatNextRunPreview(freq: string, time: string): string {
   if (next.getTime() <= now.getTime()) {
     next.setDate(next.getDate() + 1);
   }
-  const weekdayNames = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
-  return `${next.getMonth() + 1}月${next.getDate()}日${weekdayNames[next.getDay()]} ${String(targetH).padStart(2, "0")}:${String(targetM).padStart(2, "0")}`;
+  const datePart = next.toLocaleDateString(locale, {
+    month: "short",
+    day: "numeric",
+    weekday: "short",
+  });
+  return `${datePart} ${String(targetH).padStart(2, "0")}:${String(targetM).padStart(2, "0")}`;
 }
 
 export interface LoomWorkflowTriggerCardProps {
@@ -121,6 +152,7 @@ export function LoomWorkflowTriggerCard({
   onRunWorkflow,
   statusBadge,
 }: LoomWorkflowTriggerCardProps) {
+  const { t, i18n } = useLingui();
   const cardRootRef = useRef<HTMLDivElement | null>(null);
 
   const [editingTitle, setEditingTitle] = useState(false);
@@ -153,8 +185,7 @@ export function LoomWorkflowTriggerCard({
   const triggerType: TriggerModeId = TRIGGER_MODE_LIST.some((m) => m.id === rawTriggerType)
     ? (rawTriggerType as TriggerModeId)
     : "manual";
-  const activeMode =
-    TRIGGER_MODE_LIST.find((m) => m.id === triggerType) ?? TRIGGER_MODE_LIST[2]!;
+  const activeMode = TRIGGER_MODE_LIST.find((m) => m.id === triggerType) ?? TRIGGER_MODE_LIST[2]!;
   const ActiveModeIcon = activeMode.icon;
 
   const includeCanvasContext = node.config.includeCanvasContext === true;
@@ -193,17 +224,25 @@ export function LoomWorkflowTriggerCard({
 
   const handleCycleSubfreq = () => {
     if (scheduleFreq === "每周") {
-      const idx = WEEKDAYS.indexOf(scheduleSubfreq as (typeof WEEKDAYS)[number]);
-      const nextSub = WEEKDAYS[(idx + 1) % WEEKDAYS.length]!;
+      const idx = WEEKDAYS.findIndex((item) => item.value === scheduleSubfreq);
+      const nextSub = WEEKDAYS[(idx + 1) % WEEKDAYS.length]!.value;
       updateSchedule(scheduleFreq, nextSub, scheduleTime);
     } else if (scheduleFreq === "每月") {
-      const idx = MONTH_DAYS.indexOf(scheduleSubfreq as (typeof MONTH_DAYS)[number]);
-      const nextSub = MONTH_DAYS[(idx + 1) % MONTH_DAYS.length]!;
+      const idx = MONTH_DAYS.findIndex((item) => item.value === scheduleSubfreq);
+      const nextSub = MONTH_DAYS[(idx + 1) % MONTH_DAYS.length]!.value;
       updateSchedule(scheduleFreq, nextSub, scheduleTime);
     } else {
       setFreqDropdownOpen((v) => !v);
       setModeDropdownOpen(false);
     }
+  };
+
+  const resolveScheduleLabel = (rawValue: string): string => {
+    const match =
+      FREQ_OPTIONS.find((item) => item.value === rawValue) ??
+      WEEKDAYS.find((item) => item.value === rawValue) ??
+      MONTH_DAYS.find((item) => item.value === rawValue);
+    return match ? i18n._(match.label) : rawValue;
   };
 
   const handleCycleTime = () => {
@@ -213,11 +252,13 @@ export function LoomWorkflowTriggerCard({
   };
 
   const subtitleLabel =
-    node.subtitle && node.subtitle !== "表单入口" ? node.subtitle : "画布 · 表单卡(入口)";
+    node.subtitle && node.subtitle !== "表单入口"
+      ? node.subtitle
+      : t`Canvas · Form Card (Entry)`;
 
   const cardRingClass = selected
-    ? "border-[#141518] ring-[3px] ring-[#141518]/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
-    : "border-[#E6E7EB] shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-[#8E929B]/70";
+    ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
+    : "border-border shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-foreground/25";
 
   return (
     <div
@@ -230,14 +271,14 @@ export function LoomWorkflowTriggerCard({
       {selected && (
         <div
           role="toolbar"
-          aria-label="节点操作"
+          aria-label={t`Node actions`}
           onMouseDown={stopCanvasInteraction}
           className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-1 shadow-lg backdrop-blur-xl"
         >
           <button
             type="button"
-            title="删除节点"
-            aria-label="删除节点"
+            title={t`Delete node`}
+            aria-label={t`Delete node`}
             onClick={(e) => {
               e.stopPropagation();
               onDeleteNode();
@@ -252,7 +293,7 @@ export function LoomWorkflowTriggerCard({
       {/* Floating Header Outside Card Top-Left */}
       <div className="flex cursor-grab items-center justify-between gap-2 px-1 active:cursor-grabbing">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-[#141518]">
+          <span className="inline-flex items-center gap-1 text-foreground">
             <Zap className="size-3.5 shrink-0" />
             {editingTitle ? (
               <input
@@ -270,7 +311,7 @@ export function LoomWorkflowTriggerCard({
                     setEditingTitle(false);
                   }
                 }}
-                className="nodrag w-28 rounded border border-[#E6E7EB] bg-white px-1.5 py-0.5 text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518] outline-none"
+                className="nodrag w-28 rounded border border-input bg-card px-1.5 py-0.5 text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground outline-none"
               />
             ) : (
               <button
@@ -279,32 +320,30 @@ export function LoomWorkflowTriggerCard({
                   e.stopPropagation();
                   setEditingTitle(true);
                 }}
-                title="双击修改节点名称"
-                className="truncate text-left text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518]"
+                title={t`Double-click to rename node`}
+                className="truncate text-left text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground"
               >
                 {node.title}
               </button>
             )}
           </span>
 
-          <span className="truncate rounded-full border border-[#E6E7EB] bg-white/90 px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
+          <span className="truncate rounded-full border border-border bg-card/90 px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
             {subtitleLabel}
           </span>
         </div>
 
-        <div className="nodrag flex shrink-0 items-center gap-1">
-          {statusBadge}
-        </div>
+        <div className="nodrag flex shrink-0 items-center gap-1">{statusBadge}</div>
       </div>
 
       {/* Outer Card Shell */}
       <article
-        className={`relative flex flex-col gap-2 rounded-[24px] border bg-white p-2 transition-all duration-150 ${cardRingClass}`}
+        className={`relative flex flex-col gap-2 rounded-[24px] border bg-card p-2 transition-all duration-150 ${cardRingClass}`}
       >
         {/* Right-Side Output Connector Port (+) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="source"
@@ -317,7 +356,7 @@ export function LoomWorkflowTriggerCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !text-[#5B5E66] !shadow-md !transition-colors hover:!border-[#8E929B] hover:!text-[#141518]"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !text-muted-foreground !shadow-md !transition-colors hover:!border-foreground/35 hover:!text-foreground"
         >
           <Plus className="pointer-events-none size-4" />
         </Handle>
@@ -325,13 +364,13 @@ export function LoomWorkflowTriggerCard({
         {/* Bottom-Right Decorative Corner Handle */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-br-lg border-r-2 border-b-2 border-[#8E929B]/60"
+          className="pointer-events-none absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-br-lg border-r-2 border-b-2 border-foreground/25"
         />
 
         {/* Inner Tonal Container */}
         <div
           onMouseDown={stopCanvasInteraction}
-          className="nodrag nowheel relative divide-y divide-[#E6E7EB] rounded-[16px] border border-[#E6E7EB]/80 bg-[#F5F5F7]"
+          className="nodrag nowheel relative divide-y divide-border rounded-[16px] border border-border/80 bg-background"
         >
           {/* Row 1: Trigger Mode Selector */}
           <div className="relative">
@@ -343,20 +382,20 @@ export function LoomWorkflowTriggerCard({
                 setFreqDropdownOpen(false);
                 setModeDropdownOpen((v) => !v);
               }}
-              className="flex w-full items-center justify-between rounded-t-[16px] px-3 py-3 transition-colors duration-120 hover:bg-[#EFEFF2]/70"
+              className="flex w-full items-center justify-between rounded-t-[16px] px-3 py-3 transition-colors duration-120 hover:bg-muted/70"
             >
               <span className="flex items-center gap-3">
                 <span
-                  className={`flex size-8 items-center justify-center rounded-[12px] text-[#141518] ${activeMode.iconBg}`}
+                  className={`flex size-8 items-center justify-center rounded-[12px] text-foreground ${activeMode.iconBg}`}
                 >
                   <ActiveModeIcon className="size-4" />
                 </span>
-                <span className="text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518]">
-                  {activeMode.label}
+                <span className="text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground">
+                  {i18n._(activeMode.label)}
                 </span>
               </span>
               <ChevronDown
-                className={`size-4 text-[#5B5E66] transition-transform duration-150 ${
+                className={`size-4 text-muted-foreground transition-transform duration-150 ${
                   modeDropdownOpen ? "rotate-180" : ""
                 }`}
               />
@@ -366,8 +405,8 @@ export function LoomWorkflowTriggerCard({
             {modeDropdownOpen && (
               <div
                 role="menu"
-                aria-label="选择触发方式"
-                className="absolute left-0 top-full z-50 mt-1 flex w-56 flex-col gap-1 rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1 shadow-2xl backdrop-blur-2xl"
+                aria-label={t`Select trigger mode`}
+                className="absolute left-0 top-full z-[var(--z-popover,50)] mt-1 flex w-56 flex-col gap-0.5 rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
               >
                 {TRIGGER_MODE_LIST.map((item) => {
                   const OptIcon = item.icon;
@@ -380,25 +419,23 @@ export function LoomWorkflowTriggerCard({
                         onUpdateNode({ config: { ...node.config, triggerType: item.id } });
                         setModeDropdownOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between rounded-[12px] px-2 py-2 transition-colors duration-120 hover:bg-[#EFEFF2] ${
-                        isCurrent ? "bg-[#EFEFF2]" : ""
+                      className={`flex w-full items-center justify-between rounded-[12px] px-2 py-2 transition-colors duration-120 hover:bg-muted ${
+                        isCurrent ? "bg-muted" : ""
                       }`}
                     >
                       <span className="flex items-center gap-3">
                         <span
                           className={`flex size-7 items-center justify-center rounded-[12px] ${
-                            isCurrent
-                              ? "bg-white text-[#141518]"
-                              : "bg-[#EFEFF2] text-[#5B5E66]"
+                            isCurrent ? "bg-card text-foreground" : "bg-muted text-muted-foreground"
                           }`}
                         >
                           <OptIcon className="size-3.5" />
                         </span>
-                        <span className="text-[14px] leading-[21px] text-[#141518]">
-                          {item.label}
+                        <span className="text-body leading-[21px] text-foreground">
+                          {i18n._(item.label)}
                         </span>
                       </span>
-                      {isCurrent && <Check className="size-4 text-[#141518]" />}
+                      {isCurrent && <Check className="size-4 text-foreground" />}
                     </button>
                   );
                 })}
@@ -406,9 +443,9 @@ export function LoomWorkflowTriggerCard({
             )}
           </div>
 
-          {/* Dynamic Body: Mode = Schedule (定时) */}
+          {/* Dynamic Body: Mode = Schedule */}
           {triggerType === "schedule" && (
-            <div className="divide-y divide-[#E6E7EB]">
+            <div className="divide-y divide-border">
               <div className="relative flex flex-wrap items-center gap-2 px-3 py-3">
                 <button
                   type="button"
@@ -418,29 +455,29 @@ export function LoomWorkflowTriggerCard({
                     setModeDropdownOpen(false);
                     setFreqDropdownOpen((v) => !v);
                   }}
-                  className="rounded-[10px] border border-[#E6E7EB] bg-[#EFEFF2] px-3 py-1 text-[14px] leading-[21px] text-[#141518] transition-colors duration-120 hover:border-[#8E929B] hover:bg-white"
+                  className="rounded-lg border border-border bg-muted px-3 py-1 text-body leading-[21px] text-foreground transition-colors duration-120 hover:border-foreground/30 hover:bg-card"
                 >
-                  {scheduleFreq}
+                  {resolveScheduleLabel(scheduleFreq)}
                 </button>
-                <span className="text-[14px] leading-[21px] text-[#5B5E66]">在</span>
+                <span className="text-body leading-[21px] text-muted-foreground">{t`on`}</span>
                 <button
                   type="button"
                   onClick={handleCycleSubfreq}
-                  className="rounded-[10px] border border-[#E6E7EB] bg-[#EFEFF2] px-3 py-1 text-[14px] leading-[21px] text-[#141518] transition-colors duration-120 hover:border-[#8E929B] hover:bg-white"
+                  className="rounded-lg border border-border bg-muted px-3 py-1 text-body leading-[21px] text-foreground transition-colors duration-120 hover:border-foreground/30 hover:bg-card"
                 >
-                  {scheduleSubfreq}
+                  {resolveScheduleLabel(scheduleSubfreq)}
                 </button>
-                <span className="text-[14px] leading-[21px] text-[#5B5E66]">于</span>
+                <span className="text-body leading-[21px] text-muted-foreground">{t`at`}</span>
                 <button
                   type="button"
                   onClick={handleCycleTime}
-                  title="点击切换运行时间"
-                  className="rounded-[10px] border border-[#E6E7EB] bg-[#EFEFF2] px-3 py-1 font-mono text-[12px] leading-[18px] text-[#141518] transition-colors duration-120 hover:border-[#8E929B] hover:bg-white"
+                  title={t`Click to cycle run time`}
+                  className="rounded-lg border border-border bg-muted px-3 py-1 font-mono text-label leading-[18px] text-foreground transition-colors duration-120 hover:border-foreground/30 hover:bg-card"
                 >
                   {scheduleTime}
                 </button>
 
-                {scheduleFreq === "自定义" && (
+                  {scheduleFreq === "自定义" && (
                   <input
                     type="text"
                     value={asStr("cron", "0 9 * * *")}
@@ -448,34 +485,38 @@ export function LoomWorkflowTriggerCard({
                       onUpdateNode({ config: { ...node.config, cron: e.target.value } })
                     }
                     placeholder="Cron: 0 9 * * *"
-                    className="mt-1 w-full rounded-[10px] border border-[#E6E7EB] bg-white px-2.5 py-1 font-mono text-[12px] text-[#141518] focus:border-[#8E929B] focus:outline-none"
+                    className="mt-1 w-full rounded-[10px] border border-input bg-card px-2.5 py-1 font-mono text-label text-foreground focus:border-ring focus:ring-3 focus:ring-ring/30 focus:outline-none"
                   />
                 )}
 
                 {freqDropdownOpen && (
                   <div
                     role="menu"
-                    aria-label="选择重复频率"
-                    className="absolute left-3 top-full z-50 mt-1 flex w-44 flex-col gap-1 rounded-[16px] border border-[#E6E7EB] bg-white/95 p-1 shadow-2xl backdrop-blur-2xl"
+                    aria-label={t`Select repeat frequency`}
+                    className="absolute left-3 top-full z-[var(--z-popover,50)] mt-1 flex w-44 flex-col gap-0.5 rounded-lg border border-foreground/10 bg-popover p-1 shadow-md"
                   >
                     {FREQ_OPTIONS.map((opt) => {
-                      const isCurrent = scheduleFreq === opt;
+                      const isCurrent = scheduleFreq === opt.value;
                       return (
                         <button
-                          key={opt}
+                          key={opt.value}
                           type="button"
                           onClick={() => {
                             const nextSub =
-                              opt === "每周" ? "周一" : opt === "每月" ? "1 日" : opt;
-                            updateSchedule(opt, nextSub, scheduleTime);
+                              opt.value === "每周"
+                                ? "周一"
+                                : opt.value === "每月"
+                                  ? "1 日"
+                                  : opt.value;
+                            updateSchedule(opt.value, nextSub, scheduleTime);
                             setFreqDropdownOpen(false);
                           }}
-                          className={`flex w-full items-center justify-between rounded-[12px] px-3 py-1 text-[14px] leading-[21px] text-[#141518] transition-colors duration-120 hover:bg-[#EFEFF2] ${
-                            isCurrent ? "bg-[#EFEFF2]" : ""
+                          className={`flex w-full items-center justify-between rounded-[12px] px-3 py-1 text-body leading-[21px] text-foreground transition-colors duration-120 hover:bg-muted ${
+                            isCurrent ? "bg-muted" : ""
                           }`}
                         >
-                          <span>{opt}</span>
-                          {isCurrent && <Check className="size-4 text-[#141518]" />}
+                          <span>{i18n._(opt.label)}</span>
+                          {isCurrent && <Check className="size-4 text-foreground" />}
                         </button>
                       );
                     })}
@@ -484,37 +525,41 @@ export function LoomWorkflowTriggerCard({
               </div>
 
               <div className="flex items-center justify-between gap-3 px-3 py-3">
-                <span className="text-[14px] leading-[21px] text-[#5B5E66]">下次运行</span>
-                <span className="text-[14px] leading-[21px] text-[#141518] tabular-nums">
-                  {formatNextRunPreview(scheduleFreq, scheduleTime)}
+                <span className="text-body leading-[21px] text-muted-foreground">
+                  {t`Next run`}
+                </span>
+                <span className="text-body leading-[21px] text-foreground tabular-nums">
+                  {formatNextRunPreview(scheduleFreq, scheduleTime, i18n.locale)}
                 </span>
               </div>
             </div>
           )}
 
-          {/* Dynamic Body: Mode = Chat (对话唤起) */}
+          {/* Dynamic Body: Mode = Chat */}
           {triggerType === "chat" && (
-            <div className="divide-y divide-[#E6E7EB]">
+            <div className="divide-y divide-border">
               <div className="flex flex-col gap-2 px-3 py-3">
-                <span className="text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
-                  唤起指令或关键词
+                <span className="text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
+                  {t`Trigger command or keywords`}
                 </span>
-                <div className="flex items-center gap-2 rounded-[10px] border border-[#E6E7EB] bg-white px-3 py-1.5 focus-within:border-[#8E929B]">
-                  <span className="font-mono text-[12px] leading-[18px] text-[#5B5E66]">/</span>
+                <div className="flex items-center gap-2 rounded-[10px] border border-border bg-card px-3 py-1.5 focus-within:border-foreground/30">
+                  <span className="font-mono text-label leading-[18px] text-muted-foreground">
+                    /
+                  </span>
                   <input
                     type="text"
                     value={asStr("scenario")}
-                    placeholder="poster-gen 或描述适用对话场景..."
+                    placeholder={t`poster-gen or describe matching chat scenarios...`}
                     onChange={(e) =>
                       onUpdateNode({ config: { ...node.config, scenario: e.target.value } })
                     }
-                    className="w-full border-0 bg-transparent p-0 font-mono text-[12px] leading-[18px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                    className="w-full border-0 bg-transparent p-0 font-mono text-label leading-[18px] text-foreground placeholder:text-faint-foreground focus:outline-none"
                   />
                 </div>
               </div>
               <div className="flex items-center justify-between px-3 py-3">
-                <span className="text-[12px] leading-[18px] text-[#5B5E66]">
-                  携带对话上下文与图片
+                <span className="text-label leading-[18px] text-muted-foreground">
+                  {t`Include chat context and images`}
                 </span>
                 <button
                   type="button"
@@ -523,38 +568,42 @@ export function LoomWorkflowTriggerCard({
                       config: { ...node.config, includeCanvasContext: !includeCanvasContext },
                     })
                   }
-                  className={`rounded-full px-2.5 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] transition-colors ${
+                  className={`rounded-full px-2.5 py-1 text-label font-medium leading-[16px] tracking-[0.1px] transition-colors ${
                     includeCanvasContext
-                      ? "bg-[#141518] text-white"
-                      : "bg-[#EFEFF2] text-[#141518] hover:bg-white"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-foreground hover:bg-card"
                   }`}
                 >
-                  {includeCanvasContext ? "已开启" : "开启"}
+                  {includeCanvasContext ? t`On` : t`Enable`}
                 </button>
               </div>
             </div>
           )}
 
-          {/* Dynamic Body: Mode = Manual (手动) */}
+          {/* Dynamic Body: Mode = Manual */}
           {triggerType === "manual" && (
-            <div className="divide-y divide-[#E6E7EB]">
+            <div className="divide-y divide-border">
               <div className="flex flex-col gap-1.5 px-3 py-3">
-                <span className="text-[14px] leading-[21px] text-[#141518]">按需手动触发</span>
-                <p className="text-[12px] leading-[18px] text-[#5B5E66]">
-                  点击下方「立即运行」或顶栏「运行工作流」按钮即可开始执行。
+                <span className="text-body leading-[21px] text-foreground">
+                  {t`Manual trigger`}
+                </span>
+                <p className="text-label leading-[18px] text-muted-foreground">
+                  {t`Click "Run Now" below or "Run Workflow" in the top bar to start.`}
                 </p>
                 <input
                   type="text"
                   value={asStr("defaultInput")}
-                  placeholder="默认入参主题（可选）..."
+                  placeholder={t`Default input topic (optional)...`}
                   onChange={(e) =>
                     onUpdateNode({ config: { ...node.config, defaultInput: e.target.value } })
                   }
-                  className="mt-1 w-full rounded-[10px] border border-[#E6E7EB] bg-white px-3 py-1.5 text-[12px] leading-[18px] text-[#141518] placeholder:text-[#8E929B] focus:border-[#8E929B] focus:outline-none"
+                  className="mt-1 w-full rounded-[10px] border border-input bg-card px-3 py-1.5 text-label leading-[18px] text-foreground placeholder:text-faint-foreground focus:border-ring focus:ring-3 focus:ring-ring/30 focus:outline-none"
                 />
               </div>
               <div className="flex items-center justify-between px-3 py-3">
-                <span className="text-[12px] leading-[18px] text-[#5B5E66]">运行前带入画布</span>
+                <span className="text-label leading-[18px] text-muted-foreground">
+                  {t`Include canvas context before run`}
+                </span>
                 <button
                   type="button"
                   onClick={() =>
@@ -562,13 +611,13 @@ export function LoomWorkflowTriggerCard({
                       config: { ...node.config, includeCanvasContext: !includeCanvasContext },
                     })
                   }
-                  className={`rounded-full px-2.5 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] transition-colors ${
+                  className={`rounded-full px-2.5 py-1 text-label font-medium leading-[16px] tracking-[0.1px] transition-colors ${
                     includeCanvasContext
-                      ? "bg-[#141518] text-white"
-                      : "bg-[#EFEFF2] text-[#5B5E66] hover:text-[#141518]"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {includeCanvasContext ? "已开启" : "关闭"}
+                  {includeCanvasContext ? t`On` : t`Off`}
                 </button>
               </div>
             </div>
@@ -576,24 +625,24 @@ export function LoomWorkflowTriggerCard({
 
           {/* Dynamic Body: Mode = Webhook */}
           {triggerType === "webhook" && (
-            <div className="divide-y divide-[#E6E7EB]">
+            <div className="divide-y divide-border">
               <div className="flex flex-col gap-2 px-3 py-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
-                    回调地址
+                  <span className="text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
+                    {t`Callback URL`}
                   </span>
-                  <span className="rounded-[6px] bg-[#EFEFF2] px-1.5 py-0.5 font-mono text-[12px] leading-[18px] text-[#141518]">
+                  <span className="rounded-[6px] bg-muted px-1.5 py-0.5 font-mono text-label leading-[18px] text-foreground">
                     POST
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[#E6E7EB] bg-white px-2.5 py-1.5">
-                  <span className="truncate font-mono text-[12px] leading-[18px] text-[#141518]">
+                <div className="flex items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-2.5 py-1.5">
+                  <span className="truncate font-mono text-label leading-[18px] text-foreground">
                     {`/api/loom/workflows/${workflowId || "..."}/webhook`}
                   </span>
                   <button
                     type="button"
-                    title="复制地址"
-                    aria-label="复制地址"
+                    title={t`Copy URL`}
+                    aria-label={t`Copy URL`}
                     onClick={() => {
                       const origin =
                         typeof window !== "undefined"
@@ -602,13 +651,13 @@ export function LoomWorkflowTriggerCard({
                       const url = `${origin}/api/loom/workflows/${workflowId || "wf"}/webhook`;
                       void navigator.clipboard.writeText(url);
                       setCopiedWebhook(true);
-                      toast.success("已复制 Webhook 地址");
+                      toast.success(t`Webhook URL copied`);
                       setTimeout(() => setCopiedWebhook(false), 1500);
                     }}
-                    className="shrink-0 text-[#5B5E66] hover:text-[#141518]"
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
                   >
                     {copiedWebhook ? (
-                      <Check className="size-3.5 text-[#2E9E5B]" />
+                      <Check className="size-3.5 text-success" />
                     ) : (
                       <Copy className="size-3.5" />
                     )}
@@ -616,17 +665,17 @@ export function LoomWorkflowTriggerCard({
                 </div>
               </div>
               <div className="flex items-center justify-between gap-3 px-3 py-3">
-                <span className="shrink-0 text-[12px] leading-[18px] text-[#5B5E66]">
-                  鉴权密钥
+                <span className="shrink-0 text-label leading-[18px] text-muted-foreground">
+                  {t`Auth secret`}
                 </span>
                 <input
                   type="text"
                   value={asStr("webhookSecret")}
-                  placeholder="HMAC-SHA256 / 密钥"
+                  placeholder={t`HMAC-SHA256 / secret`}
                   onChange={(e) =>
                     onUpdateNode({ config: { ...node.config, webhookSecret: e.target.value } })
                   }
-                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-right font-mono text-[12px] leading-[18px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
+                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-right font-mono text-label leading-[18px] text-foreground placeholder:text-faint-foreground focus:outline-none"
                 />
               </div>
             </div>
@@ -634,7 +683,7 @@ export function LoomWorkflowTriggerCard({
         </div>
 
         {stepRun?.status === "failed" && stepRun.error && (
-          <div className="rounded-[12px] bg-[#FFDAD6] px-3 py-2 text-[11.5px] text-[#93000A]">
+          <div className="rounded-[12px] bg-destructive/15 px-3 py-2 text-label text-destructive">
             {stepRun.error}
           </div>
         )}
@@ -649,17 +698,13 @@ export function LoomWorkflowTriggerCard({
             setTimeout(() => setJustTriggered(false), 1200);
             onRunWorkflow(asStr("defaultInput"));
           }}
-          className="nodrag flex w-full cursor-pointer items-center justify-center gap-2 rounded-[16px] bg-[#141518] py-3 text-[13px] font-medium leading-[18px] text-white shadow-sm transition-colors duration-120 hover:bg-[#26282E] disabled:opacity-60"
+          className="nodrag flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary py-3 text-body-sm font-medium leading-[18px] text-primary-foreground shadow-sm transition-colors duration-120 hover:bg-primary-hover disabled:opacity-60"
         >
           <span>
-            {isRunningWorkflow
-              ? "触发中..."
-              : justTriggered
-                ? "已触发工作流"
-                : "立即运行"}
+            {isRunningWorkflow ? t`Triggering...` : justTriggered ? t`Workflow triggered` : t`Run Now`}
           </span>
           {isRunningWorkflow ? (
-            <Loader2 className="size-3.5 animate-spin" />
+            <LoaderCircle className="size-3.5 animate-spin" />
           ) : justTriggered ? (
             <Check className="size-3.5" />
           ) : (

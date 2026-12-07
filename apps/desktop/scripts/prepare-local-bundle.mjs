@@ -300,6 +300,12 @@ async function prepareServerBundle() {
   }
 
   await mkdir(serverBundleDir, { recursive: true });
+  // Remove stale or renamed archives (e.g. legacy pre-rename tarballs) so build/server-bundle stays clean.
+  for (const name of await readdir(serverBundleDir)) {
+    if (name.endsWith(".tar.xz") && name !== archiveName) {
+      await rm(path.join(serverBundleDir, name), { force: true });
+    }
+  }
   const downloadBase = process.env.ODB_SERVER_BUNDLE_BASE_URL?.trim();
   const buildArgs = [
     path.join(repoRoot, "scripts", "build-server-bundle.mjs"),
@@ -307,6 +313,10 @@ async function prepareServerBundle() {
     ...(downloadBase ? [downloadBase] : []),
   ];
   execFileSync(process.execPath, buildArgs, { cwd: repoRoot, stdio: "inherit" });
+
+  if (!existsSync(archivePath)) {
+    throw new Error(`Expected server bundle archive was not produced: ${archiveName}`);
+  }
 
   const innerDescriptor = JSON.parse(
     await readFile(path.join(serverBundleDir, "server-bundle.json"), "utf8"),

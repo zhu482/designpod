@@ -49,21 +49,21 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
           traits: f.traits,
           stylesheetUrl: f.stylesheetUrl,
         })),
-        note: "Loom 自动为生成的 HTML 注入在线 WOFF2 字体链接及本地安全兜底栈；页面 CSS 可直接使用 var(--loom-font-display) / var(--loom-font-body) / var(--loom-font-mono)。",
+        note: "Open DesignBot 自动为生成的 HTML 注入在线 WOFF2 字体链接及本地安全兜底栈；页面 CSS 可直接使用 var(--loom-font-display) / var(--loom-font-body) / var(--loom-font-mono)。",
       });
     }
 
     if (action === "list_icons") {
       return call.finish({
         ok: true,
-        rule: "单个网页只锁定 1 套图标家族与统一线宽，严禁混搭。在 HTML 中写 <i data-loom-icon=\"family:name\" data-size=\"18\" data-stroke=\"1.5\"></i>，Loom 会在保存前自动无损替换为精准内联 SVG。",
+        rule: "单个网页只锁定 1 套图标家族与统一线宽，严禁混搭。在 HTML 中写 <i data-loom-icon=\"family:name\" data-size=\"18\" data-stroke=\"1.5\"></i>，Open DesignBot 会在保存前自动无损替换为精准内联 SVG。",
         families: LOOM_ICON_FAMILIES,
       });
     }
 
     if (action === "check_image_capability") {
       if (!ctx.deps.dataDir) {
-        return call.finish({ ok: true, imageGenerationReady: false, fallbackSkill: "Loom SVG Craft" });
+        return call.finish({ ok: true, imageGenerationReady: false, fallbackSkill: "ODB SVG Craft" });
       }
       const { mediaService, mediaReady } = getLoomServices(ctx.deps.dataDir);
       await mediaReady;
@@ -88,7 +88,7 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
         recommendation:
           readyImageModels.length > 0
             ? "当前已配置真实生图模型：需要摄影或高精主视觉时可直接并行调用 loom_generate_media(kind='image', place_on_canvas=false) 并将生成图片嵌入网页。"
-            : "当前未配置真实生图模型：需要主视觉插画、产品硬件或生活场景时，请激活 Loom SVG Craft 技能绘制高精度矢量视觉，绝不留空或画粗糙占位框。",
+            : "当前未配置真实生图模型：需要主视觉插画、产品硬件或生活场景时，请激活 ODB SVG Craft 技能绘制高精度矢量视觉，绝不留空或画粗糙占位框。",
       });
     }
 
@@ -108,14 +108,19 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       }
 
       const captureScreenshots = call.args.capture_screenshots !== false;
+      const checkTablet = call.args.check_tablet !== false;
       const checkMobile = call.args.check_mobile !== false;
       let desktopShot: string | undefined;
+      let tabletShot: string | undefined;
       let mobileShot: string | undefined;
       if (captureScreenshots) {
         const auditDir = join(ctx.deps.dataDir, "loom-engine", "web-audits", scoped.spaceKey);
         mkdirSync(auditDir, { recursive: true });
         const stamp = Date.now().toString(36);
         desktopShot = join(auditDir, `audit-${stamp}-desktop.png`);
+        if (checkTablet) {
+          tabletShot = join(auditDir, `audit-${stamp}-tablet.png`);
+        }
         if (checkMobile) {
           mobileShot = join(auditDir, `audit-${stamp}-mobile.png`);
         }
@@ -123,7 +128,9 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
 
       const report = await auditRenderedWebpageHtml(read.content, {
         desktopScreenshotPath: desktopShot,
+        tabletScreenshotPath: tabletShot,
         mobileScreenshotPath: mobileShot,
+        checkTablet,
         checkMobile,
       });
       return call.finish({

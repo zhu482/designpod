@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@loom/components";
 import {
   PERSONAL_ASSET_DRAG_MIME,
   PROJECT_FILE_ADD_TO_CANVAS_EVENT,
@@ -5,6 +6,17 @@ import {
   type ProjectFileDragPayload,
   type ProjectFileKind,
 } from "@loom/contracts";
+import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import {
+  classifyLibraryModality,
+  classifyLibrarySubkind,
+  formatLibraryModalityLabel,
+  LOOM_LIBRARY_MODALITY_FILTERS,
+  type LoomLibraryModality,
+  type LoomLibraryModalityFilter,
+  matchesPersonalAssetBotId,
+  resolvePersonalAssetBotId,
+} from "@loom/contracts/library";
 import {
   ExternalLink,
   FileCode2,
@@ -19,11 +31,13 @@ import {
   List,
   Ellipsis,
   Music,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   Star,
+  Table2,
   Trash2,
   Upload,
   X,
@@ -43,6 +57,7 @@ import {
   MiniDocumentThumb,
   StaticHtmlThumb,
 } from "./html-thumbnail";
+import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type {
   LoomBrowserCaptureBridgeStatus,
   LoomCanvasBackend,
@@ -51,21 +66,64 @@ import type {
 } from "./types";
 
 type ViewMode = "list" | "grid";
-type KindTab = "all" | "image" | "text" | "whiteboard" | "webpage" | "slides" | "video" | "audio" | "file";
+type KindTab = LoomLibraryModalityFilter;
 
-const KIND_OPTIONS: readonly { id: KindTab; label: string }[] = [
-  { id: "all", label: "全部类型" },
-  { id: "image", label: "图片" },
-  { id: "text", label: "文本" },
-  { id: "whiteboard", label: "推演" },
-  { id: "webpage", label: "网页" },
-  { id: "slides", label: "PPT" },
-  { id: "video", label: "视频" },
-  { id: "audio", label: "音频" },
-  { id: "file", label: "文件" },
-];
+const MODALITY_LABELS_EN: Readonly<Record<string, string>> = {
+  all: "All types",
+  image: "Image",
+  video: "Video",
+  audio: "Audio",
+  doc: "Doc",
+  webpage: "Webpage",
+  presentation: "Deck",
+  whiteboard: "Whiteboard",
+  table: "Table",
+  code: "Code",
+  "design-systems": "Design Systems",
+  file: "File",
+};
 
-export function isWhiteboardPersonalAsset(asset: Pick<LoomPersonalAssetItem, "versions" | "source">): boolean {
+function getKindOptions(locale?: string | null): readonly { id: KindTab; label: string }[] {
+  const zh = isZhLocale(locale);
+  return LOOM_LIBRARY_MODALITY_FILTERS.map((entry) => ({
+    id: entry.id,
+    label: zh
+      ? entry.id === "all"
+        ? "全部类型"
+        : entry.label
+      : (MODALITY_LABELS_EN[entry.id] ?? entry.label),
+  }));
+}
+
+function formatModalityLabelForLocale(
+  modality: LoomLibraryModality,
+  subkind: "clip" | "storyboard" | undefined,
+  locale?: string | null,
+): string {
+  if (isZhLocale(locale)) return formatLibraryModalityLabel(modality, subkind);
+  if (modality === "video") {
+    if (subkind === "clip") return "Clip";
+    if (subkind === "storyboard") return "Storyboard";
+    return "Video";
+  }
+  return MODALITY_LABELS_EN[modality] ?? formatLibraryModalityLabel(modality, subkind);
+}
+
+function resolveAssetModality(asset: LoomPersonalAssetItem): {
+  modality: LoomLibraryModality;
+  subkind?: "clip" | "storyboard";
+} {
+  const latest = asset.versions.at(-1);
+  const fileHint = latest?.filename || asset.source?.filename || asset.name;
+  const mime = latest?.mime || "application/octet-stream";
+  const modality = classifyLibraryModality(fileHint, mime, asset.kind);
+  const subkind = classifyLibrarySubkind(fileHint, asset.kind);
+  return { modality, ...(subkind ? { subkind } : {}) };
+}
+
+export function isWhiteboardPersonalAsset(
+  asset: Pick<LoomPersonalAssetItem, "versions" | "source">,
+): boolean {
   const latestName = asset.versions.at(-1)?.filename ?? "";
   const sourceName = asset.source?.filename ?? "";
   return (
@@ -81,14 +139,16 @@ export async function materializeWhiteboardAssetFile(
   agentId: string,
   asset: LoomPersonalAssetItem,
   writtenFile: { path: string; size: number; mtimeMs: number; mimeType: string },
+  locale?: string | null,
 ): Promise<{ path: string; size: number; mtimeMs: number; mimeType: string }> {
   if (isReasoningFilePath(writtenFile.path)) return writtenFile;
   const raw = await backend.readTextFile(agentId, writtenFile.path);
-  const safeStem = (asset.name || "推演")
-    .trim()
-    .replace(/[^A-Za-z0-9._\u4e00-\u9fff-]/g, "_")
-    .replace(/\.(?:reasoning|sketch)(?:\.json)?$/i, "")
-    .slice(0, 60) || "whiteboard";
+  const safeStem =
+    (asset.name || pickLocaleText(locale, "推演", "Whiteboard"))
+      .trim()
+      .replace(/[^A-Za-z0-9._\u4e00-\u9fff-]/g, "_")
+      .replace(/\.(?:reasoning|sketch)(?:\.json)?$/i, "")
+      .slice(0, 60) || "whiteboard";
   const targetPath = `inputs/assets/${safeStem}-${Date.now().toString(36)}.reasoning.json`;
   const created = await backend.writeFile({
     agentId,
@@ -111,7 +171,9 @@ function loadWhiteboardAssetThumb(url: string, filename: string): Promise<string
     .then((content) => {
       if (!content) return null;
       const envelope = parseReasoningFileEnvelope(content, filename || "board.reasoning.json");
-      const dataUrl = envelope?.snapshot ? renderReasoningSnapshotFallbackDataUrl(envelope.snapshot, false) : null;
+      const dataUrl = envelope?.snapshot
+        ? renderReasoningSnapshotFallbackDataUrl(envelope.snapshot, false)
+        : null;
       whiteboardThumbCache.set(url, dataUrl);
       while (whiteboardThumbCache.size > 48) {
         whiteboardThumbCache.delete(whiteboardThumbCache.keys().next().value!);
@@ -126,8 +188,18 @@ function loadWhiteboardAssetThumb(url: string, filename: string): Promise<string
   return task;
 }
 
-function WhiteboardAssetThumb({ url, filename, size = 16 }: { url: string | null; filename: string; size?: number }) {
-  const [dataUrl, setDataUrl] = React.useState<string | null>(() => (url ? whiteboardThumbCache.get(url) ?? null : null));
+function WhiteboardAssetThumb({
+  url,
+  filename,
+  size = 16,
+}: {
+  url: string | null;
+  filename: string;
+  size?: number;
+}) {
+  const [dataUrl, setDataUrl] = React.useState<string | null>(() =>
+    url ? (whiteboardThumbCache.get(url) ?? null) : null,
+  );
   React.useEffect(() => {
     if (!url) return;
     let alive = true;
@@ -139,38 +211,26 @@ function WhiteboardAssetThumb({ url, filename, size = 16 }: { url: string | null
     };
   }, [filename, url]);
   if (dataUrl) {
-    return <img src={dataUrl} alt="" draggable={false} decoding="async" style={{ width: "100%", height: "100%", objectFit: "contain", background: "#fff" }} />;
+    return (
+      <img
+        src={dataUrl}
+        alt=""
+        draggable={false}
+        decoding="async"
+        style={{ width: "100%", height: "100%", objectFit: "contain", background: "var(--openbot-bg-grouped, var(--muted, #f5f5f7))" }}
+      />
+    );
   }
   return <Layers size={size} />;
 }
 
-export function personalAssetFileUrl(assetId: string, versionId?: string, revision?: number): string {
+export function personalAssetFileUrl(
+  assetId: string,
+  versionId?: string,
+  revision?: number,
+): string {
   const base = buildPersonalAssetFileUrl(assetId, versionId);
   return revision ? `${base}?r=${revision}` : base;
-}
-
-function kindLabel(kind: LoomPersonalAssetKind, isWhiteboard = false): string {
-  if (isWhiteboard) return "推演";
-  switch (kind) {
-    case "image":
-      return "图片";
-    case "video":
-      return "视频";
-    case "audio":
-      return "音频";
-    case "slides":
-      return "PPT";
-    case "webpage":
-      return "网页";
-    case "text":
-      return "文本";
-    case "script":
-      return "脚本";
-    case "motion":
-      return "动效";
-    default:
-      return "文件";
-  }
 }
 
 function toProjectFileKind(kind: LoomPersonalAssetKind): ProjectFileKind {
@@ -186,7 +246,8 @@ function inferKindFromFile(file: File): LoomPersonalAssetKind {
   if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|avif|svg)$/i.test(lower)) return "image";
   if (mime.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(lower)) return "video";
   if (mime.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(lower)) return "audio";
-  if (/\.(pptx?|odp)$/i.test(lower) || (/\.html?$/i.test(lower) && /(ppt|deck|slide)/i.test(lower))) return "slides";
+  if (/\.(pptx?|odp)$/i.test(lower) || (/\.html?$/i.test(lower) && /(ppt|deck|slide)/i.test(lower)))
+    return "slides";
   if (/\.html?$/i.test(lower)) return "webpage";
   if (/\.(md|markdown|txt)$/i.test(lower) || mime.startsWith("text/")) return "text";
   return "file";
@@ -225,16 +286,67 @@ async function bytesToBase64(buffer: ArrayBuffer): Promise<string> {
   return btoa(chunks.join(""));
 }
 
-function AssetGlyph({ kind, size = 15 }: { kind: LoomPersonalAssetKind; size?: number }) {
-  if (kind === "image") return <ImageIcon size={size} />;
-  if (kind === "video") return <Film size={size} />;
-  if (kind === "audio") return <Music size={size} />;
-  if (kind === "webpage" || kind === "slides") return <FileCode2 size={size} />;
+function AssetGlyph({
+  kind,
+  modality,
+  size = 15,
+}: {
+  kind: LoomPersonalAssetKind;
+  modality?: LoomLibraryModality;
+  size?: number;
+}) {
+  if (modality === "image" || kind === "image") return <ImageIcon size={size} />;
+  if (modality === "video" || kind === "video") return <Film size={size} />;
+  if (modality === "audio" || kind === "audio") return <Music size={size} />;
+  if (modality === "table") return <Table2 size={size} />;
+  if (modality === "whiteboard") return <Layers size={size} />;
+  if (modality === "code" || modality === "webpage" || modality === "presentation" || kind === "webpage" || kind === "slides") {
+    return <FileCode2 size={size} />;
+  }
   return <FileText size={size} />;
 }
 
+function DesignSystemThumb({ ds }: { ds: DesignSystemAssetSummary }) {
+  if (ds.coverImageUrl) {
+    return (
+      <img
+        src={ds.coverImageUrl}
+        alt={ds.name}
+        draggable={false}
+        loading="lazy"
+        decoding="async"
+      />
+    );
+  }
+  const dots =
+    ds.previewTheme?.dots?.length
+      ? ds.previewTheme.dots.slice(0, 4)
+      : ds.previewSwatches.slice(0, 4).map((s) => s.value);
+  const bg = ds.previewTheme?.background || "#f8f9fa";
+  const border = ds.previewTheme?.border || "rgba(0,0,0,0.08)";
+  return (
+    <span
+      className="loom-assets-ds-swatch"
+      style={{ background: bg, borderColor: border }}
+      aria-hidden="true"
+    >
+      {dots.length > 0 ? (
+        <span className="loom-assets-ds-dots">
+          {dots.map((color, idx) => (
+            <span key={`${color}-${idx}`} style={{ background: color }} />
+          ))}
+        </span>
+      ) : (
+        <Palette size={15} />
+      )}
+    </span>
+  );
+}
+
 export interface PersonalAssetsTabProps {
+  active?: boolean;
   agentId: string;
+  locale?: string | null;
   backend: LoomCanvasBackend;
   onNotice: (message: string | null) => void;
   onCountChange?: (count: number) => void;
@@ -246,7 +358,9 @@ export interface PersonalAssetsTabProps {
 }
 
 export function PersonalAssetsTab({
+  active = true,
   agentId,
+  locale,
   backend,
   onNotice,
   onCountChange,
@@ -256,8 +370,18 @@ export function PersonalAssetsTab({
   onBridgeStatusChange,
   onSwitchToCollector,
 }: PersonalAssetsTabProps) {
+  const zh = isZhLocale(locale);
+  const t = React.useCallback(
+    (zhText: string, enText: string) => pickLocaleText(locale, zhText, enText),
+    [locale],
+  );
+  const kindOptions = React.useMemo(() => getKindOptions(locale), [locale]);
   const [assets, setAssets] = React.useState<readonly LoomPersonalAssetItem[]>([]);
-  const [agents, setAgents] = React.useState<readonly { readonly id: string; readonly name: string }[]>([]);
+  const [designSystems, setDesignSystems] = React.useState<readonly DesignSystemAssetSummary[]>([]);
+  const [includePresetDesignSystems, setIncludePresetDesignSystems] = React.useState(false);
+  const [agents, setAgents] = React.useState<
+    readonly { readonly id: string; readonly name: string }[]
+  >([]);
   const [activeAgentId, setActiveAgentId] = React.useState<string>("all");
   const [kindTab, setKindTab] = React.useState<KindTab>("all");
   const [query, setQuery] = React.useState("");
@@ -267,22 +391,34 @@ export function PersonalAssetsTab({
   const [addingId, setAddingId] = React.useState<string | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
-  const [bridgeStatus, setBridgeStatus] = React.useState<LoomBrowserCaptureBridgeStatus | null>(null);
+  const [bridgeStatus, setBridgeStatus] = React.useState<LoomBrowserCaptureBridgeStatus | null>(
+    null,
+  );
   const [showNewTextModal, setShowNewTextModal] = React.useState(false);
   const [newTextName, setNewTextName] = React.useState("");
   const [newTextBody, setNewTextBody] = React.useState("");
   const [newTextTags, setNewTextTags] = React.useState("");
 
-  const [menu, setMenu] = React.useState<{ asset: LoomPersonalAssetItem; left: number; top: number } | null>(null);
-  const [preview, setPreview] = React.useState<{ asset: LoomPersonalAssetItem; left: number; top: number } | null>(
-    null,
-  );
+  const [menu, setMenu] = React.useState<{
+    asset: LoomPersonalAssetItem;
+    left: number;
+    top: number;
+  } | null>(null);
+  const [preview, setPreview] = React.useState<{
+    asset: LoomPersonalAssetItem;
+    left: number;
+    top: number;
+  } | null>(null);
   const [previewText, setPreviewText] = React.useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = React.useState<LoomPersonalAssetItem | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const previewShowTimer = React.useRef<number | null>(null);
   const previewHideTimer = React.useRef<number | null>(null);
+  const scrollIdleTimerRef = React.useRef<number | null>(null);
+  const scrollingRef = React.useRef(false);
+  const previewRef = React.useRef(preview);
+  previewRef.current = preview;
 
   const clearPreviewTimers = React.useCallback(() => {
     if (previewShowTimer.current != null) window.clearTimeout(previewShowTimer.current);
@@ -295,30 +431,47 @@ export function PersonalAssetsTab({
     if (!backend.listPersonalAssets) return;
     setLoading(true);
     try {
-      const [res, status, agentList] = await Promise.all([
+      const [res, status, agentList, dsList] = await Promise.all([
         backend.listPersonalAssets(),
         backend.getBrowserCaptureStatus?.().catch(() => null),
         backend.listAgents?.().catch(() => []) ?? Promise.resolve([]),
+        backend.listDesignSystems?.().catch(() => []) ?? Promise.resolve([]),
       ]);
-      setAssets(res.assets);
-      setAgents(agentList.length > 0 ? agentList : [{ id: agentId, name: "当前智能体" }]);
-      onCountChange?.(res.assets.length);
+      const activeAssets = res.assets.filter((a) => !a.deletedAt && a.kind !== "folder");
+      setAssets(activeAssets);
+      setDesignSystems(dsList);
+      setAgents(agentList.length > 0 ? agentList : [{ id: agentId, name: t("当前智能体", "Current bot") }]);
+      onCountChange?.(activeAssets.length);
       if (status) {
         setBridgeStatus(status);
         onBridgeStatusChange?.(status);
       }
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : "加载资料库失败");
+      onNotice(error instanceof Error ? error.message : t("加载资料库失败", "Failed to load library"));
     } finally {
       setLoading(false);
     }
-  }, [agentId, backend, onBridgeStatusChange, onCountChange, onNotice]);
+  }, [agentId, backend, onBridgeStatusChange, onCountChange, onNotice, t]);
 
   React.useEffect(() => {
     void loadAll();
     const unsub = backend.subscribePersonalAssetsChanged?.(() => {
       void loadAll();
     });
+    const onDesignSystemsUpdated = () => {
+      void backend.listDesignSystems?.().then((list) => setDesignSystems(list)).catch(() => undefined);
+    };
+    window.addEventListener("loom:design-systems-updated", onDesignSystemsUpdated);
+    return () => {
+      unsub?.();
+      window.removeEventListener("loom:design-systems-updated", onDesignSystemsUpdated);
+      if (scrollIdleTimerRef.current != null) window.clearTimeout(scrollIdleTimerRef.current);
+      clearPreviewTimers();
+    };
+  }, [backend, clearPreviewTimers, loadAll]);
+
+  React.useEffect(() => {
+    if (!active) return;
     const statusTimer = window.setInterval(() => {
       void backend
         .getBrowserCaptureStatus?.()
@@ -328,12 +481,8 @@ export function PersonalAssetsTab({
         })
         .catch(() => undefined);
     }, 10_000);
-    return () => {
-      unsub?.();
-      window.clearInterval(statusTimer);
-      clearPreviewTimers();
-    };
-  }, [backend, clearPreviewTimers, loadAll, onBridgeStatusChange]);
+    return () => window.clearInterval(statusTimer);
+  }, [active, backend, onBridgeStatusChange]);
 
   React.useEffect(() => {
     if (!menu) return;
@@ -342,16 +491,27 @@ export function PersonalAssetsTab({
     return () => window.removeEventListener("pointerdown", close);
   }, [menu]);
 
-  // Fetch text preview for hovered text/script assets
+  // Fetch text preview for hovered text/doc/code/table assets
   React.useEffect(() => {
     const asset = preview?.asset;
-    if (!asset || (asset.kind !== "text" && asset.kind !== "script")) {
+    if (!asset) {
+      setPreviewText(null);
+      return;
+    }
+    const { modality } = resolveAssetModality(asset);
+    if (
+      modality !== "doc" &&
+      modality !== "code" &&
+      modality !== "table" &&
+      asset.kind !== "text" &&
+      asset.kind !== "script"
+    ) {
       setPreviewText(null);
       return;
     }
     const latest = asset.versions.at(-1);
     if (!latest) {
-      setPreviewText(asset.description || "暂无内容");
+      setPreviewText(asset.description || t("暂无内容", "No content"));
       return;
     }
     let active = true;
@@ -359,28 +519,27 @@ export function PersonalAssetsTab({
     void fetch(personalAssetFileUrl(asset.id, latest.id, asset.revision))
       .then((res) => (res.ok ? res.text() : ""))
       .then((text) => {
-        if (active) setPreviewText(text.slice(0, 2400) || asset.description || "暂无内容");
+        if (active) setPreviewText(text.slice(0, 2400) || asset.description || t("暂无内容", "No content"));
       })
       .catch(() => {
-        if (active) setPreviewText(asset.description || "无法读取内容");
+        if (active) setPreviewText(asset.description || t("无法读取内容", "Unable to read content"));
       });
     return () => {
       active = false;
     };
-  }, [preview?.asset]);
+  }, [preview?.asset, t]);
 
   const visibleAssets = React.useMemo(() => {
+    if (kindTab === "design-systems") return [];
     const needle = query.trim().toLocaleLowerCase();
     return assets.filter((asset) => {
-      if (asset.kind === "folder") return false;
-      if (activeAgentId !== "all" && (asset.source.projectId || "") !== activeAgentId) return false;
-      const whiteboard = isWhiteboardPersonalAsset(asset);
-      if (kindTab === "whiteboard") {
-        if (!whiteboard) return false;
-      } else if (kindTab === "file") {
-        if (whiteboard || asset.kind !== "file") return false;
-      } else if (kindTab !== "all" && asset.kind !== kindTab) {
+      if (asset.deletedAt || asset.kind === "folder") return false;
+      if (activeAgentId !== "all" && !matchesPersonalAssetBotId(asset.source.projectId, activeAgentId)) {
         return false;
+      }
+      if (kindTab !== "all") {
+        const { modality } = resolveAssetModality(asset);
+        if (modality !== kindTab) return false;
       }
       if (!needle) return true;
       const haystack = [
@@ -398,27 +557,101 @@ export function PersonalAssetsTab({
     });
   }, [activeAgentId, assets, kindTab, query]);
 
+  const personalDesignSystemCount = React.useMemo(
+    () => designSystems.filter((ds) => !ds.isPreset).length,
+    [designSystems],
+  );
+
+  const visibleDesignSystems = React.useMemo(() => {
+    if (kindTab !== "design-systems") return [];
+    const needle = query.trim().toLocaleLowerCase();
+    const scoped = includePresetDesignSystems
+      ? designSystems
+      : designSystems.filter((ds) => !ds.isPreset);
+    if (!needle) return scoped;
+    return scoped.filter((ds) =>
+      [ds.name, ds.description, ds.displayFont, ds.bodyFont, ...ds.tags]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(needle),
+    );
+  }, [designSystems, includePresetDesignSystems, kindTab, query]);
+
+  const handleAddDesignSystemToCanvas = React.useCallback(
+    async (ds: DesignSystemAssetSummary) => {
+      setAddingId(ds.id);
+      try {
+        const full = backend.getDesignSystem ? await backend.getDesignSystem(ds.id).catch(() => null) : null;
+        window.dispatchEvent(
+          new CustomEvent("loom:browser-spawn-design-system", {
+            detail: {
+              designSystemId: ds.id,
+              title: ds.name,
+              markdown: full?.markdown ?? "",
+              snapshot: {
+                id: ds.id,
+                name: ds.name,
+                description: ds.description,
+                displayFont: ds.displayFont,
+                bodyFont: ds.bodyFont,
+                previewSwatches: ds.previewSwatches,
+                ...(ds.previewTheme ? { previewTheme: ds.previewTheme } : {}),
+                ...(ds.coverImageUrl ? { coverImageUrl: ds.coverImageUrl } : {}),
+                ...(ds.liveUrl ? { liveUrl: ds.liveUrl } : {}),
+              },
+            },
+          }),
+        );
+        onNotice(zh ? `已将设计规范「${ds.name}」添加到画布` : `Added design system "${ds.name}" to canvas`);
+      } catch (error) {
+        onNotice(error instanceof Error ? error.message : t("添加设计规范失败", "Failed to add design system"));
+      } finally {
+        setAddingId((cur) => (cur === ds.id ? null : cur));
+      }
+    },
+    [backend, onNotice, t, zh],
+  );
+
   const showPreview = React.useCallback(
     (asset: LoomPersonalAssetItem, anchor: HTMLElement) => {
-      if (menu) return;
+      if (menu || scrollingRef.current) return;
       clearPreviewTimers();
-      const rect = anchor.getBoundingClientRect();
-      const sidebarRect = anchor.closest<HTMLElement>(".loom-assets-sidebar")?.getBoundingClientRect();
-      const anchorRight = sidebarRect ? sidebarRect.right : rect.right;
-      const anchorLeft = sidebarRect ? sidebarRect.left : rect.left;
       previewShowTimer.current = window.setTimeout(() => {
+        if (scrollingRef.current || !anchor.isConnected) return;
+        const rect = anchor.getBoundingClientRect();
+        const sidebarRect = anchor
+          .closest<HTMLElement>(".loom-assets-sidebar")
+          ?.getBoundingClientRect();
+        const anchorRight = sidebarRect ? sidebarRect.right : rect.right;
+        const anchorLeft = sidebarRect ? sidebarRect.left : rect.left;
         const previewWidth = 304;
         const previewHeight = 440;
         const left =
           anchorRight + 10 + previewWidth <= window.innerWidth
             ? anchorRight + 10
             : Math.max(12, anchorLeft - previewWidth - 10);
-        const top = Math.min(Math.max(12, rect.top - 40), Math.max(12, window.innerHeight - previewHeight - 12));
+        const top = Math.min(
+          Math.max(12, rect.top - 40),
+          Math.max(12, window.innerHeight - previewHeight - 12),
+        );
         setPreview({ asset, left, top });
       }, 180);
     },
     [clearPreviewTimers, menu],
   );
+
+  const handleContentScroll = React.useCallback(() => {
+    scrollingRef.current = true;
+    if (previewRef.current) {
+      clearPreviewTimers();
+      setPreview(null);
+    }
+    if (scrollIdleTimerRef.current != null) window.clearTimeout(scrollIdleTimerRef.current);
+    scrollIdleTimerRef.current = window.setTimeout(() => {
+      scrollingRef.current = false;
+      scrollIdleTimerRef.current = null;
+    }, 140);
+  }, [clearPreviewTimers]);
 
   const hidePreview = React.useCallback(() => {
     if (previewShowTimer.current != null) window.clearTimeout(previewShowTimer.current);
@@ -437,10 +670,13 @@ export function PersonalAssetsTab({
       if (!backend.usePersonalAssetInWorkspace) return;
       setAddingId(asset.id);
       try {
-        const { file: rawFile } = await backend.usePersonalAssetInWorkspace({ assetId: asset.id, agentId });
+        const { file: rawFile } = await backend.usePersonalAssetInWorkspace({
+          assetId: asset.id,
+          agentId,
+        });
         const whiteboard = isWhiteboardPersonalAsset(asset);
         const file = whiteboard
-          ? await materializeWhiteboardAssetFile(backend, agentId, asset, rawFile)
+          ? await materializeWhiteboardAssetFile(backend, agentId, asset, rawFile, locale)
           : rawFile;
         onFilesMutated?.();
         const payload: ProjectFileDragPayload = {
@@ -457,17 +693,17 @@ export function PersonalAssetsTab({
           onComplete: (success) => {
             setAddingId((cur) => (cur === asset.id ? null : cur));
             if (success) {
-              onNotice(`已将「${asset.name}」添加到画布`);
+              onNotice(zh ? `已将「${asset.name}」添加到画布` : `Added "${asset.name}" to canvas`);
             }
           },
         };
         window.dispatchEvent(new CustomEvent(PROJECT_FILE_ADD_TO_CANVAS_EVENT, { detail }));
       } catch (error) {
         setAddingId(null);
-        onNotice(error instanceof Error ? error.message : "添加到画布失败");
+        onNotice(error instanceof Error ? error.message : t("添加到画布失败", "Failed to add to canvas"));
       }
     },
-    [agentId, backend, onFilesMutated, onNotice],
+    [agentId, backend, locale, onFilesMutated, onNotice, t, zh],
   );
 
   const handleUpload = React.useCallback(
@@ -492,15 +728,15 @@ export function PersonalAssetsTab({
           count += 1;
         }
         await loadAll();
-        onNotice(`已存入 ${count} 份资料`);
+        onNotice(zh ? `已存入 ${count} 份资料` : `Saved ${count} item${count === 1 ? "" : "s"}`);
       } catch (error) {
-        onNotice(error instanceof Error ? error.message : "上传失败");
+        onNotice(error instanceof Error ? error.message : t("上传失败", "Upload failed"));
       } finally {
         setUploading(false);
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
     },
-    [activeAgentId, agentId, backend, loadAll, onNotice],
+    [activeAgentId, agentId, backend, loadAll, onNotice, t, zh],
   );
 
   const openEditor = (asset: LoomPersonalAssetItem) => {
@@ -520,7 +756,7 @@ export function PersonalAssetsTab({
       });
       await loadAll();
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : "更新收藏状态失败");
+      onNotice(error instanceof Error ? error.message : t("更新收藏状态失败", "Failed to update favorite status"));
     }
   };
 
@@ -545,9 +781,9 @@ export function PersonalAssetsTab({
       setNewTextTags("");
       setShowNewTextModal(false);
       await loadAll();
-      onNotice(`已保存文本资料「${name}」`);
+      onNotice(zh ? `已保存文本资料「${name}」` : `Saved text note "${name}"`);
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : "创建失败");
+      onNotice(error instanceof Error ? error.message : t("创建失败", "Failed to create"));
     }
   };
 
@@ -564,13 +800,24 @@ export function PersonalAssetsTab({
     const menuHeight = 144;
     const left = Math.min(Math.max(8, rect.right - menuWidth), window.innerWidth - menuWidth - 8);
     const top =
-      rect.bottom + 4 + menuHeight <= window.innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - menuHeight - 4);
+      rect.bottom + 4 + menuHeight <= window.innerHeight
+        ? rect.bottom + 4
+        : Math.max(8, rect.top - menuHeight - 4);
     setMenu({ asset, left, top });
   };
 
   const agentNameOf = (ownerId?: string) => {
-    if (!ownerId) return "未指定";
-    return agents.find((a) => a.id === ownerId)?.name ?? (ownerId === agentId ? "当前智能体" : "已删除智能体");
+    if (!ownerId) return t("未指定", "Unspecified");
+    const resolvedId = resolvePersonalAssetBotId(
+      ownerId,
+      agents.map((a) => a.id),
+    );
+    if (resolvedId) {
+      return agents.find((a) => a.id === resolvedId)?.name ?? t("当前智能体", "Current bot");
+    }
+    return matchesPersonalAssetBotId(ownerId, agentId)
+      ? t("当前智能体", "Current bot")
+      : t("已删除智能体", "Deleted bot");
   };
 
   return (
@@ -582,8 +829,8 @@ export function PersonalAssetsTab({
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索名称或标签…"
-            aria-label="搜索资料"
+            placeholder={t("搜索名称或标签…", "Search name or tags…")}
+            aria-label={t("搜索资料", "Search assets")}
           />
           {query ? (
             <button type="button" className="loom-assets-search-clear" onClick={() => setQuery("")}>
@@ -592,11 +839,11 @@ export function PersonalAssetsTab({
           ) : null}
         </label>
 
-        <div className="loom-assets-view-toggle" role="group" aria-label="切换视图">
+        <div className="loom-assets-view-toggle" role="group" aria-label={t("切换视图", "Switch view")}>
           <button
             type="button"
             className={viewMode === "list" ? "is-active" : undefined}
-            title="列表视图"
+            title={t("列表视图", "List view")}
             onClick={() => setViewMode("list")}
           >
             <List size={15} />
@@ -604,7 +851,7 @@ export function PersonalAssetsTab({
           <button
             type="button"
             className={viewMode === "grid" ? "is-active" : undefined}
-            title="网格视图"
+            title={t("网格视图", "Grid view")}
             onClick={() => setViewMode("grid")}
           >
             <LayoutGrid size={14} />
@@ -614,7 +861,7 @@ export function PersonalAssetsTab({
         <button
           type="button"
           className="loom-assets-refresh-btn"
-          title="刷新资料库"
+          title={t("刷新资料库", "Refresh library")}
           disabled={loading}
           onClick={() => void loadAll()}
         >
@@ -623,39 +870,114 @@ export function PersonalAssetsTab({
       </div>
 
       <div className="loom-assets-filters">
-        <FilterDropdown
-          value={activeAgentId}
-          ariaLabel="按智能体筛选"
-          active={activeAgentId !== "all"}
-          options={[
-            { value: "all", label: "全部智能体" },
-            ...agents.map((agent) => ({
-              value: agent.id,
-              label: agent.id === agentId && agents.length > 1 ? `${agent.name}（当前）` : agent.name,
-            })),
-          ]}
-          onChange={setActiveAgentId}
-        />
+        {kindTab !== "design-systems" ? (
+          <FilterDropdown
+            value={activeAgentId}
+            ariaLabel={t("按智能体筛选", "Filter by bot")}
+            active={activeAgentId !== "all"}
+            options={[
+              { value: "all", label: t("全部智能体", "All bots") },
+              ...agents.map((agent) => ({
+                value: agent.id,
+                label:
+                  agent.id === agentId && agents.length > 1
+                    ? `${agent.name}${t("（当前）", " (Current)")}`
+                    : agent.name,
+              })),
+            ]}
+            onChange={setActiveAgentId}
+          />
+        ) : (
+          <button
+            type="button"
+            className={`loom-assets-ds-scope-toggle${includePresetDesignSystems ? " is-active" : ""}`}
+            onClick={() => setIncludePresetDesignSystems((v) => !v)}
+            title={t("切换是否包含官方预设设计规范", "Toggle official preset design systems")}
+          >
+            {includePresetDesignSystems ? t("含官方预设", "Incl. Presets") : t("仅我的规范", "My Systems")}
+          </button>
+        )}
 
         <FilterDropdown
           value={kindTab}
-          ariaLabel="按类型筛选"
+          ariaLabel={t("按类型筛选", "Filter by type")}
           active={kindTab !== "all"}
-          options={KIND_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
+          options={kindOptions.filter(
+            (option) => option.id !== "design-systems" || Boolean(backend.listDesignSystems),
+          ).map((option) => ({
+            value: option.id,
+            label:
+              option.id === "design-systems" && personalDesignSystemCount > 0
+                ? `${option.label} (${personalDesignSystemCount})`
+                : option.label,
+          }))}
           onChange={(next) => setKindTab(next as KindTab)}
         />
 
-        {visibleAssets.length > 0 ? (
-          <span className="loom-assets-filter-count">{visibleAssets.length} 项</span>
+        {(kindTab === "design-systems" ? visibleDesignSystems.length : visibleAssets.length) > 0 ? (
+          <span className="loom-assets-filter-count">
+            {(() => {
+              const count = kindTab === "design-systems" ? visibleDesignSystems.length : visibleAssets.length;
+              return zh ? `${count} 项` : `${count} items`;
+            })()}
+          </span>
         ) : null}
       </div>
 
-      <div className="loom-assets-content" data-view={viewMode}>
-        {visibleAssets.map((asset) => {
+      <div className="loom-assets-content" data-view={viewMode} onScroll={handleContentScroll}>
+        {kindTab === "design-systems"
+          ? visibleDesignSystems.map((ds) => {
+              const busy = addingId === ds.id;
+              return (
+                <article
+                  key={ds.id}
+                  className={`loom-assets-item${selectedId === ds.id ? " is-selected" : ""}`}
+                  data-testid={`personal-design-system-item-${ds.id}`}
+                  onDoubleClick={() => void handleAddDesignSystemToCanvas(ds)}
+                >
+                  <button
+                    type="button"
+                    className="loom-assets-item-main"
+                    title={ds.description || ds.name}
+                    onClick={() => setSelectedId(ds.id)}
+                  >
+                    <span className="loom-assets-thumb" data-kind="design-system">
+                      <DesignSystemThumb ds={ds} />
+                    </span>
+                    <span className="loom-assets-item-text">
+                      <span className="loom-assets-item-name">{ds.name}</span>
+                      <span className="loom-assets-item-sub">
+                        {ds.isPreset ? t("官方预设", "Official Preset") : t("设计规范", "Design System")}
+                        {ds.displayFont ? ` · ${ds.displayFont}` : ""}
+                      </span>
+                    </span>
+                  </button>
+                  <div
+                    className="loom-assets-item-actions"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="loom-assets-action-btn"
+                      title={t("添加到画布", "Add to canvas")}
+                      disabled={busy}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handleAddDesignSystemToCanvas(ds);
+                      }}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })
+          : visibleAssets.map((asset) => {
           const latest = asset.versions.at(-1);
           const url = latest ? personalAssetFileUrl(asset.id, latest.id, asset.revision) : null;
           const domain = hostFromUrl(asset.source.url);
           const busy = addingId === asset.id;
+          const { modality, subkind } = resolveAssetModality(asset);
 
           return (
             <article
@@ -685,19 +1007,27 @@ export function PersonalAssetsTab({
                 title={asset.name}
                 onClick={() => setSelectedId(asset.id)}
               >
-                <span className="loom-assets-thumb" data-kind={isWhiteboardPersonalAsset(asset) ? "whiteboard" : asset.kind}>
-                  {asset.kind === "image" && url ? (
+                <span
+                  className="loom-assets-thumb"
+                  data-kind={modality === "whiteboard" ? "whiteboard" : asset.kind}
+                >
+                  {modality === "image" && url ? (
                     <img src={url} alt="" draggable={false} loading="lazy" decoding="async" />
-                  ) : asset.kind === "video" && url ? (
-                    <video src={url} muted preload="metadata" />
-                  ) : isWhiteboardPersonalAsset(asset) ? (
+                  ) : modality === "video" && !subkind && url ? (
+                    viewMode === "list" ? (
+                      <AssetGlyph kind={asset.kind} modality={modality} />
+                    ) : (
+                      <video src={url} muted preload="none" />
+                    )
+                  ) : modality === "whiteboard" ? (
                     <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} />
-                  ) : (asset.kind === "webpage" || asset.kind === "slides") && (url || asset.thumbnailUrl) ? (
+                  ) : (modality === "webpage" || modality === "presentation") &&
+                    (url || asset.thumbnailUrl) ? (
                     <StaticHtmlThumb
                       cacheKey={`pa:${asset.id}@r${asset.revision}`}
                       sourceUrl={url}
                       cachedThumbnailUrl={asset.thumbnailUrl ?? null}
-                      isPresentation={asset.kind === "slides"}
+                      isPresentation={modality === "presentation"}
                       onPersist={
                         backend.savePersonalAssetThumbnail
                           ? (dataUrl) =>
@@ -710,17 +1040,18 @@ export function PersonalAssetsTab({
                       }
                       fallback={
                         viewMode === "list" ? (
-                          <AssetGlyph kind={asset.kind} />
+                          <AssetGlyph kind={asset.kind} modality={modality} />
                         ) : (
                           <MiniDocumentThumb
                             title={asset.name}
                             excerpt={asset.description}
-                            badge={asset.kind === "slides" ? "PPT" : "HTML"}
+                            badge={modality === "presentation" ? "PPT" : "HTML"}
                           />
                         )
                       }
                     />
-                  ) : viewMode === "grid" && (asset.kind === "text" || asset.kind === "script" || asset.kind === "file") ? (
+                  ) : viewMode === "grid" &&
+                    (modality === "doc" || modality === "code" || modality === "table") ? (
                     <MiniDocumentThumb
                       title={asset.name}
                       excerpt={asset.description}
@@ -728,24 +1059,27 @@ export function PersonalAssetsTab({
                       monospace={isMonospaceDocFile(latest?.filename || asset.name, latest?.mime)}
                     />
                   ) : (
-                    <AssetGlyph kind={asset.kind} />
+                    <AssetGlyph kind={asset.kind} modality={modality} />
                   )}
                 </span>
 
                 <span className="loom-assets-item-text">
                   <span className="loom-assets-item-name">{asset.name}</span>
                   <span className="loom-assets-item-sub">
-                    {kindLabel(asset.kind, isWhiteboardPersonalAsset(asset))}
+                    {formatModalityLabelForLocale(modality, subkind, locale)}
                     {domain ? ` · ${domain}` : asset.tags[0] ? ` · #${asset.tags[0]}` : ""}
                   </span>
                 </span>
               </button>
 
-              <div className="loom-assets-item-actions" onPointerDown={(event) => event.stopPropagation()}>
+              <div
+                className="loom-assets-item-actions"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
                 <button
                   type="button"
                   className="loom-assets-action-btn"
-                  title="添加到画布"
+                  title={t("添加到画布", "Add to canvas")}
                   disabled={busy}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -757,7 +1091,7 @@ export function PersonalAssetsTab({
                 <button
                   type="button"
                   className="loom-assets-action-btn"
-                  title={asset.favorite ? "取消收藏" : "收藏"}
+                  title={asset.favorite ? t("取消收藏", "Unfavorite") : t("收藏", "Favorite")}
                   onClick={(event) => {
                     event.stopPropagation();
                     void handleToggleFavorite(asset);
@@ -772,7 +1106,7 @@ export function PersonalAssetsTab({
                 <button
                   type="button"
                   className="loom-assets-action-btn"
-                  title="更多操作"
+                  title={t("更多操作", "More actions")}
                   onClick={(event) => openMenu(event, asset)}
                 >
                   <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -782,12 +1116,37 @@ export function PersonalAssetsTab({
           );
         })}
 
-        {!loading && visibleAssets.length === 0 ? (
+        {!loading &&
+        (kindTab === "design-systems"
+          ? visibleDesignSystems.length === 0
+          : visibleAssets.length === 0) ? (
           <div className="loom-assets-empty">
-            <Layers size={20} className="loom-assets-empty-glyph" />
-            <strong>{query || kindTab !== "all" || activeAgentId !== "all" ? "没有匹配的资料" : "暂无资料"}</strong>
+            {kindTab === "design-systems" ? (
+              <Palette size={20} className="loom-assets-empty-glyph" />
+            ) : (
+              <Layers size={20} className="loom-assets-empty-glyph" />
+            )}
+            <strong>
+              {kindTab === "design-systems"
+                ? query
+                  ? t("没有匹配的设计规范", "No matching design systems")
+                  : includePresetDesignSystems
+                    ? t("暂无设计规范", "No design systems")
+                    : t("暂无个人设计规范", "No personal design systems")
+                : query || kindTab !== "all" || activeAgentId !== "all"
+                  ? t("没有匹配的资料", "No matching items")
+                  : t("暂无资料", "No assets yet")}
+            </strong>
             <div className="loom-assets-empty-actions">
-              {query || kindTab !== "all" || activeAgentId !== "all" ? (
+              {kindTab === "design-systems" && !includePresetDesignSystems && designSystems.length > 0 ? (
+                <button
+                  type="button"
+                  className="loom-assets-empty-link"
+                  onClick={() => setIncludePresetDesignSystems(true)}
+                >
+                  {zh ? `查看官方预设（${designSystems.length}）` : `Show official presets (${designSystems.length})`}
+                </button>
+              ) : query || kindTab !== "all" || activeAgentId !== "all" ? (
                 <button
                   type="button"
                   className="loom-assets-empty-link"
@@ -797,7 +1156,7 @@ export function PersonalAssetsTab({
                     setActiveAgentId("all");
                   }}
                 >
-                  重置筛选
+                  {t("重置筛选", "Reset filters")}
                 </button>
               ) : (
                 <>
@@ -806,7 +1165,7 @@ export function PersonalAssetsTab({
                     className="loom-assets-empty-link"
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    上传素材
+                    {t("上传素材", "Upload files")}
                   </button>
                   {onSwitchToCollector ? (
                     <>
@@ -816,7 +1175,7 @@ export function PersonalAssetsTab({
                         className="loom-assets-empty-link"
                         onClick={onSwitchToCollector}
                       >
-                        去采集看看
+                        {t("去采集看看", "Browse & collect")}
                       </button>
                     </>
                   ) : null}
@@ -842,13 +1201,13 @@ export function PersonalAssetsTab({
           onClick={() => fileInputRef.current?.click()}
         >
           <Upload size={14} />
-          <span>{uploading ? "上传中…" : "上传素材"}</span>
+          <span>{uploading ? t("上传中…", "Uploading…") : t("上传素材", "Upload")}</span>
         </button>
         <button
           type="button"
           className="loom-assets-secondary-icon-btn"
-          title="新建文本资料"
-          aria-label="新建文本资料"
+          title={t("新建文本资料", "New text note")}
+          aria-label={t("新建文本资料", "New text note")}
           onClick={() => setShowNewTextModal(true)}
         >
           <FilePlus2 size={15} />
@@ -873,7 +1232,7 @@ export function PersonalAssetsTab({
                 }}
               >
                 <Plus size={13} />
-                添加到画布
+                {t("添加到画布", "Add to canvas")}
               </button>
               <button
                 type="button"
@@ -885,7 +1244,7 @@ export function PersonalAssetsTab({
                 }}
               >
                 <Pencil size={13} />
-                编辑详情 / YAML
+                {t("编辑详情 / YAML", "Edit details / YAML")}
               </button>
               {menu.asset.source.url ? (
                 <button
@@ -898,7 +1257,7 @@ export function PersonalAssetsTab({
                   }}
                 >
                   <ExternalLink size={13} />
-                  打开来源网页
+                  {t("打开来源网页", "Open source URL")}
                 </button>
               ) : null}
               <div className="loom-assets-menu-sep" role="separator" />
@@ -913,7 +1272,7 @@ export function PersonalAssetsTab({
                 }}
               >
                 <Trash2 size={13} />
-                永久删除
+                {t("永久删除", "Delete permanently")}
               </button>
             </div>,
             document.body,
@@ -927,6 +1286,8 @@ export function PersonalAssetsTab({
               const latest = asset.versions.at(-1);
               const url = latest ? personalAssetFileUrl(asset.id, latest.id, asset.revision) : null;
               const dims = latest?.imageMetadata;
+              const { modality: previewModality, subkind: previewSubkind } =
+                resolveAssetModality(asset);
               return (
                 <aside
                   className="loom-assets-preview-card"
@@ -937,24 +1298,39 @@ export function PersonalAssetsTab({
                   <div className="loom-assets-preview-header">
                     <strong title={asset.name}>{asset.name}</strong>
                     <div className="loom-assets-preview-header-actions">
-                      <button type="button" title="编辑详情" onClick={() => { setPreview(null); openEditor(asset); }}>
+                      <button
+                        type="button"
+                        title={t("编辑详情", "Edit details")}
+                        onClick={() => {
+                          setPreview(null);
+                          openEditor(asset);
+                        }}
+                      >
                         <Pencil size={14} />
                       </button>
                     </div>
                   </div>
-                  <div className="loom-assets-preview-media" data-kind={isWhiteboardPersonalAsset(asset) ? "whiteboard" : asset.kind}>
-                    {asset.kind === "image" && url ? (
+                  <div
+                    className="loom-assets-preview-media"
+                    data-kind={previewModality === "whiteboard" ? "whiteboard" : asset.kind}
+                  >
+                    {previewModality === "image" && url ? (
                       <img src={url} alt="" decoding="async" />
-                    ) : asset.kind === "video" && url ? (
+                    ) : previewModality === "video" && !previewSubkind && url ? (
                       <video src={url} muted autoPlay loop playsInline preload="metadata" />
-                    ) : isWhiteboardPersonalAsset(asset) ? (
-                      <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} size={24} />
-                    ) : (asset.kind === "webpage" || asset.kind === "slides") && (url || asset.thumbnailUrl) ? (
+                    ) : previewModality === "whiteboard" ? (
+                      <WhiteboardAssetThumb
+                        url={url}
+                        filename={latest?.filename || asset.name}
+                        size={24}
+                      />
+                    ) : (previewModality === "webpage" || previewModality === "presentation") &&
+                      (url || asset.thumbnailUrl) ? (
                       <StaticHtmlThumb
                         cacheKey={`pa:${asset.id}@r${asset.revision}`}
                         sourceUrl={url}
                         cachedThumbnailUrl={asset.thumbnailUrl ?? null}
-                        isPresentation={asset.kind === "slides"}
+                        isPresentation={previewModality === "presentation"}
                         onPersist={
                           backend.savePersonalAssetThumbnail
                             ? (dataUrl) =>
@@ -969,40 +1345,46 @@ export function PersonalAssetsTab({
                           <MiniDocumentThumb
                             title={asset.name}
                             excerpt={asset.description}
-                            badge={asset.kind === "slides" ? "PPT" : "HTML"}
+                            badge={previewModality === "presentation" ? "PPT" : "HTML"}
                           />
                         }
                       />
-                    ) : asset.kind === "text" || asset.kind === "script" ? (
-                      <pre>{previewText ?? "正在读取内容…"}</pre>
+                    ) : previewModality === "doc" ||
+                      previewModality === "code" ||
+                      previewModality === "table" ||
+                      asset.kind === "text" ||
+                      asset.kind === "script" ? (
+                      <pre>{previewText ?? t("正在读取内容…", "Loading content…")}</pre>
                     ) : (
                       <span className="loom-assets-preview-glyph">
-                        <AssetGlyph kind={asset.kind} size={24} />
+                        <AssetGlyph kind={asset.kind} modality={previewModality} size={24} />
                       </span>
                     )}
                   </div>
                   <dl className="loom-assets-preview-meta">
-                    <dt>智能体</dt>
+                    <dt>{t("智能体", "Bot")}</dt>
                     <dd>{agentNameOf(asset.source.projectId)}</dd>
-                    <dt>类型</dt>
+                    <dt>{t("类型", "Type")}</dt>
                     <dd>
-                      {kindLabel(asset.kind, isWhiteboardPersonalAsset(asset))}
+                      {formatModalityLabelForLocale(previewModality, previewSubkind, locale)}
                       {dims?.width && dims?.height ? ` · ${dims.width}×${dims.height}` : ""}
                       {latest ? ` · ${formatBytes(latest.size)}` : ""}
                     </dd>
                     {asset.tags.length > 0 ? (
                       <>
-                        <dt>标签</dt>
-                        <dd>{asset.tags.join("、")}</dd>
+                        <dt>{t("标签", "Tags")}</dt>
+                        <dd>{asset.tags.join(zh ? "、" : ", ")}</dd>
                       </>
                     ) : null}
                     {asset.source.url ? (
                       <>
-                        <dt>来源</dt>
-                        <dd title={asset.source.url}>{hostFromUrl(asset.source.url) || asset.source.url}</dd>
+                        <dt>{t("来源", "Source")}</dt>
+                        <dd title={asset.source.url}>
+                          {hostFromUrl(asset.source.url) || asset.source.url}
+                        </dd>
                       </>
                     ) : null}
-                    <dt>更新</dt>
+                    <dt>{t("更新", "Updated")}</dt>
                     <dd>{formatDate(asset.updatedAt)}</dd>
                   </dl>
                   <div className="loom-assets-preview-footer">
@@ -1013,7 +1395,7 @@ export function PersonalAssetsTab({
                         onClick={() => void backend.openExternalUrl(asset.source.url!)}
                       >
                         <Globe size={13} />
-                        打开来源
+                        {t("打开来源", "Open source")}
                       </button>
                     ) : (
                       <button
@@ -1025,7 +1407,7 @@ export function PersonalAssetsTab({
                         }}
                       >
                         <Pencil size={13} />
-                        编辑详情
+                        {t("编辑详情", "Edit details")}
                       </button>
                     )}
                     <button
@@ -1034,7 +1416,7 @@ export function PersonalAssetsTab({
                       onClick={() => void handleUseOnCanvas(asset)}
                     >
                       <Plus size={13} />
-                      添加到画布
+                      {t("添加到画布", "Add to canvas")}
                     </button>
                   </div>
                 </aside>
@@ -1047,34 +1429,48 @@ export function PersonalAssetsTab({
       {bridgeModalOpen && typeof document !== "undefined"
         ? createPortal(
             <div className="loom-assets-modal-backdrop" onClick={onCloseBridgeModal}>
-              <div className="loom-assets-modal loom-bridge-modal" onClick={(e) => e.stopPropagation()}>
-                <h3>浏览器采集插件</h3>
+              <div
+                className="loom-assets-modal loom-bridge-modal"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3>{t("浏览器采集插件", "Browser Clipper Extension")}</h3>
                 <p>
                   {bridgeStatus?.running
                     ? bridgeStatus.extensionConnected
-                      ? "插件已连接，在 Chrome 或 Edge 中选中文字或悬停图片即可直接存到这里。"
-                      : "本机接收服务已就绪。如果你已在 Chrome / Edge 装过插件，刷新网页即可自动连上。"
-                    : "本机采集服务暂未启动。"}
+                      ? t(
+                          "插件已连接，在 Chrome 或 Edge 中选中文字或悬停图片即可直接存到这里。",
+                          "Extension connected. Select text or hover images in Chrome or Edge to save here directly.",
+                        )
+                      : t(
+                          "本机接收服务已就绪。如果你已在 Chrome / Edge 装过插件，刷新网页即可自动连上。",
+                          "Local receiver ready. If you already installed the extension in Chrome or Edge, refresh the page to connect.",
+                        )
+                    : t("本机采集服务暂未启动。", "Local collector service is not running.")}
                 </p>
                 <ol className="loom-bridge-steps">
-                  <li>打开 Chrome / Edge 扩展管理页，开启右上角「开发者模式」</li>
-                  <li>点击「加载已解压的扩展程序」，选择下方打开的插件目录</li>
-                  <li>回到任意网站选中文字或悬停图片，点「保存到 Open DesignBot」即可自动同步到这里</li>
+                  <li>{t("打开 Chrome / Edge 扩展管理页，开启右上角「开发者模式」", "Open Chrome / Edge Extensions and enable Developer mode")}</li>
+                  <li>{t("点击「加载已解压的扩展程序」，选择下方打开的插件目录", "Click Load unpacked and select the extension folder below")}</li>
+                  <li>
+                    {t(
+                      "回到任意网站选中文字或悬停图片，点「保存到 Open DesignBot」即可自动同步到这里",
+                      "Select text or hover images on any site and click Save to Open DesignBot to sync here",
+                    )}
+                  </li>
                 </ol>
                 <div className="loom-assets-modal-actions">
                   <button
                     type="button"
                     onClick={() => {
                       void backend.openBrowserExtensionFolder?.().then((ok) => {
-                        if (ok) onNotice("已在 Finder 中打开插件目录");
+                        if (ok) onNotice(t("已在 Finder 中打开插件目录", "Opened extension folder in Finder"));
                       });
                     }}
                   >
                     <FolderOpen size={13} style={{ marginRight: 5, verticalAlign: -2 }} />
-                    打开插件目录
+                    {t("打开插件目录", "Open Extension Folder")}
                   </button>
                   <button type="button" className="is-primary" onClick={onCloseBridgeModal}>
-                    知道了
+                    {t("知道了", "Got it")}
                   </button>
                 </div>
               </div>
@@ -1086,39 +1482,42 @@ export function PersonalAssetsTab({
       {showNewTextModal && typeof document !== "undefined"
         ? createPortal(
             <div className="loom-assets-modal-backdrop" onClick={() => setShowNewTextModal(false)}>
-              <div className="loom-assets-modal loom-personal-edit-modal" onClick={(e) => e.stopPropagation()}>
-                <h3>新建文本资料</h3>
+              <div
+                className="loom-assets-modal loom-personal-edit-modal"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3>{t("新建文本资料", "New Text Note")}</h3>
                 <div className="loom-personal-form">
                   <label>
-                    <span>名称</span>
+                    <span>{t("名称", "Title")}</span>
                     <input
                       value={newTextName}
                       autoFocus
-                      placeholder="例如：首页 Hero 文案参考"
+                      placeholder={t("例如：首页 Hero 文案参考", "e.g. Hero section copy reference")}
                       onChange={(e) => setNewTextName(e.target.value)}
                     />
                   </label>
                   <label>
-                    <span>正文内容</span>
+                    <span>{t("正文内容", "Content")}</span>
                     <textarea
                       rows={5}
                       value={newTextBody}
-                      placeholder="粘贴或输入要收藏的参考文案、提示词或笔记…"
+                      placeholder={t("粘贴或输入要收藏的参考文案、提示词或笔记…", "Paste or enter reference copy, prompts, or notes…")}
                       onChange={(e) => setNewTextBody(e.target.value)}
                     />
                   </label>
                   <label>
-                    <span>标签（可选，逗号分隔）</span>
+                    <span>{t("标签（可选，逗号分隔）", "Tags (optional, comma-separated)")}</span>
                     <input
                       value={newTextTags}
-                      placeholder="文案, 营销"
+                      placeholder={t("文案, 营销", "copy, marketing")}
                       onChange={(e) => setNewTextTags(e.target.value)}
                     />
                   </label>
                 </div>
                 <div className="loom-assets-modal-actions">
                   <button type="button" onClick={() => setShowNewTextModal(false)}>
-                    取消
+                    {t("取消", "Cancel")}
                   </button>
                   <button
                     type="button"
@@ -1126,7 +1525,7 @@ export function PersonalAssetsTab({
                     disabled={!newTextName.trim() || !newTextBody.trim()}
                     onClick={() => void handleCreateTextAsset()}
                   >
-                    保存到资料库
+                    {t("保存到资料库", "Save to library")}
                   </button>
                 </div>
               </div>
@@ -1137,31 +1536,25 @@ export function PersonalAssetsTab({
 
       {confirmDelete && typeof document !== "undefined"
         ? createPortal(
-            <div className="loom-assets-modal-backdrop" onClick={() => setConfirmDelete(null)}>
-              <div className="loom-assets-modal" onClick={(e) => e.stopPropagation()}>
-                <h3>删除「{confirmDelete.name}」？</h3>
-                <p>该资料将从资料库永久移除，不影响已经复制到画布里的副本。</p>
-                <div className="loom-assets-modal-actions">
-                  <button type="button" onClick={() => setConfirmDelete(null)}>
-                    取消
-                  </button>
-                  <button
-                    type="button"
-                    className="is-danger"
-                    onClick={() => {
-                      const target = confirmDelete;
-                      setConfirmDelete(null);
-                      void backend.deletePersonalAssets?.([target.id]).then(async () => {
-                        await loadAll();
-                        onNotice(`已删除「${target.name}」`);
-                      });
-                    }}
-                  >
-                    确认删除
-                  </button>
-                </div>
-              </div>
-            </div>,
+            <ConfirmDialog
+              open
+              locale={locale}
+              title={zh ? `删除「${confirmDelete.name}」？` : `Delete "${confirmDelete.name}"?`}
+              description={t(
+                "该资料将从资料库永久移除，不影响已经复制到画布里的副本。",
+                "This asset will be permanently removed from your library without affecting copies already placed on canvases.",
+              )}
+              confirmLabel={t("确认删除", "Delete")}
+              onCancel={() => setConfirmDelete(null)}
+              onConfirm={() => {
+                const target = confirmDelete;
+                setConfirmDelete(null);
+                void backend.deletePersonalAssets?.([target.id]).then(async () => {
+                  await loadAll();
+                  onNotice(zh ? `已删除「${target.name}」` : `Deleted "${target.name}"`);
+                });
+              }}
+            />,
             document.body,
           )
         : null}

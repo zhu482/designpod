@@ -23,6 +23,8 @@ body,
 #root {
   height: 100%;
   margin: 0;
+  /* Prevent macOS/trackpad two-finger horizontal canvas panning from triggering browser back/forward swipe navigation. */
+  overscroll-behavior: none;
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
@@ -88,8 +90,8 @@ html[data-loom-dock="true"] #root {
 }
 
 .rk-scroll {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar, rgba(20, 21, 24, 0.16)) transparent;
 }
 
 /* Loom local-first onboarding & auth — clean pure-white studio surface */
@@ -139,6 +141,27 @@ html[data-loom-dock="true"] #root {
   background-color: #1d1f28;
 }
 
+.loom-svg-checker {
+  background-color: #fafaf9;
+  background-image:
+    linear-gradient(45deg, rgba(20, 21, 24, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(20, 21, 24, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(20, 21, 24, 0.05) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+[data-theme="dark"] .loom-svg-checker,
+.dark .loom-svg-checker {
+  background-color: #1c1d22;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
+}
+
 @keyframes loom-onboarding-loading-slide {
   0% {
     transform: translateX(-100%);
@@ -152,9 +175,23 @@ html[data-loom-dock="true"] #root {
   animation: loom-onboarding-loading-slide 1.5s cubic-bezier(0.2, 0, 0, 1) infinite;
 }
 .rk-scroll::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  width: 5px;
+  height: 5px;
+  background: transparent;
+}
+.rk-scroll::-webkit-scrollbar-track,
+.rk-scroll::-webkit-scrollbar-track-piece,
+.rk-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.rk-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar, rgba(20, 21, 24, 0.16));
+  border-radius: 9999px;
+}
+.rk-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover, rgba(20, 21, 24, 0.34));
 }
 
 /* Keep the page width stable if its responsive layout starts or stops overflowing. */
@@ -274,4 +311,43 @@ html[data-loom-dock="true"] #root {
 
 .loom-pulse-soft {
   animation: loom-pulse-soft 2.2s ease-in-out infinite;
+}
+
+/* Rich inline composer: keep text selection hugging the glyph height (~18px) even on lines with 42px inline images. */
+@supports selector(::highlight(loom-composer-selection)) {
+  [data-composer-input="true"]::selection,
+  [data-composer-input="true"] *::selection {
+    background-color: transparent;
+  }
+
+  ::highlight(loom-composer-selection) {
+    background-color: rgba(20, 21, 24, 0.14);
+  }
+
+  :root.dark::highlight(loom-composer-selection),
+  :root[data-theme="dark"]::highlight(loom-composer-selection) {
+    background-color: rgba(245, 245, 247, 0.22);
+  }
+}
+
+/* Scrollable without visible scrollbar rails for composer editors and floating popovers/menus */
+.loom-no-scrollbar,
+[data-composer-input="true"],
+[data-loom-portal-layer="menu"],
+[data-loom-portal-layer="popover"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"] {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.loom-no-scrollbar::-webkit-scrollbar,
+[data-composer-input="true"]::-webkit-scrollbar,
+[data-loom-portal-layer="menu"]::-webkit-scrollbar,
+[data-loom-portal-layer="popover"]::-webkit-scrollbar,
+[data-slot="popover-content"]::-webkit-scrollbar,
+[data-slot="dropdown-menu-content"]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }

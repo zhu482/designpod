@@ -28,10 +28,11 @@ import {
   ReactFlowProvider,
   SelectionMode,
   useReactFlow,
-  useStore,
+  useStoreApi,
   useUpdateNodeInternals,
 } from '@xyflow/react';
 import { AdaptiveCanvasBackground } from './AdaptiveCanvasBackground';
+import { useCanvasLocale } from '../platform/canvas-locale';
 import { CanvasMiniMap } from './CanvasMiniMap';
 import {
   CANVAS_INPUT_SELECTOR,
@@ -115,13 +116,29 @@ const FlowZoomObserver = React.memo(function FlowZoomObserver({
 }: {
   onZoomChange?: (zoom: number) => void;
 }) {
-  const liveZoom = useStore((state) => Number(state.transform[2].toFixed(2)));
+  const storeApi = useStoreApi();
   const onZoomChangeRef = React.useRef(onZoomChange);
   onZoomChangeRef.current = onZoomChange;
 
   React.useEffect(() => {
-    onZoomChangeRef.current?.(liveZoom);
-  }, [liveZoom]);
+    let lastZoom = Number(storeApi.getState().transform[2].toFixed(2));
+    onZoomChangeRef.current?.(lastZoom);
+    let timer: number | null = null;
+    const unsub = storeApi.subscribe((state) => {
+      const nextZoom = Number(state.transform[2].toFixed(2));
+      if (nextZoom === lastZoom) return;
+      lastZoom = nextZoom;
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        timer = null;
+        onZoomChangeRef.current?.(lastZoom);
+      }, 80);
+    });
+    return () => {
+      unsub();
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [storeApi]);
 
   return null;
 });
@@ -347,7 +364,7 @@ function LoomFlowCanvasInner({
 
     const handleWheel = (event: WheelEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (!target || target.closest(CANVAS_OVERLAY_SELECTOR)) return;
+      if (!target) return;
 
       const unit =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -357,6 +374,13 @@ function LoomFlowCanvasInner({
             : 1;
       const dx = event.deltaX * unit;
       const dy = event.deltaY * unit;
+
+      if (target.closest(CANVAS_OVERLAY_SELECTOR)) {
+        if (Math.abs(dx) > Math.abs(dy) && !canInnerScroll(target, dx, dy)) {
+          event.preventDefault();
+        }
+        return;
+      }
 
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
@@ -388,8 +412,9 @@ function LoomFlowCanvasInner({
     };
   }, [getViewport, setViewport]);
 
+  const canvasLocale = useCanvasLocale();
   return (
-    <div className={`canvas-workbench relative h-full w-full ${className}`}>
+    <div className={`canvas-workbench relative h-full w-full ${className}`} data-locale={canvasLocale}>
       <div
         ref={rootRef}
         className={`flow-canvas xy-flow-host mode-${isHandMode ? 'hand' : 'pointer'}${spacePanning ? ' is-space-panning' : ''} relative h-full w-full`}

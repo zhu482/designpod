@@ -1,3 +1,4 @@
+import { t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot } from "@opendesignbot/contracts";
 import {
@@ -14,14 +15,7 @@ import {
   grokBotExportJson,
 } from "@opendesignbot/core";
 import { Button, CopyTextFallback, Spinner, Textarea, useCopyText } from "@opendesignbot/ui-web";
-import {
-  ArrowLeft,
-  Check,
-  ChevronRight,
-  Copy,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Copy, Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useId, useMemo, useState } from "react";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
@@ -82,10 +76,10 @@ function AgentOriginIcon({ origin }: { origin: Origin }) {
     case "odb":
       return (
         <img
-          src="/agent-import-icons/loom.svg"
+          src="/favicon.png"
           alt=""
           aria-hidden
-          className="size-10 shrink-0 rounded-xl shadow-xs"
+          className="size-10 shrink-0 rounded-xl border border-border/70 bg-card object-cover shadow-xs"
           draggable={false}
         />
       );
@@ -104,15 +98,15 @@ function AgentOriginIcon({ origin }: { origin: Origin }) {
 function originSubtitle(origin: Origin): string {
   switch (origin) {
     case "grok_bot":
-      return "复制提示词迁移 Grok 助手";
+      return coreT`Copy a prompt to migrate a Grok bot`;
     case "hermes":
-      return "导入 ~/.hermes 目录或备份";
+      return coreT`Import ~/.hermes directory or backup`;
     case "openclaw":
-      return "导入 ~/.openclaw 目录或备份";
+      return coreT`Import ~/.openclaw directory or backup`;
     case "odb":
-      return "导入 Loom 导出的助手文件";
+      return coreT`Import an exported Open DesignBot file`;
     case "another":
-      return "ChatGPT、Claude 等任意助手";
+      return coreT`ChatGPT, Claude, or any other assistant`;
   }
 }
 
@@ -133,8 +127,8 @@ function OriginCard({
     >
       <AgentOriginIcon origin={origin} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-semibold text-foreground">{name}</span>
-        <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
+        <span className="block truncate text-body font-semibold text-foreground">{name}</span>
+        <span className="mt-0.5 block truncate text-label text-muted-foreground">
           {originSubtitle(origin)}
         </span>
       </span>
@@ -208,11 +202,7 @@ function PromptReplySteps({
               aria-label={copied ? t`Copied` : t`Copy prompt`}
               onClick={() => copy(prompt)}
             >
-              {copied ? (
-                <Check size={16} />
-              ) : (
-                <Copy size={16} />
-              )}
+              {copied ? <Check size={16} /> : <Copy size={16} />}
             </Button>
           </div>
           <CopyTextFallback
@@ -377,12 +367,7 @@ export function AgentImportForm({
       });
       // Keep the list visible while it has any outstanding imports or refusals.
       const left = odbBots.some(({ id }) => id !== reviewed && !exportBatch.created.has(id));
-      if (
-        origin === "odb" &&
-        reviewed &&
-        left &&
-        odbBots.some((row) => row.id === reviewed)
-      ) {
+      if (origin === "odb" && reviewed && left && odbBots.some((row) => row.id === reviewed)) {
         setExportBatch((current) => {
           // Created now, so whatever kept it out of the batch no longer holds.
           const reasons = new Map(current.reasons);
@@ -425,7 +410,7 @@ export function AgentImportForm({
               onClick={() => setOrigin(item.id)}
             />
           ))}
-          <OriginCard origin="odb" name="Loom" onClick={() => setOrigin("odb")} />
+          <OriginCard origin="odb" name="Open DesignBot" onClick={() => setOrigin("odb")} />
           <OriginCard
             origin="another"
             name={t`Another assistant`}
@@ -589,18 +574,18 @@ export function AgentImportForm({
           </Button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] leading-6 font-semibold tracking-[-0.015em] text-foreground">
+          <h2 className="truncate text-heading3 leading-6 font-semibold tracking-[-0.015em] text-foreground">
             {origin === "another" ? (
               <Trans>Another assistant</Trans>
             ) : origin === "odb" ? (
-              "Loom"
+              "Open DesignBot"
             ) : (
               (assistantName ?? <Trans>Import an agent</Trans>)
             )}
           </h2>
           {!origin ? (
-            <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
-              选择来源工具，自动迁移智能体的人设、指令与记忆。
+            <p className="mt-1 text-body-sm leading-5 text-muted-foreground">
+              {t`Choose a source tool to migrate your agent's persona, instructions, and memory.`}
             </p>
           ) : null}
         </div>

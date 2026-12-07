@@ -19,6 +19,7 @@ import {
 } from "electron";
 import type { Display } from "electron";
 import { desktop } from "../desktop-state.js";
+import { desktopLocale } from "../i18n.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -112,7 +113,7 @@ JSON.stringify(out);
       const h = bottom - top;
       if (w < 60 || h < 40) continue;
       results.push({
-        owner: item.owner || "窗口",
+        owner: item.owner || (desktopLocale().startsWith("zh") ? "窗口" : "Window"),
         title: item.title || "",
         x: left - dx,
         y: top - dy,
@@ -219,7 +220,9 @@ export async function openNativeScreenshotOverlay(
         return {
           ok: false,
           permissionDenied: true,
-          error: "请在「系统设置 → 隐私与安全性 → 录屏与系统录音」中开启权限后重试。",
+          error: desktopLocale().startsWith("zh")
+            ? "请在「系统设置 → 隐私与安全性 → 录屏与系统录音」中开启权限后重试。"
+            : "Enable Screen & System Audio Recording permission in System Settings → Privacy & Security, then try again.",
         };
       }
     } catch {
@@ -262,8 +265,12 @@ export async function openNativeScreenshotOverlay(
         permissionDenied: process.platform === "darwin",
         error:
           process.platform === "darwin"
-            ? "未能获取屏幕画面，请确认已授予「录屏与系统录音」权限。"
-            : "未能获取屏幕画面，请重试。",
+            ? desktopLocale().startsWith("zh")
+              ? "未能获取屏幕画面，请确认已授予「录屏与系统录音」权限。"
+              : "Could not capture the screen. Confirm that Screen & System Audio Recording permission is granted."
+            : desktopLocale().startsWith("zh")
+              ? "未能获取屏幕画面，请重试。"
+              : "Could not capture the screen. Try again.",
       };
     }
 
@@ -333,7 +340,12 @@ export async function openNativeScreenshotOverlay(
     }
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "截图失败，请重试。",
+      error:
+        error instanceof Error
+          ? error.message
+          : desktopLocale().startsWith("zh")
+            ? "截图失败，请重试。"
+            : "Screenshot failed. Try again.",
     };
   }
 }

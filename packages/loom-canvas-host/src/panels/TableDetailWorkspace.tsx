@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import { buildLoomFileUrl } from "../ipc-transport";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
 import { type LoomWorkspaceFileSyncPort, publishLoomLiveFocusWith } from "../workspace/live-focus-sync";
 import type { LoomPanelToastAdapter } from "./shared";
 
@@ -83,7 +84,9 @@ function buildInlineMarkdownPreview(
   columns: readonly string[],
   rows: readonly (readonly string[])[],
   sheetName?: string,
+  locale?: string | null,
 ): string {
+  const zh = isZhLocale(locale);
   const safeCols = columns.map((c) => c.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim() || " ");
   const header = `| ${safeCols.join(" | ")} |`;
   const sep = `| ${safeCols.map(() => "---").join(" | ")} |`;
@@ -97,13 +100,24 @@ function buildInlineMarkdownPreview(
     );
     return `| ${cells.join(" | ")} |`;
   });
-  const heading = sheetName ? `表格「${title} · ${sheetName}」` : `表格「${title}」`;
-  const tail = rows.length > maxRows ? `\n（仅展示前 ${maxRows} 行，共 ${rows.length} 行）` : "";
+  const heading = zh
+    ? sheetName
+      ? `表格「${title} · ${sheetName}」`
+      : `表格「${title}」`
+    : sheetName
+      ? `Table "${title} · ${sheetName}"`
+      : `Table "${title}"`;
+  const tail =
+    rows.length > maxRows
+      ? zh
+        ? `\n（仅展示前 ${maxRows} 行，共 ${rows.length} 行）`
+        : `\n(Showing first ${maxRows} of ${rows.length} rows)`
+      : "";
   return `${heading}\n${header}\n${sep}\n${body.join("\n")}${tail}`;
 }
 
 export function LoomTableDetailWorkspace(props: LoomTableDetailWorkspaceProps) {
-  const isEn = (props.locale ?? "zh-CN").toLowerCase().startsWith("en");
+  const isEn = !isZhLocale(props.locale);
   const isInlineTable = props.filePath.startsWith("table://");
   const isBinaryFile = !isInlineTable && isBinarySpreadsheetFile(props.mimeType ?? "", props.filePath);
 
@@ -269,12 +283,20 @@ export function LoomTableDetailWorkspace(props: LoomTableDetailWorkspaceProps) {
   const displayedTotalCount = activeTotalRows ?? activeRows.length;
   const rowCountLabel =
     query.trim() || activeTruncated
-      ? `${filteredRows.length} / ${displayedTotalCount} 行`
-      : `${filteredRows.length} 行`;
+      ? isEn
+        ? `${filteredRows.length} / ${displayedTotalCount} rows`
+        : `${filteredRows.length} / ${displayedTotalCount} 行`
+      : isEn
+        ? `${filteredRows.length} rows`
+        : `${filteredRows.length} 行`;
   const statsLabel =
     sheets && sheets.length > 1
-      ? `${sheets.length} 表 · ${rowCountLabel} · ${activeColumns.length} 列`
-      : `${rowCountLabel} · ${activeColumns.length} 列`;
+      ? isEn
+        ? `${sheets.length} sheets · ${rowCountLabel} · ${activeColumns.length} cols`
+        : `${sheets.length} 表 · ${rowCountLabel} · ${activeColumns.length} 列`
+      : isEn
+        ? `${rowCountLabel} · ${activeColumns.length} cols`
+        : `${rowCountLabel} · ${activeColumns.length} 列`;
 
   const visibleRows = React.useMemo(
     () => filteredRows.slice(0, visibleLimit),
@@ -340,10 +362,12 @@ export function LoomTableDetailWorkspace(props: LoomTableDetailWorkspaceProps) {
   };
 
   const handleSendToAi = () => {
-    const label = `表格 · ${props.fileName}`;
+    const label = pickLocaleText(props.locale, `表格 · ${props.fileName}`, `Table · ${props.fileName}`);
     const hiddenContext = isInlineTable
-      ? buildInlineMarkdownPreview(props.fileName, activeColumns, activeRows, activeSheet?.name)
-      : `[表格：${props.fileName}] (${props.filePath})${activeSheet?.name ? ` [工作表：${activeSheet.name}]` : ""}`;
+      ? buildInlineMarkdownPreview(props.fileName, activeColumns, activeRows, activeSheet?.name, props.locale)
+      : isEn
+        ? `[Table: ${props.fileName}] (${props.filePath})${activeSheet?.name ? ` [Sheet: ${activeSheet.name}]` : ""}`
+        : `[表格：${props.fileName}] (${props.filePath})${activeSheet?.name ? ` [工作表：${activeSheet.name}]` : ""}`;
     window.dispatchEvent(
       new CustomEvent("loom:stage-composer-context", {
         detail: {

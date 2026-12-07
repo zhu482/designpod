@@ -5,46 +5,58 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--openbot-space-4, 16px);
-  background: color-mix(in srgb, var(--openbot-bg-notch) 45%, transparent);
-  backdrop-filter: blur(4px);}
+  padding: 16px;
+  background: var(--overlay, rgba(20, 21, 24, 0.4));
+  backdrop-filter: blur(4px);
+}
 
 .loom-figma-modal {
-  width: min(640px, 100%);
-  max-height: min(86vh, 760px);
+  width: min(460px, 100%);
+  max-height: min(88vh, 720px);
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  background: var(--openbot-bg-surface);
-  color: var(--openbot-text-primary);
-  border: 1px solid var(--openbot-border);
-  border-radius: var(--openbot-radius-lg);
-  box-shadow: var(--openbot-shadow-raised, 0 20px 50px rgba(0, 0, 0, 0.28));
-  overflow: hidden;}
+  gap: 16px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background: var(--dialog, var(--openbot-bg-surface, #ffffff));
+  color: var(--foreground, var(--openbot-text-primary, #141518));
+  border: 1px solid color-mix(in srgb, var(--border, var(--openbot-border, #e6e7eb)) 80%, transparent);
+  box-shadow:
+    0 18px 40px rgba(20, 21, 24, 0.12),
+    0 2px 6px rgba(20, 21, 24, 0.04);
+  overflow-y: auto;
+}
 
 .loom-figma-modal-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--openbot-space-3, 12px);
-  padding: 16px 20px 12px;
-  border-bottom: 1px solid var(--openbot-border);}
+  gap: 12px;
+}
 
-.loom-figma-modal-title-row {
+.loom-figma-modal-heading {
   display: flex;
-  align-items: center;
-  gap: 8px;}
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
 
 .loom-figma-modal-title {
   margin: 0;
-  font-size: var(--openbot-text-lg);
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.27px;
   font-weight: 600;
-  line-height: 1.3;}
+  color: var(--foreground, #141518);
+}
 
 .loom-figma-modal-subtitle {
-  margin: 4px 0 0;
-  font-size: var(--openbot-text-sm);
-  color: var(--openbot-text-secondary);
-  line-height: 1.4;}
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground, #5b5e66);
+}
 
 .loom-figma-modal-close {
   appearance: none;
@@ -53,275 +65,437 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--openbot-radius-sm, 6px);
-  border: 1px solid transparent;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: none;
   background: transparent;
-  color: var(--openbot-text-secondary);
-  cursor: pointer;}
+  color: var(--muted-foreground, #5b5e66);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
 
 .loom-figma-modal-close:hover {
-  background: var(--openbot-bg-control-hover);
-  color: var(--openbot-text-primary);}
+  background: var(--secondary, #efeff2);
+  color: var(--foreground, #141518);
+}
 
 .loom-figma-modal-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 10px 20px 0;
-  background: var(--openbot-bg-grouped, var(--openbot-bg-surface));
-  border-bottom: 1px solid var(--openbot-border);}
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--background, #f5f5f7);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 60%, transparent);
+}
 
 .loom-figma-modal-tab {
   appearance: none;
+  border: none;
+  border-radius: 9999px;
+  padding: 6px 12px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 8px 12px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--openbot-text-secondary);
-  font-size: var(--openbot-text-sm);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
   font-weight: 500;
+  background: transparent;
+  color: var(--muted-foreground, #5b5e66);
   cursor: pointer;
-  margin-bottom: -1px;
-  transition: color 0.14s ease, border-color 0.14s ease;}
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
 
 .loom-figma-modal-tab:hover {
-  color: var(--openbot-text-primary);}
+  color: var(--foreground, #141518);
+}
 
 .loom-figma-modal-tab[aria-selected="true"] {
-  color: var(--openbot-text-primary);
-  border-bottom-color: var(--openbot-accent);
-  font-weight: 600;}
+  background: var(--dialog, #ffffff);
+  color: var(--foreground, #141518);
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.06);
+}
 
-.loom-figma-modal-body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 16px 20px 20px;
+.loom-figma-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;}
+  gap: 10px;
+}
 
 .loom-figma-dropzone {
   position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--border, #e6e7eb) 90%, transparent);
+  background: color-mix(in srgb, var(--background, #f5f5f7) 60%, transparent);
+  padding: 28px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 132px;
-  padding: 18px 16px;
-  border: 1.5px dashed var(--openbot-border-strong, var(--openbot-border));
-  border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-grouped, var(--openbot-bg-canvas));
+  gap: 10px;
   text-align: center;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;}
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
 
 .loom-figma-dropzone:hover,
 .loom-figma-dropzone.is-dragover {
-  border-color: var(--openbot-accent);
-  background: var(--openbot-accent-soft);}
+  background: var(--background, #f5f5f7);
+  border-color: color-mix(in srgb, var(--primary, #141518) 50%, transparent);
+}
 
 .loom-figma-dropzone input[type="file"] {
   position: absolute;
   inset: 0;
   opacity: 0;
-  cursor: pointer;}
+  cursor: pointer;
+}
+
+.loom-figma-dropzone-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: var(--dialog, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 70%, transparent);
+  box-shadow: 0 1px 2px rgba(20, 21, 24, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground, #141518);
+}
+
+.loom-figma-dropzone-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+}
 
 .loom-figma-dropzone-title {
-  font-size: var(--openbot-text-sm);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: -0.14px;
   font-weight: 600;
-  color: var(--openbot-text-primary);}
+  color: var(--foreground, #141518);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .loom-figma-dropzone-hint {
-  font-size: var(--openbot-text-sm);
-  color: var(--openbot-text-secondary);
-  max-width: 420px;
-  line-height: 1.45;}
+  font-family: var(--openbot-font-mono, "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground, #5b5e66);
+}
 
 .loom-figma-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;}
+  gap: 6px;
+}
 
-.loom-figma-field-label {
+.loom-figma-label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: var(--openbot-text-sm);
+  gap: 8px;
+}
+
+.loom-figma-label {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
   font-weight: 500;
-  color: var(--openbot-text-secondary);}
+  color: var(--foreground, #141518);
+}
 
-.loom-figma-input,
-.loom-figma-textarea {
+.loom-figma-mcp-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--background, #f5f5f7);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 60%, transparent);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--muted-foreground, #5b5e66);
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+
+.loom-figma-mcp-pill:hover:not(:disabled) {
+  color: var(--foreground, #141518);
+  border-color: color-mix(in srgb, var(--primary, #141518) 35%, transparent);
+}
+
+.loom-figma-mcp-pill:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.loom-figma-mcp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex: 0 0 auto;
+  background: var(--faint-foreground, #8e929b);
+}
+
+.loom-figma-mcp-dot.is-ready {
+  background: var(--success, #2e9e5b);
+}
+
+.loom-figma-mcp-dot.is-pending {
+  background: var(--warning, #c47000);
+}
+
+.loom-figma-mcp-dot.is-missing {
+  background: var(--faint-foreground, #8e929b);
+}
+
+.loom-figma-url-wrap {
+  position: relative;
   width: 100%;
-  box-sizing: border-box;}
+}
 
-.loom-figma-textarea {
-  resize: vertical;
-  min-height: 82px;}
+.loom-figma-url-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-foreground, #5b5e66);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.loom-figma-text-input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--background, #f5f5f7);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 80%, transparent);
+  padding: 8px 14px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--foreground, #141518);
+  outline: none;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.loom-figma-text-input::placeholder {
+  color: color-mix(in srgb, var(--muted-foreground, #5b5e66) 70%, transparent);
+}
+
+.loom-figma-text-input:focus {
+  background: var(--dialog, #ffffff);
+  border-color: var(--primary, #141518);
+}
+
+.loom-figma-text-input.is-url {
+  padding: 10px 14px 10px 38px;
+  font-family: var(--openbot-font-mono, "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.loom-figma-helper {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground, #5b5e66);
+}
+
+.loom-figma-helper.is-error {
+  color: var(--destructive, #ba1a1a);
+}
 
 .loom-figma-error {
-  padding: 9px 12px;
-  border-radius: var(--openbot-radius-sm, 8px);
-  border: 1px solid color-mix(in srgb, var(--openbot-danger-text) 35%, transparent);
-  background: color-mix(in srgb, var(--openbot-danger-text) 8%, transparent);
-  color: var(--openbot-danger-text);
-  font-size: var(--openbot-text-sm);
-  line-height: 1.45;}
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--destructive, #ba1a1a) 30%, transparent);
+  background: color-mix(in srgb, var(--destructive, #ba1a1a) 8%, transparent);
+  color: var(--destructive, #ba1a1a);
+  font-size: 12px;
+  line-height: 18px;
+}
 
 .loom-figma-preview-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--openbot-border);
-  border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-grouped, var(--openbot-bg-canvas));}
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--background, #f5f5f7);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 75%, transparent);
+}
 
 .loom-figma-preview-top {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;}
+  align-items: center;
+  gap: 10px;
+}
 
 .loom-figma-preview-thumb {
-  width: 96px;
-  height: 72px;
-  border-radius: var(--openbot-radius-sm, 6px);
+  width: 64px;
+  height: 48px;
+  border-radius: 6px;
   object-fit: cover;
-  border: 1px solid var(--openbot-border);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 80%, transparent);
+  background: var(--dialog, #ffffff);
   flex: 0 0 auto;
-  background: var(--openbot-bg-surface);}
+}
 
 .loom-figma-preview-meta {
+  min-width: 0;
   flex: 1 1 auto;
-  min-width: 0;}
+}
 
 .loom-figma-preview-name {
-  font-size: var(--openbot-text-sm);
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  color: var(--openbot-text-primary);
+  color: var(--foreground, #141518);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;}
+  white-space: nowrap;
+}
 
 .loom-figma-stats-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;}
+  gap: 4px;
+  margin-top: 4px;
+}
 
 .loom-figma-stat-pill {
-  font-size: var(--openbot-text-sm);
-  padding: 2px 7px;
-  border-radius: var(--openbot-radius-pill, 999px);
-  border: 1px solid var(--openbot-border);
-  background: var(--openbot-bg-surface);
-  color: var(--openbot-text-secondary);}
+  font-size: 11px;
+  line-height: 16px;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 70%, transparent);
+  background: var(--dialog, #ffffff);
+  color: var(--muted-foreground, #5b5e66);
+}
 
 .loom-figma-swatches {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;}
+  gap: 5px;
+}
 
 .loom-figma-swatch {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 11px;
+  line-height: 16px;
   font-family: var(--openbot-font-mono, monospace);
-  padding: 2px 6px;
-  border-radius: var(--openbot-radius-xs, 4px);
-  border: 1px solid var(--openbot-border);
-  background: var(--openbot-bg-surface);
-  color: var(--openbot-text-secondary);}
+  padding: 1px 6px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 70%, transparent);
+  background: var(--dialog, #ffffff);
+  color: var(--muted-foreground, #5b5e66);
+}
 
 .loom-figma-swatch-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  border: 1px solid rgba(0, 0, 0, 0.14);}
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
 
 .loom-figma-warnings {
-  font-size: var(--openbot-text-sm);
-  color: var(--openbot-text-secondary);
-  line-height: 1.45;
+  margin: 0;
   padding-left: 16px;
-  margin: 0;}
-
-.loom-figma-mcp-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;}
-
-.loom-figma-mcp-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--openbot-border);
-  border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-grouped, var(--openbot-bg-canvas));}
-
-.loom-figma-mcp-card.is-ready {
-  border-color: color-mix(in srgb, var(--openbot-success) 45%, var(--openbot-border));}
-
-.loom-figma-mcp-info {
-  min-width: 0;
-  flex: 1 1 auto;}
-
-.loom-figma-mcp-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;}
-
-.loom-figma-mcp-name {
-  font-size: var(--openbot-text-sm);
-  font-weight: 600;
-  color: var(--openbot-text-primary);}
-
-.loom-figma-mcp-badge {
-  font-size: 10.5px;
-  font-weight: 500;
-  padding: 1px 6px;
-  border-radius: var(--openbot-radius-pill, 999px);
-  border: 1px solid var(--openbot-border);
-  color: var(--openbot-text-secondary);
-  background: var(--openbot-bg-surface);}
-
-.loom-figma-mcp-badge.is-ready {
-  color: var(--openbot-success);
-  border-color: color-mix(in srgb, var(--openbot-success) 40%, transparent);
-  background: color-mix(in srgb, var(--openbot-success) 10%, transparent);}
-
-.loom-figma-mcp-desc {
-  margin-top: 3px;
-  font-size: var(--openbot-text-sm);
-  color: var(--openbot-text-secondary);
-  line-height: 1.4;}
-
-.loom-figma-url-meta {
-  font-size: var(--openbot-text-sm);
-  color: var(--openbot-text-secondary);}
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground, #5b5e66);
+}
 
 .loom-figma-modal-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--openbot-border);
-  background: var(--openbot-bg-surface);}
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 50%, transparent);
+}
 
 .loom-figma-footer-note {
-  font-size: var(--openbot-text-sm);
-  color: var(--openbot-text-secondary);}
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+  font-weight: 500;
+  color: var(--muted-foreground, #5b5e66);
+}
 
 .loom-figma-footer-actions {
   display: flex;
   align-items: center;
-  gap: 8px;}
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.loom-figma-btn-secondary {
+  appearance: none;
+  border-radius: 9999px;
+  background: var(--dialog, #ffffff);
+  border: 1px solid var(--border, #e6e7eb);
+  color: var(--foreground, #141518);
+  padding: 6px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.loom-figma-btn-secondary:hover {
+  background: var(--background, #f5f5f7);
+}
+
+.loom-figma-btn-primary {
+  appearance: none;
+  border-radius: 9999px;
+  background: var(--primary, #141518);
+  border: 1px solid transparent;
+  color: var(--primary-foreground, #ffffff);
+  padding: 6px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    opacity 120ms ease-out;
+}
+
+.loom-figma-btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover, #26282e);
+}
+
+.loom-figma-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

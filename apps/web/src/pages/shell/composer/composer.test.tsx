@@ -15,7 +15,12 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
     parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
-  return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
+  const i18n = {
+    locale: "en",
+    _: (d: { message?: string; id?: string } | string) =>
+      typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+  };
+  return { useLingui: () => ({ t, i18n }), Trans: ({ children }: { children: ReactNode }) => children };
 });
 
 const billing = vi.hoisted(() => ({ status: null as BillingStatus | null }));
@@ -27,6 +32,7 @@ import { dictation } from "../../../lib/calls/dictation";
 import { replaceComposerDraft } from "../../../lib/composer/composer-draft";
 import { createPageSession, PagesProvider } from "../../../lib/pages/pages";
 import { Composer, LARGE_PASTE_THRESHOLD } from "./composer";
+import type { ComposerInputElement } from "./rich-inline-editor";
 import { FileDropZoneContext } from "./use-composer-file-drop";
 
 let root: Root | null = null;
@@ -102,8 +108,8 @@ function renderComposer(
     ...overrides,
   };
   rerenderComposer({});
-  const textarea = container.querySelector("textarea");
-  if (!textarea) throw new Error("composer textarea not found");
+  const textarea = container.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
+  if (!textarea) throw new Error("composer input not found");
   return textarea;
 }
 
@@ -261,7 +267,7 @@ function pickAttachment() {
   if (!plusTrigger) throw new Error("composer plus trigger not found");
   act(() => plusTrigger.click());
   const attachBtn = [...document.querySelectorAll("button")].find((btn) =>
-    btn.textContent?.includes("附加文件"),
+    btn.textContent?.includes("Attach file"),
   );
   if (!attachBtn) throw new Error("attach file button not found");
   let capturedInput: HTMLInputElement | null = null;
@@ -284,34 +290,29 @@ function pickAttachment() {
   act(() => input.dispatchEvent(new Event("change", { bubbles: true })));
 }
 
-function type(textarea: HTMLTextAreaElement, value: string) {
-  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+function type(textarea: ComposerInputElement, value: string) {
   act(() => {
-    setValue?.call(textarea, value);
+    textarea.value = value;
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
 function nativeDelete(
-  textarea: HTMLTextAreaElement,
+  textarea: ComposerInputElement,
   selection: [number, number],
   removed: [number, number],
   { key = "Backspace", isComposing = false } = {},
 ) {
-  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
   act(() => textarea.setSelectionRange(...selection));
   act(() => textarea.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
   act(() => {
-    setValue?.call(
-      textarea,
-      textarea.value.slice(0, removed[0]) + textarea.value.slice(removed[1]),
-    );
+    textarea.value = textarea.value.slice(0, removed[0]) + textarea.value.slice(removed[1]);
     textarea.setSelectionRange(removed[0], removed[0]);
     textarea.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing }));
   });
 }
 
-function pressEnter(textarea: HTMLTextAreaElement) {
+function pressEnter(textarea: ComposerInputElement) {
   act(() => {
     textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
@@ -390,9 +391,9 @@ describe("Composer", () => {
     const card = field?.querySelector('[data-testid="mention-chip"]');
     expect(card?.textContent).toBe("@Bob");
     expect((card as HTMLElement | null)?.style.color).toBe("rgb(51, 102, 255)");
-    expect(card?.closest("[inert]")?.textContent).toBe("ask @Bob now");
+    expect(card?.closest('[data-testid="composer-input"]')?.textContent).toBe("ask @Bob now");
     expect(container?.querySelector('[aria-label="Remove mention Bob"]')).toBeNull();
-    expect(textarea.className).toContain("text-transparent");
+    expect(textarea.getAttribute("contenteditable")).toBe("true");
 
     const uploaded = "data:image/png;base64,bmV3";
     rerenderComposer({ mentionTargets: [{ ...bob, color: uploaded }] });
@@ -656,7 +657,7 @@ describe("Composer", () => {
     act(() => container?.querySelectorAll<HTMLButtonElement>('[role="option"]')[1]?.click());
     type(textarea, `${textarea.value}please`);
     act(() => root?.render(<Composer key="restored" {...composerProps} />));
-    textarea = container!.querySelector("textarea")!;
+    textarea = container!.querySelector<ComposerInputElement>('[data-testid="composer-input"]')!;
     expect(textarea.value).toBe("ask @Bob then @Bob please");
     expect(container?.querySelectorAll('[data-testid="mention-chip"]')).toHaveLength(2);
     type(textarea, "ask @Bob then please");
@@ -1123,13 +1124,13 @@ describe("Composer", () => {
     expect(picker()).not.toBeNull();
     pressEnter(textarea);
     expect(onSend).not.toHaveBeenCalled();
-    expect(textarea.value).toBe("@Bob please ");
-    expect(textarea.selectionStart).toBe(12);
-    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent).toBe("summarize");
-    // One skill per message: another / offers nothing once the draft has one.
-    type(textarea, "@Bob please /s");
-    expect(picker()).toBeNull();
-    type(textarea, "@Bob please check the notes");
+    expect(textarea.value.startsWith("@Bob please ")).toBe(true);
+    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent?.trim()).toBe("summarize");
+    // Incremental skills: typing another / opens the picker to add more skills.
+    const withSkill = textarea.value;
+    type(textarea, `${withSkill}/s`);
+    expect(picker()).not.toBeNull();
+    type(textarea, `${withSkill}check the notes`);
     pressEnter(textarea);
     await act(async () => {});
     expect(onSend).toHaveBeenCalledWith(
@@ -1184,11 +1185,13 @@ describe("Composer", () => {
       pressEnter(textarea);
     };
     pickAt("please /sum, thanks", 11);
-    expect(textarea.value).toBe("please , thanks");
-    expect(chip()?.textContent).toBe("summarize");
+    expect(textarea.value.startsWith("please ")).toBe(true);
+    expect(textarea.value.endsWith(", thanks")).toBe(true);
+    expect(chip()?.textContent?.trim()).toBe("summarize");
     act(() =>
       container?.querySelector<HTMLButtonElement>('[aria-label="Remove skill summarize"]')?.click(),
     );
+    expect(textarea.value).toBe("please , thanks");
     pickAt("/sum，总结一下", 4);
     expect(textarea.value).toBe("，总结一下");
     expect(chip()?.textContent).toBe("summarize");
@@ -1253,8 +1256,8 @@ describe("Composer", () => {
     act(() =>
       container?.querySelector<HTMLButtonElement>("button[aria-label='Skill summarize']")?.click(),
     );
-    expect(textarea.value).toBe("please ");
-    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent).toBe("summarize");
+    expect(textarea.value.startsWith("please ")).toBe(true);
+    expect(container?.querySelector("[data-testid='skill-chip']")?.textContent?.trim()).toBe("summarize");
   });
 
   it("lets Shift+Tab leave the field while the slash menu is open", () => {
@@ -1582,7 +1585,7 @@ it("shows late dictated words in the chat's composer when the user came back fir
     act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
-    const returned = container?.querySelector("textarea");
+    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
     if (!returned) throw new Error("composer textarea not found");
     act(() => onFinal("and a hotel"));
     await act(async () => {});
@@ -1676,7 +1679,7 @@ it("keeps late dictated words that landed during a send that then fails", async 
     act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
-    const returned = container?.querySelector("textarea");
+    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
     if (!returned) throw new Error("composer textarea not found");
     type(returned, "not sent");
     pressEnter(returned);
@@ -2077,7 +2080,7 @@ it("keeps a newer draft typed after returning to the chat when the queued send f
     // The user leaves the chat, comes back and types a newer draft before the send fails.
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
-    const returned = container?.querySelector("textarea");
+    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
     if (!returned) throw new Error("composer textarea not found");
     type(returned, "newer draft");
     await act(async () => finish.resolve(false));
@@ -2112,7 +2115,7 @@ it("recovers a queued dictation's failed send for a chat that was left and not e
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     // The user comes back without editing; the open field follows the recovered draft.
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" sending={false} />));
-    const returned = container?.querySelector("textarea");
+    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
     if (!returned) throw new Error("composer textarea not found");
     expect(returned.value).toBe("and a hotel");
     await act(async () => finish.resolve(false));
@@ -2149,7 +2152,7 @@ it("keeps a mention bound after reopening the chat when the queued send fails", 
     await act(async () => {});
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" sending={false} />));
-    const returned = container?.querySelector("textarea");
+    const returned = container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]');
     if (!returned) throw new Error("composer textarea not found");
     // The user binds the dictated name to Bob through the picker, keeping its spelling.
     type(returned, "@Bo");
@@ -2268,7 +2271,7 @@ it("does not auto-send a queued dictation into a page opened before the earlier 
     renderInChat({ sending: false });
     await act(async () => {});
     expect(onSend).toHaveBeenCalledTimes(1);
-    expect(container?.querySelector("textarea")?.value).toBe("second words");
+    expect(container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]')?.value).toBe("second words");
   } finally {
     listen.mockRestore();
   }
@@ -2314,7 +2317,7 @@ function renderWithOpenPage(onSend: ComponentProps<typeof Composer>["onSend"]) {
       </PagesProvider>,
     ),
   );
-  return { session, textarea: container!.querySelector("textarea")! };
+  return { session, textarea: container!.querySelector<ComposerInputElement>('[data-testid="composer-input"]')! };
 }
 
 it("does not store a retry nonce for a send made with a page open", async () => {
@@ -2773,7 +2776,7 @@ it("answers the page, not an earlier picked message, when the page's reply butto
   );
   act(() => session.offerReply("Mark task 3 done"));
   expect(onClearReply).toHaveBeenCalledTimes(1);
-  expect(container?.querySelector("textarea")?.value).toBe("Mark task 3 done");
+  expect(container?.querySelector<ComposerInputElement>('[data-testid="composer-input"]')?.value).toBe("Mark task 3 done");
 });
 
 it.each([
@@ -2799,7 +2802,7 @@ it.each([
   },
 );
 
-function pasteText(textarea: HTMLTextAreaElement, text: string, files: File[] = []) {
+function pasteText(textarea: ComposerInputElement, text: string, files: File[] = []) {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", {
     value: { getData: () => text, files },
@@ -2817,11 +2820,12 @@ function pasteAction(label: string) {
 }
 
 it.each(["small paste", "x".repeat(LARGE_PASTE_THRESHOLD)])(
-  "leaves native inline paste alone up to the threshold (%#. case)",
+  "inserts plain text inline up to the threshold without large-paste prompt (%#. case)",
   (text) => {
     const onAttachmentPick = vi.fn(() => true);
     const textarea = renderComposer(async () => true, { onAttachmentPick });
-    expect(pasteText(textarea, text).defaultPrevented).toBe(false);
+    pasteText(textarea, text);
+    expect(textarea.value).toBe(text);
     expect(container!.querySelector('[aria-label="Large paste"]')).toBeNull();
     expect(onAttachmentPick).not.toHaveBeenCalled();
   },
@@ -2899,14 +2903,12 @@ it("preserves mixed file and text paste without offering to attach the text agai
   expect(container!.querySelector('[aria-label="Large paste"]')).toBeNull();
 });
 
-it("opens the plus capability menu without voice and wires skill picker + side question", () => {
+it("opens the plus capability menu without voice or side-question and wires skill picker", () => {
   const onImportFigma = vi.fn();
   const onTeachTask = vi.fn();
-  const onToggleSideQuestion = vi.fn();
   renderComposer(async () => true, {
     onImportFigma,
     onTeachTask,
-    onToggleSideQuestion,
   });
 
   const plusTrigger = container!.querySelector<HTMLButtonElement>(
@@ -2918,15 +2920,15 @@ it("opens the plus capability menu without voice and wires skill picker + side q
   });
 
   const bodyText = document.body.textContent ?? "";
-  expect(bodyText).toContain("附加文件");
-  expect(bodyText).toContain("使用技能");
-  expect(bodyText).toContain("导入 Figma");
-  expect(bodyText).toContain("教一项任务");
-  expect(bodyText).toContain("旁问");
+  expect(bodyText).toContain("Attach file");
+  expect(bodyText).toContain("Use skill");
+  expect(bodyText).toContain("Import Figma");
+  expect(bodyText).toContain("Teach a task");
+  expect(bodyText).not.toContain("旁问");
   expect(bodyText).not.toContain("语音");
 
   const skillBtn = [...document.body.querySelectorAll("button")].find((btn) =>
-    btn.textContent?.includes("使用技能"),
+    btn.textContent?.includes("Use skill"),
   );
   expect(skillBtn).toBeDefined();
   act(() => {
@@ -2935,17 +2937,224 @@ it("opens the plus capability menu without voice and wires skill picker + side q
   expect(container!.querySelector('[data-testid="slash-picker"]')).not.toBeNull();
 });
 
-it("renders the side-question chip and placeholder when sideQuestionMode is active", () => {
+it("renders skill, command, and staged reference chips inline inside composer-field", () => {
+  const onRemoveRef = vi.fn();
   const textarea = renderComposer(async () => true, {
-    sideQuestionMode: true,
-    onClearSideQuestion: vi.fn(),
+    inlineContextChips: [
+      {
+        id: "staged:figma-1",
+        label: "Figma · 首页首屏",
+        testId: "staged-reference-chip",
+        removeLabel: "移除引用 Figma · 首页首屏",
+        onRemove: onRemoveRef,
+      },
+    ],
   });
-  const chip = container!.querySelector('[data-testid="side-question-chip"]');
-  expect(chip?.textContent).toContain("旁问");
-  expect(textarea.getAttribute("placeholder")).toBe("顺便问一句，不打断当前话题…");
+
+  const field = container!.querySelector('[data-testid="composer-field"]');
+  expect(field).not.toBeNull();
+  expect(container!.querySelector('[data-testid="composer-top-strip"]')).toBeNull();
+
+  const refChip = field?.querySelector('[data-testid="staged-reference-chip"]');
+  expect(refChip?.textContent).toContain("Figma · 首页首屏");
+
+  // Backspace on empty draft removes the last inline reference chip
+  act(() => {
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+  });
+  expect(onRemoveRef).toHaveBeenCalledOnce();
 });
 
-it("docks focused project and attachments inside composer-bar with audio chip and add-more", () => {
+it("keeps only focus state in composer-top-strip while rendering attachments inline inside composer-field", () => {
+  const onDismissCard = vi.fn();
+  const imgFile = new File(["img"], "ref.png", { type: "image/png" });
+  renderComposer(async () => true, {
+    contextChips: [
+      {
+        id: "focus-card:img-1",
+        label: "一只狗 · 图片",
+        variant: "focus",
+        testId: "focused-card-chip",
+        previewUrl: "https://example.com/dog.png",
+        removeLabel: "取消聚焦 一只狗",
+        onRemove: onDismissCard,
+      },
+    ],
+    pendingAttachments: [
+      {
+        id: "att-img",
+        threadKey: "bot:bot-1",
+        file: imgFile,
+        previewUrl: "blob:preview-1",
+      },
+    ],
+  });
+
+  const topStrip = container!.querySelector('[data-testid="composer-top-strip"]');
+  expect(topStrip).not.toBeNull();
+  const cardChip = topStrip?.querySelector('[data-testid="focused-card-chip"]');
+  expect(cardChip?.textContent).toContain("一只狗");
+  expect(cardChip?.textContent).toContain("图片");
+  const img = cardChip?.querySelector<HTMLImageElement>("img");
+  expect(img?.getAttribute("src")).toBe("https://example.com/dog.png");
+  expect(topStrip?.querySelector('[data-testid="inline-attachment-chip"]')).toBeNull();
+
+  const field = container!.querySelector('[data-testid="composer-field"]');
+  const inlineImgChip = field?.querySelector('[data-testid="inline-attachment-chip"]');
+  expect(inlineImgChip).not.toBeNull();
+  expect(inlineImgChip?.textContent?.trim()).toBe("");
+  expect(inlineImgChip?.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toBe(
+    "blob:preview-1",
+  );
+});
+
+it("inserts pasted image inline at the exact caret position and sends positional reference", async () => {
+  const onSend = vi.fn().mockResolvedValue(true);
+  const imgFile = new File(["img"], "dog.png", { type: "image/png" });
+  const textarea = renderComposer(onSend, {
+    onAttachmentPick: () => true,
+  });
+
+  type(textarea, "把放到草坪上");
+  act(() => {
+    textarea.focus();
+    textarea.setSelectionRange(1, 1);
+  });
+
+  act(() => {
+    const paste = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        files: [imgFile],
+        items: [{ kind: "file", type: "image/png", getAsFile: () => imgFile }],
+        types: ["Files"],
+        getData: () => "",
+      },
+    });
+    textarea.dispatchEvent(paste);
+  });
+
+  rerenderComposer({
+    pendingAttachments: [
+      { id: "att-1", threadKey: "bot:bot-1", file: imgFile, previewUrl: "blob:dog-1" },
+    ],
+  });
+
+  const field = container!.querySelector('[data-testid="composer-field"]');
+  const inlineChip = field?.querySelector('[data-testid="inline-attachment-chip"]');
+  expect(inlineChip).not.toBeNull();
+  expect(inlineChip?.textContent?.trim()).toBe("");
+  expect(inlineChip?.querySelector<HTMLImageElement>("img")?.getAttribute("src")).toBe("blob:dog-1");
+  expect(container!.querySelector('[data-testid="composer-top-strip"]')).toBeNull();
+
+  await act(async () => {
+    pressEnter(textarea);
+  });
+  expect(onSend).toHaveBeenCalledWith("把[Image 1]放到草坪上", [], expect.any(String));
+});
+
+it("keeps pasted image intact during Chinese IME typing and inserts skill after image without wiping on second plus click", () => {
+  const releaseNotes: AgentSkillCatalogEntry = {
+    ...summarize,
+    id: "skill-2",
+    name: "release-notes",
+  };
+  const imgFile = new File(["img"], "dog.png", { type: "image/png" });
+  const textarea = renderComposer(async () => true, {
+    agentSkills: [summarize, releaseNotes],
+    onAttachmentPick: () => true,
+  });
+
+  // 1. Paste image first
+  act(() => {
+    textarea.focus();
+    const paste = new Event("paste", { bubbles: true, cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(paste, "clipboardData", {
+      value: {
+        files: [imgFile],
+        items: [{ kind: "file", type: "image/png", getAsFile: () => imgFile }],
+        types: ["Files"],
+        getData: () => "",
+      },
+    });
+    textarea.dispatchEvent(paste);
+  });
+  rerenderComposer({
+    pendingAttachments: [
+      { id: "att-1", threadKey: "bot:bot-1", file: imgFile, previewUrl: "blob:dog-1" },
+    ],
+  });
+  const tokenAfterPaste = textarea.value;
+
+  // 2. Simulate Chinese IME composition BEFORE the pasted image
+  act(() => {
+    textarea.dispatchEvent(new Event("compositionstart", { bubbles: true }));
+    textarea.value = `ni${tokenAfterPaste}`;
+    textarea.setSelectionRange(2, 2);
+    const inputEvt = new InputEvent("input", { bubbles: true, isComposing: true });
+    textarea.dispatchEvent(inputEvt);
+  });
+  // Image must remain visible during IME composition!
+  expect(container!.querySelector('[data-testid="inline-attachment-chip"]')).not.toBeNull();
+  act(() => {
+    textarea.value = `你${tokenAfterPaste}`;
+    textarea.setSelectionRange(1, 1);
+    textarea.dispatchEvent(new Event("compositionend", { bubbles: true }));
+  });
+  expect(container!.querySelector('[data-testid="inline-attachment-chip"]')).not.toBeNull();
+
+  // 3. Place caret AFTER the image and click + -> Use skill (1st time)
+  act(() => {
+    textarea.focus();
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  });
+  const openPlusSkill = () => {
+    act(() => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="composer-plus-trigger"]')!.click();
+    });
+    const skillBtn = [...document.body.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("Use skill"),
+    );
+    expect(skillBtn).toBeDefined();
+    act(() => skillBtn!.click());
+  };
+  openPlusSkill();
+  expect(container!.querySelector('[data-testid="slash-picker"]')).not.toBeNull();
+  act(() => {
+    container!.querySelector<HTMLButtonElement>('button[aria-label="Skill summarize"]')!.click();
+  });
+
+  // Both image and skill exist, and skill stays AFTER image in DOM order!
+  const chipsOrder = Array.from(
+    container!.querySelectorAll('[data-testid="inline-attachment-chip"], [data-testid="skill-chip"]'),
+  ).map((el) => el.getAttribute("data-testid"));
+  expect(chipsOrder).toEqual(["inline-attachment-chip", "skill-chip"]);
+
+  // 4. Click + -> 使用技能 a 2nd time: picker opens AND existing skill does NOT disappear!
+  openPlusSkill();
+  expect(container!.querySelector('[data-testid="slash-picker"]')).not.toBeNull();
+  expect(container!.querySelector('[data-testid="skill-chip"]')?.textContent?.trim()).toBe("summarize");
+
+  // Pressing Escape cancels cleanly and keeps the existing skill intact
+  act(() => {
+    textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(container!.querySelector('[data-testid="slash-picker"]')).toBeNull();
+  expect(container!.querySelector('[data-testid="skill-chip"]')?.textContent?.trim()).toBe("summarize");
+
+  // Opening a 3rd time and picking another skill incrementally ADDS it (unlimited skills!)
+  openPlusSkill();
+  act(() => {
+    container!.querySelector<HTMLButtonElement>('button[aria-label="Skill release-notes"]')!.click();
+  });
+  const skillNames = Array.from(container!.querySelectorAll('[data-testid="skill-chip"]')).map(
+    (el) => el.textContent?.trim(),
+  );
+  expect(skillNames).toEqual(["summarize", "release-notes"]);
+  expect(container!.querySelector('[data-testid="inline-attachment-chip"]')).not.toBeNull();
+});
+
+it("docks external focus capsule above composer-bar and audio attachment inline inside composer-field", () => {
   const onDismissFocusedProject = vi.fn();
   const audioFile = new File(["audio"], "review.m4a", { type: "audio/mp4" });
   renderComposer(async () => true, {
@@ -2955,18 +3164,19 @@ it("docks focused project and attachments inside composer-bar with audio chip an
   });
 
   const bar = container!.querySelector('[data-testid="composer-bar"]');
-  const topStrip = bar?.querySelector('[data-testid="composer-top-strip"]');
+  const topStrip = container!.querySelector('[data-testid="composer-top-strip"]');
   expect(topStrip).not.toBeNull();
+  expect(bar?.contains(topStrip)).toBe(false);
   const projectChip = topStrip?.querySelector('[data-testid="focused-project-chip"]');
+  expect(projectChip?.textContent).toContain("Focused project");
   expect(projectChip?.textContent).toContain("Brand Refresh");
-  expect(projectChip?.textContent).not.toContain("聚焦：");
-  expect(
-    topStrip?.querySelector('[data-testid="pending-attachments-strip"]')?.textContent,
-  ).toContain("review.m4a");
-  expect(topStrip?.querySelector('button[aria-label="继续添加附件"]')).not.toBeNull();
+  const field = bar?.querySelector('[data-testid="composer-field"]');
+  expect(field?.querySelector('[data-testid="inline-attachment-chip"]')?.textContent).toContain(
+    "review.m4a",
+  );
 
   act(() => {
-    projectChip?.querySelector<HTMLButtonElement>('button[aria-label="取消项目聚焦"]')?.click();
+    projectChip?.querySelector<HTMLButtonElement>('button[aria-label="Unfocus project"]')?.click();
   });
   expect(onDismissFocusedProject).toHaveBeenCalledOnce();
 });
@@ -2988,13 +3198,14 @@ it("renders canvas card focus chips without project chip when in canvas mode and
   });
 
   const bar = container!.querySelector('[data-testid="composer-bar"]');
-  const topStrip = bar?.querySelector('[data-testid="composer-top-strip"]');
+  const topStrip = container!.querySelector('[data-testid="composer-top-strip"]');
   expect(topStrip).not.toBeNull();
+  expect(bar?.contains(topStrip)).toBe(false);
   expect(topStrip?.querySelector('[data-testid="focused-project-chip"]')).toBeNull();
 
   const cardChip = topStrip?.querySelector('[data-testid="focused-card-chip"]');
+  expect(cardChip?.textContent).toContain("Focused card");
   expect(cardChip?.textContent).toContain("Pinterest · 浏览器");
-  expect(cardChip?.textContent).not.toContain("聚焦：");
 
   act(() => {
     cardChip?.querySelector<HTMLButtonElement>('button[aria-label="取消聚焦 Pinterest"]')?.click();
@@ -3010,7 +3221,7 @@ it("filters SlashPicker categories while keeping keyboard selection synchronized
 
   const picker = () => container?.querySelector('[data-testid="slash-picker"]');
   const tabs = [...(picker()?.querySelectorAll("button") ?? [])];
-  const actionsTab = tabs.find((btn) => btn.textContent === "系统设置");
+  const actionsTab = tabs.find((btn) => btn.textContent === "Actions");
   expect(actionsTab).toBeDefined();
   act(() => {
     actionsTab?.click();
@@ -3055,17 +3266,17 @@ it("supports Loom ecosystem slash commands (prompt chip + action trigger) and ca
   type(textarea, "/");
   const slashPickerText =
     container?.querySelector('[data-testid="slash-picker"]')?.textContent ?? "";
-  expect(slashPickerText).not.toContain("系统设置");
+  expect(slashPickerText).not.toContain("Actions");
   expect(slashPickerText).not.toContain("Chat Settings");
 
   type(textarea, "/生");
   const createBtn = [
     ...(container?.querySelectorAll('[data-testid="slash-picker"] [role="option"]') ?? []),
-  ].find((btn) => btn.getAttribute("aria-label") === "画布生图") as HTMLButtonElement | undefined;
+  ].find((btn) => btn.getAttribute("aria-label") === "Canvas image") as HTMLButtonElement | undefined;
   expect(createBtn).toBeDefined();
   act(() => createBtn?.click());
   expect(container?.querySelector('[data-testid="loom-command-chip"]')?.textContent).toContain(
-    "画布生图",
+    "Canvas image",
   );
 
   type(textarea, "赛博朋克猫");
@@ -3082,7 +3293,7 @@ it("supports Loom ecosystem slash commands (prompt chip + action trigger) and ca
   type(textarea, "/工作流");
   const workflowBtn = [
     ...(container?.querySelectorAll('[data-testid="slash-picker"] [role="option"]') ?? []),
-  ].find((btn) => btn.getAttribute("aria-label") === "工作流编排") as HTMLButtonElement | undefined;
+  ].find((btn) => btn.getAttribute("aria-label") === "Workflows") as HTMLButtonElement | undefined;
   expect(workflowBtn).toBeDefined();
   act(() => workflowBtn?.click());
   expect(onLoomCommandAction).toHaveBeenCalledWith(
@@ -3092,7 +3303,109 @@ it("supports Loom ecosystem slash commands (prompt chip + action trigger) and ca
   // 3. Typing @ shows category filter tabs and matches canvas alias
   type(textarea, "@");
   const mentionPicker = container?.querySelector('[data-testid="mention-picker"]');
-  expect(mentionPicker?.textContent).toContain("画布");
-  expect(mentionPicker?.textContent).toContain("协作");
+  expect(mentionPicker?.textContent).toContain("Canvas");
+  expect(mentionPicker?.textContent).toContain("Team");
   expect(mentionPicker?.textContent).toContain("@一只柴犬");
+});
+
+it("inserts canvas commands, skills, and design systems incrementally at the saved cursor position and renders text-hugging selection marks", async () => {
+  const { LOOM_SLASH_COMMANDS } = await import("./loom-composer-ecosystem");
+  const onSend = vi.fn().mockResolvedValue(true);
+  const releaseNotes = { ...summarize, id: "skill-2", name: "release-notes" };
+  let inlineChips: Array<{
+    id: string;
+    label: string;
+    testId: string;
+    onRemove: () => void;
+  }> = [];
+
+  const textarea = renderComposer(onSend, {
+    draftKey: "bot:incremental-cursor",
+    agentSkills: [summarize, releaseNotes],
+    loomCommands: LOOM_SLASH_COMMANDS,
+    inlineContextChips: inlineChips,
+    onPickDesignSystem: () => {
+      const idx = inlineChips.length + 1;
+      const id = `staged:design-system:ds-${idx}`;
+      inlineChips = [
+        ...inlineChips,
+        {
+          id,
+          label: `设计规范 · Brand${idx}`,
+          testId: "staged-reference-chip",
+          onRemove: () => {
+            inlineChips = inlineChips.filter((c) => c.id !== id);
+            rerenderComposer({ inlineContextChips: inlineChips });
+          },
+        },
+      ];
+      rerenderComposer({ inlineContextChips: inlineChips });
+    },
+  });
+
+  // Type a sentence and put the cursor right in the middle: "前缀|后缀"
+  type(textarea, "前缀后缀");
+  act(() => {
+    textarea.focus();
+    textarea.setSelectionRange(2, 2);
+    textarea.dispatchEvent(new Event("select", { bubbles: true }));
+    textarea.blur();
+  });
+
+  // 1. Click + -> 选择设计规范 twice: both stack incrementally right between 前缀 and 后缀
+  const clickPlusMenu = (label: string) => {
+    act(() => {
+      const trigger = container!.querySelector<HTMLButtonElement>('[data-testid="composer-plus-trigger"]')!;
+      trigger.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      trigger.click();
+    });
+    const btn = [...document.body.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes(label),
+    );
+    expect(btn).toBeDefined();
+    act(() => btn!.click());
+  };
+
+  clickPlusMenu("Choose design system");
+  clickPlusMenu("Choose design system");
+
+  const refLabels = Array.from(container!.querySelectorAll('[data-testid="staged-reference-chip"]')).map(
+    (el) => el.textContent?.trim(),
+  );
+  expect(refLabels).toEqual(["设计规范 · Brand1", "设计规范 · Brand2"]);
+  expect(textarea.value.startsWith("前缀")).toBe(true);
+  expect(textarea.value.endsWith("后缀")).toBe(true);
+
+  // 2. Click + -> Use skill twice to stack TWO canvas commands (Canvas image + Canvas video) right at cursor!
+  const pickOption = (aria: string) => {
+    clickPlusMenu("Use skill");
+    const opt = [...container!.querySelectorAll('[role="option"]')].find(
+      (el) => el.getAttribute("aria-label") === aria,
+    ) as HTMLButtonElement | undefined;
+    expect(opt).toBeDefined();
+    act(() => opt!.click());
+  };
+  pickOption("Canvas image");
+  pickOption("Canvas video");
+
+  const cmdLabels = Array.from(container!.querySelectorAll('[data-testid="loom-command-chip"]')).map(
+    (el) => el.textContent?.trim(),
+  );
+  expect(cmdLabels).toEqual(["Canvas image", "Canvas video"]);
+  expect(textarea.value.startsWith("前缀")).toBe(true);
+  expect(textarea.value.endsWith("后缀")).toBe(true);
+
+  // 3. Rich contentEditable editor keeps natural 22px base line-height & non-editable atomic inline tokens
+  expect(textarea.getAttribute("contenteditable")).toBe("true");
+  expect(textarea.className).toContain("leading-[22px]");
+  expect(textarea.querySelectorAll('[contenteditable="false"][data-inline-token-id]').length).toBe(4);
+
+  // 4. Sending composes BOTH canvas commands in order around the clean text
+  pressEnter(textarea);
+  await act(async () => {});
+  expect(onSend).toHaveBeenCalledWith(
+    "[创作指令：请在当前画布生成一张图片卡片并同步展示]\n[创作指令：请在当前画布生成一段视频卡片]\n前缀后缀",
+    [],
+    expect.any(String),
+  );
 });

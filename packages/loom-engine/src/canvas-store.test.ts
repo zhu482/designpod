@@ -102,4 +102,29 @@ describe("applyQueuedOp add-image layout", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("places unparented AI ops inside a panned user viewport instead of jumping back to origin", () => {
+    const state: LoomCanvasRecord = {
+      workbenchViewport: { x: -5289.7, y: -1105.1, scale: 0.4817 },
+      workbenchInstances: [{ id: "visual-dog", kind: "visual", x: 11562, y: 2491 }],
+      workbenchImages: [],
+      workbenchBasicNodes: [],
+      workbenchEdges: [],
+    };
+
+    const next = applyQueuedOp(state, {
+      type: "add-text",
+      id: "ai-note-1",
+      title: "镜头说明",
+      text: "柔和日光人像",
+    });
+    expect(next).not.toBeNull();
+    const nodes = (next?.workbenchBasicNodes ?? []) as Array<{ id: string; x: number; y: number }>;
+    const added = nodes.find((node) => node.id === "ai-note-1");
+    expect(added).toBeDefined();
+    expect(added!.x).toBeGreaterThan(10500);
+    expect(added!.x).toBeLessThan(14500);
+    expect(added!.y).toBeGreaterThan(2000);
+    expect(added!.y).toBeLessThan(4200);
+  });
 });

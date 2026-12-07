@@ -120,10 +120,10 @@ describe("LoomCliProvidersSection and LoomCliProviderDetailPage", () => {
       const codexRow = view.container.querySelector('[data-testid="loom-cli-provider-codex"]');
 
       expect(claudeRow?.textContent).toContain("Claude Code CLI");
-      expect(claudeRow?.textContent).toContain("已登录 · v1.0.10");
-      expect(claudeRow?.textContent).toContain("可更新 v1.0.20");
-      expect(codexRow?.textContent).toContain("已安装 v0.98.0 · 未登录");
-      expect(codexRow?.textContent).toContain("对话 & 生图");
+      expect(claudeRow?.textContent).toContain("Signed in · v1.0.10");
+      expect(claudeRow?.textContent).toContain("Update v1.0.20");
+      expect(codexRow?.textContent).toContain("Installed v0.98.0 · Auth needed");
+      expect(codexRow?.textContent).toContain("Chat & Image");
 
       const checkBtn = view.container.querySelector(
         '[data-testid="loom-cli-check-updates"]',
@@ -245,7 +245,7 @@ describe("LoomCliProvidersSection and LoomCliProviderDetailPage", () => {
     await view.render();
     try {
       expect(cliApiMocks.list).not.toHaveBeenCalled();
-      expect(view.container.textContent).toContain("更多本机 CLI 工具");
+      expect(view.container.textContent).toContain("More Local CLI Tools");
       expect(
         view.container.querySelector('[data-testid="loom-cli-provider-claude-code"]'),
       ).toBeNull();
@@ -304,7 +304,7 @@ describe("LoomCliProvidersSection and LoomCliProviderDetailPage", () => {
         '[data-testid="loom-cli-provider-claude-code"]',
       );
       expect(claudeRow).not.toBeNull();
-      expect(claudeRow?.textContent).toContain("已登录 · 已停用");
+      expect(claudeRow?.textContent).toContain("Signed in · Disabled");
       const toggle = allView.container.querySelector(
         '[data-testid="cli-toggle-claude-code"]',
       ) as HTMLElement | null;
@@ -315,6 +315,157 @@ describe("LoomCliProvidersSection and LoomCliProviderDetailPage", () => {
       expect(onToggleCliEnabled).toHaveBeenCalledWith("claude-code", true);
     } finally {
       await allView.unmount();
+    }
+  });
+
+  it("aligns right-column login/install buttons and supports authOptional OpenCode toggle without official login", async () => {
+    const mixedSnapshot: LoomCliCatalogSnapshot = {
+      ...sampleSnapshot,
+      providers: [
+        ...sampleSnapshot.providers,
+        {
+          id: "opencode",
+          name: "OpenCode CLI",
+          binary: "opencode",
+          category: "chat",
+          description: "OpenCode CLI",
+          installed: true,
+          enabled: true,
+          runtimeSupported: true,
+          authOptional: true,
+          adapterProviderId: "opencode-cli",
+          models: [{ id: "default", label: "OpenCode 默认模型", images: true }],
+          version: "2.1.0",
+          loggedIn: false,
+          authSummary: "可直接使用免费模型或本机配置",
+          installCommand: "npm install -g opencode-ai@latest",
+          loginCommand: "opencode auth login",
+          docsUrl: "https://opencode.ai/docs",
+          managedInstallSupported: true,
+          envVars: [],
+          advanced: {},
+        },
+        {
+          id: "trae-cli",
+          name: "Trae CLI",
+          binary: "traecli",
+          category: "chat",
+          description: "Trae CLI",
+          installed: false,
+          enabled: false,
+          runtimeSupported: true,
+          adapterProviderId: "trae-cli",
+          models: [{ id: "default", label: "Trae CLI 默认模型" }],
+          loggedIn: false,
+          authSummary: "尚未安装 CLI",
+          installCommand: "brew install trae",
+          loginCommand: "traecli login",
+          docsUrl: "https://trae.ai",
+          managedInstallSupported: false,
+          envVars: [],
+          advanced: {},
+        },
+      ],
+    };
+
+    const onOpenProvider = vi.fn();
+    const onToggleCliEnabled = vi.fn();
+    const view = mountView(
+      <LoomCliProvidersSection
+        externalSnapshot={mixedSnapshot}
+        onToggleCliEnabled={onToggleCliEnabled}
+        onOpenProvider={onOpenProvider}
+      />,
+    );
+    await view.render();
+
+    try {
+      const codexRow = view.container.querySelector('[data-testid="loom-cli-provider-codex"]');
+      const codexLoginBtn = view.container.querySelector(
+        '[data-testid="cli-login-codex"]',
+      ) as HTMLButtonElement | null;
+      expect(codexLoginBtn?.textContent).toBe("Sign in");
+      // No duplicate "Sign in" badge inside the main title row button
+      expect(codexRow?.querySelector("button")?.textContent).not.toContain("Sign in");
+
+      await act(async () => {
+        codexLoginBtn?.click();
+      });
+      expect(onOpenProvider).toHaveBeenCalledWith("codex");
+
+      const opencodeRow = view.container.querySelector(
+        '[data-testid="loom-cli-provider-opencode"]',
+      );
+      expect(opencodeRow?.textContent).toContain("Ready · v2.1.0");
+      expect(view.container.querySelector('[data-testid="cli-login-opencode"]')).toBeNull();
+      const opencodeToggle = view.container.querySelector(
+        '[data-testid="cli-toggle-opencode"]',
+      ) as HTMLElement | null;
+      expect(opencodeToggle).not.toBeNull();
+
+      const expandUninstalledBtn = view.container.querySelector(
+        '[data-testid="cli-uninstalled-toggle"]',
+      ) as HTMLButtonElement | null;
+      await act(async () => {
+        expandUninstalledBtn?.click();
+      });
+      const traeInstallBtn = view.container.querySelector(
+        '[data-testid="cli-install-trae-cli"]',
+      ) as HTMLButtonElement | null;
+      expect(traeInstallBtn?.textContent).toBe("Configure");
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("hides login and uninstall buttons on detail page when unsupported", async () => {
+    cliApiMocks.list.mockResolvedValueOnce({
+      managementEnabled: true,
+      activeJobs: [],
+      providers: [
+        {
+          id: "deepseek-cli",
+          name: "DeepSeek Harness",
+          binary: "dsh",
+          category: "chat",
+          description: "DeepSeek Harness",
+          installed: true,
+          enabled: false,
+          runtimeSupported: true,
+          loginSupported: false,
+          adapterProviderId: "deepseek-cli",
+          models: [{ id: "default", label: "DeepSeek Harness 默认模型" }],
+          version: "0.2.0-rc.2",
+          loggedIn: false,
+          authSummary: "请配置 DEEPSEEK_API_KEY",
+          installCommand: "npm install -g @deepseek-ai/dsh@latest",
+          updateCommand: "npm install -g @deepseek-ai/dsh@latest",
+          loginCommand: "在下方环境变量配置 DEEPSEEK_API_KEY",
+          docsUrl: "https://platform.deepseek.com",
+          managedInstallSupported: true,
+          envVars: [],
+          advanced: {},
+        },
+      ],
+    });
+
+    const detailView = mountView(
+      <LoomCliProviderDetailPage providerId="deepseek-cli" onBack={vi.fn()} />,
+    );
+    await detailView.render();
+
+    try {
+      expect(
+        detailView.container.querySelector('[data-testid="loom-cli-login-button"]'),
+      ).toBeNull();
+      expect(
+        detailView.container.querySelector('[data-testid="loom-cli-uninstall-button"]'),
+      ).toBeNull();
+      expect(
+        detailView.container.querySelector('[data-testid="loom-cli-update-button"]'),
+      ).not.toBeNull();
+    } finally {
+      await detailView.unmount();
     }
   });
 });

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { msg, t } from "@lingui/core/macro";
 import type { Routine, RoutineRun } from "@opendesignbot/contracts";
 import {
   formatCron,
@@ -71,17 +74,45 @@ export type MonthGridCell = {
   weekdayIndex: number; // 0=Mon .. 6=Sun
 };
 
-export const WEEKDAY_SHORT_ZH = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"] as const;
-
-export const WEEKDAY_CHIP_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
-  { value: 1, label: "一" },
-  { value: 2, label: "二" },
-  { value: 3, label: "三" },
-  { value: 4, label: "四" },
-  { value: 5, label: "五" },
-  { value: 6, label: "六" },
-  { value: 0, label: "日" },
+export const WEEKDAY_SHORT_DESCRIPTORS: readonly MessageDescriptor[] = [
+  msg`Mon`,
+  msg`Tue`,
+  msg`Wed`,
+  msg`Thu`,
+  msg`Fri`,
+  msg`Sat`,
+  msg`Sun`,
 ];
+
+function translateDescriptor(descriptor: MessageDescriptor): string {
+  return i18n.locale
+    ? i18n._(descriptor)
+    : (descriptor.message ?? String(descriptor.id ?? ""));
+}
+
+export function getWeekdayShortLabels(): string[] {
+  return WEEKDAY_SHORT_DESCRIPTORS.map(translateDescriptor);
+}
+
+export const WEEKDAY_CHIP_DESCRIPTORS: ReadonlyArray<{
+  value: number;
+  label: MessageDescriptor;
+}> = [
+  { value: 1, label: msg`Mon` },
+  { value: 2, label: msg`Tue` },
+  { value: 3, label: msg`Wed` },
+  { value: 4, label: msg`Thu` },
+  { value: 5, label: msg`Fri` },
+  { value: 6, label: msg`Sat` },
+  { value: 0, label: msg`Sun` },
+];
+
+export function getWeekdayChipOptions(): Array<{ value: number; label: string }> {
+  return WEEKDAY_CHIP_DESCRIPTORS.map((opt) => ({
+    value: opt.value,
+    label: translateDescriptor(opt.label),
+  }));
+}
 
 export const QUICK_SCHEDULE_TIMES = [
   "08:30",
@@ -198,6 +229,24 @@ export function shiftAnchorKey(mode: CalendarViewMode, anchorKey: string, delta:
   return formatDateKey(nextYear, nextMonth, clampedDay);
 }
 
+function activeCalendarLocale(): string {
+  return i18n.locale || "en";
+}
+
+function formatMonthDayParts(
+  year: number,
+  month: number,
+  day: number,
+  includeYear: boolean,
+): string {
+  return new Intl.DateTimeFormat(activeCalendarLocale(), {
+    ...(includeYear ? { year: "numeric" } : {}),
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 export function formatRangeTitle(
   mode: CalendarViewMode,
   anchorKey: string,
@@ -207,26 +256,45 @@ export function formatRangeTitle(
   const anchor = parseDateKey(anchorKey);
 
   if (mode === "day") {
-    const weekday = WEEKDAY_SHORT_ZH[weekdayIndexMondayFirst(anchorKey)] ?? "";
-    const yearPrefix = anchor.year !== currentYear ? `${anchor.year}年` : "";
-    return `${yearPrefix}${anchor.month}月${anchor.day}日 ${weekday}`;
+    const weekday = getWeekdayShortLabels()[weekdayIndexMondayFirst(anchorKey)] ?? "";
+    const datePart = formatMonthDayParts(
+      anchor.year,
+      anchor.month,
+      anchor.day,
+      anchor.year !== currentYear,
+    );
+    return `${datePart} ${weekday}`;
   }
 
   if (mode === "week") {
     const weekKeys = getWeekDateKeys(anchorKey);
     const first = parseDateKey(weekKeys[0] ?? anchorKey);
     const last = parseDateKey(weekKeys[6] ?? anchorKey);
-    const firstYear = first.year !== currentYear ? `${first.year}年` : "";
-    const lastYear = last.year !== first.year ? `${last.year}年` : "";
-    return `${firstYear}${first.month}月${first.day}日 – ${lastYear}${last.month}月${last.day}日`;
+    const firstPart = formatMonthDayParts(
+      first.year,
+      first.month,
+      first.day,
+      first.year !== currentYear,
+    );
+    const lastPart = formatMonthDayParts(
+      last.year,
+      last.month,
+      last.day,
+      last.year !== first.year,
+    );
+    return `${firstPart} – ${lastPart}`;
   }
 
-  return `${anchor.year}年${anchor.month}月`;
+  return new Intl.DateTimeFormat(activeCalendarLocale(), {
+    year: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(anchor.year, anchor.month - 1, 1)));
 }
 
 export function formatDayMonthLabel(dateKey: string): string {
-  const { month, day } = parseDateKey(dateKey);
-  return `${month}月${day}日`;
+  const { year, month, day } = parseDateKey(dateKey);
+  return formatMonthDayParts(year, month, day, false);
 }
 
 export function getRangeBounds(
@@ -411,9 +479,9 @@ export function defaultConfigForDate(dateKey: string): ScheduleDraftConfig {
   };
 }
 
-export function formatSingleCronZh(cron: string): string {
+export function formatSingleCron(cron: string): string {
   const trimmed = cron.trim();
-  if (trimmed === "@once") return "单次定时";
+  if (trimmed === "@once") return t`One-time`;
   const parts = trimmed.split(/\s+/);
   if (parts.length !== 5) return formatCron(trimmed);
   const [minute = "*", hour = "*", dom = "*", month = "*", dow = "*"] = parts;
@@ -421,54 +489,57 @@ export function formatSingleCronZh(cron: string): string {
 
   const minStep = /^\*\/(\d+)$/.exec(minute);
   if (minStep && hour === "*" && dom === "*" && dow === "*") {
-    return `每 ${minStep[1]} 分钟`;
+    const count = minStep[1] ?? "1";
+    return t`Every ${count} min`;
   }
   const hourStep = /^\*\/(\d+)$/.exec(hour);
   if (minute === "0" && hourStep && dom === "*" && dow === "*") {
-    return `每 ${hourStep[1]} 小时`;
+    const count = hourStep[1] ?? "1";
+    return t`Every ${count} hr`;
   }
   if (minute === "0" && hour === "*" && dom === "*" && dow === "*") {
-    return "每小时整点";
+    return t`Hourly`;
   }
   const dayStep = /^\*\/(\d+)$/.exec(dom);
   if (minute === "0" && hour === "0" && dayStep && dow === "*") {
-    return `每 ${dayStep[1]} 天`;
+    const count = dayStep[1] ?? "1";
+    return t`Every ${count} days`;
   }
 
   if (/^\d+$/.test(minute) && /^\d+$/.test(hour)) {
     const hhmm = `${pad2(Number(hour))}:${pad2(Number(minute))}`;
-    if (dom === "*" && dow === "*") return `每天 ${hhmm}`;
-    if (dom === "*" && dow === "1-5") return `工作日 ${hhmm}`;
-    if (dom === "*" && (dow === "0,6" || dow === "6,0")) return `周末 ${hhmm}`;
+    if (dom === "*" && dow === "*") return t`Daily ${hhmm}`;
+    if (dom === "*" && dow === "1-5") return t`Weekdays ${hhmm}`;
+    if (dom === "*" && (dow === "0,6" || dow === "6,0")) return t`Weekends ${hhmm}`;
     if (dom === "*" && dow !== "*") {
       const parsed = parseWeekdayList(dow);
       if (parsed && parsed.length > 0) {
         parsed.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-        const names = parsed.map((d) => {
-          const idx = (d + 6) % 7;
-          return WEEKDAY_CHIP_OPTIONS[idx]?.label ?? String(d);
-        });
-        return `每周${names.join("、")} ${hhmm}`;
+        const shortLabels = getWeekdayShortLabels();
+        const names = parsed.map((d) => shortLabels[(d + 6) % 7] ?? String(d));
+        const dayList = names.join(", ");
+        return t`Weekly (${dayList}) ${hhmm}`;
       }
     }
     if (dow === "*" && /^\d+$/.test(dom)) {
-      return `每月${Number(dom)}日 ${hhmm}`;
+      const dayNum = Number(dom);
+      return t`Monthly day ${dayNum} ${hhmm}`;
     }
   }
 
   return formatCron(trimmed);
 }
 
-export function formatRoutineScheduleZh(routine: Routine): string {
+export function formatRoutineSchedule(routine: Routine): string {
   if (routine.crons.length > 0) {
-    return routine.crons.map(formatSingleCronZh).join(" · ");
+    return routine.crons.map(formatSingleCron).join(" · ");
   }
-  if (routine.watch) return "条件变化监听";
-  if (routine.webhookEnabled) return "Webhook 触发";
-  if (routine.githubEnabled) return "GitHub 事件触发";
-  if (routine.messageProvider) return "消息事件触发";
-  if (routine.emailSenders) return "邮件触发";
-  return "未配置触发器";
+  if (routine.watch) return t`Watch condition`;
+  if (routine.webhookEnabled) return t`Webhook trigger`;
+  if (routine.githubEnabled) return t`GitHub event`;
+  if (routine.messageProvider) return t`Message event`;
+  if (routine.emailSenders) return t`Email trigger`;
+  return t`No trigger configured`;
 }
 
 export function previewNextCronRuns(
@@ -479,7 +550,7 @@ export function previewNextCronRuns(
 ): { valid: boolean; dates: Date[]; error?: string } {
   const trimmed = cron.trim();
   if (!trimmed) {
-    return { valid: false, dates: [], error: "请输入 Cron 表达式" };
+    return { valid: false, dates: [], error: t`Enter a Cron expression` };
   }
   if (trimmed === "@once") {
     return { valid: true, dates: [] };
@@ -493,7 +564,11 @@ export function previewNextCronRuns(
       dates.push(next);
       cursor = next;
     } catch {
-      return { valid: false, dates: [], error: "Cron 表达式格式有误（需 5 段，如 0 9 * * 1-5）" };
+      return {
+        valid: false,
+        dates: [],
+        error: t`Invalid Cron expression (expected 5 fields, e.g. 0 9 * * 1-5)`,
+      };
     }
   }
   return { valid: true, dates };
@@ -659,10 +734,10 @@ export function projectCalendarEntries({
   return byDay;
 }
 
-export function formatRelativeDateZh(dateKey: string, todayKey: string): string {
-  if (dateKey === todayKey) return "今天";
-  if (dateKey === addDaysToKey(todayKey, 1)) return "明天";
-  if (dateKey === addDaysToKey(todayKey, -1)) return "昨天";
+export function formatRelativeDate(dateKey: string, todayKey: string): string {
+  if (dateKey === todayKey) return t`Today`;
+  if (dateKey === addDaysToKey(todayKey, 1)) return t`Tomorrow`;
+  if (dateKey === addDaysToKey(todayKey, -1)) return t`Yesterday`;
   return formatDayMonthLabel(dateKey);
 }
 
@@ -679,7 +754,7 @@ export function buildUpcomingEntries(
 
   for (const routine of routines) {
     if (!routine.active) continue;
-    const scheduleLabel = formatRoutineScheduleZh(routine);
+    const scheduleLabel = formatRoutineSchedule(routine);
 
     if (isOneShotRoutineCrons(routine.crons)) {
       if (!routine.nextRunAt) continue;
@@ -695,7 +770,7 @@ export function buildUpcomingEntries(
         at,
         dateKey,
         timeLabel,
-        relativeLabel: `${formatRelativeDateZh(dateKey, todayKey)} ${timeLabel}`,
+        relativeLabel: `${formatRelativeDate(dateKey, todayKey)} ${timeLabel}`,
         scheduleLabel,
       });
       continue;
@@ -749,7 +824,7 @@ export function buildUpcomingEntries(
         at,
         dateKey,
         timeLabel,
-        relativeLabel: `${formatRelativeDateZh(dateKey, todayKey)} ${timeLabel}`,
+        relativeLabel: `${formatRelativeDate(dateKey, todayKey)} ${timeLabel}`,
         scheduleLabel,
       });
     }

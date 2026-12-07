@@ -1,0 +1,324 @@
+.wrapper {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.placeholder {
+  position: absolute;
+  top: var(--ri-pad-top, 6px);
+  right: var(--ri-pad-right, 6px);
+  left: var(--ri-pad-left, 2px);
+  pointer-events: none;
+  user-select: none;
+  font-size: 13.5px;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  color: var(--muted-foreground, #8e929b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editor {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 58px;
+  padding: var(--ri-pad-top, 6px) var(--ri-pad-right, 6px) var(--ri-pad-bottom, 4px) var(--ri-pad-left, 2px);
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--foreground, #141518);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  caret-color: var(--foreground, #141518);
+}
+
+.editor:focus,
+.editor:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.editor[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.editor::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Inline atomic token host spans inside the contentEditable flow */
+.tokenHostImage {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  user-select: none;
+  line-height: 1;
+  margin: 3px 6px;
+}
+
+.tokenHostImage:first-child {
+  margin-left: 2px;
+}
+
+.tokenHostPill {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  user-select: none;
+  line-height: 1;
+  margin: 2px 5px;
+}
+
+.tokenHostPill:first-child {
+  margin-left: 2px;
+}
+
+/* 42x42 pure rounded image thumbnail aligned with the main chat composer spec */
+.imageChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(20, 21, 24, 0.1);
+  background: #f5f5f7;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.imageChip:hover {
+  border-color: rgba(20, 21, 24, 0.24);
+}
+
+.imageChipDraggable {
+  cursor: grab;
+}
+
+.imageChipDraggable:active {
+  cursor: grabbing;
+}
+
+.imageChipDropTarget {
+  outline: 2px solid #141518;
+  outline-offset: 1px;
+}
+
+.imageChipImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.imageChipBadge {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  z-index: 1;
+  max-width: calc(100% - 6px);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(20, 21, 24, 0.76);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 12px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+/* Crisp 16x16 circular hover close button — immune to external icon button min-width rules */
+.closeBtn {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: #141518;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.22);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.88);
+  transition: opacity 120ms ease-out, transform 120ms ease-out, background-color 120ms ease;
+}
+
+.closeBtn:hover {
+  background: #2b2d34;
+}
+
+.imageChip:hover .closeBtn,
+.imageChip:focus-within .closeBtn,
+.pillChip:hover .closeBtn,
+.pillChip:focus-within .closeBtn,
+.closeBtn:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* 26px inline capsule pill aligned with the main chat composer spec */
+.pillChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  max-width: 210px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: #f1f2f5;
+  color: #141518;
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.pillChip:hover {
+  background: #e9ebef;
+  border-color: rgba(20, 21, 24, 0.16);
+}
+
+.pillChipHasThumb {
+  padding-left: 4px;
+}
+
+.pillThumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.pillIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #5b5e66;
+  flex-shrink: 0;
+}
+
+.pillTag {
+  font-weight: 600;
+  color: #141518;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pillLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dark theme polarity */
+:global([data-theme="dark"]) .editor,
+:global(.dark) .editor {
+  color: var(--foreground, #f5f5f7);
+  caret-color: var(--foreground, #f5f5f7);
+}
+
+:global([data-theme="dark"]) .placeholder,
+:global(.dark) .placeholder {
+  color: var(--muted-foreground, #8e929b);
+}
+
+:global([data-theme="dark"]) .editor::-webkit-scrollbar-thumb,
+:global(.dark) .editor::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+:global([data-theme="dark"]) .imageChip,
+:global(.dark) .imageChip {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #22242a;
+}
+
+:global([data-theme="dark"]) .imageChip:hover,
+:global(.dark) .imageChip:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+:global([data-theme="dark"]) .imageChipDropTarget,
+:global(.dark) .imageChipDropTarget {
+  outline-color: #f5f5f7;
+}
+
+:global([data-theme="dark"]) .closeBtn,
+:global(.dark) .closeBtn {
+  background: #f5f5f7;
+  color: #141518;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+:global([data-theme="dark"]) .closeBtn:hover,
+:global(.dark) .closeBtn:hover {
+  background: #ffffff;
+}
+
+:global([data-theme="dark"]) .pillChip,
+:global(.dark) .pillChip {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #26282e;
+  color: #f5f5f7;
+}
+
+:global([data-theme="dark"]) .pillChip:hover,
+:global(.dark) .pillChip:hover {
+  background: #30323a;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+:global([data-theme="dark"]) .pillIcon,
+:global(.dark) .pillIcon {
+  color: #a1a5ae;
+}
+
+:global([data-theme="dark"]) .pillTag,
+:global(.dark) .pillTag {
+  color: #f5f5f7;
+}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, createRef } from "react";
+import { act, createRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -216,5 +216,45 @@ describe("ChatColumn floating canvas composer", () => {
     });
 
     expect(onInteract).not.toHaveBeenCalled();
+  });
+
+  it("keeps the composer mounted without remounting when toggling floatingComposer between chat and canvas", () => {
+    let mountCount = 0;
+    let unmountCount = 0;
+    function CountingComposer() {
+      useEffect(() => {
+        mountCount += 1;
+        return () => {
+          unmountCount += 1;
+        };
+      }, []);
+      return <textarea aria-label="Message" />;
+    }
+
+    const renderMode = (floatingComposer: boolean) =>
+      root.render(
+        <ChatColumn
+          drawerOpen={false}
+          covered={false}
+          floatingComposer={floatingComposer}
+          floatingDrawerOpen={false}
+          findOpen={false}
+          findInputRef={createRef<HTMLInputElement>()}
+          onCloseFind={vi.fn()}
+          header={null}
+          composer={<CountingComposer />}
+        >
+          <div />
+        </ChatColumn>,
+      );
+
+    act(() => renderMode(false));
+    expect(mountCount).toBe(1);
+    expect(unmountCount).toBe(0);
+
+    act(() => renderMode(true));
+    act(() => renderMode(false));
+    expect(mountCount).toBe(1);
+    expect(unmountCount).toBe(0);
   });
 });

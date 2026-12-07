@@ -88,7 +88,7 @@ async function probeSingleServer(
   fetchImpl: typeof fetch,
   timeoutMs: number,
 ): Promise<LoomLocalModelServerProbeResult> {
-  const canonicalBaseUrl = `http://127.0.0.1:${candidate.port}/v1`;
+  const canonicalBaseUrl = `http://${probeHost}:${candidate.port}/v1`;
   const probeOrigin = `http://${probeHost}:${candidate.port}`;
   const startedAt = Date.now();
 

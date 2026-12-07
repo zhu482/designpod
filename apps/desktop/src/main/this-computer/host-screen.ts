@@ -9,7 +9,11 @@ import {
   agentDesktopCli,
   createAgentDesktopHostScreen,
 } from "@opendesignbot/adapters/agent-desktop-host-screen";
-import { createCuaHostScreen, cuaDriverConnector } from "@opendesignbot/adapters/cua-host-screen";
+import {
+  createCuaHostScreen,
+  createMacVisionOcr,
+  cuaDriverConnector,
+} from "@opendesignbot/adapters/cua-host-screen";
 import type { HostScreen } from "@opendesignbot/adapters/host-screen";
 import { HostScreenError } from "@opendesignbot/adapters/host-screen";
 
@@ -169,6 +173,8 @@ export function createDesktopHostScreen(options: {
   /** A locked screen hides every window, so apps opened behind it show none. */
   locked: () => boolean;
   fitImage?: AgentDesktopHostScreenOptions["fitImage"];
+  /** macOS only: path to bundled Apple Vision OCR helper (`odb-ocr`) for sparse-AX fallback. */
+  ocrHelper?: string;
 }): HostScreen | undefined {
   let screen: HostScreen;
   if (options.platform === "darwin")
@@ -177,6 +183,7 @@ export function createDesktopHostScreen(options: {
         cuaDriverConnector({ command: await options.driver(), home: options.home })(),
       permissions: () => ensureScreenPermissions(options.permissions),
       selfPid: process.pid,
+      ...(options.ocrHelper ? { ocr: createMacVisionOcr(options.ocrHelper) } : {}),
     });
   else if (options.platform === "win32")
     screen = createAgentDesktopHostScreen({

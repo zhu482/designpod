@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useCanvasLocale } from "../platform/canvas-locale";
 import { CANVAS_INPUT_SELECTOR } from "./canvas-interaction";
 
 /**
@@ -12,7 +13,7 @@ export function CanvasEditableTitle({
   onRename,
   className = "basic-node-label-text",
   inputClassName = "basic-node-inline-title-input",
-  placeholder = "未命名卡片",
+  placeholder,
   prefix,
 }: {
   title: string;
@@ -22,6 +23,8 @@ export function CanvasEditableTitle({
   placeholder?: string;
   prefix?: React.ReactNode;
 }) {
+  const isZh = useCanvasLocale() === "zh-CN";
+  const resolvedPlaceholder = placeholder ?? (isZh ? "未命名卡片" : "Untitled card");
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(title);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -53,8 +56,8 @@ export function CanvasEditableTitle({
         ref={inputRef}
         type="text"
         className={`${inputClassName} nodrag nopan`}
-        aria-label="重命名卡片标题"
-        placeholder={placeholder}
+        aria-label={isZh ? "重命名卡片标题" : "Rename card title"}
+        placeholder={resolvedPlaceholder}
         value={draft}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
@@ -80,7 +83,7 @@ export function CanvasEditableTitle({
     // biome-ignore lint/a11y/noStaticElementInteractions: Single-click drags the canvas card; double-click triggers inline rename.
     <span
       className={className}
-      title={onRename ? `${title}（双击重命名）` : title}
+      title={onRename ? (isZh ? `${title}（双击重命名）` : `${title} (double-click to rename)`) : title}
       onDoubleClick={
         onRename
           ? (event) => {

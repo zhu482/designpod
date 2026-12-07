@@ -38,10 +38,29 @@ export interface AcpAgentDescriptor {
   /** Whether to allow the CLI to invoke its own tools or permission requests without aborting the turn. */
   allowOwnTools?: boolean;
   /**
+   * Optional allowlist of CLI-native tool names permitted alongside Open DesignBot's MCP tools
+   * (e.g. web search, web fetch, or provider-unique data sources like Grok X search).
+   * When set (and `allowOwnTools` is not true), matching CLI-native tools and all Loom MCP tools
+   * are approved while other CLI-native tools (such as local bash/filesystem/memory tools) are
+   * rejected cleanly.
+   */
+  allowedOwnTools?: readonly string[];
+  /**
+   * Whether a cancelled/aborted turn may keep the CLI's ACP process parked warm for the next turn.
+   * Defaults to true; CLIs whose ACP session state corrupts after `session/cancel` set this to false.
+   */
+  keepWarmAfterCancel?: boolean;
+  /**
    * Whether the runtime must prepend Open DesignBot's system instructions into the ACP session prompt
    * because this CLI's `launch()` / `sessionMeta()` cannot pass a system prompt natively.
    */
   injectInstructionsInPrompt?: boolean;
+  /**
+   * Whether `launch()` bakes `instructions` into a startup config/profile file read once at process
+   * boot (e.g. Grok `--agent-profile`, Kimi `--agent-file`, OpenCode `opencode.json`). Pre-warming
+   * without real instructions is skipped for these CLIs so Turn 1 never runs with an empty prompt.
+   */
+  instructionsBakedAtLaunch?: boolean;
   /** The name the CLI reports a call to one of the tool server's tools under. */
   toolCallName(toolServer: string, tool: string): string;
   /**

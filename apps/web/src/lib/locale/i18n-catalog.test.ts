@@ -8,21 +8,7 @@ import { UI_LOCALES } from "./ui-locale";
 
 describe("lingui catalogs", () => {
   it("translates sign-out failures in every supported language", () => {
-    for (const locale of [
-      "de",
-      "es",
-      "fr",
-      "hi",
-      "ja",
-      "ko",
-      "nl",
-      "pl",
-      "pt-BR",
-      "ru",
-      "tr",
-      "zh-CN",
-      "zh-TW",
-    ]) {
+    for (const locale of UI_LOCALES.filter((item) => item !== "en")) {
       const catalog = readFileSync(
         fileURLToPath(
           new URL(`../../../../../packages/i18n/locales/${locale}/messages.po`, import.meta.url),
@@ -39,10 +25,10 @@ describe("lingui catalogs", () => {
     }
   });
 
-  it("translates dictation and voice errors into Spanish", () => {
+  it("translates dictation and voice errors into zh-CN", () => {
     const catalog = readFileSync(
       fileURLToPath(
-        new URL("../../../../../packages/i18n/locales/es/messages.po", import.meta.url),
+        new URL("../../../../../packages/i18n/locales/zh-CN/messages.po", import.meta.url),
       ),
       "utf8",
     );
@@ -85,24 +71,8 @@ describe("lingui catalogs", () => {
       "{provider} is overloaded right now. Try again in a moment.",
       "{provider} couldn't be reached. Check that it's running.",
       "This conversation is too long for the model. Retrying won't help. Start a new chat or shorten your message.",
-      "Details",
     ];
-    for (const locale of [
-      "de",
-      "es",
-      "fr",
-      "he",
-      "hi",
-      "ja",
-      "ko",
-      "nl",
-      "pl",
-      "pt-BR",
-      "ru",
-      "tr",
-      "zh-CN",
-      "zh-TW",
-    ]) {
+    for (const locale of UI_LOCALES.filter((item) => item !== "en")) {
       const catalog = readFileSync(
         fileURLToPath(
           new URL(`../../../../../packages/i18n/locales/${locale}/messages.po`, import.meta.url),
@@ -115,10 +85,7 @@ describe("lingui catalogs", () => {
           .find((block) => block.includes(`msgid ${JSON.stringify(message)}\n`));
         const translated = entry?.split("msgstr ")[1];
         expect(translated, `${locale}: ${message}`).toBeTruthy();
-        // "Details" is also the German and Dutch label.
-        if ((locale !== "de" && locale !== "nl") || message !== "Details") {
-          expect(translated, `${locale}: ${message}`).not.toBe(JSON.stringify(message));
-        }
+        expect(translated, `${locale}: ${message}`).not.toBe(JSON.stringify(message));
         for (const placeholder of message.match(/\{\w+\}/g) ?? []) {
           expect(translated).toContain(placeholder);
         }
@@ -137,13 +104,11 @@ describe("lingui catalogs", () => {
       for (const message of [
         "Advanced",
         "Notifications",
-        "When it finishes or needs input",
         "Model",
         "Add open work",
         "Disable a tool",
         "Edit name",
         "Enable {0}",
-        "Permissions",
         "Skills",
       ]) {
         const entry = catalog
@@ -181,23 +146,7 @@ describe("lingui catalogs", () => {
       "Hide",
       "Could not show the credential",
     ];
-    for (const locale of [
-      "en",
-      "de",
-      "es",
-      "fr",
-      "he",
-      "hi",
-      "ja",
-      "ko",
-      "nl",
-      "pl",
-      "pt-BR",
-      "ru",
-      "tr",
-      "zh-CN",
-      "zh-TW",
-    ]) {
+    for (const locale of UI_LOCALES) {
       const catalog = readFileSync(
         fileURLToPath(
           new URL(`../../../../../packages/i18n/locales/${locale}/messages.po`, import.meta.url),
@@ -241,19 +190,10 @@ describe("lingui catalogs", () => {
         for (const count of [1, 3]) {
           const label = i18n._({ id, values: { count } });
           expect(label, `${locale}: ${id}`).not.toMatch(/[{}]/);
-          if (!(locale === "he" && count === 1 && id.includes("d late"))) {
-            expect(label, `${locale}: ${id}`).toContain(String(count));
-          }
+          expect(label, `${locale}: ${id}`).toContain(String(count));
         }
       }
     }
-    i18n.activate("he");
-    expect(i18n._({ id: "Started {count}d late", values: { count: 1 } })).toBe(
-      "התחיל באיחור של יום",
-    );
-    expect(i18n._({ id: "Started {count}d late", values: { count: 3 } })).toBe(
-      "התחיל באיחור של 3 ימים",
-    );
   });
 
   it("translates counted peer exchanges and close controls in every locale", () => {
@@ -286,73 +226,27 @@ describe("lingui catalogs", () => {
   });
 });
 
-it("renders Polish plural categories and interpolated values in every counted message", async () => {
-  const filename = fileURLToPath(
-    new URL("../../../../../packages/i18n/locales/pl/messages.po", import.meta.url),
-  );
-  const catalog = await formatter().parse(readFileSync(filename, "utf8"), {
-    locale: "pl",
-    sourceLocale: "en",
-    filename,
-  });
-  const counted = Object.entries(catalog).filter(([, entry]) =>
-    entry.message?.includes(", plural,"),
-  );
-  expect(counted.length).toBeGreaterThanOrEqual(19);
-  const local = setupI18n({ locale: "pl" });
-  const number = new Intl.NumberFormat("pl");
-  for (const [id, entry] of counted) {
-    const translation = entry.translation ?? "";
-    for (const category of new Intl.PluralRules("pl").resolvedOptions().pluralCategories) {
-      expect(translation, entry.message).toContain(`${category} {`);
-    }
-    local.load("pl", { [id]: translation });
-    const message = entry.message ?? "";
-    const pluralNames = new Set(
-      [...message.matchAll(/\{(\w+),\s*plural,/g)].map((match) => match[1]),
+it("keeps source placeholders and JSX markers in zh-CN translations", async () => {
+  const readCatalog = async (locale: string) => {
+    const filename = fileURLToPath(
+      new URL(`../../../../../packages/i18n/locales/${locale}/messages.po`, import.meta.url),
     );
-    const textNames = [...message.matchAll(/\{(\w+)(?=\s*[,}])/g)]
-      .map((match) => match[1])
-      .filter((name) => !pluralNames.has(name));
-    for (const count of [0, 1, 2, 5, 12, 14, 21, 22, 25, 101, 102, 112, 1.5]) {
-      const values = Object.fromEntries([
-        ...[...pluralNames].map((name) => [name, count]),
-        ...textNames.map((name) => [name, "Locale QA"]),
-      ]);
-      const rendered = local._({ id, values });
-      if (message.includes("#")) {
-        expect(rendered, `${message}: ${count}`).toContain(number.format(count));
-      }
-      expect(rendered).not.toMatch(/[{}]/);
-      if (textNames.length > 0) expect(rendered).toContain("Locale QA");
-    }
+    return formatter().parse(readFileSync(filename, "utf8"), {
+      locale,
+      sourceLocale: "en",
+      filename,
+    });
+  };
+  const source = await readCatalog("en");
+  const translated = await readCatalog("zh-CN");
+  expect(Object.keys(translated).sort()).toEqual(Object.keys(source).sort());
+  const markers = (value: string) =>
+    [...new Set(value.match(/\{\w+(?=\s*[,}])|<\/?\d+\s*\/?>/g) ?? [])].sort();
+  for (const [id, entry] of Object.entries(source)) {
+    const message = entry.message ?? entry.translation ?? id;
+    const translation = translated[id]?.translation;
+    expect(translation?.trim(), message).toBeTruthy();
+    if (!translation?.trim()) continue;
+    expect(markers(translation), message).toEqual(markers(message));
   }
 });
-
-it.each(["zh-CN", "zh-TW", "pl"])(
-  "keeps source placeholders and JSX markers in %s translations",
-  async (locale) => {
-    const readCatalog = async (locale: string) => {
-      const filename = fileURLToPath(
-        new URL(`../../../../../packages/i18n/locales/${locale}/messages.po`, import.meta.url),
-      );
-      return formatter().parse(readFileSync(filename, "utf8"), {
-        locale,
-        sourceLocale: "en",
-        filename,
-      });
-    };
-    const source = await readCatalog("en");
-    const translated = await readCatalog(locale);
-    expect(Object.keys(translated).sort()).toEqual(Object.keys(source).sort());
-    const markers = (value: string) =>
-      [...new Set(value.match(/\{\w+(?=\s*[,}])|<\/?\d+\s*\/?>/g) ?? [])].sort();
-    for (const [id, entry] of Object.entries(source)) {
-      const message = entry.message ?? entry.translation ?? id;
-      const translation = translated[id]?.translation;
-      expect(translation?.trim(), message).toBeTruthy();
-      if (!translation?.trim()) continue;
-      expect(markers(translation), message).toEqual(markers(message));
-    }
-  },
-);

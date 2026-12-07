@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button } from '@loom/components';
+import { Button, formatCleanModelLabel } from '@loom/components';
 import { VIDEO_GENERATION_ASPECTS, VIDEO_GENERATION_RESOLUTIONS, videoGenerationLengths, type ArtifactVideoOptions } from '@loom/contracts';
 import { requireCanvasMenuRenderer, useCanvasUiHost } from '../platform/ui-host';
 import { vn } from '../locales/video-node';
@@ -13,12 +13,13 @@ export const VIDEO_GENERATION_MODES = [
 ] as const;
 export function VideoGenerationOptionControls({ value, models, aspects = VIDEO_GENERATION_ASPECTS, lengths, disabled, showMode, showModel = true, onChange }: {
   value: ArtifactVideoOptions;
-  models: readonly { id: string; label: string; caps: string[] }[];
+  models: readonly { id: string; label: string; provider?: string; caps: string[] }[];
   aspects?: readonly string[]; lengths?: readonly number[]; disabled?: boolean; showMode?: boolean;
   showModel?: boolean;
   onChange: (patch: Partial<ArtifactVideoOptions>) => void;
 }) {
-  const renderMenu = requireCanvasMenuRenderer(useCanvasUiHost());
+  const uiHost = useCanvasUiHost();
+  const renderMenu = requireCanvasMenuRenderer(uiHost);
   const copy = cr();
   const [open, setOpen] = React.useState('');
   const rawMode = value.mode || 't2v';
@@ -37,7 +38,46 @@ export function VideoGenerationOptionControls({ value, models, aspects = VIDEO_G
       const next = models.find(item => item.id === model && item.caps.includes(cap)) ?? models.find(item => item.caps.includes(cap));
       onChange({ mode: nextMode as ArtifactVideoOptions['mode'], ...(next ? { model: next.id } : {}) });
     })}
-    {showModel && menu('model', vn().labels.videoModel, model, models.map(item => ({ value: item.id, label: item.label, disabled: !item.caps.includes(requiredCap) })), model => onChange({ model }))}
+    {showModel && renderMenu({
+      open: open === 'model',
+      onOpenChange: next => setOpen(next ? 'model' : ''),
+      ariaLabel: vn().labels.videoModel,
+      label: vn().labels.videoModel,
+      side: 'top',
+      selectedValue: model,
+      onSelectedValueChange: nextModel => onChange({ model: nextModel }),
+      trigger: (() => {
+        const active = models.find(item => item.id === model);
+        const label = active ? formatCleanModelLabel(active.label) : copy.modelUnavailable(model);
+        return (
+          <Button variant="ghost" className="minimax-image-chip is-model" disabled={disabled} title={active?.label ?? label}>
+            {uiHost?.renderModelIcon?.({
+              modelId: active?.id ?? model,
+              provider: active?.provider,
+              label: active?.label ?? model,
+              kind: 'video',
+              className: 'minimax-image-model-icon',
+            })}
+            <span className="loom-model-chip-label">{label}</span>
+          </Button>
+        );
+      })(),
+      items: models.map(item => ({
+        id: item.id,
+        value: item.id,
+        disabled: !item.caps.includes(requiredCap),
+        content: <>
+          {uiHost?.renderModelIcon?.({
+            modelId: item.id,
+            provider: item.provider,
+            label: item.label,
+            kind: 'video',
+            className: 'minimax-image-model-icon',
+          })}
+          <span className="loom-model-menu-name">{formatCleanModelLabel(item.label)}</span>
+        </>,
+      })),
+    })}
     <VideoCameraMoveControl value={value.cameraMove} disabled={disabled} onChange={cameraMove => onChange({ cameraMove })}/>
     <span className="minimax-image-divider" aria-hidden="true"/>
     {menu('ratio', vn().ui.aspect, value.ratio || '16:9', [...new Set([value.ratio || '16:9', ...aspects])].map(value => ({ value, label: value })), ratio => onChange({ ratio }), mode !== 't2v')}

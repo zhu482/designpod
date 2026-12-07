@@ -147,7 +147,27 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-app.get("/health", (c) => c.json({ ok: true, image: COMPUTER_IMAGE }));
+let cachedImageReady: { value: boolean; checkedAt: number } | undefined;
+
+async function isComputerImageReady(): Promise<boolean> {
+  const now = Date.now();
+  if (cachedImageReady && now - cachedImageReady.checkedAt < 10_000) {
+    return cachedImageReady.value;
+  }
+  try {
+    await docker.getImage(COMPUTER_IMAGE).inspect();
+    cachedImageReady = { value: true, checkedAt: now };
+    return true;
+  } catch {
+    cachedImageReady = { value: false, checkedAt: now };
+    return false;
+  }
+}
+
+app.get("/health", async (c) => {
+  const imageReady = await isComputerImageReady();
+  return c.json({ ok: true, image: COMPUTER_IMAGE, imageReady });
+});
 app.get("/diagnostics/egress", (c) => c.text(computerEgressReport()));
 
 app.use("/computers", limitSupervisorRequestBody);

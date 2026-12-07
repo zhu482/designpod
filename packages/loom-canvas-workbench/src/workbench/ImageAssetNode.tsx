@@ -1,21 +1,30 @@
 'use client';
 import { CanvasFailedState } from './CanvasFailedState';
-import { defaultVisualModel, isVisualModelEnabled } from './visual-model-routing';
+import {
+  isVisualModelEnabled,
+  resolveImageEditVisualModel,
+} from './visual-model-routing';
 import { useCanvasImageModels } from '../platform/media-catalog';
-import { ArrowUp, Crop, Download, MessageSquarePlus, Pencil, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { Crop, Download, FileText, Link2, MessageSquarePlus, Pencil, RefreshCw, RotateCw, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { CanvasCardMoreMenu } from './CanvasCardMoreMenu';
 import { CanvasSaveAssetButton } from './CanvasSaveAssetButton';
 import { ian } from '../locales/image-asset-node';
+import { cr } from '../locales/canvas-remainder';
 
 import React from 'react';
-import { Icon } from '../ui/Icon';
 import { ImageReferenceResourcePicker, type CanvasReferenceResource } from './ImageReferenceResourcePicker';
 import type { CanvasResultSnapshot } from '@loom/contracts';
 import { CanvasPreviewImage } from './CanvasPreviewImage';
 import { CanvasGeneratingWave } from './CanvasGeneratingWave';
-import { Button, Select } from '@loom/components';
+import {
+  Button,
+  RichInlineImageChip,
+  RichInlinePillChip,
+  RichInlineSurface,
+} from '@loom/components';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { projectScopedUrl, projectFileUrl } from '../platform/api-base';
+import { useCanvasLocale } from '../platform/canvas-locale';
 import { setImageGroupHot, scheduleClearImageGroupHot } from './imageGroupHot';
 import CropEditor from './crop/CropEditor';
 import RotateEditor from './rotate/RotateEditor';
@@ -28,14 +37,15 @@ import { excludedCanvasDownstreamKinds } from './canvas-node-catalog';
 import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
 import { CanvasNodeActions } from './CanvasNodeActions';
 import { CanvasWorkflowStepBadge, type CanvasWorkflowStepBadgeInfo } from './CanvasWorkflowStepBadge';
-import type { CanvasLinkedAttachment } from './canvas-linked-attachments';
-import { CompositionSafeTextarea } from './CompositionSafeField';
 import {
-  CanvasComposerAttachment,
-  CanvasComposerHeader,
-  CanvasComposerShell,
-  openCanvasProjectAssets,
-} from './CanvasComposerChrome';
+  linkedAttachmentsFingerprint,
+  type CanvasLinkedAttachment,
+} from './canvas-linked-attachments';
+import { useRegisterCascadeRunner } from './canvas-cascade-refresh';
+import { openCanvasProjectAssets } from './CanvasComposerChrome';
+import { CanvasCardComposer } from './CanvasCardComposer';
+import { ImageGenerationOptionControls } from './ImageGenerationOptionControls';
+import { useInlineAttachmentEditor } from './useInlineCanvasTokens';
 
 const MAX_W = 420;
 const MAX_H = 360;
@@ -58,6 +68,7 @@ export type WorkbenchImage = {
   naturalWidth?: number;
   naturalHeight?: number;
   status?: 'ready' | 'generating' | 'failed';
+  generatingStartedAt?: number;
   taskId?: string;
   slotId?: string;
   ratio?: '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
@@ -83,6 +94,8 @@ export type WorkbenchImage = {
   assetKind?: 'generated' | 'cutout';
   /** Media-task id while this source is being cut out or while its derivative is pending. */
   cutoutTaskId?: string;
+  /** Deterministic fingerprint of upstream data-edge attachments when this image last generated. */
+  lastGeneratedInputsHash?: string;
   /** Source node id retained by a transparent-background derivative. */
   cutoutSourceImageId?: string;
   /** True while placed by a workflow flow before its image step has generated output. */
@@ -221,6 +234,7 @@ export function resolveImageSrc(src: string | undefined): string {
 }
 
 function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetData>>) {
+  const isZh = useCanvasLocale() === 'zh-CN';
   const {
     image,
     cropSaving,
@@ -280,7 +294,15 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     } catch (error) { const reason = error instanceof Error ? error : new Error(ian().uploadFailed); setPromptError(reason.message); throw reason; }
   };
   const IMAGE_PROMPT_MODELS = useCanvasImageModels();
-  const [promptModel, setPromptModel] = React.useState(image.generationDraft?.models[0] || image.model || defaultVisualModel());
+  const [promptModel, setPromptModel] = React.useState(() =>
+    resolveImageEditVisualModel(image.generationDraft?.models[0] || image.model),
+  );
+  React.useEffect(() => {
+    if (!IMAGE_PROMPT_MODELS.length) return;
+    if (!isVisualModelEnabled(promptModel)) {
+      setPromptModel(resolveImageEditVisualModel(promptModel));
+    }
+  }, [IMAGE_PROMPT_MODELS, promptModel]);
   const [promptRatio, setPromptRatio] = React.useState<NonNullable<WorkbenchImage['ratio']>>(image.generationDraft?.ratios[0] as WorkbenchImage['ratio'] || image.ratio || '1:1');
   const [promptResolution, setPromptResolution] = React.useState<NonNullable<WorkbenchImage['resolution']>>(image.generationDraft?.resolution as WorkbenchImage['resolution'] || image.resolution || '2K');
   const [promptCount, setPromptCount] = React.useState(image.generationDraft?.count || 1);
@@ -290,9 +312,11 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     h: image.naturalHeight || 0,
   });
 
+  const resolvedImageSrc = image.path ? imageFileUrl(image.path) : resolveImageSrc(image.src);
+
   React.useEffect(() => {
     setNatural({ w: image.naturalWidth || 0, h: image.naturalHeight || 0 });
-  }, [image.src, image.naturalWidth, image.naturalHeight]);
+  }, [resolvedImageSrc, image.naturalWidth, image.naturalHeight]);
 
   const display = React.useMemo(() => {
     if (data.displaySize) return data.displaySize;
@@ -316,12 +340,104 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     () => (data.linkedAttachments || []).filter(item => !item.validationError),
     [data.linkedAttachments],
   );
+  const inlineRefEntries = React.useMemo(() => {
+    const entries: Array<{
+      id: string;
+      name: string;
+      path: string;
+      mimeType: string;
+      isImage: boolean;
+      locked: boolean;
+    }> = [];
+    const seen = new Set<string>();
+    for (const ref of linkedAttachments) {
+      const id = `linked:${ref.sourceNodeId}:${ref.path}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      entries.push({
+        id,
+        name: ref.name,
+        path: ref.path,
+        mimeType: ref.mimeType,
+        isImage: ref.mimeType.startsWith('image/'),
+        locked: true,
+      });
+    }
+    for (const ref of extraReferences) {
+      const id = `extra:${ref.path}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      entries.push({
+        id,
+        name: ref.name,
+        path: ref.path,
+        mimeType: ref.mimeType,
+        isImage: ref.mimeType.startsWith('image/'),
+        locked: false,
+      });
+    }
+    return entries;
+  }, [linkedAttachments, extraReferences]);
+
+  const inlineRefById = React.useMemo(
+    () => new Map(inlineRefEntries.map(entry => [entry.id, entry])),
+    [inlineRefEntries],
+  );
+  const inlineItems = React.useMemo(
+    () =>
+      inlineRefEntries.map(entry => ({
+        id: entry.id,
+        kind: (entry.isImage ? 'image' : 'pill') as 'image' | 'pill',
+        locked: entry.locked,
+      })),
+    [inlineRefEntries],
+  );
+
+  const handleRemoveInlineRef = React.useCallback((id: string) => {
+    if (!id.startsWith('extra:')) return;
+    const targetPath = id.slice('extra:'.length);
+    setExtraReferences(current => current.filter(item => item.path !== targetPath));
+  }, []);
+
+  const inlineEditor = useInlineAttachmentEditor({
+    ownerKey: image.id,
+    externalText: promptDraft,
+    items: inlineItems,
+    onTextChange: setPromptDraft,
+    onRemoveItem: handleRemoveInlineRef,
+    indexPrefix: isZh ? '图' : 'Image',
+  });
+
+  const inlineImageOrder = React.useMemo(() => {
+    const order = new Map<string, number>();
+    let n = 0;
+    for (const tok of inlineEditor.tokens) {
+      if (tok.kind === 'image') {
+        n += 1;
+        order.set(tok.id, n);
+      }
+    }
+    return order;
+  }, [inlineEditor.tokens]);
+
+  const imageModelOptions = React.useMemo(() => {
+    const enabled = IMAGE_PROMPT_MODELS.filter(option => isVisualModelEnabled(option.value));
+    if (enabled.some(option => option.value === promptModel)) return enabled;
+    return [{ value: promptModel, label: ian().modelUnconfigured(promptModel) }, ...enabled];
+  }, [IMAGE_PROMPT_MODELS, promptModel]);
+
+  const currentInputsHash = linkedAttachmentsFingerprint(data.linkedAttachments);
+  const upstreamUpdated = Boolean(
+    status === 'ready'
+    && image.lastGeneratedInputsHash
+    && currentInputsHash
+    && image.lastGeneratedInputsHash !== currentInputsHash,
+  );
   const canSubmitPrompt = Boolean(!promptSubmitting && (promptDraft.trim() || linkedAttachments.length > 0));
 
-  async function submitPrompt(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!canSubmitPrompt) return;
+  async function runGeneratePrompt(promptOverride?: string) {
+    const resolvedPrompt = (promptOverride ?? promptDraft).trim();
+    if (promptSubmitting || (!resolvedPrompt && linkedAttachments.length === 0)) return;
     setPromptSubmitting(true); setPromptError('');
     try {
       await onGenerate(image.id, {
@@ -330,12 +446,27 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         count: promptCount,
         ratios: [promptRatio],
         resolution: promptResolution,
-        prompt: promptDraft.trim(),
+        prompt: resolvedPrompt,
       });
-      setPromptDraft('');
+      if (promptOverride === undefined) setPromptDraft('');
     } catch (error) { setPromptError(error instanceof Error ? error.message : ian().generateFailed); }
     finally { setPromptSubmitting(false); }
   }
+
+  async function submitPrompt(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!canSubmitPrompt) return;
+    await runGeneratePrompt();
+  }
+
+  useRegisterCascadeRunner(image.id, {
+    title: () => image.name || ian().generateImage,
+    trigger: () => runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || ''),
+    isRunning: () => status === 'generating' || promptSubmitting,
+    isStale: () => upstreamUpdated,
+    canRun: () => status === 'ready' && !promptSubmitting && (Boolean(promptDraft.trim() || image.prompt?.trim()) || linkedAttachments.length > 0),
+  });
 
   function markGroupHot() {
     if (!image.groupId) return;
@@ -355,6 +486,22 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
       onPointerLeave={scheduleGroupCold}
     >
       <CanvasWorkflowStepBadge info={data.workflowStepBadge} />
+      {upstreamUpdated && !grouped && (
+        <button
+          type="button"
+          className="canvas-upstream-stale-badge nodrag nopan"
+          style={{ position: 'absolute', top: -28, right: 0, zIndex: 5 }}
+          title={cr().upstreamUpdatedHint}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={event => {
+            event.stopPropagation();
+            void runGeneratePrompt(promptDraft.trim() || image.prompt?.trim() || '');
+          }}
+        >
+          <RefreshCw size={11} strokeWidth={2} aria-hidden="true" />
+          <span>{cr().upstreamUpdated}</span>
+        </button>
+      )}
       <Handle type="target" position={Position.Left} className="node-handle" />
       {/* 所有卡片操作统一在点击选中后显示：就绪图片用顶部胶囊栏，空/生成态选中后用 CanvasNodeActions，失败态保持干净无右上角浮层。 */}
       {(!grouped && selected && status !== 'ready' && status !== 'failed') && (
@@ -383,14 +530,14 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         className="image-asset-frame"
         style={{ width: display.width, height: display.height }}
       >
-        {(status === 'ready' || (status === 'generating' && Boolean(image.src))) && image.src ? (
+        {(status === 'ready' || (status === 'generating' && Boolean(resolvedImageSrc))) && resolvedImageSrc ? (
           <CanvasPreviewImage
             className="image-asset-media"
             previewSize={Math.max(display.width, display.height)}
             original={!image.naturalWidth || !image.naturalHeight}
             loading="lazy"
             decoding="async"
-            src={resolveImageSrc(image.src)}
+            src={resolvedImageSrc}
             alt={image.name}
             draggable={false}
             onLoad={event => {
@@ -407,8 +554,14 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         ) : image.workflowPending && status !== 'failed' ? (
           <div className="image-generation-state">
-            <strong>{image.name || '画布产物 · 图片'}</strong>
-            <span>{image.prompt ? image.prompt.slice(0, 72) : '等待上游步骤完成后自动生成图片'}</span>
+            <strong>{image.name || (isZh ? '画布产物 · 图片' : 'Canvas output · Image')}</strong>
+            <span>
+              {image.prompt
+                ? image.prompt.slice(0, 72)
+                : isZh
+                  ? '等待上游步骤完成后自动生成图片'
+                  : 'Waiting for upstream step to generate image'}
+            </span>
           </div>
         ) : (
           <CanvasFailedState
@@ -418,7 +571,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         )}
 
-        {Boolean(image.src) && (status === 'generating' || cutoutBusy) ? (
+        {Boolean(resolvedImageSrc) && (status === 'generating' || cutoutBusy) ? (
           <CanvasGeneratingWave
             variant="revise"
             label={cutoutBusy ? ian().cuttingOut : ian().generating}
@@ -457,7 +610,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
                 extraItems={[
                   {
                     id: 'rotate-image',
-                    label: '旋转 90°',
+                    label: isZh ? '旋转 90°' : 'Rotate 90°',
                     icon: <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />,
                     disabled: Boolean(cropSaving),
                     onSelect: () => { setInitialRotateDrag(null); setRotating(true); },
@@ -477,9 +630,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         )}
 
 
-        {adjusting && status === 'ready' && image.src && (
+        {adjusting && status === 'ready' && resolvedImageSrc && (
           <ImageAdjustOverlay
-            src={resolveImageSrc(image.src)}
+            src={resolvedImageSrc}
             name={image.name}
             busy={cropSaving}
             onCancel={() => setAdjusting(false)}
@@ -490,10 +643,10 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         )}
 
-        {annotating && status === 'ready' && image.src && (
+        {annotating && status === 'ready' && resolvedImageSrc && (
           <ImageEditorView
             presentation="inline"
-            src={resolveImageSrc(image.src)}
+            src={resolvedImageSrc}
             name={image.name}
             saving={cropSaving}
             onClose={() => setAnnotating(false)}
@@ -508,9 +661,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         )}
 
-        {cropping && status === 'ready' && image.src && (
+        {cropping && status === 'ready' && resolvedImageSrc && (
           <CropEditor
-            src={resolveImageSrc(image.src) || (image.path ? imageFileUrl(image.path) : '')}
+            src={resolvedImageSrc}
             name={image.name}
             naturalWidth={image.naturalWidth || natural.w || display.width}
             naturalHeight={image.naturalHeight || natural.h || display.height}
@@ -525,9 +678,9 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
           />
         )}
 
-        {rotating && status === 'ready' && image.src && (
+        {rotating && status === 'ready' && resolvedImageSrc && (
           <RotateEditor
-            src={resolveImageSrc(image.src) || (image.path ? imageFileUrl(image.path) : '')}
+            src={resolvedImageSrc}
             name={image.name}
             naturalWidth={image.naturalWidth || natural.w || display.width}
             naturalHeight={image.naturalHeight || natural.h || display.height}
@@ -557,84 +710,116 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
         ) : null}
       </div>
 
-      {selected && status === 'ready' && image.src && !cropping && !adjusting && !annotating && !rotating && (
-        <CanvasComposerShell
+      {selected && status === 'ready' && resolvedImageSrc && !cropping && !adjusting && !annotating && !rotating && (
+        <CanvasCardComposer
           ownerId={data.composerOwnerId || image.id}
+          variant="image"
           expanded={promptExpanded}
+          onToggleExpand={() => setPromptExpanded(value => !value)}
           className="image-asset-prompt-composer"
+          dataActionUiId="image-asset-prompt-composer"
           onSubmit={submitPrompt}
-          data-action-ui-id="image-asset-prompt-composer"
-        >
-          <CanvasComposerHeader
-            attachmentsLabel={ian().references}
-            addLabel={ian().addReference}
-            onAdd={data.referenceResources ? () => setReferencePickerOpen(true) : openCanvasProjectAssets}
-            expanded={promptExpanded}
-            onExpand={() => setPromptExpanded(value => !value)}
-          >
-            <CanvasComposerAttachment name={image.name || ian().currentImage} mimeType="image/png" src={resolveImageSrc(image.src)} className="is-source" />
-            {linkedAttachments.map(ref => (
-              <CanvasComposerAttachment
-                key={`${ref.sourceNodeId}:${ref.path}`}
-                name={ref.name}
-                mimeType={ref.mimeType}
-                src={ref.mimeType.startsWith('image/') ? imageFileUrl(ref.path) : undefined}
-                className="is-linked"
+          editor={
+            <>
+              <RichInlineSurface
+                editorRef={inlineEditor.editorRef}
+                value={inlineEditor.richValue}
+                tokens={inlineEditor.tokens}
+                maxLength={7500}
+                disabled={promptSubmitting}
+                placeholder={ian().promptPlaceholder}
+                ariaLabel={ian().promptAria}
+                className="loom-card-composer-editor"
+                onChange={inlineEditor.handleEditorChange}
+                onKeyDown={event => {
+                  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.closest('form')?.requestSubmit();
+                  }
+                }}
+                renderToken={(token, { focusCaret }) => {
+                  const ref = inlineRefById.get(token.id);
+                  if (!ref) return null;
+                  if (ref.isImage) {
+                    const idx = inlineImageOrder.get(token.id);
+                    return (
+                      <RichInlineImageChip
+                        src={imageFileUrl(ref.path)}
+                        alt={ref.name}
+                        badge={idx ? (isZh ? `图${idx}` : `Image${idx}`) : undefined}
+                        title={ref.locked ? `${ref.name} · ${cr().linkedChipLockedHint}` : ref.name}
+                        onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
+                        onRemove={!ref.locked ? () => inlineEditor.removeItemById(token.id) : undefined}
+                        removeLabel={ian().removeRefNamed(ref.name)}
+                      />
+                    );
+                  }
+                  return (
+                    <RichInlinePillChip
+                      label={ref.name}
+                      icon={ref.locked ? <Link2 size={13} strokeWidth={1.75} /> : <FileText size={13} strokeWidth={1.75} />}
+                      title={ref.locked ? `${ref.name} · ${cr().linkedChipLockedHint}` : ref.name}
+                      onFocusEdge={side => focusCaret(side === 'before' ? token.start : token.end)}
+                      onRemove={!ref.locked ? () => inlineEditor.removeItemById(token.id) : undefined}
+                      removeLabel={ian().removeRefNamed(ref.name)}
+                    />
+                  );
+                }}
               />
-            ))}
-            {extraReferences.map(ref => <CanvasComposerAttachment key={ref.path} name={ref.name} mimeType={ref.mimeType} src={imageFileUrl(ref.path)}><Button type="button" variant="ghost" size="icon" aria-label={ian().removeRefNamed(ref.name)} onClick={() => setExtraReferences(current => current.filter(item => item.path !== ref.path))}><Icon name="close" /></Button></CanvasComposerAttachment>)}
-          </CanvasComposerHeader>
-          {referencePickerOpen && <ImageReferenceResourcePicker open resources={data.referenceResources || []} onClose={() => setReferencePickerOpen(false)} onUseCanvas={ids => { addReferences((data.referenceResources || []).filter(r => ids.includes(r.id) && r.path).map(r => ({ name: r.name, path: r.path!, mimeType: r.mimeType || 'image/png', size: 0 }))); setReferencePickerOpen(false); }} onUseLibrary={files => uploadReferences(files)} onUpload={files => uploadReferences(Array.from(files || []))} />}
-          <div className="minimax-image-prompt-wrap">
-            <CompositionSafeTextarea
-              value={promptDraft}
-              maxLength={7500}
-              placeholder={ian().promptPlaceholder}
-              aria-label={ian().promptAria}
-              onValueChange={setPromptDraft}
-              onKeyDown={event => {
-                if (event.key !== 'Enter' || event.shiftKey) return;
-                event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
-              }}
+              {referencePickerOpen && (
+                <ImageReferenceResourcePicker
+                  open
+                  resources={data.referenceResources || []}
+                  onClose={() => setReferencePickerOpen(false)}
+                  onUseCanvas={ids => {
+                    addReferences(
+                      (data.referenceResources || [])
+                        .filter(r => ids.includes(r.id) && r.path)
+                        .map(r => ({
+                          name: r.name,
+                          path: r.path!,
+                          mimeType: r.mimeType || 'image/png',
+                          size: 0,
+                        })),
+                    );
+                    setReferencePickerOpen(false);
+                  }}
+                  onUseLibrary={files => uploadReferences(files)}
+                  onUpload={files => uploadReferences(Array.from(files || []))}
+                />
+              )}
+            </>
+          }
+          showAddButton
+          addLabel={ian().addReference}
+          addDisabled={promptSubmitting}
+          onAddPointerDown={inlineEditor.captureSelection}
+          onAdd={data.referenceResources ? () => setReferencePickerOpen(true) : openCanvasProjectAssets}
+          toolbarLeft={
+            <ImageGenerationOptionControls
+              model={promptModel}
+              modelOptions={imageModelOptions}
+              ratio={promptRatio}
+              ratioOptions={IMAGE_PROMPT_RATIOS}
+              selectedRatios={[promptRatio]}
+              resolution={promptResolution}
+              resolutionOptions={IMAGE_PROMPT_RESOLUTIONS}
+              onModelChange={setPromptModel}
+              onRatioChange={ratio => setPromptRatio(ratio as NonNullable<WorkbenchImage['ratio']>)}
+              onResolutionChange={resolution => setPromptResolution(resolution as NonNullable<WorkbenchImage['resolution']>)}
+              count={promptCount}
+              onCountChange={setPromptCount}
             />
-            <span className="minimax-image-prompt-count">{promptDraft.length} / 7500</span>
-          </div>
-          <div className="minimax-image-toolbar">
-            <div className="minimax-image-toolbar-left">
-              <label className="minimax-image-chip image-prompt-select-chip">
-                <Select aria-label={ian().selectModel} value={promptModel} onChange={event => setPromptModel(event.target.value)}>
-                  {!IMAGE_PROMPT_MODELS.some(option => option.value === promptModel) && <option value={promptModel} disabled>{ian().modelUnconfigured(promptModel)}</option>}
-                  {IMAGE_PROMPT_MODELS.filter(option => isVisualModelEnabled(option.value)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </Select>
-              </label>
-              <span className="minimax-image-divider" aria-hidden="true" />
-              <label className="minimax-image-chip image-prompt-select-chip is-ratio">
-                <span className="minimax-ratio-icon" aria-hidden="true" style={{ aspectRatio: promptRatio.replace(':', ' / ') }} />
-                <Select aria-label={ian().selectRatio} value={promptRatio} onChange={event => setPromptRatio(event.target.value as NonNullable<WorkbenchImage['ratio']>)}>
-                  {IMAGE_PROMPT_RATIOS.map(ratio => <option key={ratio} value={ratio}>{ratio}</option>)}
-                </Select>
-              </label>
-              <label className="minimax-image-chip image-prompt-select-chip">
-                <Select aria-label={ian().selectResolution} value={promptResolution} onChange={event => setPromptResolution(event.target.value as NonNullable<WorkbenchImage['resolution']>)}>
-                  {IMAGE_PROMPT_RESOLUTIONS.map(resolution => <option key={resolution} value={resolution}>{resolution}</option>)}
-                </Select>
-              </label>
-              <span className="minimax-image-divider" aria-hidden="true" />
-              <label className="minimax-image-chip image-prompt-select-chip is-count">
-                <span aria-hidden="true">×</span>
-                <Select aria-label={ian().generateCount} value={promptCount} onChange={event => setPromptCount(Number(event.target.value))}>
-                  {[1, 2, 3, 4].map(count => <option key={count} value={count}>{count}</option>)}
-                </Select>
-              </label>
-            </div>
-            <div className="minimax-image-toolbar-right">
-              <Button type="submit" variant="primary" size="icon" className="minimax-image-submit" disabled={!canSubmitPrompt} aria-busy={promptSubmitting} aria-label={ian().generateImage} title={canSubmitPrompt ? ian().generateImage : ian().needPrompt}>
-                {promptSubmitting ? <span className="minimax-image-submit-spinner" aria-hidden="true" /> : <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />}
-              </Button>
-            </div>
-          </div>
-        </CanvasComposerShell>
+          }
+          charCount={inlineEditor.visibleCharCount}
+          maxLength={7500}
+          submitDisabled={!canSubmitPrompt}
+          submitBusy={promptSubmitting}
+          submitLabel={ian().generateImage}
+          submitTitle={canSubmitPrompt ? ian().generateImage : ian().needPrompt}
+          submitButtonClassName="minimax-image-submit"
+        />
       )}
     </article>
   );

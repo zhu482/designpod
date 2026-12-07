@@ -6,13 +6,13 @@ export function availabilityRoutes(ctx: RouterContext) {
   return {
     availability: {
       set: authed.availability.set.handler(({ context, input }) =>
-        setAvailability(deps.prisma, context.actor, input),
+        setAvailability(deps.prisma, context.actor, input, deps.dataDir),
       ),
       items: authed.availability.items.handler(({ context }) =>
         listOwnItems(deps.prisma, context.actor),
       ),
       chooseForSpace: authed.availability.chooseForSpace.handler(async ({ context, input }) => {
-        await chooseForSpace(deps.prisma, context.actor, input);
+        await chooseForSpace(deps.prisma, context.actor, input, deps.dataDir);
         return { ok: true as const };
       }),
     },

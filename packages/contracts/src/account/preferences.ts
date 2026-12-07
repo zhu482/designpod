@@ -47,22 +47,5 @@ export const TimeZoneSchema = z
   .max(64)
   .refine(isValidTimeZone, { message: "Unknown timezone" });
 
-/** An app language code, such as "es", "pt-BR" or "zh-TW". */
-export const AppLocaleSchema = z.enum([
-  "en",
-  "de",
-  "ko",
-  "tr",
-  "hi",
-  "pt-BR",
-  "zh-CN",
-  "zh-TW",
-  "es",
-  "ru",
-  "fr",
-  "he",
-  "nl",
-  "ja",
-  "pl",
-  "th",
-]);
+/** An app language code (`en` or `zh-CN`). */
+export const AppLocaleSchema = z.enum(["en", "zh-CN"]);

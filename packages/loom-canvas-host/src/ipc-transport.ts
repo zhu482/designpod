@@ -1,12 +1,10 @@
 import type { CanvasTransport } from "@loom/canvas-workbench";
 import { isReasoningFilePath, parseReasoningFileEnvelope } from "./blocksuite";
+import { pickLocaleText } from "./locale-utils";
 import { buildLoomFileUrl, sanitizeRelativeTarget } from "./loom-file-url";
 import type { LoomCanvasBackend, LoomCanvasJsonValue, LoomCanvasStateRecord } from "./types";
 
 export { buildLoomFileUrl };
-
-const STAGE_4_PENDING_MESSAGE =
-  "生图与生视频服务将在 Stage 4 接入模型密钥后开启；当前可先使用文字卡、网页卡、演示稿卡或通过左侧对话协同创作。";
 
 function jsonResponse(payload: LoomCanvasJsonValue, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -87,7 +85,13 @@ export function createIpcCanvasTransport(
   backend: LoomCanvasBackend,
   projectId?: string,
   serverId?: string,
+  locale?: string | null,
 ): CanvasTransport {
+  const stage4PendingMessage = pickLocaleText(
+    locale,
+    "生图与生视频服务将在接入模型密钥后开启；当前可先使用文字卡、网页卡、演示稿卡或通过左侧对话协同创作。",
+    "Image and video generation require a configured media provider key. Meanwhile you can use text, webpage, or presentation cards, or collaborate in chat.",
+  );
   return {
     fileUrl: (agentId, relativePath) => buildLoomFileUrl(agentId, relativePath, serverId),
 
@@ -139,7 +143,16 @@ export function createIpcCanvasTransport(
 
       if (cleanPath === "/upload" && method === "POST") {
         if (!(init?.body instanceof FormData)) {
-          return jsonResponse({ ok: false, error: { code: "INVALID_UPLOAD", message: "上传格式不正确" } }, 400);
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "INVALID_UPLOAD",
+                message: pickLocaleText(locale, "上传格式不正确", "Invalid upload format"),
+              },
+            },
+            400,
+          );
         }
         const dirRaw = init.body.get("dir");
         const dir = sanitizeRelativeTarget(typeof dirRaw === "string" ? dirRaw : "inputs/uploads") ?? "inputs/uploads";
@@ -165,7 +178,16 @@ export function createIpcCanvasTransport(
           const nameRaw = init.body.get("name");
           const fileValue = init.body.get("file");
           if (!(fileValue instanceof File)) {
-            return jsonResponse({ ok: false, error: { code: "INVALID_FILE", message: "缺少上传文件" } }, 400);
+            return jsonResponse(
+              {
+                ok: false,
+                error: {
+                  code: "INVALID_FILE",
+                  message: pickLocaleText(locale, "缺少上传文件", "Missing uploaded file"),
+                },
+              },
+              400,
+            );
           }
           const targetPath =
             (typeof nameRaw === "string" ? sanitizeRelativeTarget(nameRaw) : null) ??
@@ -189,7 +211,16 @@ export function createIpcCanvasTransport(
         const targetPath = sanitizeRelativeTarget(nameRaw);
         const content = typeof body?.content === "string" ? body.content : null;
         if (!targetPath || content === null) {
-          return jsonResponse({ ok: false, error: { code: "INVALID_FILE", message: "文件路径或内容无效" } }, 400);
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "INVALID_FILE",
+                message: pickLocaleText(locale, "文件路径或内容无效", "Invalid file path or content"),
+              },
+            },
+            400,
+          );
         }
         const saved = await backend.writeFile({ agentId, path: targetPath, text: content });
         return jsonResponse({
@@ -213,7 +244,16 @@ export function createIpcCanvasTransport(
           .join("/");
         const targetPath = sanitizeRelativeTarget(rawTarget);
         if (!targetPath) {
-          return jsonResponse({ ok: false, error: { code: "FORBIDDEN", message: "路径越界，已拦截" } }, 403);
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "FORBIDDEN",
+                message: pickLocaleText(locale, "路径越界，已拦截", "Path outside workspace is forbidden"),
+              },
+            },
+            403,
+          );
         }
         if (method === "GET") {
           const result = await backend.readTextFile(agentId, targetPath);
@@ -236,7 +276,16 @@ export function createIpcCanvasTransport(
           .join("/");
         const targetPath = sanitizeRelativeTarget(rawTarget);
         if (!targetPath) {
-          return jsonResponse({ ok: false, error: { code: "FORBIDDEN", message: "路径越界，已拦截" } }, 403);
+          return jsonResponse(
+            {
+              ok: false,
+              error: {
+                code: "FORBIDDEN",
+                message: pickLocaleText(locale, "路径越界，已拦截", "Path outside workspace is forbidden"),
+              },
+            },
+            403,
+          );
         }
         const params = new URLSearchParams(queryString);
         const parsedLimit = Number(params.get("limit"));
@@ -255,7 +304,10 @@ export function createIpcCanvasTransport(
 
       if (cleanPath === "/media/generate") {
         if (!backend.generateMedia) {
-          return jsonResponse({ ok: false, error: { code: "STAGE_4_PENDING", message: STAGE_4_PENDING_MESSAGE } }, 400);
+          return jsonResponse(
+            { ok: false, error: { code: "STAGE_4_PENDING", message: stage4PendingMessage } },
+            400,
+          );
         }
         try {
           const body = parseJsonBody(init?.body) ?? {};
@@ -286,7 +338,7 @@ export function createIpcCanvasTransport(
             ok: false,
             error: {
               code: "STAGE_4_PENDING",
-              message: STAGE_4_PENDING_MESSAGE,
+              message: stage4PendingMessage,
             },
           },
           400,
@@ -320,7 +372,13 @@ export function createIpcCanvasTransport(
       }
 
       return jsonResponse(
-        { ok: false, error: { code: "NOT_IMPLEMENTED", message: `暂未接入端点：${cleanPath}` } },
+        {
+          ok: false,
+          error: {
+            code: "NOT_IMPLEMENTED",
+            message: pickLocaleText(locale, `暂未接入端点：${cleanPath}`, `Endpoint not implemented: ${cleanPath}`),
+          },
+        },
         404,
       );
     },
@@ -377,7 +435,17 @@ export function createIpcCanvasTransport(
       }
 
       return jsonResponse(
-        { ok: false, error: { code: "NOT_IMPLEMENTED", message: `暂未接入平台端点：${cleanPath}` } },
+        {
+          ok: false,
+          error: {
+            code: "NOT_IMPLEMENTED",
+            message: pickLocaleText(
+              locale,
+              `暂未接入平台端点：${cleanPath}`,
+              `Platform endpoint not implemented: ${cleanPath}`,
+            ),
+          },
+        },
         404,
       );
     },

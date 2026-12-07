@@ -11,11 +11,24 @@ export function ModelMarkIcon({ mark, className }: { mark?: ModelMark; className
       fill={mark.color ?? "currentColor"}
       className={className}
     >
-      <path
-        d={mark.path}
-        fillRule={mark.evenOdd ? "evenodd" : undefined}
-        clipRule={mark.evenOdd ? "evenodd" : undefined}
-      />
+      {mark.layers && mark.layers.length > 0 ? (
+        mark.layers.map((layer, index) => (
+          <path
+            key={index}
+            d={layer.d}
+            fill={layer.fill ?? mark.color ?? "currentColor"}
+            fillOpacity={layer.opacity}
+            fillRule={(layer.evenOdd ?? mark.evenOdd) ? "evenodd" : undefined}
+            clipRule={(layer.evenOdd ?? mark.evenOdd) ? "evenodd" : undefined}
+          />
+        ))
+      ) : (
+        <path
+          d={mark.path}
+          fillRule={mark.evenOdd ? "evenodd" : undefined}
+          clipRule={mark.evenOdd ? "evenodd" : undefined}
+        />
+      )}
     </svg>
   );
 }

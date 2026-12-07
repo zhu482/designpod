@@ -1,4 +1,7 @@
 export type CanvasAlignMode =
+  | 'grid'
+  | 'row'
+  | 'column'
   | 'left'
   | 'center-x'
   | 'right'
@@ -64,8 +67,82 @@ export interface MiniMapGeometry {
 export function computeAlignedNodePositions(
   boxes: readonly CanvasNodeBox[],
   mode: CanvasAlignMode,
+  options?: { gap?: number },
 ): Array<{ id: string; x: number; y: number }> {
   if (boxes.length < 2) return [];
+  const arrangeGap = options?.gap ?? 24;
+
+  if (mode === 'row') {
+    const sorted = [...boxes].sort((a, b) => a.x - b.x || a.y - b.y);
+    const originX = Math.min(...sorted.map(item => item.x));
+    const originY = Math.min(...sorted.map(item => item.y));
+    let cursorX = originX;
+    return sorted.map(item => {
+      const next = { id: item.id, x: Math.round(cursorX), y: Math.round(originY) };
+      cursorX += item.width + arrangeGap;
+      return next;
+    });
+  }
+
+  if (mode === 'column') {
+    const sorted = [...boxes].sort((a, b) => a.y - b.y || a.x - b.x);
+    const originX = Math.min(...sorted.map(item => item.x));
+    const originY = Math.min(...sorted.map(item => item.y));
+    let cursorY = originY;
+    return sorted.map(item => {
+      const next = { id: item.id, x: Math.round(originX), y: Math.round(cursorY) };
+      cursorY += item.height + arrangeGap;
+      return next;
+    });
+  }
+
+  if (mode === 'grid') {
+    const originX = Math.min(...boxes.map(item => item.x));
+    const originY = Math.min(...boxes.map(item => item.y));
+    const cols = Math.max(2, Math.ceil(Math.sqrt(boxes.length)));
+    const avgHeight =
+      boxes.reduce((sum, item) => sum + item.height, 0) / Math.max(1, boxes.length);
+    const rowBand = Math.max(48, avgHeight * 0.6);
+    const sorted = [...boxes].sort((a, b) => {
+      const rowDiff = Math.round((a.y - originY) / rowBand) - Math.round((b.y - originY) / rowBand);
+      return rowDiff !== 0 ? rowDiff : a.x - b.x;
+    });
+
+    const colWidths = Array.from({ length: cols }, () => 0);
+    const rowCount = Math.ceil(sorted.length / cols);
+    const rowHeights = Array.from({ length: rowCount }, () => 0);
+    sorted.forEach((item, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      if (item.width > colWidths[col]!) colWidths[col] = item.width;
+      if (item.height > rowHeights[row]!) rowHeights[row] = item.height;
+    });
+
+    const colOffsets: number[] = [];
+    let cx = originX;
+    for (let c = 0; c < cols; c++) {
+      colOffsets.push(cx);
+      cx += colWidths[c]! + arrangeGap;
+    }
+
+    const rowOffsets: number[] = [];
+    let cy = originY;
+    for (let r = 0; r < rowCount; r++) {
+      rowOffsets.push(cy);
+      cy += rowHeights[r]! + arrangeGap;
+    }
+
+    return sorted.map((item, index) => {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      return {
+        id: item.id,
+        x: Math.round(colOffsets[col]!),
+        y: Math.round(rowOffsets[row]!),
+      };
+    });
+  }
+
   if (mode === 'distribute-x' || mode === 'distribute-y') {
     if (boxes.length < 3) return [];
     const horizontal = mode === 'distribute-x';

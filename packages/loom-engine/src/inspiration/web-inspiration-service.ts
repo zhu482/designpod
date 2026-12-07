@@ -5,12 +5,16 @@ import path from "node:path";
 import type {
   PromptGalleryFacetValue,
   WebInspirationItem,
+  WebInspirationPlatform,
   WebInspirationQueryInput,
   WebInspirationResponse,
   WebInspirationScope,
   WebInspirationSourceStat,
+  WebInspirationTone,
+  WebInspirationWebScope,
 } from "@loom/contracts/inspiration";
 import { resolveWebInspirationMirrorBase } from "../cloud-mirror.js";
+import { isLoomZhLocale } from "../locale-utils.js";
 
 const WEB_IMAGE_FILE_RE = /^[a-f0-9]{10,64}\.(?:webp|png|jpe?g|avif|gif)$/i;
 const WEB_IMAGE_MAX_BYTES = 6 * 1024 * 1024;
@@ -66,41 +70,52 @@ const FETCH_TIMEOUT_MS = 12_000;
 const STALE_MS = 6 * 60 * 60_000;
 
 export const WEB_FULL_SITE_CATEGORIES = [
-  "AI 产品",
+  "AI 与科技",
   "SaaS 工具",
-  "开发与科技",
-  "金融与 Web3",
-  "电商与消费",
   "创意机构",
   "个人作品集",
-  "建站模板",
-  "健康与生活",
-  "教育与内容",
-  "建筑与空间",
-  "产品落地页",
+  "电商消费",
+  "文化内容",
+  "金融与空间",
+] as const;
+
+export const WEB_SECTION_CATEGORIES = [
+  "Hero 首屏",
+  "导航栏",
+  "特性与 Bento",
+  "定价页",
+  "CTA 召唤",
+  "页脚",
+  "用户评价",
+  "FAQ 与表单",
+  "404 与空状态",
+  "背景与 Shader",
+] as const;
+
+export const WEB_B_END_CATEGORIES = [
+  "仪表盘工作台",
+  "数据表格",
+  "编辑器画布",
+  "设置与账单",
+  "登录与引导",
+  "弹窗与筛选",
+  "空状态表单",
+] as const;
+
+export const MOBILE_CATEGORIES = [
+  "首页核心页",
+  "交互微动效",
+  "引导与登录",
+  "付费墙订阅",
+  "AI 与对话",
+  "个人与设置",
+  "搜索与发现",
 ] as const;
 
 export const WEB_MODULE_CATEGORIES = [
-  "Hero 首屏",
-  "导航栏",
-  "Bento 网格",
-  "特性展示",
-  "定价页",
-  "CTA 行动召唤",
-  "页脚",
-  "用户评价与信任",
-  "FAQ 与表单联系",
-  "登录与注册",
-  "关于与团队",
-  "404 与空状态",
-  "动态 Shader",
-  "背景纹理",
-  "OG 社交卡片",
-  "品牌社媒视觉",
-  "3D 与动效",
-  "UI 交互组件",
-  "移动端界面",
-  "图标字体与品牌",
+  ...WEB_SECTION_CATEGORIES,
+  ...WEB_B_END_CATEGORIES,
+  ...MOBILE_CATEGORIES,
 ] as const;
 
 export const BRAND_INSPIRATION_CATEGORIES = [
@@ -113,15 +128,263 @@ export const BRAND_INSPIRATION_CATEGORIES = [
 ] as const;
 
 export const WEB_STYLE_BUCKETS = [
-  "极简留白",
-  "暗黑科技",
-  "创意动效",
-  "3D 立体",
+  "极简克制",
   "编辑杂志",
+  "科技未来",
+  "3D 立体",
   "毛玻璃",
-  "色彩鲜明",
-  "复古排版",
+  "插画趣味",
+  "复古印刷",
 ] as const;
+
+export const WEB_INDUSTRY_BUCKETS = [
+  "AI",
+  "SaaS",
+  "金融",
+  "电商",
+  "社交",
+  "出行",
+  "健康",
+  "效率工具",
+  "媒体内容",
+  "创意设计",
+] as const;
+
+export const WEB_INSPIRATION_LABEL_EN: Readonly<Record<string, string>> = {
+  // Full-site categories
+  "AI 与科技": "AI & Tech",
+  "SaaS 工具": "SaaS Tools",
+  "创意机构": "Creative Studios",
+  "个人作品集": "Portfolios",
+  "电商消费": "E-Commerce",
+  "文化内容": "Culture & Media",
+  "金融与空间": "Finance & Spatial",
+  // Web section categories
+  "Hero 首屏": "Hero",
+  "导航栏": "Navigation",
+  "特性与 Bento": "Features & Bento",
+  "定价页": "Pricing",
+  "CTA 召唤": "Call to Action",
+  "CTA 行动召唤": "Call to Action",
+  "页脚": "Footer",
+  "用户评价": "Testimonials",
+  "用户评价与信任": "Testimonials & Trust",
+  "FAQ 与表单": "FAQ & Forms",
+  "FAQ 与表单联系": "FAQ & Contact",
+  "404 与空状态": "404 & Empty States",
+  "背景与 Shader": "Backgrounds & Shaders",
+  "动态 Shader": "Animated Shaders",
+  "背景纹理": "Background Textures",
+  "Bento 网格": "Bento Grid",
+  "特性展示": "Feature Showcase",
+  "关于与团队": "About & Team",
+  "登录与注册": "Sign In & Sign Up",
+  "电商与消费": "E-Commerce & Consumer",
+  "开发与科技": "Dev & Tech",
+  "金融与 Web3": "Finance & Web3",
+  "建站模板": "Site Templates",
+  "健康与生活": "Health & Lifestyle",
+  "教育与内容": "Education & Media",
+  "建筑与空间": "Architecture & Spatial",
+  "OG 社交卡片": "OG Social Cards",
+  "品牌社媒视觉": "Brand Social Visuals",
+  "3D 与动效": "3D & Motion",
+  "UI 交互组件": "UI Components",
+  "图标字体与品牌": "Icons, Type & Brand",
+  "复古排版": "Retro Typography",
+  // B-end categories
+  "仪表盘工作台": "Dashboards",
+  "数据表格": "Data Tables",
+  "编辑器画布": "Editors & Canvas",
+  "设置与账单": "Settings & Billing",
+  "登录与引导": "Auth & Onboarding",
+  "弹窗与筛选": "Modals & Filters",
+  "空状态表单": "Empty States & Forms",
+  // Mobile categories
+  "首页核心页": "Home & Core",
+  "交互微动效": "Micro-Interactions",
+  "引导与登录": "Onboarding & Auth",
+  "付费墙订阅": "Paywalls & Subscriptions",
+  "AI 与对话": "AI & Chat",
+  "个人与设置": "Profile & Settings",
+  "搜索与发现": "Search & Discovery",
+  // Brand inspiration categories
+  "新品与功能发布": "Product & Feature Launches",
+  "品牌与活动海报": "Brand & Campaign Posters",
+  "数据与融资里程碑": "Metrics & Funding Milestones",
+  "OG 社交分享卡": "OG Social Cards",
+  "封面与社媒头图": "Covers & Social Banners",
+  "Logo 与字体": "Logos & Typography",
+  // Style buckets
+  "极简克制": "Minimal",
+  "编辑杂志": "Editorial",
+  "科技未来": "Futuristic Tech",
+  "3D 立体": "3D",
+  "毛玻璃": "Glassmorphism",
+  "插画趣味": "Playful Illustration",
+  "复古印刷": "Retro Print",
+  // Industry buckets
+  "AI": "AI",
+  "SaaS": "SaaS",
+  "金融": "Fintech",
+  "电商": "E-Commerce",
+  "社交": "Social",
+  "出行": "Mobility",
+  "健康": "Health",
+  "效率工具": "Productivity",
+  "媒体内容": "Media & Content",
+  "创意设计": "Creative & Design",
+  // Parser / fallback labels & sources
+  "极简留白": "Minimal Whitespace",
+  "暗黑科技": "Dark Tech",
+  "创意动效": "Creative Motion",
+  "色彩鲜明": "Vibrant Color",
+  "AI 产品": "AI Products",
+  "SaaS 应用": "SaaS Apps",
+  "作品集": "Portfolios",
+  "产品落地页": "Product Landing Pages",
+  "官网品牌": "Brand Websites",
+  "404 / 空状态": "404 & Empty States",
+  "移动端界面": "Mobile UI",
+  "Dark.Design（示例）": "Dark.Design (Sample)",
+};
+
+export type LocalizedWebInspirationFacet = PromptGalleryFacetValue & {
+  readonly label?: string | undefined;
+};
+
+function normalizeEnglishPunctuation(text: string): string {
+  return text
+    .replace(/：\s*/g, ": ")
+    .replace(/\s*－\s*/g, " - ")
+    .replace(/\s*・\s*/g, " · ")
+    .replace(/\s*（\s*/g, " (")
+    .replace(/\s*）/g, ")");
+}
+
+const TITLE_OVERRIDES_EN: Readonly<Record<string, string>> = {
+  "PETHROOM（ペスルーム）日本公式オンラインストア": "PETHROOM Japan Official Online Store",
+  "日更栏目《999 个小技巧，让你 Vibe 的产品更有质感》 (Nov 2026)":
+    "Daily Series: 999 Micro-Tips to Make Your Vibe-Coded Product Feel More Polished (Nov 2026)",
+  "Kitasenju Design / 北千住デザイン · OG": "Kitasenju Design · OG",
+};
+
+const DESCRIPTION_OVERRIDES_EN: Readonly<Record<string, string>> = {
+  "A video from Nov 4, 2026. 001–010 都在我主页，关注我，每天一个让产品更有质感的小技巧. A 39-second vertical video with about 131K views on X. Posted on X by 枯白啃设计. Main colour: blue.":
+    "A video from Nov 4, 2026 showcasing daily UI craft tips (episodes 001–010 on the creator's profile). A 39-second vertical video with about 131K views on X, posted by @kubai087. Main colour: blue.",
+};
+
+const FIXED_SUFFIX_DESCRIPTIONS_EN: Readonly<Record<string, string>> = {
+  "60fps 精选 iOS 交互动效": "Featured iOS interaction from 60fps",
+  "SaaSUI 真实 B 端产品界面": "Real B2B SaaS UI screen from SaaSUI",
+  "Siteinspire 精选整站灵感": "Featured full-site showcase on Siteinspire",
+  "Siteinspire 编辑与设计类精选整站灵感": "Editorial & design showcase on Siteinspire",
+  "SaaS Interface 精选 B 端页面": "Featured SaaS Interface screen",
+};
+
+const AUTHORED_INSPIRATION_PREFIX_EN: Readonly<Record<string, string>> = {
+  "移动端 App 界面设计灵感": "Mobile app UI design inspiration",
+  "桌面产品界面设计灵感": "Desktop product UI design inspiration",
+  "应用图标设计设计灵感": "App icon design inspiration",
+  "应用图标设计灵感": "App icon design inspiration",
+  "空间计算界面设计灵感": "Spatial computing UI design inspiration",
+  "智能手表界面设计灵感": "Smartwatch UI design inspiration",
+  "产品插画视觉设计灵感": "Product illustration visual inspiration",
+};
+
+const AUTHORED_INSPIRATION_SUFFIX_RE =
+  /^(移动端 App 界面设计灵感|桌面产品界面设计灵感|应用图标设计(?:设计)?灵感|空间计算界面设计灵感|智能手表界面设计灵感|产品插画视觉设计灵感)(?:（by\s+([^）]+)）)?$/;
+const SAAS_INTERFACE_SUFFIX_RE = /^SaaS Interface 精选 B 端页面\s*\(([^)]+)\)$/;
+const BACKGROUNDS_SUPPLY_RE =
+  /^(?:(.+?)\s+—\s+)?(.+?)\s+系列网页视觉背景素材\s*·\s*Backgrounds\.supply$/;
+
+function formatCuratorHandle(rawAuthor: string | undefined): string {
+  const trimmed = rawAuthor?.trim() ?? "";
+  if (!trimmed || trimmed === "@![" || trimmed === "![") return "";
+  const cleaned = trimmed.replace(/^@https?:\/\/(?:x|twitter)\.com\//i, "@");
+  return ` (by ${cleaned})`;
+}
+
+function translateDescriptionSuffix(suffix: string): string | null {
+  const fixed = FIXED_SUFFIX_DESCRIPTIONS_EN[suffix];
+  if (fixed) return fixed;
+
+  const saasInterfaceMatch = SAAS_INTERFACE_SUFFIX_RE.exec(suffix);
+  if (saasInterfaceMatch) {
+    return `Featured SaaS Interface screen (${saasInterfaceMatch[1]!.trim()})`;
+  }
+
+  const authoredMatch = AUTHORED_INSPIRATION_SUFFIX_RE.exec(suffix);
+  if (authoredMatch) {
+    const base = AUTHORED_INSPIRATION_PREFIX_EN[authoredMatch[1]!];
+    if (base) {
+      return `${base}${formatCuratorHandle(authoredMatch[2])}`;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Localizes a canonical web/brand inspiration category, style, industry, tag, or source label
+ * for display without mutating persisted keys.
+ */
+export function localizeWebInspirationLabel(value: string, locale?: string | null): string {
+  if (isLoomZhLocale(locale)) return value;
+  return WEB_INSPIRATION_LABEL_EN[value] ?? normalizeEnglishPunctuation(value);
+}
+
+/**
+ * Localizes an inspiration item title for non-Chinese UI locales while keeping canonical Chinese intact.
+ */
+export function localizeWebInspirationTitle(
+  title: string,
+  locale?: string | null,
+  titleEn?: string,
+): string {
+  if (isLoomZhLocale(locale)) return title;
+  if (titleEn && titleEn.trim()) return titleEn.trim();
+  const override = TITLE_OVERRIDES_EN[title];
+  if (override) return override;
+  return normalizeEnglishPunctuation(title);
+}
+
+/**
+ * Localizes an inspiration item description from Chinese curation templates into English.
+ */
+export function localizeWebInspirationDescription(
+  description: string | undefined,
+  locale?: string | null,
+  descriptionEn?: string,
+): string | undefined {
+  if (!description || isLoomZhLocale(locale)) return description;
+  if (descriptionEn && descriptionEn.trim()) return descriptionEn.trim();
+  const override = DESCRIPTION_OVERRIDES_EN[description];
+  if (override) return override;
+
+  const bgMatch = BACKGROUNDS_SUPPLY_RE.exec(description);
+  if (bgMatch) {
+    const prefix = bgMatch[1] ? `${localizeWebInspirationTitle(bgMatch[1], locale)} — ` : "";
+    return `${prefix}${bgMatch[2]!.trim()} web visual background asset · Backgrounds.supply`;
+  }
+
+  const sepIdx = description.lastIndexOf(" — ");
+  if (sepIdx >= 0) {
+    const prefix = description.slice(0, sepIdx);
+    const suffix = description.slice(sepIdx + 3).trim();
+    const translatedSuffix = translateDescriptionSuffix(suffix);
+    const localizedPrefix = localizeWebInspirationTitle(prefix, locale);
+    if (translatedSuffix) {
+      return `${localizedPrefix} — ${translatedSuffix}`;
+    }
+    return `${localizedPrefix} — ${normalizeEnglishPunctuation(suffix)}`;
+  }
+
+  const directSuffix = translateDescriptionSuffix(description.trim());
+  if (directSuffix) return directSuffix;
+
+  return normalizeEnglishPunctuation(description);
+}
 
 function sha1Short(input: string): string {
   return createHash("sha1").update(input).digest("hex").slice(0, 14);
@@ -172,8 +435,10 @@ function inferStyles(text: string, defaults: readonly string[] = []): string[] {
   const out = new Set<string>(defaults);
   if (/\b(minimal|clean|simple|white|monochrome|swiss)\b/.test(hay)) out.add("极简留白");
   if (/\b(dark|black|neon|cyber|obsidian|night)\b/.test(hay)) out.add("暗黑科技");
-  if (/\b(3d|animated|motion|webgl|interactive|scroll|playful|fun)\b/.test(hay)) out.add("创意动效");
-  if (/\b(editorial|magazine|typography|serif|brutalist|publishing|blog)\b/.test(hay)) out.add("编辑杂志");
+  if (/\b(3d|animated|motion|webgl|interactive|scroll|playful|fun)\b/.test(hay))
+    out.add("创意动效");
+  if (/\b(editorial|magazine|typography|serif|brutalist|publishing|blog)\b/.test(hay))
+    out.add("编辑杂志");
   if (/\b(blur|blurred|glass|translucent|frosted|gradient)\b/.test(hay)) out.add("毛玻璃");
   if (/\b(colorful|vibrant|illustrated|illustration|pastel|bold)\b/.test(hay)) out.add("色彩鲜明");
   if (out.size === 0) out.add("极简留白");
@@ -183,9 +448,11 @@ function inferStyles(text: string, defaults: readonly string[] = []): string[] {
 function inferFullSiteCategory(text: string, fallback: string): string {
   const hay = text.toLowerCase();
   if (/\b(ai|llm|agent|gpt|copilot|machine learning|neural|model)\b/.test(hay)) return "AI 产品";
-  if (/\b(saas|dashboard|software|platform|analytics|devtool|developer|cloud|api|app)\b/.test(hay)) return "SaaS 应用";
+  if (/\b(saas|dashboard|software|platform|analytics|devtool|developer|cloud|api|app)\b/.test(hay))
+    return "SaaS 应用";
   if (/\b(studio|agency|creative|design studio|labs|collective)\b/.test(hay)) return "创意机构";
-  if (/\b(portfolio|designer|engineer|architect|personal|freelance|photographer)\b/.test(hay)) return "作品集";
+  if (/\b(portfolio|designer|engineer|architect|personal|freelance|photographer)\b/.test(hay))
+    return "作品集";
   if (/\b(landing|launch|waitlist|product|startup)\b/.test(hay)) return "产品落地页";
   return fallback;
 }
@@ -244,8 +511,7 @@ function parseDarkDesign(html: string, fetchedAt: number): WebInspirationItem[] 
 function parse404sDesign(html: string, fetchedAt: number): WebInspirationItem[] {
   const items: WebInspirationItem[] = [];
   const seen = new Set<string>();
-  const blockRe =
-    /data-gallery-item([^>]*)>([\s\S]{0,2200}?)(?=data-gallery-item|<\/section>|$)/gi;
+  const blockRe = /data-gallery-item([^>]*)>([\s\S]{0,2200}?)(?=data-gallery-item|<\/section>|$)/gi;
   let match: RegExpExecArray | null;
   while ((match = blockRe.exec(html)) !== null) {
     const attrs = match[1] ?? "";
@@ -264,16 +530,18 @@ function parse404sDesign(html: string, fetchedAt: number): WebInspirationItem[] 
     if (!imgSrc) continue;
     const thumbnailUrl = decodeHtmlEntities(imgSrc);
     const liveUrl = cleanExternalUrl(extUrl);
-    const detailUrl = detailSlug ? `https://www.404s.design${detailSlug}` : "https://www.404s.design/";
+    const detailUrl = detailSlug
+      ? `https://www.404s.design${detailSlug}`
+      : "https://www.404s.design/";
     const dedupKey = normalizeUrlKey(liveUrl || detailUrl || thumbnailUrl);
     if (seen.has(dedupKey)) continue;
     seen.add(dedupKey);
 
-    const rawTitle = decodeHtmlEntities(ariaLabel || detailSlug?.replace(/^\/sites\//, "") || "404 页面");
+    const rawTitle = decodeHtmlEntities(
+      ariaLabel || detailSlug?.replace(/^\/sites\//, "") || "404 页面",
+    );
     const title = rawTitle.replace(/\s+404\s+page$/i, "").trim() + " · 404";
-    const filterTokens = filterName
-      .split(/\s+/)
-      .filter((t) => t && !t.startsWith("color-"));
+    const filterTokens = filterName.split(/\s+/).filter((t) => t && !t.startsWith("color-"));
     const styles = inferStyles(filterName, ["创意动效"]);
 
     items.push({
@@ -346,8 +614,9 @@ function parsePricingPages(html: string, fetchedAt: number): WebInspirationItem[
   for (const block of blocks) {
     const snippet = block.slice(0, 2600);
     const title = decodeHtmlEntities(/aria-label="([^"]+)"/i.exec(snippet)?.[1] ?? "");
-    const imgSrc =
-      /<img[^>]+src="(https:\/\/cdn\.prod\.website-files\.com\/[^"]+)"/i.exec(snippet)?.[1];
+    const imgSrc = /<img[^>]+src="(https:\/\/cdn\.prod\.website-files\.com\/[^"]+)"/i.exec(
+      snippet,
+    )?.[1];
     const detailSlug = /href="(\/sites\/[^"]+)"/i.exec(snippet)?.[1];
     const extUrl =
       /<a\s+href="(https?:\/\/[^"]+)"[^>]*class="button tertiary/i.exec(snippet)?.[1] ??
@@ -390,8 +659,9 @@ function parseFooterDesign(html: string, fetchedAt: number): WebInspirationItem[
   for (const block of blocks) {
     const snippet = block.slice(0, 2200);
     const title = decodeHtmlEntities(/aria-label="([^"]+)"/i.exec(snippet)?.[1] ?? "");
-    const imgSrc =
-      /<img[^>]+src="(https:\/\/cdn\.prod\.website-files\.com\/[^"]+)"/i.exec(snippet)?.[1];
+    const imgSrc = /<img[^>]+src="(https:\/\/cdn\.prod\.website-files\.com\/[^"]+)"/i.exec(
+      snippet,
+    )?.[1];
     const detailSlug = /href="(\/sites\/[^"]+)"/i.exec(snippet)?.[1];
     const extUrl =
       /<a[^>]+href="(https?:\/\/(?!www\.google\.com|cdn\.prod\.website-files|footr\.substack)[^"]+)"/i.exec(
@@ -411,7 +681,9 @@ function parseFooterDesign(html: string, fetchedAt: number): WebInspirationItem[
       scope: "module",
       carrier: liveUrl ? "live-page" : "screenshot",
       ...(liveUrl ? { liveUrl } : {}),
-      detailUrl: detailSlug ? `https://www.footer.design${detailSlug}` : "https://www.footer.design/",
+      detailUrl: detailSlug
+        ? `https://www.footer.design${detailSlug}`
+        : "https://www.footer.design/",
       category: "页脚",
       styles: inferStyles(title, ["极简留白"]),
       tags: ["Footer"],
@@ -537,17 +809,25 @@ export class WebInspirationService {
   private readonly canonicalModuleCategories: readonly string[];
   private readonly disableInlineFallback: boolean;
   private inflight: Promise<void> | null = null;
-  private fileCache: { mtimeMs: number; size: number; data: StoredWebInspirationFile } | null = null;
+  private fileCache: { mtimeMs: number; size: number; data: StoredWebInspirationFile } | null =
+    null;
   private imageMem = new Map<string, { contentType: string; body: Buffer }>();
   private imageMemBytes = 0;
   private imageInflight = new Map<string, Promise<{ contentType: string; body: Buffer } | null>>();
 
-  constructor(private readonly dataDir: string, options: WebInspirationServiceOptions = {}) {
+  constructor(
+    private readonly dataDir: string,
+    options: WebInspirationServiceOptions = {},
+  ) {
     this.filePath = path.join(this.dataDir, options.fileName ?? "web-inspiration.json");
     this.thumbsDir = path.join(this.dataDir, "thumbs");
-    this.imageApiPrefix = (options.imageApiPrefix ?? "/api/loom/inspiration/web/image").replace(/\/+$/, "");
+    this.imageApiPrefix = (options.imageApiPrefix ?? "/api/loom/inspiration/web/image").replace(
+      /\/+$/,
+      "",
+    );
     this.mirrorBaseResolver = options.mirrorBaseResolver ?? resolveWebInspirationMirrorBase;
-    this.canonicalFullSiteCategories = options.canonicalFullSiteCategories ?? WEB_FULL_SITE_CATEGORIES;
+    this.canonicalFullSiteCategories =
+      options.canonicalFullSiteCategories ?? WEB_FULL_SITE_CATEGORIES;
     this.canonicalModuleCategories = options.canonicalModuleCategories ?? WEB_MODULE_CATEGORIES;
     this.disableInlineFallback = options.disableInlineFallback === true;
   }
@@ -584,7 +864,10 @@ export class WebInspirationService {
       if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) return null;
       return {
         schemaVersion: 1,
-        updatedAt: typeof parsed.updatedAt === "string" && parsed.updatedAt ? parsed.updatedAt : new Date().toISOString(),
+        updatedAt:
+          typeof parsed.updatedAt === "string" && parsed.updatedAt
+            ? parsed.updatedAt
+            : new Date().toISOString(),
         items: parsed.items,
         sourceStatus: parsed.sourceStatus ?? {},
       };
@@ -636,7 +919,9 @@ export class WebInspirationService {
       candidates.push(`${mirrorBase}/images/${encodeURIComponent(filename)}`);
     }
     const stored = this.readFile();
-    const matched = stored?.items.find((it) => extractMirrorImageFilename(it.imagePath) === filename);
+    const matched = stored?.items.find(
+      (it) => extractMirrorImageFilename(it.imagePath) === filename,
+    );
     if (matched?.thumbnailUrl && /^https?:\/\//i.test(matched.thumbnailUrl)) {
       candidates.push(matched.thumbnailUrl);
     }
@@ -652,15 +937,21 @@ export class WebInspirationService {
           },
         });
         if (!res.ok) continue;
-        const ct = (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+        const ct =
+          (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
         if (ct && (!ct.startsWith("image/") || ct === "image/svg+xml")) continue;
         const body = Buffer.from(await res.arrayBuffer());
         if (body.byteLength === 0 || body.byteLength > WEB_IMAGE_MAX_BYTES) continue;
-        const val = { contentType: ct.startsWith("image/") ? ct : mimeFromImageFilename(filename), body };
+        const val = {
+          contentType: ct.startsWith("image/") ? ct : mimeFromImageFilename(filename),
+          body,
+        };
         this.rememberImage(filename, val);
         try {
           await fsPromises.mkdir(this.thumbsDir, { recursive: true });
-          await fsPromises.writeFile(diskPath, body);
+          const tmpImg = `${diskPath}.tmp.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
+          await fsPromises.writeFile(tmpImg, body);
+          await fsPromises.rename(tmpImg, diskPath);
         } catch {
           // best-effort disk write-through
         }
@@ -694,7 +985,7 @@ export class WebInspirationService {
 
   private writeFile(data: StoredWebInspirationFile): void {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    const tmp = `${this.filePath}.tmp`;
+    const tmp = `${this.filePath}.tmp.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
     fs.renameSync(tmp, this.filePath);
     try {
@@ -773,7 +1064,10 @@ export class WebInspirationService {
     });
   }
 
-  async refresh(query: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+  async refresh(
+    query: WebInspirationQueryInput & { readonly locale?: string | null } = {},
+    options: { locale?: string | null } = {},
+  ): Promise<WebInspirationResponse> {
     if (!this.inflight) {
       this.inflight = this.runRefresh().finally(() => {
         this.inflight = null;
@@ -784,16 +1078,25 @@ export class WebInspirationService {
     } catch {
       // non-fatal; return whatever is stored
     }
-    return this.search(query, { triggerAutoRefresh: false });
+    return this.search(query, {
+      triggerAutoRefresh: false,
+      locale: options.locale ?? query.locale,
+    });
   }
 
   search(
-    query: WebInspirationQueryInput = {},
-    options: { triggerAutoRefresh?: boolean } = {},
+    query: WebInspirationQueryInput & { readonly locale?: string | null } = {},
+    options: { triggerAutoRefresh?: boolean; locale?: string | null } = {},
   ): WebInspirationResponse {
+    const locale = options.locale ?? query.locale;
+    const isZh = isLoomZhLocale(locale);
     const stored = this.readFile();
     const updatedMs = stored?.updatedAt ? Date.parse(stored.updatedAt) : NaN;
-    const isStale = !stored || stored.items.length === 0 || !Number.isFinite(updatedMs) || Date.now() - updatedMs > STALE_MS;
+    const isStale =
+      !stored ||
+      stored.items.length === 0 ||
+      !Number.isFinite(updatedMs) ||
+      Date.now() - updatedMs > STALE_MS;
 
     if (options.triggerAutoRefresh !== false && isStale && !this.inflight) {
       this.inflight = this.runRefresh()
@@ -805,13 +1108,54 @@ export class WebInspirationService {
 
     const allItems = stored?.items ?? [];
 
+    const resolvePlatform = (it: WebInspirationItem): WebInspirationPlatform => {
+      if (it.platform === "web" || it.platform === "mobile") return it.platform;
+      if (
+        it.category === "移动端界面" ||
+        it.sourceId === "60fps" ||
+        it.sourceId === "screensdesign"
+      ) {
+        return "mobile";
+      }
+      return "web";
+    };
+
+    const resolveWebScope = (it: WebInspirationItem): WebInspirationWebScope | undefined => {
+      if (resolvePlatform(it) === "mobile") return undefined;
+      if (it.webScope === "full-site" || it.webScope === "section" || it.webScope === "b-end") {
+        return it.webScope;
+      }
+      if (it.scope === "full-site") return "full-site";
+      if (
+        it.sourceId === "saasinterface" ||
+        it.sourceId === "saasui" ||
+        it.sourceId === "appinspo"
+      ) {
+        return "b-end";
+      }
+      return "section";
+    };
+
+    const resolveTone = (it: WebInspirationItem): WebInspirationTone => {
+      if (it.tone === "light" || it.tone === "dark") return it.tone;
+      return it.styles.includes("暗黑科技") || it.styles.includes("科技未来") ? "dark" : "light";
+    };
+
     // Compute top-level facets on full dataset
     const fullSiteItems = allItems.filter((i) => i.scope === "full-site");
     const moduleItems = allItems.filter((i) => i.scope === "module");
+    const webItems = allItems.filter((i) => resolvePlatform(i) === "web");
+    const mobileItems = allItems.filter((i) => resolvePlatform(i) === "mobile");
+    const webFullSiteItems = webItems.filter((i) => resolveWebScope(i) === "full-site");
+    const webSectionItems = webItems.filter((i) => resolveWebScope(i) === "section");
+    const webBEndItems = webItems.filter((i) => resolveWebScope(i) === "b-end");
     const liveItems = allItems.filter((i) => i.carrier === "live-page");
     const screenshotItems = allItems.filter((i) => i.carrier === "screenshot");
 
-    const countBy = (list: readonly WebInspirationItem[], keyFn: (i: WebInspirationItem) => string) => {
+    const countBy = (
+      list: readonly WebInspirationItem[],
+      keyFn: (i: WebInspirationItem) => string,
+    ) => {
       const m = new Map<string, number>();
       for (const it of list) {
         const k = keyFn(it);
@@ -824,30 +1168,27 @@ export class WebInspirationService {
     const modCatMap = countBy(moduleItems, (i) => i.category);
     const sourceCountMap = countBy(allItems, (i) => i.sourceId);
 
-    const styleCountMap = new Map<string, number>();
-    for (const it of allItems) {
-      for (const s of it.styles) {
-        styleCountMap.set(s, (styleCountMap.get(s) ?? 0) + 1);
-      }
-    }
-
     const buildOrderedFacets = (
       canonical: readonly string[],
       counts: ReadonlyMap<string, number>,
-    ): PromptGalleryFacetValue[] => {
+    ): LocalizedWebInspirationFacet[] => {
+      const formatFacet = (value: string, count: number): LocalizedWebInspirationFacet =>
+        isZh
+          ? { value, count }
+          : { value, label: localizeWebInspirationLabel(value, locale), count };
       const seen = new Set<string>();
-      const ordered: PromptGalleryFacetValue[] = [];
+      const ordered: LocalizedWebInspirationFacet[] = [];
       for (const value of canonical) {
         const count = counts.get(value) ?? 0;
         if (count > 0) {
-          ordered.push({ value, count });
+          ordered.push(formatFacet(value, count));
           seen.add(value);
         }
       }
-      const extras: PromptGalleryFacetValue[] = [];
+      const extras: LocalizedWebInspirationFacet[] = [];
       for (const [value, count] of counts.entries()) {
         if (!seen.has(value) && count > 0) {
-          extras.push({ value, count });
+          extras.push(formatFacet(value, count));
         }
       }
       extras.sort((a, b) => b.count - a.count);
@@ -856,7 +1197,49 @@ export class WebInspirationService {
 
     const fullSiteCategories = buildOrderedFacets(this.canonicalFullSiteCategories, fullCatMap);
     const moduleCategories = buildOrderedFacets(this.canonicalModuleCategories, modCatMap);
+
+    // Contextual scope subset (used for linked categories, toneCounts, styles, industries)
+    let scopedBase = allItems;
+    if (query.platform === "web" || query.platform === "mobile") {
+      scopedBase = scopedBase.filter((i) => resolvePlatform(i) === query.platform);
+    }
+    if (
+      query.platform !== "mobile" &&
+      (query.webScope === "full-site" || query.webScope === "section" || query.webScope === "b-end")
+    ) {
+      scopedBase = scopedBase.filter((i) => resolveWebScope(i) === query.webScope);
+    }
+    if (query.scope === "full-site" || query.scope === "module") {
+      scopedBase = scopedBase.filter((i) => i.scope === query.scope);
+    }
+
+    const activeCatMap = countBy(scopedBase, (i) => i.category);
+    const activeCatCanonical =
+      query.platform === "mobile"
+        ? MOBILE_CATEGORIES
+        : query.webScope === "full-site"
+          ? this.canonicalFullSiteCategories
+          : query.webScope === "section"
+            ? WEB_SECTION_CATEGORIES
+            : query.webScope === "b-end"
+              ? WEB_B_END_CATEGORIES
+              : [...this.canonicalFullSiteCategories, ...this.canonicalModuleCategories];
+    const categories =
+      query.platform === "mobile" || (query.webScope && query.webScope !== "all")
+        ? buildOrderedFacets(activeCatCanonical, activeCatMap)
+        : buildOrderedFacets(activeCatCanonical, activeCatMap).sort((a, b) => b.count - a.count);
+
+    const styleCountMap = new Map<string, number>();
+    for (const it of scopedBase) {
+      for (const s of it.styles) {
+        styleCountMap.set(s, (styleCountMap.get(s) ?? 0) + 1);
+      }
+    }
     const styles = buildOrderedFacets(WEB_STYLE_BUCKETS, styleCountMap);
+    const industryCountMap = countBy(scopedBase, (i) => i.industry ?? "");
+    const industries = buildOrderedFacets(WEB_INDUSTRY_BUCKETS, industryCountMap);
+    const toneLightCount = scopedBase.filter((i) => resolveTone(i) === "light").length;
+    const toneDarkCount = scopedBase.length - toneLightCount;
 
     const sourceMeta = new Map<string, { name: string; scope: WebInspirationScope }>();
     for (const it of allItems) {
@@ -869,7 +1252,7 @@ export class WebInspirationService {
         const st = stored?.sourceStatus?.[id];
         return {
           id,
-          name: meta.name,
+          name: isZh ? meta.name : localizeWebInspirationLabel(meta.name, locale),
           scope: meta.scope,
           count: sourceCountMap.get(id) ?? 0,
           ...(st ? { ok: st.ok, ...(st.error ? { error: st.error } : {}) } : {}),
@@ -878,10 +1261,7 @@ export class WebInspirationService {
       .sort((a, b) => b.count - a.count);
 
     // Apply filters
-    let filtered = allItems;
-    if (query.scope === "full-site" || query.scope === "module") {
-      filtered = filtered.filter((i) => i.scope === query.scope);
-    }
+    let filtered = scopedBase;
     if (query.carrier === "live-page" || query.carrier === "screenshot") {
       filtered = filtered.filter((i) => i.carrier === query.carrier);
     }
@@ -889,9 +1269,16 @@ export class WebInspirationService {
       const cat = query.category.trim();
       filtered = filtered.filter((i) => i.category === cat);
     }
+    if (query.tone === "light" || query.tone === "dark") {
+      filtered = filtered.filter((i) => resolveTone(i) === query.tone);
+    }
     if (query.style?.trim()) {
       const st = query.style.trim();
       filtered = filtered.filter((i) => i.styles.includes(st));
+    }
+    if (query.industry?.trim()) {
+      const ind = query.industry.trim();
+      filtered = filtered.filter((i) => i.industry === ind);
     }
     if (query.sourceId?.trim()) {
       const sid = query.sourceId.trim();
@@ -900,13 +1287,26 @@ export class WebInspirationService {
     if (query.q?.trim()) {
       const q = query.q.trim().toLowerCase();
       filtered = filtered.filter((i) => {
+        const raw = i as WebInspirationItem & {
+          readonly titleEn?: string;
+          readonly descriptionEn?: string;
+        };
         const hay = [
           i.title,
+          raw.titleEn,
+          localizeWebInspirationTitle(i.title, "en", raw.titleEn),
           i.description,
+          raw.descriptionEn,
+          localizeWebInspirationDescription(i.description, "en", raw.descriptionEn),
           i.category,
+          localizeWebInspirationLabel(i.category, "en"),
+          i.industry,
+          i.industry ? localizeWebInspirationLabel(i.industry, "en") : undefined,
           i.sourceName,
           ...i.styles,
+          ...i.styles.map((s) => localizeWebInspirationLabel(s, "en")),
           ...i.tags,
+          ...i.tags.map((t) => localizeWebInspirationLabel(t, "en")),
           i.liveUrl,
         ]
           .filter(Boolean)
@@ -917,18 +1317,39 @@ export class WebInspirationService {
     }
 
     const ordered =
-      query.sort === "random"
-        ? seededShuffle(filtered, query.seed ?? Date.now())
-        : filtered;
+      query.sort === "random" ? seededShuffle(filtered, query.seed ?? Date.now()) : filtered;
 
     const offset = Math.max(0, Math.floor(query.offset ?? 0));
     const limit = Math.min(300, Math.max(1, Math.floor(query.limit ?? 120)));
     const resolvedItems = ordered.slice(offset, offset + limit).map((item) => {
       const filename = extractMirrorImageFilename(item.imagePath);
-      if (!filename) return item;
+      const rawItem = item as WebInspirationItem & {
+        readonly titleEn?: string;
+        readonly descriptionEn?: string;
+      };
+      const { titleEn, descriptionEn, ...baseItem } = rawItem;
+      const localizedTitle = isZh
+        ? item.title
+        : localizeWebInspirationTitle(item.title, locale, titleEn);
+      const localizedDescription = isZh
+        ? item.description
+        : localizeWebInspirationDescription(item.description, locale, descriptionEn);
+      const localizedTags = isZh
+        ? item.tags
+        : [...new Set(item.tags.map((tag) => localizeWebInspirationLabel(tag, locale)))];
+
       return {
-        ...item,
-        thumbnailUrl: `${this.imageApiPrefix}/${encodeURIComponent(filename)}`,
+        ...baseItem,
+        ...(filename
+          ? { thumbnailUrl: `${this.imageApiPrefix}/${encodeURIComponent(filename)}` }
+          : {}),
+        ...(!isZh
+          ? {
+              title: localizedTitle,
+              ...(localizedDescription !== undefined ? { description: localizedDescription } : {}),
+              tags: localizedTags,
+            }
+          : {}),
       };
     });
 
@@ -940,14 +1361,31 @@ export class WebInspirationService {
         fullSite: fullSiteItems.length,
         module: moduleItems.length,
       },
+      platformCounts: {
+        web: webItems.length,
+        mobile: mobileItems.length,
+      },
+      webScopeCounts: {
+        all: webItems.length,
+        fullSite: webFullSiteItems.length,
+        section: webSectionItems.length,
+        bEnd: webBEndItems.length,
+      },
+      toneCounts: {
+        all: scopedBase.length,
+        light: toneLightCount,
+        dark: toneDarkCount,
+      },
       carrierCounts: {
         all: allItems.length,
         livePage: liveItems.length,
         screenshot: screenshotItems.length,
       },
+      categories,
       fullSiteCategories,
       moduleCategories,
       styles,
+      industries,
       sources,
       updatedAt: stored?.updatedAt ?? null,
       refreshing: this.inflight !== null,

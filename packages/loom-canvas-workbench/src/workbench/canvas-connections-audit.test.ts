@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { canvasConnectionError } from "./canvas-edge-rules";
 import {
+  canvasConnectionError,
+  isDataFlowCanvasEdge,
+  isProvenanceCanvasEdge,
+  isStructuralCanvasEdge,
+  resolveCanvasEdgeKind,
+} from "./canvas-edge-rules";
+import {
+  classifyCanvasAttachmentMedia,
   extractReadableCanvasAttachmentText,
+  linkedAttachmentsByTarget,
+  mergeCanvasAttachments,
   resolveCanvasSourceAttachments,
 } from "./canvas-linked-attachments";
+import { deriveImageLineage } from "./image-generation-lineage";
 import {
   excludedCanvasDownstreamKinds,
   isCanvasNodeConnectionAllowed,
@@ -59,13 +69,16 @@ describe("canvas connection rules", () => {
     expect(excludedCanvasDownstreamKinds("text")).toContain("clip");
   });
 
-  it("rejects incoming links into pure source nodes (sketch, browser) and storyboard -> storyboard", () => {
+  it("rejects incoming links into pure source nodes (sketch, browser, design-system) and storyboard -> storyboard", () => {
     expect(canvasConnectionError({ source: "t1", target: "s1" }, [], "text", "sketch")).toContain(
       "白板卡片暂不支持连入上游内容",
     );
     expect(canvasConnectionError({ source: "t1", target: "b1" }, [], "text", "browser")).toContain(
       "浏览器卡片暂不支持连入上游内容",
     );
+    expect(
+      canvasConnectionError({ source: "t1", target: "ds1" }, [], "text", "design-system"),
+    ).toContain("设计规范卡暂不支持连入上游内容");
     expect(
       canvasConnectionError({ source: "sb1", target: "sb2" }, [], "storyboard", "storyboard"),
     ).toContain("镜头脚本暂不支持连入另一张镜头脚本");
@@ -100,5 +113,79 @@ describe("canvas connection rules", () => {
     });
     expect(attachments).toHaveLength(1);
     expect(attachments[0]?.validationError).toContain("请先重新导出视频");
+  });
+});
+
+describe("unified 3-kind edge taxonomy & media classification", () => {
+  it("classifies data, provenance, and structural edges consistently including legacy flags", () => {
+    const dataEdge = { id: "e-a-b" };
+    const provEdge = { id: "edge-browser-img", data: { edgeKind: "provenance", skipSourceContext: true } };
+    const legacyProvEdge = { id: "e-legacy-skip", data: { skipSourceContext: true } };
+    const legacyBrowserEdge = { id: "edge-basic-browser-abc-img-1" };
+    const structEdge = { id: "chain-storyboard-1" };
+
+    expect(resolveCanvasEdgeKind(dataEdge)).toBe("data");
+    expect(isDataFlowCanvasEdge(dataEdge)).toBe(true);
+    expect(resolveCanvasEdgeKind(provEdge)).toBe("provenance");
+    expect(isProvenanceCanvasEdge(provEdge)).toBe(true);
+    expect(resolveCanvasEdgeKind(legacyProvEdge)).toBe("provenance");
+    expect(resolveCanvasEdgeKind(legacyBrowserEdge)).toBe("provenance");
+    expect(resolveCanvasEdgeKind(structEdge)).toBe("structural");
+    expect(isStructuralCanvasEdge(structEdge)).toBe(true);
+  });
+
+  it("never passes upstream attachments over provenance, structural, or paused edges", () => {
+    const result = linkedAttachmentsByTarget({
+      edges: [
+        { id: "e-data", source: "t1", target: "target-data" },
+        { id: "e-prov", source: "t1", target: "target-prov", data: { edgeKind: "provenance", skipSourceContext: true } },
+        { id: "chain-1", source: "t1", target: "target-struct" },
+        { id: "e-paused", source: "t1", target: "target-paused", data: { paused: true } },
+      ],
+      basicNodes: [{ id: "t1", kind: "text", title: "文案", text: "测试内容" }],
+      images: [],
+    });
+
+    expect(result.get("target-data")).toHaveLength(1);
+    expect(result.get("target-prov")).toBeUndefined();
+    expect(result.get("target-struct")).toBeUndefined();
+    expect(result.get("target-paused")).toBeUndefined();
+  });
+
+  it("classifies binary video/audio separately from text so they are never read as plain text", () => {
+    expect(classifyCanvasAttachmentMedia({ mimeType: "video/mp4", path: "videos/demo.mp4" })).toBe("video");
+    expect(classifyCanvasAttachmentMedia({ mimeType: "", path: "clips/cut.mov" })).toBe("video");
+    expect(classifyCanvasAttachmentMedia({ mimeType: "audio/mpeg", path: "audio/bgm.mp3" })).toBe("audio");
+    expect(classifyCanvasAttachmentMedia({ mimeType: "image/png", path: "images/hero.png" })).toBe("image");
+    expect(classifyCanvasAttachmentMedia({ mimeType: "text/markdown", path: "docs/brief.md" })).toBe("text");
+  });
+
+  it("derives provenance edges for all image derivatives (cutout, annotated, and generated follow-ups)", () => {
+    const lineage = deriveImageLineage({
+      images: [
+        { id: "img-1" },
+        { id: "cutout-1", parentImageId: "img-1", assetKind: "cutout" },
+        { id: "img-annotated-1", parentImageId: "img-1" },
+        { id: "img-child-1", parentImageId: "img-1", assetKind: "generated" },
+      ],
+    });
+    const byTarget = new Map(lineage.edges.map((e) => [e.target, e]));
+    expect(byTarget.get("cutout-1")?.data).toEqual({ edgeKind: "provenance", skipSourceContext: true });
+    expect(byTarget.get("img-annotated-1")?.data).toEqual({ edgeKind: "provenance", skipSourceContext: true });
+    expect(byTarget.get("img-child-1")?.data).toEqual({ edgeKind: "provenance", skipSourceContext: true });
+  });
+
+  it("merges linked and local attachments cleanly with linked precedence", () => {
+    const merged = mergeCanvasAttachments(
+      [{ sourceNodeId: "src-1", name: "shared.png", path: "inputs/shared.png", mimeType: "image/png", size: 100 }],
+      [
+        { sourceNodeId: "", name: "shared.png", path: "inputs/shared.png", mimeType: "image/png", size: 100 },
+        { sourceNodeId: "", name: "extra.md", path: "inputs/extra.md", mimeType: "text/markdown", size: 50 },
+      ],
+    );
+    expect(merged).toHaveLength(2);
+    expect(merged[0]?.sourceNodeId).toBe("src-1");
+    expect(merged[1]?.sourceNodeId).toBe("");
+    expect(merged[1]?.path).toBe("inputs/extra.md");
   });
 });

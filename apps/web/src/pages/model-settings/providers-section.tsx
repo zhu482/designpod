@@ -1,7 +1,11 @@
+import { t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { LoomCliProviderId, LoomCliProviderStatus } from "@loom/contracts/ipc";
 import { useListSearch } from "@opendesignbot/chat-ui/hooks";
-import { MAX_MODEL_CONNECTION_LABEL, OPENAI_COMPATIBLE_PROVIDER_ID } from "@opendesignbot/contracts";
+import {
+  MAX_MODEL_CONNECTION_LABEL,
+  OPENAI_COMPATIBLE_PROVIDER_ID,
+} from "@opendesignbot/contracts";
 import {
   Button,
   Command,
@@ -34,12 +38,29 @@ function isLocalBaseUrl(baseUrl?: string): boolean {
   );
 }
 
+const OFFICIAL_CODING_PLAN_PROVIDER_IDS = new Set([
+  "kimi-coding",
+  "opencode-go",
+  "qwen-token-plan",
+  "qwen-token-plan-cn",
+  "qwen-token-plan-individual",
+  "qwen-token-plan-individual-cn",
+  "xiaomi-token-plan-ams",
+  "xiaomi-token-plan-cn",
+  "xiaomi-token-plan-sgp",
+  "zai",
+  "zai-coding-cn",
+]);
+
 function credentialSourceBadge(credential: ModelCredential): string | null {
-  if (credential.authKind === "oauth") return "订阅";
+  if (credential.authKind === "oauth") return coreT`Subscription`;
   if (credential.baseUrl) {
-    return isLocalBaseUrl(credential.baseUrl) ? "本地" : "兼容接口";
+    if (isLocalBaseUrl(credential.baseUrl)) return coreT`Local`;
+    if (/coding|token-plan/i.test(credential.baseUrl)) return coreT`Plan`;
+    return coreT`Custom`;
   }
-  if (credential.authKind === "openai_compatible") return "兼容接口";
+  if (OFFICIAL_CODING_PLAN_PROVIDER_IDS.has(credential.provider)) return coreT`Plan`;
+  if (credential.authKind === "openai_compatible") return coreT`Custom`;
   if (credential.authKind === "api_key") return "API";
   return null;
 }
@@ -53,12 +74,20 @@ function isCustomApiProvider(provider: ConnectableProvider): boolean {
 }
 
 function providerDisplayName(provider: ConnectableProvider): string {
-  return isCustomApiProvider(provider) ? "自定义 API（OpenAI / Anthropic 兼容）" : provider.name;
+  return isCustomApiProvider(provider)
+    ? coreT`Custom API (OpenAI / Anthropic Compatible)`
+    : provider.name;
 }
 
 /** Every connection the member has, with the way to add another, even for a connected provider. */
 export function ProvidersSection({
   heading,
+  sectionTestId = "model-providers",
+  headerAction,
+  emptyMessage,
+  emptyActionLabel,
+  onEmptyAction,
+  hideAddRow = false,
   credentials,
   readyCliProviders = [],
   togglingCliId,
@@ -75,6 +104,12 @@ export function ProvidersSection({
   panel,
 }: {
   heading?: ReactNode;
+  sectionTestId?: string;
+  headerAction?: ReactNode;
+  emptyMessage?: string;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
+  hideAddRow?: boolean;
   credentials: ModelCredential[];
   readyCliProviders?: readonly LoomCliProviderStatus[];
   togglingCliId?: LoomCliProviderId | null;
@@ -142,19 +177,22 @@ export function ProvidersSection({
       : [];
 
   return (
-    <section className="mb-8" data-testid="model-providers">
+    <section className="mb-8" data-testid={sectionTestId}>
       <div className="mb-2 flex items-center justify-between gap-3 px-0.5">
         <SectionHeading className="mb-0">{heading ?? <Trans>Providers</Trans>}</SectionHeading>
-        {externalQuery === undefined && credentials.length >= 4 ? (
-          <div className="w-44">
-            <ListSearchInput
-              query={search}
-              setQuery={setSearch}
-              label={t`Search providers`}
-              placeholder={t`Search`}
-            />
-          </div>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {externalQuery === undefined && credentials.length >= 4 ? (
+            <div className="w-44">
+              <ListSearchInput
+                query={search}
+                setQuery={setSearch}
+                label={t`Search providers`}
+                placeholder={t`Search`}
+              />
+            </div>
+          ) : null}
+          {headerAction}
+        </div>
       </div>
       <ul className="overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
         {visibleCredentials.map((credential) => {
@@ -184,7 +222,7 @@ export function ProvidersSection({
                   labelTestId="provider-row-name"
                 >
                   {sourceBadge ? (
-                    <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
+                    <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-label font-medium text-muted-foreground">
                       {sourceBadge}
                     </span>
                   ) : null}
@@ -212,7 +250,7 @@ export function ProvidersSection({
                       togglingCredentialId === credential.id ||
                       !onToggleCredentialEnabled
                     }
-                    aria-label={`启用 ${displayName}`}
+                    aria-label={t`Enable ${displayName}`}
                     data-testid={`credential-toggle-${credential.id}`}
                     onCheckedChange={(checked) =>
                       onToggleCredentialEnabled?.(credential.id, checked)
@@ -238,25 +276,25 @@ export function ProvidersSection({
                 label={item.name}
                 labelTestId="cli-provider-row-name"
               >
-                <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
-                  本机 CLI
+                <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-label font-medium text-muted-foreground">
+                  {t`Local CLI`}
                 </span>
                 {item.runtimeSupported && item.category === "both" ? (
-                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[12px] font-medium text-foreground">
-                    对话 & 生图
+                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-label font-medium text-foreground">
+                    {t`Chat & Image`}
                   </span>
                 ) : !item.runtimeSupported && item.category === "both" ? (
-                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-[12px] font-medium text-foreground">
-                    生图就绪
+                  <span className="shrink-0 rounded-full bg-accent px-2.5 py-0.5 text-label font-medium text-foreground">
+                    {t`Image Ready`}
                   </span>
                 ) : !item.runtimeSupported ? (
-                  <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
-                    仅管理
+                  <span className="shrink-0 rounded-full bg-secondary/85 px-2.5 py-0.5 text-label font-medium text-muted-foreground">
+                    {t`Manage Only`}
                   </span>
                 ) : null}
                 {item.updateAvailable && item.latestVersion ? (
-                  <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-[12px] font-medium text-primary-foreground">
-                    可更新 v{item.latestVersion}
+                  <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-label font-medium text-primary-foreground">
+                    {t`Update v${item.latestVersion}`}
                   </span>
                 ) : null}
                 <span
@@ -273,7 +311,7 @@ export function ProvidersSection({
                   size="sm"
                   checked={item.enabled}
                   disabled={disabled || togglingCliId === item.id}
-                  aria-label={`启用 ${item.name}`}
+                  aria-label={t`Enable ${item.name}`}
                   data-testid={`cli-toggle-${item.id}`}
                   onCheckedChange={(checked) => onToggleCliEnabled(item.id, checked)}
                 />
@@ -282,18 +320,40 @@ export function ProvidersSection({
           </li>
         ))}
         {needle && visibleCredentials.length === 0 && visibleReadyClis.length === 0 ? (
-          <li className="px-4 py-3 text-body-sm text-muted-foreground">
+          <li className="px-6 py-4 text-body-sm text-muted-foreground">
             <Trans>No matching providers</Trans>
           </li>
         ) : null}
-        <li>
-          <AddProvider providers={providers} disabled={disabled} onPick={onAdd} />
-        </li>
+        {!needle &&
+        visibleCredentials.length === 0 &&
+        visibleReadyClis.length === 0 &&
+        emptyMessage ? (
+          <li className="flex items-center justify-between gap-3 px-6 py-4">
+            <span className="text-body-sm text-muted-foreground">{emptyMessage}</span>
+            {emptyActionLabel && onEmptyAction ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={disabled}
+                onClick={onEmptyAction}
+                className="shrink-0 rounded-full"
+              >
+                {emptyActionLabel}
+              </Button>
+            ) : null}
+          </li>
+        ) : null}
+        {hideAddRow ? null : (
+          <li>
+            <AddProvider providers={providers} disabled={disabled} onPick={onAdd} />
+          </li>
+        )}
       </ul>
       {matchingAvailable.length > 0 ? (
         <div className="mt-3" data-testid="provider-search-quick-add">
           <div className="mb-1.5 px-0.5 text-label font-medium text-muted-foreground">
-            未连接服务商快速接入
+            {t`Quick-connect available providers`}
           </div>
           <ul className="overflow-hidden divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/95 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
             {matchingAvailable.slice(0, 8).map((item) => (
@@ -316,14 +376,14 @@ export function ProvidersSection({
                       {providerDisplayName(item)}
                     </span>
                     {item.badge ? (
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">
                         {item.badge}
                       </span>
                     ) : null}
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted/70 px-2.5 py-0.5 text-caption font-medium text-foreground">
                     <Plus className="size-3" />
-                    <span>接入</span>
+                    <span>{t`Connect`}</span>
                   </span>
                 </button>
               </li>
@@ -416,7 +476,7 @@ function renderProviderCommandItem(
 ) {
   const customApi = isCustomApiProvider(provider);
   const label = providerDisplayName(provider);
-  const badge = provider.badge ?? (customApi ? "自定义地址" : undefined);
+  const badge = provider.badge ?? (customApi ? coreT`Custom URL` : undefined);
   return (
     <CommandItem
       key={`${provider.id}:${provider.baseUrl ?? ""}`}
@@ -436,7 +496,7 @@ function renderProviderCommandItem(
       />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {badge ? (
-        <span className="ms-2 shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+        <span className="ms-2 shrink-0 rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">
           {badge}
         </span>
       ) : null}
@@ -474,29 +534,34 @@ function AddProvider({
     ? [
         {
           key: "custom-api",
-          heading: "自定义 API",
+          heading: t`Custom API`,
           items: matching.filter(isCustomApiProvider),
         },
         {
-          key: "official",
-          heading: t`Official providers`,
-          items: matching.filter((p) => !isCustomApiProvider(p) && !p.category && !p.baseUrl),
+          key: "subscription",
+          heading: t`One-Click Subscriptions`,
+          items: matching.filter((p) => p.category === "subscription"),
         },
         {
           key: "coding-plan",
-          heading: "Coding / Token 套餐",
+          heading: t`Coding / Token Plans`,
           items: matching.filter((p) => p.category === "coding-plan"),
         },
         {
+          key: "official",
+          heading: t`Official APIs`,
+          items: matching.filter((p) => !isCustomApiProvider(p) && !p.category && !p.baseUrl),
+        },
+        {
           key: "cloud",
-          heading: "云端 API 预设",
+          heading: t`Cloud API Presets`,
           items: matching.filter(
             (p) => p.category === "cloud" || (!p.category && Boolean(p.baseUrl)),
           ),
         },
         {
           key: "local",
-          heading: "本地模型服务",
+          heading: t`Local Model Servers`,
           items: matching.filter((p) => p.category === "local"),
         },
       ].filter((section) => section.items.length > 0)
@@ -515,7 +580,7 @@ function AddProvider({
         render={
           <button
             type="button"
-            className="flex w-full items-center gap-1.5 rounded-b-3xl px-6 py-3 text-start text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex w-full items-center gap-1.5 rounded-b-3xl px-6 py-3 text-start text-body-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Plus className="size-4" aria-hidden />
             <Trans>Add provider</Trans>
@@ -603,7 +668,7 @@ export function SettingsListRow({
       {leading}
       <span
         data-testid={labelTestId}
-        className="min-w-0 flex-1 truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground"
+        className="min-w-0 flex-1 truncate text-body font-semibold tracking-[-0.01em] text-foreground"
       >
         {label}
       </span>

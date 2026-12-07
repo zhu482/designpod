@@ -8,6 +8,12 @@ import type {
   LoomHabitToolboxActionInput,
   LoomHabitVisualBoardUpsertInput,
 } from "@loom/contracts/habits";
+import type {
+  LoomBotHabitSkillSignal,
+  LoomBotHabitsContext,
+  LoomBotHabitUserMessage,
+  LoomHabitSynthesisProposals,
+} from "@loom/engine/bot-habits";
 import {
   buildRulesHabitsAiPrompt,
   buildVisualHabitsAiPrompt,
@@ -16,16 +22,13 @@ import {
   parseRulesHabitsAiJson,
   parseVisualHabitsAiJson,
   sanitizeUserMessageForHabits,
-  type LoomBotHabitsContext,
-  type LoomBotHabitSkillSignal,
-  type LoomBotHabitUserMessage,
-  type LoomHabitSynthesisProposals,
 } from "@loom/engine/bot-habits";
 import type { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
 import type { Actor } from "@opendesignbot/contracts";
 import type { PrismaClient } from "@opendesignbot/db";
-import { runAsTenant } from "@opendesignbot/db";
+import { personalOrOrganizationItemIn, runAsTenant } from "@opendesignbot/db";
 import type { Context, Hono } from "hono";
+import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 
 export type LoomBotHabitsAiRunner = (
   scope: { userId: string; spaceId: string },
@@ -151,7 +154,8 @@ export function extractBotToolHistorySignals(
           if (typeof call.arguments === "string") {
             try {
               const args = JSON.parse(call.arguments) as { format?: unknown; outputPath?: unknown };
-              const outPath = typeof args.outputPath === "string" ? args.outputPath.toLowerCase() : "";
+              const outPath =
+                typeof args.outputPath === "string" ? args.outputPath.toLowerCase() : "";
               if (args.format === "presentation" || outPath.includes("presentations/")) {
                 fmt = "PPTX";
               }
@@ -197,7 +201,10 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
 
     if (deps.prisma) {
       const prisma = deps.prisma;
-      const skillUsage = new Map<string, { label: string; count: number; lastUsedAt: number | null }>();
+      const skillUsage = new Map<
+        string,
+        { label: string; count: number; lastUsedAt: number | null }
+      >();
       let botThreadId: string | null = null;
 
       // 1. Recent user messages in this bot's conversation thread (isolated so skill query never blocks it)
@@ -274,13 +281,7 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
       try {
         await runAsTenant({ userId: actor.userId, spaceId: actor.spaceId }, async () => {
           const skills = await prisma.agentSkill.findMany({
-            where: {
-              OR: [
-                { spaceId: actor.spaceId },
-                { allSpaces: true },
-                { availableIn: { some: { spaceId: actor.spaceId } } },
-              ],
-            },
+            where: personalOrOrganizationItemIn(actor),
             select: { id: true, name: true, updatedAt: true },
             take: 80,
           });
@@ -317,32 +318,40 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
     };
   }
 
-  const handle = (
-    fn: (c: Context, actor: Actor, botId: string) => Promise<Response>,
-  ) => async (c: Context): Promise<Response> => {
-    const actor = await deps.requireActor(c);
-    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    const botId = sanitizeBotId(c.req.param("botId"));
-    if (!botId) return c.json({ ok: false, error: "Invalid botId" }, 400);
-    try {
-      return await fn(c, actor, botId);
-    } catch (error) {
-      if (error instanceof LoomBotHabitsError) {
-        return c.json({ ok: false, code: error.code, error: error.message }, error.status as 400);
+  const handle =
+    (fn: (c: Context, actor: Actor, botId: string) => Promise<Response>) =>
+    async (c: Context): Promise<Response> => {
+      const actor = await deps.requireActor(c);
+      if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+      const botId = sanitizeBotId(c.req.param("botId"));
+      if (!botId) return c.json({ ok: false, error: "Invalid botId" }, 400);
+      try {
+        return await fn(c, actor, botId);
+      } catch (error) {
+        if (error instanceof LoomBotHabitsError) {
+          return c.json({ ok: false, code: error.code, error: error.message }, error.status as 400);
+        }
+        const locale = resolveRequestLocale(c.req.raw.headers);
+        return c.json(
+          {
+            ok: false,
+            error:
+              error instanceof Error
+                ? error.message
+                : pickLoomText(locale, "创作习惯请求失败", "Creative habits request failed"),
+          },
+          500,
+        );
       }
-      return c.json(
-        { ok: false, error: error instanceof Error ? error.message : "创作习惯请求失败" },
-        500,
-      );
-    }
-  };
+    };
 
   app.get(
     "/api/loom/bots/:botId/habits",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const ctx = await buildContext(actor, botId);
       store.syncObservedToolbox(actor.spaceId, botId, ctx);
-      const overview = store.overview(actor.spaceId, botId, ctx);
+      const overview = store.overview(actor.spaceId, botId, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -359,9 +368,10 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
   app.post(
     "/api/loom/bots/:botId/habits/toolbox",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const body = (await c.req.json().catch(() => ({}))) as LoomHabitToolboxActionInput;
       const ctx = await buildContext(actor, botId);
-      const overview = store.updateToolbox(actor.spaceId, botId, body, ctx);
+      const overview = store.updateToolbox(actor.spaceId, botId, body, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -369,9 +379,10 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
   app.post(
     "/api/loom/bots/:botId/habits/visual-boards",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const body = (await c.req.json().catch(() => ({}))) as LoomHabitVisualBoardUpsertInput;
       const ctx = await buildContext(actor, botId);
-      const overview = store.upsertVisualBoard(actor.spaceId, botId, body, ctx);
+      const overview = store.upsertVisualBoard(actor.spaceId, botId, body, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -379,10 +390,11 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
   app.post(
     "/api/loom/bots/:botId/habits/visual-boards/:boardId/decision",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const boardId = (c.req.param("boardId") ?? "").trim();
       const body = (await c.req.json().catch(() => ({}))) as LoomHabitDecisionInput;
       const ctx = await buildContext(actor, botId);
-      const overview = store.decideVisualBoard(actor.spaceId, botId, boardId, body, ctx);
+      const overview = store.decideVisualBoard(actor.spaceId, botId, boardId, body, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -390,9 +402,10 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
   app.delete(
     "/api/loom/bots/:botId/habits/visual-boards/:boardId",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const boardId = (c.req.param("boardId") ?? "").trim();
       const ctx = await buildContext(actor, botId);
-      const overview = store.deleteVisualBoard(actor.spaceId, botId, boardId, ctx);
+      const overview = store.deleteVisualBoard(actor.spaceId, botId, boardId, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -400,9 +413,10 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
   app.post(
     "/api/loom/bots/:botId/habits/style-rules",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const body = (await c.req.json().catch(() => ({}))) as LoomHabitStyleRuleUpsertInput;
       const ctx = await buildContext(actor, botId);
-      const overview = store.upsertStyleRule(actor.spaceId, botId, body, ctx);
+      const overview = store.upsertStyleRule(actor.spaceId, botId, body, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -410,10 +424,11 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
   app.post(
     "/api/loom/bots/:botId/habits/style-rules/:ruleId/decision",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const ruleId = (c.req.param("ruleId") ?? "").trim();
       const body = (await c.req.json().catch(() => ({}))) as LoomHabitDecisionInput;
       const ctx = await buildContext(actor, botId);
-      const overview = store.decideStyleRule(actor.spaceId, botId, ruleId, body, ctx);
+      const overview = store.decideStyleRule(actor.spaceId, botId, ruleId, body, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -421,9 +436,10 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
   app.delete(
     "/api/loom/bots/:botId/habits/style-rules/:ruleId",
     handle(async (c, actor, botId) => {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const ruleId = (c.req.param("ruleId") ?? "").trim();
       const ctx = await buildContext(actor, botId);
-      const overview = store.deleteStyleRule(actor.spaceId, botId, ruleId, ctx);
+      const overview = store.deleteStyleRule(actor.spaceId, botId, ruleId, ctx, locale);
       return c.json({ ok: true, overview });
     }),
   );
@@ -535,7 +551,8 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
         }
       }
 
-      const result = store.synthesize(actor.spaceId, botId, body, ctx, aiProposals);
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      const result = store.synthesize(actor.spaceId, botId, body, ctx, aiProposals, locale);
       return c.json({ ok: true, ...result });
     }),
   );

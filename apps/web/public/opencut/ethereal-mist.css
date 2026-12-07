@@ -267,11 +267,13 @@
 }
 
 /* ── Bottom Multi-Track Timeline (Flat Edge-to-Edge) ───────────────────── */
-section[aria-label="Timeline"] {
+section[aria-label="Timeline"],
+section[aria-label="时间轴"] {
   background: rgba(255, 255, 255, 0.90) !important;
 }
 
-.dark section[aria-label="Timeline"] {
+.dark section[aria-label="Timeline"],
+.dark section[aria-label="时间轴"] {
   background: rgba(26, 27, 31, 0.92) !important;
 }
 
@@ -283,6 +285,8 @@ section[aria-label="Timeline"] {
 /* ── Hide Redundant Left Icon Strip When Embedded in Loom Top Bar ──────── */
 html[data-loom-embedded="true"] .panel.doop-island:has(button[aria-label="媒体"]) > :nth-child(1),
 html[data-loom-embedded="true"] .panel.doop-island:has(button[aria-label="媒体"]) > :nth-child(2),
+html[data-loom-embedded="true"] .panel.doop-island:has(button[aria-label="素材"]) > :nth-child(1),
+html[data-loom-embedded="true"] .panel.doop-island:has(button[aria-label="素材"]) > :nth-child(2),
 html[data-loom-embedded="true"] .panel.doop-island:has(button[aria-label="Media"]) > :nth-child(1),
 html[data-loom-embedded="true"] .panel.doop-island:has(button[aria-label="Media"]) > :nth-child(2) {
   display: none !important;

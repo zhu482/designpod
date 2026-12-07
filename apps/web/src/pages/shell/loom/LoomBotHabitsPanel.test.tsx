@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { i18n } from "@lingui/core";
 import type { LoomBotHabitsOverview } from "@loom/contracts/habits";
 import { flush } from "@opendesignbot/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -43,6 +44,8 @@ vi.mock("@opendesignbot/ui-web", () => ({
 
 import { LoomBotHabitsCard } from "./LoomBotHabitsCard";
 import { LoomBotHabitsPanel } from "./LoomBotHabitsPanel";
+
+i18n.activate("en");
 
 function makeOverview(overrides?: Partial<LoomBotHabitsOverview>): LoomBotHabitsOverview {
   return {
@@ -148,11 +151,11 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
       await act(flush);
       await act(flush);
 
-      expect(container.textContent).toContain("创作习惯");
-      expect(container.textContent).toContain("1 条新总结的偏好等你确认");
+      expect(container.textContent).toContain("Creative Habits");
+      expect(container.textContent).toContain("1 newly summarized preferences awaiting confirmation");
       expect(
         container.querySelector('[data-testid="hub-habits-pending-badge"]')?.textContent,
-      ).toContain("1 待确认");
+      ).toContain("1 pending");
 
       await act(async () => {
         container.querySelector<HTMLButtonElement>('[data-testid="hub-habits-card"]')?.click();
@@ -207,7 +210,7 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
       expect(container.textContent).toContain("封面插画");
 
       const approveBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("记住画风"),
+        btn.textContent?.includes("Remember style"),
       );
       expect(approveBtn).toBeDefined();
       await act(async () => {
@@ -221,7 +224,7 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
 
       // Starter example chip on empty image tab opens centered portal modal (not nested inside panel)
       const starterChip = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("画面保留留白与呼吸感"),
+        btn.textContent?.includes("Leave breathing room and whitespace"),
       );
       expect(starterChip).toBeDefined();
       await act(async () => {
@@ -231,17 +234,17 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
       expect(ruleModal).not.toBeNull();
       expect(container.querySelector('[data-testid="loom-habit-rule-modal"]')).toBeNull();
       const textarea = ruleModal?.querySelector<HTMLTextAreaElement>("textarea");
-      expect(textarea?.value).toBe("画面保留留白与呼吸感");
+      expect(textarea?.value).toBe("Leave breathing room and whitespace");
 
       // Close rule modal
       await act(async () => {
-        ruleModal?.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')?.click();
+        ruleModal?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
       });
       expect(document.body.querySelector('[data-testid="loom-habit-rule-modal"]')).toBeNull();
 
-      // Open visual board modal via 「添加画风」
+      // Open visual board modal via "Add style"
       const addBoardBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("添加画风"),
+        btn.textContent?.includes("Add style"),
       );
       expect(addBoardBtn).toBeDefined();
       await act(async () => {
@@ -252,13 +255,13 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
       expect(boardModal).not.toBeNull();
       expect(container.querySelector('[data-testid="loom-habit-board-modal"]')).toBeNull();
       await act(async () => {
-        boardModal?.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')?.click();
+        boardModal?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
       });
       expect(document.body.querySelector('[data-testid="loom-habit-board-modal"]')).toBeNull();
 
-      // Switch to PPT tab and verify confirmed rule is shown
+      // Switch to Slides tab and verify confirmed rule is shown
       const slidesTab = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("PPT"),
+        btn.textContent?.includes("Slides"),
       );
       expect(slidesTab).toBeDefined();
       await act(async () => {
@@ -280,7 +283,7 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
       });
 
       // Pin skill in toolbox
-      const pinBtn = container.querySelector<HTMLButtonElement>('button[aria-label="置顶 海报设计"]');
+      const pinBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Pin 海报设计"]');
       expect(pinBtn).not.toBeNull();
       await act(async () => {
         pinBtn?.click();
@@ -292,6 +295,66 @@ describe("LoomBotHabitsCard & LoomBotHabitsPanel", () => {
         label: "海报设计",
         action: "pin",
       });
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("maps default habit scene keys to localized labels on render", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    getLoomBotHabitsMock.mockResolvedValue(
+      makeOverview({
+        visualBoards: [
+          {
+            id: "vb_default_scene",
+            scene: "常用视觉参考",
+            summary: "Clean editorial composition",
+            avoid: "",
+            anchorAssets: [],
+            status: "pending",
+            source: "auto",
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          },
+        ],
+        styleRules: [
+          {
+            id: "sr_default_scene",
+            type: "image",
+            scene: "灵感参考偏好",
+            text: "Prefer warm paper texture",
+            status: "confirmed",
+            source: "auto",
+            evidence: null,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          },
+        ],
+      }),
+    );
+
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    try {
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <LoomBotHabitsPanel botId="chief" />
+          </QueryClientProvider>,
+        );
+      });
+      await act(flush);
+      await act(flush);
+
+      expect(container.textContent).toContain("Frequent Visual References");
+      expect(container.textContent).toContain("Inspiration Reference");
+      expect(container.textContent).not.toContain("常用视觉参考");
+      expect(container.textContent).not.toContain("灵感参考偏好");
     } finally {
       await act(async () => root.unmount());
       container.remove();

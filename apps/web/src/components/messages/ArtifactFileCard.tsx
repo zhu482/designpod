@@ -23,7 +23,7 @@ import {
   Copy,
   Download,
   FileText,
-  Loader2,
+  LoaderCircle,
   LocateFixed,
   Play,
   X,
@@ -31,10 +31,7 @@ import {
 import type { RefObject } from "react";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
-import {
-  chatFileCardId,
-  classifyChatFileSyncKind,
-} from "../../lib/loom/chat-canvas-sync-layout";
+import { chatFileCardId, classifyChatFileSyncKind } from "../../lib/loom/chat-canvas-sync-layout";
 import { loomPersonalAssetsApi } from "../../lib/loom/loom-api-client";
 import { useLocateChatArtifact } from "../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";
@@ -187,10 +184,10 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
                 </span>
               </span>
             </button>
-            <IconTooltip label="在画布中定位">
+            <IconTooltip label={t`Locate on canvas`}>
               <button
                 type="button"
-                aria-label="在画布中定位"
+                aria-label={t`Locate on canvas`}
                 onClick={handleLocate}
                 className="grid w-12 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
               >
@@ -242,11 +239,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
             className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-start hover:bg-accent"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted text-foreground">
-              {props.mimeType === "text/html" ? (
-                <Code2 size={21} />
-              ) : (
-                <FileText size={21} />
-              )}
+              {props.mimeType === "text/html" ? <Code2 size={21} /> : <FileText size={21} />}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-body font-medium">{props.name}</span>
@@ -256,10 +249,10 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
             </span>
           </button>
           {canLocateOnCanvas ? (
-            <IconTooltip label="在画布中定位">
+            <IconTooltip label={t`Locate on canvas`}>
               <button
                 type="button"
-                aria-label="在画布中定位"
+                aria-label={t`Locate on canvas`}
                 onClick={handleLocate}
                 className="grid w-12 shrink-0 place-items-center border-s border-border text-muted-foreground hover:bg-accent hover:text-foreground"
               >
@@ -400,7 +393,7 @@ function FilePreview({
               })()
             }
           >
-            导出 PNG
+            {t`Export PNG`}
           </Button>
         ) : null}
         <CopyTextFallback
@@ -410,13 +403,13 @@ function FilePreview({
           label={t`Copy ${name}`}
         />
         {state.status === "ready" ? (
-          <IconTooltip label={savedToLib ? "已存入资料库" : "存入资料库"}>
+          <IconTooltip label={savedToLib ? t`Saved to library` : t`Save to library`}>
             <Button
               variant="ghost"
               size="icon-lg"
               disabled={savingToLib}
               className="rounded-full text-muted-foreground"
-              aria-label={savedToLib ? "已存入资料库" : "存入资料库"}
+              aria-label={savedToLib ? t`Saved to library` : t`Save to library`}
               onClick={() =>
                 void (async () => {
                   setSavingToLib(true);
@@ -428,9 +421,9 @@ function FilePreview({
                       bytes: state.bytes,
                     });
                     setSavedToLib(true);
-                    toast.success(`已将「${name}」存入个人资料库`);
+                    toast.success(t`Saved "${name}" to personal library`);
                   } catch {
-                    setDownloadError(`存入资料库失败，请重试。`);
+                    setDownloadError(t`Failed to save to library. Try again.`);
                   } finally {
                     setSavingToLib(false);
                   }
@@ -438,7 +431,7 @@ function FilePreview({
               }
             >
               {savingToLib ? (
-                <Loader2 className="animate-spin" />
+                <LoaderCircle className="animate-spin" />
               ) : savedToLib ? (
                 <Check className="text-[#2E9E5B]" />
               ) : (
@@ -607,7 +600,7 @@ function AudioArtifactPreview({ onDownload, onLocate, ...props }: PlayableArtifa
             onClick={onLocate}
             className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
           >
-            在画布中定位
+            {t`Locate on canvas`}
           </Button>
         ) : null}
         <Button
@@ -722,12 +715,12 @@ function VideoArtifactPreview({ onDownload, onLocate, ...props }: PlayableArtifa
         )}
         <div className="absolute end-2 top-2 flex items-center gap-1.5">
           {onLocate ? (
-            <IconTooltip label="在画布中定位">
+            <IconTooltip label={t`Locate on canvas`}>
               <Button
                 variant="secondary"
                 size="icon"
                 className={state.status === "ready" ? "bg-background hover:bg-card" : undefined}
-                aria-label="在画布中定位"
+                aria-label={t`Locate on canvas`}
                 onClick={onLocate}
               >
                 <LocateFixed />
@@ -774,14 +767,6 @@ export function VideoPreview({ bytes, name }: { bytes: Uint8Array; name: string 
   );
 }
 
-const SVG_CHECKER_STYLE = {
-  backgroundColor: "#fafaf9",
-  backgroundImage:
-    "linear-gradient(45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(-45deg, rgba(20,21,24,0.05) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(20,21,24,0.05) 75%), linear-gradient(-45deg, transparent 75%, rgba(20,21,24,0.05) 75%)",
-  backgroundSize: "16px 16px",
-  backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
-} as const;
-
 function SvgFilePreviewBody({
   source,
   name,
@@ -797,6 +782,7 @@ function SvgFilePreviewBody({
   onModeChange: (mode: "preview" | "code") => void;
   onBackdropChange: (backdrop: "checker" | "light" | "dark") => void;
 }) {
+  const { t } = useLingui();
   const dataUrl = buildSvgImageDataUrl(source);
   return (
     <div className="flex h-full flex-col">
@@ -812,7 +798,7 @@ function SvgFilePreviewBody({
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            预览
+            {t`Preview`}
           </button>
           <button
             type="button"
@@ -824,16 +810,16 @@ function SvgFilePreviewBody({
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            代码
+            {t`Code`}
           </button>
         </div>
         {mode === "preview" ? (
           <div className="flex items-center gap-1">
             {(
               [
-                { id: "checker", label: "透明" },
-                { id: "light", label: "浅底" },
-                { id: "dark", label: "深底" },
+                { id: "checker", label: t`Transparent` },
+                { id: "light", label: t`Light` },
+                { id: "dark", label: t`Dark` },
               ] as const
             ).map((item) => (
               <button
@@ -855,18 +841,16 @@ function SvgFilePreviewBody({
       </div>
       {mode === "preview" && dataUrl ? (
         <div
-          className="grid flex-1 place-items-center overflow-auto p-8"
+          className={`grid flex-1 place-items-center overflow-auto p-8 ${
+            backdrop === "checker" ? "loom-svg-checker" : ""
+          }`}
           style={
             backdrop === "checker"
-              ? SVG_CHECKER_STYLE
+              ? undefined
               : { backgroundColor: backdrop === "dark" ? "#141518" : "#ffffff" }
           }
         >
-          <img
-            src={dataUrl}
-            alt={name}
-            className="max-h-full max-w-full object-contain"
-          />
+          <img src={dataUrl} alt={name} className="max-h-full max-w-full object-contain" />
         </div>
       ) : (
         <pre
@@ -944,17 +928,15 @@ function SvgArtifactPreview({
         <div className="flex items-center gap-2 px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
             <div className="truncate text-body font-medium">{props.name}</div>
-            <div className="text-body-sm text-muted-foreground">
-              SVG · {formatSize(props.size)}
-            </div>
+            <div className="text-body-sm text-muted-foreground">SVG · {formatSize(props.size)}</div>
           </div>
           {onLocate ? (
-            <IconTooltip label="在画布中定位">
+            <IconTooltip label={t`Locate on canvas`}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="在画布中定位"
+                aria-label={t`Locate on canvas`}
                 onClick={onLocate}
                 className="text-muted-foreground"
               >

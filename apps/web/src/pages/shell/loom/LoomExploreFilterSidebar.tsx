@@ -1,17 +1,20 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { useLingui } from "@lingui/react/macro";
 import type { LucideIcon as LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export interface ExploreChannelOption<T extends string = string> {
   readonly id: T;
-  readonly label: string;
+  readonly label: string | MessageDescriptor;
   readonly icon: LucideIcon;
   readonly testId?: string;
 }
 
 export interface ExploreSegmentedOption<T extends string = string> {
   readonly id: T;
-  readonly label: string;
+  readonly label: string | MessageDescriptor;
   readonly icon?: ReactNode;
+  readonly title?: string;
 }
 
 /**
@@ -56,9 +59,10 @@ export function ExploreChannelGroup<T extends string>({
   activeId: T;
   onSelect: (id: T) => void;
 }) {
+  const { i18n } = useLingui();
   return (
     <div className="flex flex-col gap-1.5 border-b border-border/50 pb-4">
-      <span className="mb-1 px-2 text-[12px] leading-[16px] font-medium tracking-[0.1px] text-muted-foreground">
+      <span className="mb-1 px-2 text-label leading-[16px] font-medium tracking-[0.1px] text-muted-foreground">
         {title}
       </span>
       <div role="tablist" aria-label={ariaLabel} className="flex flex-col gap-0.5">
@@ -85,11 +89,11 @@ export function ExploreChannelGroup<T extends string>({
                   aria-hidden="true"
                 />
                 <span
-                  className={`truncate text-[12px] leading-[16px] tracking-[0.1px] ${
+                  className={`truncate text-label leading-[16px] tracking-[0.1px] ${
                     active ? "font-medium text-foreground" : "font-normal"
                   }`}
                 >
-                  {opt.label}
+                  {typeof opt.label === "string" ? opt.label : i18n._(opt.label)}
                 </span>
               </span>
               <span
@@ -123,14 +127,14 @@ export function ExploreFilterSection({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between px-1">
-        <span className="text-[12px] leading-[16px] font-medium tracking-[0.1px] text-foreground">
+        <span className="text-label leading-[16px] font-medium tracking-[0.1px] text-foreground">
           {title}
         </span>
         {actionLabel && onAction ? (
           <button
             type="button"
             onClick={onAction}
-            className="text-[11px] font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground"
+            className="text-caption font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground"
           >
             {actionLabel}
           </button>
@@ -168,7 +172,7 @@ export function ExploreFilterPill({
       title={title}
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-label leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         active
           ? "bg-primary text-primary-foreground shadow-xs"
           : "bg-background text-muted-foreground hover:bg-secondary hover:text-foreground dark:bg-secondary/75 dark:hover:bg-secondary"
@@ -199,7 +203,7 @@ export function ExploreFilterRow({
       title={title}
       aria-pressed={active}
       onClick={onClick}
-      className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[12px] leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`flex w-full min-w-0 items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-label leading-[16px] font-medium tracking-[0.1px] transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         active
           ? "bg-primary text-primary-foreground shadow-xs"
           : "bg-background text-muted-foreground hover:bg-secondary hover:text-foreground dark:bg-secondary/75 dark:hover:bg-secondary"
@@ -211,23 +215,26 @@ export function ExploreFilterRow({
 }
 
 /**
- * Unified 3-column geometric segmented bar inside a soft mist trough.
+ * Unified 2- or 3-column geometric segmented bar inside a soft mist trough.
  */
 export function ExploreSegmentedBar<T extends string>({
   ariaLabel,
   options,
   activeId,
   onSelect,
+  columns = 3,
 }: {
   ariaLabel: string;
   options: readonly ExploreSegmentedOption<T>[];
   activeId: T | undefined;
   onSelect: (id: T) => void;
+  columns?: 2 | 3;
 }) {
+  const { i18n } = useLingui();
   return (
     <fieldset
       aria-label={ariaLabel}
-      className="m-0 grid grid-cols-3 gap-1 rounded-xl border-0 bg-background p-1 dark:bg-secondary/75"
+      className={`m-0 grid ${columns === 2 ? "grid-cols-2" : "grid-cols-3"} gap-1 rounded-xl border-0 bg-background p-1 dark:bg-secondary/75`}
     >
       {options.map((opt) => {
         const active = opt.id === activeId;
@@ -235,16 +242,19 @@ export function ExploreSegmentedBar<T extends string>({
           <button
             key={opt.id}
             type="button"
+            title={opt.title}
             aria-pressed={active}
             onClick={() => onSelect(opt.id)}
-            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[12px] leading-[16px] font-medium transition-all duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-label leading-[16px] font-medium transition-all duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               active
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:bg-card/80 hover:text-foreground"
             }`}
           >
             {opt.icon}
-            <span className="whitespace-nowrap">{opt.label}</span>
+            <span className="whitespace-nowrap">
+              {typeof opt.label === "string" ? opt.label : i18n._(opt.label)}
+            </span>
           </button>
         );
       })}

@@ -4273,6 +4273,55 @@ it.each([
   }
 });
 
+it("keeps an unauthenticated OAuth server awaiting sign-in quiet during tool discovery", async () => {
+  const fetchSpy = vi.fn();
+  const updateMany = vi.fn();
+  const awaitingServer = {
+    ...SERVER,
+    id: "server-figma",
+    slug: "figma",
+    name: "Figma",
+    endpoint: "https://mcp.figma.com/mcp",
+    secretId: null,
+    allBots: true,
+    healthStatus: "unknown",
+    healthMessage: "Connect this server's account to check it.",
+  };
+  const connector = new McpConnector(
+    {
+      mcpServer: {
+        findMany: vi.fn().mockResolvedValue([awaitingServer]),
+        updateMany,
+      },
+      botMcpServer: { findMany: vi.fn().mockResolvedValue([]) },
+    } as never,
+    {} as never,
+    { network: { ...TEST_NETWORK, fetch: fetchSpy } },
+  );
+  const context = {
+    spaceId: "w1",
+    userId: "u1",
+    botId: "bot-1",
+    signal: new AbortController().signal,
+  } as never;
+  try {
+    const tools = await connector.discoverTools(context);
+    expect(tools).toEqual([
+      expect.objectContaining({
+        name: "mcp__figma__unavailable",
+        route: expect.objectContaining({
+          resourceId: "server-figma",
+          toolName: "__odb_unavailable",
+        }),
+      }),
+    ]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  } finally {
+    await connector.close();
+  }
+});
+
 it("drops a text block that repeats structuredContent while keeping errors intact", async () => {
   const payload = { id: "page-1", text: "Full page content" };
   const state = {

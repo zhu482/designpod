@@ -1,13 +1,18 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import type {
   WebInspirationItem,
+  WebInspirationPlatform,
   WebInspirationResponse,
-  WebInspirationScope,
+  WebInspirationTone,
+  WebInspirationWebScope,
 } from "@loom/contracts/inspiration";
 import {
   Globe,
   Image as ImageIcon,
   Layers,
-  Loader2,
+  LoaderCircle,
   Megaphone,
   Pipette,
   Play,
@@ -25,71 +30,142 @@ import {
 } from "./LoomExploreFilterSidebar";
 import { LoomWebDetailModal } from "./LoomWebDetailModal";
 
-export type GalleryChannel = "visual" | "web" | "brand";
+export type GalleryChannel = "visual" | "web" | "brand" | "design-system";
 
 export const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChannel>[] = [
-  { id: "visual", label: "视觉图像", icon: ImageIcon, testId: "gallery-channel-visual" },
-  { id: "web", label: "网页灵感", icon: Globe, testId: "gallery-channel-web" },
-  { id: "brand", label: "品牌宣发", icon: Megaphone, testId: "gallery-channel-brand" },
+  { id: "visual", label: msg`Visual Gallery`, icon: ImageIcon, testId: "gallery-channel-visual" },
+  { id: "web", label: msg`UI Inspiration`, icon: Globe, testId: "gallery-channel-web" },
+  { id: "brand", label: msg`Brand Launch`, icon: Megaphone, testId: "gallery-channel-brand" },
+  {
+    id: "design-system",
+    label: msg`Design Systems`,
+    icon: Layers,
+    testId: "gallery-channel-design-system",
+  },
 ];
 
 const webInspirationCache = new Map<string, WebInspirationResponse>();
 
-const SCOPE_OPTIONS: readonly ExploreSegmentedOption<"all" | WebInspirationScope>[] = [
-  {
-    id: "all",
-    label: "全部",
-    icon: (
-      <svg
-        className="size-3.5 shrink-0"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <rect x="2.2" y="2.2" width="4.6" height="4.6" rx="1.2" />
-        <rect x="9.2" y="2.2" width="4.6" height="4.6" rx="1.2" />
-        <rect x="2.2" y="9.2" width="4.6" height="4.6" rx="1.2" />
-        <rect x="9.2" y="9.2" width="4.6" height="4.6" rx="1.2" />
-      </svg>
-    ),
-  },
-  {
-    id: "full-site",
-    label: "整站",
-    icon: (
-      <svg
-        className="size-3.5 shrink-0"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <rect x="2" y="2.5" width="12" height="11" rx="2" />
-        <path d="M2.5 5.8H13.5" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
-    id: "module",
-    label: "模块",
-    icon: (
-      <svg
-        className="size-3.5 shrink-0"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        aria-hidden="true"
-      >
-        <rect x="2" y="2.5" width="12" height="4.5" rx="1.5" />
-        <rect x="2" y="9" width="12" height="4.5" rx="1.5" />
-      </svg>
-    ),
-  },
-];
+/**
+ * Maps canonical Chinese backend bucket values (escaped as `\uXXXX` to keep UI source free of
+ * raw CJK literals) to Lingui MessageDescriptors so filter pills and card badges render in the
+ * active UI locale while preserving the canonical `value` sent to the API.
+ */
+const WEB_BUCKET_LABEL_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> = {
+  // Full-site categories
+  "AI \u4e0e\u79d1\u6280": msg`AI & Tech`, // AI 与科技
+  "AI \u4ea7\u54c1": msg`AI Products`, // AI 产品
+  "SaaS \u5de5\u5177": msg`SaaS Tools`, // SaaS 工具
+  "SaaS \u5e94\u7528": msg`SaaS Apps`, // SaaS 应用
+  "\u521b\u610f\u673a\u6784": msg`Creative Agency`, // 创意机构
+  "\u4e2a\u4eba\u4f5c\u54c1\u96c6": msg`Personal Portfolio`, // 个人作品集
+  "\u4f5c\u54c1\u96c6": msg`Portfolio`, // 作品集
+  "\u7535\u5546\u6d88\u8d39": msg`E-commerce & Consumer`, // 电商消费
+  "\u7535\u5546\u4e0e\u6d88\u8d39": msg`E-commerce & Consumer`, // 电商与消费
+  "\u6587\u5316\u5185\u5bb9": msg`Culture & Media`, // 文化内容
+  "\u91d1\u878d\u4e0e\u7a7a\u95f4": msg`Finance & Spatial`, // 金融与空间
+  "\u5f00\u53d1\u4e0e\u79d1\u6280": msg`Dev & Tech`, // 开发与科技
+  "\u91d1\u878d\u4e0e Web3": msg`Finance & Web3`, // 金融与 Web3
+  "\u5efa\u7ad9\u6a21\u677f": msg`Site Templates`, // 建站模板
+  "\u5065\u5eb7\u4e0e\u751f\u6d3b": msg`Health & Lifestyle`, // 健康与生活
+  "\u6559\u80b2\u4e0e\u5185\u5bb9": msg`Education & Media`, // 教育与内容
+  "\u5efa\u7b51\u4e0e\u7a7a\u95f4": msg`Architecture & Spatial`, // 建筑与空间
+  "\u4ea7\u54c1\u843d\u5730\u9875": msg`Product Landing`, // 产品落地页
+  "\u5b98\u7f51\u54c1\u724c": msg`Brand Website`, // 官网品牌
+
+  // Web section categories
+  "Hero \u9996\u5c4f": msg`Hero Section`, // Hero 首屏
+  "\u5bfc\u822a\u680f": msg`Navigation Bar`, // 导航栏
+  "\u7279\u6027\u4e0e Bento": msg`Features & Bento`, // 特性与 Bento
+  "Bento \u7f51\u683c": msg`Bento Grid`, // Bento 网格
+  "\u7279\u6027\u5c55\u793a": msg`Feature Showcase`, // 特性展示
+  "\u5b9a\u4ef7\u9875": msg`Pricing`, // 定价页
+  "CTA \u53ec\u5524": msg`Call to Action`, // CTA 召唤
+  "CTA \u884c\u52a8\u53ec\u5524": msg`Call to Action`, // CTA 行动召唤
+  "\u9875\u811a": msg`Footer`, // 页脚
+  "\u7528\u6237\u8bc4\u4ef7": msg`Testimonials`, // 用户评价
+  "\u7528\u6237\u8bc4\u4ef7\u4e0e\u4fe1\u4efb": msg`Testimonials & Trust`, // 用户评价与信任
+  "FAQ \u4e0e\u8868\u5355": msg`FAQ & Forms`, // FAQ 与表单
+  "FAQ \u4e0e\u8868\u5355\u8054\u7cfb": msg`FAQ & Contact`, // FAQ 与表单联系
+  "404 \u4e0e\u7a7a\u72b6\u6001": msg`404 & Empty States`, // 404 与空状态
+  "404 / \u7a7a\u72b6\u6001": msg`404 & Empty States`, // 404 / 空状态
+  "\u80cc\u666f\u4e0e Shader": msg`Backgrounds & Shaders`, // 背景与 Shader
+  "\u52a8\u6001 Shader": msg`Animated Shaders`, // 动态 Shader
+  "\u80cc\u666f\u7eb9\u7406": msg`Background Textures`, // 背景纹理
+
+  // Web B2B / module categories
+  "\u4eea\u8868\u76d8\u5de5\u4f5c\u53f0": msg`Dashboard & Workspace`, // 仪表盘工作台
+  "\u6570\u636e\u8868\u683c": msg`Data Tables`, // 数据表格
+  "\u7f16\u8f91\u5668\u753b\u5e03": msg`Editor & Canvas`, // 编辑器画布
+  "\u8bbe\u7f6e\u4e0e\u8d26\u5355": msg`Settings & Billing`, // 设置与账单
+  "\u767b\u5f55\u4e0e\u5f15\u5bfc": msg`Auth & Onboarding`, // 登录与引导
+  "\u767b\u5f55\u4e0e\u6ce8\u518c": msg`Sign In & Sign Up`, // 登录与注册
+  "\u5f39\u7a97\u4e0e\u7b5b\u9009": msg`Modals & Filters`, // 弹窗与筛选
+  "\u7a7a\u72b6\u6001\u8868\u5355": msg`Empty States & Forms`, // 空状态表单
+  "\u5173\u4e8e\u4e0e\u56e2\u961f": msg`About & Team`, // 关于与团队
+  "OG \u793e\u4ea4\u5361\u7247": msg`OG Social Cards`, // OG 社交卡片
+  "\u54c1\u724c\u793e\u5a92\u89c6\u89c9": msg`Brand Social Visuals`, // 品牌社媒视觉
+  "3D \u4e0e\u52a8\u6548": msg`3D & Motion`, // 3D 与动效
+  "UI \u4ea4\u4e92\u7ec4\u4ef6": msg`UI Components`, // UI 交互组件
+  "\u79fb\u52a8\u7aef\u754c\u9762": msg`Mobile UI`, // 移动端界面
+  "\u56fe\u6807\u5b57\u4f53\u4e0e\u54c1\u724c": msg`Icons, Type & Brand`, // 图标字体与品牌
+
+  // Mobile categories
+  "\u9996\u9875\u6838\u5fc3\u9875": msg`Home & Core`, // 首页核心页
+  "\u4ea4\u4e92\u5fae\u52a8\u6548": msg`Micro-interactions`, // 交互微动效
+  "\u5f15\u5bfc\u4e0e\u767b\u5f55": msg`Onboarding & Auth`, // 引导与登录
+  "\u4ed8\u8d39\u5899\u8ba2\u9605": msg`Paywall & Subscription`, // 付费墙订阅
+  "AI \u4e0e\u5bf9\u8bdd": msg`AI & Chat`, // AI 与对话
+  "\u4e2a\u4eba\u4e0e\u8bbe\u7f6e": msg`Profile & Settings`, // 个人与设置
+  "\u641c\u7d22\u4e0e\u53d1\u73b0": msg`Search & Discovery`, // 搜索与发现
+
+  // Brand inspiration categories
+  "\u65b0\u54c1\u4e0e\u529f\u80fd\u53d1\u5e03": msg`Launches & Features`, // 新品与功能发布
+  "\u54c1\u724c\u4e0e\u6d3b\u52a8\u6d77\u62a5": msg`Brand & Event Posters`, // 品牌与活动海报
+  "\u6570\u636e\u4e0e\u878d\u8d44\u91cc\u7a0b\u7891": msg`Metrics & Funding`, // 数据与融资里程碑
+  "OG \u793e\u4ea4\u5206\u4eab\u5361": msg`OG Share Cards`, // OG 社交分享卡
+  "\u5c01\u9762\u4e0e\u793e\u5a92\u5934\u56fe": msg`Covers & Social Banners`, // 封面与社媒头图
+  "Logo \u4e0e\u5b57\u4f53": msg`Logos & Typography`, // Logo 与字体
+
+  // Visual styles
+  "\u6781\u7b80\u514b\u5236": msg`Minimalist`, // 极简克制
+  "\u6781\u7b80\u7559\u767d": msg`Minimalist`, // 极简留白
+  "\u7f16\u8f91\u6742\u5fd7": msg`Editorial`, // 编辑杂志
+  "\u79d1\u6280\u672a\u6765": msg`Futuristic Tech`, // 科技未来
+  "\u6697\u9ed1\u79d1\u6280": msg`Dark Tech`, // 暗黑科技
+  "\u521b\u610f\u52a8\u6548": msg`Creative Motion`, // 创意动效
+  "3D \u7acb\u4f53": msg`3D & Spatial`, // 3D 立体
+  "\u6bdb\u73bb\u7483": msg`Frosted Glass`, // 毛玻璃
+  "\u63d2\u753b\u8da3\u5473": msg`Playful Illustration`, // 插画趣味
+  "\u8272\u5f69\u9c9c\u660e": msg`Vibrant Color`, // 色彩鲜明
+  "\u590d\u53e4\u5370\u5237": msg`Retro Print`, // 复古印刷
+  "\u590d\u53e4\u6392\u7248": msg`Retro Typography`, // 复古排版
+
+  // Industries
+  "\u91d1\u878d": msg`Finance`, // 金融
+  "\u7535\u5546": msg`E-commerce`, // 电商
+  "\u793e\u4ea4": msg`Social`, // 社交
+  "\u51fa\u884c": msg`Mobility`, // 出行
+  "\u5065\u5eb7": msg`Health`, // 健康
+  "\u6548\u7387\u5de5\u5177": msg`Productivity`, // 效率工具
+  "\u5a92\u4f53\u5185\u5bb9": msg`Media & Content`, // 媒体内容
+  "\u521b\u610f\u8bbe\u8ba1": msg`Creative Design`, // 创意设计
+};
+
+function localizeWebBucketLabel(
+  rawValue: string,
+  i18n: ReturnType<typeof useLingui>["i18n"],
+): string {
+  const descriptor = WEB_BUCKET_LABEL_DESCRIPTORS[rawValue];
+  if (!descriptor) return rawValue;
+  const translated = i18n._(descriptor);
+  // Before catalog extraction/translation, zh-CN falls back to descriptor.message (English);
+  // keep the original Chinese bucket key in zh locales so Chinese UI never regresses.
+  if (i18n.locale.toLowerCase().startsWith("zh") && translated === descriptor.message) {
+    return rawValue;
+  }
+  return translated;
+}
 
 const WebInspirationCard = memo(function WebInspirationCard({
   item,
@@ -108,6 +184,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
   onExtractDesignSystem: (item: WebInspirationItem) => void;
   onAddToCanvas?: (item: WebInspirationItem) => void;
 }) {
+  const { t, i18n } = useLingui();
   const [loaded, setLoaded] = useState(false);
   const [broken, setBroken] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -147,10 +224,11 @@ const WebInspirationCard = memo(function WebInspirationCard({
       item.imageHeight > 0
     ) {
       const raw = item.imageWidth / item.imageHeight;
-      return Math.min(2.1, Math.max(0.85, raw));
+      const minRatio = item.platform === "mobile" ? 0.55 : 0.85;
+      return Math.min(2.1, Math.max(minRatio, raw));
     }
-    return 16 / 10;
-  }, [item.imageHeight, item.imageWidth]);
+    return item.platform === "mobile" ? 9 / 16 : 16 / 10;
+  }, [item.imageHeight, item.imageWidth, item.platform]);
 
   const eager = index < 16;
 
@@ -178,7 +256,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
         {broken ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center text-muted-foreground/70">
             <Globe className="size-5 opacity-55" aria-hidden="true" />
-            <span className="truncate text-[11px]">{item.sourceName}</span>
+            <span className="truncate text-caption">{item.sourceName}</span>
           </div>
         ) : (
           <img
@@ -231,16 +309,16 @@ const WebInspirationCard = memo(function WebInspirationCard({
         {hasVideo ? (
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm transition-opacity duration-150 ${
+            className={`pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-caption font-medium text-white backdrop-blur-sm transition-opacity duration-150 ${
               hovered && videoPlaying ? "opacity-0" : "opacity-100"
             }`}
           >
             {hovered && !videoPlaying ? (
-              <Loader2 className="size-2.5 animate-spin" />
+              <LoaderCircle className="size-2.5 animate-spin" />
             ) : (
               <Play className="size-2.5 fill-current" />
             )}
-            <span>{hovered && !videoPlaying ? "缓冲中" : "动态"}</span>
+            <span>{hovered && !videoPlaying ? t`Buffering` : t`Motion`}</span>
           </div>
         ) : null}
 
@@ -256,14 +334,14 @@ const WebInspirationCard = memo(function WebInspirationCard({
               type="button"
               disabled={extracting}
               onClick={() => onExtractDesignSystem(item)}
-              className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 py-1.5 text-[12px] font-medium text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.22)] transition-transform duration-150 hover:scale-[1.03] hover:bg-secondary disabled:opacity-75"
+              className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 py-1.5 text-label font-medium text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.22)] transition-transform duration-150 hover:scale-[1.03] hover:bg-secondary disabled:opacity-75"
             >
               {extracting ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <LoaderCircle className="size-3.5 animate-spin" />
               ) : (
                 <Pipette className="size-3.5" />
               )}
-              <span>{extracting ? "提取中…" : "提取规范"}</span>
+              <span>{extracting ? t`Extracting…` : t`Extract Spec`}</span>
             </button>
           </div>
         ) : onAddToCanvas ? (
@@ -274,10 +352,10 @@ const WebInspirationCard = memo(function WebInspirationCard({
             <button
               type="button"
               onClick={() => onAddToCanvas(item)}
-              className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 py-1.5 text-[12px] font-medium text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.22)] transition-transform duration-150 hover:scale-[1.03] hover:bg-secondary"
+              className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 py-1.5 text-label font-medium text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.22)] transition-transform duration-150 hover:scale-[1.03] hover:bg-secondary"
             >
               <Layers className="size-3.5" />
-              <span>写入画布</span>
+              <span>{t`Add to canvas`}</span>
             </button>
           </div>
         ) : null}
@@ -292,12 +370,12 @@ const WebInspirationCard = memo(function WebInspirationCard({
               style={{ backgroundColor: item.color }}
             />
           ) : null}
-          <h3 className="truncate text-[13px] font-medium text-foreground group-hover:text-primary">
+          <h3 className="truncate text-body-sm font-medium text-foreground group-hover:text-primary">
             {item.title}
           </h3>
         </div>
-        <span className="shrink-0 rounded-full bg-secondary/85 px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-          {item.category}
+        <span className="shrink-0 rounded-full bg-secondary/85 px-2 py-0.5 text-caption font-medium text-muted-foreground">
+          {localizeWebBucketLabel(item.category, i18n)}
         </span>
       </div>
     </article>
@@ -306,6 +384,7 @@ const WebInspirationCard = memo(function WebInspirationCard({
 
 export function LoomWebInspirationView({
   mode = "web",
+  visualGalleryEnabled = true,
   searchQuery,
   sort,
   seed,
@@ -316,6 +395,7 @@ export function LoomWebInspirationView({
   onAddToCanvas,
 }: {
   mode?: "web" | "brand";
+  visualGalleryEnabled?: boolean;
   searchQuery: string;
   sort: "latest" | "random";
   seed: number;
@@ -325,12 +405,17 @@ export function LoomWebInspirationView({
   onExtractDesignSystem: (item: WebInspirationItem) => Promise<void> | void;
   onAddToCanvas?: (item: WebInspirationItem) => void;
 }) {
+  const { t, i18n } = useLingui();
   const isBrandMode = mode === "brand";
-  const [scope, setScope] = useState<"all" | WebInspirationScope>("all");
+  const [platform, setPlatform] = useState<WebInspirationPlatform>("web");
+  const [webScope, setWebScope] = useState<"all" | WebInspirationWebScope>("all");
+  const [tone, setTone] = useState<"all" | WebInspirationTone>("all");
+  const [industry, setIndustry] = useState<string | undefined>(undefined);
   const [category, setCategory] = useState<string | undefined>(undefined);
   const [style, setStyle] = useState<string | undefined>(undefined);
   const [sourceId, setSourceId] = useState<string | undefined>(undefined);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+  const [industriesExpanded, setIndustriesExpanded] = useState(false);
 
   const [data, setData] = useState<WebInspirationResponse | null>(null);
   const [items, setItems] = useState<WebInspirationItem[]>([]);
@@ -362,11 +447,19 @@ export function LoomWebInspirationView({
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    const isMobileView = !isBrandMode && platform === "mobile";
     const updateCols = (width: number) => {
-      if (width >= 1380) setColumnCount(4);
-      else if (width >= 960) setColumnCount(3);
-      else if (width >= 600) setColumnCount(2);
-      else setColumnCount(1);
+      if (isMobileView) {
+        if (width >= 1380) setColumnCount(5);
+        else if (width >= 960) setColumnCount(4);
+        else if (width >= 600) setColumnCount(3);
+        else setColumnCount(2);
+      } else {
+        if (width >= 1380) setColumnCount(4);
+        else if (width >= 960) setColumnCount(3);
+        else if (width >= 600) setColumnCount(2);
+        else setColumnCount(1);
+      }
     };
     updateCols(el.clientWidth);
     const observer = new ResizeObserver((entries) => {
@@ -375,7 +468,7 @@ export function LoomWebInspirationView({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [isBrandMode, platform]);
 
   // Stable row-major column assignment: cards never jump columns when images load or pages append
   const columns = useMemo(() => {
@@ -392,11 +485,23 @@ export function LoomWebInspirationView({
   const PAGE_SIZE = 60;
 
   const loadWebItems = useCallback(
-    async (opts?: { silent?: boolean; forceRefresh?: boolean; append?: boolean; offset?: number }) => {
+    async (opts?: {
+      silent?: boolean;
+      forceRefresh?: boolean;
+      append?: boolean;
+      offset?: number;
+    }) => {
       const append = opts?.append === true;
       const offset = append ? (opts?.offset ?? 0) : 0;
       const query = {
-        ...(isBrandMode ? {} : { scope }),
+        ...(isBrandMode
+          ? {}
+          : {
+              platform,
+              ...(platform === "web" && webScope !== "all" ? { webScope } : {}),
+              ...(tone !== "all" ? { tone } : {}),
+              ...(industry ? { industry } : {}),
+            }),
         category,
         style,
         ...(sourceId ? { sourceId } : {}),
@@ -406,7 +511,7 @@ export function LoomWebInspirationView({
         offset,
         limit: PAGE_SIZE,
       };
-      const cacheKey = `${mode}:${JSON.stringify(query)}`;
+      const cacheKey = `${mode}:${i18n.locale}:${JSON.stringify(query)}`;
       if (opts?.forceRefresh) {
         webInspirationCache.clear();
       } else if (!opts?.silent && !append) {
@@ -476,13 +581,31 @@ export function LoomWebInspirationView({
         if (opts?.forceRefresh) onRefreshingChange?.(false);
       }
     },
-    [category, isBrandMode, mode, onRefreshingChange, scope, searchQuery, seed, sort, sourceId, style],
+    [
+      category,
+      i18n.locale,
+      industry,
+      isBrandMode,
+      mode,
+      onRefreshingChange,
+      platform,
+      searchQuery,
+      seed,
+      sort,
+      sourceId,
+      style,
+      tone,
+      webScope,
+    ],
   );
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadWebItems();
-    }, searchQuery ? 160 : 0);
+    const timer = window.setTimeout(
+      () => {
+        void loadWebItems();
+      },
+      searchQuery ? 160 : 0,
+    );
     return () => window.clearTimeout(timer);
   }, [loadWebItems, searchQuery]);
 
@@ -502,7 +625,7 @@ export function LoomWebInspirationView({
   useEffect(() => {
     setSelectedIdx(null);
     scrollContainerRef.current?.scrollTo({ top: 0 });
-  }, [category, scope, searchQuery, sort, sourceId, style]);
+  }, [category, industry, platform, searchQuery, sort, sourceId, style, tone, webScope]);
 
   const totalMatched = data?.total ?? items.length;
   const hasMore = items.length < totalMatched;
@@ -523,22 +646,95 @@ export function LoomWebInspirationView({
     return () => observer.disconnect();
   }, [hasMore, items.length, loadWebItems, loading, loadingMore]);
 
-  const fullSiteCategories = data?.fullSiteCategories ?? [];
   const moduleCategories = data?.moduleCategories ?? [];
+  const contextualCategories = data?.categories ?? [];
   const styles = data?.styles ?? [];
+  const industries = data?.industries ?? [];
   const sources = data?.sources ?? [];
 
-  // Flat, dynamically linked categories matching the active scope
+  const platformOptions: readonly ExploreSegmentedOption<WebInspirationPlatform>[] = useMemo(
+    () => [
+      {
+        id: "web",
+        label: msg`Web Platform`,
+        title: data?.platformCounts ? `${t`Web Platform`} (${data.platformCounts.web})` : undefined,
+      },
+      {
+        id: "mobile",
+        label: msg`Mobile`,
+        title: data?.platformCounts ? `${t`Mobile`} (${data.platformCounts.mobile})` : undefined,
+      },
+    ],
+    [data?.platformCounts, t],
+  );
+
+  const webScopeOptions: readonly ExploreSegmentedOption<WebInspirationWebScope>[] = useMemo(
+    () => [
+      {
+        id: "full-site",
+        label: msg`Full Site`,
+        title: data?.webScopeCounts
+          ? `${t`Full Site`} (${data.webScopeCounts.fullSite})`
+          : undefined,
+      },
+      {
+        id: "section",
+        label: msg`Page Sections`,
+        title: data?.webScopeCounts
+          ? `${t`Page Sections`} (${data.webScopeCounts.section})`
+          : undefined,
+      },
+      {
+        id: "b-end",
+        label: msg`B2B`,
+        title: data?.webScopeCounts ? `${t`B2B`} (${data.webScopeCounts.bEnd})` : undefined,
+      },
+    ],
+    [data?.webScopeCounts, t],
+  );
+
+  const toneOptions: readonly ExploreSegmentedOption<"all" | WebInspirationTone>[] = useMemo(
+    () => [
+      { id: "all", label: msg`All` },
+      {
+        id: "light",
+        label: msg`Light`,
+        title: data?.toneCounts ? `${t`Light`} (${data.toneCounts.light})` : undefined,
+        icon: (
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full border border-black/20 bg-white"
+          />
+        ),
+      },
+      {
+        id: "dark",
+        label: msg`Dark`,
+        title: data?.toneCounts ? `${t`Dark`} (${data.toneCounts.dark})` : undefined,
+        icon: (
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full border border-white/25 bg-[#141518]"
+          />
+        ),
+      },
+    ],
+    [data?.toneCounts, t],
+  );
+
+  // Dynamically linked categories matching active platform & web scope
   const visibleCategories = useMemo(() => {
     if (isBrandMode) return moduleCategories;
-    if (scope === "full-site") return fullSiteCategories;
-    if (scope === "module") return moduleCategories;
-    return [...fullSiteCategories, ...moduleCategories].sort((a, b) => b.count - a.count);
-  }, [fullSiteCategories, isBrandMode, moduleCategories, scope]);
+    if (contextualCategories.length > 0) return contextualCategories;
+    return moduleCategories;
+  }, [contextualCategories, isBrandMode, moduleCategories]);
 
-  const COLLAPSED_ALL_CATEGORY_LIMIT = 9;
+  const COLLAPSED_ALL_CATEGORY_LIMIT = 8;
   const canCollapseCategories =
-    !isBrandMode && scope === "all" && visibleCategories.length > COLLAPSED_ALL_CATEGORY_LIMIT;
+    !isBrandMode &&
+    platform === "web" &&
+    webScope === "all" &&
+    visibleCategories.length > COLLAPSED_ALL_CATEGORY_LIMIT;
   const selectedOutsideCollapsed =
     canCollapseCategories &&
     Boolean(category) &&
@@ -549,19 +745,33 @@ export function LoomWebInspirationView({
       ? visibleCategories.slice(0, COLLAPSED_ALL_CATEGORY_LIMIT)
       : visibleCategories;
 
+  const isIndustriesExpanded = industriesExpanded || Boolean(industry);
+
   const allCategoryLabel = isBrandMode
-    ? "全部品牌"
-    : scope === "full-site"
-      ? "全部整站"
-      : scope === "module"
-        ? "全部模块"
-        : "全部网页";
+    ? t`All Brands`
+    : platform === "mobile"
+      ? t`All Mobile`
+      : webScope === "full-site"
+        ? t`All Full Sites`
+        : webScope === "section"
+          ? t`All Sections`
+          : webScope === "b-end"
+            ? t`All B2B`
+            : t`All Web`;
   const hasFilters = Boolean(
-    (!isBrandMode && scope !== "all") || category || style || sourceId || searchQuery.trim(),
+    (!isBrandMode && (platform === "web" && webScope !== "all")) ||
+      (!isBrandMode && tone !== "all") ||
+      (!isBrandMode && industry) ||
+      category ||
+      style ||
+      sourceId ||
+      searchQuery.trim(),
   );
 
   const resetFilters = () => {
-    setScope("all");
+    setWebScope("all");
+    setTone("all");
+    setIndustry(undefined);
     setCategory(undefined);
     setStyle(undefined);
     setSourceId(undefined);
@@ -571,47 +781,74 @@ export function LoomWebInspirationView({
   return (
     <div className="flex min-h-0 flex-1">
       {/* Unified Filter Sidebar (matches Visual Gallery & Daily News pixel-for-pixel) */}
-      <LoomExploreFilterSidebar ariaLabel={isBrandMode ? "品牌宣发筛选栏" : "网页灵感筛选栏"}>
+      <LoomExploreFilterSidebar
+        ariaLabel={isBrandMode ? t`Brand launch filters` : t`UI inspiration filters`}
+      >
         {/* 1. Primary Gallery Channel Switcher */}
         <ExploreChannelGroup
-          title="内容类型"
-          ariaLabel="内容类型"
-          options={GALLERY_CHANNEL_OPTIONS}
+          title={t`Content Type`}
+          ariaLabel={t`Content Type`}
+          options={
+            visualGalleryEnabled
+              ? GALLERY_CHANNEL_OPTIONS
+              : GALLERY_CHANNEL_OPTIONS.filter((opt) => opt.id !== "visual")
+          }
           activeId={mode}
           onSelect={onSwitchChannel}
         />
 
-        {/* 2. 页面范围 (Web mode only) */}
+        {/* 2. Platform Switch (UI mode only: Web vs Mobile) */}
         {!isBrandMode ? (
           <ExploreFilterSection
-            title="页面范围"
-            actionLabel={hasFilters ? "重置" : undefined}
+            title={t`Platform`}
+            actionLabel={hasFilters ? t`Reset` : undefined}
             onAction={resetFilters}
           >
             <ExploreSegmentedBar
-              ariaLabel="页面范围"
-              options={SCOPE_OPTIONS}
-              activeId={scope}
-              onSelect={(nextScope) => {
-                setScope(nextScope);
+              ariaLabel={t`Platform`}
+              columns={2}
+              options={platformOptions}
+              activeId={platform}
+              onSelect={(nextPlatform) => {
+                if (nextPlatform === platform) return;
+                setPlatform(nextPlatform);
+                setWebScope("all");
                 setCategory(undefined);
+                setCategoriesExpanded(false);
               }}
             />
           </ExploreFilterSection>
         ) : null}
 
-        {/* 3. 页面分类 / 宣发用途 (Equal-Width 2-Column Borderless Mist Pills) */}
+        {/* 2.5 Web Page Scope (Web platform only: Full Site / Sections / B2B) */}
+        {!isBrandMode && platform === "web" ? (
+          <ExploreFilterSection title={t`Page Scope`}>
+            <ExploreSegmentedBar
+              ariaLabel={t`Page Scope`}
+              columns={3}
+              options={webScopeOptions}
+              activeId={webScope === "all" ? undefined : webScope}
+              onSelect={(nextScope) => {
+                setWebScope((prev) => (prev === nextScope ? "all" : nextScope));
+                setCategory(undefined);
+                setCategoriesExpanded(false);
+              }}
+            />
+          </ExploreFilterSection>
+        ) : null}
+
+        {/* 3. Page Category / Launch Purpose (Equal-Width 2-Column Borderless Mist Pills) */}
         <ExploreFilterSection
-          title={isBrandMode ? "宣发用途" : "页面分类"}
+          title={isBrandMode ? t`Campaign Purpose` : t`Page Category`}
           actionLabel={
             isBrandMode
               ? hasFilters
-                ? "重置"
+                ? t`Reset`
                 : undefined
               : canCollapseCategories
                 ? isCategoriesExpanded
-                  ? "收起"
-                  : `展开全部 (${visibleCategories.length})`
+                  ? t`Collapse`
+                  : t`Expand all (${visibleCategories.length})`
                 : undefined
           }
           onAction={
@@ -634,30 +871,44 @@ export function LoomWebInspirationView({
             </ExploreFilterPill>
             {displayedCategories.map((cat) => {
               const active = category === cat.value;
+              const catLabel = localizeWebBucketLabel(cat.value, i18n);
               return (
                 <ExploreFilterPill
                   key={cat.value}
-                  title={`${cat.value} (${cat.count})`}
+                  title={`${catLabel} (${cat.count})`}
                   active={active}
                   onClick={() => setCategory(active ? undefined : cat.value)}
                 >
-                  <span className="truncate">{cat.value}</span>
+                  <span className="truncate">{catLabel}</span>
                 </ExploreFilterPill>
               );
             })}
           </ExploreFilterGrid>
         </ExploreFilterSection>
 
-        {/* 3.5 内容来源 (Brand mode with multiple curated sources) */}
+        {/* 3.5 Theme Tone (UI mode only: All / Light / Dark) */}
+        {!isBrandMode ? (
+          <ExploreFilterSection title={t`Theme Tone`}>
+            <ExploreSegmentedBar
+              ariaLabel={t`Theme Tone`}
+              columns={3}
+              options={toneOptions}
+              activeId={tone}
+              onSelect={setTone}
+            />
+          </ExploreFilterSection>
+        ) : null}
+
+        {/* 3.8 Sources (Brand mode with multiple curated sources) */}
         {isBrandMode && sources.length > 1 ? (
-          <ExploreFilterSection title="内容来源">
+          <ExploreFilterSection title={t`Sources`}>
             <ExploreFilterGrid>
               <ExploreFilterPill
-                title="全部来源"
+                title={t`All Sources`}
                 active={sourceId === undefined}
                 onClick={() => setSourceId(undefined)}
               >
-                <span className="truncate">全部来源</span>
+                <span className="truncate">{t`All Sources`}</span>
               </ExploreFilterPill>
               {sources.map((src) => {
                 const active = sourceId === src.id;
@@ -676,24 +927,53 @@ export function LoomWebInspirationView({
           </ExploreFilterSection>
         ) : null}
 
-        {/* 4. 视觉风格 (Equal-Width 2-Column Borderless Mist Pills) */}
+        {/* 4. Visual Style (Equal-Width 2-Column Borderless Mist Pills) */}
         {styles.length > 0 ? (
-          <ExploreFilterSection title="视觉风格">
+          <ExploreFilterSection title={t`Visual Style`}>
             <ExploreFilterGrid>
               {styles.map((st) => {
                 const active = style === st.value;
+                const styleLabel = localizeWebBucketLabel(st.value, i18n);
                 return (
                   <ExploreFilterPill
                     key={st.value}
-                    title={st.value}
+                    title={`${styleLabel} (${st.count})`}
                     active={active}
                     onClick={() => setStyle(active ? undefined : st.value)}
                   >
-                    <span className="truncate">{st.value}</span>
+                    <span className="truncate">{styleLabel}</span>
                   </ExploreFilterPill>
                 );
               })}
             </ExploreFilterGrid>
+          </ExploreFilterSection>
+        ) : null}
+
+        {/* 5. Industry (UI mode only, collapsible so sidebar stays breathable) */}
+        {!isBrandMode && industries.length > 0 ? (
+          <ExploreFilterSection
+            title={t`Industry`}
+            actionLabel={isIndustriesExpanded ? t`Collapse` : t`Expand (${industries.length})`}
+            onAction={() => setIndustriesExpanded((prev) => !prev)}
+          >
+            {isIndustriesExpanded ? (
+              <ExploreFilterGrid>
+                {industries.map((ind) => {
+                  const active = industry === ind.value;
+                  const indLabel = localizeWebBucketLabel(ind.value, i18n);
+                  return (
+                    <ExploreFilterPill
+                      key={ind.value}
+                      title={`${indLabel} (${ind.count})`}
+                      active={active}
+                      onClick={() => setIndustry(active ? undefined : ind.value)}
+                    >
+                      <span className="truncate">{indLabel}</span>
+                    </ExploreFilterPill>
+                  );
+                })}
+              </ExploreFilterGrid>
+            ) : null}
           </ExploreFilterSection>
         ) : null}
       </LoomExploreFilterSidebar>
@@ -703,26 +983,29 @@ export function LoomWebInspirationView({
         ref={scrollContainerRef}
         className="rk-scroll flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
       >
-
         {/* Content Masonry Waterfall */}
         {loading && !data ? (
-          <div className="flex flex-1 items-center justify-center py-24 text-[13px] text-muted-foreground">
-            <Loader2 className="mr-2 size-4 animate-spin" />
-            <span>{isBrandMode ? "正在加载品牌宣发…" : "正在加载网页灵感…"}</span>
+          <div className="flex flex-1 items-center justify-center py-24 text-body-sm text-muted-foreground">
+            <LoaderCircle className="mr-2 size-4 animate-spin" />
+            <span>
+              {isBrandMode ? t`Loading brand launch inspiration…` : t`Loading web inspiration…`}
+            </span>
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/60 bg-card/75 py-20 text-center">
             <Globe className="size-7 text-muted-foreground/60" />
-            <p className="text-[13px] text-muted-foreground">
-              {isBrandMode ? "当前筛选条件下没有匹配的品牌宣发灵感。" : "当前筛选条件下没有匹配的网页灵感。"}
+            <p className="text-body-sm text-muted-foreground">
+              {isBrandMode
+                ? t`No matching brand launch items under the current filters.`
+                : t`No matching web inspiration items under the current filters.`}
             </p>
             {hasFilters ? (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="rounded-full bg-primary px-4 py-1.5 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+                className="rounded-full bg-primary px-4 py-1.5 text-label font-medium text-primary-foreground hover:bg-primary/90"
               >
-                {isBrandMode ? "查看全部品牌宣发" : "查看全部网页灵感"}
+                {isBrandMode ? t`View all brand launches` : t`View all web inspiration`}
               </button>
             ) : null}
           </div>
@@ -753,24 +1036,28 @@ export function LoomWebInspirationView({
 
             <div
               ref={loadMoreSentinelRef}
-              className="flex min-h-12 items-center justify-center py-4 text-[12px] text-muted-foreground"
+              className="flex min-h-12 items-center justify-center py-4 text-label text-muted-foreground"
             >
               {loadingMore ? (
                 <span className="inline-flex items-center gap-2">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  <span>{isBrandMode ? "正在加载更多品牌宣发…" : "正在加载更多网页灵感…"}</span>
+                  <LoaderCircle className="size-3.5 animate-spin" />
+                  <span>
+                    {isBrandMode ? t`Loading more brand launches…` : t`Loading more web inspiration…`}
+                  </span>
                 </span>
               ) : hasMore ? (
                 <button
                   type="button"
                   onClick={() => void loadWebItems({ append: true, offset: items.length })}
-                  className="rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-[12px] font-medium text-foreground shadow-2xs transition-colors hover:bg-card"
+                  className="rounded-full border border-border/60 bg-card/90 px-4 py-1.5 text-label font-medium text-foreground shadow-2xs transition-colors hover:bg-card"
                 >
-                  加载更多（已展示 {items.length} / {totalMatched}）
+                  {t`Load more (showing ${items.length} / ${totalMatched})`}
                 </button>
               ) : (
                 <span>
-                  已展示全部 {items.length} 条{isBrandMode ? "品牌宣发" : "网页灵感"}
+                  {isBrandMode
+                    ? t`Showing all ${items.length} brand launches`
+                    : t`Showing all ${items.length} web inspiration items`}
                 </span>
               )}
             </div>
@@ -783,6 +1070,16 @@ export function LoomWebInspirationView({
         item={selectedIdx !== null ? (items[selectedIdx] ?? null) : null}
         index={selectedIdx ?? 0}
         total={items.length}
+        prevThumbnailUrl={
+          selectedIdx !== null && items.length > 1
+            ? items[(selectedIdx - 1 + items.length) % items.length]?.thumbnailUrl
+            : undefined
+        }
+        nextThumbnailUrl={
+          selectedIdx !== null && items.length > 1
+            ? items[(selectedIdx + 1) % items.length]?.thumbnailUrl
+            : undefined
+        }
         hideExtractDesignSystem={isBrandMode}
         onClose={() => setSelectedIdx(null)}
         onPrev={

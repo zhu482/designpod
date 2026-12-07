@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
-import { resolveLoomGalleryMirrorUrl } from "../cloud-mirror.js";
+import { resolvePrivateVisualGalleryMirror } from "../cloud-mirror.js";
 
 export const PROMPT_GALLERY_THUMB_HOSTS: ReadonlySet<string> = new Set([
   "pbs.twimg.com",
@@ -151,14 +151,19 @@ export class ThumbProxy {
   }
 
   private async readMirror(url: string): Promise<{ contentType: string; body: Buffer } | null> {
-    const base = resolveLoomGalleryMirrorUrl();
-    if (!base) return null;
+    const mirror = resolvePrivateVisualGalleryMirror();
+    if (!mirror) return null;
+    const { baseUrl: base, headers } = mirror;
     const fetchImpl = this.options.fetchImpl ?? fetch;
     const k = this.diskKey(url);
+    const reqInit = (timeoutMs: number): RequestInit => ({
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     try {
       const [typeRes, imgRes] = await Promise.all([
-        fetchImpl(`${base}/external/${k}.type`, { signal: AbortSignal.timeout(4_000) }),
-        fetchImpl(`${base}/external/${k}.img`, { signal: AbortSignal.timeout(8_000) }),
+        fetchImpl(`${base}/external/${k}.type`, reqInit(4_000)),
+        fetchImpl(`${base}/external/${k}.img`, reqInit(8_000)),
       ]);
       if (!imgRes.ok) return null;
       const body = Buffer.from(await imgRes.arrayBuffer());

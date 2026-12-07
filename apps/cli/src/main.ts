@@ -1,36 +1,46 @@
+import { readFile } from "node:fs/promises";
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import type { PublicTask } from "@opendesignbot/contracts";
-import { ApiError, createClient } from "./client.js";
+import { ApiError, createClient, type Client } from "./client.js";
 import { loadConfig, saveConfig } from "./config.js";
 import { waitFor } from "./wait.js";
 
-const USAGE = `Usage: odb <command>
+const USAGE = `Usage: loom|odb <command>
 
   login [--url <server>] [--key <api key>]   Save the server and API key
   bots                                       List the bots you can use
-  chat <bot> <message>                       Send a message and print the reply as it arrives
-  task create <bot> <message> [--wait] [--callback <https url>]
+  chat <bot> <message> [--prompt-file <p>]   Send a message and print the reply as it arrives
+  task create <bot> <message> [--prompt-file <p>] [--wait] [--callback <https url>]
   task get <task id>
   task wait <task id>                        Wait until the task finishes or asks something
   task send <task id> <message> [--wait]
 
-<bot> is a bot's id or exact name. ODB_URL and ODB_API_KEY override saved login.
+  mcp tools                                  List all MCP tools exposed on /api/mcp
+  mcp call <tool> [--args <json>] [--args-file <path|->]
+  mcp resources                              List readable ODB MCP resources
+  mcp read <uri>                             Read an ODB MCP resource URI
+  canvas read [--project <id>]               Read active ODB canvas project state
+  library search <query> [--limit <n>]       Search Personal Library assets
+  workflow list | get <id> | match <intent>  Query or intent-match ODB workflows
+  ds list [--query <q>] | get <id>           Inspect Design Systems (DESIGN.md)
+  media models                               List ODB media models and diagnostics
+  inspiration search [--query <q>] [--limit <n>]
+
+<bot> is a bot's id or exact name. LOOM_URL/ODB_URL and LOOM_API_KEY/ODB_API_KEY override saved login.
 `;
 
-function printTask(task: PublicTask & { callback_secret?: string }, json: boolean) {
-  if (json) {
-    stdout.write(`${JSON.stringify(task, null, 2)}\n`);
-    return;
+async function readTextSource(filePath: string): Promise<string> {
+  if (filePath === "-") {
+    const chunks: Buffer[] = [];
+    for await (const chunk of stdin) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks).toString("utf8");
   }
-  stdout.write(`${task.id}  ${task.status}\n`);
-  if (task.output) stdout.write(`\n${task.output}\n`);
-  if (task.question) stdout.write(`\n${task.question}\n`);
+  return readFile(filePath, "utf8");
 }
-
-/** A task that stopped without finishing, which a script should see as a failure. */
-const ended = (task: PublicTask) => task.status === "failed" || task.status === "cancelled";
 
 /** Reads one line; with `hidden`, what is typed is not echoed, as for a password. */
 async function ask(question: string, hidden = false): Promise<string> {
@@ -49,7 +59,48 @@ async function ask(question: string, hidden = false): Promise<string> {
   }
 }
 
-export async function main(argv: string[]): Promise<number> {
+function parseToolJsonOutput(result: {
+  content?: Array<{ type: string; text: string }>;
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+}): { parsed: unknown; rawText: string; isError: boolean } {
+  const rawText = (result.content ?? []).map((c) => c.text).join("\n");
+  if (result.structuredContent !== undefined) {
+    return { parsed: result.structuredContent, rawText, isError: Boolean(result.isError) };
+  }
+  try {
+    return { parsed: JSON.parse(rawText), rawText, isError: Boolean(result.isError) };
+  } catch {
+    return { parsed: { text: rawText }, rawText, isError: Boolean(result.isError) };
+  }
+}
+
+export interface CliRuntimeDeps {
+  readonly loadConfig?: typeof loadConfig;
+  readonly saveConfig?: typeof saveConfig;
+  readonly createClient?: typeof createClient;
+  readonly out?: { write: (chunk: string) => unknown };
+}
+
+export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<number> {
+  const out = deps.out ?? stdout;
+  const loadCfg = deps.loadConfig ?? loadConfig;
+  const saveCfg = deps.saveConfig ?? saveConfig;
+  const makeClient = deps.createClient ?? createClient;
+
+  const printTask = (task: PublicTask & { callback_secret?: string }, json: boolean) => {
+    if (json) {
+      out.write(`${JSON.stringify(task, null, 2)}\n`);
+      return;
+    }
+    out.write(`${task.id}  ${task.status}\n`);
+    if (task.output) out.write(`\n${task.output}\n`);
+    if (task.question) out.write(`\n${task.question}\n`);
+  };
+
+  /** A task that stopped without finishing, which a script should see as a failure. */
+  const ended = (task: PublicTask) => task.status === "failed" || task.status === "cancelled";
+
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -58,13 +109,19 @@ export async function main(argv: string[]): Promise<number> {
       key: { type: "string" },
       wait: { type: "boolean", default: false },
       callback: { type: "string" },
+      "prompt-file": { type: "string" },
+      args: { type: "string" },
+      "args-file": { type: "string" },
+      project: { type: "string" },
+      query: { type: "string" },
+      limit: { type: "string" },
       json: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
   });
   const [command, ...rest] = positionals;
   if (!command || values.help) {
-    stdout.write(USAGE);
+    out.write(USAGE);
     return command || values.help ? 0 : 1;
   }
 
@@ -73,47 +130,77 @@ export async function main(argv: string[]): Promise<number> {
     const key = values.key ?? (await ask("API key: ", true));
     if (!url || !key) throw new Error("Both a URL and an API key are needed");
     const config = { url: url.replace(/\/+$/, ""), key };
-    const bots = await createClient(config).bots();
-    const file = await saveConfig(config);
-    stdout.write(
+    const bots = await makeClient(config).bots();
+    const file = await saveCfg(config);
+    out.write(
       `Saved to ${file}. ${bots.length} bot${bots.length === 1 ? "" : "s"} available.\n`,
     );
     return 0;
   }
 
-  const config = await loadConfig();
-  if (!config) throw new Error("Run `odb login` or set ODB_URL and ODB_API_KEY");
-  const client = createClient(config);
+  const config = await loadCfg();
+  if (!config) throw new Error("Run `loom login` or set LOOM_URL/ODB_URL and LOOM_API_KEY/ODB_API_KEY");
+  const client: Client = makeClient(config);
   const [sub, first, ...words] = rest;
+
+  const callMcpTool = async (toolName: string, toolArgs: Record<string, unknown>) => {
+    const res = await client.mcpRequest<{
+      content?: Array<{ type: string; text: string }>;
+      structuredContent?: Record<string, unknown>;
+      isError?: boolean;
+    }>("tools/call", { name: toolName, arguments: toolArgs });
+    const formatted = parseToolJsonOutput(res);
+    if (values.json) {
+      out.write(`${JSON.stringify(formatted.parsed, null, 2)}\n`);
+    } else {
+      out.write(
+        `${
+          typeof formatted.parsed === "string"
+            ? formatted.parsed
+            : JSON.stringify(formatted.parsed, null, 2)
+        }\n`,
+      );
+    }
+    return formatted.isError ? 1 : 0;
+  };
 
   if (command === "bots") {
     const bots = await client.bots();
-    if (values.json) stdout.write(`${JSON.stringify(bots, null, 2)}\n`);
-    else for (const bot of bots) stdout.write(`${bot.name}  (${bot.owned_by})  ${bot.id}\n`);
+    if (values.json) out.write(`${JSON.stringify(bots, null, 2)}\n`);
+    else for (const bot of bots) out.write(`${bot.name}  (${bot.owned_by})  ${bot.id}\n`);
     return 0;
   }
+
   if (command === "chat") {
     const [bot, ...message] = rest;
-    if (!bot || message.length === 0) throw new Error("Usage: odb chat <bot> <message>");
+    const textFromFile = values["prompt-file"]
+      ? (await readTextSource(values["prompt-file"])).trim()
+      : "";
+    const promptText = textFromFile || message.join(" ");
+    if (!bot || !promptText) throw new Error("Usage: loom chat <bot> <message> [--prompt-file <p>]");
     let reply = "";
-    for await (const text of client.chat(bot, message.join(" "))) {
-      // JSON output waits for the whole reply, so a script reads one object.
+    for await (const text of client.chat(bot, promptText)) {
       if (values.json) reply += text;
-      else stdout.write(text);
+      else out.write(text);
     }
-    stdout.write(values.json ? `${JSON.stringify({ reply })}\n` : "\n");
+    out.write(values.json ? `${JSON.stringify({ reply })}\n` : "\n");
     return 0;
   }
+
   if (command === "task") {
-    if (sub === "create" && first && words.length) {
+    if (sub === "create" && first) {
+      const textFromFile = values["prompt-file"]
+        ? (await readTextSource(values["prompt-file"])).trim()
+        : "";
+      const input = textFromFile || words.join(" ");
+      if (!input) throw new Error("Usage: loom task create <bot> <message> [--prompt-file <p>]");
       const created = await client.createTask({
         bot: first,
-        input: words.join(" "),
+        input,
         callback_url: values.callback,
       });
       const { callback_secret: secret } = created;
-      // The secret is only ever sent now, so it is printed whatever else is asked for.
-      if (secret && !values.json) stdout.write(`Callback secret: ${secret}\n`);
+      if (secret && !values.json) out.write(`Callback secret: ${secret}\n`);
       const task = values.wait ? await waitFor(client, created) : created;
       printTask(secret ? { ...task, callback_secret: secret } : task, values.json);
       return ended(task) ? 1 : 0;
@@ -135,22 +222,117 @@ export async function main(argv: string[]): Promise<number> {
       return ended(task) ? 1 : 0;
     }
   }
-  stdout.write(USAGE);
+
+  if (command === "mcp") {
+    if (sub === "tools") {
+      const res = await client.mcpRequest<{ tools?: Array<{ name: string; description?: string }> }>(
+        "tools/list",
+      );
+      if (values.json) out.write(`${JSON.stringify(res, null, 2)}\n`);
+      else {
+        for (const t of res.tools ?? []) {
+          out.write(`${t.name}${t.description ? `  - ${t.description}` : ""}\n`);
+        }
+      }
+      return 0;
+    }
+    if (sub === "call" && first) {
+      const rawJson = values["args-file"]
+        ? await readTextSource(values["args-file"])
+        : (values.args ?? "{}");
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      return callMcpTool(first, parsed);
+    }
+    if (sub === "resources") {
+      const res = await client.mcpRequest<{
+        resources?: Array<{ uri: string; name?: string; mimeType?: string }>;
+      }>("resources/list");
+      if (values.json) out.write(`${JSON.stringify(res, null, 2)}\n`);
+      else {
+        for (const r of res.resources ?? []) {
+          out.write(`${r.uri}  ${r.name ?? ""}\n`);
+        }
+      }
+      return 0;
+    }
+    if (sub === "read" && first) {
+      const res = await client.mcpRequest<{
+        contents?: Array<{ uri: string; text?: string }>;
+      }>("resources/read", { uri: first });
+      if (values.json) out.write(`${JSON.stringify(res, null, 2)}\n`);
+      else out.write(`${(res.contents ?? []).map((c) => c.text ?? "").join("\n")}\n`);
+      return 0;
+    }
+  }
+
+  if (command === "canvas" && sub === "read") {
+    return callMcpTool("loom_canvas_read", {
+      ...(values.project ? { project_id: values.project } : {}),
+    });
+  }
+
+  if (command === "library" && sub === "search") {
+    const queryText = [first, ...words].filter(Boolean).join(" ").trim() || values.query || "";
+    if (!queryText) throw new Error("Usage: loom library search <query> [--limit <n>]");
+    const limitNum = values.limit ? Number(values.limit) : undefined;
+    return callMcpTool("loom_library_search", {
+      query: queryText,
+      ...(Number.isFinite(limitNum) ? { limit: limitNum } : {}),
+    });
+  }
+
+  if (command === "workflow") {
+    if (sub === "list") return callMcpTool("loom_workflow_list", {});
+    if (sub === "get" && first) return callMcpTool("loom_workflow_get", { workflow_id: first });
+    if (sub === "match") {
+      const intent = [first, ...words].filter(Boolean).join(" ").trim();
+      if (!intent) throw new Error("Usage: loom workflow match <intent>");
+      return callMcpTool("loom_workflow_match_intent", { intent });
+    }
+  }
+
+  if (command === "ds") {
+    if (sub === "list") {
+      return callMcpTool("loom_design_system_list", {
+        ...(values.query || first ? { query: values.query || first } : {}),
+      });
+    }
+    if (sub === "get" && first) {
+      return callMcpTool("loom_design_system_get", { asset_id: first });
+    }
+  }
+
+  if (command === "media" && sub === "models") {
+    return callMcpTool("loom_media_list_models", {});
+  }
+
+  if (command === "inspiration" && sub === "search") {
+    const qText = values.query || [first, ...words].filter(Boolean).join(" ").trim();
+    const limitNum = values.limit ? Number(values.limit) : undefined;
+    return callMcpTool("loom_inspiration_search", {
+      ...(qText ? { q: qText } : {}),
+      ...(Number.isFinite(limitNum) ? { limit: limitNum } : {}),
+    });
+  }
+
+  out.write(USAGE);
   return 1;
 }
 
-main(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    const message =
-      error instanceof ApiError
-        ? `${error.message} (${error.status})`
-        : error instanceof Error
-          ? error.message
-          : String(error);
-    process.stderr.write(`odb: ${message}\n`);
-    process.exitCode = 1;
-  },
-);
+if (!process.env.VITEST) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      const message =
+        error instanceof ApiError
+          ? `${error.message} (${error.status})`
+          : error instanceof Error
+            ? error.message
+            : String(error);
+      process.stderr.write(`loom: ${message}\n`);
+      process.exitCode = 1;
+    },
+  );
+}

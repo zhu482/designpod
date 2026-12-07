@@ -16,6 +16,7 @@ import type {
   LoomPersonalAssetPreviewAnalyzeResult,
 } from "@loom/contracts/ipc";
 import type { LoomPersonalAssetStore } from "./personal-assets-store.js";
+import { pickLoomText } from "./locale-utils.js";
 
 const MAX_VISION_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_TEXT_SNIPPET_CHARS = 12_000;
@@ -80,12 +81,18 @@ function stripCodeFences(raw: string): string {
 }
 
 /** Extracts structured metadata fields from a model's JSON response. */
-export function parseAnalysisMetadataJson(raw: string): ParsedAnalysisMetadata {
+export function parseAnalysisMetadataJson(raw: string, locale?: string | null): ParsedAnalysisMetadata {
   const cleaned = stripCodeFences(raw);
   const firstBrace = cleaned.indexOf("{");
   const lastBrace = cleaned.lastIndexOf("}");
   if (firstBrace < 0 || lastBrace <= firstBrace) {
-    throw new Error("AI 返回结果中未包含有效 JSON。");
+    throw new Error(
+      pickLoomText(
+        locale,
+        "AI 返回结果中未包含有效 JSON。",
+        "AI response did not contain valid JSON.",
+      ),
+    );
   }
   const jsonText = cleaned.slice(firstBrace, lastBrace + 1);
   const parsed = JSON.parse(jsonText) as Record<string, unknown>;
@@ -112,12 +119,14 @@ export function parseAnalysisMetadataJson(raw: string): ParsedAnalysisMetadata {
 }
 
 /** Cleans up model prose/fences into a reusable prompt string. */
-export function extractPromptText(raw: string): string {
+export function extractPromptText(raw: string, locale?: string | null): string {
   const cleaned = stripCodeFences(raw)
     .replace(/^["'`]+|["'`]+$/g, "")
     .trim();
   if (!cleaned) {
-    throw new Error("AI 未能生成有效 Prompt。");
+    throw new Error(
+      pickLoomText(locale, "AI 未能生成有效 Prompt。", "AI failed to generate a valid prompt."),
+    );
   }
   return cleaned;
 }
@@ -349,6 +358,7 @@ export interface LoomPersonalAssetAnalysisServiceOptions {
   runPrompt: (prompt: string, imagePaths?: readonly string[]) => Promise<string>;
   onChanged?: () => void;
   tempRoot?: string;
+  locale?: string | null;
 }
 
 export class LoomPersonalAssetAnalysisService {
@@ -356,6 +366,7 @@ export class LoomPersonalAssetAnalysisService {
   readonly #runPrompt: (prompt: string, imagePaths?: readonly string[]) => Promise<string>;
   readonly #onChanged?: () => void;
   readonly #tempRoot: string;
+  readonly #locale?: string | null;
 
   #started = false;
   #stopped = false;
@@ -367,6 +378,7 @@ export class LoomPersonalAssetAnalysisService {
     this.#runPrompt = options.runPrompt;
     this.#onChanged = options.onChanged;
     this.#tempRoot = options.tempRoot ?? tmpdir();
+    this.#locale = options.locale;
   }
 
   start(): void {
@@ -444,6 +456,7 @@ export class LoomPersonalAssetAnalysisService {
     description?: string | undefined;
     style?: string | undefined;
     tags?: readonly string[] | undefined;
+    locale?: string | null | undefined;
   }): Promise<LoomPersonalAssetPreviewAnalyzeResult> {
     const draftAsset: LoomPersonalAsset = {
       id: "draft-preview",
@@ -475,10 +488,11 @@ export class LoomPersonalAssetAnalysisService {
       bytes: inlineBytes,
       text: inlineText,
     });
+    const effectiveLocale = input.locale ?? this.#locale;
     if (input.analysisKind === "prompt") {
-      return { promptText: extractPromptText(result) };
+      return { promptText: extractPromptText(result, effectiveLocale) };
     }
-    return { metadata: parseAnalysisMetadataJson(result) };
+    return { metadata: parseAnalysisMetadataJson(result, effectiveLocale) };
   }
 
   async #executePromptForAsset(
@@ -554,16 +568,19 @@ export class LoomPersonalAssetAnalysisService {
 
       const rawOutput = await this.#executePromptForAsset(asset, job.kind, payload);
       if (job.kind === "prompt") {
-        const promptText = extractPromptText(rawOutput);
+        const promptText = extractPromptText(rawOutput, this.#locale);
         this.#store.applyAnalysisPrompt(asset.id, job.versionId, promptText);
       } else {
-        const parsed = parseAnalysisMetadataJson(rawOutput);
+        const parsed = parseAnalysisMetadataJson(rawOutput, this.#locale);
         this.#store.applyAnalysisMetadata(asset.id, job.versionId, parsed);
       }
       this.#store.completeAnalysisJob(job.id);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.#store.failAnalysisJob(job.id, message || "AI 分析失败");
+      this.#store.failAnalysisJob(
+        job.id,
+        message || pickLoomText(this.#locale, "AI 分析失败", "AI analysis failed"),
+      );
     }
   }
 }

@@ -67,8 +67,7 @@ function sanitizeAskOptionColors(rawColors: unknown): string[] | undefined {
     .map((entry) => entry.trim())
     .filter(
       (entry) =>
-        /^#[0-9a-f]{3,8}$/i.test(entry) ||
-        /^(?:rgb|hsl)a?\(\s*[0-9.,%\s+-]+\)$/i.test(entry),
+        /^#[0-9a-f]{3,8}$/i.test(entry) || /^(?:rgb|hsl)a?\(\s*[0-9.,%\s+-]+\)$/i.test(entry),
     )
     .slice(0, 6);
   return safe.length > 0 ? safe : undefined;
@@ -170,8 +169,11 @@ function normalizeAskAssetPicker(rawPicker: unknown):
 export interface ToolCallBudget {
   count: number;
   exceeded: boolean;
+  exceededReason?: string;
   limit: number;
   inFlight: number;
+  lastFailedSignature?: string;
+  consecutiveIdenticalFailures?: number;
 }
 // Optional fuse kept in memory across a pause; a turn resumed elsewhere starts from its saved count.
 const toolCallBudgetsByRun = new Map<string, ToolCallBudget>();
@@ -865,6 +867,10 @@ function toAgentTool(
             span?.setAttributes({ "pi.agent.tool.success": !failed });
             recordPiTelemetryContent(span, "pi.agent.tool.result", result);
             if (failed) span?.setStatus({ status: "error" });
+            const resultIsError = (result as { isError?: unknown } | undefined)?.isError === true;
+            if (!host.pausePending && !isTerminatingReplyResult(result) && !host.signal.aborted) {
+              recordToolCallOutcome(host, tool.name, args, failed || resultIsError);
+            }
             endToolCall(host);
             const completion: AgentToolCompletion = {
               name: tool.name,
@@ -998,6 +1004,12 @@ export interface ToolHost {
   foundConnectorTools?: Map<string, string>;
 }
 
+export const MAX_CONSECUTIVE_IDENTICAL_TOOL_FAILURES = 4;
+
+export function repeatedToolFailureMessage(toolName: string, count: number): string {
+  return `Stopped after ${toolName} failed ${count} times in a row with the same arguments. Ask me to try a different approach or check the tool setup.`;
+}
+
 export function toolCallBudgetExceededMessage(limit: number) {
   return `I stopped after reaching the limit of ${limit} tool calls in this turn. Send another message to continue.`;
 }
@@ -1099,15 +1111,70 @@ function maybeAbortToolCallBudget(host: ToolHost) {
   }
 }
 
+function stableArgJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableArgJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableArgJson(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
+function toolCallFailureSignature(toolName: string, args: Record<string, unknown>): string {
+  try {
+    return `${toolName}:${stableArgJson(args)}`.slice(0, 1024);
+  } catch {
+    return `${toolName}:${String(args)}`.slice(0, 1024);
+  }
+}
+
+function recordToolCallOutcome(
+  host: ToolHost,
+  toolName: string,
+  args: Record<string, unknown>,
+  failed: boolean,
+): void {
+  const budget = host.toolCallBudget;
+  if (!failed) {
+    budget.lastFailedSignature = undefined;
+    budget.consecutiveIdenticalFailures = 0;
+    return;
+  }
+  const signature = toolCallFailureSignature(toolName, args);
+  if (budget.lastFailedSignature === signature) {
+    budget.consecutiveIdenticalFailures = (budget.consecutiveIdenticalFailures ?? 0) + 1;
+  } else {
+    budget.lastFailedSignature = signature;
+    budget.consecutiveIdenticalFailures = 1;
+  }
+  if (
+    budget.consecutiveIdenticalFailures >= MAX_CONSECUTIVE_IDENTICAL_TOOL_FAILURES &&
+    !budget.exceeded
+  ) {
+    budget.exceeded = true;
+    budget.exceededReason = repeatedToolFailureMessage(
+      toolName,
+      budget.consecutiveIdenticalFailures,
+    );
+    host.queue.push({
+      type: "progress",
+      text: `Stopped: ${toolName} failed ${budget.consecutiveIdenticalFailures} times in a row with the same arguments.`,
+    });
+  }
+}
+
 function beginToolCall(host: ToolHost): boolean {
   const budget = host.toolCallBudget;
-  if (budget.limit <= 0) {
-    budget.count += 1;
-    return true;
-  }
   if (budget.exceeded) {
     maybeAbortToolCallBudget(host);
     return false;
+  }
+  if (budget.limit <= 0) {
+    budget.count += 1;
+    budget.inFlight += 1;
+    return true;
   }
   budget.count += 1;
   if (budget.count <= budget.limit) {

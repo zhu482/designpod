@@ -12,10 +12,11 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import type { CanvasArtifactGroup } from "@loom/contracts/canvas-layout";
+import type { CanvasArtifactGroup, CanvasViewportHint } from "@loom/contracts/canvas-layout";
 import {
   computeCreationZonePlacement,
   estimateCanvasImageDisplaySize,
+  extractCanvasViewportHint,
 } from "@loom/contracts/canvas-layout";
 import type {
   LoomCanvasFileEntry,
@@ -29,6 +30,7 @@ import type {
   LoomProjectMetaPatchInput,
   LoomProjectSummary,
 } from "@loom/contracts/ipc";
+import { withAdvisoryFileLock } from "./atomic-fs.js";
 import { isDynamicRecord, isMissingFileError, isPathInside } from "./fs-utils.js";
 import {
   applyProjectMetaPatch,
@@ -39,6 +41,7 @@ import {
   summarizeProjectMeta,
   writeProjectMetaFile,
 } from "./project-meta.js";
+import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 import {
   cleanDisplayFileName,
   enrichWorkspaceFiles,
@@ -56,6 +59,14 @@ const PROJECTS_INDEX_FILE = "projects.json";
 const PROJECTS_DIR = "projects";
 const DEFAULT_PROJECT_ID = "default";
 const DEFAULT_PROJECT_TITLE = "默认项目";
+const DEFAULT_PROJECT_TITLE_EN = "Default Project";
+
+function localizeProjectTitle(title: string, isDefault: boolean, locale?: string | null): string {
+  if (isDefault && title === DEFAULT_PROJECT_TITLE && !isLoomZhLocale(locale)) {
+    return DEFAULT_PROJECT_TITLE_EN;
+  }
+  return title;
+}
 const MAX_LISTED_FILES = 1000;
 const SKIP_SCAN_DIRS = new Set([".git", "node_modules", ".agents", ".claude", ".loom"]);
 
@@ -1466,8 +1477,11 @@ interface PersistedProjectsIndex {
 }
 
 export class LoomPathForbiddenError extends Error {
-  constructor(message = "拒绝访问工作区以外的路径") {
-    super(message);
+  constructor(message?: string, locale?: string | null) {
+    super(
+      message ??
+        pickLoomText(locale, "拒绝访问工作区以外的路径", "Access denied to paths outside the workspace"),
+    );
     this.name = "LoomPathForbiddenError";
   }
 }
@@ -1664,16 +1678,27 @@ function computeNextGridPosition(
   size: { width: number; height: number } = { width: 420, height: 360 },
   options: {
     edges?: readonly LoomCanvasRecord[];
+    organizationGroups?: readonly LoomCanvasRecord[];
+    imageGroups?: readonly LoomCanvasRecord[];
     artifactGroup?: CanvasArtifactGroup;
     upstreamNodeId?: string;
+    viewport?: CanvasViewportHint;
   } = {},
 ) {
   return computeCreationZonePlacement(
-    { basicNodes, images, instances, edges: options.edges },
+    {
+      basicNodes,
+      images,
+      instances,
+      organizationGroups: options.organizationGroups,
+      imageGroups: options.imageGroups,
+      edges: options.edges,
+    },
     size,
     {
       artifactGroup: options.artifactGroup,
       upstreamNodeId: options.upstreamNodeId,
+      viewport: options.viewport,
     },
   );
 }
@@ -1755,6 +1780,7 @@ const STALE_AI_GENERATING_MS = 6 * 60 * 1000;
 function expireStaleAiGeneratingCards(
   state: LoomCanvasRecord,
   nowMs: number,
+  locale?: string | null,
 ): LoomCanvasRecord | null {
   const basicNodes = Array.isArray(state.workbenchBasicNodes)
     ? (state.workbenchBasicNodes as LoomCanvasRecord[])
@@ -1789,7 +1815,11 @@ function expireStaleAiGeneratingCards(
       generation: {
         requestId,
         status: "failed",
-        error: "后台生成已中断或超时，请重新生成",
+        error: pickLoomText(
+          locale,
+          "后台生成已中断或超时，请重新生成",
+          "Background generation interrupted or timed out. Please regenerate.",
+        ),
       },
     };
   });
@@ -1809,6 +1839,7 @@ function buildGenerationRecord(
     statusText?: string;
     error?: string;
     baseText?: string;
+    locale?: string | null;
   } = {},
 ): LoomCanvasRecord {
   if (status === "generating") {
@@ -1824,7 +1855,7 @@ function buildGenerationRecord(
   return {
     requestId: `ai-${id}`,
     status: "failed",
-    error: options.error || "生成失败",
+    error: options.error || pickLoomText(options.locale, "生成失败", "Generation failed"),
   };
 }
 
@@ -1865,9 +1896,13 @@ function enqueueAiCanvasAction(
   };
 }
 
-function parseDelimitedTextToTableData(raw: string): LoomCanvasRecord {
+function parseDelimitedTextToTableData(
+  raw: string,
+  locale?: string | null,
+): LoomCanvasRecord {
+  const colPrefix = pickLoomText(locale, "列", "Column");
   const text = raw.replace(/^\uFEFF/, "").trim();
-  if (!text) return { columns: ["列 1", "列 2"], rows: [["", ""]] };
+  if (!text) return { columns: [`${colPrefix} 1`, `${colPrefix} 2`], rows: [["", ""]] };
   const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
   const tabCount = (firstLine.match(/\t/g) ?? []).length;
   const commaCount = (firstLine.match(/,/g) ?? []).length;
@@ -1915,10 +1950,15 @@ function parseDelimitedTextToTableData(raw: string): LoomCanvasRecord {
     if (row.some((cell) => cell.length > 0)) parsedRows.push(row);
   }
 
-  if (parsedRows.length === 0) return { columns: ["列 1", "列 2"], rows: [["", ""]] };
+  if (parsedRows.length === 0) {
+    return { columns: [`${colPrefix} 1`, `${colPrefix} 2`], rows: [["", ""]] };
+  }
   const colCount = Math.min(maxCols, Math.max(1, ...parsedRows.map((r) => r.length)));
   const header = parsedRows[0]!;
-  const columns = Array.from({ length: colCount }, (_, idx) => header[idx] || `列 ${idx + 1}`);
+  const columns = Array.from(
+    { length: colCount },
+    (_, idx) => header[idx] || `${colPrefix} ${idx + 1}`,
+  );
   const rows = parsedRows
     .slice(1)
     .map((r) => Array.from({ length: colCount }, (_, idx) => r[idx] ?? ""));
@@ -1928,7 +1968,13 @@ function parseDelimitedTextToTableData(raw: string): LoomCanvasRecord {
   };
 }
 
-function normalizeStoryboardPlan(rawPlan: Record<string, unknown>): LoomCanvasRecord {
+function normalizeStoryboardPlan(
+  rawPlan: Record<string, unknown>,
+  locale?: string | null,
+): LoomCanvasRecord {
+  const defaultShotSize = pickLoomText(locale, "中景", "Medium Shot");
+  const defaultCameraMovement = pickLoomText(locale, "固定", "Static");
+  const defaultVariantName = pickLoomText(locale, "默认造型", "Default Look");
   const aspectRatio =
     typeof rawPlan.aspectRatio === "string" &&
     ["16:9", "9:16", "1:1", "4:3", "3:4"].includes(rawPlan.aspectRatio)
@@ -1941,11 +1987,12 @@ function normalizeStoryboardPlan(rawPlan: Record<string, unknown>): LoomCanvasRe
     .map((item) => ({
       id: typeof item.id === "string" && item.id ? item.id : `shot-${randomUUID().slice(0, 8)}`,
       description: typeof item.description === "string" ? item.description : "",
-      shotSize: typeof item.shotSize === "string" && item.shotSize ? item.shotSize : "中景",
+      shotSize:
+        typeof item.shotSize === "string" && item.shotSize ? item.shotSize : defaultShotSize,
       cameraMovement:
         typeof item.cameraMovement === "string" && item.cameraMovement
           ? item.cameraMovement
-          : "固定",
+          : defaultCameraMovement,
       durationSec:
         typeof item.durationSec === "number" && item.durationSec > 0 ? item.durationSec : 4,
       dialogue: typeof item.dialogue === "string" ? item.dialogue : "",
@@ -1956,8 +2003,8 @@ function normalizeStoryboardPlan(rawPlan: Record<string, unknown>): LoomCanvasRe
     shots.push({
       id: `shot-${randomUUID().slice(0, 8)}`,
       description: "",
-      shotSize: "中景",
-      cameraMovement: "固定",
+      shotSize: defaultShotSize,
+      cameraMovement: defaultCameraMovement,
       durationSec: 4,
       dialogue: "",
     });
@@ -1973,7 +2020,7 @@ function normalizeStoryboardPlan(rawPlan: Record<string, unknown>): LoomCanvasRe
     const variants =
       Array.isArray(item.variants) && item.variants.length > 0
         ? item.variants
-        : [{ id: `var-${randomUUID().slice(0, 6)}`, name: "默认造型", description: desc }];
+        : [{ id: `var-${randomUUID().slice(0, 6)}`, name: defaultVariantName, description: desc }];
     assets.push({ id: assetId, kind, name: item.name.trim(), description: desc, variants });
   }
   return {
@@ -2002,14 +2049,21 @@ function parseClipTimelineJson(raw: string): LoomCanvasRecord {
 export function applyQueuedOp(
   state: LoomCanvasRecord,
   rawOp: LoomCanvasRecord,
+  locale?: string | null,
 ): LoomCanvasRecord | null {
   const opType = typeof rawOp.type === "string" ? rawOp.type : "";
+  const defaultShotSize = pickLoomText(locale, "中景", "Medium Shot");
+  const defaultCameraMovement = pickLoomText(locale, "固定", "Static");
+  const defaultVariantName = pickLoomText(locale, "默认造型", "Default Look");
+  const colPrefix = pickLoomText(locale, "列", "Column");
   const basicNodes = asNodeList(state.workbenchBasicNodes);
   const instances = asNodeList(state.workbenchInstances);
   const images = asNodeList(state.workbenchImages);
   const edges = asNodeList(state.workbenchEdges);
   const groups = asNodeList(state.workbenchOrganizationGroups);
   const imageGroups = asNodeList(state.workbenchImageGroups);
+  const viewport = extractCanvasViewportHint(state.workbenchViewport);
+  const groupOpts = { organizationGroups: groups, imageGroups };
 
   if (opType === "add-text") {
     const id =
@@ -2026,8 +2080,10 @@ export function applyQueuedOp(
       { width, height },
       {
         edges,
+        ...groupOpts,
         artifactGroup: "text",
         upstreamNodeId,
+        viewport,
       },
     );
     const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
@@ -2038,13 +2094,16 @@ export function applyQueuedOp(
       id,
       kind: "text",
       chatSyncZone: "creation",
-      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "文字卡片",
+      title:
+        typeof rawOp.title === "string" && rawOp.title
+          ? rawOp.title
+          : pickLoomText(locale, "文字卡片", "Text Card"),
       text: typeof rawOp.text === "string" ? rawOp.text : "",
       ...(file ? { projectFilePath: file, sourceMime: "text/markdown" } : {}),
       ...(status === "generating"
-        ? { generation: buildGenerationRecord(id, "generating", { statusText, baseText: "" }) }
+        ? { generation: buildGenerationRecord(id, "generating", { statusText, baseText: "", locale }) }
         : status === "failed"
-          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
           : {}),
       x: finiteNumber(rawOp.x, fallback.x),
       y: finiteNumber(rawOp.y, fallback.y),
@@ -2133,7 +2192,9 @@ export function applyQueuedOp(
             status: "running",
             aspect: validAspect || (typeof prevTask.aspect === "string" ? prevTask.aspect : "16:9"),
             createdAt: typeof prevTask.createdAt === "number" ? prevTask.createdAt : Date.now(),
-            progress: [statusText || "正在生成视频…"],
+            progress: [
+              statusText || pickLoomText(locale, "正在生成视频…", "Generating video..."),
+            ],
           };
         } else if (status === "failed") {
           updated.status = "failed";
@@ -2141,7 +2202,7 @@ export function applyQueuedOp(
             ...prevTask,
             id: taskId || (typeof prevTask.id === "string" ? prevTask.id : `ai-vid-${id}`),
             status: "failed",
-            error: errorText || "视频生成失败",
+            error: errorText || pickLoomText(locale, "视频生成失败", "Video generation failed"),
             createdAt: typeof prevTask.createdAt === "number" ? prevTask.createdAt : Date.now(),
           };
         } else {
@@ -2224,6 +2285,9 @@ export function applyQueuedOp(
         if (parsedClip) {
           updated.clipTimeline = parsedClip;
         }
+      } else if (item.kind === "audio" && file) {
+        updated.sourceMime = inferMimeType(file);
+        updated.status = "done";
       }
 
       if (status === "generating") {
@@ -2279,7 +2343,7 @@ export function applyQueuedOp(
         nextImage = omitRecordKey(nextImage, "error");
       } else if (status === "failed") {
         nextImage.status = "failed";
-        nextImage.error = errorText || "生图失败";
+        nextImage.error = errorText || pickLoomText(locale, "生图失败", "Image generation failed");
         nextImage = omitRecordKey(nextImage, "generatingStartedAt");
       } else if (status === "done" || file) {
         nextImage.status = "ready";
@@ -2333,8 +2397,10 @@ export function applyQueuedOp(
       { width, height },
       {
         edges,
+        ...groupOpts,
         artifactGroup: "page",
         upstreamNodeId,
+        viewport,
       },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
@@ -2348,15 +2414,21 @@ export function applyQueuedOp(
         typeof rawOp.title === "string" && rawOp.title
           ? rawOp.title
           : format === "presentation"
-            ? "演示文稿"
-            : "网页成果",
+            ? pickLoomText(locale, "演示文稿", "Presentation")
+            : pickLoomText(locale, "网页成果", "Webpage"),
       text: typeof rawOp.text === "string" ? rawOp.text : "",
       ...(file && status !== "generating" ? { projectFilePath: file } : {}),
       sourceMime: "text/html",
       ...(status === "generating"
-        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        ? {
+            generation: buildGenerationRecord(id, "generating", {
+              previewPath: file,
+              statusText,
+              locale,
+            }),
+          }
         : status === "failed"
-          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
           : {}),
       x: finiteNumber(rawOp.x, fallback.x),
       y: finiteNumber(rawOp.y, fallback.y),
@@ -2394,11 +2466,12 @@ export function applyQueuedOp(
       .map((item) => ({
         id: typeof item.id === "string" && item.id ? item.id : `shot-${randomUUID().slice(0, 8)}`,
         description: typeof item.description === "string" ? item.description : "",
-        shotSize: typeof item.shotSize === "string" && item.shotSize ? item.shotSize : "中景",
+        shotSize:
+          typeof item.shotSize === "string" && item.shotSize ? item.shotSize : defaultShotSize,
         cameraMovement:
           typeof item.cameraMovement === "string" && item.cameraMovement
             ? item.cameraMovement
-            : "固定",
+            : defaultCameraMovement,
         durationSec:
           typeof item.durationSec === "number" && item.durationSec > 0 ? item.durationSec : 4,
         dialogue: typeof item.dialogue === "string" ? item.dialogue : "",
@@ -2409,8 +2482,8 @@ export function applyQueuedOp(
       shots.push({
         id: `shot-${randomUUID().slice(0, 8)}`,
         description: "",
-        shotSize: "中景",
-        cameraMovement: "固定",
+        shotSize: defaultShotSize,
+        cameraMovement: defaultCameraMovement,
         durationSec: 4,
         dialogue: "",
       });
@@ -2426,7 +2499,13 @@ export function applyQueuedOp(
       const variants =
         Array.isArray(item.variants) && item.variants.length > 0
           ? item.variants
-          : [{ id: `var-${randomUUID().slice(0, 6)}`, name: "默认造型", description: desc }];
+          : [
+              {
+                id: `var-${randomUUID().slice(0, 6)}`,
+                name: defaultVariantName,
+                description: desc,
+              },
+            ];
       assets.push({
         id: assetId,
         kind,
@@ -2462,8 +2541,10 @@ export function applyQueuedOp(
       { width, height },
       {
         edges,
+        ...groupOpts,
         artifactGroup: "storyboard",
         upstreamNodeId,
+        viewport,
       },
     );
     const linkedFile =
@@ -2472,7 +2553,10 @@ export function applyQueuedOp(
       id,
       kind: "storyboard",
       chatSyncZone: "creation",
-      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "分镜脚本",
+      title:
+        typeof rawOp.title === "string" && rawOp.title
+          ? rawOp.title
+          : pickLoomText(locale, "分镜脚本", "Storyboard"),
       ...(linkedFile ? { projectFilePath: linkedFile, sourceMime: "application/json" } : {}),
       storyboardEntryMode: isGeneratingPlaceholder ? "generate" : "edit",
       ...(!isGeneratingPlaceholder
@@ -2584,6 +2668,16 @@ export function applyQueuedOp(
               ...(typeof shotPatch.dialogue === "string" ? { dialogue: shotPatch.dialogue } : {}),
               ...(typeof shotPatch.lighting === "string" ? { lighting: shotPatch.lighting } : {}),
               ...(typeof shotPatch.sound === "string" ? { sound: shotPatch.sound } : {}),
+              ...(typeof shotPatch.imagePath === "string" && shotPatch.imagePath.trim()
+                ? { imagePath: shotPatch.imagePath.trim() }
+                : {}),
+              ...(Array.isArray(shotPatch.images)
+                ? {
+                    images: shotPatch.images.filter(
+                      (img): img is string => typeof img === "string" && img.trim().length > 0,
+                    ),
+                  }
+                : {}),
             };
             const updatedShots = [...existingShots];
             updatedShots[idx] = patched;
@@ -2598,11 +2692,11 @@ export function applyQueuedOp(
           shotSize:
             typeof shotPatch.shotSize === "string" && shotPatch.shotSize
               ? shotPatch.shotSize
-              : "中景",
+              : defaultShotSize,
           cameraMovement:
             typeof shotPatch.cameraMovement === "string" && shotPatch.cameraMovement
               ? shotPatch.cameraMovement
-              : "固定",
+              : defaultCameraMovement,
           durationSec:
             typeof shotPatch.durationSec === "number" && shotPatch.durationSec > 0
               ? shotPatch.durationSec
@@ -2650,6 +2744,18 @@ export function applyQueuedOp(
               : typeof existingHit?.description === "string"
                 ? existingHit.description
                 : "";
+          const rawImagePath =
+            typeof rawAsset.imagePath === "string" && rawAsset.imagePath.trim()
+              ? rawAsset.imagePath.trim()
+              : typeof existingHit?.imagePath === "string"
+                ? existingHit.imagePath
+                : "";
+          const rawAppearance =
+            typeof rawAsset.appearance === "string" && rawAsset.appearance.trim()
+              ? rawAsset.appearance.trim()
+              : typeof existingHit?.appearance === "string"
+                ? existingHit.appearance
+                : "";
           const prevRev = typeof existingHit?.revision === "number" ? existingHit.revision : 0;
           const nextAsset: LoomCanvasRecord = {
             ...(existingHit ?? {}),
@@ -2662,11 +2768,20 @@ export function applyQueuedOp(
                   : "character",
             name: assetName,
             description: desc,
+            ...(rawImagePath ? { imagePath: rawImagePath } : {}),
+            ...(rawAppearance ? { appearance: rawAppearance } : {}),
             revision: prevRev + 1,
             variants:
               Array.isArray(existingHit?.variants) && existingHit.variants.length > 0
                 ? existingHit.variants
-                : [{ id: `var-${randomUUID().slice(0, 6)}`, name: "默认造型", description: desc }],
+                : [
+                    {
+                      id: `var-${randomUUID().slice(0, 6)}`,
+                      name: defaultVariantName,
+                      description: desc,
+                      ...(rawImagePath ? { imagePath: rawImagePath } : {}),
+                    },
+                  ],
           };
           nextSb.assets = [...existingAssets.filter((a) => a.id !== assetId), nextAsset];
           const globalBase = updatedGlobalAssets ?? [];
@@ -2729,8 +2844,10 @@ export function applyQueuedOp(
       { width, height },
       {
         edges,
+        ...groupOpts,
         artifactGroup: "image",
         upstreamNodeId,
+        viewport,
       },
     );
     const titleStr = typeof rawOp.title === "string" ? rawOp.title : "";
@@ -2747,7 +2864,9 @@ export function applyQueuedOp(
       ...(taskId ? { taskId } : {}),
       status: status === "generating" ? "generating" : status === "failed" ? "failed" : "ready",
       ...(status === "generating" ? { generatingStartedAt: Date.now() } : {}),
-      ...(status === "failed" ? { error: errorText || "生图失败" } : {}),
+      ...(status === "failed"
+        ? { error: errorText || pickLoomText(locale, "生图失败", "Image generation failed") }
+        : {}),
       ...(naturalWidth && naturalHeight ? { naturalWidth, naturalHeight } : {}),
       x: finiteNumber(rawOp.x, fallback.x),
       y: finiteNumber(rawOp.y, fallback.y),
@@ -2785,11 +2904,16 @@ export function applyQueuedOp(
       { width, height },
       {
         edges,
+        ...groupOpts,
         artifactGroup: "video",
         upstreamNodeId,
+        viewport,
       },
     );
-    const titleStr = typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "视频成果";
+    const titleStr =
+      typeof rawOp.title === "string" && rawOp.title
+        ? rawOp.title
+        : pickLoomText(locale, "视频成果", "Video");
     const promptStr = typeof rawOp.prompt === "string" ? rawOp.prompt : titleStr;
     const aspectRaw = typeof rawOp.aspectRatio === "string" ? rawOp.aspectRatio.trim() : "";
     const validAspect = VALID_VIDEO_ASPECTS.has(aspectRaw) ? aspectRaw : "16:9";
@@ -2813,7 +2937,9 @@ export function applyQueuedOp(
               status: "running",
               aspect: validAspect,
               createdAt: Date.now(),
-              progress: [statusText || "正在生成视频…"],
+              progress: [
+                statusText || pickLoomText(locale, "正在生成视频…", "Generating video..."),
+              ],
             },
           }
         : status === "failed"
@@ -2822,7 +2948,8 @@ export function applyQueuedOp(
                 id: taskId,
                 status: "failed",
                 aspect: validAspect,
-                error: errorText || "视频生成失败",
+                error:
+                  errorText || pickLoomText(locale, "视频生成失败", "Video generation failed"),
                 createdAt: Date.now(),
               },
             }
@@ -2875,8 +3002,10 @@ export function applyQueuedOp(
       { width, height },
       {
         edges,
+        ...groupOpts,
         artifactGroup: "sketch",
         upstreamNodeId,
+        viewport,
       },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
@@ -2885,13 +3014,22 @@ export function applyQueuedOp(
       id,
       kind: "sketch",
       chatSyncZone: "creation",
-      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "思考白板",
+      title:
+        typeof rawOp.title === "string" && rawOp.title
+          ? rawOp.title
+          : pickLoomText(locale, "思考白板", "Whiteboard"),
       ...(file ? { projectFilePath: file } : {}),
       sourceMime: "application/json",
       ...(status === "generating"
-        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        ? {
+            generation: buildGenerationRecord(id, "generating", {
+              previewPath: file,
+              statusText,
+              locale,
+            }),
+          }
         : status === "failed"
-          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
           : {}),
       x: finiteNumber(rawOp.x, fallback.x),
       y: finiteNumber(rawOp.y, fallback.y),
@@ -2917,8 +3055,8 @@ export function applyQueuedOp(
     const parsedTable = isDynamicRecord(rawOp.tableData)
       ? toCanvasRecord(rawOp.tableData)
       : typeof rawOp.text === "string" && rawOp.text.trim()
-        ? parseDelimitedTextToTableData(rawOp.text)
-        : { columns: ["列 1", "列 2"], rows: [["", ""]] };
+        ? parseDelimitedTextToTableData(rawOp.text, locale)
+        : { columns: [`${colPrefix} 1`, `${colPrefix} 2`], rows: [["", ""]] };
     const colCount = Array.isArray(parsedTable.columns) ? parsedTable.columns.length : 2;
     const id =
       typeof rawOp.id === "string" && rawOp.id
@@ -2932,7 +3070,7 @@ export function applyQueuedOp(
       images,
       instances,
       { width, height },
-      { edges, artifactGroup: "text", upstreamNodeId },
+      { edges, ...groupOpts, artifactGroup: "text", upstreamNodeId, viewport },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
@@ -2940,15 +3078,24 @@ export function applyQueuedOp(
       id,
       kind: "table",
       chatSyncZone: "creation",
-      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "数据表格",
+      title:
+        typeof rawOp.title === "string" && rawOp.title
+          ? rawOp.title
+          : pickLoomText(locale, "数据表格", "Table"),
       ...(file
         ? { projectFilePath: file, sourceMime: inferMimeType(file) }
         : { sourceMime: "text/csv" }),
       tableData: parsedTable,
       ...(status === "generating"
-        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        ? {
+            generation: buildGenerationRecord(id, "generating", {
+              previewPath: file,
+              statusText,
+              locale,
+            }),
+          }
         : status === "failed"
-          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
           : {}),
       x: finiteNumber(rawOp.x, fallback.x),
       y: finiteNumber(rawOp.y, fallback.y),
@@ -2984,7 +3131,7 @@ export function applyQueuedOp(
       images,
       instances,
       { width, height },
-      { edges, artifactGroup: "video", upstreamNodeId },
+      { edges, ...groupOpts, artifactGroup: "video", upstreamNodeId, viewport },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
@@ -2992,14 +3139,23 @@ export function applyQueuedOp(
       id,
       kind: "audio",
       chatSyncZone: "creation",
-      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "音频素材",
+      title:
+        typeof rawOp.title === "string" && rawOp.title
+          ? rawOp.title
+          : pickLoomText(locale, "音频素材", "Audio"),
       ...(file
         ? { projectFilePath: file, sourceMime: inferMimeType(file) }
         : { sourceMime: "audio/mpeg" }),
       ...(status === "generating"
-        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        ? {
+            generation: buildGenerationRecord(id, "generating", {
+              previewPath: file,
+              statusText,
+              locale,
+            }),
+          }
         : status === "failed"
-          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
           : {}),
       x: finiteNumber(rawOp.x, fallback.x),
       y: finiteNumber(rawOp.y, fallback.y),
@@ -3039,7 +3195,7 @@ export function applyQueuedOp(
       images,
       instances,
       { width, height },
-      { edges, artifactGroup: "video", upstreamNodeId },
+      { edges, ...groupOpts, artifactGroup: "video", upstreamNodeId, viewport },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
@@ -3047,13 +3203,22 @@ export function applyQueuedOp(
       id,
       kind: "clip",
       chatSyncZone: "creation",
-      title: typeof rawOp.title === "string" && rawOp.title ? rawOp.title : "剪辑工程",
+      title:
+        typeof rawOp.title === "string" && rawOp.title
+          ? rawOp.title
+          : pickLoomText(locale, "剪辑工程", "Video Clip"),
       ...(file ? { projectFilePath: file, sourceMime: "application/json" } : {}),
       clipTimeline,
       ...(status === "generating"
-        ? { generation: buildGenerationRecord(id, "generating", { previewPath: file, statusText }) }
+        ? {
+            generation: buildGenerationRecord(id, "generating", {
+              previewPath: file,
+              statusText,
+              locale,
+            }),
+          }
         : status === "failed"
-          ? { generation: buildGenerationRecord(id, "failed", { error: errorText }) }
+          ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
           : {}),
       x: finiteNumber(rawOp.x, fallback.x),
       y: finiteNumber(rawOp.y, fallback.y),
@@ -3108,7 +3273,10 @@ export function applyQueuedOp(
     if (memberIds.length === 0) return null;
     const id =
       typeof rawOp.id === "string" && rawOp.id ? rawOp.id : `group-${randomUUID().slice(0, 8)}`;
-    const name = typeof rawOp.name === "string" && rawOp.name ? rawOp.name : "新建分组";
+    const name =
+      typeof rawOp.name === "string" && rawOp.name
+        ? rawOp.name
+        : pickLoomText(locale, "新建分组", "New Group");
     const memberCoords = [...basicNodes, ...images, ...instances].filter(
       (item) => typeof item.id === "string" && memberIds.includes(item.id),
     );
@@ -3497,6 +3665,199 @@ export function applyQueuedOp(
       : null;
   }
 
+  if (opType === "add-design-system") {
+    const designSystemId =
+      typeof rawOp.designSystemId === "string" ? rawOp.designSystemId.trim() : "";
+    if (!designSystemId) return null;
+    const snap = isDynamicRecord(rawOp.designSystemSnapshot)
+      ? toCanvasRecord(rawOp.designSystemSnapshot)
+      : {
+          id: designSystemId,
+          name: typeof rawOp.title === "string" ? rawOp.title : designSystemId,
+        };
+    const title =
+      typeof rawOp.title === "string" && rawOp.title.trim()
+        ? rawOp.title.trim()
+        : typeof snap.name === "string" && snap.name.trim()
+          ? snap.name.trim()
+          : pickLoomText(locale, "设计规范", "Design System");
+    const id =
+      typeof rawOp.id === "string" && rawOp.id
+        ? rawOp.id
+        : `ds-${designSystemId.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24)}`;
+    const width = finiteNumber(rawOp.width, 860);
+    const height = finiteNumber(rawOp.height, 980);
+    const fallback = computeNextGridPosition(
+      basicNodes,
+      images,
+      instances,
+      { width, height },
+      { edges, ...groupOpts, artifactGroup: "text", viewport },
+    );
+    const existingNode = basicNodes.find((item) => item.id === id);
+    const node: LoomCanvasRecord = {
+      ...(existingNode ?? {}),
+      id,
+      kind: "design-system",
+      chatSyncZone: "creation",
+      title,
+      designSystemId,
+      designSystemSnapshot: snap,
+      ...(typeof rawOp.text === "string" ? { text: rawOp.text } : {}),
+      x: finiteNumber(rawOp.x, finiteNumber(existingNode?.x, fallback.x)),
+      y: finiteNumber(rawOp.y, finiteNumber(existingNode?.y, fallback.y)),
+      width,
+      height,
+    };
+    const filtered = basicNodes.filter((item) => item.id !== id);
+    const nextEdges = [...edges];
+    const targetCardIds = Array.isArray(rawOp.targetCardIds)
+      ? rawOp.targetCardIds.filter(
+          (tid): tid is string => typeof tid === "string" && tid.trim().length > 0,
+        )
+      : [];
+    for (const targetId of targetCardIds) {
+      if (targetId === id) continue;
+      if (!nextEdges.some((edge) => edge.source === id && edge.target === targetId)) {
+        nextEdges.push({ id: `edge-${randomUUID().slice(0, 8)}`, source: id, target: targetId });
+      }
+    }
+    return stampAiTouched(
+      {
+        ...state,
+        workbenchBasicNodes: [...filtered, node],
+        ...(nextEdges.length !== edges.length ? { workbenchEdges: nextEdges } : {}),
+      },
+      [id],
+      resolveAiPhase(rawOp, existingNode ? "updated" : "creating"),
+    );
+  }
+
+  if (opType === "update-clip") {
+    const id = typeof rawOp.id === "string" ? rawOp.id : "";
+    if (!id) return null;
+    const file = typeof rawOp.file === "string" ? sanitizeWorkspaceRelativePath(rawOp.file) : null;
+    const parsedClip = isDynamicRecord(rawOp.clipTimeline)
+      ? toCanvasRecord(rawOp.clipTimeline)
+      : typeof rawOp.text === "string" && rawOp.text.trim()
+        ? parseClipTimelineJson(rawOp.text)
+        : null;
+    let changed = false;
+    const nextNodes = basicNodes.map((node) => {
+      if (node.id !== id || node.kind !== "clip") return node;
+      changed = true;
+      let nextNode: LoomCanvasRecord = {
+        ...node,
+        ...(typeof rawOp.title === "string" && rawOp.title.trim()
+          ? { title: rawOp.title.trim() }
+          : {}),
+        ...(parsedClip ? { clipTimeline: parsedClip } : {}),
+        ...(file ? { projectFilePath: file, sourceMime: "application/json" } : {}),
+        status: "done",
+      };
+      nextNode = omitRecordKey(nextNode, "generation");
+      return nextNode;
+    });
+    return changed ? stampAiTouched({ ...state, workbenchBasicNodes: nextNodes }, [id]) : null;
+  }
+
+  if (opType === "set-primary-version") {
+    const cardId = typeof rawOp.id === "string" ? rawOp.id : "";
+    const versionId = typeof rawOp.versionId === "string" ? rawOp.versionId.trim() : "";
+    const file =
+      typeof rawOp.filePath === "string" ? sanitizeWorkspaceRelativePath(rawOp.filePath) : null;
+    if (!cardId) return null;
+
+    const targetImage = images.find(
+      (img) =>
+        (versionId && img.id === versionId) || (file && img.path === file) || img.id === cardId,
+    );
+    if (targetImage) {
+      const siblingGroupKey =
+        typeof targetImage.sourceInstanceId === "string" && targetImage.sourceInstanceId
+          ? ("sourceInstanceId" as const)
+          : typeof targetImage.parentGroupId === "string" && targetImage.parentGroupId
+            ? ("parentGroupId" as const)
+            : null;
+      const siblingGroupVal = siblingGroupKey ? targetImage[siblingGroupKey] : null;
+
+      if (siblingGroupKey && siblingGroupVal) {
+        const nextImages = images.map((img) => {
+          if (img[siblingGroupKey] !== siblingGroupVal) return img;
+          const isSelected = img.id === targetImage.id;
+          return {
+            ...img,
+            embeddedInSource: isSelected,
+            isPrimary: isSelected,
+          };
+        });
+        return stampAiTouched({ ...state, workbenchImages: nextImages }, [String(targetImage.id)]);
+      }
+
+      const nextPath = file || (typeof targetImage.path === "string" ? targetImage.path : "");
+      if (nextPath) {
+        const nextImages = images.map((img) => {
+          if (img.id !== targetImage.id) return img;
+          const prevHistory = Array.isArray(img.resultHistory)
+            ? img.resultHistory.filter((h): h is LoomCanvasRecord => isDynamicRecord(h))
+            : [];
+          const prevPath = typeof img.path === "string" ? img.path : "";
+          const appendedHistory =
+            prevPath && prevPath !== nextPath && !prevHistory.some((h) => h.path === prevPath)
+              ? [
+                  { id: `ver-${randomUUID().slice(0, 6)}`, path: prevPath, createdAt: Date.now() },
+                  ...prevHistory,
+                ]
+              : prevHistory;
+          return {
+            ...img,
+            path: nextPath,
+            isPrimary: true,
+            ...(appendedHistory.length > 0 ? { resultHistory: appendedHistory } : {}),
+          };
+        });
+        return stampAiTouched({ ...state, workbenchImages: nextImages }, [String(targetImage.id)]);
+      }
+    }
+
+    let changed = false;
+    const nextNodes = basicNodes.map((node) => {
+      if (node.id !== cardId) return node;
+      const prevResults = Array.isArray(node.videoResults)
+        ? node.videoResults.filter((r): r is LoomCanvasRecord => isDynamicRecord(r))
+        : [];
+      const prevHistory = Array.isArray(node.resultHistory)
+        ? node.resultHistory.filter((r): r is LoomCanvasRecord => isDynamicRecord(r))
+        : [];
+      const combined = [...prevResults, ...prevHistory];
+      const matched = combined.find(
+        (entry) => (versionId && entry.id === versionId) || (file && entry.path === file),
+      );
+      const nextFile = (matched && typeof matched.path === "string" ? matched.path : null) ?? file;
+      if (!nextFile) return node;
+      changed = true;
+      const oldPath = typeof node.projectFilePath === "string" ? node.projectFilePath : "";
+      const preservedHistory =
+        oldPath && oldPath !== nextFile && !combined.some((h) => h.path === oldPath)
+          ? [
+              { id: `ver-${randomUUID().slice(0, 6)}`, path: oldPath, createdAt: Date.now() },
+              ...prevHistory,
+            ]
+          : prevHistory;
+      return {
+        ...node,
+        projectFilePath: nextFile,
+        sourceMime: inferMimeType(nextFile),
+        ...(versionId ? { primaryVersionId: versionId } : {}),
+        ...(preservedHistory.length > 0 ? { resultHistory: preservedHistory } : {}),
+      };
+    });
+    if (changed) {
+      return stampAiTouched({ ...state, workbenchBasicNodes: nextNodes }, [cardId]);
+    }
+    return null;
+  }
+
   if (opType === "auto-layout") {
     const groupedIds = new Set<string>();
     for (const group of [...groups, ...imageGroups]) {
@@ -3627,20 +3988,41 @@ export class LoomCanvasStore {
     { revision: number; mtimeMs: number; size: number }
   >();
   private readonly changeListeners = new Set<
-    (event: { agentId: string; projectId?: string }) => void
+    (event: {
+      agentId: string;
+      projectId?: string;
+      revision?: number;
+      sourceClientId?: string;
+    }) => void
   >();
 
   constructor(private readonly resolveWorkspacePath: (agentId: string) => string | null) {}
 
-  onChanged(listener: (event: { agentId: string; projectId?: string }) => void): () => void {
+  onChanged(
+    listener: (event: {
+      agentId: string;
+      projectId?: string;
+      revision?: number;
+      sourceClientId?: string;
+    }) => void,
+  ): () => void {
     this.changeListeners.add(listener);
     return () => {
       this.changeListeners.delete(listener);
     };
   }
 
-  notifyChanged(agentId: string, projectId?: string): void {
-    const event = { agentId, ...(projectId ? { projectId } : {}) };
+  notifyChanged(
+    agentId: string,
+    projectId?: string,
+    meta?: { revision?: number; sourceClientId?: string },
+  ): void {
+    const event = {
+      agentId,
+      ...(projectId ? { projectId } : {}),
+      ...(typeof meta?.revision === "number" ? { revision: meta.revision } : {}),
+      ...(meta?.sourceClientId ? { sourceClientId: meta.sourceClientId } : {}),
+    };
     for (const listener of this.changeListeners) {
       try {
         listener(event);
@@ -3652,7 +4034,16 @@ export class LoomCanvasStore {
 
   private withLock<T>(agentId: string, task: () => Promise<T>): Promise<T> {
     const previous = this.queues.get(agentId) ?? Promise.resolve();
-    const run = previous.then(task);
+    const run = previous.then(async () => {
+      let lockPath: string | null = null;
+      try {
+        lockPath = join(this.workspaceRoot(agentId), LOOM_DIR, ".canvas.lock");
+      } catch {
+        lockPath = null;
+      }
+      if (!lockPath) return task();
+      return withAdvisoryFileLock(lockPath, task);
+    });
     const settled = run.then(
       () => undefined,
       () => undefined,
@@ -3666,10 +4057,16 @@ export class LoomCanvasStore {
     return run;
   }
 
-  private workspaceRoot(agentId: string): string {
+  private workspaceRoot(agentId: string, locale?: string | null): string {
     const raw = this.resolveWorkspacePath(agentId);
     if (!raw?.trim()) {
-      throw new Error(`找不到助手 ${agentId} 对应的工作区目录`);
+      throw new Error(
+        pickLoomText(
+          locale,
+          `找不到助手 ${agentId} 对应的工作区目录`,
+          `Workspace directory not found for assistant ${agentId}`,
+        ),
+      );
     }
     return resolve(raw);
   }
@@ -3697,19 +4094,35 @@ export class LoomCanvasStore {
     );
   }
 
-  async getCanvasState(agentId: string, projectId?: string): Promise<LoomCanvasStateResult> {
+  async getCanvasState(
+    agentId: string,
+    projectId?: string,
+    locale?: string | null,
+  ): Promise<LoomCanvasStateResult> {
     return this.withLock(agentId, async () => {
-      const root = this.workspaceRoot(agentId);
-      const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(root, projectId);
-      const doc = await this.readAndDrainLocked(root, targetProjectId);
+      const root = this.workspaceRoot(agentId, locale);
+      const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(
+        root,
+        projectId,
+        locale,
+      );
+      const doc = await this.readAndDrainLocked(root, targetProjectId, locale);
       return { state: doc.state, revision: doc.revision };
     });
   }
 
-  async getCanvasRevision(agentId: string, projectId?: string): Promise<number> {
+  async getCanvasRevision(
+    agentId: string,
+    projectId?: string,
+    locale?: string | null,
+  ): Promise<number> {
     return this.withLock(agentId, async () => {
-      const root = this.workspaceRoot(agentId);
-      const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(root, projectId);
+      const root = this.workspaceRoot(agentId, locale);
+      const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(
+        root,
+        projectId,
+        locale,
+      );
       const cacheKey = `${root}::${targetProjectId}`;
       const cached = this.revisionCache.get(cacheKey);
       if (cached) {
@@ -3731,7 +4144,7 @@ export class LoomCanvasStore {
           }
         }
       }
-      const doc = await this.readAndDrainLocked(root, targetProjectId);
+      const doc = await this.readAndDrainLocked(root, targetProjectId, locale);
       return doc.revision;
     });
   }
@@ -3742,14 +4155,17 @@ export class LoomCanvasStore {
     changes: LoomCanvasRecord;
     base: LoomCanvasRecord;
     expectedRevision: number;
+    locale?: string | null | undefined;
+    sourceClientId?: string | undefined;
   }): Promise<LoomCanvasStateResult> {
     return this.withLock(input.agentId, async () => {
-      const root = this.workspaceRoot(input.agentId);
+      const root = this.workspaceRoot(input.agentId, input.locale);
       const { index, projectId: targetProjectId } = await this.resolveTargetProjectLocked(
         root,
         input.projectId,
+        input.locale,
       );
-      const current = await this.readAndDrainLocked(root, targetProjectId);
+      const current = await this.readAndDrainLocked(root, targetProjectId, input.locale);
       const nextState: LoomCanvasRecord = { ...current.state };
       for (const [key, localValue] of Object.entries(input.changes)) {
         const baseValue = input.base[key];
@@ -3773,31 +4189,39 @@ export class LoomCanvasStore {
         item.id === targetProjectId ? { ...item, updatedAt: now } : item,
       );
       await this.writeProjectsIndexLocked(root, { ...index, projects: updatedProjects });
-      this.notifyChanged(input.agentId, targetProjectId);
+      this.notifyChanged(input.agentId, targetProjectId, {
+        revision: nextRevision,
+        ...(input.sourceClientId ? { sourceClientId: input.sourceClientId } : {}),
+      });
       return { state: nextState, revision: nextRevision };
     });
   }
 
-  async listProjects(agentId: string): Promise<LoomProjectListResult> {
+  async listProjects(agentId: string, locale?: string | null): Promise<LoomProjectListResult> {
     return this.withLock(agentId, async () => {
-      const root = this.workspaceRoot(agentId);
-      return this.listProjectsLocked(root);
+      const root = this.workspaceRoot(agentId, locale);
+      return this.listProjectsLocked(root, locale);
     });
   }
 
-  async createProject(agentId: string, rawTitle?: string): Promise<LoomProjectSummary> {
+  async createProject(
+    agentId: string,
+    rawTitle?: string,
+    locale?: string | null,
+  ): Promise<LoomProjectSummary> {
     return this.withLock(agentId, async () => {
-      const root = this.workspaceRoot(agentId);
+      const root = this.workspaceRoot(agentId, locale);
       const index = await this.ensureProjectsIndexLocked(root);
       const trimmed = rawTitle?.trim() ?? "";
       let title = trimmed;
       if (!title) {
         const existingTitles = new Set(index.projects.map((item) => item.title));
+        const untitledPrefix = pickLoomText(locale, "未命名项目", "Untitled Project");
         let counter = 1;
-        while (existingTitles.has(`未命名项目 ${counter}`)) {
+        while (existingTitles.has(`${untitledPrefix} ${counter}`)) {
           counter += 1;
         }
-        title = `未命名项目 ${counter}`;
+        title = `${untitledPrefix} ${counter}`;
       }
       const id = `proj-${randomUUID().slice(0, 8)}`;
       const now = new Date().toISOString();
@@ -3835,17 +4259,26 @@ export class LoomCanvasStore {
     agentId: string,
     projectId: string,
     rawTitle: string,
+    locale?: string | null,
   ): Promise<LoomProjectSummary> {
     return this.withLock(agentId, async () => {
       const cleanId = sanitizeProjectId(projectId);
-      if (!cleanId) throw new Error("无效的项目编号");
+      if (!cleanId) {
+        throw new Error(pickLoomText(locale, "无效的项目编号", "Invalid project ID"));
+      }
       const title = rawTitle.trim();
-      if (!title) throw new Error("项目名称不能为空");
-      const root = this.workspaceRoot(agentId);
+      if (!title) {
+        throw new Error(pickLoomText(locale, "项目名称不能为空", "Project title cannot be empty"));
+      }
+      const root = this.workspaceRoot(agentId, locale);
       const index = await this.ensureProjectsIndexLocked(root);
       const target = index.projects.find((item) => item.id === cleanId);
-      if (!target) throw new Error(`找不到项目 ${projectId}`);
-      const doc = await this.readAndDrainLocked(root, cleanId);
+      if (!target) {
+        throw new Error(
+          pickLoomText(locale, `找不到项目 ${projectId}`, `Project not found: ${projectId}`),
+        );
+      }
+      const doc = await this.readAndDrainLocked(root, cleanId, locale);
       const cardCount = countCanvasCards(doc.state);
       const meta = await readProjectMetaFile(root, cleanId, cardCount);
       const now = new Date().toISOString();
@@ -3867,17 +4300,27 @@ export class LoomCanvasStore {
     });
   }
 
-  async deleteProject(agentId: string, projectId: string): Promise<LoomProjectListResult> {
+  async deleteProject(
+    agentId: string,
+    projectId: string,
+    locale?: string | null,
+  ): Promise<LoomProjectListResult> {
     return this.withLock(agentId, async () => {
       const cleanId = sanitizeProjectId(projectId);
-      if (!cleanId) throw new Error("无效的项目编号");
-      const root = this.workspaceRoot(agentId);
+      if (!cleanId) {
+        throw new Error(pickLoomText(locale, "无效的项目编号", "Invalid project ID"));
+      }
+      const root = this.workspaceRoot(agentId, locale);
       const index = await this.ensureProjectsIndexLocked(root);
       if (index.projects.length <= 1) {
-        throw new Error("至少需要保留一个项目");
+        throw new Error(
+          pickLoomText(locale, "至少需要保留一个项目", "At least one project must be kept"),
+        );
       }
       if (!index.projects.some((item) => item.id === cleanId)) {
-        throw new Error(`找不到项目 ${projectId}`);
+        throw new Error(
+          pickLoomText(locale, `找不到项目 ${projectId}`, `Project not found: ${projectId}`),
+        );
       }
       const nextProjects = index.projects.filter((item) => item.id !== cleanId);
       const nextActive =
@@ -3901,20 +4344,28 @@ export class LoomCanvasStore {
           force: true,
         }).catch(() => undefined);
       }
-      const listed = await this.listProjectsLocked(root);
+      const listed = await this.listProjectsLocked(root, locale);
       this.notifyChanged(agentId);
       return listed;
     });
   }
 
-  async selectProject(agentId: string, projectId: string): Promise<LoomProjectListResult> {
+  async selectProject(
+    agentId: string,
+    projectId: string,
+    locale?: string | null,
+  ): Promise<LoomProjectListResult> {
     return this.withLock(agentId, async () => {
       const cleanId = sanitizeProjectId(projectId);
-      if (!cleanId) throw new Error("无效的项目编号");
-      const root = this.workspaceRoot(agentId);
+      if (!cleanId) {
+        throw new Error(pickLoomText(locale, "无效的项目编号", "Invalid project ID"));
+      }
+      const root = this.workspaceRoot(agentId, locale);
       const index = await this.ensureProjectsIndexLocked(root);
       if (!index.projects.some((item) => item.id === cleanId)) {
-        throw new Error(`找不到项目 ${projectId}`);
+        throw new Error(
+          pickLoomText(locale, `找不到项目 ${projectId}`, `Project not found: ${projectId}`),
+        );
       }
       if (index.activeProjectId !== cleanId) {
         await this.writeProjectsIndexLocked(root, {
@@ -3922,17 +4373,25 @@ export class LoomCanvasStore {
           activeProjectId: cleanId,
         });
       }
-      const listed = await this.listProjectsLocked(root);
+      const listed = await this.listProjectsLocked(root, locale);
       this.notifyChanged(agentId, cleanId);
       return listed;
     });
   }
 
-  async getProjectMeta(agentId: string, projectId?: string): Promise<LoomProjectMeta> {
+  async getProjectMeta(
+    agentId: string,
+    projectId?: string,
+    locale?: string | null,
+  ): Promise<LoomProjectMeta> {
     return this.withLock(agentId, async () => {
-      const root = this.workspaceRoot(agentId);
-      const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(root, projectId);
-      const doc = await this.readAndDrainLocked(root, targetProjectId);
+      const root = this.workspaceRoot(agentId, locale);
+      const { projectId: targetProjectId } = await this.resolveTargetProjectLocked(
+        root,
+        projectId,
+        locale,
+      );
+      const doc = await this.readAndDrainLocked(root, targetProjectId, locale);
       return readProjectMetaFile(root, targetProjectId, countCanvasCards(doc.state));
     });
   }
@@ -3941,14 +4400,16 @@ export class LoomCanvasStore {
     agentId: string,
     projectId: string | undefined,
     patch: Omit<LoomProjectMetaPatchInput, "serverId" | "agentId" | "projectId">,
+    locale?: string | null,
   ): Promise<LoomProjectMeta> {
     return this.withLock(agentId, async () => {
-      const root = this.workspaceRoot(agentId);
+      const root = this.workspaceRoot(agentId, locale);
       const { index, projectId: targetProjectId } = await this.resolveTargetProjectLocked(
         root,
         projectId,
+        locale,
       );
-      const doc = await this.readAndDrainLocked(root, targetProjectId);
+      const doc = await this.readAndDrainLocked(root, targetProjectId, locale);
       const current = await readProjectMetaFile(root, targetProjectId, countCanvasCards(doc.state));
 
       let normalizedPatch = patch;
@@ -3990,19 +4451,23 @@ export class LoomCanvasStore {
     return this.workspaceRoot(agentId);
   }
 
-  async resolveSafeFilePath(agentId: string, rawPath: string): Promise<string> {
+  async resolveSafeFilePath(
+    agentId: string,
+    rawPath: string,
+    locale?: string | null,
+  ): Promise<string> {
     const cleanRel = sanitizeWorkspaceRelativePath(rawPath);
-    if (!cleanRel) throw new LoomPathForbiddenError();
-    const root = this.workspaceRoot(agentId);
+    if (!cleanRel) throw new LoomPathForbiddenError(undefined, locale);
+    const root = this.workspaceRoot(agentId, locale);
     const realRoot = await realpath(root).catch(() => root);
     const target = resolve(realRoot, cleanRel);
     if (!isPathInside(realRoot, target)) {
-      throw new LoomPathForbiddenError();
+      throw new LoomPathForbiddenError(undefined, locale);
     }
     try {
       const realTarget = await realpath(target);
       if (!isPathInside(realRoot, realTarget)) {
-        throw new LoomPathForbiddenError();
+        throw new LoomPathForbiddenError(undefined, locale);
       }
       return realTarget;
     } catch (error) {
@@ -4013,19 +4478,23 @@ export class LoomCanvasStore {
     }
   }
 
-  async resolveSafeSharedPath(sharedRoot: string, rawPath: string): Promise<string> {
+  async resolveSafeSharedPath(
+    sharedRoot: string,
+    rawPath: string,
+    locale?: string | null,
+  ): Promise<string> {
     const cleanRel = sanitizeWorkspaceRelativePath(rawPath);
-    if (!cleanRel) throw new LoomPathForbiddenError();
+    if (!cleanRel) throw new LoomPathForbiddenError(undefined, locale);
     const root = resolve(sharedRoot);
     const realRoot = await realpath(root).catch(() => root);
     const target = resolve(realRoot, cleanRel);
     if (!isPathInside(realRoot, target)) {
-      throw new LoomPathForbiddenError();
+      throw new LoomPathForbiddenError(undefined, locale);
     }
     try {
       const realTarget = await realpath(target);
       if (!isPathInside(realRoot, realTarget)) {
-        throw new LoomPathForbiddenError();
+        throw new LoomPathForbiddenError(undefined, locale);
       }
       return realTarget;
     } catch (error) {
@@ -4049,29 +4518,48 @@ export class LoomCanvasStore {
       } catch {
         return;
       }
+      const fileEntries: import("node:fs").Dirent[] = [];
+      const subDirs: string[] = [];
       for (const entry of entries) {
-        if (results.length >= MAX_LISTED_FILES) break;
         if (entry.isSymbolicLink()) continue;
         if (SKIP_SCAN_DIRS.has(entry.name)) continue;
-        const full = join(dir, entry.name);
         if (entry.isDirectory()) {
-          await walk(full);
-          continue;
+          subDirs.push(join(dir, entry.name));
+        } else if (entry.isFile()) {
+          fileEntries.push(entry);
         }
-        if (!entry.isFile()) continue;
-        try {
-          const info = await stat(full);
-          const rel = relative(realRoot, full).replaceAll("\\", "/");
-          if (!rel || isAbsolute(rel)) continue;
-          results.push({
-            path: rel,
-            size: info.size,
-            mtimeMs: info.mtimeMs,
-            mimeType: inferMimeType(rel),
-          });
-        } catch {
-          // Ignore disappeared files while scanning.
+      }
+      const remaining = MAX_LISTED_FILES - results.length;
+      if (remaining > 0 && fileEntries.length > 0) {
+        const sliced = fileEntries.slice(0, remaining);
+        const batch = await Promise.all(
+          sliced.map(async (entry): Promise<LoomCanvasFileEntry | null> => {
+            const full = join(dir, entry.name);
+            try {
+              const info = await stat(full);
+              const rel = relative(realRoot, full).replaceAll("\\", "/");
+              if (!rel || isAbsolute(rel)) return null;
+              return {
+                path: rel,
+                size: info.size,
+                mtimeMs: info.mtimeMs,
+                mimeType: inferMimeType(rel),
+              };
+            } catch {
+              // Ignore disappeared files while scanning.
+              return null;
+            }
+          }),
+        );
+        for (const item of batch) {
+          if (item && results.length < MAX_LISTED_FILES) {
+            results.push(item);
+          }
         }
+      }
+      for (const subDir of subDirs) {
+        if (results.length >= MAX_LISTED_FILES) break;
+        await walk(subDir);
       }
     };
 
@@ -4156,10 +4644,18 @@ export class LoomCanvasStore {
     }
   }
 
-  async readTextFile(agentId: string, rawPath: string): Promise<LoomCanvasReadTextResult> {
-    const resolved = await this.resolveSafeFilePath(agentId, rawPath);
+  async readTextFile(
+    agentId: string,
+    rawPath: string,
+    locale?: string | null,
+  ): Promise<LoomCanvasReadTextResult> {
+    const resolved = await this.resolveSafeFilePath(agentId, rawPath, locale);
     const info = await stat(resolved);
-    if (!info.isFile()) throw new Error("目标不是可读取的文件");
+    if (!info.isFile()) {
+      throw new Error(
+        pickLoomText(locale, "目标不是可读取的文件", "Target is not a readable file"),
+      );
+    }
     const content = await readFile(resolved, "utf8");
     return { content, size: info.size };
   }
@@ -4323,26 +4819,36 @@ export class LoomCanvasStore {
   private async resolveTargetProjectLocked(
     root: string,
     requestedProjectId?: string,
+    locale?: string | null,
   ): Promise<{ index: PersistedProjectsIndex; projectId: string }> {
     const index = await this.ensureProjectsIndexLocked(root);
     if (requestedProjectId !== undefined) {
       const cleanId = sanitizeProjectId(requestedProjectId);
       if (!cleanId || !index.projects.some((item) => item.id === cleanId)) {
-        throw new Error(`找不到项目 ${requestedProjectId}`);
+        throw new Error(
+          pickLoomText(
+            locale,
+            `找不到项目 ${requestedProjectId}`,
+            `Project not found: ${requestedProjectId}`,
+          ),
+        );
       }
       return { index, projectId: cleanId };
     }
     return { index, projectId: index.activeProjectId };
   }
 
-  private async listProjectsLocked(root: string): Promise<LoomProjectListResult> {
+  private async listProjectsLocked(
+    root: string,
+    locale?: string | null,
+  ): Promise<LoomProjectListResult> {
     const index = await this.ensureProjectsIndexLocked(root);
     const nextRecords: PersistedProjectRecord[] = [];
     const summaries: LoomProjectSummary[] = [];
     let dirty = false;
 
     for (const record of index.projects) {
-      const doc = await this.readAndDrainLocked(root, record.id);
+      const doc = await this.readAndDrainLocked(root, record.id, locale);
       const cardCount = countCanvasCards(doc.state);
       const meta = await readProjectMetaFile(root, record.id, cardCount);
       const docTime = doc.revision > 0 ? Date.parse(doc.updatedAt) : Number.NaN;
@@ -4357,6 +4863,7 @@ export class LoomCanvasStore {
       nextRecords.push(nextRecord);
       summaries.push({
         ...nextRecord,
+        title: localizeProjectTitle(nextRecord.title, nextRecord.isDefault, locale),
         cardCount,
         ...summarizeProjectMeta(meta, doc.state),
       });
@@ -4380,7 +4887,11 @@ export class LoomCanvasStore {
     };
   }
 
-  private async readAndDrainLocked(root: string, projectId: string): Promise<PersistedCanvasFile> {
+  private async readAndDrainLocked(
+    root: string,
+    projectId: string,
+    locale?: string | null,
+  ): Promise<PersistedCanvasFile> {
     const { stateFile, opsDir } = this.projectDirPaths(root, projectId);
     let doc: PersistedCanvasFile = {
       version: 1,
@@ -4420,7 +4931,7 @@ export class LoomCanvasStore {
     }
 
     if (opFiles.length === 0) {
-      const healed = expireStaleAiGeneratingCards(doc.state, Date.now());
+      const healed = expireStaleAiGeneratingCards(doc.state, Date.now(), locale);
       if (healed) {
         doc = {
           version: 1,
@@ -4449,7 +4960,7 @@ export class LoomCanvasStore {
         const rawOpText = await readFile(fullOp, "utf8");
         const parsedOp = JSON.parse(rawOpText);
         if (isDynamicRecord(parsedOp)) {
-          const applied = applyQueuedOp(nextState, toCanvasRecord(parsedOp));
+          const applied = applyQueuedOp(nextState, toCanvasRecord(parsedOp), locale);
           if (applied) {
             nextState = applied;
             mutated = true;

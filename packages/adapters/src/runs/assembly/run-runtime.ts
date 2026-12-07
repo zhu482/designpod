@@ -1,4 +1,10 @@
 import { hostname } from "node:os";
+import { resolve } from "node:path";
+import { LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
+import {
+  readCliConfigMtimeMs,
+  readDisabledCliProvidersFromDisk,
+} from "@loom/engine/workspace-settings-reader";
 import type {
   AgentRuntime,
   ArtifactStore,
@@ -75,6 +81,7 @@ import {
 } from "../../providers/integration/pipedream/pipedream-connector.js";
 import { deleteStrandedEndedRoutines } from "../../routines/routine-end.js";
 import { createStrategicInitiativeReconciler } from "../../routines/strategic-initiative.js";
+import { syncWarmAcpPoolWithConfigMtime } from "../../runtime/acp/acp-runtime.js";
 import { localModelsApiKey } from "../../runtime/pi/models/pi-local-provider-id.js";
 import type { SecretCleanupDeps } from "../../secrets/secret-cleanup.js";
 import { webOriginFromEnv } from "../../server/server-foundation.js";
@@ -85,6 +92,7 @@ import { auditLogConfig, createAuditLogReconciler } from "../../webhooks/audit-f
 import { createRunExecutor } from "../executor/executor.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { deploymentLabsFromEnv } from "../labs-env.js";
+import { createAesSecretCipher } from "../tools/run-tools-loom-shared.js";
 import { createBackgroundJobHandlers } from "../wakeups/background-job-handlers.js";
 import { createJobReconciler } from "../wakeups/job-reconciler.js";
 
@@ -304,6 +312,8 @@ export function createRunRuntime(
     meetingCalendarSync?: (job: BackgroundJobPayloads["meeting.calendar-sync"]) => Promise<void>;
     meetingWork?: (job: BackgroundJobPayloads["meeting.work"]) => Promise<unknown>;
     lifecycleEmail?: (job: BackgroundJobPayloads["email.lifecycle"]) => Promise<void>;
+    /** Resolves user-saved CLI environment variables by adapter provider ID. */
+    resolveCliEnv?: (adapterProviderId: string) => Promise<Record<string, string>>;
   },
 ) {
   const {
@@ -313,11 +323,29 @@ export function createRunRuntime(
     meetingWork,
     meetingCalendarSync,
     pageRevisionRuntime,
+    resolveCliEnv: providedResolveCliEnv,
     ...executorDeps
   } = deps;
+  const fallbackCliManager = providedResolveCliEnv
+    ? undefined
+    : new LoomCliRuntimeManager({
+        configFilePath: resolve(env.dataDir, "loom-engine", "loom-cli-config.json"),
+        cipher: createAesSecretCipher(env.encryptionKey),
+      });
+  const baseResolveCliEnv =
+    providedResolveCliEnv ??
+    ((adapterProviderId: string) =>
+      fallbackCliManager!.getResolvedEnvForAdapterProvider(adapterProviderId));
+  const resolveCliEnv = async (adapterProviderId: string) => {
+    syncWarmAcpPoolWithConfigMtime(readCliConfigMtimeMs(env.dataDir));
+    return baseResolveCliEnv(adapterProviderId);
+  };
   const allowMultipleLocalAccounts = isLocalMachineOrigin(env.webOrigin);
   const runtime = cliModelRuntime(env, deps.runtime, {
     ...deps,
+    resolveCliEnv,
+    isProviderDisabled: (adapterProviderId) =>
+      readDisabledCliProvidersFromDisk(env.dataDir).has(adapterProviderId.trim().toLowerCase()),
     enableLocalCliModels: true,
     allowMultipleLocalAccounts,
   });
@@ -399,6 +427,7 @@ export function createRunRuntime(
     jobs: deps.jobs,
     runtime: cliModelRuntime(env, pageRevisionRuntime, {
       ...deps,
+      resolveCliEnv,
       allowMultipleLocalAccounts,
     }),
     resolveModel: executor.resolveModel,

@@ -118,6 +118,9 @@ vi.mock("../../components/settings/ApiKeysSettings", () => ({
 vi.mock("../../components/settings/McpClientsSettings", () => ({
   McpClientsSettings: () => null,
 }));
+vi.mock("../../components/settings/LoomMcpAccessCard", () => ({
+  LoomMcpAccessCard: () => null,
+}));
 vi.mock("../../components/settings/ApprovalRulesSettings", () => ({
   ApprovalRulesSettings: () => null,
 }));

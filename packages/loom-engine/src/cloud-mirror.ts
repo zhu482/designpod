@@ -1,19 +1,29 @@
 /**
- * Single source of truth for Loom's shared cloud asset mirror (visual gallery,
- * web inspiration, and design systems).
- *
- * - Default points to the Tencent Cloud mirror so fresh desktop installs load
- *   assets online immediately without bundling gigabytes of images locally.
- * - Override with `LOOM_GALLERY_MIRROR_URL` (e.g. a custom CDN/COS domain) or
- *   set it to `off` / `none` / `false` to disable remote mirror fetches.
- * - Disabled by default under Vitest unless explicitly configured via env var,
- *   keeping unit tests deterministic and offline.
+ * Single source of truth for Loom's shared cloud asset mirror:
+ * - Public assets channel (`LOOM_ASSETS_MIRROR_URL`, falling back to legacy `LOOM_GALLERY_MIRROR_URL`):
+ *   serves Design Systems, Web/Brand Inspiration, Official Skills, and Plugin Marketplace.
+ *   Set `DEFAULT_LOOM_GALLERY_MIRROR_URL` to your formal HTTPS CDN domain (e.g. "https://assets.example.com")
+ *   when publishing a public release; never hardcode raw private server IPs in source code.
+ * - Private visual gallery channel (`LOOM_VISUAL_GALLERY_ENABLED=1`, `LOOM_PRIVATE_GALLERY_URL`,
+ *   optional `LOOM_PRIVATE_GALLERY_TOKEN` sent as `X-Loom-Mirror-Token`): disabled by default for
+ *   clean open-source builds so private gallery feeds & mirrors stay strictly opt-in.
  */
-export const DEFAULT_LOOM_GALLERY_MIRROR_URL = "http://42.192.100.201/gallery";
+export const DEFAULT_LOOM_GALLERY_MIRROR_URL = "";
+
+export interface PrivateVisualGalleryMirrorConfig {
+  readonly baseUrl: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
 
 function isDisabledFlag(raw: string): boolean {
   const lowered = raw.toLowerCase();
   return lowered === "off" || lowered === "none" || lowered === "false" || lowered === "0";
+}
+
+function isEnabledFlag(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const lowered = raw.trim().toLowerCase();
+  return lowered === "1" || lowered === "true" || lowered === "yes" || lowered === "on";
 }
 
 function isTestRuntime(env: NodeJS.ProcessEnv): boolean {
@@ -26,14 +36,55 @@ function normalizeHttpBase(raw: string): string | null {
   return trimmed;
 }
 
-export function resolveLoomGalleryMirrorUrl(env: NodeJS.ProcessEnv = process.env): string | null {
-  const raw = env.LOOM_GALLERY_MIRROR_URL?.trim();
+/**
+ * Feature flag gating the optional Visual Gallery (prompt/image gallery & jimeng proxy).
+ * Defaults to `false` so open-source installations stay clean unless explicitly opted in.
+ */
+export function isLoomVisualGalleryEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return isEnabledFlag(env.LOOM_VISUAL_GALLERY_ENABLED);
+}
+
+/**
+ * Resolves the public assets mirror base URL (Design Systems, Web/Brand Inspiration, Skills, Plugins).
+ * Checks `LOOM_ASSETS_MIRROR_URL` first, then legacy `LOOM_GALLERY_MIRROR_URL`, then the compiled default.
+ */
+export function resolveLoomAssetsMirrorUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  const raw = env.LOOM_ASSETS_MIRROR_URL?.trim() || env.LOOM_GALLERY_MIRROR_URL?.trim();
   if (raw) {
     if (isDisabledFlag(raw)) return null;
     return normalizeHttpBase(raw);
   }
   if (isTestRuntime(env)) return null;
-  return DEFAULT_LOOM_GALLERY_MIRROR_URL;
+  return normalizeHttpBase(DEFAULT_LOOM_GALLERY_MIRROR_URL);
+}
+
+/** Backward-compatible alias for `resolveLoomAssetsMirrorUrl`. */
+export function resolveLoomGalleryMirrorUrl(env: NodeJS.ProcessEnv = process.env): string | null {
+  return resolveLoomAssetsMirrorUrl(env);
+}
+
+/**
+ * Resolves the private visual gallery mirror (jimeng / external visual thumbs) plus optional auth header.
+ * Returns `null` whenever `LOOM_VISUAL_GALLERY_ENABLED` is not explicitly enabled.
+ */
+export function resolvePrivateVisualGalleryMirror(
+  env: NodeJS.ProcessEnv = process.env,
+): PrivateVisualGalleryMirrorConfig | null {
+  if (!isLoomVisualGalleryEnabled(env)) return null;
+  const raw = env.LOOM_PRIVATE_GALLERY_URL?.trim();
+  let baseUrl: string | null = null;
+  if (raw) {
+    if (isDisabledFlag(raw)) return null;
+    baseUrl = normalizeHttpBase(raw);
+  } else {
+    baseUrl = resolveLoomAssetsMirrorUrl(env);
+  }
+  if (!baseUrl) return null;
+  const token = env.LOOM_PRIVATE_GALLERY_TOKEN?.trim();
+  return {
+    baseUrl,
+    headers: token ? { "X-Loom-Mirror-Token": token } : {},
+  };
 }
 
 export function resolveDesignSystemsMirrorBase(
@@ -44,8 +95,8 @@ export function resolveDesignSystemsMirrorBase(
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
   }
-  const galleryMirror = resolveLoomGalleryMirrorUrl(env);
-  return galleryMirror ? `${galleryMirror}/design-systems` : null;
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/design-systems` : null;
 }
 
 export function resolveWebInspirationMirrorBase(
@@ -56,8 +107,8 @@ export function resolveWebInspirationMirrorBase(
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
   }
-  const galleryMirror = resolveLoomGalleryMirrorUrl(env);
-  return galleryMirror ? `${galleryMirror}/web-inspiration` : null;
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/web-inspiration` : null;
 }
 
 export function resolveBrandInspirationMirrorBase(
@@ -68,8 +119,8 @@ export function resolveBrandInspirationMirrorBase(
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
   }
-  const galleryMirror = resolveLoomGalleryMirrorUrl(env);
-  return galleryMirror ? `${galleryMirror}/brand-inspiration` : null;
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/brand-inspiration` : null;
 }
 
 export function resolvePluginMarketplaceMirrorBase(
@@ -80,8 +131,8 @@ export function resolvePluginMarketplaceMirrorBase(
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
   }
-  const galleryMirror = resolveLoomGalleryMirrorUrl(env);
-  return galleryMirror ? `${galleryMirror}/plugin-marketplace` : null;
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/plugin-marketplace` : null;
 }
 
 export function resolveOfficialSkillsMirrorBase(
@@ -92,6 +143,6 @@ export function resolveOfficialSkillsMirrorBase(
     if (isDisabledFlag(explicit)) return null;
     return normalizeHttpBase(explicit);
   }
-  const galleryMirror = resolveLoomGalleryMirrorUrl(env);
-  return galleryMirror ? `${galleryMirror}/official-skills` : null;
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/official-skills` : null;
 }

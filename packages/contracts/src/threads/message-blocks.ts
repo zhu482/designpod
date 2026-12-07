@@ -140,6 +140,17 @@ export const AskAssetPickerSchema = z.object({
 });
 export type AskAssetPicker = z.infer<typeof AskAssetPickerSchema>;
 
+export const ToolStepCategory = z.enum([
+  "skill",
+  "mcp",
+  "canvas",
+  "web",
+  "workflow",
+  "file",
+  "tool",
+]);
+export type ToolStepCategory = z.infer<typeof ToolStepCategory>;
+
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("text"), text: z.string() }),
   z.object({
@@ -298,6 +309,10 @@ export const MessageBlock = z.discriminatedUnion("kind", [
         count: z.number().int().positive(),
         /** What the bot wrote just before this step, kept out of its reply. */
         note: z.string().optional(),
+        /** High-level tool category for monochrome pill badges and receipt derivation. */
+        category: ToolStepCategory.optional(),
+        /** Optional external source or entity label (e.g. MCP connector name or skill name). */
+        source: z.string().optional(),
         /** How many of this step's calls succeeded, failed, or were stopped before finishing. */
         outcomes: z
           .object({
@@ -308,6 +323,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
           .optional(),
       }),
     ),
+    /** Skills verified as active during this run (via forced `/Skill`, taught match, or `skill_read`). */
+    activatedSkills: z.array(z.string()).optional(),
     durationMs: z.number().int().nonnegative().optional(),
   }),
   z.object({

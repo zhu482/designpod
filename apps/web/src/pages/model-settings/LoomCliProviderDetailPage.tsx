@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import type {
   LoomCliActionKind,
   LoomCliEnvVarInput,
@@ -6,7 +7,16 @@ import type {
   LoomCliProviderId,
   LoomCliProviderStatus,
 } from "@loom/contracts/ipc";
-import { Button, FailureStateCard, humanizeUiError, Spinner, Switch, toast } from "@opendesignbot/ui-web";
+import {
+  Button,
+  Checkbox,
+  FailureStateCard,
+  humanizeUiError,
+  OptionSelect,
+  Spinner,
+  Switch,
+  toast,
+} from "@opendesignbot/ui-web";
 import {
   CircleAlert as AlertCircle,
   ArrowUpCircle,
@@ -24,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { loomCliProvidersApi } from "../../lib/loom/loom-api-client";
@@ -63,6 +74,7 @@ export function LoomCliProviderDetailPage({
   onChanged?: () => void;
   onBack: () => void;
 }) {
+  const { t } = useLingui();
   const [provider, setProvider] = useState<LoomCliProviderStatus | null>(null);
   const [managementEnabled, setManagementEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -70,6 +82,7 @@ export function LoomCliProviderDetailPage({
   const [togglingEnabled, setTogglingEnabled] = useState(false);
   const [savingAdvanced, setSavingAdvanced] = useState(false);
   const [savingEnv, setSavingEnv] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [startingAction, setStartingAction] = useState<LoomCliActionKind | null>(null);
   const [job, setJob] = useState<LoomCliJobRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,13 +123,13 @@ export function LoomCliProviderDetailPage({
           setJob(running);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "加载本机 CLI 详情失败");
+        setError(err instanceof Error ? err.message : t`Failed to load local CLI details`);
       } finally {
         setLoading(false);
         setCheckingUpdates(false);
       }
     },
-    [applyProviderState, providerId],
+    [applyProviderState, providerId, t],
   );
 
   useEffect(() => {
@@ -154,7 +167,7 @@ export function LoomCliProviderDetailPage({
         await load(false);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "启动 CLI 任务失败");
+      setError(err instanceof Error ? err.message : t`Failed to start CLI task`);
     } finally {
       setStartingAction(null);
     }
@@ -167,7 +180,7 @@ export function LoomCliProviderDetailPage({
       setJob(cancelled);
       await load(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "取消任务失败");
+      setError(err instanceof Error ? err.message : t`Failed to cancel task`);
     }
   };
 
@@ -185,9 +198,9 @@ export function LoomCliProviderDetailPage({
         },
       });
       applyProviderState(updated);
-      toast.success("已保存 CLI 高级参数");
+      toast.success(t`Saved CLI advanced settings`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存 CLI 高级参数失败");
+      setError(err instanceof Error ? err.message : t`Failed to save CLI advanced settings`);
     } finally {
       setSavingAdvanced(false);
     }
@@ -206,9 +219,9 @@ export function LoomCliProviderDetailPage({
         }));
       const updated = await loomCliProvidersApi.saveConfig(providerId, { envVars: payload });
       applyProviderState(updated);
-      toast.success("已加密保存自定义环境变量");
+      toast.success(t`Encrypted and saved custom environment variables`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存环境变量失败");
+      setError(err instanceof Error ? err.message : t`Failed to save environment variables`);
     } finally {
       setSavingEnv(false);
     }
@@ -219,12 +232,12 @@ export function LoomCliProviderDetailPage({
       <div data-testid="loom-cli-provider-detail">
         {!hideHeader ? (
           <div className="mb-6">
-            <SettingsPageHeader title="本机 CLI 引擎" onBack={onBack} />
+            <SettingsPageHeader title={t`Local CLI Engine`} onBack={onBack} />
           </div>
         ) : null}
         <div className="flex items-center gap-2 py-8 text-body-sm text-muted-foreground">
           <Spinner className="size-4" />
-          <span>正在检测 CLI 版本与登录状态…</span>
+          <span>{t`Checking CLI version and sign-in status…`}</span>
         </div>
       </div>
     );
@@ -235,11 +248,11 @@ export function LoomCliProviderDetailPage({
       <div data-testid="loom-cli-provider-detail">
         {!hideHeader ? (
           <div className="mb-6">
-            <SettingsPageHeader title="本机 CLI 引擎" onBack={onBack} />
+            <SettingsPageHeader title={t`Local CLI Engine`} onBack={onBack} />
           </div>
         ) : null}
         <p role="alert" className="text-body-sm text-destructive">
-          {error || `未找到 CLI 引擎：${providerId}`}
+          {error || t`CLI engine not found: ${providerId}`}
         </p>
       </div>
     );
@@ -253,7 +266,7 @@ export function LoomCliProviderDetailPage({
         <div className="mb-6">
           <SettingsPageHeader
             title={provider.name}
-            subtitle={`${provider.binary} · 本机 CLI 运行时`}
+            subtitle={t`${provider.binary} · Local CLI runtime`}
             onBack={onBack}
           />
         </div>
@@ -275,24 +288,32 @@ export function LoomCliProviderDetailPage({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <ProviderBrandIcon providerId={provider.id} name={provider.name} kind="cli" />
-              <span className="text-body-sm font-semibold text-foreground">运行状态与认证</span>
+              <span className="text-body-sm font-semibold text-foreground">
+                {t`Status & Authentication`}
+              </span>
               {provider.installed ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-[12px] text-foreground">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-label text-foreground">
                   <span
                     className={`size-1.5 rounded-full ${
-                      provider.loggedIn ? "bg-emerald-500" : "bg-amber-500"
+                      provider.loggedIn || provider.authOptional ? "bg-emerald-500" : "bg-amber-500"
                     }`}
                   />
-                  {provider.version ? `v${provider.version}` : "已安装"}
+                  {provider.version
+                    ? !provider.loggedIn && provider.authOptional
+                      ? t`v${provider.version} · Ready (no login required)`
+                      : `v${provider.version}`
+                    : !provider.loggedIn && provider.authOptional
+                      ? t`Ready (no login required)`
+                      : t`Installed`}
                 </span>
               ) : (
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-[12px] text-muted-foreground">
-                  未安装
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-label text-muted-foreground">
+                  {t`Not installed`}
                 </span>
               )}
               {provider.updateAvailable && provider.latestVersion ? (
-                <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-medium text-primary-foreground">
-                  可更新 · v{provider.latestVersion}
+                <span className="rounded-full bg-primary px-2.5 py-0.5 text-caption font-medium text-primary-foreground">
+                  {t`Update · v${provider.latestVersion}`}
                 </span>
               ) : null}
             </div>
@@ -305,14 +326,14 @@ export function LoomCliProviderDetailPage({
             rel="noreferrer"
             className="inline-flex shrink-0 items-center gap-1 text-label text-muted-foreground hover:text-foreground"
           >
-            <span>官方文档</span>
+            <span>{t`Docs`}</span>
             <ExternalLink className="size-3" />
           </a>
         </div>
 
         {!managementEnabled ? (
           <p className="mt-3 rounded-xl bg-muted/60 px-3 py-2 text-label text-muted-foreground">
-            当前部署已关闭应用内 CLI 管理，请在宿主机终端手动安装或登录。
+            {t`In-app CLI management is disabled in this deployment. Please install or sign in from the host terminal.`}
           </p>
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -330,7 +351,7 @@ export function LoomCliProviderDetailPage({
                 ) : (
                   <Download className="size-3.5" />
                 )}
-                <span>一键安装</span>
+                <span>{t`Install`}</span>
               </Button>
             ) : null}
 
@@ -349,11 +370,11 @@ export function LoomCliProviderDetailPage({
                 ) : (
                   <ArrowUpCircle className="size-3.5" />
                 )}
-                <span>{provider.updateAvailable ? "立即升级" : "更新 CLI"}</span>
+                <span>{provider.updateAvailable ? t`Upgrade now` : t`Update CLI`}</span>
               </Button>
             ) : null}
 
-            {provider.installed ? (
+            {provider.installed && provider.loginSupported !== false ? (
               <Button
                 type="button"
                 size="sm"
@@ -368,7 +389,7 @@ export function LoomCliProviderDetailPage({
                 ) : (
                   <LogIn className="size-3.5" />
                 )}
-                <span>{provider.loggedIn ? "重新登录" : "一键登录"}</span>
+                <span>{provider.loggedIn ? t`Sign in again` : t`Sign in`}</span>
               </Button>
             ) : null}
 
@@ -381,21 +402,29 @@ export function LoomCliProviderDetailPage({
               className="rounded-full"
             >
               <RefreshCw className={`size-3.5 ${checkingUpdates ? "animate-spin" : ""}`} />
-              <span>检查更新</span>
+              <span>{t`Check updates`}</span>
             </Button>
 
-            {provider.installed && provider.managedInstallSupported ? (
+            {provider.installed && provider.managedInstallSupported && provider.uninstallCommand ? (
               <Button
                 type="button"
                 size="sm"
                 data-testid="loom-cli-uninstall-button"
                 variant="ghost"
                 disabled={jobRunning}
-                onClick={() => void handleAction("uninstall")}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: t`Uninstall ${provider.name} CLI?`,
+                    description: t`This will run the local uninstall command to remove the CLI engine. Bots or tasks relying on it will stop working.`,
+                    confirmLabel: t`Uninstall`,
+                  });
+                  if (!ok) return;
+                  void handleAction("uninstall");
+                }}
                 className="ms-auto rounded-full text-destructive hover:text-destructive"
               >
                 <Trash2 className="size-3.5" />
-                <span>卸载 CLI</span>
+                <span>{t`Uninstall CLI`}</span>
               </Button>
             ) : null}
           </div>
@@ -417,14 +446,14 @@ export function LoomCliProviderDetailPage({
                   <AlertCircle className="size-3.5 text-destructive" />
                 )}
                 <span className="font-mono">{job.commandLabel}</span>
-                <span className="rounded-full bg-card px-2 py-0.5 text-[11px] text-muted-foreground">
+                <span className="rounded-full bg-card px-2 py-0.5 text-caption text-muted-foreground">
                   {job.status === "running"
-                    ? "执行中"
+                    ? t`Running`
                     : job.status === "succeeded"
-                      ? "已完成"
+                      ? t`Completed`
                       : job.status === "cancelled"
-                        ? "已取消"
-                        : "执行失败"}
+                        ? t`Cancelled`
+                        : t`Failed`}
                 </span>
               </div>
               {job.status === "running" ? (
@@ -436,7 +465,7 @@ export function LoomCliProviderDetailPage({
                   className="h-7 rounded-full px-2.5 text-destructive hover:text-destructive"
                 >
                   <X className="size-3.5" />
-                  <span>取消</span>
+                  <span>{t`Cancel`}</span>
                 </Button>
               ) : null}
             </div>
@@ -451,7 +480,7 @@ export function LoomCliProviderDetailPage({
                     data-testid="loom-cli-auth-url"
                     className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2"
                   >
-                    <span>打开授权登录页面</span>
+                    <span>{t`Open authorization page`}</span>
                     <ExternalLink className="size-3.5" />
                   </a>
                 ) : null}
@@ -464,11 +493,11 @@ export function LoomCliProviderDetailPage({
                       setCopiedCode(true);
                       window.setTimeout(() => setCopiedCode(false), 1500);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 font-mono text-[12px] font-medium text-primary-foreground"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 font-mono text-label font-medium text-primary-foreground"
                   >
-                    <span>授权码：{job.deviceCode}</span>
+                    <span>{t`Code: ${job.deviceCode}`}</span>
                     <Copy className="size-3" />
-                    {copiedCode ? <span>已复制</span> : null}
+                    {copiedCode ? <span>{t`Copied`}</span> : null}
                   </button>
                 ) : null}
               </div>
@@ -477,65 +506,70 @@ export function LoomCliProviderDetailPage({
             {job.error ? <p className="mt-2 text-label text-destructive">{job.error}</p> : null}
 
             {job.logs.length > 0 ? (
-              <pre className="rk-scroll mt-2 max-h-40 overflow-auto rounded-lg bg-background/80 p-2.5 font-mono text-[11px] leading-relaxed text-muted-foreground">
+              <pre className="rk-scroll mt-2 max-h-40 overflow-auto rounded-lg bg-background/80 p-2.5 font-mono text-caption leading-relaxed text-muted-foreground">
                 {job.logs.join("\n")}
               </pre>
             ) : null}
           </div>
         ) : null}
 
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-3.5">
-          <div className="min-w-0">
-            <div className="text-body-sm font-medium text-foreground">加入对话模型列表</div>
-            <p className="mt-0.5 text-label text-muted-foreground">
-              {!provider.runtimeSupported
-                ? provider.id === "codex"
-                  ? "Codex CLI 已通过「生图与视频」与 ChatGPT 订阅接入提供对话和生图能力。"
-                  : "该 CLI 当前仅在本机工具面板管理，暂不支持直接进入对话选择器。"
-                : !provider.installed || !provider.loggedIn
-                  ? "完成本机安装与登录后，即可开启或关闭该 CLI 进入对话模型列表。"
-                  : provider.enabled
-                    ? "已启用：主模型与会话模型下拉中可直接选用该 CLI。"
-                    : "已停用：保留本机安装与登录状态，但不会出现在模型选择列表中。"}
-            </p>
-          </div>
-          <Switch
-            checked={provider.enabled}
-            disabled={
-              togglingEnabled ||
-              !provider.runtimeSupported ||
-              !provider.installed ||
-              !provider.loggedIn
-            }
-            aria-label="加入对话模型列表"
-            data-testid="loom-cli-detail-enable-switch"
-            onCheckedChange={(checked) => {
-              setTogglingEnabled(true);
-              setError(null);
-              void loomCliProvidersApi
-                .saveConfig(provider.id, { enabled: checked })
-                .then((updated) => {
-                  applyProviderState(updated);
-                  toast.success(
-                    checked ? "已将该 CLI 加入对话模型列表" : "已将此 CLI 从模型列表中停用",
-                  );
-                  onChanged?.();
-                })
-                .catch((err) => {
-                  setError(err instanceof Error ? err.message : "更新 CLI 启用状态失败");
-                })
-                .finally(() => setTogglingEnabled(false));
-            }}
-          />
-        </div>
+        {(() => {
+          const isUsable =
+            provider.installed && (provider.loggedIn || provider.authOptional === true);
+          return (
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/50 pt-3.5">
+              <div className="min-w-0">
+                <div className="text-body-sm font-medium text-foreground">
+                  {t`Include in chat model list`}
+                </div>
+                <p className="mt-0.5 text-label text-muted-foreground">
+                  {!provider.runtimeSupported
+                    ? t`This CLI is currently managed in the local tools panel only and cannot be selected in chat pickers.`
+                    : !isUsable
+                      ? t`Install and sign in locally to toggle whether this CLI appears in the chat model list.`
+                      : provider.enabled
+                        ? t`Enabled: available in the primary and session model pickers.`
+                        : t`Disabled: stays installed and ready locally, but hidden from model pickers.`}
+                </p>
+              </div>
+              <Switch
+                checked={isUsable && provider.enabled}
+                disabled={togglingEnabled || !provider.runtimeSupported || !isUsable}
+                aria-label={t`Include in chat model list`}
+                data-testid="loom-cli-detail-enable-switch"
+                onCheckedChange={(checked) => {
+                  setTogglingEnabled(true);
+                  setError(null);
+                  void loomCliProvidersApi
+                    .saveConfig(provider.id, { enabled: checked })
+                    .then((updated) => {
+                      applyProviderState(updated);
+                      toast.success(
+                        checked
+                          ? t`Added CLI to chat model list`
+                          : t`Removed CLI from chat model list`,
+                      );
+                      onChanged?.();
+                    })
+                    .catch((err) => {
+                      setError(
+                        err instanceof Error ? err.message : t`Failed to update CLI enabled state`,
+                      );
+                    })
+                    .finally(() => setTogglingEnabled(false));
+                }}
+              />
+            </div>
+          );
+        })()}
 
-        <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border/50 pt-3 text-[12px] text-muted-foreground">
+        <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border/50 pt-3 text-label text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <Terminal className="size-3" />
-            安装：<code className="font-mono text-foreground">{provider.installCommand}</code>
+            {t`Install:`} <code className="font-mono text-foreground">{provider.installCommand}</code>
           </span>
           <span className="inline-flex items-center gap-1">
-            登录：<code className="font-mono text-foreground">{provider.loginCommand}</code>
+            {t`Login:`} <code className="font-mono text-foreground">{provider.loginCommand}</code>
           </span>
         </div>
       </section>
@@ -548,27 +582,30 @@ export function LoomCliProviderDetailPage({
         >
           <div className="mb-3 flex items-center gap-2 text-body-sm font-semibold text-foreground">
             <SlidersHorizontal className="size-4 text-muted-foreground" />
-            <span>运行时高级参数</span>
+            <span>{t`Runtime Advanced Settings`}</span>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {provider.supportsPromptCache ? (
-              <label className="flex flex-col gap-1">
-                <span className="text-label text-muted-foreground">提示词缓存保留时长</span>
-                <select
+              <div className="flex flex-col gap-1">
+                <span className="text-label text-muted-foreground">
+                  {t`Prompt cache retention`}
+                </span>
+                <OptionSelect
+                  aria-label={t`Prompt cache retention`}
                   value={promptCacheTtl}
-                  onChange={(e) => setPromptCacheTtl(e.target.value as LoomCliPromptCacheTtl)}
-                  className="h-9 rounded-xl border border-border bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring"
-                >
-                  <option value="default">默认（CLI 自身策略）</option>
-                  <option value="5m">5 分钟（5m）</option>
-                  <option value="1h">1 小时（1h）</option>
-                </select>
-              </label>
+                  options={[
+                    { value: "default", label: t`Default (CLI policy)` },
+                    { value: "5m", label: t`5 minutes (5m)` },
+                    { value: "1h", label: t`1 hour (1h)` },
+                  ]}
+                  onValueChange={(next) => setPromptCacheTtl(next as LoomCliPromptCacheTtl)}
+                />
+              </div>
             ) : null}
             {provider.supportsCompactWindow ? (
               <label className="flex flex-col gap-1">
                 <span className="text-label text-muted-foreground">
-                  上下文自动压缩阈值（Tokens）
+                  {t`Auto-compaction threshold (Tokens)`}
                 </span>
                 <input
                   type="number"
@@ -577,8 +614,8 @@ export function LoomCliProviderDetailPage({
                   step={1000}
                   value={compactTokensText}
                   onChange={(e) => setCompactTokensText(e.target.value)}
-                  placeholder="留空则使用 CLI 默认窗口"
-                  className="h-9 rounded-xl border border-border bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring"
+                  placeholder={t`Leave blank for CLI default window`}
+                  className="h-9 rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
             ) : null}
@@ -592,7 +629,7 @@ export function LoomCliProviderDetailPage({
               onClick={() => void handleSaveAdvanced()}
               className="rounded-full px-4"
             >
-              {savingAdvanced ? "保存中…" : "保存高级参数"}
+              {savingAdvanced ? t`Saving…` : t`Save advanced settings`}
             </Button>
           </div>
         </section>
@@ -607,7 +644,7 @@ export function LoomCliProviderDetailPage({
           <div className="flex items-center gap-2">
             <KeyRound className="size-4 text-muted-foreground" />
             <span className="text-body-sm font-semibold text-foreground">
-              自定义环境变量（加密保存）
+              {t`Custom Environment Variables (Encrypted)`}
             </span>
           </div>
           <Button
@@ -623,14 +660,13 @@ export function LoomCliProviderDetailPage({
             className="rounded-full"
           >
             <Plus className="size-3.5" />
-            <span>添加变量</span>
+            <span>{t`Add variable`}</span>
           </Button>
         </div>
 
         {envRows.length === 0 ? (
           <p className="text-label text-muted-foreground">
-            可用于配置代理网关或自定义密钥（如 `ANTHROPIC_BASE_URL` /
-            `ANTHROPIC_AUTH_TOKEN`），敏感值仅加密存储、从不回显明文。
+            {t`Configure proxy gateways or custom keys (e.g. ANTHROPIC_BASE_URL / ANTHROPIC_AUTH_TOKEN). Sensitive values are stored encrypted and never echoed in plaintext.`}
           </p>
         ) : (
           <div className="flex flex-col gap-2">
@@ -647,7 +683,7 @@ export function LoomCliProviderDetailPage({
                     )
                   }
                   placeholder="VAR_NAME"
-                  className="h-9 min-w-[160px] flex-1 rounded-xl border border-border bg-background px-3 font-mono text-body-sm text-foreground outline-none focus:border-ring"
+                  className="h-9 min-w-[160px] flex-1 rounded-lg border border-input bg-background px-3 font-mono text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
                 <input
                   type={row.sensitive ? "password" : "text"}
@@ -660,29 +696,30 @@ export function LoomCliProviderDetailPage({
                     )
                   }
                   placeholder={
-                    row.sensitive && row.stored ? "已加密保存（留空保留原值）" : "输入变量值"
+                    row.sensitive && row.stored
+                      ? t`Encrypted & saved (leave blank to keep)`
+                      : t`Enter value`
                   }
-                  className="h-9 min-w-[200px] flex-[1.5] rounded-xl border border-border bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring"
+                  className="h-9 min-w-[200px] flex-[1.5] rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
-                <label className="inline-flex items-center gap-1.5 text-label text-muted-foreground">
-                  <input
-                    type="checkbox"
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-label text-muted-foreground">
+                  <Checkbox
                     checked={row.sensitive}
-                    onChange={(e) =>
+                    onCheckedChange={(checked) =>
                       setEnvRows((prev) =>
                         prev.map((item) =>
-                          item.id === row.id ? { ...item, sensitive: e.target.checked } : item,
+                          item.id === row.id ? { ...item, sensitive: Boolean(checked) } : item,
                         ),
                       )
                     }
                   />
-                  <span>敏感</span>
+                  <span>{t`Sensitive`}</span>
                 </label>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="删除变量"
+                  aria-label={t`Delete variable`}
                   onClick={() => setEnvRows((prev) => prev.filter((item) => item.id !== row.id))}
                 >
                   <Trash2 className="size-3.5 text-muted-foreground hover:text-destructive" />
@@ -701,10 +738,11 @@ export function LoomCliProviderDetailPage({
             onClick={() => void handleSaveEnvVars()}
             className="rounded-full px-4"
           >
-            {savingEnv ? "保存中…" : "保存环境变量"}
+            {savingEnv ? t`Saving…` : t`Save environment variables`}
           </Button>
         </div>
       </section>
+      {confirmDialog}
     </div>
   );
 }

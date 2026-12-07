@@ -44,6 +44,8 @@ export interface LoomCanvasFileEntry {
   readonly excerpt?: string | undefined;
   readonly isPresentation?: boolean | undefined;
   readonly thumbnailUrl?: string | undefined;
+  readonly contentHash?: string | undefined;
+  readonly dedupKey?: string | undefined;
 }
 
 export interface LoomCanvasFileListResult {
@@ -283,14 +285,29 @@ export interface LoomCanvasChangedEvent {
 export type LoomMediaProviderId =
   | "codex"
   | "grok-cli"
-  | "openai"
+  | "fal"
+  | "replicate"
+  | "openrouter"
   | "volcengine"
   | "nanobanana"
-  | "openrouter"
+  | "openai"
   | "grok"
   | "minimax"
+  | "kling"
+  | "dashscope"
+  | "siliconflow"
+  | "bfl"
+  | "ideogram"
+  | "recraft"
+  | "runway"
+  | "luma"
+  | "vidu"
+  | "elevenlabs"
+  | "midjourney"
+  | "suno"
   | "custom-image"
-  | "midjourney";
+  | "custom-video"
+  | "custom-music";
 
 export interface LoomMediaProviderSpec {
   readonly id: LoomMediaProviderId;
@@ -298,7 +315,8 @@ export interface LoomMediaProviderSpec {
   readonly hint: string;
   readonly transport: "cli" | "api";
   readonly integrated: boolean;
-  readonly capabilities: readonly ("image" | "video" | "audio")[];
+  readonly capabilities: readonly ("image" | "video" | "music" | "audio")[];
+  readonly authMode?: "cli" | "api_key" | "ak_sk" | undefined;
   readonly defaultBaseUrl?: string | undefined;
   readonly docsUrl?: string | undefined;
   readonly credentialsRequired: boolean;
@@ -322,14 +340,23 @@ export interface LoomMediaModelSpec {
   readonly default?: boolean | undefined;
 }
 
+export interface LoomMediaProviderHealth {
+  readonly status: "healthy" | "degraded";
+  readonly kind?: "auth" | "network" | "rate_limit" | "timeout" | "other" | undefined;
+  readonly reason?: string | undefined;
+  readonly updatedAt: string;
+}
+
 export interface LoomMediaProviderConfigView {
   readonly configured: boolean;
   readonly source?: "vault" | "env" | "cli" | "none" | undefined;
   readonly maskedKey?: string | undefined;
+  readonly maskedSecretKey?: string | undefined;
   readonly baseUrl?: string | undefined;
   readonly model?: string | undefined;
   readonly cliVersion?: string | undefined;
   readonly cliMessage?: string | undefined;
+  readonly health?: LoomMediaProviderHealth | undefined;
 }
 
 export interface LoomMediaCliStatus {
@@ -341,6 +368,10 @@ export interface LoomMediaCliStatus {
 export interface LoomMediaConfigSnapshot {
   readonly defaultImageModel?: string | undefined;
   readonly defaultVideoModel?: string | undefined;
+  readonly defaultMusicModel?: string | undefined;
+  readonly fallbackImageModels?: readonly string[] | undefined;
+  readonly fallbackVideoModels?: readonly string[] | undefined;
+  readonly fallbackMusicModels?: readonly string[] | undefined;
   readonly providers: { readonly [key: string]: LoomMediaProviderConfigView };
   readonly cliStatus: {
     readonly codex: LoomMediaCliStatus;
@@ -352,27 +383,36 @@ export interface LoomMediaModelsResult {
   readonly aspects: readonly string[];
   readonly resolutions: readonly string[];
   readonly videoLengthsSec?: readonly number[] | undefined;
+  readonly musicLengthsSec?: readonly number[] | undefined;
   readonly image: readonly LoomMediaModelSpec[];
   readonly video: readonly LoomMediaModelSpec[];
+  readonly music?: readonly LoomMediaModelSpec[] | undefined;
   readonly providers: readonly LoomMediaProviderSpec[];
 }
 
 export interface LoomMediaProviderConfigPatch {
   readonly apiKey?: string | null | undefined;
+  readonly secretKey?: string | null | undefined;
   readonly baseUrl?: string | null | undefined;
   readonly model?: string | null | undefined;
   readonly clearKey?: boolean | undefined;
+  readonly clearSecretKey?: boolean | undefined;
 }
 
 export interface LoomMediaConfigSaveInput {
   readonly defaultImageModel?: string | null | undefined;
   readonly defaultVideoModel?: string | null | undefined;
+  readonly defaultMusicModel?: string | null | undefined;
+  readonly fallbackImageModels?: readonly string[] | null | undefined;
+  readonly fallbackVideoModels?: readonly string[] | null | undefined;
+  readonly fallbackMusicModels?: readonly string[] | null | undefined;
   readonly providers?: { readonly [key: string]: LoomMediaProviderConfigPatch } | undefined;
 }
 
 export interface LoomMediaTestInput {
   readonly provider: LoomMediaProviderId;
   readonly apiKey?: string | undefined;
+  readonly secretKey?: string | undefined;
   readonly baseUrl?: string | undefined;
   readonly model?: string | undefined;
 }
@@ -402,9 +442,10 @@ export interface LoomMediaReferenceMediaItem {
 export interface LoomMediaGenerateInput {
   readonly agentId: string;
   readonly projectId?: string | undefined;
-  readonly surface?: "image" | "video" | undefined;
+  readonly surface?: "image" | "video" | "music" | undefined;
   readonly videoMode?: LoomMediaVideoMode | undefined;
   readonly model?: string | undefined;
+  readonly fallbackModels?: readonly string[] | undefined;
   readonly prompt?: string | undefined;
   readonly aspect?: string | undefined;
   readonly resolution?: string | undefined;
@@ -441,7 +482,8 @@ export interface LoomMediaTaskRecord {
   readonly taskId: string;
   readonly agentId: string;
   readonly projectId?: string | undefined;
-  readonly surface?: "image" | "video" | undefined;
+  readonly clientRequestId?: string | undefined;
+  readonly surface?: "image" | "video" | "music" | undefined;
   readonly status: "queued" | "running" | "done" | "failed" | "interrupted";
   readonly model: string;
   readonly provider: string;
@@ -899,6 +941,8 @@ export interface LoomCliProviderStatus {
   readonly installed: boolean;
   readonly enabled: boolean;
   readonly runtimeSupported: boolean;
+  readonly authOptional?: boolean | undefined;
+  readonly loginSupported?: boolean | undefined;
   readonly adapterProviderId?: string | undefined;
   readonly models: readonly LoomCliModelOption[];
   readonly version?: string | undefined;

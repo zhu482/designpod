@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import type { CSSProperties, ReactNode, PointerEvent as ReactPointerEvent, RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CallReturnBar } from "../../../components/call/CallCard";
@@ -5,6 +6,11 @@ import { AttachmentPlaybackPausedContext } from "../../../lib/pages/attachment-p
 import { FileDropZoneContext } from "../composer/use-composer-file-drop";
 import { ChatFindBar } from "./chat-find-bar";
 import "./chat-top-fade.css";
+
+export interface FloatingDrawerController {
+  setOpen: (open: boolean) => void;
+  isOpen: () => boolean;
+}
 
 const FLOATING_DRAWER_HEIGHT_KEY = "loom.canvas.floatingChatHeight";
 const DEFAULT_FLOATING_DRAWER_HEIGHT = 340;
@@ -54,7 +60,9 @@ export function ChatColumn({
   covered,
   hideTopFade = false,
   floatingComposer = false,
-  floatingDrawerOpen = false,
+  floatingDrawerEnabled = true,
+  floatingDrawerOpen,
+  floatingDrawerControllerRef,
   floatingDrawer,
   floatingStatus,
   onFloatingComposerInteract,
@@ -74,8 +82,12 @@ export function ChatColumn({
   hideTopFade?: boolean;
   /** Float the composer over the bottom of the full-bleed stage (canvas mode). */
   floatingComposer?: boolean;
-  /** Whether the floating mini-chat drawer above the canvas composer is expanded. */
+  /** Enable expanding the floating mini-chat drawer above the canvas composer. */
+  floatingDrawerEnabled?: boolean;
+  /** Controlled expanded state (optional; uncontrolled when omitted and driven via floatingDrawerControllerRef). */
   floatingDrawerOpen?: boolean;
+  /** Optional imperative handle to open/close the uncontrolled floating mini-chat drawer without re-rendering parents. */
+  floatingDrawerControllerRef?: RefObject<FloatingDrawerController | null>;
   /** Optional floating mini-chat window above the canvas composer when expanded. */
   floatingDrawer?: ReactNode;
   /** Background-free running indicator floated above the collapsed canvas composer. */
@@ -92,109 +104,8 @@ export function ChatColumn({
   composer: ReactNode;
 }) {
   const chatColumnRef = useRef<HTMLDivElement>(null);
-  const floatingCardRef = useRef<HTMLDivElement>(null);
-  const [floatingCardEl, setFloatingCardEl] = useState<HTMLElement | null>(null);
   const [dropZone, setDropZone] = useState<HTMLElement | null>(null);
-  const [drawerHeight, setDrawerHeight] = useState<number>(() => readSavedFloatingDrawerHeight());
-  const [resizing, setResizing] = useState(false);
-  const dragCleanupRef = useRef<(() => void) | null>(null);
-  const prevFloatingDrawerOpenRef = useRef(floatingDrawerOpen);
 
-  useEffect(() => () => dragCleanupRef.current?.(), []);
-
-  useEffect(() => {
-    if (!floatingComposer) return;
-    const onResize = () => {
-      setDrawerHeight((prev) => clampFloatingDrawerHeight(prev));
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [floatingComposer]);
-
-  useEffect(() => {
-    const wasOpen = prevFloatingDrawerOpenRef.current;
-    prevFloatingDrawerOpenRef.current = floatingDrawerOpen;
-    if (!floatingComposer || !wasOpen || floatingDrawerOpen) return;
-    const activeEl = document.activeElement;
-    if (activeEl instanceof HTMLElement && floatingCardRef.current?.contains(activeEl)) {
-      activeEl.blur();
-    }
-  }, [floatingComposer, floatingDrawerOpen]);
-
-  const startResizeDrag = useCallback(
-    (event: ReactPointerEvent<HTMLButtonElement>) => {
-      if (event.button !== 0 && event.pointerType !== "touch") return;
-      event.preventDefault();
-      event.stopPropagation();
-      dragCleanupRef.current?.();
-
-      const startY = event.clientY;
-      const startHeight = drawerHeight;
-      let latestHeight = startHeight;
-      setResizing(true);
-
-      const onMove = (moveEvent: PointerEvent) => {
-        const next = clampFloatingDrawerHeight(startHeight + (startY - moveEvent.clientY));
-        latestHeight = next;
-        setDrawerHeight(next);
-      };
-
-      const finish = () => {
-        dragCleanupRef.current?.();
-        dragCleanupRef.current = null;
-        setResizing(false);
-        writeSavedFloatingDrawerHeight(latestHeight);
-      };
-
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", finish);
-      window.addEventListener("pointercancel", finish);
-      dragCleanupRef.current = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", finish);
-        window.removeEventListener("pointercancel", finish);
-      };
-    },
-    [drawerHeight],
-  );
-
-  // Collapse the expanded canvas chat popover when clicking outside on the canvas.
-  useEffect(() => {
-    if (!floatingComposer || !floatingDrawerOpen || !onFloatingDrawerClose) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-      if (floatingCardRef.current?.contains(target)) return;
-      // Do not collapse when interacting with portaled popovers/menus opened from inside the composer (model picker, '+' menu, etc.)
-      if (
-        target.closest(
-          "[data-slot='popover-content'], [role='dialog'], [role='listbox'], [role='menu'], [data-radix-popper-content-wrapper]",
-        )
-      ) {
-        return;
-      }
-      onFloatingDrawerClose();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [floatingComposer, floatingDrawerOpen, onFloatingDrawerClose]);
-
-  const handleCollapsedComposerInteract = (event: React.SyntheticEvent) => {
-    const target = event.target as HTMLElement | null;
-    if (!target) return;
-    // Portaled popovers/dialogs opened from the composer (e.g. model picker) still bubble React synthetic
-    // focus/pointer events up through React's tree; ignore anything outside the card DOM node itself.
-    if (!floatingCardRef.current?.contains(target)) return;
-    // Clicking the model picker, '+' button, voice, queue tray, or any action button should NOT expand the chat drawer.
-    if (
-      target.closest(
-        "button, [data-testid='composer-queue-tray'], [data-composer-model-trigger], [role='button'], [data-slot='popover-content'], [role='dialog'], [role='listbox'], [role='menu']",
-      )
-    ) {
-      return;
-    }
-    onFloatingComposerInteract?.();
-  };
   return (
     // Keep the composer's z-index inside the chat so phone overlays like the side panel cover it.
     <main
@@ -237,100 +148,317 @@ export function ChatColumn({
           {children}
         </AttachmentPlaybackPausedContext>
       </div>
-      <FileDropZoneContext value={floatingComposer ? floatingCardEl : dropZone}>
-        {floatingComposer && composer ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 top-6 z-40 flex flex-col items-center justify-end px-4">
-            {!floatingDrawerOpen && floatingStatus ? (
-              <button
-                type="button"
-                data-testid="floating-collapsed-status"
-                onClick={onFloatingComposerInteract}
-                className="pointer-events-auto mb-2 flex w-full max-w-[620px] items-center bg-transparent px-3 text-left transition-opacity duration-150 hover:opacity-80 focus:outline-none"
-              >
-                {floatingStatus}
-              </button>
-            ) : null}
+      {composer ? (
+        <FloatingCanvasDock
+          floating={floatingComposer}
+          dropZone={dropZone}
+          floatingDrawerEnabled={floatingDrawerEnabled}
+          floatingDrawerOpen={floatingDrawerOpen}
+          floatingDrawerControllerRef={floatingDrawerControllerRef}
+          floatingDrawer={floatingDrawer}
+          floatingStatus={floatingStatus}
+          onFloatingComposerInteract={onFloatingComposerInteract}
+          onFloatingDrawerClose={onFloatingDrawerClose}
+          composer={composer}
+        />
+      ) : null}
+    </main>
+  );
+}
+
+function FloatingCanvasDock({
+  floating,
+  dropZone,
+  floatingDrawerEnabled = true,
+  floatingDrawerOpen,
+  floatingDrawerControllerRef,
+  floatingDrawer,
+  floatingStatus,
+  onFloatingComposerInteract,
+  onFloatingDrawerClose,
+  composer,
+}: {
+  floating: boolean;
+  dropZone: HTMLElement | null;
+  floatingDrawerEnabled?: boolean;
+  floatingDrawerOpen?: boolean;
+  floatingDrawerControllerRef?: RefObject<FloatingDrawerController | null>;
+  floatingDrawer?: ReactNode;
+  floatingStatus?: ReactNode;
+  onFloatingComposerInteract?: () => void;
+  onFloatingDrawerClose?: () => void;
+  composer: ReactNode;
+}) {
+  const { t } = useLingui();
+  const isControlled = floatingDrawerOpen !== undefined;
+  const [localOpen, setLocalOpen] = useState(false);
+  const effectiveOpen =
+    floating && floatingDrawerEnabled && (isControlled ? floatingDrawerOpen : localOpen);
+  const effectiveOpenRef = useRef(effectiveOpen);
+  effectiveOpenRef.current = effectiveOpen;
+
+  const floatingCardRef = useRef<HTMLDivElement>(null);
+  const [floatingCardEl, setFloatingCardEl] = useState<HTMLElement | null>(null);
+  const setFloatingCardNode = useCallback((node: HTMLDivElement | null) => {
+    floatingCardRef.current = node;
+    setFloatingCardEl(node);
+  }, []);
+  const [hasOpened, setHasOpened] = useState(effectiveOpen);
+  const [drawerHeight, setDrawerHeight] = useState<number>(() => readSavedFloatingDrawerHeight());
+  const [resizing, setResizing] = useState(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  const prevEffectiveOpenRef = useRef(effectiveOpen);
+
+  useEffect(() => {
+    if (effectiveOpen) setHasOpened(true);
+  }, [effectiveOpen]);
+
+  useEffect(() => () => dragCleanupRef.current?.(), []);
+
+  useEffect(() => {
+    if (!floatingDrawerControllerRef) return;
+    floatingDrawerControllerRef.current = {
+      setOpen: (nextOpen: boolean) => {
+        if (nextOpen) {
+          if (!isControlled) setLocalOpen(true);
+          onFloatingComposerInteract?.();
+        } else {
+          if (!isControlled) setLocalOpen(false);
+          onFloatingDrawerClose?.();
+        }
+      },
+      isOpen: () => effectiveOpenRef.current,
+    };
+    return () => {
+      floatingDrawerControllerRef.current = null;
+    };
+  }, [floatingDrawerControllerRef, isControlled, onFloatingComposerInteract, onFloatingDrawerClose]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setDrawerHeight((prev) => clampFloatingDrawerHeight(prev));
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    const wasOpen = prevEffectiveOpenRef.current;
+    prevEffectiveOpenRef.current = effectiveOpen;
+    if (!wasOpen || effectiveOpen) return;
+    const activeEl = document.activeElement;
+    if (activeEl instanceof HTMLElement && floatingCardRef.current?.contains(activeEl)) {
+      activeEl.blur();
+    }
+  }, [effectiveOpen]);
+
+  const startResizeDrag = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 && event.pointerType !== "touch") return;
+      event.preventDefault();
+      event.stopPropagation();
+      dragCleanupRef.current?.();
+
+      const startY = event.clientY;
+      const startHeight = drawerHeight;
+      let latestHeight = startHeight;
+      let frame: number | null = null;
+      setResizing(true);
+
+      const paintHeight = () => {
+        frame = null;
+        floatingCardRef.current?.style.setProperty("--floating-drawer-height", `${latestHeight}px`);
+      };
+
+      const onMove = (moveEvent: PointerEvent) => {
+        const next = clampFloatingDrawerHeight(startHeight + (startY - moveEvent.clientY));
+        latestHeight = next;
+        if (frame === null) {
+          frame = window.requestAnimationFrame(paintHeight);
+        }
+      };
+
+      const finish = () => {
+        dragCleanupRef.current?.();
+        dragCleanupRef.current = null;
+        paintHeight();
+        setResizing(false);
+        setDrawerHeight(latestHeight);
+        writeSavedFloatingDrawerHeight(latestHeight);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+      dragCleanupRef.current = () => {
+        if (frame !== null) {
+          window.cancelAnimationFrame(frame);
+          frame = null;
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+      };
+    },
+    [drawerHeight],
+  );
+
+  // Collapse the expanded canvas chat popover when clicking outside on the canvas.
+  useEffect(() => {
+    if (!effectiveOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (floatingCardRef.current?.contains(target)) return;
+      // Do not collapse when interacting with portaled popovers/menus opened from inside the composer (model picker, '+' menu, etc.)
+      if (
+        target.closest(
+          "[data-slot='popover-content'], [role='dialog'], [role='listbox'], [role='menu'], [data-radix-popper-content-wrapper]",
+        )
+      ) {
+        return;
+      }
+      if (!isControlled) setLocalOpen(false);
+      onFloatingDrawerClose?.();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [effectiveOpen, isControlled, onFloatingDrawerClose]);
+
+  const handleCollapsedComposerInteract = (event: React.SyntheticEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    // Portaled popovers/dialogs opened from the composer (e.g. model picker) still bubble React synthetic
+    // focus/pointer events up through React's tree; ignore anything outside the card DOM node itself.
+    if (!floatingCardRef.current?.contains(target)) return;
+    // Clicking the model picker, '+' button, voice, queue tray, or any action button should NOT expand the chat drawer.
+    if (
+      target.closest(
+        "button, [data-testid='composer-queue-tray'], [data-composer-model-trigger], [role='button'], [data-slot='popover-content'], [role='dialog'], [role='listbox'], [role='menu']",
+      )
+    ) {
+      return;
+    }
+    if (!isControlled) setLocalOpen(true);
+    onFloatingComposerInteract?.();
+  };
+
+  return (
+    <FileDropZoneContext value={floating ? floatingCardEl : dropZone}>
+      <div
+        className={
+          floating
+            ? "pointer-events-none absolute inset-x-0 bottom-4 top-6 z-40 flex flex-col items-center justify-end px-4"
+            : "contents"
+        }
+      >
+        {floating && !effectiveOpen && floatingStatus ? (
+          <button
+            type="button"
+            data-testid="floating-collapsed-status"
+            onClick={() => {
+              if (!isControlled) setLocalOpen(true);
+              onFloatingComposerInteract?.();
+            }}
+            className="pointer-events-auto mb-2 flex w-full max-w-[620px] items-center bg-transparent px-3 text-left transition-opacity duration-150 hover:opacity-80 focus:outline-none"
+          >
+            {floatingStatus}
+          </button>
+        ) : null}
+        <div
+          ref={setFloatingCardNode}
+          data-floating-chat-drop-zone={floating ? "true" : undefined}
+          style={floating ? ({ "--floating-drawer-height": `${drawerHeight}px` } as CSSProperties) : undefined}
+          onPointerDownCapture={
+            floating && !effectiveOpen ? handleCollapsedComposerInteract : undefined
+          }
+          onFocusCapture={
+            floating && !effectiveOpen ? handleCollapsedComposerInteract : undefined
+          }
+          className={floating ? "pointer-events-auto relative w-full max-w-[620px]" : "contents"}
+        >
+          {/* Keep the mini-chat transcript mounted once and pre-rasterized via inert for smooth 120Hz GPU translate/opacity animation */}
+          {floating && floatingDrawer ? (
             <div
-              ref={(node) => {
-                floatingCardRef.current = node;
-                setFloatingCardEl(node);
+              aria-hidden={!effectiveOpen || undefined}
+              inert={!effectiveOpen}
+              style={{
+                contain: "layout paint style",
+                willChange: "transform, opacity",
+                transform: effectiveOpen ? "translate3d(0, 0, 0)" : "translate3d(0, 18px, 0)",
+                opacity: effectiveOpen ? 1 : 0,
+                transition: resizing
+                  ? "none"
+                  : effectiveOpen
+                    ? "transform 260ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms cubic-bezier(0.2, 0, 0, 1)"
+                    : "transform 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 160ms cubic-bezier(0.2, 0, 0, 1)",
               }}
-              data-floating-chat-drop-zone="true"
-              style={{ "--floating-drawer-height": `${drawerHeight}px` } as CSSProperties}
-              onPointerDownCapture={
-                floatingDrawerOpen ? undefined : handleCollapsedComposerInteract
-              }
-              onFocusCapture={floatingDrawerOpen ? undefined : handleCollapsedComposerInteract}
-              className={`pointer-events-auto relative flex max-h-full w-full max-w-[620px] flex-col rounded-[24px] border bg-white transition-shadow duration-150 dark:border-border dark:bg-card ${
-                floatingDrawerOpen
-                  ? "border-black/[0.08] shadow-[0_20px_56px_rgba(20,21,24,0.13),0_2px_8px_rgba(20,21,24,0.04)]"
-                  : "border-black/[0.08] shadow-[0_12px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)]"
+              className={`absolute inset-x-0 bottom-[calc(100%-1px)] z-[1] overflow-hidden rounded-t-[24px] border border-b-0 border-black/[0.08] bg-white shadow-[0_-10px_32px_rgba(20,21,24,0.09)] dark:border-border dark:bg-card ${
+                effectiveOpen ? "pointer-events-auto" : "pointer-events-none"
               }`}
             >
-              {floatingDrawer && floatingDrawerOpen ? (
-                <button
-                  type="button"
-                  data-testid="floating-drawer-resize-handle"
-                  aria-label="拖动调整对话窗口高度"
-                  title="上下拖动调整高度，双击恢复默认"
-                  onPointerDown={startResizeDrag}
-                  onDoubleClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const reset = clampFloatingDrawerHeight(DEFAULT_FLOATING_DRAWER_HEIGHT);
-                    setDrawerHeight(reset);
-                    writeSavedFloatingDrawerHeight(reset);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-                    event.preventDefault();
-                    const delta = event.key === "ArrowUp" ? 40 : -40;
-                    const next = clampFloatingDrawerHeight(drawerHeight + delta);
-                    setDrawerHeight(next);
-                    writeSavedFloatingDrawerHeight(next);
-                  }}
-                  className="group/resize absolute inset-x-0 top-0 z-20 flex h-3 cursor-ns-resize touch-none items-start justify-center pt-1 outline-none"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`h-1 rounded-full transition-all duration-150 ${
-                      resizing
-                        ? "w-14 bg-foreground/45 opacity-100"
-                        : "w-9 bg-foreground/25 opacity-0 group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100"
-                    }`}
-                  />
-                </button>
-              ) : null}
-              {/* Keep the mini-chat transcript mounted once in canvas mode and animate via CSS grid-rows/opacity for instant 60fps expand/collapse with zero React remount lag */}
-              {floatingDrawer ? (
-                <div
-                  aria-hidden={!floatingDrawerOpen || undefined}
-                  className={`grid overflow-hidden rounded-t-[24px] ${
-                    resizing ? "" : "transition-[grid-template-rows,opacity] duration-150 ease-out"
-                  } ${
-                    floatingDrawerOpen
-                      ? "grid-rows-[1fr] opacity-100"
-                      : "pointer-events-none grid-rows-[0fr] opacity-0"
-                  }`}
-                >
-                  <div className="min-h-0 overflow-hidden">{floatingDrawer}</div>
-                </div>
-              ) : null}
-              <div
-                className={`rk-canvas-floating-composer rk-canvas-floating-composer--docked bg-white dark:bg-card ${
-                  floatingDrawerOpen
-                    ? "rounded-b-[24px] border-t border-black/[0.06] dark:border-border/70"
-                    : "rounded-[24px]"
+              <button
+                type="button"
+                data-testid="floating-drawer-resize-handle"
+                aria-label={t`Drag to resize chat window`}
+                title={t`Drag vertically to resize, double-click to reset`}
+                tabIndex={effectiveOpen ? 0 : -1}
+                onPointerDown={startResizeDrag}
+                onDoubleClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const reset = clampFloatingDrawerHeight(DEFAULT_FLOATING_DRAWER_HEIGHT);
+                  setDrawerHeight(reset);
+                  writeSavedFloatingDrawerHeight(reset);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                  event.preventDefault();
+                  const delta = event.key === "ArrowUp" ? 40 : -40;
+                  const next = clampFloatingDrawerHeight(drawerHeight + delta);
+                  setDrawerHeight(next);
+                  writeSavedFloatingDrawerHeight(next);
+                }}
+                className={`group/resize absolute inset-x-0 top-0 z-20 flex h-3 cursor-ns-resize touch-none items-start justify-center pt-1 outline-none ${
+                  effectiveOpen ? "" : "pointer-events-none"
                 }`}
               >
-                {composer}
-              </div>
+                <span
+                  aria-hidden="true"
+                  className={`h-1 rounded-full transition-[width,opacity,background-color] duration-150 ${
+                    resizing
+                      ? "w-14 bg-foreground/45 opacity-100"
+                      : "w-9 bg-foreground/25 opacity-0 group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100"
+                  }`}
+                />
+              </button>
+              {hasOpened || effectiveOpen ? floatingDrawer : null}
             </div>
+          ) : null}
+          <div
+            style={
+              floating
+                ? {
+                    transition: effectiveOpen
+                      ? "border-radius 180ms cubic-bezier(0.32, 0.72, 0, 1), border-color 160ms ease-out"
+                      : "border-radius 200ms cubic-bezier(0.32, 0.72, 0, 1) 50ms, border-color 180ms ease-out 40ms",
+                  }
+                : undefined
+            }
+            className={
+              floating
+                ? `rk-canvas-floating-composer rk-canvas-floating-composer--docked relative z-[2] border border-black/[0.08] bg-white shadow-[0_12px_36px_rgba(20,21,24,0.08),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card ${
+                    effectiveOpen
+                      ? "rk-canvas-floating-composer--expanded rounded-b-[24px] border-t-black/[0.06] dark:border-t-border/70"
+                      : "rounded-[24px]"
+                  }`
+                : "contents"
+            }
+          >
+            {composer}
           </div>
-        ) : (
-          composer
-        )}
-      </FileDropZoneContext>
-    </main>
+        </div>
+      </div>
+    </FileDropZoneContext>
   );
 }

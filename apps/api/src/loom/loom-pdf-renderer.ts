@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -125,9 +125,7 @@ if (!doc || doc.isNil()) {
     $.NSGraphicsContext.restoreGraphicsState;
     const jpg = rep.representationUsingTypeProperties($.NSBitmapImageFileTypeJPEG, $({ NSImageCompressionFactor: 0.88 }));
     if (jpg && !jpg.isNil()) {
-      const tmpPath = outPath + ".tmp." + Date.now();
-      jpg.writeToFileAtomically(tmpPath, false);
-      fm.moveItemAtPathToPathError(tmpPath, outPath, null);
+      jpg.writeToFileAtomically(outPath, true);
       rendered.push(p);
     }
   }
@@ -190,7 +188,9 @@ export async function getPdfInfo(
         pages: Array.isArray(parsed.pages) ? parsed.pages : [],
       };
       await mkdir(dir, { recursive: true });
-      await writeFile(infoPath, JSON.stringify(info), "utf8");
+      const tmpInfo = `${infoPath}.tmp.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
+      await writeFile(tmpInfo, JSON.stringify(info), "utf8");
+      await rename(tmpInfo, infoPath);
       if (infoMemoryCache.size >= MAX_INFO_MEMORY_CACHE) {
         const oldest = infoMemoryCache.keys().next();
         if (!oldest.done) infoMemoryCache.delete(oldest.value);
@@ -243,22 +243,18 @@ export async function renderPdfPage(
     batchPromise = (async (): Promise<Buffer | null> => {
       try {
         await mkdir(dir, { recursive: true });
-        await execFileAsync(
-          "/usr/bin/osascript",
-          ["-l", "JavaScript", "-e", RENDER_BATCH_SCRIPT],
-          {
-            env: {
-              ...process.env,
-              LOOM_PDF_PATH: absPath,
-              LOOM_PDF_OUT_DIR: dir,
-              LOOM_PDF_START_PAGE: String(batchStart),
-              LOOM_PDF_END_PAGE: String(batchEnd),
-              LOOM_PDF_WIDTH: String(width),
-            },
-            timeout: 30_000,
-            maxBuffer: 2 * 1024 * 1024,
+        await execFileAsync("/usr/bin/osascript", ["-l", "JavaScript", "-e", RENDER_BATCH_SCRIPT], {
+          env: {
+            ...process.env,
+            LOOM_PDF_PATH: absPath,
+            LOOM_PDF_OUT_DIR: dir,
+            LOOM_PDF_START_PAGE: String(batchStart),
+            LOOM_PDF_END_PAGE: String(batchEnd),
+            LOOM_PDF_WIDTH: String(width),
           },
-        );
+          timeout: 30_000,
+          maxBuffer: 2 * 1024 * 1024,
+        });
         return await readFile(pagePath);
       } catch {
         return null;

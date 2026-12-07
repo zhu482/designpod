@@ -17,6 +17,7 @@ import type {
   MessageBlock,
   ReplyMode,
   ToolStepCall,
+  ToolStepCategory,
 } from "@opendesignbot/contracts";
 import type { ToolStepOutcome } from "@opendesignbot/core";
 import { createStreamingRedactor, toolResultTaintsRun } from "@opendesignbot/core";
@@ -144,7 +145,15 @@ export interface ReplyState {
    */
   pendingToolNames: string[];
   /** Every step label a call made, in call order, so its outcome can be saved on its step. */
-  toolCalls: { label: string; executionId: string; tool?: string }[];
+  toolCalls: {
+    label: string;
+    executionId: string;
+    tool?: string;
+    category?: ToolStepCategory;
+    source?: string;
+  }[];
+  /** Skills verified as active during this run (prompt expansion, taught skill, or `skill_read`). */
+  activatedSkills?: string[];
   /** How each finished call ended, by execution id. */
   toolOutcomes: Map<string, ToolStepOutcome>;
   /** What each call that shows as its own step was called with and returned, by execution id. */

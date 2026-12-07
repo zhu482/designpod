@@ -1,8 +1,27 @@
 import type { Api, Model, MutableModels } from "@earendil-works/pi-ai";
 import { canonicalPiProviderId } from "@opendesignbot/contracts";
+import {
+  MINIMAX_CN_OAUTH_PROVIDER,
+  MINIMAX_OAUTH_PROVIDER,
+  minimaxCnOAuth,
+  minimaxGlobalOAuth,
+} from "./pi-minimax-oauth.js";
 
 /** Apply provider protocol capabilities before catalog and runtime selection. */
 export function applyPiModelCompatibility(models: MutableModels): MutableModels {
+  const minimaxOAuthByProvider = new Map([
+    [MINIMAX_OAUTH_PROVIDER, minimaxGlobalOAuth],
+    [MINIMAX_CN_OAUTH_PROVIDER, minimaxCnOAuth],
+  ]);
+  for (const [providerId, oauth] of minimaxOAuthByProvider) {
+    const provider = models.getProvider?.(providerId);
+    if (provider && !provider.auth.oauth) {
+      models.setProvider({
+        ...provider,
+        auth: { ...provider.auth, oauth },
+      });
+    }
+  }
   // Pi's catalog maps some Gemini levels to efforts its Google request builder rejects
   // ("Unsupported Google thinking level mapping"), so those levels clamp to a supported one.
   for (const provider of models.getProviders?.() ?? []) {

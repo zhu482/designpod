@@ -27,6 +27,7 @@ import type {
 import {
   BillingEmulator,
   CodexCatalogCache,
+  clearWarmAcpPool,
   closeServerFoundation,
   configuredMessaging,
   contentKeyProviderFromEnv,
@@ -44,10 +45,12 @@ import {
   createRunRuntime,
   createRunSandbox,
   createTicketChangeNotifier,
+  disposeLoomServices,
   drainRuns,
   GraphileJobPublisher,
   InMemoryJobQueue,
   InMemoryRealtimeFanout,
+  isLocalCliProvider,
   machineCleanupRecords,
   messagingAddresses,
   ObjectAgentHomeStore,
@@ -58,9 +61,12 @@ import {
   RUN_DRAIN_MS,
   RunJobPublisher,
   RunStarter,
+  registerLoomMediaCredentialResolver,
   resolveDeploymentModel,
+  resolveInheritedMediaCredentials,
   runOneShotModelPrompt,
   ScriptedAgentRuntime,
+  shutdownPiTelemetry,
   SpaceMemoryProviderResolver,
   StripeBillingProvider,
   startServerFoundation,
@@ -79,16 +85,21 @@ import {
   PLUGIN_SUBMISSIONS_PATH,
   SERVER_BUILD_HEADER,
 } from "@opendesignbot/contracts";
+import { ACTIVE_RUN_STATUSES } from "@opendesignbot/core";
 import { encryptionKeyWarning } from "@opendesignbot/core/node/secrets-guard";
 import type { Pool, PrismaClient } from "@opendesignbot/db";
 import {
+  appendEventInTransaction,
+  clearEndedRunState,
   configureProviderTransactionPool,
   createBoardEvents,
   createDb,
   createPool,
+  expireComputerExecutionLeases,
   parsePositiveInteger,
   runAsSystem,
   runAsTenant,
+  transientRunEventsWhere,
 } from "@opendesignbot/db";
 import type { Logger } from "@opendesignbot/logging";
 import {
@@ -149,13 +160,14 @@ import { databaseProbe, healthRoutes } from "./http/health.js";
 import { startHourlySweep } from "./http/hourly-sweep.js";
 import { trackInFlightRequests } from "./http/in-flight-requests.js";
 import { mountApiRequestBodyLimits } from "./http/request-body-limit.js";
-import { mountRpcRoute } from "./http/rpc-route.js";
+import { crossSiteCookieRequest, mountRpcRoute } from "./http/rpc-route.js";
 import { mountScriptAssets } from "./http/script-assets.js";
 import { SYSTEM_CONTEXT_PATHS } from "./http/system-context-routes.js";
 import { moveMcpArgsIntoSecrets } from "./integrations/mcp-args-migration.js";
 import { pluginSubmissionRoutes } from "./integrations/plugin-submissions.js";
 import { mountLoomCanvasArtifactJobRoutes } from "./loom/loom-canvas-artifact-jobs.js";
 import { mountLoomCanvasTextJobRoutes } from "./loom/loom-canvas-text-jobs.js";
+import { LoomLocalShareManager } from "./loom/loom-local-share.js";
 import { createLoomCliRuntimeManager, mountLoomRoutes } from "./loom/loom-routes.js";
 import { mountMeetingCalendarHttp } from "./meetings/calendar/calendar-routes.js";
 import { createMeetingAnswers } from "./meetings/meeting-answers.js";
@@ -342,6 +354,9 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     recordSignInEnded(analytics, ended),
   );
   const home = createAgentHomeStore(env.dataDir, prisma, process.env, env.workspaceSaveLimits);
+  registerLoomMediaCredentialResolver(env.dataDir, () =>
+    resolveInheritedMediaCredentials(prisma, secrets, env.dataDir),
+  );
   void home.removeStaleStaging().catch((error) => getLogger().error("home staging cleanup", error));
   const artifacts = createArtifactStore(env.dataDir, prisma);
   const memory = new MarkdownMemoryStore(prisma);
@@ -468,6 +483,8 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     devices: userDevices ?? new UserDevices({ prisma, forwardSecret: userDeviceSecret }),
   };
   const directory = await scimDirectory(prisma, env);
+  const localShare = new LoomLocalShareManager({ webOrigin: env.webOrigin });
+  const originEnv = { ...env, extraDynamicOrigins: () => localShare.trustedOrigins() };
   const mcpAuth = await prepareMcpAuthorization(env, prisma);
   const auth = createAuth(prisma, {
     mcpOAuthPlugins: mcpAuth?.plugins,
@@ -503,6 +520,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
             )
         : undefined,
     extraOrigins: [...mobileAuthOrigins(env.nodeEnv), ...env.extraAuthOrigins],
+    extraDynamicOrigins: () => localShare.trustedOrigins(),
     androidAppCertFingerprints: env.passkeyAndroidCertFingerprints,
     ...accountLifecycleHooks({
       spaceDeletion: spaceDeletionDeps,
@@ -754,6 +772,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       openSignup: env.messagingOpenSignup,
     },
     env: routerEnv(env),
+    resolveInviteOrigin: () => localShare.activeOrigin(),
   };
   const router = createRouter(routerDeps);
   const app = new Hono();
@@ -769,7 +788,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         // Anyone may submit a plugin from any site; the endpoint reads no cookies.
         if (c.req.path === PLUGIN_SUBMISSIONS_PATH) return "*";
         if (!origin) return env.webOrigin;
-        return isTrustedOrigin(origin, env) ? origin : "";
+        return isTrustedOrigin(origin, originEnv) ? origin : "";
       },
       credentials: true,
       exposeHeaders: [SERVER_BUILD_HEADER, "x-voice-id"],
@@ -841,12 +860,20 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       options?.agentId && options.agentId !== "default" && !options.agentId.startsWith("group-")
         ? options.agentId
         : undefined;
-    const model = await runAsTenant(scope, async () => {
+    const resolvedModel = await runAsTenant(scope, async () => {
       const rawModel = options?.model?.trim();
       if (rawModel && rawModel.includes("::")) {
         const [provider, ...rest] = rawModel.split("::");
         const modelId = rest.join("::");
         if (provider && modelId) {
+          if (isLocalCliProvider(provider)) {
+            return {
+              provider,
+              id: modelId,
+              apiKey: "",
+              ...(options?.reasoning ? { thinkingLevel: options.reasoning } : {}),
+            };
+          }
           try {
             return await executor.resolveConnectedModel(scope, provider, modelId);
           } catch {
@@ -856,6 +883,9 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       }
       return executor.resolveModel(botId ? { ...scope, botId } : scope);
     });
+    const model = options?.reasoning
+      ? { ...resolvedModel, thinkingLevel: options.reasoning }
+      : resolvedModel;
     return runOneShotModelPrompt(model, {
       prompt,
       imagePaths,
@@ -865,29 +895,122 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       ...(typeof options?.timeoutMs === "number" ? { timeoutMs: options.timeoutMs } : {}),
     });
   };
+  const maxLoomBodyBytes = Math.max(env.maxUploadSizeBytes ?? 0, 64 * 1024 * 1024);
+  app.use("/api/loom/*", async (c, next) => {
+    if (crossSiteCookieRequest(c.req.raw, originEnv)) {
+      return c.json({ ok: false, error: "Request origin is not allowed." }, 403);
+    }
+    const contentLengthHeader = c.req.header("content-length");
+    if (contentLengthHeader) {
+      const len = Number.parseInt(contentLengthHeader, 10);
+      if (Number.isFinite(len) && len > maxLoomBodyBytes) {
+        return c.json({ ok: false, error: "Request payload too large." }, 413);
+      }
+    }
+    return next();
+  });
   const loomHandles = mountLoomRoutes(app, {
     dataDir: env.dataDir,
     encryptionKey: env.encryptionKey,
     cliManager: routerDeps.cliManager,
+    localShare,
     sessionActor,
     canManageLocalCli: (actor) =>
       actor.isDeploymentOwner === true ||
       Boolean(env.desktopStackToken) ||
       isLocalhostOrLoopbackIp(env.apiHost),
     prisma,
+    secrets,
     stopBotRun: async (scope, input) => {
-      return runAsTenant(scope, async () => {
-        const updated = await prisma.run.updateMany({
-          where: {
-            spaceId: scope.spaceId,
-            ...(input.runId ? { id: input.runId } : {}),
-            ...(input.botId ? { botId: input.botId } : {}),
-            status: { in: ["queued", "running", "waiting"] },
-          },
-          data: { status: "cancelled", completedAt: new Date() },
-        });
-        return updated.count > 0;
-      });
+      const result = await runAsTenant(scope, async () =>
+        prisma.$transaction(async (tx) => {
+          const cancelledAt = new Date();
+          const activeRuns = await tx.run.findMany({
+            where: {
+              spaceId: scope.spaceId,
+              ...(input.runId ? { id: input.runId } : {}),
+              ...(input.botId ? { botId: input.botId } : {}),
+              status: { in: [...ACTIVE_RUN_STATUSES] },
+            },
+            select: { id: true, taskId: true, threadId: true, botId: true, userId: true },
+          });
+          if (activeRuns.length === 0)
+            return {
+              cancelledCount: 0,
+              runIds: [] as string[],
+              notifications: [] as Array<{ threadId: string; seq: number }>,
+            };
+          const activeIds = activeRuns.map((r) => r.id);
+          const cancelledIds = new Set(
+            (
+              await tx.run.updateManyAndReturn({
+                where: { id: { in: activeIds }, status: { in: [...ACTIVE_RUN_STATUSES] } },
+                data: {
+                  status: "cancelled",
+                  completedAt: cancelledAt,
+                  leaseOwner: null,
+                  leaseExpiresAt: null,
+                },
+                select: { id: true },
+              })
+            ).map((r) => r.id),
+          );
+          const cancelled = activeRuns.filter((r) => cancelledIds.has(r.id));
+          if (cancelled.length === 0)
+            return {
+              cancelledCount: 0,
+              runIds: [] as string[],
+              notifications: [] as Array<{ threadId: string; seq: number }>,
+            };
+          const runIds = cancelled.map((r) => r.id);
+          await clearEndedRunState(tx, runIds);
+          await tx.attempt.updateMany({
+            where: { runId: { in: runIds }, status: "running" },
+            data: { status: "cancelled", finishedAt: cancelledAt },
+          });
+          await tx.task.updateMany({
+            where: { id: { in: cancelled.map((r) => r.taskId) } },
+            data: { status: "cancelled" },
+          });
+          await tx.event.deleteMany({
+            where: {
+              ...transientRunEventsWhere(),
+              runId: { in: runIds },
+            },
+          });
+          const notifications: Array<{ threadId: string; seq: number }> = [];
+          for (const run of cancelled) {
+            const ev = await appendEventInTransaction(tx, {
+              spaceId: scope.spaceId,
+              threadId: run.threadId,
+              botId: run.botId,
+              runId: run.id,
+              type: "run.cancelled",
+              payload: { runId: run.id, taskId: run.taskId },
+            });
+            notifications.push({ threadId: run.threadId, seq: ev.seq });
+          }
+          return { cancelledCount: cancelled.length, runIds, notifications };
+        }),
+      );
+      if (result.runIds.length > 0) {
+        await bestEffort(
+          "expire cancelled run computer leases",
+          runAsTenant(scope, () =>
+            expireComputerExecutionLeases(prisma, { runId: { in: result.runIds } }),
+          ),
+        );
+      }
+      for (const n of result.notifications) {
+        await bestEffort("notify cancelled run", events.notify(n.threadId, n.seq));
+      }
+      if (result.cancelledCount > 0) {
+        await bestEffort(
+          "publish cancelled run space change",
+          events.publishSpaceChange?.(scope.spaceId, "runs"),
+        );
+      }
+      return result.cancelledCount > 0;
     },
     runPersonalAssetPrompt,
   });
@@ -909,6 +1032,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     encryptionKey: env.encryptionKey,
     publishedInboundOrigin: env.publishedInboundOrigin,
     sessionActor,
+    startWorkflowRun: loomHandles.startWorkflowRun,
     runLlmPrompt: async (scope, prompt, imagePaths) => {
       const model = await runAsTenant(scope, () => executor.resolveModel(scope));
       return runOneShotModelPrompt(model, { prompt, imagePaths, runtime, scope });
@@ -961,7 +1085,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         const found = await readSession(request);
         return found ? { userId: found.user.id, sessionId: found.session.id } : null;
       },
-      trustedOrigin: (origin) => isTrustedOrigin(origin, env),
+      trustedOrigin: (origin) => isTrustedOrigin(origin, originEnv),
     });
   }
   if (messagingInstallations) {
@@ -972,8 +1096,12 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       return c.redirect(target.toString());
     });
   }
-  mountRpcRoute(app, router, requestSession, env);
-  mountBotAccess(app, { ...routerDeps, router, encryptionKey: env.encryptionKey }, mcpAuth);
+  mountRpcRoute(app, router, requestSession, originEnv);
+  mountBotAccess(
+    app,
+    { ...routerDeps, router, encryptionKey: env.encryptionKey, dataDir: env.dataDir },
+    mcpAuth,
+  );
   mountAccountExportRoute(app, { prisma, auth, artifacts, home });
   mountAuditExportRoute(app, { prisma, sessionActor });
   mountVoiceHttpRoutes(app, { prisma, secrets, env }, (c) => sessionActor(c.req.raw), env);
@@ -1063,7 +1191,10 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     runtime,
     awaitIdle: inMemoryJobs ? () => inMemoryJobs.awaitIdle() : undefined,
     backgroundFailures: inMemoryJobs ? () => inMemoryJobs.failureCounts() : undefined,
-    handleUpgrade: userDeviceHub?.handleUpgrade,
+    handleUpgrade: (request, socket, head) => {
+      if (loomHandles.handleUpgrade(request, socket, head)) return;
+      userDeviceHub?.handleUpgrade(request, socket, head);
+    },
     stop: (options = {}) => {
       if (!options.letRunsFinish) runDrain.end();
       stopped ??= (async () => {
@@ -1091,12 +1222,16 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         await messagingRuntime?.stop();
         await requestsSettled;
         loomHandles.close();
+        localShare.stop();
+        clearWarmAcpPool();
+        await disposeLoomServices();
         await botEmail?.drain?.();
         await email?.drain?.();
         await closeServerFoundation(foundation, { jobs, connectors });
         await bestEffort("close database pool", created.pool?.end());
         await bestEffort("close job database pool", ownedJobPool?.end());
         await analytics?.flush();
+        await shutdownPiTelemetry();
         await logger.flush({ timeoutMs: 2_000 });
       })();
       return stopped;

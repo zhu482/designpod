@@ -55,6 +55,22 @@ vi.mock("@opendesignbot/ui-web", async (importOriginal) => {
   const { Disclosure, OptionSelect, Switch, useCopyText } = await importOriginal<typeof UiWeb>();
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
+    AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+      open ? <div role="alertdialog">{children}</div> : null,
+    AlertDialogAction: ({
+      variant: _variant,
+      ...props
+    }: ComponentProps<"button"> & { variant?: string }) => (
+      <button type="button" data-slot="alert-dialog-action" {...props} />
+    ),
+    AlertDialogCancel: (props: ComponentProps<"button">) => (
+      <button type="button" data-slot="alert-dialog-cancel" {...props} />
+    ),
+    AlertDialogContent: Container,
+    AlertDialogDescription: Container,
+    AlertDialogFooter: Container,
+    AlertDialogHeader: Container,
+    AlertDialogTitle: Container,
     Spinner: (props: ComponentProps<"svg">) => <svg role="status" {...props} />,
     Button: ({
       variant: _variant,
@@ -154,6 +170,9 @@ it("selects an available provider when the saved self-hosted provider is hidden"
     );
     expect(disconnect).toBeTruthy();
     await act(async () => disconnect!.click());
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+    );
     expect(voice.disconnect).toHaveBeenCalledWith({ provider: "openai-compatible" });
     expect(container.textContent).not.toContain("Self-hosted");
   } finally {
@@ -880,6 +899,9 @@ it("shows what a disconnect left, not a read sent before it", async () => {
     );
     if (!disconnect) throw new Error("Missing disconnect button");
     await act(async () => disconnect.click());
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+    );
     await act(async () => releaseStale());
     await vi.waitFor(() =>
       expect(container.querySelector('input[placeholder="Paste your API key"]')).not.toBeNull(),
@@ -922,6 +944,9 @@ it("reports a disconnect as disconnected when the read after it fails", async ()
     );
     if (!disconnect) throw new Error("Missing disconnect button");
     await act(async () => disconnect.click());
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+    );
     await vi.waitFor(() => expect(voice.credentials).toHaveBeenCalledTimes(2));
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       "Could not load voice settings",

@@ -1,5 +1,5 @@
 'use client';
-import { ClipEditorHostContext } from './platform/clip-editor-host';
+import { ClipEditorHostContext, type ClipEditorHost } from './platform/clip-editor-host';
 
 /**
  * DA 与 OEM 产品的统一画布宿主。
@@ -13,7 +13,7 @@ import { ClipEditorHostContext } from './platform/clip-editor-host';
  * 画布和存储共用一套标准。
  */
 
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import type { WorkflowResultArtifact, WorkspaceCollabContext } from '@loom/contracts';
 
 import Workbench from './Workbench';
@@ -48,6 +48,7 @@ import './canvas-workbench.css';
 import '@loom/workbench-ui/styles.css';
 
 import { CanvasLocaleProvider } from './platform/canvas-locale';
+import { resolveCanvasLocale } from './locales/node-catalog';
 export type CanvasWorkbenchSurfaceProps = {
   clipEditor?: import('./platform/clip-editor-host').ClipEditorHost;
   nodeCreationRequest?: CanvasNodeCreationRequest | null;
@@ -117,6 +118,9 @@ export type CanvasWorkbenchSurfaceProps = {
   onPresentationGenerationLaunchConsumed?: (nonce: string) => void;
 };
 
+const EMPTY_STRING_ARRAY: readonly string[] = [];
+const EMPTY_CLIP_EDITOR: ClipEditorHost = {};
+
 export type CanvasWorkflowPendingRequest = {
   runId: string;
   workflowId: string;
@@ -135,7 +139,7 @@ export type CanvasWorkflowPendingRequest = {
   artifactCanvasNodeId?: string;
 };
 
-export function CanvasWorkbenchSurface({
+export const CanvasWorkbenchSurface = memo(function CanvasWorkbenchSurface({
   projectId,
   canvasProjectId,
   workflowRuns,
@@ -170,8 +174,8 @@ export function CanvasWorkbenchSurface({
   presentationGenerationLaunchRequest,
   onPresentationGenerationLaunchConsumed,
   preview,
-  businessModules = [],
-  disabledMediaProviders = [],
+  businessModules = EMPTY_STRING_ARRAY,
+  disabledMediaProviders = EMPTY_STRING_ARRAY,
 }: CanvasWorkbenchSurfaceProps) {
   // 注入发生在**渲染阶段**，而不是 useEffect 里。
   //
@@ -208,9 +212,13 @@ export function CanvasWorkbenchSurface({
   }, [onSubmitAgentTask, onStageChatAttachments, onStageCanvasObject, readHostConversation, onNavigate, onOpenArtifact, onOpenTextDocument]);
 
   return (
-    <div className="canvas-workbench" data-testid="canvas-workbench-surface">
+    <div
+      className="canvas-workbench"
+      data-testid="canvas-workbench-surface"
+      data-locale={resolveCanvasLocale(locale)}
+    >
       <CanvasLocaleProvider locale={locale}>
-      <ClipEditorHostContext.Provider value={clipEditor || {}}>
+      <ClipEditorHostContext.Provider value={clipEditor ?? EMPTY_CLIP_EDITOR}>
       <CanvasUiHostProvider value={uiHost}>
       <CanvasWorkflowBridgeProvider bridge={workflowBridge}>
         <CanvasSurfaceProvider
@@ -246,6 +254,6 @@ export function CanvasWorkbenchSurface({
       </CanvasLocaleProvider>
     </div>
   );
-}
+});
 
 export default CanvasWorkbenchSurface;

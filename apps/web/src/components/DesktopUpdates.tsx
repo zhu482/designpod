@@ -188,10 +188,10 @@ export function DesktopUpdateSection() {
           <CloudDownload className="size-4" />
         </div>
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold text-foreground">
+          <div className="text-body font-semibold text-foreground">
             <Trans>Desktop app</Trans>
           </div>
-          <p role="status" className="text-[12px] leading-[18px] text-muted-foreground">
+          <p role="status" className="text-label leading-[18px] text-muted-foreground">
             v{state.currentVersion}
             {statusDetail ? <> · {statusDetail}</> : null}
           </p>
@@ -200,7 +200,7 @@ export function DesktopUpdateSection() {
       <Button
         type="button"
         size="sm"
-        className="shrink-0 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+        className="shrink-0 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground hover:bg-primary/90"
         disabled={busy || downloading || state.phase === "checking"}
         onClick={() => void act(ready ? "install" : "check")}
       >

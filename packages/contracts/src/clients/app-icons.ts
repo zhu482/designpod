@@ -1,17 +1,5 @@
 /** Icons a person can give the installed app on their own device. The first is the one it ships with. */
-export const APP_ICONS = [
-  "default",
-  "sunglasses",
-  "headphones",
-  "beanie",
-  "cap",
-  "tie",
-  "bow-tie",
-  "scarf",
-  "flower",
-  "sprout",
-  "feet",
-] as const;
+export const APP_ICONS = ["default"] as const;
 
 export type AppIcon = (typeof APP_ICONS)[number];
 

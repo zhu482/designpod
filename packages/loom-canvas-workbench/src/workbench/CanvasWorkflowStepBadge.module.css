@@ -24,6 +24,12 @@
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
   white-space: nowrap;}
 
+:global([data-theme="dark"]) .pill,
+:global(.dark) .pill {
+  background: rgba(26, 27, 31, 0.92);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);}
+
 .pill[data-status="running"] {
   border-color: rgba(59, 130, 246, 0.45);
   background: var(--openbot-bg-grouped);
@@ -51,6 +57,11 @@
   cursor: pointer;
   white-space: nowrap;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);}
+
+:global([data-theme="dark"]) .actionBtn,
+:global(.dark) .actionBtn {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);}
 
 .actionBtn:hover {
   background: var(--openbot-bg-grouped);}

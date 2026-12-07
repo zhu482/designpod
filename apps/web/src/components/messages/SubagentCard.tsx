@@ -8,7 +8,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@opendesignbot/ui-web/components/ui/collapsible";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { useState } from "react";
 
 type SubagentBlock = Extract<ThreadMessage["blocks"][number], { kind: "subagent" }>;
@@ -43,24 +43,32 @@ export function SubagentCard({
         setOpen(next);
       }}
       data-testid="subagent-card"
-      className="w-[420px] max-w-full rounded-[18px] border border-border bg-muted px-[18px] py-4"
+      className="w-[420px] max-w-full rounded-2xl border border-border/80 bg-card px-[18px] py-3.5 shadow-[0_1px_2px_rgba(20,21,24,0.04)]"
     >
-      <CollapsibleTrigger className="block w-full min-w-0 cursor-pointer rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-muted">
+      <CollapsibleTrigger className="block w-full min-w-0 cursor-pointer rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
         <span className="flex items-center justify-between gap-3">
-          <span className="flex min-w-0 flex-1 items-center text-body-lg font-medium text-foreground">
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-body-lg font-medium text-foreground">
+            {running ? (
+              <Loader2
+                size={14}
+                strokeWidth={1.75}
+                className="shrink-0 text-foreground motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+            ) : null}
             <span className="truncate" dir="auto">
               {block.name}
             </span>
           </span>
           <span
-            className={`${running ? "motion-safe:animate-[rkPulse_1.2s_ease-in-out_infinite]" : ""} shrink-0 rounded-full px-[11px] py-1 text-body-sm ${
+            className={`${running ? "motion-safe:animate-[rkPulse_1.2s_ease-in-out_infinite] " : ""}shrink-0 rounded-full border px-2.5 py-0.5 text-[12px] font-medium leading-4 ${
               failed
-                ? "bg-destructive/15 text-destructive"
+                ? "border-destructive/25 bg-destructive/10 text-destructive"
                 : running
-                  ? "bg-warning/15 text-warning"
+                  ? "border-border/80 bg-[#F5F5F7] text-foreground dark:bg-muted/80"
                   : stopped
-                    ? "bg-muted-foreground/15 text-muted-foreground"
-                    : "bg-success/15 text-success"
+                    ? "border-border/75 bg-muted/60 text-muted-foreground"
+                    : "border-border/80 bg-[#F5F5F7] text-success dark:bg-muted/80"
             }`}
           >
             {running ? (

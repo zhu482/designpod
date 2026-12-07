@@ -21,6 +21,7 @@ import type {
   LoomMediaModelSpec,
   LoomMediaModelsResult,
   LoomMediaProviderConfigView,
+  LoomMediaProviderHealth,
   LoomMediaProviderId,
   LoomMediaProviderSpec,
   LoomMediaTaskRecord,
@@ -219,8 +220,10 @@ function decodeCoverPreview(value: unknown): LoomProjectCoverPreview | undefined
   if (kind !== "image" && kind !== "video" && kind !== "html" && kind !== "doc") {
     return undefined;
   }
-  const imagePath = typeof value.imagePath === "string" && value.imagePath ? value.imagePath : undefined;
-  const imageUrl = typeof value.imageUrl === "string" && value.imageUrl ? value.imageUrl : undefined;
+  const imagePath =
+    typeof value.imagePath === "string" && value.imagePath ? value.imagePath : undefined;
+  const imageUrl =
+    typeof value.imageUrl === "string" && value.imageUrl ? value.imageUrl : undefined;
   const title = typeof value.title === "string" && value.title ? value.title : undefined;
   const excerpt = typeof value.excerpt === "string" && value.excerpt ? value.excerpt : undefined;
   return {
@@ -237,13 +240,15 @@ export function decodeLoomProjectSummary(value: unknown): LoomProjectSummary {
   const stage = decodeProjectStage(record.stage);
   const goal = typeof record.goal === "string" ? record.goal : undefined;
   const outputBreakdown = decodeDeliverableBreakdown(record.outputBreakdown);
-  const deliverableCount = typeof record.deliverableCount === "number" ? record.deliverableCount : undefined;
+  const deliverableCount =
+    typeof record.deliverableCount === "number" ? record.deliverableCount : undefined;
   const targetDeliverableCount =
     typeof record.targetDeliverableCount === "number" ? record.targetDeliverableCount : undefined;
   const deliverableBreakdown = decodeDeliverableBreakdown(record.deliverableBreakdown);
   const openTodoCount = typeof record.openTodoCount === "number" ? record.openTodoCount : undefined;
   const decisionCount = typeof record.decisionCount === "number" ? record.decisionCount : undefined;
-  const latestConclusion = typeof record.latestConclusion === "string" ? record.latestConclusion : undefined;
+  const latestConclusion =
+    typeof record.latestConclusion === "string" ? record.latestConclusion : undefined;
   const latestConclusionSource = decodeDecisionSource(record.latestConclusionSource);
   const coverPreview = decodeCoverPreview(record.coverPreview);
   return {
@@ -279,49 +284,43 @@ export function decodeLoomProjectMeta(value: unknown): LoomProjectMeta {
       : [],
   };
   const todos: LoomProjectTodo[] = Array.isArray(record.todos)
-    ? record.todos
-        .filter(isDynamicRecord)
-        .map((item) => ({
-          id: requiredString(item, "id"),
-          text: requiredString(item, "text"),
-          done: requiredBoolean(item, "done"),
-          ...(typeof item.cardId === "string" ? { cardId: item.cardId } : {}),
-          createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
-          updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : "",
-        }))
+    ? record.todos.filter(isDynamicRecord).map((item) => ({
+        id: requiredString(item, "id"),
+        text: requiredString(item, "text"),
+        done: requiredBoolean(item, "done"),
+        ...(typeof item.cardId === "string" ? { cardId: item.cardId } : {}),
+        createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
+        updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : "",
+      }))
     : [];
   const deliverables: LoomProjectDeliverable[] = Array.isArray(record.deliverables)
-    ? record.deliverables
-        .filter(isDynamicRecord)
-        .map((item) => ({
-          cardId: requiredString(item, "cardId"),
-          title: requiredString(item, "title"),
-          kind: decodeDeliverableKind(item.kind),
-          ...(typeof item.filePath === "string" ? { filePath: item.filePath } : {}),
-          markedAt: typeof item.markedAt === "string" ? item.markedAt : "",
-          ...(typeof item.note === "string" ? { note: item.note } : {}),
-        }))
+    ? record.deliverables.filter(isDynamicRecord).map((item) => ({
+        cardId: requiredString(item, "cardId"),
+        title: requiredString(item, "title"),
+        kind: decodeDeliverableKind(item.kind),
+        ...(typeof item.filePath === "string" ? { filePath: item.filePath } : {}),
+        markedAt: typeof item.markedAt === "string" ? item.markedAt : "",
+        ...(typeof item.note === "string" ? { note: item.note } : {}),
+      }))
     : [];
   const decisions: LoomProjectDecision[] = Array.isArray(record.decisions)
-    ? record.decisions
-        .filter(isDynamicRecord)
-        .map((item) => {
-          const source = decodeDecisionSource(item.source);
-          return {
-            id: requiredString(item, "id"),
-            summary: requiredString(item, "summary"),
-            kind:
-              item.kind === "conclusion" || item.kind === "avoid" || item.kind === "decision"
-                ? item.kind
-                : "decision",
-            status: item.status === "deprecated" ? "deprecated" : "active",
-            ...(source !== undefined ? { source } : {}),
-            ...(typeof item.evidenceCardId === "string" && item.evidenceCardId
-              ? { evidenceCardId: item.evidenceCardId }
-              : {}),
-            createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
-          };
-        })
+    ? record.decisions.filter(isDynamicRecord).map((item) => {
+        const source = decodeDecisionSource(item.source);
+        return {
+          id: requiredString(item, "id"),
+          summary: requiredString(item, "summary"),
+          kind:
+            item.kind === "conclusion" || item.kind === "avoid" || item.kind === "decision"
+              ? item.kind
+              : "decision",
+          status: item.status === "deprecated" ? "deprecated" : "active",
+          ...(source !== undefined ? { source } : {}),
+          ...(typeof item.evidenceCardId === "string" && item.evidenceCardId
+            ? { evidenceCardId: item.evidenceCardId }
+            : {}),
+          createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
+        };
+      })
     : [];
   return {
     version: 1,
@@ -348,14 +347,29 @@ function parseMediaProviderId(raw: string): LoomMediaProviderId {
   switch (raw) {
     case "codex":
     case "grok-cli":
-    case "openai":
+    case "fal":
+    case "replicate":
+    case "openrouter":
     case "volcengine":
     case "nanobanana":
-    case "openrouter":
+    case "openai":
     case "grok":
     case "minimax":
-    case "custom-image":
+    case "kling":
+    case "dashscope":
+    case "siliconflow":
+    case "bfl":
+    case "ideogram":
+    case "recraft":
+    case "runway":
+    case "luma":
+    case "vidu":
+    case "elevenlabs":
     case "midjourney":
+    case "suno":
+    case "custom-image":
+    case "custom-video":
+    case "custom-music":
       return raw;
     default:
       throw new Error(`Invalid media provider: ${raw}`);
@@ -394,9 +408,19 @@ function decodeProviderSpec(value: unknown): LoomMediaProviderSpec {
   if (transport !== "cli" && transport !== "api") throw new Error("Invalid transport.");
   const capabilitiesRaw = stringList(record.capabilities, "capabilities");
   const capabilities = capabilitiesRaw.map((cap) => {
-    if (cap !== "image" && cap !== "video" && cap !== "audio") throw new Error("Invalid capability.");
+    if (cap !== "image" && cap !== "video" && cap !== "music" && cap !== "audio")
+      throw new Error("Invalid capability.");
     return cap;
   });
+  const authModeRaw = optionalString(record, "authMode");
+  if (
+    authModeRaw !== undefined &&
+    authModeRaw !== "cli" &&
+    authModeRaw !== "api_key" &&
+    authModeRaw !== "ak_sk"
+  ) {
+    throw new Error("Invalid authMode.");
+  }
   const defaultBaseUrl = optionalString(record, "defaultBaseUrl");
   const docsUrl = optionalString(record, "docsUrl");
   const supportsCustomModel = optionalBooleanField(record, "supportsCustomModel");
@@ -408,6 +432,7 @@ function decodeProviderSpec(value: unknown): LoomMediaProviderSpec {
     transport,
     integrated: requiredBoolean(record, "integrated"),
     capabilities,
+    ...(authModeRaw !== undefined ? { authMode: authModeRaw } : {}),
     ...(defaultBaseUrl !== undefined ? { defaultBaseUrl } : {}),
     ...(docsUrl !== undefined ? { docsUrl } : {}),
     credentialsRequired: requiredBoolean(record, "credentialsRequired"),
@@ -448,17 +473,33 @@ function numberList(value: unknown, label: string): number[] {
 
 export function decodeLoomMediaModels(value: unknown): LoomMediaModelsResult {
   const record = decodeRecord(value, "loom media models");
-  if (!Array.isArray(record.image) || !Array.isArray(record.video) || !Array.isArray(record.providers)) {
+  if (
+    !Array.isArray(record.image) ||
+    !Array.isArray(record.video) ||
+    !Array.isArray(record.providers)
+  ) {
     throw new Error("Invalid loom media models.");
   }
+  if (record.music !== undefined && !Array.isArray(record.music)) {
+    throw new Error("Invalid loom media music models.");
+  }
   const videoLengthsSec =
-    record.videoLengthsSec !== undefined ? numberList(record.videoLengthsSec, "videoLengthsSec") : undefined;
+    record.videoLengthsSec !== undefined
+      ? numberList(record.videoLengthsSec, "videoLengthsSec")
+      : undefined;
+  const musicLengthsSec =
+    record.musicLengthsSec !== undefined
+      ? numberList(record.musicLengthsSec, "musicLengthsSec")
+      : undefined;
+  const music = record.music !== undefined ? record.music.map(decodeModelSpec) : undefined;
   return {
     aspects: stringList(record.aspects, "aspects"),
     resolutions: stringList(record.resolutions, "resolutions"),
     ...(videoLengthsSec ? { videoLengthsSec } : {}),
+    ...(musicLengthsSec ? { musicLengthsSec } : {}),
     image: record.image.map(decodeModelSpec),
     video: record.video.map(decodeModelSpec),
+    ...(music ? { music } : {}),
     providers: record.providers.map(decodeProviderSpec),
   };
 }
@@ -466,22 +507,55 @@ export function decodeLoomMediaModels(value: unknown): LoomMediaModelsResult {
 function decodeProviderConfigView(value: unknown): LoomMediaProviderConfigView {
   const record = decodeRecord(value, "loom media provider config");
   const source = optionalString(record, "source");
-  if (source !== undefined && source !== "vault" && source !== "env" && source !== "cli" && source !== "none") {
+  if (
+    source !== undefined &&
+    source !== "vault" &&
+    source !== "env" &&
+    source !== "cli" &&
+    source !== "none"
+  ) {
     throw new Error("Invalid source.");
   }
   const maskedKey = optionalString(record, "maskedKey");
+  const maskedSecretKey = optionalString(record, "maskedSecretKey");
   const baseUrl = optionalString(record, "baseUrl");
   const model = optionalString(record, "model");
   const cliVersion = optionalString(record, "cliVersion");
   const cliMessage = optionalString(record, "cliMessage");
+  let health: LoomMediaProviderHealth | undefined;
+  if (record.health !== undefined && record.health !== null) {
+    const h = decodeRecord(record.health, "loom media provider health");
+    const status = requiredString(h, "status");
+    if (status !== "healthy" && status !== "degraded") {
+      throw new Error("Invalid provider health status.");
+    }
+    const kind = optionalString(h, "kind");
+    const validKind =
+      kind === "auth" ||
+      kind === "network" ||
+      kind === "rate_limit" ||
+      kind === "timeout" ||
+      kind === "other"
+        ? kind
+        : undefined;
+    const reason = optionalString(h, "reason");
+    health = {
+      status,
+      ...(validKind !== undefined ? { kind: validKind } : {}),
+      ...(reason !== undefined ? { reason } : {}),
+      updatedAt: requiredString(h, "updatedAt"),
+    };
+  }
   return {
     configured: requiredBoolean(record, "configured"),
     ...(source !== undefined ? { source } : {}),
     ...(maskedKey !== undefined ? { maskedKey } : {}),
+    ...(maskedSecretKey !== undefined ? { maskedSecretKey } : {}),
     ...(baseUrl !== undefined ? { baseUrl } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(cliVersion !== undefined ? { cliVersion } : {}),
     ...(cliMessage !== undefined ? { cliMessage } : {}),
+    ...(health !== undefined ? { health } : {}),
   };
 }
 
@@ -506,9 +580,26 @@ export function decodeLoomMediaConfig(value: unknown): LoomMediaConfigSnapshot {
   const cliStatusRaw = decodeRecord(record.cliStatus, "loom cliStatus");
   const defaultImageModel = optionalString(record, "defaultImageModel");
   const defaultVideoModel = optionalString(record, "defaultVideoModel");
+  const defaultMusicModel = optionalString(record, "defaultMusicModel");
+  const fallbackImageModels =
+    record.fallbackImageModels !== undefined
+      ? stringList(record.fallbackImageModels, "fallbackImageModels")
+      : undefined;
+  const fallbackVideoModels =
+    record.fallbackVideoModels !== undefined
+      ? stringList(record.fallbackVideoModels, "fallbackVideoModels")
+      : undefined;
+  const fallbackMusicModels =
+    record.fallbackMusicModels !== undefined
+      ? stringList(record.fallbackMusicModels, "fallbackMusicModels")
+      : undefined;
   return {
     ...(defaultImageModel !== undefined ? { defaultImageModel } : {}),
     ...(defaultVideoModel !== undefined ? { defaultVideoModel } : {}),
+    ...(defaultMusicModel !== undefined ? { defaultMusicModel } : {}),
+    ...(fallbackImageModels !== undefined ? { fallbackImageModels } : {}),
+    ...(fallbackVideoModels !== undefined ? { fallbackVideoModels } : {}),
+    ...(fallbackMusicModels !== undefined ? { fallbackMusicModels } : {}),
     providers,
     cliStatus: {
       codex: decodeCliStatus(cliStatusRaw.codex),
@@ -570,8 +661,12 @@ export function decodeLoomMediaTask(value: unknown): LoomMediaTaskRecord {
     };
   }
   const rawSurface = optionalString(record, "surface");
-  const surface = rawSurface === "image" || rawSurface === "video" ? rawSurface : undefined;
-  const progress = record.progress !== undefined ? stringList(record.progress, "progress") : undefined;
+  const surface =
+    rawSurface === "image" || rawSurface === "video" || rawSurface === "music"
+      ? rawSurface
+      : undefined;
+  const progress =
+    record.progress !== undefined ? stringList(record.progress, "progress") : undefined;
   const projectId = optionalString(record, "projectId");
   const prompt = optionalString(record, "prompt");
   const aspect = optionalString(record, "aspect");
@@ -663,9 +758,14 @@ export function decodeLoomPersonalAsset(value: unknown): LoomPersonalAsset {
   const record = decodeRecord(value, "loom personal asset");
   const rawKind = requiredString(record, "kind") as LoomPersonalAssetKind;
   const kind: LoomPersonalAssetKind = PERSONAL_ASSET_KINDS.has(rawKind) ? rawKind : "file";
-  const parentId = record.parentId === null || record.parentId === undefined ? null : requiredString(record, "parentId");
+  const parentId =
+    record.parentId === null || record.parentId === undefined
+      ? null
+      : requiredString(record, "parentId");
   const deletedAt =
-    record.deletedAt === null || record.deletedAt === undefined ? null : requiredNumber(record, "deletedAt");
+    record.deletedAt === null || record.deletedAt === undefined
+      ? null
+      : requiredNumber(record, "deletedAt");
   const sourceRec = isDynamicRecord(record.source) ? record.source : {};
   let prompt: LoomPersonalAsset["prompt"];
   if (isDynamicRecord(record.prompt)) {
@@ -735,7 +835,10 @@ const VALID_ANALYSIS_STATUSES = new Set<LoomPersonalAssetAnalysisJobStatus>([
 ]);
 
 function decodePersonalAssetAnalysisStatus(value: unknown): LoomPersonalAssetAnalysisJobStatus {
-  if (typeof value === "string" && VALID_ANALYSIS_STATUSES.has(value as LoomPersonalAssetAnalysisJobStatus)) {
+  if (
+    typeof value === "string" &&
+    VALID_ANALYSIS_STATUSES.has(value as LoomPersonalAssetAnalysisJobStatus)
+  ) {
     return value as LoomPersonalAssetAnalysisJobStatus;
   }
   return "idle";
@@ -760,19 +863,25 @@ export function decodeLoomPersonalAssetSettings(value: unknown): LoomPersonalAss
   };
 }
 
-export function decodeLoomPersonalAssetAnalyzeResult(value: unknown): LoomPersonalAssetAnalyzeResult {
+export function decodeLoomPersonalAssetAnalyzeResult(
+  value: unknown,
+): LoomPersonalAssetAnalyzeResult {
   const record = decodeRecord(value, "loom personal asset analyze result");
   return {
     analysis: decodePersonalAssetAnalysisState(record.analysis),
   };
 }
 
-export function decodeLoomPersonalAssetPreviewAnalyzeResult(value: unknown): LoomPersonalAssetPreviewAnalyzeResult {
+export function decodeLoomPersonalAssetPreviewAnalyzeResult(
+  value: unknown,
+): LoomPersonalAssetPreviewAnalyzeResult {
   const record = decodeRecord(value, "loom personal asset preview analyze result");
   let metadata: LoomPersonalAssetPreviewAnalyzeResult["metadata"];
   if (isDynamicRecord(record.metadata)) {
     metadata = {
-      ...(isString(record.metadata.description) ? { description: record.metadata.description } : {}),
+      ...(isString(record.metadata.description)
+        ? { description: record.metadata.description }
+        : {}),
       ...(isString(record.metadata.style) ? { style: record.metadata.style } : {}),
       ...(isString(record.metadata.usage) ? { usage: record.metadata.usage } : {}),
       ...(Array.isArray(record.metadata.aiTags)
@@ -842,11 +951,16 @@ export function decodeLoomUsePersonalAssetResult(value: unknown): LoomUsePersona
   };
 }
 
-export function decodeLoomBrowserCaptureBridgeStatus(value: unknown): LoomBrowserCaptureBridgeStatusResult {
+export function decodeLoomBrowserCaptureBridgeStatus(
+  value: unknown,
+): LoomBrowserCaptureBridgeStatusResult {
   const record = decodeRecord(value, "loom browser capture status");
-  const port = record.port === null || record.port === undefined ? null : requiredNumber(record, "port");
+  const port =
+    record.port === null || record.port === undefined ? null : requiredNumber(record, "port");
   const lastSeenAt =
-    record.lastSeenAt === null || record.lastSeenAt === undefined ? null : requiredNumber(record, "lastSeenAt");
+    record.lastSeenAt === null || record.lastSeenAt === undefined
+      ? null
+      : requiredNumber(record, "lastSeenAt");
   return {
     running: requiredBoolean(record, "running"),
     port,
@@ -888,7 +1002,9 @@ export function decodeLoomCollectorBrowserState(value: unknown): LoomCollectorBr
   };
 }
 
-export function decodeLoomCollectorBrowserCaptureResult(value: unknown): LoomCollectorBrowserCaptureResult {
+export function decodeLoomCollectorBrowserCaptureResult(
+  value: unknown,
+): LoomCollectorBrowserCaptureResult {
   const record = decodeRecord(value, "loom collector browser capture result");
   const filePath = optionalString(record, "filePath");
   return {

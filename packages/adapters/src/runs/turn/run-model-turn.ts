@@ -1,7 +1,15 @@
 import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
+import {
+  readWorkspacePersonalityPrompt,
+  stripLegacyWorkspacePersonalityBlock,
+} from "@loom/engine/workspace-settings-reader";
 import type { AgentRunRequest } from "@opendesignbot/adapter-kit";
 import { modelRoleConnectionId } from "@opendesignbot/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@opendesignbot/core";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  isAppConnectionFollowUp,
+  redactSecrets,
+} from "@opendesignbot/core";
 import { isDatabaseUnavailable, recordUsage } from "@opendesignbot/db";
 import { getLogger } from "@opendesignbot/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
@@ -207,7 +215,14 @@ function modelTurnRequest(
     contextStrategy: deps.contextStrategy,
     instructions: userTurnInstructions({
       botInstructions: [
-        runIdentityInstruction(bot, run.trigger),
+        runIdentityInstruction(
+          {
+            ...bot,
+            instructions: stripLegacyWorkspacePersonalityBlock(bot.instructions),
+          },
+          run.trigger,
+        ),
+        run.trigger !== "created" ? readWorkspacePersonalityPrompt(deps.dataDir, run.spaceId) : "",
         run.trigger !== "created"
           ? readConfirmedLoomBotHabitsPrompt(deps.dataDir, run.spaceId, bot.id)
           : "",

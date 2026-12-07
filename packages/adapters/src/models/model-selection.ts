@@ -1,3 +1,4 @@
+import { readDisabledCredentialIdsFromDisk } from "@loom/engine/workspace-settings-reader";
 import type { SecretStore } from "@opendesignbot/adapter-kit";
 import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
 import type { Actor, ModelSettings } from "@opendesignbot/contracts";
@@ -20,6 +21,7 @@ import {
 import { isLocalCliProvider } from "../cli-models/agent-clis.js";
 import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";
 import { availableModelCreditOfferings } from "../model-credits/routing.js";
+import { resolveSharedLoomDataDir } from "../routines/routine-extras-store.js";
 import type { ModelCredentialAuthKind } from "../runtime/pi/models/pi-catalog-availability.js";
 import {
   catalogModelAvailableForAuth,
@@ -278,11 +280,13 @@ export async function modelCredentialAuthKindsForSpace(
       },
     },
   });
-  // Filter refused providers before loading secrets for catalog choices.
-  const rows =
-    allowlist === null
-      ? accountRows
-      : accountRows.filter((row) => modelProviderAllowed(allowlist, row.provider));
+  const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
+  // Filter refused and user-disabled providers before loading secrets for catalog choices.
+  const rows = accountRows.filter(
+    (row) =>
+      !disabledIds.has(row.id) &&
+      (allowlist === null || modelProviderAllowed(allowlist, row.provider)),
+  );
   const credentials = rows.map(({ userPreferences, ...credential }) => credential);
   const preferences = rows.flatMap(({ userPreferences, ...credential }) =>
     userPreferences.map((preference) => ({ ...preference, credential })),
@@ -665,9 +669,22 @@ export async function findConnectedModelCredential(
   modelId?: string | null,
   resolution: ConnectedModelResolution = {},
 ): Promise<ModelCredential> {
-  if (resolution.credentialId)
+  const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
+  if (resolution.credentialId) {
+    if (disabledIds.has(resolution.credentialId)) return null;
     return findModelCredentialById(prisma, actor, resolution.credentialId, provider);
+  }
   let selected = await findModelCredential(prisma, actor, provider, modelId);
+  if (selected && disabledIds.has(selected.id)) {
+    const fallbackRows = await prisma.userModelCredential.findMany({
+      where: { userId: actor.userId, provider: modelCredentialProviderFilter(provider) },
+      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    });
+    const enabledFallback = fallbackRows.find((row) => !disabledIds.has(row.id));
+    selected = enabledFallback
+      ? { ...enabledFallback, defaultModel: null, thinkingLevel: null }
+      : null;
+  }
   const replacement = resolution.replacement;
   if (
     selected &&
@@ -696,7 +713,7 @@ export async function findConnectedModelCredential(
   });
   const candidates = [];
   for (const credential of credentials) {
-    if (credential.id === selected.id) continue;
+    if (credential.id === selected.id || disabledIds.has(credential.id)) continue;
     const candidate = await readSecret(credential);
     candidates.push({
       credential: { ...credential, defaultModel: null, thinkingLevel: null },
@@ -1063,16 +1080,26 @@ async function validateSelectedModelChoice(
       ? undefined
       : UNKNOWN_PROVIDER_MODEL;
   }
-  const savedChoice = await prisma.userModelPreference.findFirst({
-    where: {
-      userId: actor.userId,
-      modelId,
-      credential: { userId: actor.userId, provider },
-      ...(resolution.credentialId ? { credentialId: resolution.credentialId } : {}),
-    },
-    select: { credentialId: true },
-  });
-  if (savedChoice) return undefined;
+  const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
+  const requestedCredDisabled = Boolean(
+    resolution.credentialId && disabledIds.has(resolution.credentialId),
+  );
+  const savedChoice = requestedCredDisabled
+    ? null
+    : await prisma.userModelPreference.findFirst({
+        where: {
+          userId: actor.userId,
+          modelId,
+          credential: { userId: actor.userId, provider },
+          ...(resolution.credentialId
+            ? { credentialId: resolution.credentialId }
+            : disabledIds.size > 0
+              ? { credentialId: { notIn: [...disabledIds] } }
+              : {}),
+        },
+        select: { credentialId: true },
+      });
+  if (savedChoice && !disabledIds.has(savedChoice.credentialId)) return undefined;
   const secret = await loadModelSecret(
     prisma,
     secretStore,
@@ -1209,10 +1236,16 @@ export async function hasHostedModelCredits(
       : null;
   if (credits?.mode !== "credits" && (!credits || credits.balanceMicros <= 0n)) return false;
   if (allowPersonal) return true;
-  return !(await prisma.userModelCredential.findFirst({
-    where: { userId: scope.userId, provider: modelCredentialProviderFilter(provider) },
+  const disabledIds = readDisabledCredentialIdsFromDisk(resolveSharedLoomDataDir());
+  const personalCredential = await prisma.userModelCredential.findFirst({
+    where: {
+      userId: scope.userId,
+      provider: modelCredentialProviderFilter(provider),
+      ...(disabledIds.size > 0 ? { id: { notIn: [...disabledIds] } } : {}),
+    },
     select: { id: true },
-  }));
+  });
+  return !(personalCredential && !disabledIds.has(personalCredential.id));
 }
 
 /** A saved credit route must still name the exact approved offering, even if BYOK exists. */

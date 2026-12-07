@@ -16,10 +16,7 @@ import {
   withDetail,
 } from "./i18n.js";
 import { CATALOGS } from "./locale-catalogs.js";
-import { ES_MESSAGES } from "./locales/es.js";
-import { HE_MESSAGES } from "./locales/he.js";
-import { PL_MESSAGES } from "./locales/pl.js";
-import { TH_MESSAGES } from "./locales/th.js";
+import { ZH_CN_MESSAGES } from "./locales/zh-CN.js";
 import { readUiLocale, writeUiLocale } from "./setup/setup-store.js";
 
 const srcDir = path.resolve(import.meta.dirname, "..");
@@ -63,58 +60,32 @@ afterEach(() => {
 
 describe("desktop language", () => {
   it.each([
-    ["es", "en-US", "es"],
-    ["en", "es-CL", "en"],
-    [null, "es-419", "es"],
-    [null, "es_ES", "es"],
-    ["pl", "en-US", "pl"],
-    [null, "pl-PL", "pl"],
-    ["th", "en-US", "th"],
-    [null, "th-TH", "th"],
-    // The app offers languages the desktop has no catalog for yet; those read English.
-    ["it", "es-CL", "en"],
-    [null, "it-IT", "en"],
+    ["zh-CN", "en-US", "zh-CN"],
+    ["zh-Hans", "en-US", "zh-CN"],
+    ["en", "zh-CN", "en"],
+    [null, "zh-CN", "zh-CN"],
+    [null, "zh_CN", "zh-CN"],
+    // The app only bundles English and Simplified Chinese; unsupported tags fall back to English.
+    ["es", "en-US", "en"],
+    ["it", "zh-CN", "en"],
+    [null, "ja-JP", "en"],
     [null, undefined, "en"],
   ] as const)("resolves reported %s on a %s system to %s", (reported, system, expected) => {
     expect(resolveDesktopLocale(reported, system)).toBe(expected);
   });
 
   it("starts in the saved language, ignoring a saved value that is not a language tag", () => {
-    expect(startDesktopLocale("es-MX", "en-US")).toBe("es");
-    expect(t("Check for Updates…")).toBe("Buscar actualizaciones…");
+    expect(startDesktopLocale("zh-Hans", "en-US")).toBe("zh-CN");
+    expect(desktopDirection()).toBe("ltr");
+    expect(t("Check for Updates…")).toBe("检查更新…");
     expect(t("Open DesignBot {version} is ready to install.", { version: "1.2.0" })).toBe(
-      "Open DesignBot 1.2.0 está listo para instalarse.",
+      "Open DesignBot 1.2.0 已可安装。",
     );
-    expect(desktopMessages()).toBe(ES_MESSAGES);
+    expect(desktopMessages()).toBe(ZH_CN_MESSAGES);
 
-    expect(startDesktopLocale("es; rm -rf /", "en-US")).toBe("en");
+    expect(startDesktopLocale("zh-CN; rm -rf /", "en-US")).toBe("en");
     expect(t("Check for Updates…")).toBe("Check for Updates…");
     expect(desktopMessages()).toEqual({});
-  });
-
-  it("uses the Polish catalog at startup and interpolates native messages", () => {
-    expect(startDesktopLocale("pl-PL", "en-US")).toBe("pl");
-    expect(desktopMessages()).toBe(PL_MESSAGES);
-    expect(t("Check for Updates…")).toBe("Sprawdź aktualizacje…");
-    expect(t("Open DesignBot {version} is ready to install.", { version: "1.2.0" })).toBe(
-      "Open DesignBot 1.2.0 jest gotowe do zainstalowania.",
-    );
-  });
-
-  it("uses the Thai catalog at startup and interpolates native messages", () => {
-    expect(startDesktopLocale("th-TH", "en-US")).toBe("th");
-    expect(desktopMessages()).toBe(TH_MESSAGES);
-    expect(t("Check for Updates…")).toBe("ตรวจสอบการอัปเดต…");
-    expect(t("Open DesignBot {version} is ready to install.", { version: "1.2.0" })).toBe(
-      "Open DesignBot 1.2.0 พร้อมติดตั้งแล้ว",
-    );
-  });
-
-  it("uses Hebrew text and rtl when that catalog loads", () => {
-    expect(startDesktopLocale("he", "en-US")).toBe("he");
-    expect(desktopDirection()).toBe("rtl");
-    expect(desktopMessages()).toBe(HE_MESSAGES);
-    expect(t("Check for Updates…")).toBe("בדיקת עדכונים…");
   });
 
   it("saves a language the app window reports and rebuilds the menus when it changes", async () => {
@@ -123,23 +94,23 @@ describe("desktop language", () => {
     const onChange = vi.fn();
     const handle = createLocaleHandler(save, onChange);
 
-    await handle(event, "es");
-    expect(desktopLocale()).toBe("es");
-    expect(save).toHaveBeenLastCalledWith("es");
+    await handle(event, "zh-CN");
+    expect(desktopLocale()).toBe("zh-CN");
+    expect(save).toHaveBeenLastCalledWith("zh-CN");
     expect(onChange).toHaveBeenCalledTimes(1);
 
-    // Another regional Spanish is still Spanish: saved for the next launch, menus unchanged.
-    await handle(event, "es-MX");
-    expect(save).toHaveBeenLastCalledWith("es-MX");
+    // Another Simplified Chinese tag resolves to zh-CN: saved for next launch, menus unchanged.
+    await handle(event, "zh-Hans");
+    expect(save).toHaveBeenLastCalledWith("zh-Hans");
     expect(onChange).toHaveBeenCalledTimes(1);
 
     // Every launch reports again; an unchanged language writes nothing.
-    await handle(event, "es-MX");
+    await handle(event, "zh-Hans");
     expect(save).toHaveBeenCalledTimes(2);
 
-    await handle(event, "it");
+    await handle(event, "es");
     expect(desktopLocale()).toBe("en");
-    expect(save).toHaveBeenLastCalledWith("it");
+    expect(save).toHaveBeenLastCalledWith("es");
     expect(onChange).toHaveBeenCalledTimes(2);
   });
 
@@ -158,10 +129,10 @@ describe("desktop language", () => {
   });
 
   it("keeps error messages English for reports and shows their translated detail", () => {
-    startDesktopLocale("es", undefined);
+    startDesktopLocale("zh-CN", undefined);
     const error = withDetail(new Error("Page failed to load."), t("Page failed to load."));
     expect(error.message).toBe("Page failed to load.");
-    expect(errorDetail(error)).toBe(ES_MESSAGES["Page failed to load."]);
+    expect(errorDetail(error)).toBe(ZH_CN_MESSAGES["Page failed to load."]);
     expect(errorDetail(new Error("plain"))).toBeUndefined();
     expect(errorDetail(null)).toBeUndefined();
   });
@@ -171,18 +142,18 @@ describe("desktop language", () => {
     const saved: string[] = [];
     const firstWrite = deferred();
     const save = vi.fn(async (locale: string) => {
-      if (locale === "es") await firstWrite.promise;
+      if (locale === "zh-CN") await firstWrite.promise;
       saved.push(locale);
     });
     const handle = createLocaleHandler(save, () => undefined);
 
-    const first = handle(event, "es");
-    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("es"));
+    const first = handle(event, "zh-CN");
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("zh-CN"));
     const second = handle(event, "en");
     firstWrite.resolve();
     await Promise.all([first, second]);
 
-    expect(saved).toEqual(["es", "en"]);
+    expect(saved).toEqual(["zh-CN", "en"]);
     expect(desktopLocale()).toBe("en");
   });
 
@@ -193,8 +164,8 @@ describe("desktop language", () => {
       .mockRejectedValueOnce(new Error("disk full"));
     const handle = createLocaleHandler(save, () => undefined);
 
-    await handle(event, "es");
-    await handle(event, "es");
+    await handle(event, "zh-CN");
+    await handle(event, "zh-CN");
 
     expect(save).toHaveBeenCalledTimes(2);
   });
@@ -204,29 +175,27 @@ describe("desktop language", () => {
     const save = vi.fn(async (_locale: string) => undefined);
     const handle = createLocaleHandler(save, () => undefined);
 
-    await Promise.all(["es", "en", "es", "en"].map((locale) => handle(event, locale)));
+    await Promise.all(["zh-CN", "en", "zh-CN", "en"].map((locale) => handle(event, locale)));
 
-    expect(save).not.toHaveBeenCalledWith("es");
+    expect(save).not.toHaveBeenCalledWith("zh-CN");
     expect(save).toHaveBeenLastCalledWith("en");
   });
 
-  it.each(["es-AR", "pl-PL"])(
+  it.each(["zh-CN", "zh-Hans"])(
     "opens the next launch in the reported language %s",
     async (locale) => {
       const userData = await mkdtemp(path.join(tmpdir(), "odb-locale-"));
       try {
         await expect(readUiLocale(userData)).resolves.toBeNull();
         const handle = createLocaleHandler(
-          (locale) => writeUiLocale(userData, locale),
+          (value) => writeUiLocale(userData, value),
           () => undefined,
         );
         startDesktopLocale(await readUiLocale(userData), "en-US");
         await handle(event, locale);
 
         startDesktopLocale(null, "en-US");
-        expect(startDesktopLocale(await readUiLocale(userData), "en-US")).toBe(
-          locale.split("-")[0],
-        );
+        expect(startDesktopLocale(await readUiLocale(userData), "en-US")).toBe("zh-CN");
       } finally {
         await rm(userData, { recursive: true, force: true });
       }

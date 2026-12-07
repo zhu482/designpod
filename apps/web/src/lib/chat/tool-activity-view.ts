@@ -7,11 +7,13 @@ export function toolStepCount(steps: readonly { count: number }[]): number {
 }
 
 /**
- * Only a `steps` block becomes a card, and only when the preference is on.
+ * Only a `steps` block with actual tool rows becomes a card, and only when the preference is on.
+ * A metadata-only `steps` block (carrying `activatedSkills` with 0 tool rows) renders via
+ * `ExecutionReceiptStrip` instead of an empty "0 tools" disclosure.
  * A `progress` block marked `activity: true` never renders, in either mode.
  */
 export function shouldRenderToolCard(block: MessageBlock, showToolActivity: boolean): boolean {
-  return showToolActivity && block.kind === "steps";
+  return showToolActivity && block.kind === "steps" && block.steps.length > 0;
 }
 
 /** Blocks that survive into a message render. */

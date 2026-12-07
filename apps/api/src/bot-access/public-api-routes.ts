@@ -272,18 +272,22 @@ export async function prepareMcpAuthorization(
   };
 }
 
-/** The public API and MCP server for accessing a person's bots. */
+/** The public API and MCP server for accessing a person's bots and Loom studio capabilities. */
 export function mountBotAccess(
   app: Hono,
-  deps: Omit<BotAccessDeps, "taskCallbackRootKey" | "auth"> & { encryptionKey: string; auth: Auth },
+  deps: Omit<BotAccessDeps, "taskCallbackRootKey" | "auth"> & {
+    encryptionKey: string;
+    auth: Auth;
+    dataDir?: string | undefined;
+  },
   oauth: Awaited<ReturnType<typeof prepareMcpAuthorization>>,
 ) {
-  const { encryptionKey, ...rest } = deps;
+  const { encryptionKey, dataDir, ...rest } = deps;
   const access = createBotAccess({
     ...rest,
     taskCallbackRootKey: taskCallbackRootKey(encryptionKey),
   });
   mountPublicApiRoutes(app, access);
   mountMcpOAuthMetadata(app, oauth && deps.auth.handler);
-  mountMcpRoute(app, access, oauth?.access(deps.auth));
+  mountMcpRoute(app, access, oauth?.access(deps.auth), { dataDir });
 }

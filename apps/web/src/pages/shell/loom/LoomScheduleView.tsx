@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, Routine, RoutineRun } from "@opendesignbot/contracts";
 import { formatRoutineRunAt, normalizeRunError, routineRunAt } from "@opendesignbot/core";
 import { translateRunError } from "@opendesignbot/i18n/run-error";
@@ -6,6 +9,7 @@ import {
   Button,
   FailureStateCard,
   humanizeUiError,
+  OptionSelect,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -21,7 +25,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
-  Loader2,
+  LoaderCircle,
   Pause,
   Play,
   Plus,
@@ -31,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
 import type { RoutineFeedState } from "../../../lib/routines/routine-extras-api";
@@ -44,8 +49,8 @@ import {
   buildUpcomingEntries,
   formatDayMonthLabel,
   formatRangeTitle,
-  formatRelativeDateZh,
-  formatRoutineScheduleZh,
+  formatRelativeDate,
+  formatRoutineSchedule,
   getMonthGridDays,
   getRangeBounds,
   getWeekDateKeys,
@@ -54,38 +59,31 @@ import {
   resolveViewerTimeZone,
   shiftAnchorKey,
   toDateKey,
-  WEEKDAY_SHORT_ZH,
+  WEEKDAY_SHORT_DESCRIPTORS,
 } from "../../../lib/routines/schedule-calendar";
 import { ShellTopBarSlot } from "../shell-topbar-context";
 import { LoomScheduleTaskModal } from "./LoomScheduleTaskModal";
 import type { ScheduleTaskSubmitInput } from "./use-loom-schedule";
 import { useLoomSchedule } from "./use-loom-schedule";
 
-const TAB_OPTIONS: ReadonlyArray<{ id: CalendarViewMode; label: string }> = [
-  { id: "day", label: "日" },
-  { id: "week", label: "周" },
-  { id: "month", label: "月" },
+const TAB_OPTIONS: ReadonlyArray<{ id: CalendarViewMode; label: MessageDescriptor }> = [
+  { id: "day", label: msg`Day` },
+  { id: "week", label: msg`Week` },
+  { id: "month", label: msg`Month` },
 ];
 
 type InspectorListTab = "upcoming" | "all";
 
 function EntryStatusIcon({ status }: { status: CalendarEntry["status"] }) {
   if (status === "completed") {
-    return (
-      <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />
-    );
+    return <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />;
   }
   if (status === "failed") {
-    return (
-      <X className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
-    );
+    return <X className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />;
   }
   if (status === "running") {
     return (
-      <Loader2
-        className="size-3.5 shrink-0 animate-spin text-warning"
-        aria-hidden="true"
-      />
+      <LoaderCircle className="size-3.5 shrink-0 animate-spin text-warning" aria-hidden="true" />
     );
   }
   if (status === "paused") {
@@ -101,25 +99,25 @@ function EntryStatusIcon({ status }: { status: CalendarEntry["status"] }) {
 
 function statusPillLabel(routine: Routine): { label: string; dotClass: string } {
   if (routine.active) {
-    return { label: "启用中", dotClass: "bg-success" };
+    return { label: coreT`Active`, dotClass: "bg-success" };
   }
-  return { label: "已暂停", dotClass: "bg-muted-foreground/50" };
+  return { label: coreT`Paused`, dotClass: "bg-muted-foreground/50" };
 }
 
-function runStatusLabelZh(run: RoutineRun): { label: string; textClass: string } {
+function runStatusLabel(run: RoutineRun): { label: string; textClass: string } {
   switch (run.status) {
     case "completed":
-      return { label: "已完成", textClass: "text-success" };
+      return { label: coreT`Completed`, textClass: "text-success" };
     case "failed":
-      return { label: "失败", textClass: "text-destructive" };
+      return { label: coreT`Failed`, textClass: "text-destructive" };
     case "cancelled":
-      return { label: "已取消", textClass: "text-muted-foreground" };
+      return { label: coreT`Cancelled`, textClass: "text-muted-foreground" };
     case "queued":
     case "running":
     case "leased":
     case "waiting_input":
     case "waiting_takeover":
-      return { label: "运行中", textClass: "text-warning" };
+      return { label: coreT`Running`, textClass: "text-warning" };
   }
 }
 
@@ -156,6 +154,7 @@ export function LoomScheduleView({
   onBotUpdated?: (botId: string, patch: Partial<Bot>) => void;
   onRoutineMutated?: (botId: string) => void;
 }) {
+  const { t, i18n } = useLingui();
   const tz = resolveViewerTimeZone(viewerTimezone);
   const {
     now,
@@ -186,6 +185,7 @@ export function LoomScheduleView({
   const [feedOpen, setFeedOpen] = useState(false);
   const [feedState, setFeedState] = useState<RoutineFeedState | null>(null);
   const [feedBusy, setFeedBusy] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [feedBotFilter, setFeedBotFilter] = useState("all");
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -223,7 +223,7 @@ export function LoomScheduleView({
 
   const upcomingEntries = useMemo(
     () => buildUpcomingEntries(routines, now, tz, 16),
-    [routines, now, tz],
+    [routines, now, tz, i18n.locale],
   );
 
   const selectedRoutine = useMemo(() => {
@@ -366,7 +366,7 @@ export function LoomScheduleView({
         onOpenGroupChat(res.groupId);
       }
     } catch (err) {
-      setActionError(errorText(err, "立即运行失败，请稍后重试"));
+      setActionError(errorText(err, t`Failed to run now, please try again later`));
     }
   }
 
@@ -378,7 +378,7 @@ export function LoomScheduleView({
         openEditModal(routine);
       }
     } catch (err) {
-      setActionError(errorText(err, "切换任务状态失败"));
+      setActionError(errorText(err, t`Failed to toggle schedule state`));
     }
   }
 
@@ -397,12 +397,14 @@ export function LoomScheduleView({
     try {
       const updated = await resendDelivery(routineId, runId);
       if (updated.status === "sent") {
-        toast.success(`已重新投递至 ${updated.targetLabel}`);
+        toast.success(t`Redelivered to ${updated.targetLabel}`);
       } else {
-        toast.error(updated.error ? `重发失败：${updated.error}` : "重发失败");
+        toast.error(
+          updated.error ? t`Redelivery failed: ${updated.error}` : t`Redelivery failed`,
+        );
       }
     } catch (err) {
-      setActionError(errorText(err, "重新投递失败"));
+      setActionError(errorText(err, t`Failed to redeliver`));
     } finally {
       setResendingRunId(null);
     }
@@ -462,7 +464,7 @@ export function LoomScheduleView({
           <div className="flex h-8 items-center gap-0.5 rounded-full bg-secondary/90 p-0.5">
             <button
               type="button"
-              aria-label="上一周期"
+              aria-label={t`Previous period`}
               onClick={() => shiftRange(-1)}
               className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -471,13 +473,13 @@ export function LoomScheduleView({
             <button
               type="button"
               onClick={jumpToToday}
-              className="h-7 rounded-full bg-card px-2.5 text-[12px] font-medium text-foreground shadow-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-7 rounded-full bg-card px-2.5 text-label font-medium text-foreground shadow-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              今天
+              {t`Today`}
             </button>
             <button
               type="button"
-              aria-label="下一周期"
+              aria-label={t`Next period`}
               onClick={() => shiftRange(1)}
               className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -485,11 +487,11 @@ export function LoomScheduleView({
             </button>
           </div>
 
-          <span className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap tabular-nums">
+          <span className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap tabular-nums">
             {rangeTitle}
           </span>
 
-          <span className="hidden font-mono text-[12px] text-muted-foreground whitespace-nowrap lg:inline">
+          <span className="hidden font-mono text-label text-muted-foreground whitespace-nowrap lg:inline">
             {tz}
           </span>
         </div>
@@ -501,95 +503,98 @@ export function LoomScheduleView({
                 <button
                   type="button"
                   data-testid="schedule-ics-button"
-                  aria-label="订阅日历"
-                  className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={t`Subscribe to calendar`}
+                  className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-label font-medium text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <CalendarPlus className="size-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">订阅日历</span>
+                  <span className="hidden sm:inline">{t`Subscribe`}</span>
                 </button>
               }
             />
             <PopoverContent align="end" className="w-80 space-y-3 rounded-2xl p-4">
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-foreground">
-                    订阅日程到系统日历
+                  <span className="text-body-sm font-semibold text-foreground">
+                    {t`Subscribe in System Calendar`}
                   </span>
                   {feedState?.enabled ? (
-                    <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-medium text-success">
-                      已开启
+                    <span className="rounded-full bg-success/15 px-2 py-0.5 text-caption font-medium text-success">
+                      {t`Enabled`}
                     </span>
                   ) : null}
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  生成标准 .ics 订阅链接，可直接添加到 Apple 日历、Google Calendar 或飞书日历。
+                <p className="text-caption leading-relaxed text-muted-foreground">
+                  {t`Generate a standard .ics feed URL for Apple Calendar, Google Calendar, or Feishu Calendar.`}
                 </p>
               </div>
 
               {feedBusy && !feedState ? (
-                <div className="flex items-center gap-2 py-2 text-[12px] text-muted-foreground">
+                <div className="flex items-center gap-2 py-2 text-label text-muted-foreground">
                   <Spinner className="size-3.5" />
-                  <span>正在读取订阅状态…</span>
+                  <span>{t`Loading subscription status…`}</span>
                 </div>
               ) : feedState?.enabled && resolvedFeedUrl ? (
                 <div className="space-y-2.5">
                   <div className="space-y-1">
                     <label
                       htmlFor="schedule-feed-bot-filter"
-                      className="block text-[11px] text-muted-foreground"
+                      className="block text-caption text-muted-foreground"
                     >
-                      订阅范围
+                      {t`Scope`}
                     </label>
-                    <select
+                    <OptionSelect
                       id="schedule-feed-bot-filter"
+                      aria-label={t`Subscription scope`}
                       value={feedBotFilter}
-                      onChange={(e) => setFeedBotFilter(e.target.value)}
-                      className="h-8 w-full rounded-lg border border-border/60 bg-background px-2.5 text-[12px] text-foreground outline-none"
-                    >
-                      <option value="all">全部助手日程</option>
-                      {activeBots.map((bot) => (
-                        <option key={bot.id} value={bot.id}>
-                          仅 {bot.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: "all", label: t`All assistants` },
+                        ...activeBots.map((bot) => ({ value: bot.id, label: t`${bot.name} only` })),
+                      ]}
+                      onValueChange={setFeedBotFilter}
+                    />
                   </div>
 
                   <div className="flex items-center gap-1.5 rounded-xl border border-border/55 bg-muted/40 px-2.5 py-1.5">
-                    <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground">
+                    <code className="min-w-0 flex-1 truncate font-mono text-caption text-foreground">
                       {resolvedFeedUrl}
                     </code>
                     <button
                       type="button"
                       onClick={() => {
                         void navigator.clipboard.writeText(resolvedFeedUrl);
-                        toast.success("已复制日历订阅链接");
+                        toast.success(t`Calendar feed URL copied`);
                       }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-caption font-medium text-primary-foreground"
                     >
                       <Copy className="size-3" aria-hidden="true" />
-                      <span>复制</span>
+                      <span>{t`Copy`}</span>
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1 text-[11px]">
+                  <div className="flex items-center justify-between pt-1 text-caption">
                     <button
                       type="button"
                       disabled={feedBusy}
-                      onClick={() => {
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: t`Reset calendar subscription link?`,
+                          description: t`The existing subscription URL will stop working immediately, and external calendar apps will need the new URL.`,
+                          confirmLabel: t`Confirm Reset`,
+                        });
+                        if (!ok) return;
                         setFeedBusy(true);
                         void routineExtrasApi
                           .rotateFeed()
                           .then((res) => {
                             setFeedState(res);
-                            toast.success("已重置订阅链接");
+                            toast.success(t`Subscription link reset`);
                           })
                           .finally(() => setFeedBusy(false));
                       }}
                       className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
                       <RotateCw className="size-3" aria-hidden="true" />
-                      <span>重置链接</span>
+                      <span>{t`Reset link`}</span>
                     </button>
                     <button
                       type="button"
@@ -603,7 +608,7 @@ export function LoomScheduleView({
                       }}
                       className="rounded-full px-2 py-1 text-destructive hover:bg-destructive/10"
                     >
-                      停用订阅
+                      {t`Disable`}
                     </button>
                   </div>
                 </div>
@@ -618,10 +623,10 @@ export function LoomScheduleView({
                       .then((res) => setFeedState(res))
                       .finally(() => setFeedBusy(false));
                   }}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2 text-[12px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-primary py-2 text-label font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                   <CalendarPlus className="size-3.5" aria-hidden="true" />
-                  <span>{feedBusy ? "生成中…" : "生成日历订阅链接"}</span>
+                  <span>{feedBusy ? t`Generating…` : t`Generate Calendar Link`}</span>
                 </button>
               )}
             </PopoverContent>
@@ -629,7 +634,7 @@ export function LoomScheduleView({
 
           <div
             role="tablist"
-            aria-label="日程视图切换"
+            aria-label={t`Calendar view switcher`}
             className="flex h-8 items-center gap-0.5 rounded-full bg-secondary/90 p-0.5"
           >
             {TAB_OPTIONS.map((tab) => {
@@ -641,13 +646,13 @@ export function LoomScheduleView({
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setViewMode(tab.id)}
-                  className={`h-7 rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={`h-7 rounded-full px-2.5 text-label font-medium whitespace-nowrap transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     selected
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {tab.label}
+                  {i18n._(tab.label)}
                 </button>
               );
             })}
@@ -658,10 +663,10 @@ export function LoomScheduleView({
             data-testid="schedule-create-button"
             disabled={activeBots.length === 0}
             onClick={() => openCreateModal(selectedDateKey)}
-            className="inline-flex h-8 items-center gap-1 rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-45 whitespace-nowrap"
+            className="inline-flex h-8 items-center gap-1 rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-45 whitespace-nowrap"
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            <span>新建日程</span>
+            <span>{t`New Schedule`}</span>
           </button>
         </div>
       </ShellTopBarSlot>
@@ -673,8 +678,8 @@ export function LoomScheduleView({
           {isError ? (
             <FailureStateCard
               variant="bar"
-              reason="读取自动化日程失败，请检查服务连接后重试。"
-              primaryAction={{ label: "重试", onClick: refresh }}
+              reason={t`Failed to load scheduled automations. Check your connection and retry.`}
+              primaryAction={{ label: t`Retry`, onClick: refresh }}
             />
           ) : null}
 
@@ -690,11 +695,13 @@ export function LoomScheduleView({
           {isLoading && routines.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-border/50 bg-card/85 backdrop-blur-md">
               <Spinner className="size-5 text-muted-foreground" />
-              <p className="text-[13px] text-muted-foreground">正在加载定时任务与执行记录…</p>
+              <p className="text-body-sm text-muted-foreground">
+                {t`Loading schedules and run history…`}
+              </p>
             </div>
           ) : viewMode === "week" ? (
             <section
-              aria-label="本周自动化日程"
+              aria-label={t`This week's schedules`}
               className="rk-scroll grid min-h-0 flex-1 grid-cols-7 gap-2.5 overflow-y-auto p-1"
             >
               {weekKeys.map((dateKey, idx) => {
@@ -703,6 +710,7 @@ export function LoomScheduleView({
                 const isSelected = dateKey === selectedDateKey;
                 const isWeekend = idx >= 5;
                 const dayList = entriesByDay.get(dateKey) ?? [];
+                const dayName = i18n._(WEEKDAY_SHORT_DESCRIPTORS[idx]!);
 
                 return (
                   <div
@@ -724,19 +732,19 @@ export function LoomScheduleView({
                         className="flex items-center gap-1.5 text-start"
                       >
                         <span
-                          className={`text-[12px] font-medium ${
+                          className={`text-label font-medium ${
                             isToday || isSelected ? "text-foreground" : "text-muted-foreground"
                           }`}
                         >
-                          {WEEKDAY_SHORT_ZH[idx]}
+                          {dayName}
                         </span>
                         {isToday ? (
-                          <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-primary-foreground tabular-nums">
+                          <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-caption leading-none font-medium text-primary-foreground tabular-nums">
                             {dayNum}
                           </span>
                         ) : (
                           <span
-                            className={`text-[14px] font-semibold tabular-nums ${
+                            className={`text-body font-semibold tabular-nums ${
                               isSelected ? "text-foreground" : "text-muted-foreground"
                             }`}
                           >
@@ -748,16 +756,18 @@ export function LoomScheduleView({
                       {isSelected && activeBots.length > 0 ? (
                         <button
                           type="button"
-                          aria-label={`在${WEEKDAY_SHORT_ZH[idx]}添加日程`}
+                          aria-label={t`Add schedule on ${dayName}`}
                           onClick={() => openCreateModal(dateKey)}
                           className="flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         >
                           <Plus className="size-3.5" aria-hidden="true" />
                         </button>
                       ) : isToday ? (
-                        <span className="text-[11px] font-medium text-muted-foreground">今天</span>
+                        <span className="text-caption font-medium text-muted-foreground">
+                          {t`Today`}
+                        </span>
                       ) : (
-                        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <span className="font-mono text-caption text-muted-foreground tabular-nums">
                           {dayList.length}
                         </span>
                       )}
@@ -768,9 +778,9 @@ export function LoomScheduleView({
                         <button
                           type="button"
                           onClick={() => handleSelectDay(dateKey)}
-                          className="flex flex-1 items-center justify-center rounded-xl text-[11px] text-muted-foreground/50 transition-colors hover:bg-muted/30 hover:text-muted-foreground"
+                          className="flex flex-1 items-center justify-center rounded-xl text-caption text-muted-foreground/50 transition-colors hover:bg-muted/30 hover:text-muted-foreground"
                         >
-                          无排期
+                          {t`No schedules`}
                         </button>
                       ) : (
                         dayList.map((entry) => {
@@ -796,7 +806,7 @@ export function LoomScheduleView({
                               className={`flex w-full flex-col gap-1 rounded-xl border p-2 text-start transition-all ${toneClass}`}
                             >
                               <div className="flex w-full items-center justify-between gap-1">
-                                <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums">
+                                <span className="inline-flex items-center gap-1 font-mono text-caption tabular-nums">
                                   <EntryStatusIcon status={entry.status} />
                                   <span>{entry.timeLabel}</span>
                                 </span>
@@ -810,7 +820,7 @@ export function LoomScheduleView({
                                   />
                                 ) : null}
                               </div>
-                              <p className="line-clamp-2 text-[12px] font-medium leading-snug">
+                              <p className="line-clamp-2 text-label font-medium leading-snug">
                                 {entry.routine.name}
                               </p>
                             </button>
@@ -824,22 +834,22 @@ export function LoomScheduleView({
             </section>
           ) : viewMode === "day" ? (
             <section
-              aria-label="当日自动化日程"
+              aria-label={t`Day schedule`}
               className="flex min-h-0 flex-1 flex-col justify-between gap-4 rounded-2xl border border-border/50 bg-card/95 p-6 shadow-[0_12px_40px_rgba(20,21,24,0.06)] backdrop-blur-md"
             >
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="flex items-center justify-between border-b border-border/50 pb-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="rounded-full bg-primary px-2.5 py-0.5 text-[12px] font-medium text-primary-foreground">
-                      {anchorKey === todayKey ? "今天" : formatDayMonthLabel(anchorKey)}
+                    <span className="rounded-full bg-primary px-2.5 py-0.5 text-label font-medium text-primary-foreground">
+                      {anchorKey === todayKey ? t`Today` : formatDayMonthLabel(anchorKey)}
                     </span>
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-body-sm text-muted-foreground">
                       {dayEntries.length === 0
-                        ? "当日暂无定时执行或历史记录"
-                        : `共 ${dayEntries.length} 项自动化任务${dayCompletedCount > 0 ? `，已完成 ${dayCompletedCount} 项` : ""}${dayFailedCount > 0 ? `，失败 ${dayFailedCount} 项` : ""}`}
+                        ? t`No scheduled runs or history for this day`
+                        : t`${dayEntries.length} scheduled task(s)${dayCompletedCount > 0 ? `, ${dayCompletedCount} completed` : ""}${dayFailedCount > 0 ? `, ${dayFailedCount} failed` : ""}`}
                     </span>
                   </div>
-                  <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
+                  <span className="font-mono text-label text-muted-foreground tabular-nums">
                     {dayCompletedCount} / {dayEntries.length}
                   </span>
                 </div>
@@ -847,8 +857,8 @@ export function LoomScheduleView({
                 {dayEntries.length === 0 ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center">
                     <CalendarClock className="size-9 text-muted-foreground/45" aria-hidden="true" />
-                    <p className="text-[13px] text-muted-foreground">
-                      这一天还没有排定的自动化任务
+                    <p className="text-body-sm text-muted-foreground">
+                      {t`No scheduled tasks for this day yet`}
                     </p>
                     <Button
                       type="button"
@@ -859,7 +869,7 @@ export function LoomScheduleView({
                       onClick={() => openCreateModal(anchorKey)}
                     >
                       <Plus className="size-3.5" aria-hidden="true" />
-                      在这一天新建日程
+                      {t`New schedule on this day`}
                     </Button>
                   </div>
                 ) : (
@@ -879,27 +889,27 @@ export function LoomScheduleView({
                             onClick={() => handleSelectEntry(entry)}
                             className="flex min-w-0 flex-1 items-center gap-4 text-start"
                           >
-                            <span className="w-14 shrink-0 font-mono text-[13px] text-muted-foreground tabular-nums">
+                            <span className="w-14 shrink-0 font-mono text-body-sm text-muted-foreground tabular-nums">
                               {entry.timeLabel}
                             </span>
                             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted/80">
                               <EntryStatusIcon status={entry.status} />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-[14px] font-medium text-foreground">
+                              <p className="truncate text-body font-medium text-foreground">
                                 {entry.routine.name}
                               </p>
-                              <p className="truncate text-[12px] text-muted-foreground">
-                                {entry.timeLabel} · {formatRoutineScheduleZh(entry.routine)} ·{" "}
+                              <p className="truncate text-label text-muted-foreground">
+                                {entry.timeLabel} · {formatRoutineSchedule(entry.routine)} ·{" "}
                                 {entry.status === "completed"
-                                  ? "已完成"
+                                  ? t`Completed`
                                   : entry.status === "failed"
-                                    ? "执行失败"
+                                    ? t`Failed`
                                     : entry.status === "running"
-                                      ? "运行中"
+                                      ? t`Running`
                                       : entry.status === "paused"
-                                        ? "已暂停"
-                                        : "待运行"}
+                                        ? t`Paused`
+                                        : t`Planned`}
                               </p>
                             </div>
                           </button>
@@ -911,9 +921,9 @@ export function LoomScheduleView({
                                 size="xs"
                                 variant="ghost"
                                 onClick={() => handleOpenEntryChat(entry)}
-                                className="rounded-full text-[12px]"
+                                className="rounded-full text-label"
                               >
-                                查看对话
+                                {t`View Chat`}
                               </Button>
                             ) : null}
                             <Button
@@ -922,9 +932,9 @@ export function LoomScheduleView({
                               variant="outline"
                               disabled={busyIds.has(entry.routineId)}
                               onClick={() => void handleRunNow(entry.routine)}
-                              className="rounded-full text-[12px]"
+                              className="rounded-full text-label"
                             >
-                              立即运行
+                              {t`Run Now`}
                             </Button>
                             {bot ? (
                               <BotAvatar
@@ -948,25 +958,28 @@ export function LoomScheduleView({
                   type="button"
                   disabled={activeBots.length === 0}
                   onClick={() => openCreateModal(anchorKey)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-3.5 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-45"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-3.5 py-1.5 text-label font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-45"
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
-                  <span>新建自动化任务</span>
+                  <span>{t`New Automation`}</span>
                 </button>
-                <span className="font-mono text-[11px] text-muted-foreground">{tz}</span>
+                <span className="font-mono text-caption text-muted-foreground">{tz}</span>
               </div>
             </section>
           ) : (
             <section
-              aria-label="本月自动化日程"
+              aria-label={t`Month schedule`}
               className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden"
             >
               <div className="grid grid-cols-7 gap-2 px-1">
-                {WEEKDAY_SHORT_ZH.map((dayName) => (
-                  <span key={dayName} className="text-[12px] font-medium text-muted-foreground">
-                    {dayName}
-                  </span>
-                ))}
+                {WEEKDAY_SHORT_DESCRIPTORS.map((dayDesc, idx) => {
+                  const dayLabel = i18n._(dayDesc);
+                  return (
+                    <span key={idx} className="text-label font-medium text-muted-foreground">
+                      {dayLabel}
+                    </span>
+                  );
+                })}
               </div>
 
               <div className={`grid min-h-0 flex-1 grid-cols-7 ${monthRowClass} gap-2 p-1`}>
@@ -997,27 +1010,27 @@ export function LoomScheduleView({
                           className="flex items-center gap-1.5"
                         >
                           {isToday ? (
-                            <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-primary-foreground">
-                              {cell.dayNumber}日
+                            <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-caption leading-none font-medium text-primary-foreground">
+                              {cell.dayNumber}
                             </span>
                           ) : (
                             <span
-                              className={`text-[12px] font-medium tabular-nums ${
+                              className={`text-label font-medium tabular-nums ${
                                 cell.inMonth ? "text-foreground" : "text-muted-foreground"
                               }`}
                             >
-                              {cell.dayNumber}日
+                              {cell.dayNumber}
                             </span>
                           )}
                         </button>
                         {isToday ? (
-                          <span className="text-[11px] font-medium text-muted-foreground">
-                            今天
+                          <span className="text-caption font-medium text-muted-foreground">
+                            {t`Today`}
                           </span>
                         ) : isSelected && activeBots.length > 0 ? (
                           <button
                             type="button"
-                            aria-label={`在${cell.dateKey}新建日程`}
+                            aria-label={t`New schedule on ${cell.dateKey}`}
                             onClick={() => openCreateModal(cell.dateKey)}
                             className="flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                           >
@@ -1030,11 +1043,23 @@ export function LoomScheduleView({
                         {visibleItems.map((entry) => {
                           const markerIcon =
                             entry.status === "completed" ? (
-                              <Check className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              <Check
+                                className="size-3 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                             ) : entry.status === "failed" ? (
-                              <X className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              <X
+                                className="size-3 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                             ) : entry.status === "running" ? (
-                              <RefreshCw className="size-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              <RefreshCw
+                                className="size-3 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                             ) : (
                               <span
                                 className="size-1.5 shrink-0 rounded-full bg-current opacity-60"
@@ -1052,7 +1077,7 @@ export function LoomScheduleView({
                               key={entry.id}
                               type="button"
                               onClick={() => handleSelectEntry(entry)}
-                              className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-start font-mono text-[11px] leading-tight transition-colors hover:opacity-85 ${pillClass}`}
+                              className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-start font-mono text-caption leading-tight transition-colors hover:opacity-85 ${pillClass}`}
                             >
                               {markerIcon}
                               <span className="truncate">
@@ -1069,9 +1094,9 @@ export function LoomScheduleView({
                               setAnchorKey(cell.dateKey);
                               setViewMode("day");
                             }}
-                            className="px-1 text-start text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                            className="px-1 text-start text-caption font-medium text-muted-foreground hover:text-foreground"
                           >
-                            还有 {hiddenCount} 个
+                            {t`+${hiddenCount} more`}
                           </button>
                         ) : null}
                       </div>
@@ -1085,7 +1110,7 @@ export function LoomScheduleView({
 
         {/* Right Floating Inspector */}
         <aside
-          aria-label="即将运行与任务详情"
+          aria-label={t`Upcoming runs and task details`}
           className="flex w-[292px] shrink-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-border/50 bg-card/95 p-4 shadow-[0_12px_40px_rgba(20,21,24,0.06)] backdrop-blur-md"
         >
           {/* Top List: Upcoming vs All */}
@@ -1095,28 +1120,28 @@ export function LoomScheduleView({
                 <button
                   type="button"
                   onClick={() => setInspectorTab("upcoming")}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-label font-medium transition-colors ${
                     inspectorTab === "upcoming"
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <span>即将运行</span>
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span>{t`Upcoming`}</span>
+                  <span className="font-mono text-caption text-muted-foreground tabular-nums">
                     {upcomingEntries.length}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setInspectorTab("all")}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-label font-medium transition-colors ${
                     inspectorTab === "all"
                       ? "bg-card text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <span>全部任务</span>
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span>{t`All Tasks`}</span>
+                  <span className="font-mono text-caption text-muted-foreground tabular-nums">
                     {routines.length}
                   </span>
                 </button>
@@ -1126,8 +1151,13 @@ export function LoomScheduleView({
             <div className="rk-scroll flex-1 space-y-1.5 overflow-y-auto pe-0.5">
               {inspectorTab === "upcoming" ? (
                 upcomingEntries.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border/60 px-3 py-6 text-center text-[12px] text-muted-foreground">
-                    未来 14 天内暂无待运行定时任务
+                  <div className="flex flex-col items-center justify-center gap-2 px-3 py-8 text-center">
+                    <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                      <Clock className="size-4" aria-hidden="true" />
+                    </span>
+                    <p className="text-label text-muted-foreground">
+                      {t`No scheduled runs in the next 14 days`}
+                    </p>
                   </div>
                 ) : (
                   upcomingEntries.map((item) => {
@@ -1162,10 +1192,10 @@ export function LoomScheduleView({
                           </span>
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-medium text-foreground">
+                          <p className="truncate text-label font-medium text-foreground">
                             {item.routine.name}
                           </p>
-                          <p className="truncate font-mono text-[11px] text-muted-foreground">
+                          <p className="truncate font-mono text-caption text-muted-foreground">
                             {item.relativeLabel} · {item.scheduleLabel}
                           </p>
                         </div>
@@ -1174,8 +1204,13 @@ export function LoomScheduleView({
                   })
                 )
               ) : routines.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border/60 px-3 py-6 text-center text-[12px] text-muted-foreground">
-                  暂无自动化任务，点击右上角「新建日程」创建
+                <div className="flex flex-col items-center justify-center gap-2 px-3 py-8 text-center">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                    <Clock className="size-4" aria-hidden="true" />
+                  </span>
+                  <p className="text-label text-muted-foreground">
+                    {t`No automations yet. Click "New Schedule" above to create one.`}
+                  </p>
                 </div>
               ) : (
                 routines.map((routine) => {
@@ -1206,7 +1241,7 @@ export function LoomScheduleView({
                       ) : null}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1.5">
-                          <p className="truncate text-[12px] font-medium text-foreground">
+                          <p className="truncate text-label font-medium text-foreground">
                             {routine.name}
                           </p>
                           <span
@@ -1215,8 +1250,8 @@ export function LoomScheduleView({
                             }`}
                           />
                         </div>
-                        <p className="truncate font-mono text-[11px] text-muted-foreground">
-                          {formatRoutineScheduleZh(routine)}
+                        <p className="truncate font-mono text-caption text-muted-foreground">
+                          {formatRoutineSchedule(routine)}
                         </p>
                       </div>
                     </button>
@@ -1236,10 +1271,10 @@ export function LoomScheduleView({
                   className="-mx-2 flex w-[calc(100%+1rem)] flex-col gap-1.5 rounded-xl px-2 py-1.5 text-start transition-colors hover:bg-muted/50"
                 >
                   <div className="flex w-full items-start justify-between gap-2">
-                    <h2 className="min-w-0 truncate text-[13px] font-semibold text-foreground">
+                    <h2 className="min-w-0 truncate text-body-sm font-semibold text-foreground">
                       {selectedRoutine.name}
                     </h2>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-foreground">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium text-foreground">
                       <span
                         className={`size-1.5 rounded-full ${statusPillLabel(selectedRoutine).dotClass}`}
                       />
@@ -1247,14 +1282,31 @@ export function LoomScheduleView({
                     </span>
                   </div>
 
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    {formatRoutineScheduleZh(selectedRoutine)}
+                  <p className="font-mono text-caption text-muted-foreground">
+                    {formatRoutineSchedule(selectedRoutine)}
                     {selectedRoutine.nextRunAt
-                      ? ` · 下次 ${formatRelativeDateZh(toDateKey(new Date(selectedRoutine.nextRunAt), tz), todayKey)} ${toDateKey(new Date(selectedRoutine.nextRunAt), tz) ? new Date(selectedRoutine.nextRunAt).toLocaleTimeString("zh-CN", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }) : ""}`
+                      ? (() => {
+                          const relDate = formatRelativeDate(
+                            toDateKey(new Date(selectedRoutine.nextRunAt), tz),
+                            todayKey,
+                          );
+                          const timeStr = toDateKey(new Date(selectedRoutine.nextRunAt), tz)
+                            ? new Date(selectedRoutine.nextRunAt).toLocaleTimeString(
+                                i18n.locale || "en",
+                                {
+                                  timeZone: tz,
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  hour12: false,
+                                },
+                              )
+                            : "";
+                          return t` · Next ${relDate} ${timeStr}`;
+                        })()
                       : ""}
                   </p>
 
-                  <p className="line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">
+                  <p className="line-clamp-2 text-label leading-relaxed text-muted-foreground">
                     {selectedRoutine.prompt}
                   </p>
                 </button>
@@ -1267,7 +1319,7 @@ export function LoomScheduleView({
                       <button
                         type="button"
                         onClick={() => onOpenBotChat(bot.id)}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted/60 px-2 py-0.5 text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       >
                         <BotAvatar
                           avatarSet={bot.avatarSet}
@@ -1290,7 +1342,7 @@ export function LoomScheduleView({
                       <button
                         type="button"
                         onClick={() => onOpenGroupChat(targetGroup.id)}
-                        className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-caption text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       >
                         <Users className="size-3 shrink-0" aria-hidden="true" />
                         <span className="truncate">{targetGroup.name}</span>
@@ -1298,8 +1350,8 @@ export function LoomScheduleView({
                     );
                   })()}
                   {selectedRoutine.scheduleDelayed ? (
-                    <span className="inline-flex items-center rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning">
-                      延迟执行中
+                    <span className="inline-flex items-center rounded-full bg-warning/15 px-2 py-0.5 text-caption font-medium text-warning">
+                      {t`Delayed`}
                     </span>
                   ) : null}
                 </div>
@@ -1309,16 +1361,18 @@ export function LoomScheduleView({
               {selectedHistoryItems.length > 0 ? (
                 <div className="space-y-1.5 rounded-xl bg-muted/40 p-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      运行与触发记录
+                    <span className="text-caption font-medium text-muted-foreground">
+                      {t`Run & Trigger History`}
                     </span>
                     {selectedHistoryItems.length > 3 ? (
                       <button
                         type="button"
                         onClick={() => setHistoryExpanded((prev) => !prev)}
-                        className="text-[11px] font-medium text-primary hover:underline"
+                        className="text-caption font-medium text-primary hover:underline"
                       >
-                        {historyExpanded ? "收起" : `展开全部 (${selectedHistoryItems.length})`}
+                        {historyExpanded
+                          ? t`Collapse`
+                          : t`Show all (${selectedHistoryItems.length})`}
                       </button>
                     ) : null}
                   </div>
@@ -1337,20 +1391,20 @@ export function LoomScheduleView({
                         return (
                           <div key={item.id} className="space-y-0.5 rounded-lg px-1.5 py-1">
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate text-[11px] text-muted-foreground">
-                                {new Date(item.at).toLocaleString("zh-CN", {
+                              <span className="truncate text-caption text-muted-foreground">
+                                {new Date(item.at).toLocaleString(i18n.locale, {
                                   month: "numeric",
                                   day: "numeric",
                                   hour: "2-digit",
                                   minute: "2-digit",
                                 })}
                               </span>
-                              <span className="ms-auto shrink-0 text-[11px] text-warning">
+                              <span className="ms-auto shrink-0 text-caption text-warning">
                                 {item.reason}
                               </span>
                             </div>
                             {item.detail ? (
-                              <p className="truncate text-[10px] text-muted-foreground/80">
+                              <p className="truncate text-caption text-muted-foreground/80">
                                 {item.detail}
                               </p>
                             ) : null}
@@ -1359,19 +1413,19 @@ export function LoomScheduleView({
                       }
 
                       const run = item.run;
-                      const tone = runStatusLabelZh(run);
-                      const timeText = formatRoutineRunAt(run, "zh-CN");
+                      const tone = runStatusLabel(run);
+                      const timeText = formatRoutineRunAt(run, i18n.locale);
                       const canJump = Boolean(run.messageId);
                       const delivery = deliveryByRunId.get(run.id);
                       const rowContent = (
                         <>
                           <time
                             dateTime={routineRunAt(run)}
-                            className="truncate text-[11px] text-foreground"
+                            className="truncate text-caption text-foreground"
                           >
                             {timeText}
                           </time>
-                          <span className={`ms-auto shrink-0 text-[11px] ${tone.textClass}`}>
+                          <span className={`ms-auto shrink-0 text-caption ${tone.textClass}`}>
                             {tone.label}
                           </span>
                           {canJump ? (
@@ -1400,12 +1454,12 @@ export function LoomScheduleView({
                             </div>
                           )}
                           {run.status === "failed" && run.error ? (
-                            <p className="truncate px-1.5 text-[11px] text-destructive">
-                              {normalizeRunError(run.error, translateRunError, "zh-CN").summary}
+                            <p className="truncate px-1.5 text-caption text-destructive">
+                              {normalizeRunError(run.error, translateRunError, i18n.locale).summary}
                             </p>
                           ) : null}
                           {delivery ? (
-                            <div className="flex items-center justify-between gap-2 px-1.5 text-[10px]">
+                            <div className="flex items-center justify-between gap-2 px-1.5 text-caption">
                               <span
                                 className={
                                   delivery.status === "sent"
@@ -1414,8 +1468,10 @@ export function LoomScheduleView({
                                 }
                               >
                                 {delivery.status === "sent"
-                                  ? `已投递 · ${delivery.targetLabel}`
-                                  : `投递失败${delivery.error ? `（${delivery.error}）` : ""}`}
+                                  ? t`Delivered · ${delivery.targetLabel}`
+                                  : delivery.error
+                                    ? t`Delivery failed (${delivery.error})`
+                                    : t`Delivery failed`}
                               </span>
                               {delivery.status === "failed" ? (
                                 <button
@@ -1427,7 +1483,9 @@ export function LoomScheduleView({
                                   className="inline-flex shrink-0 items-center gap-0.5 font-medium text-primary hover:underline disabled:opacity-50"
                                 >
                                   <RefreshCw className="size-2.5" aria-hidden="true" />
-                                  <span>{resendingRunId === run.id ? "重发中…" : "重发"}</span>
+                                  <span>
+                                    {resendingRunId === run.id ? t`Resending…` : t`Resend`}
+                                  </span>
                                 </button>
                               ) : null}
                             </div>
@@ -1445,34 +1503,34 @@ export function LoomScheduleView({
                   type="button"
                   disabled={busyIds.has(selectedRoutine.id)}
                   onClick={() => void handleRunNow(selectedRoutine)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary py-1.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-opacity hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-primary py-1.5 text-label font-medium text-primary-foreground shadow-xs transition-opacity hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
                 >
                   <Play className="size-3" aria-hidden="true" />
-                  <span>{busyIds.has(selectedRoutine.id) ? "处理中…" : "立即运行"}</span>
+                  <span>{busyIds.has(selectedRoutine.id) ? t`Running…` : t`Run Now`}</span>
                 </button>
                 <button
                   type="button"
                   disabled={busyIds.has(selectedRoutine.id)}
                   onClick={() => void handleToggleActive(selectedRoutine)}
-                  className="inline-flex items-center justify-center gap-1 rounded-full bg-muted px-3 py-1.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted/80 disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 rounded-full bg-muted px-3 py-1.5 text-label font-medium text-foreground transition-colors hover:bg-muted/80 disabled:opacity-50 whitespace-nowrap"
                 >
                   {selectedRoutine.active ? (
                     <>
                       <Pause className="size-3" aria-hidden="true" />
-                      <span>暂停</span>
+                      <span>{t`Pause`}</span>
                     </>
                   ) : (
                     <>
                       <Play className="size-3" aria-hidden="true" />
-                      <span>启用</span>
+                      <span>{t`Enable`}</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="border-t border-border/50 pt-3.5 text-center text-[12px] text-muted-foreground">
-              选择任意日程卡片查看详情与运行记录
+            <div className="border-t border-border/50 pt-3.5 text-center text-label text-muted-foreground">
+              {t`Select any schedule card to view details and run history`}
             </div>
           )}
         </aside>
@@ -1503,6 +1561,7 @@ export function LoomScheduleView({
         onSubmit={handleModalSubmit}
         onDelete={handleModalDelete}
       />
+      {confirmDialog}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import type {
   Bot,
   BotTemplateListing,
@@ -9,9 +9,9 @@ import type {
 import { BOT_COLOR_LIST, mcpServerConnection } from "@opendesignbot/contracts";
 import type { connectedAppMarks } from "@opendesignbot/core";
 import {
+  CROODLES_TOP_COLORS,
   catalogItemKey,
   connectionSharingOrganization,
-  CROODLES_TOP_COLORS,
   croodlesSpecFromIdentity,
   customMcpServerInput,
   encodeCroodlesAvatarValue,
@@ -24,13 +24,15 @@ import {
 import {
   BotAvatar,
   Button,
+  Checkbox,
   FailureStateCard,
   humanizeUiError,
   InlineFieldError,
+  ListSearchInput,
   Spinner,
 } from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LucideIcon as LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -47,8 +49,9 @@ import {
   UserPlus,
   Wand2,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useBotTemplateCopy } from "../../../components/bot-templates/bot-template-copy";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import type {
   ManagedAppLink,
   PluginSelection,
@@ -168,7 +171,7 @@ function AppNativeLogo({
   return (
     <span
       aria-hidden="true"
-      className={`${box} grid shrink-0 place-items-center border border-border/60 bg-secondary text-[14px] font-semibold text-foreground`}
+      className={`${box} grid shrink-0 place-items-center border border-border/60 bg-secondary text-body font-semibold text-foreground`}
     >
       {Array.from(name)[0]?.toUpperCase() ?? "M"}
     </span>
@@ -250,7 +253,7 @@ function TemplateActionButton({
       ) : (
         <Plus className="size-3.5" />
       )}
-      <span>{open.pending ? "入驻中…" : installed ? "已入驻" : "雇佣"}</span>
+      <span>{open.pending ? t`Adding…` : installed ? t`Added` : t`Hire`}</span>
     </button>
   );
 }
@@ -336,7 +339,6 @@ export function LoomMarketplaceView({
   const [previewSkill, setPreviewSkill] = useState<LoomCuratedSkill | null>(null);
   const [installingSkillId, setInstallingSkillId] = useState<string | null>(null);
   const [deletingSkillId, setDeletingSkillId] = useState<string | null>(null);
-  const [confirmDeleteSkillId, setConfirmDeleteSkillId] = useState<string | null>(null);
   const [skillActionError, setSkillActionError] = useState<string | null>(null);
   const [savingSkillAssign, setSavingSkillAssign] = useState(false);
   const [skillAssignDialog, setSkillAssignDialog] = useState<
@@ -441,6 +443,43 @@ export function LoomMarketplaceView({
       ) ?? null
     );
   }, [catalog, detailKey]);
+
+  const mainScrollRef = useRef<HTMLElement>(null);
+  const savedListScrollTopRef = useRef(0);
+  const prevDetailOpenRef = useRef(false);
+  const isDetailOpen = Boolean(plugin || detailItem);
+
+  useLayoutEffect(() => {
+    const wasOpen = prevDetailOpenRef.current;
+    prevDetailOpenRef.current = isDetailOpen;
+    const scroller = mainScrollRef.current;
+    if (!scroller) return;
+
+    if (!wasOpen && isDetailOpen) {
+      scroller.scrollTop = 0;
+      return undefined;
+    }
+
+    if (wasOpen && !isDetailOpen) {
+      const targetTop = savedListScrollTopRef.current;
+      const applyScroll = () => {
+        if (mainScrollRef.current) {
+          mainScrollRef.current.scrollTop = targetTop;
+        }
+      };
+      applyScroll();
+      const rafId = window.requestAnimationFrame(applyScroll);
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    return undefined;
+  }, [isDetailOpen]);
+
+  useEffect(() => {
+    savedListScrollTopRef.current = 0;
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   const curatedAppNames = useMemo(
     () => new Set(LOOM_CURATED_APPS.map((app) => app.name.toLowerCase())),
@@ -757,7 +796,6 @@ export function LoomMarketplaceView({
         description: assistant.summary,
         instructions: assistant.instructions,
         ...(assignedColor ? { color: assignedColor } : {}),
-        notifyOnFinish: true,
       });
       await queryClient.invalidateQueries({ queryKey: queries.bots.list.key() });
       onOpenBot(bot);
@@ -916,7 +954,15 @@ export function LoomMarketplaceView({
     }
   }
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
   async function handleUninstallOfficialSkill(skill: LoomCuratedSkill) {
+    const ok = await confirm({
+      title: t`Remove skill "${skill.title}"?`,
+      description: t`This will disable the skill for all assigned assistants (the official skill remains available to reinstall anytime).`,
+      confirmLabel: t`Remove`,
+    });
+    if (!ok) return;
     setDeletingSkillId(skill.id);
     setSkillActionError(null);
     try {
@@ -943,6 +989,12 @@ export function LoomMarketplaceView({
   }
 
   async function handleDeletePersonalSkill(skill: { id: string; name: string }) {
+    const ok = await confirm({
+      title: t`Delete personal skill "${skill.name}"?`,
+      description: t`This will permanently delete the personal skill and remove it from all assigned assistants. This cannot be undone.`,
+      confirmLabel: t`Delete`,
+    });
+    if (!ok) return;
     setDeletingSkillId(skill.id);
     setSkillActionError(null);
     try {
@@ -951,7 +1003,6 @@ export function LoomMarketplaceView({
         queryClient.invalidateQueries({ queryKey: queries.agentSkills.key() }),
         queryClient.invalidateQueries({ queryKey: ["loom", "bot-skills"] }),
       ]);
-      setConfirmDeleteSkillId(null);
     } catch (err) {
       setSkillActionError(errorText(err, t`Could not delete skill`));
     } finally {
@@ -1050,21 +1101,21 @@ export function LoomMarketplaceView({
             <AppNativeLogo name={app.name} logo={app.logo} />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h3 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+                <h3 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
                   {app.name}
                 </h3>
-                <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-caption text-muted-foreground">
                   MCP
                 </span>
               </div>
-              <span className="text-[12px] text-muted-foreground">{app.categoryLabel}</span>
+              <span className="text-label text-muted-foreground">{app.categoryLabel}</span>
             </div>
           </div>
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleConnectCuratedApp(app)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 disabled:opacity-60 ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 disabled:opacity-60 ${
               connected
                 ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
                 : pendingAuth
@@ -1081,18 +1132,26 @@ export function LoomMarketplaceView({
             ) : (
               <Plus className="size-3.5" />
             )}
-            <span>{busy ? "连接中…" : connected ? "已连接" : pendingAuth ? "去授权" : "连接"}</span>
+            <span>
+              {busy
+                ? t`Connecting…`
+                : connected
+                  ? t`Connected`
+                  : pendingAuth
+                    ? t`Authorize`
+                    : t`Connect`}
+            </span>
           </button>
         </div>
 
-        <p className="line-clamp-2 flex-1 text-[12px] leading-[18px] text-muted-foreground">
+        <p className="line-clamp-2 flex-1 text-label leading-[18px] text-muted-foreground">
           {app.description}
         </p>
 
         <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
-          <span className="truncate font-mono text-[11.5px] text-muted-foreground">{host}</span>
-          <span className="shrink-0 text-[11.5px] font-medium text-muted-foreground">
-            {app.auth === "oauth" ? "OAuth 授权" : "免密直连"}
+          <span className="truncate font-mono text-label text-muted-foreground">{host}</span>
+          <span className="shrink-0 text-label font-medium text-muted-foreground">
+            {app.auth === "oauth" ? t`OAuth` : t`Direct`}
           </span>
         </div>
       </article>
@@ -1107,8 +1166,8 @@ export function LoomMarketplaceView({
       {!embedded && shellTopBar ? (
         <ShellTopBarSlot owner="marketplace">
           <div className="app-no-drag flex min-w-0 items-center gap-3">
-            <span className="shrink-0 text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
-              <Trans>Marketplace</Trans>
+            <span className="shrink-0 text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
+              {t`Marketplace`}
             </span>
           </div>
           <div />
@@ -1121,7 +1180,7 @@ export function LoomMarketplaceView({
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between px-1.5 pt-1">
               <h1 className="text-heading3 font-semibold text-foreground">
-                <Trans>Marketplace</Trans>
+                {t`Marketplace`}
               </h1>
               <span className="rounded-full bg-card/85 px-2 py-0.5 font-mono text-caption tabular-nums text-muted-foreground">
                 3
@@ -1166,7 +1225,15 @@ export function LoomMarketplaceView({
       ) : null}
 
       {/* Main Scrollable Marketplace Content */}
-      <main className="rk-scroll relative z-10 min-w-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6 pb-12 sm:px-8">
+      <main
+        ref={mainScrollRef}
+        onScroll={(e) => {
+          if (!isDetailOpen) {
+            savedListScrollTopRef.current = e.currentTarget.scrollTop;
+          }
+        }}
+        className="rk-scroll relative z-10 min-w-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6 pb-12 sm:px-8"
+      >
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
           {plugin ? (
             <div className="space-y-4">
@@ -1178,7 +1245,7 @@ export function LoomMarketplaceView({
                 className="-ms-2 text-muted-foreground hover:text-foreground"
               >
                 <ChevronLeft className="size-4" />
-                <Trans>Back to Marketplace</Trans>
+                {t`Back to Marketplace`}
               </Button>
               <div className="rounded-2xl border border-border/60 bg-card/95 p-6 shadow-[0_12px_40px_rgba(20,21,24,0.05)] dark:shadow-none">
                 <PluginDetail
@@ -1204,1250 +1271,1082 @@ export function LoomMarketplaceView({
                 onBack={() => setDetailKey(null)}
               />
             </div>
-          ) : (
-            <>
-              {/* TAB 1: APPS — Ethereal Mist 应用与 MCP 连接 */}
-              {activeTab === "apps" ? (
-                <section
-                  role="tabpanel"
-                  aria-label="应用与 MCP 连接"
-                  className="flex flex-col gap-6"
-                >
-                  {/* Hero Header & Connection Scope Switcher */}
-                  <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-2.5">
-                        <h2 className="text-[22px] leading-[28px] font-semibold tracking-[-0.44px] text-foreground">
-                          应用与 MCP 连接
-                        </h2>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                          <span>已连接</span>
-                          <span className="font-medium text-foreground">{connectedAppsCount}</span>
-                          <span>个</span>
-                        </span>
-                      </div>
-                      <p className="text-[14px] leading-[21px] text-muted-foreground">
-                        为你的设计数字员工接入外部工具与 MCP
-                        服务，让画布直接读取设计稿、文档与项目进度。
-                      </p>
+          ) : null}
+
+          <div
+            className={isDetailOpen ? "hidden" : "flex flex-col gap-6"}
+            aria-hidden={isDetailOpen ? true : undefined}
+          >
+            {/* TAB 1: APPS */}
+            {activeTab === "apps" ? (
+              <section
+                role="tabpanel"
+                aria-label={t`Apps & MCP Connections`}
+                className="flex flex-col gap-6"
+              >
+                {/* Hero Header & Connection Scope Switcher */}
+                <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="text-heading2 leading-[28px] font-semibold tracking-[-0.44px] text-foreground">
+                        {t`Apps & MCP Connections`}
+                      </h2>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 font-mono text-label text-muted-foreground tabular-nums">
+                        <span>{t`Connected`}</span>
+                        <span className="font-medium text-foreground">{connectedAppsCount}</span>
+                      </span>
                     </div>
+                    <p className="text-body leading-[21px] text-muted-foreground">
+                      {t`Connect external tools and MCP services so your design assistants can read design files, docs, and project status directly from the canvas.`}
+                    </p>
+                  </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                      <div
-                        role="tablist"
-                        aria-label="连接状态筛选"
-                        className="inline-flex items-center rounded-full border border-border/70 bg-card p-1 shadow-2xs dark:shadow-none"
-                      >
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={appScope === "all"}
-                          onClick={() => setAppScope("all")}
-                          className={`rounded-full px-3.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                            appScope === "all"
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          全部
-                        </button>
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={appScope === "connected"}
-                          onClick={() => setAppScope("connected")}
-                          className={`rounded-full px-3.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                            appScope === "connected"
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          已连接
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenCustomMcp(true)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
-                      >
-                        <Plus className="size-4" aria-hidden="true" />
-                        <span>添加自定义 MCP</span>
-                      </button>
-                    </div>
-                  </header>
-
-                  {/* Search & Category Filter Bar */}
-                  <div className="flex flex-col gap-3">
-                    <div className="relative flex w-full items-center rounded-full border border-border/80 bg-card px-4 py-2.5 shadow-2xs transition-colors duration-120 focus-within:border-foreground dark:shadow-none">
-                      <Search
-                        className="mr-2.5 size-[18px] shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="search"
-                        value={browse.query}
-                        onChange={(event) => browse.setQuery(event.target.value)}
-                        aria-label={t`Search apps`}
-                        placeholder="搜索应用名称、MCP 服务地址或能力（如：Figma、Notion、Linear、GitHub）…"
-                        className="w-full border-0 bg-transparent p-0 text-[14px] leading-[21px] text-foreground placeholder:text-muted-foreground/75 focus:outline-none"
-                      />
-                    </div>
-
-                    <fieldset
-                      className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
-                      aria-label="按应用分类筛选"
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                    <div
+                      role="tablist"
+                      aria-label={t`Connection status filter`}
+                      className="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
                     >
                       <button
                         type="button"
-                        onClick={() => setAppCategory("all")}
-                        className={`rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                          appCategory === "all"
+                        role="tab"
+                        aria-selected={appScope === "all"}
+                        onClick={() => setAppScope("all")}
+                        className={`rounded-full px-3.5 py-1 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                          appScope === "all"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {t`All`}
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={appScope === "connected"}
+                        onClick={() => setAppScope("connected")}
+                        className={`rounded-full px-3.5 py-1 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                          appScope === "connected"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {t`Connected`}
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenCustomMcp(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span>{t`Add Custom MCP`}</span>
+                    </button>
+                  </div>
+                </header>
+
+                {/* Search & Category Filter Bar */}
+                <div className="flex flex-col gap-3">
+                  <ListSearchInput
+                    query={browse.query}
+                    setQuery={browse.setQuery}
+                    label={t`Search apps`}
+                    placeholder={t`Search app names, MCP endpoints, or capabilities (e.g. Figma, Notion, Linear, GitHub)…`}
+                    shape="pill"
+                    size="lg"
+                    surface="card"
+                  />
+
+                  <fieldset
+                    className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
+                    aria-label={t`Filter by app category`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAppCategory("all")}
+                      className={`rounded-full px-3 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                        appCategory === "all"
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {t`All ${totalAppsCount}`}
+                    </button>
+                    {LOOM_CURATED_APP_CATEGORIES.map((cat) => {
+                      const count = LOOM_CURATED_APPS.filter((a) => a.category === cat.id).length;
+                      const active = appCategory === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setAppCategory(active ? "all" : cat.id)}
+                          className={`rounded-full px-3 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                            active
+                              ? "bg-primary text-primary-foreground"
+                              : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {`${cat.label} ${count}`}
+                        </button>
+                      );
+                    })}
+                    {connectorPlugins.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAppCategory(appCategory === "extensions" ? "all" : "extensions")
+                        }
+                        className={`rounded-full px-3 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                          appCategory === "extensions"
                             ? "bg-primary text-primary-foreground"
                             : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        {`全部 ${totalAppsCount}`}
+                        {t`Extensions ${connectorPlugins.length}`}
                       </button>
-                      {LOOM_CURATED_APP_CATEGORIES.map((cat) => {
-                        const count = LOOM_CURATED_APPS.filter((a) => a.category === cat.id).length;
-                        const active = appCategory === cat.id;
+                    ) : null}
+                  </fieldset>
+                </div>
+
+                {appActionMessage ? (
+                  appActionMessage.kind === "error" ? (
+                    <FailureStateCard
+                      variant="bar"
+                      error={appActionMessage.text}
+                      reason={humanizeUiError(appActionMessage.text)}
+                    />
+                  ) : (
+                    <div className="rounded-2xl border border-border/60 bg-card px-4 py-2.5 text-body-sm text-foreground">
+                      {appActionMessage.text}
+                    </div>
+                  )
+                ) : null}
+
+                {catalogError || loadError ? (
+                  <div className="rounded-2xl border border-border/50 bg-card/70 px-4 py-2 text-body-sm text-muted-foreground">
+                    {catalogError ?? loadError}
+                  </div>
+                ) : null}
+
+                {/* Active & Pending Configured MCP Channels Strip */}
+                {appCategory === "all" && !browse.searching && mcpServers.length > 0 ? (
+                  <section aria-label={t`Configured connections`} className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-body font-semibold text-foreground">{t`Configured Channels`}</h3>
+                        <span className="rounded-full border border-border/60 bg-card px-2 py-0.5 font-mono text-label text-muted-foreground tabular-nums">
+                          {mcpServers.length}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onOpenCustomMcp(false)}
+                        className="text-label font-medium text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        {t`Manage all channels`}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {mcpServers.map((server) => {
+                        const ok = mcpServerConnection(server) === "connected";
+                        const matchedCurated = curatedAppByEndpoint.get(
+                          normalizeEndpoint(server.endpoint),
+                        );
+                        return (
+                          <article
+                            key={server.id}
+                            className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-4 py-3.5 shadow-2xs dark:shadow-none"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              {matchedCurated ? (
+                                <AppNativeLogo
+                                  name={matchedCurated.name}
+                                  logo={matchedCurated.logo}
+                                  size="sm"
+                                />
+                              ) : (
+                                <PluginLogo
+                                  name={server.name}
+                                  site={server.endpoint ?? null}
+                                  defer
+                                />
+                              )}
+                              <div className="flex min-w-0 flex-col">
+                                <div className="flex items-center gap-2">
+                                  <span className="truncate text-body font-semibold text-foreground">
+                                    {server.name}
+                                  </span>
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background px-2 py-0.5 text-label font-medium text-foreground">
+                                    <span
+                                      className={`size-1.5 rounded-full ${
+                                        ok ? "bg-emerald-500" : "bg-amber-500"
+                                      }`}
+                                      aria-hidden="true"
+                                    />
+                                    <span>{ok ? t`Active` : t`Needs Auth`}</span>
+                                  </span>
+                                </div>
+                                <span className="truncate font-mono text-label text-muted-foreground">
+                                  {server.transport === "stdio"
+                                    ? (server.command ?? "stdio")
+                                    : (server.endpoint ?? "MCP")}
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                matchedCurated && !ok
+                                  ? void handleConnectCuratedApp(matchedCurated)
+                                  : onOpenCustomMcp()
+                              }
+                              className={`shrink-0 rounded-full px-3.5 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                                ok
+                                  ? "border border-border/70 bg-background text-foreground hover:bg-secondary"
+                                  : "bg-primary text-primary-foreground hover:opacity-90"
+                              }`}
+                            >
+                              {ok ? t`Configure` : t`Authorize`}
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ) : null}
+
+                {/* Main 3-Column Connector Directory Grid */}
+                {filteredCuratedApps.length > 0 ? (
+                  <section aria-label={t`Available apps and MCP services`} className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-body font-semibold text-foreground">
+                        {appScope === "connected" ? t`Connected Apps` : t`All Connectors`}
+                      </h3>
+                      <span className="font-mono text-label text-muted-foreground tabular-nums">
+                        {filteredCuratedApps.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredCuratedApps.map(renderCuratedAppCard)}
+                    </div>
+                  </section>
+                ) : null}
+
+                {/* Extra Managed Catalog Apps (if configured) */}
+                {extraCatalogItems.length > 0 && appScope === "all" ? (
+                  <section className="flex flex-col gap-3">
+                    <div className="flex items-baseline gap-2">
+                      <h3 className="text-body font-semibold text-foreground">{t`More Managed Integrations`}</h3>
+                      <span className="font-mono text-label text-muted-foreground tabular-nums">
+                        {extraCatalogItems.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {extraCatalogItems.map((item) => {
+                        const key = catalogItemKey(item);
+                        const connected = itemConnected(item);
+                        const connecting = pending === key;
+                        return (
+                          <article
+                            key={key}
+                            className={`flex h-full flex-col gap-3.5 rounded-2xl border bg-card p-4 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:shadow-[0_12px_28px_rgba(20,21,24,0.07)] dark:shadow-none ${
+                              connected
+                                ? "border-primary/25 hover:border-primary/40"
+                                : "border-border/65 hover:border-border"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => openApp(item)}
+                                className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none"
+                              >
+                                <PluginLogo name={item.name} logo={item.logo} site={null} defer />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="truncate text-body font-semibold text-foreground">
+                                      {item.name}
+                                    </span>
+                                    <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-caption text-muted-foreground">
+                                      OAuth
+                                    </span>
+                                  </div>
+                                  <span className="text-label text-muted-foreground">{t`Managed App`}</span>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={connecting}
+                                onClick={() =>
+                                  connected || organizationName ? openApp(item) : void connect(item)
+                                }
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                                  connected
+                                    ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
+                                    : "bg-primary text-primary-foreground shadow-2xs hover:opacity-90 dark:shadow-none"
+                                }`}
+                              >
+                                {connecting ? (
+                                  <Spinner className="size-3.5" />
+                                ) : connected ? (
+                                  <Check className="size-3.5" />
+                                ) : (
+                                  <Plus className="size-3.5" />
+                                )}
+                                <span>
+                                  {connecting ? t`Connecting…` : connected ? t`Connected` : t`Connect`}
+                                </span>
+                              </button>
+                            </div>
+                            {item.description ? (
+                              <p className="line-clamp-2 flex-1 text-label leading-[18px] text-muted-foreground">
+                                {item.description}
+                              </p>
+                            ) : null}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ) : null}
+
+                {/* Connector Plugins from Marketplace Registries */}
+                {(appCategory === "all" || appCategory === "extensions") &&
+                filteredConnectorPlugins.length > 0 ? (
+                  <section className="flex flex-col gap-3">
+                    <div className="flex items-baseline gap-2">
+                      <h3 className="text-body font-semibold text-foreground">{t`Extension Connector Plugins`}</h3>
+                      <span className="font-mono text-label text-muted-foreground tabular-nums">
+                        {filteredConnectorPlugins.length}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredConnectorPlugins.map((entry) => {
+                        const installed = pluginInstalls.some(
+                          (row) => row.source === entry.installedSource,
+                        );
+                        return (
+                          <article
+                            key={entry.installedSource}
+                            className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-4 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:border-border hover:shadow-[0_12px_28px_rgba(20,21,24,0.07)] dark:shadow-none"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => openPlugin(pluginSelection(entry), "apps")}
+                                className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none"
+                              >
+                                <PluginLogo
+                                  name={entry.displayName}
+                                  logo={entry.logo}
+                                  site={entry.homepage}
+                                  defer
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <span className="block truncate text-body font-semibold text-foreground">
+                                    {entry.displayName}
+                                  </span>
+                                  <span className="font-mono text-label text-muted-foreground">
+                                    {entry.registry}
+                                  </span>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openPlugin(pluginSelection(entry), "apps")}
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                                  installed
+                                    ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
+                                    : "bg-primary text-primary-foreground shadow-2xs hover:opacity-90 dark:shadow-none"
+                                }`}
+                              >
+                                {installed ? (
+                                  <Check className="size-3.5" />
+                                ) : (
+                                  <Plus className="size-3.5" />
+                                )}
+                                <span>{installed ? t`Connected` : t`Connect`}</span>
+                              </button>
+                            </div>
+                            {entry.description ? (
+                              <p className="line-clamp-2 flex-1 text-label leading-[18px] text-muted-foreground">
+                                {entry.description}
+                              </p>
+                            ) : null}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ) : null}
+
+                {!loading &&
+                filteredCuratedApps.length === 0 &&
+                filteredConnectorPlugins.length === 0 &&
+                (appScope === "connected" || extraCatalogItems.length === 0) ? (
+                  <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-12 text-center">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                      <Search className="size-5" strokeWidth={1.75} />
+                    </span>
+                    <p className="text-body font-semibold text-foreground">
+                      {appScope === "connected"
+                        ? t`No connected apps yet`
+                        : t`No matching apps or MCP services`}
+                    </p>
+                    <p className="max-w-sm text-body-sm text-muted-foreground">
+                      {appScope === "connected"
+                        ? t`Switch back to "All" to connect tools in one click, or click "Add Custom MCP" above.`
+                        : t`Try switching category filters or keywords, or click "Add Custom MCP" above to connect a private service.`}
+                    </p>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* TAB 2: ASSISTANTS */}
+            {activeTab === "assistants" ? (
+              <section
+                role="tabpanel"
+                aria-label={t`Design Assistants`}
+                className="mx-auto flex w-full max-w-[1040px] flex-col gap-6"
+              >
+                {/* Hero Header, Scope Switcher & New Employee CTA */}
+                <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h2 className="text-heading2 leading-[28px] font-semibold tracking-[-0.44px] text-foreground">
+                        {t`Design Assistants`}
+                      </h2>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 text-label text-muted-foreground">
+                        <span>{t`Active in workspace`}</span>
+                        <span className="font-mono font-medium tabular-nums text-foreground">
+                          {activeWorkspaceBotsCount}
+                        </span>
+                      </span>
+                    </div>
+                    <p className="text-body leading-[21px] text-muted-foreground">
+                      {t`AI design partners with dedicated aesthetic standards, skill sets, and project memory — add them to your workspace in one click.`}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                    <div
+                      role="tablist"
+                      aria-label={t`Source filter`}
+                      className="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
+                    >
+                      {(
+                        [
+                          { id: "all", label: t`All` },
+                          { id: "verified", label: t`Official`, verifiedIcon: true },
+                          { id: "public", label: t`Team Shared` },
+                        ] as const
+                      ).map((item) => {
+                        const active = assistantFilter === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setAssistantFilter(item.id)}
+                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                              active
+                                ? "bg-primary text-primary-foreground"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {"verifiedIcon" in item ? <BadgeCheck className="size-3.5" /> : null}
+                            <span>{item.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {onCreateBot ? (
+                      <button
+                        type="button"
+                        data-testid="marketplace-create-bot"
+                        onClick={onCreateBot}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-label font-medium whitespace-nowrap text-foreground shadow-2xs transition-colors duration-120 hover:bg-secondary dark:shadow-none"
+                      >
+                        <UserPlus className="size-4" aria-hidden="true" />
+                        <span>{t`New Assistant`}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </header>
+
+                {/* Search & Role Category Bar */}
+                <div className="flex flex-col gap-3">
+                  <ListSearchInput
+                    query={assistantQuery}
+                    setQuery={setAssistantQuery}
+                    label={t`Search assistants`}
+                    placeholder={t`Search assistant names, specialties, or skills (e.g. brand palette, storyboard, prototype)…`}
+                    shape="pill"
+                    size="lg"
+                    surface="card"
+                  />
+
+                  <fieldset
+                    className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
+                    aria-label={t`Filter by design role`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAssistantRole("all")}
+                      className={`rounded-full px-3 py-1.5 text-label font-medium transition-colors duration-120 ${
+                        assistantRole === "all"
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {t`All Roles`}
+                    </button>
+                    {LOOM_CURATED_ASSISTANT_ROLES.map((roleOpt) => {
+                      const active = assistantRole === roleOpt.id;
+                      return (
+                        <button
+                          key={roleOpt.id}
+                          type="button"
+                          onClick={() => setAssistantRole(active ? "all" : roleOpt.id)}
+                          className={`rounded-full px-3 py-1.5 text-label font-medium transition-colors duration-120 ${
+                            active
+                              ? "bg-primary text-primary-foreground"
+                              : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {roleOpt.label}
+                        </button>
+                      );
+                    })}
+                  </fieldset>
+                </div>
+
+                <InlineFieldError message={templateError ? humanizeUiError(templateError) : null} />
+
+                {/* Digital Employee 2-Column Grid */}
+                {filteredCuratedAssistants.length > 0 || filteredTemplates.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    {filteredCuratedAssistants.map((assistant) => {
+                      const matchedBot = availableBots.find(
+                        (b) => b.name === assistant.name && !b.archivedAt,
+                      );
+                      const installed = Boolean(matchedBot);
+                      const busy = creatingAssistantId === assistant.id;
+                      const avatarColor =
+                        matchedBot?.color ||
+                        randomAvatarSpec.curatedColorById.get(assistant.id) ||
+                        "";
+                      const avatarIdentity = matchedBot?.id || `curated-${assistant.id}`;
+                      return (
+                        <article
+                          key={assistant.id}
+                          data-testid={`curated-assistant-${assistant.id}`}
+                          className="group flex h-full flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:border-border hover:shadow-[0_10px_28px_rgba(20,21,24,0.07)] dark:shadow-none"
+                        >
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background/70">
+                                  <BotAvatar
+                                    color={avatarColor}
+                                    avatarSet={matchedBot?.avatarSet}
+                                    identity={avatarIdentity}
+                                    size={42}
+                                  />
+                                  <span
+                                    className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
+                                    title={t`Ready`}
+                                  />
+                                </div>
+                                <div className="flex min-w-0 flex-col">
+                                  <div className="flex items-center gap-1.5">
+                                    <h3 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+                                      {assistant.name}
+                                    </h3>
+                                    {assistant.verified ? (
+                                      <BadgeCheck
+                                        className="size-[15px] shrink-0 text-muted-foreground"
+                                        aria-label={t`Official`}
+                                      />
+                                    ) : null}
+                                  </div>
+                                  <span className="font-mono text-label leading-[18px] text-muted-foreground">
+                                    {assistant.handle}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleAddCuratedAssistant(assistant)}
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 disabled:opacity-60 ${
+                                  installed
+                                    ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
+                                    : "bg-primary text-primary-foreground shadow-2xs hover:opacity-90 dark:shadow-none"
+                                }`}
+                              >
+                                {busy ? (
+                                  <Spinner className="size-3.5" />
+                                ) : installed ? (
+                                  <Check className="size-3.5" />
+                                ) : (
+                                  <Plus className="size-3.5" />
+                                )}
+                                <span>{busy ? t`Adding…` : installed ? t`Added` : t`Hire`}</span>
+                              </button>
+                            </div>
+
+                            <p className="line-clamp-2 text-body-sm leading-[19px] text-muted-foreground">
+                              {assistant.summary}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
+                            {assistant.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-full bg-background px-2.5 py-0.5 text-label font-medium text-muted-foreground dark:bg-secondary/60"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                            <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-label text-muted-foreground tabular-nums">
+                              {assistant.skillsCount} skills
+                            </span>
+                          </div>
+                        </article>
+                      );
+                    })}
+
+                    {filteredTemplates.map((template, index) => {
+                      const { name, summary } = copyTemplate(template);
+                      const matchedBot = template.botId
+                        ? availableBots.find((b) => b.id === template.botId && !b.archivedAt)
+                        : undefined;
+                      const avatarColor =
+                        matchedBot?.color ||
+                        buildRandomBotAvatarValue(
+                          randomAvatarSpec.shuffledColors,
+                          `template-${template.id}`,
+                          LOOM_CURATED_ASSISTANTS.length + index,
+                        );
+                      const avatarIdentity = matchedBot?.id || `template-${template.id}`;
+                      return (
+                        <article
+                          key={template.id}
+                          data-testid="marketplace-assistant-card"
+                          className="group flex h-full flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:border-border hover:shadow-[0_10px_28px_rgba(20,21,24,0.07)] dark:shadow-none"
+                        >
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background/70">
+                                  <BotAvatar
+                                    color={avatarColor}
+                                    avatarSet={matchedBot?.avatarSet}
+                                    identity={avatarIdentity}
+                                    size={42}
+                                  />
+                                  <span
+                                    className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
+                                    title={t`Ready`}
+                                  />
+                                </div>
+                                <div className="flex min-w-0 flex-col">
+                                  <div className="flex items-center gap-1.5">
+                                    <h3 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+                                      {name}
+                                    </h3>
+                                    <BadgeCheck
+                                      className="size-[15px] shrink-0 text-muted-foreground"
+                                      aria-label={t`Official`}
+                                    />
+                                  </div>
+                                  <span className="font-mono text-label leading-[18px] text-muted-foreground">
+                                    @studio/{template.id}
+                                  </span>
+                                </div>
+                              </div>
+                              <TemplateActionButton
+                                template={template}
+                                localizedName={name}
+                                onOpenBot={onOpenBot}
+                                onChanged={() => void templatesQuery.refetch()}
+                                onError={setTemplateError}
+                              />
+                            </div>
+
+                            <p className="line-clamp-2 text-body-sm leading-[19px] text-muted-foreground">
+                              {summary}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
+                            <span className="rounded-full bg-background px-2.5 py-0.5 text-label font-medium text-muted-foreground dark:bg-secondary/60">
+                              {t`Official Template`}
+                            </span>
+                            <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-label text-muted-foreground tabular-nums">
+                              {template.skills.length} skills
+                            </span>
+                            {template.routines.length > 0 ? (
+                              <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-label text-muted-foreground tabular-nums">
+                                {template.routines.length} routines
+                              </span>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-12 text-center">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                      <Search className="size-5" strokeWidth={1.75} />
+                    </span>
+                    <p className="text-body-sm text-muted-foreground">
+                      {t`No matching assistants found. Try another keyword or switch role filters.`}
+                    </p>
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {/* TAB 3: SKILLS — Official & Mine Visual Skill Gallery */}
+            {activeTab === "skills" ? (
+              <section role="tabpanel" aria-label={t`Design Skills`} className="flex flex-col gap-6">
+                {/* Hero Header & Top 2-Tab Scope Switcher (Official / Mine) */}
+                <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="text-heading2 leading-[28px] font-semibold tracking-[-0.44px] text-foreground">
+                        {t`Design Skills`}
+                      </h2>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 font-mono text-label text-muted-foreground tabular-nums">
+                        <span>{t`Installed`}</span>
+                        <span className="font-medium text-foreground">{enabledSkillsCount}</span>
+                      </span>
+                    </div>
+                    <p className="text-body leading-[21px] text-muted-foreground">
+                      {skillScope === "official"
+                        ? t`Equip your AI design partners with visual creation skills. Click any card to preview real outputs.`
+                        : t`Manage personal skills created with AI and official skills installed onto assistants.`}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                    <div
+                      role="tablist"
+                      aria-label={t`Skill scope switcher`}
+                      className="inline-flex items-center gap-0.5 rounded-full bg-muted p-0.5"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        data-testid="skills-scope-official"
+                        aria-selected={skillScope === "official"}
+                        onClick={() => {
+                          setSkillScope("official");
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                          skillScope === "official"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <BadgeCheck className="size-3.5" />
+                        <span>{t`Official`}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        data-testid="skills-scope-mine"
+                        aria-selected={skillScope === "mine"}
+                        onClick={() => {
+                          setSkillScope("mine");
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-label font-medium whitespace-nowrap transition-colors duration-120 ${
+                          skillScope === "mine"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span>{t`Mine`}</span>
+                        {myTotalSkillsCount > 0 ? (
+                          <span
+                            className={`rounded-full px-1.5 font-mono text-caption tabular-nums ${
+                              skillScope === "mine"
+                                ? "bg-primary-foreground/20 text-primary-foreground"
+                                : "bg-secondary text-muted-foreground"
+                            }`}
+                          >
+                            {myTotalSkillsCount}
+                          </span>
+                        ) : null}
+                      </button>
+                    </div>
+
+                    {onCreateSkillWithAi ? (
+                      <button
+                        type="button"
+                        data-testid="marketplace-create-skill"
+                        onClick={onCreateSkillWithAi}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
+                      >
+                        <Plus className="size-4" aria-hidden="true" />
+                        <span>{t`Create Skill`}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                </header>
+
+                {/* Search & Sub-Tab Filter Bar */}
+                <div className="flex flex-col gap-3">
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (canImportGithubSkill) {
+                        const source = skillQuery.trim().replace(/\/$/, "");
+                        openPlugin(
+                          {
+                            source,
+                            installedSource: source,
+                            name: source.split("/").pop() ?? source,
+                          },
+                          "skills",
+                        );
+                      }
+                    }}
+                    className="flex flex-wrap items-center gap-2.5"
+                  >
+                    <ListSearchInput
+                      query={skillQuery}
+                      setQuery={setSkillQuery}
+                      label={t`Search skills or paste GitHub link`}
+                      placeholder={
+                        skillScope === "official"
+                          ? t`Search official skills, output types, or visual styles (e.g. Slides, 3D Render, Landing Page), or paste a GitHub URL…`
+                          : t`Filter personal or installed skills…`
+                      }
+                      shape="pill"
+                      size="lg"
+                      surface="card"
+                      className="min-w-60 flex-1"
+                    />
+                    {canImportGithubSkill ? (
+                      <Button type="submit" variant="secondary" className="shrink-0 rounded-full">
+                        {t`Preview GitHub Skill Pack`}
+                      </Button>
+                    ) : null}
+                  </form>
+
+                  {skillScope === "official" ? (
+                    <fieldset
+                      className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
+                      aria-label={t`Filter by creative capability`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSkillCategory("all")}
+                        className={`rounded-full px-3 py-1.5 text-label font-medium transition-colors duration-120 ${
+                          skillCategory === "all"
+                            ? "bg-primary text-primary-foreground"
+                            : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {t`All Skills`}
+                      </button>
+                      {LOOM_CURATED_SKILL_CATEGORIES.map((cat) => {
+                        const active = skillCategory === cat.id;
                         return (
                           <button
                             key={cat.id}
                             type="button"
-                            onClick={() => setAppCategory(active ? "all" : cat.id)}
-                            className={`rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
+                            onClick={() => setSkillCategory(active ? "all" : cat.id)}
+                            className={`rounded-full px-3 py-1.5 text-label font-medium transition-colors duration-120 ${
                               active
                                 ? "bg-primary text-primary-foreground"
                                 : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
                             }`}
                           >
-                            {`${cat.label} ${count}`}
+                            {cat.label}
                           </button>
                         );
                       })}
-                      {connectorPlugins.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setAppCategory(appCategory === "extensions" ? "all" : "extensions")
-                          }
-                          className={`rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                            appCategory === "extensions"
-                              ? "bg-primary text-primary-foreground"
-                              : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {`扩展插件 ${connectorPlugins.length}`}
-                        </button>
-                      ) : null}
                     </fieldset>
-                  </div>
-
-                  {appActionMessage ? (
-                    appActionMessage.kind === "error" ? (
-                      <FailureStateCard
-                        variant="bar"
-                        error={appActionMessage.text}
-                        reason={humanizeUiError(appActionMessage.text)}
-                      />
-                    ) : (
-                      <div className="rounded-2xl border border-border/60 bg-card px-4 py-2.5 text-[13px] text-foreground">
-                        {appActionMessage.text}
-                      </div>
-                    )
-                  ) : null}
-
-                  {catalogError || loadError ? (
-                    <div className="rounded-2xl border border-border/50 bg-card/70 px-4 py-2 text-[13px] text-muted-foreground">
-                      {catalogError ?? loadError}
-                    </div>
-                  ) : null}
-
-                  {/* Active & Pending Configured MCP Channels Strip */}
-                  {appCategory === "all" && !browse.searching && mcpServers.length > 0 ? (
-                    <section aria-label="当前已配置连接" className="flex flex-col gap-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-[14px] font-semibold text-foreground">已配置通道</h3>
-                          <span className="rounded-full border border-border/60 bg-card px-2 py-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                            {mcpServers.length}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onOpenCustomMcp(false)}
-                          className="text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          管理全部通道
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {mcpServers.map((server) => {
-                          const ok = mcpServerConnection(server) === "connected";
-                          const matchedCurated = curatedAppByEndpoint.get(
-                            normalizeEndpoint(server.endpoint),
-                          );
-                          return (
-                            <article
-                              key={server.id}
-                              className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-4 py-3.5 shadow-2xs dark:shadow-none"
-                            >
-                              <div className="flex min-w-0 items-center gap-3">
-                                {matchedCurated ? (
-                                  <AppNativeLogo
-                                    name={matchedCurated.name}
-                                    logo={matchedCurated.logo}
-                                    size="sm"
-                                  />
-                                ) : (
-                                  <PluginLogo
-                                    name={server.name}
-                                    site={server.endpoint ?? null}
-                                    defer
-                                  />
-                                )}
-                                <div className="flex min-w-0 flex-col">
-                                  <div className="flex items-center gap-2">
-                                    <span className="truncate text-[14px] font-semibold text-foreground">
-                                      {server.name}
-                                    </span>
-                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background px-2 py-0.5 text-[11.5px] font-medium text-foreground">
-                                      <span
-                                        className={`size-1.5 rounded-full ${
-                                          ok ? "bg-emerald-500" : "bg-amber-500"
-                                        }`}
-                                        aria-hidden="true"
-                                      />
-                                      <span>{ok ? "运行中" : "待授权"}</span>
-                                    </span>
-                                  </div>
-                                  <span className="truncate font-mono text-[12px] text-muted-foreground">
-                                    {server.transport === "stdio"
-                                      ? (server.command ?? "stdio")
-                                      : (server.endpoint ?? "MCP")}
-                                  </span>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  matchedCurated && !ok
-                                    ? void handleConnectCuratedApp(matchedCurated)
-                                    : onOpenCustomMcp()
-                                }
-                                className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                                  ok
-                                    ? "border border-border/70 bg-background text-foreground hover:bg-secondary"
-                                    : "bg-primary text-primary-foreground hover:opacity-90"
-                                }`}
-                              >
-                                {ok ? "配置" : "完成授权"}
-                              </button>
-                            </article>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  ) : null}
-
-                  {/* Main 3-Column Connector Directory Grid */}
-                  {filteredCuratedApps.length > 0 ? (
-                    <section aria-label="可接入应用与 MCP 列表" className="flex flex-col gap-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-[14px] font-semibold text-foreground">
-                          {appScope === "connected" ? "已连接应用" : "全部连接器"}
-                        </h3>
-                        <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-                          {filteredCuratedApps.length}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {filteredCuratedApps.map(renderCuratedAppCard)}
-                      </div>
-                    </section>
-                  ) : null}
-
-                  {/* Extra Managed Catalog Apps (if configured) */}
-                  {extraCatalogItems.length > 0 && appScope === "all" ? (
-                    <section className="flex flex-col gap-3">
-                      <div className="flex items-baseline gap-2">
-                        <h3 className="text-[14px] font-semibold text-foreground">更多托管集成</h3>
-                        <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-                          {extraCatalogItems.length}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {extraCatalogItems.map((item) => {
-                          const key = catalogItemKey(item);
-                          const connected = itemConnected(item);
-                          const connecting = pending === key;
-                          return (
-                            <article
-                              key={key}
-                              className={`flex h-full flex-col gap-3.5 rounded-2xl border bg-card p-4 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:shadow-[0_12px_28px_rgba(20,21,24,0.07)] dark:shadow-none ${
-                                connected
-                                  ? "border-primary/25 hover:border-primary/40"
-                                  : "border-border/65 hover:border-border"
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => openApp(item)}
-                                  className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none"
-                                >
-                                  <PluginLogo name={item.name} logo={item.logo} site={null} defer />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="truncate text-[14px] font-semibold text-foreground">
-                                        {item.name}
-                                      </span>
-                                      <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-                                        OAuth
-                                      </span>
-                                    </div>
-                                    <span className="text-[12px] text-muted-foreground">
-                                      托管应用
-                                    </span>
-                                  </div>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={connecting}
-                                  onClick={() =>
-                                    connected || organizationName
-                                      ? openApp(item)
-                                      : void connect(item)
-                                  }
-                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                                    connected
-                                      ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
-                                      : "bg-primary text-primary-foreground shadow-2xs hover:opacity-90 dark:shadow-none"
-                                  }`}
-                                >
-                                  {connecting ? (
-                                    <Spinner className="size-3.5" />
-                                  ) : connected ? (
-                                    <Check className="size-3.5" />
-                                  ) : (
-                                    <Plus className="size-3.5" />
-                                  )}
-                                  <span>
-                                    {connecting ? "连接中…" : connected ? "已连接" : "连接"}
-                                  </span>
-                                </button>
-                              </div>
-                              {item.description ? (
-                                <p className="line-clamp-2 flex-1 text-[12px] leading-[18px] text-muted-foreground">
-                                  {item.description}
-                                </p>
-                              ) : null}
-                            </article>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  ) : null}
-
-                  {/* Connector Plugins from Marketplace Registries */}
-                  {(appCategory === "all" || appCategory === "extensions") &&
-                  filteredConnectorPlugins.length > 0 ? (
-                    <section className="flex flex-col gap-3">
-                      <div className="flex items-baseline gap-2">
-                        <h3 className="text-[14px] font-semibold text-foreground">
-                          扩展连接器插件
-                        </h3>
-                        <span className="font-mono text-[12px] text-muted-foreground tabular-nums">
-                          {filteredConnectorPlugins.length}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {filteredConnectorPlugins.map((entry) => {
-                          const installed = pluginInstalls.some(
-                            (row) => row.source === entry.installedSource,
-                          );
-                          return (
-                            <article
-                              key={entry.installedSource}
-                              className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-4 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:border-border hover:shadow-[0_12px_28px_rgba(20,21,24,0.07)] dark:shadow-none"
-                            >
-                              <div className="flex items-start justify-between gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => openPlugin(pluginSelection(entry), "apps")}
-                                  className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none"
-                                >
-                                  <PluginLogo
-                                    name={entry.displayName}
-                                    logo={entry.logo}
-                                    site={entry.homepage}
-                                    defer
-                                  />
-                                  <div className="min-w-0 flex-1">
-                                    <span className="block truncate text-[14px] font-semibold text-foreground">
-                                      {entry.displayName}
-                                    </span>
-                                    <span className="font-mono text-[11.5px] text-muted-foreground">
-                                      {entry.registry}
-                                    </span>
-                                  </div>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => openPlugin(pluginSelection(entry), "apps")}
-                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                                    installed
-                                      ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
-                                      : "bg-primary text-primary-foreground shadow-2xs hover:opacity-90 dark:shadow-none"
-                                  }`}
-                                >
-                                  {installed ? (
-                                    <Check className="size-3.5" />
-                                  ) : (
-                                    <Plus className="size-3.5" />
-                                  )}
-                                  <span>{installed ? "已连接" : "连接"}</span>
-                                </button>
-                              </div>
-                              {entry.description ? (
-                                <p className="line-clamp-2 flex-1 text-[12px] leading-[18px] text-muted-foreground">
-                                  {entry.description}
-                                </p>
-                              ) : null}
-                            </article>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  ) : null}
-
-                  {!loading &&
-                  filteredCuratedApps.length === 0 &&
-                  filteredConnectorPlugins.length === 0 &&
-                  (appScope === "connected" || extraCatalogItems.length === 0) ? (
-                    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border bg-card/85 p-12 text-center">
-                      <Search className="size-7 text-muted-foreground/70" />
-                      <p className="text-[14px] font-semibold text-foreground">
-                        {appScope === "connected"
-                          ? "当前还没有已连接的应用"
-                          : "没有找到匹配的应用或 MCP 服务"}
-                      </p>
-                      <p className="text-[12px] text-muted-foreground">
-                        {appScope === "connected"
-                          ? "切回「全部」挑选常用工具一键连接，或点击右上角添加自定义 MCP。"
-                          : "试试切换分类筛选或换个关键词，也可以点击右上角「添加自定义 MCP」接入私有服务。"}
-                      </p>
-                    </div>
-                  ) : null}
-                </section>
-              ) : null}
-
-              {/* TAB 2: ASSISTANTS — 设计数字员工 */}
-              {activeTab === "assistants" ? (
-                <section
-                  role="tabpanel"
-                  aria-label="设计数字员工"
-                  className="mx-auto flex w-full max-w-[1040px] flex-col gap-6"
-                >
-                  {/* Hero Header, Scope Switcher & New Employee CTA */}
-                  <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="text-[22px] leading-[28px] font-semibold tracking-[-0.44px] text-foreground">
-                          设计数字员工
-                        </h2>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-0.5 text-[12px] text-muted-foreground">
-                          <span>已入驻工作台</span>
-                          <span className="font-mono font-medium tabular-nums text-foreground">
-                            {activeWorkspaceBotsCount} 位
-                          </span>
-                        </span>
-                      </div>
-                      <p className="text-[14px] leading-[21px] text-muted-foreground">
-                        具备独立审美规范、技能组合与项目记忆的 AI 设计搭档，一键雇佣入驻你的工作台。
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                      <div
-                        role="tablist"
-                        aria-label="来源筛选"
-                        className="inline-flex items-center rounded-full border border-border/70 bg-card p-1 shadow-2xs dark:shadow-none"
-                      >
-                        {(
-                          [
-                            { id: "all", label: "全部" },
-                            { id: "verified", label: "官方严选", verifiedIcon: true },
-                            { id: "public", label: "团队共享" },
-                          ] as const
-                        ).map((item) => {
-                          const active = assistantFilter === item.id;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              role="tab"
-                              aria-selected={active}
-                              onClick={() => setAssistantFilter(item.id)}
-                              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                                active
-                                  ? "bg-primary text-primary-foreground"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              {"verifiedIcon" in item ? <BadgeCheck className="size-3.5" /> : null}
-                              <span>{item.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {onCreateBot ? (
-                        <button
-                          type="button"
-                          data-testid="marketplace-create-bot"
-                          onClick={onCreateBot}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-[12px] font-medium whitespace-nowrap text-foreground shadow-2xs transition-colors duration-120 hover:bg-secondary dark:shadow-none"
-                        >
-                          <UserPlus className="size-4" aria-hidden="true" />
-                          <span>新建员工</span>
-                        </button>
-                      ) : null}
-                    </div>
-                  </header>
-
-                  {/* Search & Role Category Bar */}
-                  <div className="flex flex-col gap-3">
-                    <div className="relative flex w-full items-center rounded-full border border-border/80 bg-card px-4 py-2.5 shadow-2xs transition-colors duration-120 focus-within:border-foreground dark:shadow-none">
-                      <Search
-                        className="mr-2.5 size-[18px] shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                      <input
-                        type="search"
-                        value={assistantQuery}
-                        onChange={(event) => setAssistantQuery(event.target.value)}
-                        aria-label="搜索数字员工"
-                        placeholder="搜索数字员工名称、擅长领域或技能（如：品牌色板、分镜、原型）…"
-                        className="w-full border-0 bg-transparent p-0 text-[14px] leading-[21px] text-foreground placeholder:text-muted-foreground/75 focus:outline-none"
-                      />
-                    </div>
-
-                    <fieldset
-                      className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
-                      aria-label="按设计职能筛选"
+                  ) : (
+                    <div
+                      role="tablist"
+                      aria-label={t`My skill categories`}
+                      className="flex flex-wrap items-center gap-2"
                     >
                       <button
                         type="button"
-                        onClick={() => setAssistantRole("all")}
-                        className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
-                          assistantRole === "all"
+                        role="tab"
+                        data-testid="mine-skills-tab-created"
+                        aria-selected={mineSkillTab === "created"}
+                        onClick={() => {
+                          setMineSkillTab("created");
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-label font-medium transition-colors duration-120 ${
+                          mineSkillTab === "created"
                             ? "bg-primary text-primary-foreground"
                             : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        全部职能
+                        <span>{t`Created by me`}</span>
+                        <span
+                          className={`font-mono text-caption tabular-nums ${
+                            mineSkillTab === "created"
+                              ? "text-primary-foreground/80"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {myCreatedSkillsAll.length}
+                        </span>
                       </button>
-                      {LOOM_CURATED_ASSISTANT_ROLES.map((roleOpt) => {
-                        const active = assistantRole === roleOpt.id;
-                        return (
-                          <button
-                            key={roleOpt.id}
-                            type="button"
-                            onClick={() => setAssistantRole(active ? "all" : roleOpt.id)}
-                            className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
-                              active
-                                ? "bg-primary text-primary-foreground"
-                                : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            {roleOpt.label}
-                          </button>
-                        );
-                      })}
-                    </fieldset>
-                  </div>
-
-                  <InlineFieldError
-                    message={templateError ? humanizeUiError(templateError) : null}
-                  />
-
-                  {/* Digital Employee 2-Column Grid */}
-                  {filteredCuratedAssistants.length > 0 || filteredTemplates.length > 0 ? (
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      {filteredCuratedAssistants.map((assistant) => {
-                        const matchedBot = availableBots.find(
-                          (b) => b.name === assistant.name && !b.archivedAt,
-                        );
-                        const installed = Boolean(matchedBot);
-                        const busy = creatingAssistantId === assistant.id;
-                        const avatarColor =
-                          matchedBot?.color ||
-                          randomAvatarSpec.curatedColorById.get(assistant.id) ||
-                          "";
-                        const avatarIdentity = matchedBot?.id || `curated-${assistant.id}`;
-                        return (
-                          <article
-                            key={assistant.id}
-                            data-testid={`curated-assistant-${assistant.id}`}
-                            className="group flex h-full flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:border-border hover:shadow-[0_10px_28px_rgba(20,21,24,0.07)] dark:shadow-none"
-                          >
-                            <div className="flex flex-col gap-3">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex min-w-0 items-center gap-3">
-                                  <div className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background/70">
-                                    <BotAvatar
-                                      color={avatarColor}
-                                      avatarSet={matchedBot?.avatarSet}
-                                      identity={avatarIdentity}
-                                      size={42}
-                                    />
-                                    <span
-                                      className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
-                                      title="在线就绪"
-                                    />
-                                  </div>
-                                  <div className="flex min-w-0 flex-col">
-                                    <div className="flex items-center gap-1.5">
-                                      <h3 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-                                        {assistant.name}
-                                      </h3>
-                                      {assistant.verified ? (
-                                        <BadgeCheck
-                                          className="size-[15px] shrink-0 text-muted-foreground"
-                                          aria-label="官方严选"
-                                        />
-                                      ) : null}
-                                    </div>
-                                    <span className="font-mono text-[12px] leading-[18px] text-muted-foreground">
-                                      {assistant.handle}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void handleAddCuratedAssistant(assistant)}
-                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 disabled:opacity-60 ${
-                                    installed
-                                      ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
-                                      : "bg-primary text-primary-foreground shadow-2xs hover:opacity-90 dark:shadow-none"
-                                  }`}
-                                >
-                                  {busy ? (
-                                    <Spinner className="size-3.5" />
-                                  ) : installed ? (
-                                    <Check className="size-3.5" />
-                                  ) : (
-                                    <Plus className="size-3.5" />
-                                  )}
-                                  <span>{busy ? "入驻中…" : installed ? "已入驻" : "雇佣"}</span>
-                                </button>
-                              </div>
-
-                              <p className="line-clamp-2 text-[12.5px] leading-[19px] text-muted-foreground">
-                                {assistant.summary}
-                              </p>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
-                              {assistant.tags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="rounded-full bg-background px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground dark:bg-secondary/60"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                              <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                                {assistant.skillsCount} skills
-                              </span>
-                            </div>
-                          </article>
-                        );
-                      })}
-
-                      {filteredTemplates.map((template, index) => {
-                        const { name, summary } = copyTemplate(template);
-                        const matchedBot = template.botId
-                          ? availableBots.find((b) => b.id === template.botId && !b.archivedAt)
-                          : undefined;
-                        const avatarColor =
-                          matchedBot?.color ||
-                          buildRandomBotAvatarValue(
-                            randomAvatarSpec.shuffledColors,
-                            `template-${template.id}`,
-                            LOOM_CURATED_ASSISTANTS.length + index,
-                          );
-                        const avatarIdentity = matchedBot?.id || `template-${template.id}`;
-                        return (
-                          <article
-                            key={template.id}
-                            data-testid="marketplace-assistant-card"
-                            className="group flex h-full flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-all duration-150 hover:border-border hover:shadow-[0_10px_28px_rgba(20,21,24,0.07)] dark:shadow-none"
-                          >
-                            <div className="flex flex-col gap-3">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex min-w-0 items-center gap-3">
-                                  <div className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background/70">
-                                    <BotAvatar
-                                      color={avatarColor}
-                                      avatarSet={matchedBot?.avatarSet}
-                                      identity={avatarIdentity}
-                                      size={42}
-                                    />
-                                    <span
-                                      className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-card"
-                                      title="在线就绪"
-                                    />
-                                  </div>
-                                  <div className="flex min-w-0 flex-col">
-                                    <div className="flex items-center gap-1.5">
-                                      <h3 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-                                        {name}
-                                      </h3>
-                                      <BadgeCheck
-                                        className="size-[15px] shrink-0 text-muted-foreground"
-                                        aria-label="官方严选"
-                                      />
-                                    </div>
-                                    <span className="font-mono text-[12px] leading-[18px] text-muted-foreground">
-                                      @studio/{template.id}
-                                    </span>
-                                  </div>
-                                </div>
-                                <TemplateActionButton
-                                  template={template}
-                                  localizedName={name}
-                                  onOpenBot={onOpenBot}
-                                  onChanged={() => void templatesQuery.refetch()}
-                                  onError={setTemplateError}
-                                />
-                              </div>
-
-                              <p className="line-clamp-2 text-[12.5px] leading-[19px] text-muted-foreground">
-                                {summary}
-                              </p>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3">
-                              <span className="rounded-full bg-background px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground dark:bg-secondary/60">
-                                官方模板
-                              </span>
-                              <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                                {template.skills.length} skills
-                              </span>
-                              {template.routines.length > 0 ? (
-                                <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                                  {template.routines.length} routines
-                                </span>
-                              ) : null}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-dashed border-border bg-card/80 px-6 py-12 text-center text-[13px] text-muted-foreground">
-                      没有找到匹配的数字员工，试试换个关键词或切换职能筛选。
+                      <button
+                        type="button"
+                        role="tab"
+                        data-testid="mine-skills-tab-installed"
+                        aria-selected={mineSkillTab === "installed"}
+                        onClick={() => {
+                          setMineSkillTab("installed");
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-label font-medium transition-colors duration-120 ${
+                          mineSkillTab === "installed"
+                            ? "bg-primary text-primary-foreground"
+                            : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span>{t`Installed`}</span>
+                        <span
+                          className={`font-mono text-caption tabular-nums ${
+                            mineSkillTab === "installed"
+                              ? "text-primary-foreground/80"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {myInstalledTotalCount}
+                        </span>
+                      </button>
                     </div>
                   )}
-                </section>
-              ) : null}
+                </div>
 
-              {/* TAB 3: SKILLS — Official & Mine Visual Skill Gallery */}
-              {activeTab === "skills" ? (
-                <section role="tabpanel" aria-label="设计技能" className="flex flex-col gap-6">
-                  {/* Hero Header & Top 2-Tab Scope Switcher (官方 / 我的) */}
-                  <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center gap-2.5">
-                        <h2 className="text-[22px] leading-[28px] font-semibold tracking-[-0.44px] text-foreground">
-                          设计技能
-                        </h2>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[12px] text-muted-foreground tabular-nums">
-                          <span>已装</span>
-                          <span className="font-medium text-foreground">{enabledSkillsCount}</span>
-                          <span>个</span>
-                        </span>
-                      </div>
-                      <p className="text-[14px] leading-[21px] text-muted-foreground">
-                        {skillScope === "official"
-                          ? "为你的 AI 设计搭档装配可视化创作能力，点击任意技能卡片即可预览真实成片效果。"
-                          : "管理你通过 AI 创建的个人技能，以及从官方市场已装配到助手的技能。"}
-                      </p>
-                    </div>
+                <InlineFieldError
+                  message={skillActionError ? humanizeUiError(skillActionError) : null}
+                />
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                      <div
-                        role="tablist"
-                        aria-label="技能范围切换"
-                        className="inline-flex items-center rounded-full border border-border/70 bg-card p-1 shadow-2xs dark:shadow-none"
-                      >
-                        <button
-                          type="button"
-                          role="tab"
-                          data-testid="skills-scope-official"
-                          aria-selected={skillScope === "official"}
-                          onClick={() => {
-                            setSkillScope("official");
-                            setConfirmDeleteSkillId(null);
-                          }}
-                          className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                            skillScope === "official"
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          <BadgeCheck className="size-3.5" />
-                          <span>官方</span>
-                        </button>
-                        <button
-                          type="button"
-                          role="tab"
-                          data-testid="skills-scope-mine"
-                          aria-selected={skillScope === "mine"}
-                          onClick={() => {
-                            setSkillScope("mine");
-                            setConfirmDeleteSkillId(null);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 ${
-                            skillScope === "mine"
-                              ? "bg-primary text-primary-foreground"
-                              : "text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          <span>我的</span>
-                          {myTotalSkillsCount > 0 ? (
-                            <span
-                              className={`rounded-full px-1.5 font-mono text-[11px] tabular-nums ${
-                                skillScope === "mine"
-                                  ? "bg-primary-foreground/20 text-primary-foreground"
-                                  : "bg-secondary text-muted-foreground"
-                              }`}
-                            >
-                              {myTotalSkillsCount}
-                            </span>
-                          ) : null}
-                        </button>
-                      </div>
-
-                      {onCreateSkillWithAi ? (
-                        <button
-                          type="button"
-                          data-testid="marketplace-create-skill"
-                          onClick={onCreateSkillWithAi}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
-                        >
-                          <Plus className="size-4" aria-hidden="true" />
-                          <span>创建技能</span>
-                        </button>
-                      ) : null}
-                    </div>
-                  </header>
-
-                  {/* Search & Sub-Tab Filter Bar */}
-                  <div className="flex flex-col gap-3">
-                    <form
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        if (canImportGithubSkill) {
-                          const source = skillQuery.trim().replace(/\/$/, "");
-                          openPlugin(
-                            {
-                              source,
-                              installedSource: source,
-                              name: source.split("/").pop() ?? source,
-                            },
-                            "skills",
-                          );
-                        }
-                      }}
-                      className="flex flex-wrap items-center gap-2.5"
-                    >
-                      <div className="relative flex min-w-60 flex-1 items-center rounded-full border border-border/80 bg-card px-4 py-2.5 shadow-2xs transition-colors duration-120 focus-within:border-foreground dark:shadow-none">
-                        <Search
-                          className="mr-2.5 size-[18px] shrink-0 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <input
-                          type="search"
-                          value={skillQuery}
-                          onChange={(event) => setSkillQuery(event.target.value)}
-                          aria-label={t`Search skills or paste GitHub link`}
-                          placeholder={
-                            skillScope === "official"
-                              ? "搜索官方技能名称、产出类型或视觉风格（如：PPT、3D 渲染、落地页），或粘贴 GitHub 链接…"
-                              : "快速筛选我创建的个人技能或已装技能…"
-                          }
-                          className="w-full border-0 bg-transparent p-0 text-[14px] leading-[21px] text-foreground placeholder:text-muted-foreground/75 focus:outline-none"
-                        />
-                      </div>
-                      {canImportGithubSkill ? (
-                        <Button type="submit" variant="secondary" className="shrink-0 rounded-full">
-                          预览 GitHub 技能包
-                        </Button>
-                      ) : null}
-                    </form>
-
-                    {skillScope === "official" ? (
-                      <fieldset
-                        className="m-0 flex flex-wrap items-center gap-2 border-0 p-0"
-                        aria-label="按创作能力筛选"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSkillCategory("all")}
-                          className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
-                            skillCategory === "all"
-                              ? "bg-primary text-primary-foreground"
-                              : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          全部技能
-                        </button>
-                        {LOOM_CURATED_SKILL_CATEGORIES.map((cat) => {
-                          const active = skillCategory === cat.id;
-                          return (
-                            <button
-                              key={cat.id}
-                              type="button"
-                              onClick={() => setSkillCategory(active ? "all" : cat.id)}
-                              className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
-                                active
-                                  ? "bg-primary text-primary-foreground"
-                                  : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              {cat.label}
-                            </button>
-                          );
-                        })}
-                      </fieldset>
-                    ) : (
-                      <div
-                        role="tablist"
-                        aria-label="我的技能分类"
-                        className="flex flex-wrap items-center gap-2"
-                      >
-                        <button
-                          type="button"
-                          role="tab"
-                          data-testid="mine-skills-tab-created"
-                          aria-selected={mineSkillTab === "created"}
-                          onClick={() => {
-                            setMineSkillTab("created");
-                            setConfirmDeleteSkillId(null);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
-                            mineSkillTab === "created"
-                              ? "bg-primary text-primary-foreground"
-                              : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          <span>我创建的</span>
-                          <span
-                            className={`font-mono text-[11px] tabular-nums ${
-                              mineSkillTab === "created"
-                                ? "text-primary-foreground/80"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {myCreatedSkillsAll.length}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          role="tab"
-                          data-testid="mine-skills-tab-installed"
-                          aria-selected={mineSkillTab === "installed"}
-                          onClick={() => {
-                            setMineSkillTab("installed");
-                            setConfirmDeleteSkillId(null);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
-                            mineSkillTab === "installed"
-                              ? "bg-primary text-primary-foreground"
-                              : "border border-border/70 bg-card text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          <span>已装</span>
-                          <span
-                            className={`font-mono text-[11px] tabular-nums ${
-                              mineSkillTab === "installed"
-                                ? "text-primary-foreground/80"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {myInstalledTotalCount}
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <InlineFieldError
-                    message={skillActionError ? humanizeUiError(skillActionError) : null}
-                  />
-
-                  {/* OFFICIAL SKILLS GALLERY */}
-                  {skillScope === "official" ? (
-                    <>
-                      {filteredCuratedSkills.length > 0 ? (
-                        <section
-                          aria-label="官方设计技能列表"
-                          className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3"
-                        >
-                          {filteredCuratedSkills.map((skill) => {
-                            const enabled = isSkillEnabled(skill.slug);
-                            const busy = installingSkillId === skill.id;
-                            const enabledCount = enabled
-                              ? enabledBotIdsForSkill(skill.slug).length
-                              : 0;
-                            return (
-                              <article
-                                key={skill.id}
-                                data-testid={`curated-skill-${skill.id}`}
-                                className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-shadow duration-150 hover:shadow-[0_12px_30px_rgba(20,21,24,0.08)] dark:shadow-none"
-                              >
-                                <button
-                                  type="button"
-                                  aria-label={`预览 ${skill.title} 效果`}
-                                  onClick={() => setPreviewSkill(skill)}
-                                  className="group relative aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-xl border border-border/45 bg-background text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
-                                >
-                                  {skill.previewKind === "motion-curve" ? (
-                                    <MotionCurveVisualizer compact />
-                                  ) : skill.previewImage ? (
-                                    <img
-                                      src={skill.previewImage}
-                                      alt={`${skill.title} 效果预览`}
-                                      loading="lazy"
-                                      decoding="async"
-                                      className="h-full w-full object-cover transition-transform duration-240 ease-out group-hover:scale-105"
-                                    />
-                                  ) : (
-                                    <SkillPreviewPlaceholder skill={skill} compact />
-                                  )}
-                                  <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-[11.5px] font-medium text-foreground backdrop-blur-xs">
-                                    {skill.categoryLabel}
-                                  </span>
-                                  <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-primary/90 px-2.5 py-1 text-[11.5px] font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity duration-120 group-hover:opacity-100">
-                                    <Eye
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
-                                    <span>预览效果</span>
-                                  </span>
-                                </button>
-
-                                <div className="flex flex-1 flex-col gap-1.5 px-0.5">
-                                  <div className="flex items-center gap-1.5">
-                                    <h3 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-                                      {skill.title}
-                                    </h3>
-                                    {skill.verified ? (
-                                      <BadgeCheck
-                                        className="size-[15px] shrink-0 text-muted-foreground"
-                                        aria-label="官方严选"
-                                      />
-                                    ) : null}
-                                  </div>
-                                  <p className="line-clamp-2 text-[12px] leading-[18px] text-muted-foreground">
-                                    {skill.description}
-                                  </p>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-2 border-t border-border/50 px-0.5 pt-3">
-                                  <span className="truncate text-[12px] font-medium text-muted-foreground">
-                                    {enabled && availableBots.length > 0
-                                      ? `${enabledCount}/${availableBots.length} 助手`
-                                      : skill.compatLabel}
-                                  </span>
-                                  <div className="flex shrink-0 items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      data-testid="skill-enable-btn"
-                                      disabled={busy}
-                                      onClick={() => void handleInstallCuratedSkill(skill)}
-                                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 disabled:opacity-60 ${
-                                        enabled
-                                          ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
-                                          : "border border-border bg-card text-foreground hover:bg-secondary"
-                                      }`}
-                                    >
-                                      {busy ? (
-                                        <Spinner className="size-3.5" />
-                                      ) : enabled ? (
-                                        <Check className="size-3.5" />
-                                      ) : (
-                                        <Plus className="size-3.5" />
-                                      )}
-                                      <span>{busy ? "处理中…" : enabled ? "已装" : "安装"}</span>
-                                    </button>
-                                    {onUseSkill ? (
-                                      <button
-                                        type="button"
-                                        data-testid="skill-use-btn"
-                                        onClick={() =>
-                                          void handleUseCuratedSkill(skill, { installed: enabled })
-                                        }
-                                        className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
-                                      >
-                                        <span>去使用</span>
-                                        <ArrowUpRight
-                                          className="size-3.5"
-                                          aria-hidden="true"
-                                        />
-                                      </button>
-                                    ) : null}
-                                  </div>
-                                </div>
-                              </article>
-                            );
-                          })}
-                        </section>
-                      ) : (
-                        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border bg-card/85 p-12 text-center">
-                          <Search className="size-7 text-muted-foreground/70" />
-                          <p className="text-[14px] font-semibold text-foreground">
-                            没有找到匹配的官方技能
-                          </p>
-                          <p className="text-[12px] text-muted-foreground">
-                            试试切换分类筛选或搜索关键词，如 PPT、3D、落地页、分镜。
-                          </p>
-                        </div>
-                      )}
-                    </>
-                  ) : mineSkillTab === "created" ? (
-                    /* MY CREATED PERSONAL SKILLS */
-                    filteredMyCreatedSkills.length > 0 ? (
+                {/* OFFICIAL SKILLS GALLERY */}
+                {skillScope === "official" ? (
+                  <>
+                    {filteredCuratedSkills.length > 0 ? (
                       <section
-                        aria-label="我创建的个人技能列表"
+                        aria-label={t`Official design skills list`}
                         className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3"
                       >
-                        {filteredMyCreatedSkills.map((skill) => {
-                          const enabled = isSkillEnabled(skill.name);
+                        {filteredCuratedSkills.map((skill) => {
+                          const enabled = isSkillEnabled(skill.slug);
+                          const busy = installingSkillId === skill.id;
                           const enabledCount = enabled
-                            ? enabledBotIdsForSkill(skill.name).length
+                            ? enabledBotIdsForSkill(skill.slug).length
                             : 0;
-                          const deleting = deletingSkillId === skill.id;
-                          const confirming = confirmDeleteSkillId === skill.id;
                           return (
                             <article
                               key={skill.id}
-                              data-testid={`user-skill-${skill.name}`}
+                              data-testid={`curated-skill-${skill.id}`}
                               className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-shadow duration-150 hover:shadow-[0_12px_30px_rgba(20,21,24,0.08)] dark:shadow-none"
                             >
-                              <div className="relative flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border/45 bg-muted/40 bg-[radial-gradient(color-mix(in_srgb,var(--muted-foreground)_22%,transparent)_1px,transparent_1px)] bg-[length:16px_16px] p-5 text-center">
-                                <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-[11.5px] font-medium text-foreground backdrop-blur-xs">
-                                  我创建的
+                              <button
+                                type="button"
+                                aria-label={t`Preview ${skill.title}`}
+                                onClick={() => setPreviewSkill(skill)}
+                                className="group relative aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-xl border border-border/45 bg-background text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
+                              >
+                                {skill.previewKind === "motion-curve" ? (
+                                  <MotionCurveVisualizer compact />
+                                ) : skill.previewImage ? (
+                                  <img
+                                    src={skill.previewImage}
+                                    alt={t`${skill.title} preview`}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="h-full w-full object-cover transition-transform duration-240 ease-out group-hover:scale-105"
+                                  />
+                                ) : (
+                                  <SkillPreviewPlaceholder skill={skill} compact />
+                                )}
+                                <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-label font-medium text-foreground backdrop-blur-xs">
+                                  {skill.categoryLabel}
                                 </span>
-                                <span className="flex size-10 items-center justify-center rounded-2xl border border-border/60 bg-card text-foreground shadow-2xs">
-                                  <Wand2 className="size-4.5" />
+                                <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-primary/90 px-2.5 py-1 text-label font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity duration-120 group-hover:opacity-100">
+                                  <Eye className="size-3.5" aria-hidden="true" />
+                                  <span>{t`Preview`}</span>
                                 </span>
-                                <span className="max-w-full truncate font-mono text-[11.5px] text-muted-foreground">
-                                  /{skill.name}
-                                </span>
-                              </div>
+                              </button>
 
                               <div className="flex flex-1 flex-col gap-1.5 px-0.5">
-                                <h3 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-                                  {skill.name}
-                                </h3>
-                                <p className="line-clamp-2 text-[12px] leading-[18px] text-muted-foreground">
+                                <div className="flex items-center gap-1.5">
+                                  <h3 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+                                    {skill.title}
+                                  </h3>
+                                  {skill.verified ? (
+                                    <BadgeCheck
+                                      className="size-[15px] shrink-0 text-muted-foreground"
+                                      aria-label={t`Official pick`}
+                                    />
+                                  ) : null}
+                                </div>
+                                <p className="line-clamp-2 text-label leading-[18px] text-muted-foreground">
                                   {skill.description}
                                 </p>
                               </div>
 
                               <div className="flex items-center justify-between gap-2 border-t border-border/50 px-0.5 pt-3">
-                                {availableBots.length > 0 ? (
+                                <span className="truncate text-label font-medium text-muted-foreground">
+                                  {enabled && availableBots.length > 0
+                                    ? t`${enabledCount}/${availableBots.length} assistants`
+                                    : skill.compatLabel}
+                                </span>
+                                <div className="flex shrink-0 items-center gap-1.5">
                                   <button
                                     type="button"
                                     data-testid="skill-enable-btn"
-                                    onClick={() =>
-                                      openAssignSkillDialog({
-                                        skillName: skill.name,
-                                        skillTitle: skill.name,
-                                        description: skill.description,
-                                      })
-                                    }
-                                    className="truncate text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                    disabled={busy}
+                                    onClick={() => void handleInstallCuratedSkill(skill)}
+                                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-label font-medium whitespace-nowrap transition-colors duration-120 disabled:opacity-60 ${
+                                      enabled
+                                        ? "border border-border/70 bg-secondary text-foreground hover:bg-accent"
+                                        : "border border-border bg-card text-foreground hover:bg-secondary"
+                                    }`}
                                   >
-                                    {enabled
-                                      ? `${enabledCount}/${availableBots.length} 助手`
-                                      : "未分配助手"}
+                                    {busy ? (
+                                      <Spinner className="size-3.5" />
+                                    ) : enabled ? (
+                                      <Check className="size-3.5" />
+                                    ) : (
+                                      <Plus className="size-3.5" />
+                                    )}
+                                    <span>{busy ? t`Processing…` : enabled ? t`Installed` : t`Install`}</span>
                                   </button>
-                                ) : (
-                                  <span className="truncate text-[12px] font-medium text-muted-foreground">
-                                    个人技能
-                                  </span>
-                                )}
-                                <div className="flex shrink-0 items-center gap-1.5">
-                                  {onEditSkillWithAi ? (
-                                    <button
-                                      type="button"
-                                      data-testid="skill-ai-edit-btn"
-                                      onClick={() =>
-                                        onEditSkillWithAi({
-                                          name: skill.name,
-                                          description: skill.description,
-                                        })
-                                      }
-                                      className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1.5 text-[12px] font-medium text-foreground transition-colors duration-120 hover:bg-secondary"
-                                    >
-                                      <Sparkles className="size-3.5" />
-                                      <span>AI 修改</span>
-                                    </button>
-                                  ) : null}
                                   {onUseSkill ? (
                                     <button
                                       type="button"
                                       data-testid="skill-use-btn"
                                       onClick={() =>
-                                        onUseSkill({
-                                          name: skill.name,
-                                          title: skill.name,
-                                          description: skill.description,
-                                          installed: true,
-                                        })
+                                        void handleUseCuratedSkill(skill, { installed: enabled })
                                       }
-                                      className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
+                                      className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-label font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
                                     >
-                                      <span>去使用</span>
-                                      <ArrowUpRight
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                      />
+                                      <span>{t`Use`}</span>
+                                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
                                     </button>
                                   ) : null}
-                                  {confirming ? (
-                                    <button
-                                      type="button"
-                                      data-testid="skill-confirm-delete-btn"
-                                      disabled={deleting}
-                                      onClick={() => void handleDeletePersonalSkill(skill)}
-                                      className="inline-flex items-center gap-1 rounded-full bg-destructive px-2.5 py-1.5 text-[12px] font-medium whitespace-nowrap text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
-                                    >
-                                      {deleting ? <Spinner className="size-3" /> : null}
-                                      <span>确认删除</span>
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      data-testid="skill-delete-btn"
-                                      aria-label={`删除 ${skill.name}`}
-                                      title="永久删除个人技能"
-                                      disabled={deleting}
-                                      onClick={() => setConfirmDeleteSkillId(skill.id)}
-                                      className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                                    >
-                                      <Trash2 className="size-3.5" />
-                                    </button>
-                                  )}
                                 </div>
                               </div>
                             </article>
@@ -2455,113 +2354,95 @@ export function LoomMarketplaceView({
                         })}
                       </section>
                     ) : (
-                      <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card/85 p-12 text-center">
-                        <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                          <Wand2 className="size-5" />
+                      <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-12 text-center">
+                        <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                          <Search className="size-5" strokeWidth={1.75} />
                         </span>
-                        <div className="flex flex-col gap-1">
-                          <p className="text-[14px] font-semibold text-foreground">
-                            {skillQuery.trim() ? "没有找到匹配的个人技能" : "还没有自己创建的技能"}
-                          </p>
-                          <p className="text-[12px] text-muted-foreground">
-                            {skillQuery.trim()
-                              ? "换个关键词试试，或清空搜索查看全部个人技能。"
-                              : "点下方按钮直接进入助手对话，告诉 AI 你想沉淀的工作流即可自动写入技能库。"}
-                          </p>
-                        </div>
-                        {!skillQuery.trim() && onCreateSkillWithAi ? (
-                          <button
-                            type="button"
-                            onClick={onCreateSkillWithAi}
-                            className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground shadow-2xs transition-opacity hover:opacity-90"
-                          >
-                            <Plus className="size-4" />
-                            <span>用 AI 创建第一个技能</span>
-                          </button>
-                        ) : null}
+                        <p className="text-body font-semibold text-foreground">
+                          {t`No matching official skills found`}
+                        </p>
+                        <p className="max-w-sm text-body-sm text-muted-foreground">
+                          {t`Try another category or keyword, such as Slides, 3D, Landing Page, or Storyboard.`}
+                        </p>
                       </div>
-                    )
-                  ) : /* MY INSTALLED OFFICIAL & REGISTRY SKILLS */
-                  filteredInstalledOfficialSkills.length > 0 ||
-                    filteredInstalledSkillPacks.length > 0 ? (
+                    )}
+                  </>
+                ) : mineSkillTab === "created" ? (
+                  /* MY CREATED PERSONAL SKILLS */
+                  filteredMyCreatedSkills.length > 0 ? (
                     <section
-                      aria-label="已装技能列表"
+                      aria-label={t`My created personal skills list`}
                       className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3"
                     >
-                      {filteredInstalledOfficialSkills.map((skill) => {
-                        const enabledCount = enabledBotIdsForSkill(skill.slug).length;
-                        const removing = deletingSkillId === skill.id;
+                      {filteredMyCreatedSkills.map((skill) => {
+                        const enabled = isSkillEnabled(skill.name);
+                        const enabledCount = enabled ? enabledBotIdsForSkill(skill.name).length : 0;
+                        const deleting = deletingSkillId === skill.id;
                         return (
                           <article
                             key={skill.id}
-                            data-testid={`installed-official-skill-${skill.id}`}
+                            data-testid={`user-skill-${skill.name}`}
                             className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-shadow duration-150 hover:shadow-[0_12px_30px_rgba(20,21,24,0.08)] dark:shadow-none"
                           >
-                            <button
-                              type="button"
-                              aria-label={`预览 ${skill.title} 效果`}
-                              onClick={() => setPreviewSkill(skill)}
-                              className="group relative aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-xl border border-border/45 bg-background text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
-                            >
-                              {skill.previewKind === "motion-curve" || !skill.previewImage ? (
-                                <MotionCurveVisualizer compact />
-                              ) : (
-                                <img
-                                  src={skill.previewImage}
-                                  alt={`${skill.title} 效果预览`}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="h-full w-full object-cover transition-transform duration-240 ease-out group-hover:scale-105"
-                                />
-                              )}
-                              <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-[11.5px] font-medium text-foreground backdrop-blur-xs">
-                                {skill.categoryLabel}
+                            <div className="relative flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border/45 bg-muted/40 bg-[radial-gradient(color-mix(in_srgb,var(--muted-foreground)_22%,transparent)_1px,transparent_1px)] bg-[length:16px_16px] p-5 text-center">
+                              <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-label font-medium text-foreground backdrop-blur-xs">
+                                {t`Created by me`}
                               </span>
-                              <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-primary/90 px-2.5 py-1 text-[11.5px] font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity duration-120 group-hover:opacity-100">
-                                <Eye className="size-3.5" aria-hidden="true" />
-                                <span>预览效果</span>
+                              <span className="flex size-10 items-center justify-center rounded-2xl border border-border/60 bg-card text-foreground shadow-2xs">
+                                <Wand2 className="size-4.5" />
                               </span>
-                            </button>
+                              <span className="max-w-full truncate font-mono text-label text-muted-foreground">
+                                /{skill.name}
+                              </span>
+                            </div>
 
                             <div className="flex flex-1 flex-col gap-1.5 px-0.5">
-                              <div className="flex items-center gap-1.5">
-                                <h3 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-                                  {skill.title}
-                                </h3>
-                                {skill.verified ? (
-                                  <BadgeCheck
-                                    className="size-[15px] shrink-0 text-muted-foreground"
-                                    aria-label="官方严选"
-                                  />
-                                ) : null}
-                              </div>
-                              <p className="line-clamp-2 text-[12px] leading-[18px] text-muted-foreground">
+                              <h3 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+                                {skill.name}
+                              </h3>
+                              <p className="line-clamp-2 text-label leading-[18px] text-muted-foreground">
                                 {skill.description}
                               </p>
                             </div>
 
                             <div className="flex items-center justify-between gap-2 border-t border-border/50 px-0.5 pt-3">
-                              <span className="truncate text-[12px] font-medium text-muted-foreground">
-                                {availableBots.length > 0
-                                  ? `${enabledCount}/${availableBots.length} 助手`
-                                  : "全空间已装"}
-                              </span>
+                              {availableBots.length > 0 ? (
+                                <button
+                                  type="button"
+                                  data-testid="skill-enable-btn"
+                                  onClick={() =>
+                                    openAssignSkillDialog({
+                                      skillName: skill.name,
+                                      skillTitle: skill.name,
+                                      description: skill.description,
+                                    })
+                                  }
+                                  className="truncate text-label font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                >
+                                  {enabled
+                                    ? t`${enabledCount}/${availableBots.length} assistants`
+                                    : t`No assistant assigned`}
+                                </button>
+                              ) : (
+                                <span className="truncate text-label font-medium text-muted-foreground">
+                                  {t`Personal skill`}
+                                </span>
+                              )}
                               <div className="flex shrink-0 items-center gap-1.5">
-                                {availableBots.length > 0 ? (
+                                {onEditSkillWithAi ? (
                                   <button
                                     type="button"
-                                    data-testid="skill-assign-btn"
+                                    data-testid="skill-ai-edit-btn"
                                     onClick={() =>
-                                      openAssignSkillDialog({
-                                        skillName: skill.slug,
-                                        skillTitle: skill.title,
+                                      onEditSkillWithAi({
+                                        name: skill.name,
                                         description: skill.description,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-secondary px-2.5 py-1.5 text-[12px] font-medium text-foreground transition-colors duration-120 hover:bg-accent"
+                                    className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1.5 text-label font-medium text-foreground transition-colors duration-120 hover:bg-secondary"
                                   >
-                                    <Check className="size-3.5" />
-                                    <span>已装</span>
+                                    <Sparkles className="size-3.5" />
+                                    <span>{t`Edit with AI`}</span>
                                   </button>
                                 ) : null}
                                 {onUseSkill ? (
@@ -2569,27 +2450,29 @@ export function LoomMarketplaceView({
                                     type="button"
                                     data-testid="skill-use-btn"
                                     onClick={() =>
-                                      void handleUseCuratedSkill(skill, { installed: true })
+                                      onUseSkill({
+                                        name: skill.name,
+                                        title: skill.name,
+                                        description: skill.description,
+                                        installed: true,
+                                      })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[12px] font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
+                                    className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-label font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
                                   >
-                                    <span>去使用</span>
-                                    <ArrowUpRight
-                                      className="size-3.5"
-                                      aria-hidden="true"
-                                    />
+                                    <span>{t`Use`}</span>
+                                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
                                   </button>
                                 ) : null}
                                 <button
                                   type="button"
-                                  data-testid="skill-uninstall-btn"
-                                  aria-label={`移除 ${skill.title}`}
-                                  title="从全部助手移除（保留官方技能）"
-                                  disabled={removing}
-                                  onClick={() => void handleUninstallOfficialSkill(skill)}
+                                  data-testid="skill-delete-btn"
+                                  aria-label={t`Delete ${skill.name}`}
+                                  title={t`Permanently delete personal skill`}
+                                  disabled={deleting}
+                                  onClick={() => void handleDeletePersonalSkill(skill)}
                                   className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                                 >
-                                  {removing ? (
+                                  {deleting ? (
                                     <Spinner className="size-3.5" />
                                   ) : (
                                     <Trash2 className="size-3.5" />
@@ -2600,78 +2483,225 @@ export function LoomMarketplaceView({
                           </article>
                         );
                       })}
-
-                      {filteredInstalledSkillPacks.map((install) => {
-                        const sel = installedSelection(install);
-                        return (
-                          <article
-                            key={install.id}
-                            className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-shadow duration-150 hover:shadow-[0_12px_30px_rgba(20,21,24,0.08)] dark:shadow-none"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => openPlugin(sel, "skills")}
-                              className="relative flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border/45 bg-muted/40 p-5 text-center"
-                            >
-                              <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-[11.5px] font-medium text-foreground backdrop-blur-xs">
-                                扩展技能包
-                              </span>
-                              <PluginLogo name={sel.name} logo={sel.logo} site={sel.site} defer />
-                            </button>
-                            <div className="flex flex-1 flex-col gap-1.5 px-0.5">
-                              <h3 className="truncate text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
-                                {sel.name}
-                              </h3>
-                              <p className="line-clamp-2 text-[12px] leading-[18px] text-muted-foreground">
-                                {sel.description || install.source}
-                              </p>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 border-t border-border/50 px-0.5 pt-3">
-                              <span className="truncate font-mono text-[11.5px] text-muted-foreground">
-                                {install.source}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => openPlugin(sel, "skills")}
-                                className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-secondary px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-accent"
-                              >
-                                <span>管理</span>
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
                     </section>
                   ) : (
-                    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card/85 p-12 text-center">
-                      <span className="flex size-11 items-center justify-center rounded-2xl bg-secondary text-foreground">
-                        <BadgeCheck className="size-5" />
+                    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+                      <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                        <Wand2 className="size-5" strokeWidth={1.75} />
                       </span>
                       <div className="flex flex-col gap-1">
-                        <p className="text-[14px] font-semibold text-foreground">
-                          {skillQuery.trim() ? "没有找到匹配的已装技能" : "还没有已装的官方技能"}
-                        </p>
-                        <p className="text-[12px] text-muted-foreground">
+                        <p className="text-body font-semibold text-foreground">
                           {skillQuery.trim()
-                            ? "换个关键词试试，或清空搜索查看全部已装技能。"
-                            : "去官方技能市场挑选喜欢的视觉能力并启用，就会汇总到这里方便统一管理。"}
+                            ? t`No matching personal skills found`
+                            : t`No personal skills created yet`}
+                        </p>
+                        <p className="max-w-sm text-body-sm text-muted-foreground">
+                          {skillQuery.trim()
+                            ? t`Try a different keyword or clear the search to view all personal skills.`
+                            : t`Click below to start a chat with your assistant and describe the workflow you want saved as a skill.`}
                         </p>
                       </div>
-                      {!skillQuery.trim() ? (
+                      {!skillQuery.trim() && onCreateSkillWithAi ? (
                         <button
                           type="button"
-                          onClick={() => setSkillScope("official")}
-                          className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12px] font-medium text-primary-foreground shadow-2xs transition-opacity hover:opacity-90"
+                          onClick={onCreateSkillWithAi}
+                          className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground shadow-2xs transition-opacity hover:opacity-90"
                         >
-                          <span>去官方技能市场挑选</span>
+                          <Plus className="size-4" />
+                          <span>{t`Create your first skill with AI`}</span>
                         </button>
                       ) : null}
                     </div>
-                  )}
-                </section>
-              ) : null}
-            </>
-          )}
+                  )
+                ) : /* MY INSTALLED OFFICIAL & REGISTRY SKILLS */
+                filteredInstalledOfficialSkills.length > 0 ||
+                  filteredInstalledSkillPacks.length > 0 ? (
+                  <section
+                    aria-label={t`Installed skills list`}
+                    className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3"
+                  >
+                    {filteredInstalledOfficialSkills.map((skill) => {
+                      const enabledCount = enabledBotIdsForSkill(skill.slug).length;
+                      const removing = deletingSkillId === skill.id;
+                      return (
+                        <article
+                          key={skill.id}
+                          data-testid={`installed-official-skill-${skill.id}`}
+                          className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-shadow duration-150 hover:shadow-[0_12px_30px_rgba(20,21,24,0.08)] dark:shadow-none"
+                        >
+                          <button
+                            type="button"
+                            aria-label={t`Preview ${skill.title}`}
+                            onClick={() => setPreviewSkill(skill)}
+                            className="group relative aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-xl border border-border/45 bg-background text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
+                          >
+                            {skill.previewKind === "motion-curve" || !skill.previewImage ? (
+                              <MotionCurveVisualizer compact />
+                            ) : (
+                              <img
+                                src={skill.previewImage}
+                                alt={t`${skill.title} preview`}
+                                loading="lazy"
+                                decoding="async"
+                                className="h-full w-full object-cover transition-transform duration-240 ease-out group-hover:scale-105"
+                              />
+                            )}
+                            <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-label font-medium text-foreground backdrop-blur-xs">
+                              {skill.categoryLabel}
+                            </span>
+                            <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-primary/90 px-2.5 py-1 text-label font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity duration-120 group-hover:opacity-100">
+                              <Eye className="size-3.5" aria-hidden="true" />
+                              <span>{t`Preview`}</span>
+                            </span>
+                          </button>
+
+                          <div className="flex flex-1 flex-col gap-1.5 px-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <h3 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+                                {skill.title}
+                              </h3>
+                              {skill.verified ? (
+                                <BadgeCheck
+                                  className="size-[15px] shrink-0 text-muted-foreground"
+                                  aria-label={t`Official pick`}
+                                />
+                              ) : null}
+                            </div>
+                            <p className="line-clamp-2 text-label leading-[18px] text-muted-foreground">
+                              {skill.description}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 border-t border-border/50 px-0.5 pt-3">
+                            <span className="truncate text-label font-medium text-muted-foreground">
+                              {availableBots.length > 0
+                                ? t`${enabledCount}/${availableBots.length} assistants`
+                                : t`Installed workspace-wide`}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {availableBots.length > 0 ? (
+                                <button
+                                  type="button"
+                                  data-testid="skill-assign-btn"
+                                  onClick={() =>
+                                    openAssignSkillDialog({
+                                      skillName: skill.slug,
+                                      skillTitle: skill.title,
+                                      description: skill.description,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-secondary px-2.5 py-1.5 text-label font-medium text-foreground transition-colors duration-120 hover:bg-accent"
+                                >
+                                  <Check className="size-3.5" />
+                                  <span>{t`Installed`}</span>
+                                </button>
+                              ) : null}
+                              {onUseSkill ? (
+                                <button
+                                  type="button"
+                                  data-testid="skill-use-btn"
+                                  onClick={() =>
+                                    void handleUseCuratedSkill(skill, { installed: true })
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-label font-medium whitespace-nowrap text-primary-foreground shadow-2xs transition-opacity duration-120 hover:opacity-90 dark:shadow-none"
+                                >
+                                  <span>{t`Use`}</span>
+                                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                data-testid="skill-uninstall-btn"
+                                aria-label={t`Uninstall ${skill.title}`}
+                                title={t`Remove from all assistants (keeps official skill)`}
+                                disabled={removing}
+                                onClick={() => void handleUninstallOfficialSkill(skill)}
+                                className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                              >
+                                {removing ? (
+                                  <Spinner className="size-3.5" />
+                                ) : (
+                                  <Trash2 className="size-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+
+                    {filteredInstalledSkillPacks.map((install) => {
+                      const sel = installedSelection(install);
+                      return (
+                        <article
+                          key={install.id}
+                          className="flex h-full flex-col gap-3.5 rounded-2xl border border-border/65 bg-card p-3.5 shadow-[0_2px_10px_rgba(20,21,24,0.03)] transition-shadow duration-150 hover:shadow-[0_12px_30px_rgba(20,21,24,0.08)] dark:shadow-none"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openPlugin(sel, "skills")}
+                            className="relative flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border/45 bg-muted/40 p-5 text-center"
+                          >
+                            <span className="absolute top-2.5 left-2.5 rounded-full border border-border/50 bg-card/90 px-2.5 py-0.5 text-label font-medium text-foreground backdrop-blur-xs">
+                              {t`Extension skill pack`}
+                            </span>
+                            <PluginLogo name={sel.name} logo={sel.logo} site={sel.site} defer />
+                          </button>
+                          <div className="flex flex-1 flex-col gap-1.5 px-0.5">
+                            <h3 className="truncate text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground">
+                              {sel.name}
+                            </h3>
+                            <p className="line-clamp-2 text-label leading-[18px] text-muted-foreground">
+                              {sel.description || install.source}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 border-t border-border/50 px-0.5 pt-3">
+                            <span className="truncate font-mono text-label text-muted-foreground">
+                              {install.source}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openPlugin(sel, "skills")}
+                              className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-secondary px-3 py-1.5 text-label font-medium text-foreground hover:bg-accent"
+                            >
+                              <span>{t`Manage`}</span>
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </section>
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                      <BadgeCheck className="size-5" strokeWidth={1.75} />
+                    </span>
+                    <div className="flex flex-col gap-1">
+                      <p className="text-body font-semibold text-foreground">
+                        {skillQuery.trim()
+                          ? t`No matching installed skills found`
+                          : t`No official skills installed yet`}
+                      </p>
+                      <p className="max-w-sm text-body-sm text-muted-foreground">
+                        {skillQuery.trim()
+                          ? t`Try a different keyword or clear the search to view all installed skills.`
+                          : t`Pick and enable visual capabilities from the Official Skills marketplace to manage them here.`}
+                      </p>
+                    </div>
+                    {!skillQuery.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => setSkillScope("official")}
+                        className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label font-medium text-primary-foreground shadow-2xs transition-opacity hover:opacity-90"
+                      >
+                        <span>{t`Browse Official Skills`}</span>
+                      </button>
+                    ) : null}
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </div>
         </div>
       </main>
 
@@ -2697,7 +2727,7 @@ export function LoomMarketplaceView({
           data-testid="skill-assign-dialog"
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[var(--z-modal,60)] flex items-center justify-center bg-foreground/20 p-4 backdrop-blur-[2px]"
           onClick={() => {
             if (!savingSkillAssign) setSkillAssignDialog(null);
           }}
@@ -2708,37 +2738,37 @@ export function LoomMarketplaceView({
           >
             <div className="space-y-1">
               <h3 className="text-body-lg font-semibold text-foreground">
-                {skillAssignDialog.mode === "install" ? "安装技能并选择助手" : "调整适用助手"}
+                {skillAssignDialog.mode === "install"
+                  ? t`Install skill & choose assistants`
+                  : t`Adjust assigned assistants`}
               </h3>
               <p className="text-body-sm text-muted-foreground">
-                技能「
-                <span className="font-medium text-foreground">
-                  {skillAssignDialog.mode === "install"
-                    ? skillAssignDialog.skill.title
-                    : skillAssignDialog.skillTitle}
-                </span>
-                」将对所选助手生效；全部取消勾选并保存后将从已装列表移除。
+                {(() => {
+                  const targetSkillTitle =
+                    skillAssignDialog.mode === "install"
+                      ? skillAssignDialog.skill.title
+                      : skillAssignDialog.skillTitle;
+                  return t`Skill "${targetSkillTitle}" will apply to the selected assistants; unchecking all and saving removes it from the installed list.`;
+                })()}
               </p>
             </div>
 
             <div className="mt-4 flex items-center justify-between px-1">
               <label className="flex cursor-pointer items-center gap-2 text-body-sm font-medium text-foreground">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={
                     availableBots.length > 0 &&
                     skillAssignDialog.selectedBotIds.length === availableBots.length
                   }
-                  onChange={(e) => {
-                    const nextIds = e.target.checked ? availableBots.map((b) => b.id) : [];
+                  onCheckedChange={(checked) => {
+                    const nextIds = checked ? availableBots.map((b) => b.id) : [];
                     setSkillAssignDialog((prev) =>
                       prev ? { ...prev, selectedBotIds: nextIds } : prev,
                     );
                   }}
-                  className="size-4 rounded border-border accent-primary"
                 />
                 <span>
-                  全选（{skillAssignDialog.selectedBotIds.length} / {availableBots.length}）
+                  {t`Select all (${skillAssignDialog.selectedBotIds.length} / ${availableBots.length})`}
                 </span>
               </label>
             </div>
@@ -2752,11 +2782,9 @@ export function LoomMarketplaceView({
                     className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-secondary/45"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={checked}
-                        onChange={(e) => {
-                          const isChecked = e.target.checked;
+                        onCheckedChange={(isChecked) => {
                           setSkillAssignDialog((prev) => {
                             if (!prev) return prev;
                             const next = isChecked
@@ -2765,7 +2793,6 @@ export function LoomMarketplaceView({
                             return { ...prev, selectedBotIds: next };
                           });
                         }}
-                        className="size-4 shrink-0 rounded border-border accent-primary"
                       />
                       <BotAvatar
                         avatarSet={bot.avatarSet}
@@ -2778,7 +2805,7 @@ export function LoomMarketplaceView({
                           {bot.name}
                         </div>
                         {bot.title ? (
-                          <div className="truncate text-[11px] text-muted-foreground">
+                          <div className="truncate text-caption text-muted-foreground">
                             {bot.title}
                           </div>
                         ) : null}
@@ -2800,7 +2827,7 @@ export function LoomMarketplaceView({
                 onClick={() => setSkillAssignDialog(null)}
                 className="inline-flex h-9 items-center rounded-full px-4 text-label font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
               >
-                取消
+                {t`Cancel`}
               </button>
               <button
                 type="button"
@@ -2815,16 +2842,17 @@ export function LoomMarketplaceView({
                 {savingSkillAssign ? <Spinner className="size-3.5" /> : null}
                 <span>
                   {skillAssignDialog.mode === "install"
-                    ? "确认安装"
+                    ? t`Confirm install`
                     : skillAssignDialog.selectedBotIds.length === 0
-                      ? "移除安装"
-                      : "保存分配"}
+                      ? t`Uninstall`
+                      : t`Save assignment`}
                 </span>
               </button>
             </div>
           </div>
         </div>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }

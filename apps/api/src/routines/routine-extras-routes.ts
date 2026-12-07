@@ -5,6 +5,7 @@ import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
 import type { JobPublisher } from "@opendesignbot/adapter-kit";
 import {
   appendRoutineActivity,
+  deliverRoutineNotificationChannel,
   deliverRoutineResultWebhook,
   disableRoutineFeed,
   findRoutineFeedByToken,
@@ -29,6 +30,7 @@ import {
 } from "@opendesignbot/db";
 import type { Hono } from "hono";
 import * as z from "zod";
+import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@loom/engine";
 import { formatWebhookPrompt } from "../webhooks/webhook.js";
 import { deliverWebhookEvent } from "../webhooks/webhook-inbound.js";
 
@@ -45,6 +47,15 @@ export interface MountRoutineExtrasRoutesDeps {
     prompt: string,
     imagePaths?: readonly string[],
   ) => Promise<string>;
+  /** Shared full-capability workflow runner handle from `mountLoomRoutes`. */
+  startWorkflowRun?: (input: {
+    spaceId: string;
+    userId: string;
+    workflowId: string;
+    triggerInput?: string;
+    agentId?: string;
+    locale?: LoomLocale;
+  }) => { id: string } | null;
 }
 
 const WebhookFilterSchema = z.object({
@@ -68,6 +79,11 @@ const DeliveryTargetSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("group"),
     groupId: z.string().trim().min(1).max(120),
+    label: z.string().trim().max(120).optional(),
+  }),
+  z.object({
+    kind: z.literal("notification_channel"),
+    channelId: z.string().trim().min(1).max(120),
     label: z.string().trim().max(120).optional(),
   }),
 ]);
@@ -220,10 +236,14 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       body.eventType ?? null,
     );
     if (!match.matched) {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       appendRoutineActivity(routine.id, {
         kind: "ignored",
         at: new Date().toISOString(),
-        reason: match.reason === "event-type" ? "测试事件类型不匹配" : "测试字段过滤未命中",
+        reason:
+          match.reason === "event-type"
+            ? pickLoomText(locale, "测试事件类型不匹配", "Test event type mismatch")
+            : pickLoomText(locale, "测试字段过滤未命中", "Test field filter did not match"),
         detail: match.detail,
       });
       return c.json({ ok: true, matched: false, reason: match.reason, detail: match.detail });
@@ -272,6 +292,7 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
   app.post("/api/loom/routines/:routineId/deliveries/:runId/resend", async (c) => {
     const actor = await requireActor(c.req.raw);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const { routineId, runId } = c.req.param();
     const routine = await runAsTenant(actor, () =>
       deps.prisma.routine.findFirst({
@@ -284,29 +305,50 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
     const extras = readRoutineExtras(routine.id);
     const deliveryTarget = extras.config.deliveryTarget;
     if (!deliveryTarget) {
-      return c.json({ ok: false, error: "该任务未配置外部投递目标" }, 400);
+      return c.json(
+        {
+          ok: false,
+          error: pickLoomText(
+            locale,
+            "该任务未配置外部投递目标",
+            "No external delivery target configured for this routine",
+          ),
+        },
+        400,
+      );
     }
 
     const existing = extras.deliveries.find((d) => d.runId === runId);
-    let text = existing?.textPreview ?? "";
-    if (!text) {
-      const botMessage = await runAsTenant(actor, () =>
-        deps.prisma.message.findFirst({
-          where: { runId, botId: routine.botId, role: "bot" },
-          orderBy: { seq: "desc" },
-          select: { blocks: true },
-        }),
-      );
-      if (botMessage && Array.isArray(botMessage.blocks)) {
-        text = (botMessage.blocks as Array<{ kind?: string; text?: string }>)
-          .filter((b) => b.kind === "text" && typeof b.text === "string")
-          .map((b) => b.text)
-          .join("\n")
-          .trim();
-      }
+    let text = "";
+    const botMessage = await runAsTenant(actor, () =>
+      deps.prisma.message.findFirst({
+        where: { runId, botId: routine.botId, role: "bot" },
+        orderBy: { seq: "desc" },
+        select: { blocks: true },
+      }),
+    );
+    if (botMessage && Array.isArray(botMessage.blocks)) {
+      text = (botMessage.blocks as Array<{ kind?: string; text?: string }>)
+        .filter((b) => b.kind === "text" && typeof b.text === "string")
+        .map((b) => b.text)
+        .join("\n")
+        .trim();
     }
     if (!text) {
-      return c.json({ ok: false, error: "未找到该次运行的输出内容" }, 400);
+      text = existing?.textPreview ?? "";
+    }
+    if (!text) {
+      return c.json(
+        {
+          ok: false,
+          error: pickLoomText(
+            locale,
+            "未找到该次运行的输出内容",
+            "No output content found for this run",
+          ),
+        },
+        400,
+      );
     }
 
     const nowIso = new Date().toISOString();
@@ -335,6 +377,29 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       return c.json({ ok: res.ok, delivery });
     }
 
+    if (deliveryTarget.kind === "notification_channel") {
+      const res = await deliverRoutineNotificationChannel({
+        spaceId: actor.spaceId,
+        channelId: deliveryTarget.channelId,
+        title: `${routine.name} · ${routine.bot.name}`,
+        message: text,
+        runId,
+        dataDir: deps.dataDir,
+        encryptionKey: deps.encryptionKey,
+      });
+      const delivery = recordRoutineDelivery(routine.id, {
+        runId,
+        status: res.ok ? "sent" : "failed",
+        error: res.ok ? null : res.error,
+        targetLabel: deliveryTarget.label?.trim() || res.channelName || deliveryTarget.channelId,
+        attempts: nextAttempts,
+        updatedAt: nowIso,
+        sentAt: res.ok ? nowIso : null,
+        textPreview: text.slice(0, 2000),
+      });
+      return c.json({ ok: res.ok, delivery });
+    }
+
     const group = await runAsTenant(actor, () =>
       deps.prisma.chatGroup.findFirst({
         where: { id: deliveryTarget.groupId, spaceId: actor.spaceId, archivedAt: null },
@@ -345,7 +410,7 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       const delivery = recordRoutineDelivery(routine.id, {
         runId,
         status: "failed",
-        error: "目标群组不存在或已归档",
+        error: pickLoomText(locale, "目标群组不存在或已归档", "Target group not found or archived"),
         targetLabel: deliveryTarget.label?.trim() || deliveryTarget.groupId,
         attempts: nextAttempts,
         updatedAt: nowIso,
@@ -507,12 +572,17 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       }
     }
 
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//Loom//Routines Calendar//CN",
+      "PRODID:-//Open DesignBot//Routines Calendar//CN",
       "CALSCALE:GREGORIAN",
-      "X-WR-CALNAME:Loom 自动化日程",
+      pickLoomText(
+        locale,
+        "X-WR-CALNAME:Open DesignBot 自动化日程",
+        "X-WR-CALNAME:Open DesignBot Routines",
+      ),
       ...eventsLines,
       "END:VCALENDAR",
       "",
@@ -529,6 +599,7 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
 
   app.post("/api/internal/loom/routines/handoff-workflow", async (c) => {
     const rawBody = await c.req.text();
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const secret = deps.encryptionKey || process.env.AUTH_SECRET || "loom-internal-secret";
     if (!verifyInternalSignature(rawBody, c.req.header("x-loom-handoff-signature"), secret)) {
       return c.json({ ok: false, error: "Forbidden" }, 403);
@@ -545,6 +616,22 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
     if (!body.spaceId || !body.userId || !body.workflowId) {
       return c.json({ ok: false, error: "Missing workflow target" }, 400);
     }
+    const combinedInput = [body.instruction?.trim(), body.text?.trim()]
+      .filter(Boolean)
+      .join("\n\n");
+    if (deps.startWorkflowRun) {
+      const started = deps.startWorkflowRun({
+        spaceId: body.spaceId,
+        userId: body.userId,
+        workflowId: body.workflowId,
+        ...(combinedInput ? { triggerInput: combinedInput } : {}),
+        locale,
+      });
+      if (!started) {
+        return c.json({ ok: false, error: "Workflow not found" }, 404);
+      }
+      return c.json({ ok: true, runId: started.id });
+    }
     const engineDataRoot = resolve(resolveSharedLoomDataDir(deps.dataDir), "loom-engine");
     const store = new LoomWorkflowStore(
       join(engineDataRoot, "workflows", sanitizeSegment(body.spaceId)),
@@ -557,7 +644,7 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
       store,
       runLlmPrompt: async (prompt, imagePaths) => {
         if (!deps.runLlmPrompt) {
-          throw new Error("未配置模型执行器");
+          throw new Error(pickLoomText(locale, "未配置模型执行器", "Model runner is not configured"));
         }
         return deps.runLlmPrompt(
           { userId: body.userId!, spaceId: body.spaceId! },
@@ -566,9 +653,6 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
         );
       },
     });
-    const combinedInput = [body.instruction?.trim(), body.text?.trim()]
-      .filter(Boolean)
-      .join("\n\n");
     const wfRun = runner.startRun(workflow.id, {
       ...(combinedInput ? { triggerInput: combinedInput } : {}),
     });

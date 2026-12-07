@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { LoomCanvasFileEntry } from "@loom/contracts/ipc";
@@ -5,6 +7,7 @@ import type { LoomCanvasFileEntry } from "@loom/contracts/ipc";
 const MAX_HEAD_BYTES = 12 * 1024;
 const MAX_META_CACHE_ENTRIES = 2000;
 const MAX_STATE_CACHE_ENTRIES = 200;
+const EMPTY_FILE_HASH = "e3b0c44298fc1c149afbf4c8996fb924";
 
 const INTERNAL_SLUG_RE =
   /^(?:canvas-)?(?:basic-(?:text|sketch|page|storyboard|video|audio|table)|ppt|webpage|page|doc|clip|sketch)-[a-z0-9_-]+$/i;
@@ -53,6 +56,13 @@ interface CachedFileHeadMeta {
   title?: string;
   excerpt?: string;
   isPresentation?: boolean;
+  dedupKey?: string;
+}
+
+interface CachedFileHash {
+  mtimeMs: number;
+  size: number;
+  contentHash: string;
 }
 
 interface CachedCanvasStateTitles {
@@ -61,6 +71,7 @@ interface CachedCanvasStateTitles {
 }
 
 const fileHeadCache = new Map<string, CachedFileHeadMeta>();
+const fileHashCache = new Map<string, CachedFileHash>();
 const stateTitlesCache = new Map<string, CachedCanvasStateTitles>();
 
 function decodeHtmlEntities(input: string): string {
@@ -174,10 +185,38 @@ function stripMarkdownFrontmatter(raw: string): string {
   return endMatch ? raw.slice(endMatch[0].length) : raw;
 }
 
+function detectStarterHtmlDedupKey(
+  plainBody: string,
+  isPresentation: boolean,
+): string | undefined {
+  const compact = plainBody.replace(/\s+/g, "");
+  if (!compact) return undefined;
+  if (isPresentation) {
+    if (
+      compact.includes("让想法从画布生长为专业演示文稿") &&
+      (compact.includes("所见即所得，同时保留AI原生上限") ||
+        compact.includes("点击左侧页面切换并排序") ||
+        compact.includes("PRESENTATION01/03"))
+    ) {
+      return "starter:presentation";
+    }
+    return undefined;
+  }
+  if (
+    compact.includes("让想法从画布直接生长为真实网页") &&
+    (compact.includes("LoomStudio") ||
+      compact.includes("双击任意文本可直接修改文案") ||
+      compact.includes("点击任意文字可直接改字或调样式"))
+  ) {
+    return "starter:webpage";
+  }
+  return undefined;
+}
+
 function extractHtmlMeta(
   relPath: string,
   headText: string,
-): { title?: string; excerpt?: string; isPresentation: boolean } {
+): { title?: string; excerpt?: string; isPresentation: boolean; dedupKey?: string } {
   const isPresentation =
     isPresentationRelPath(relPath) ||
     /data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(headText);
@@ -224,10 +263,12 @@ function extractHtmlMeta(
     .replace(/\s+/g, " ")
     .trim();
   const excerpt = plainBody ? plainBody.slice(0, 200) : undefined;
+  const dedupKey = detectStarterHtmlDedupKey(plainBody, isPresentation);
 
   return {
     ...(title ? { title } : {}),
     ...(excerpt ? { excerpt } : {}),
+    ...(dedupKey ? { dedupKey } : {}),
     isPresentation,
   };
 }
@@ -314,9 +355,10 @@ function extractMarkdownOrTextMeta(
 
 function extractStructuredJsonMeta(
   headText: string,
-): { title?: string; excerpt?: string } {
+): { title?: string; excerpt?: string; dedupKey?: string } {
   let title: string | undefined;
   let excerpt: string | undefined;
+  let dedupKey: string | undefined;
   try {
     const parsed = JSON.parse(headText) as Record<string, unknown>;
     if (typeof parsed.title === "string" && !isGenericOrInternalTitle(parsed.title)) {
@@ -328,6 +370,13 @@ function extractStructuredJsonMeta(
       excerpt = parsed.aiContextMarkdown.trim().slice(0, 220);
     } else if (typeof parsed.summary === "string" && parsed.summary.trim()) {
       excerpt = parsed.summary.trim().slice(0, 220);
+    }
+    if (
+      parsed.kind === "loom-timeline-manifest" &&
+      Array.isArray(parsed.clips) &&
+      parsed.clips.length === 0
+    ) {
+      dedupKey = "starter:timeline";
     }
   } catch {
     // Head slice truncated a larger JSON file — safely regex extract top-level title/name.
@@ -346,6 +395,7 @@ function extractStructuredJsonMeta(
   return {
     ...(title ? { title } : {}),
     ...(excerpt ? { excerpt } : {}),
+    ...(dedupKey ? { dedupKey } : {}),
   };
 }
 
@@ -365,7 +415,7 @@ export function extractFileTitleAndExcerpt(
   relPath: string,
   headText: string,
   mimeType = "",
-): { title?: string; excerpt?: string; isPresentation?: boolean } {
+): { title?: string; excerpt?: string; isPresentation?: boolean; dedupKey?: string } {
   const lower = relPath.toLowerCase();
   const mime = mimeType.toLowerCase();
 
@@ -511,7 +561,7 @@ async function loadWorkspaceNodeTitles(realRoot: string): Promise<Map<string, st
 async function peekCachedFileHead(
   fullPath: string,
   entry: LoomCanvasFileEntry,
-): Promise<{ title?: string; excerpt?: string; isPresentation?: boolean }> {
+): Promise<{ title?: string; excerpt?: string; isPresentation?: boolean; dedupKey?: string }> {
   if (!shouldPeekFileContent(entry.path, entry.mimeType)) {
     return isPresentationRelPath(entry.path) ? { isPresentation: true } : {};
   }
@@ -521,6 +571,7 @@ async function peekCachedFileHead(
       ...(cached.title ? { title: cached.title } : {}),
       ...(cached.excerpt ? { excerpt: cached.excerpt } : {}),
       ...(cached.isPresentation ? { isPresentation: true } : {}),
+      ...(cached.dedupKey ? { dedupKey: cached.dedupKey } : {}),
     };
   }
   try {
@@ -541,6 +592,42 @@ async function peekCachedFileHead(
   }
 }
 
+async function computeFileSha256Prefix(fullPath: string): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const hash = createHash("sha256");
+    const stream = createReadStream(fullPath);
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("end", () => resolve(hash.digest("hex").slice(0, 32)));
+    stream.on("error", reject);
+  });
+}
+
+async function computeCachedContentHash(
+  fullPath: string,
+  entry: LoomCanvasFileEntry,
+): Promise<string | undefined> {
+  if (entry.size === 0) return EMPTY_FILE_HASH;
+  const cached = fileHashCache.get(fullPath);
+  if (cached && cached.mtimeMs === entry.mtimeMs && cached.size === entry.size) {
+    return cached.contentHash;
+  }
+  try {
+    const contentHash = await computeFileSha256Prefix(fullPath);
+    fileHashCache.set(fullPath, {
+      mtimeMs: entry.mtimeMs,
+      size: entry.size,
+      contentHash,
+    });
+    while (fileHashCache.size > MAX_META_CACHE_ENTRIES) {
+      const oldest = fileHashCache.keys().next().value;
+      if (oldest !== undefined) fileHashCache.delete(oldest);
+    }
+    return contentHash;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function enrichWorkspaceFiles(
   realRoot: string,
   entries: readonly LoomCanvasFileEntry[],
@@ -548,11 +635,23 @@ export async function enrichWorkspaceFiles(
   if (entries.length === 0) return [];
   const nodeTitles = await loadWorkspaceNodeTitles(realRoot);
 
+  // Only hash files that share a byte size with another entry (plus empty files)
+  // so unique-size media files incur zero extra disk I/O while exact duplicates
+  // are always identified with 128-bit SHA-256 precision.
+  const sizeCounts = new Map<number, number>();
+  for (const entry of entries) {
+    sizeCounts.set(entry.size, (sizeCounts.get(entry.size) ?? 0) + 1);
+  }
+
   return Promise.all(
     entries.map(async (entry) => {
       const normalizedPath = normalizeRelPath(entry.path);
       const fullPath = join(realRoot, normalizedPath);
-      const headMeta = await peekCachedFileHead(fullPath, entry);
+      const shouldHash = entry.size === 0 || (sizeCounts.get(entry.size) ?? 0) >= 2;
+      const [headMeta, contentHash] = await Promise.all([
+        peekCachedFileHead(fullPath, entry),
+        shouldHash ? computeCachedContentHash(fullPath, entry) : Promise.resolve(undefined),
+      ]);
       const nodeTitle = nodeTitles.get(normalizedPath);
       const resolvedTitle =
         nodeTitle ||
@@ -564,6 +663,8 @@ export async function enrichWorkspaceFiles(
         ...(resolvedTitle ? { title: resolvedTitle } : {}),
         ...(headMeta.excerpt ? { excerpt: headMeta.excerpt } : {}),
         ...(headMeta.isPresentation ? { isPresentation: true } : {}),
+        ...(contentHash ? { contentHash } : {}),
+        ...(headMeta.dedupKey ? { dedupKey: headMeta.dedupKey } : {}),
       };
     }),
   );

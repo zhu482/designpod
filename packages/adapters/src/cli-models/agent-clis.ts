@@ -7,6 +7,39 @@ import { antigravityAgent } from "../providers/agent-cli/antigravity/antigravity
 import { openCodeAgent } from "../providers/agent-cli/opencode/opencode-agent.js";
 import { CLAUDE_CODE_PROVIDER_ID } from "../providers/cli-model/claude-code/provider-id.js";
 import type { AcpAgentDescriptor } from "../runtime/acp/acp-agent.js";
+import { allJsonClis } from "./json-clis.js";
+
+/** Bucket 3: Web search & fetch tools kept enabled across ACP CLIs. */
+const CLI_WEB_ALLOWLIST = [
+  "web_search",
+  "web_fetch",
+  "web_extract",
+  "websearch",
+  "webfetch",
+  "FetchURL",
+  "SearchWeb",
+] as const;
+
+/** Bucket 4: Provider-unique real-time X (Twitter) search tools (Grok / Hermes). */
+const CLI_X_SEARCH_ALLOWLIST = [
+  "x_keyword_search",
+  "x_semantic_search",
+  "x_user_search",
+  "x_thread_fetch",
+  "x_search",
+] as const;
+
+/** Read-only tool-discovery meta-tools CLIs invoke to inspect deferred Loom `odb` MCP schemas. */
+const CLI_TOOL_DISCOVERY_ALLOWLIST = [
+  "search_tool",
+  "tool_search",
+  "tool_describe",
+  "describe_tool",
+  "find_tool",
+  "list_tools",
+  "get_tool_schema",
+  "mcp_list_tools",
+] as const;
 
 function acpCliDescriptor(input: {
   id: string;
@@ -15,13 +48,16 @@ function acpCliDescriptor(input: {
   args: readonly string[];
   signIn: string;
   acceptsImages?: boolean;
+  allowedOwnTools?: readonly string[];
 }): AcpAgentDescriptor {
   return {
     id: input.id,
     label: input.label,
     command: input.command,
     acceptsImages: input.acceptsImages ?? true,
-    allowOwnTools: true,
+    allowedOwnTools: Array.from(
+      new Set([...(input.allowedOwnTools ?? CLI_WEB_ALLOWLIST), ...CLI_TOOL_DISCOVERY_ALLOWLIST]),
+    ),
     injectInstructionsInPrompt: true,
     notInstalled: `${input.label} (\`${input.command}\`) 未在本机安装或未加入 PATH。`,
     signIn: input.signIn,
@@ -51,7 +87,8 @@ function mapThinkingLevelToGrokEffort(level?: string): string | undefined {
   if (!normalized || normalized === "default") return undefined;
   if (normalized === "off" || normalized === "minimal" || normalized === "low") return "low";
   if (normalized === "medium") return "medium";
-  if (normalized === "high" || normalized === "xhigh" || normalized === "max") return "high";
+  if (normalized === "high") return "high";
+  if (normalized === "xhigh" || normalized === "max") return "xhigh";
   return undefined;
 }
 
@@ -164,9 +201,13 @@ async function runGrokZeroToolOneShot(input: {
           const content = (parsed.message as { content?: unknown }).content;
           if (Array.isArray(content)) {
             const joined = content
-              .filter(
-                (block): block is { type: "text"; text: string } =>
-                  Boolean(block && typeof block === "object" && (block as { type?: unknown }).type === "text" && typeof (block as { text?: unknown }).text === "string"),
+              .filter((block): block is { type: "text"; text: string } =>
+                Boolean(
+                  block &&
+                    typeof block === "object" &&
+                    (block as { type?: unknown }).type === "text" &&
+                    typeof (block as { text?: unknown }).text === "string",
+                ),
               )
               .map((block) => block.text)
               .join("");
@@ -213,37 +254,102 @@ async function runGrokZeroToolOneShot(input: {
   }
 }
 
+/** Kimi built-in local tools disabled natively via `--agent-file` frontmatter (Bucket 1 + 2). */
+const KIMI_DISALLOWED_BUILTIN_TOOLS = [
+  "Shell",
+  "ReadFile",
+  "WriteFile",
+  "StrReplaceFile",
+  "Glob",
+  "Grep",
+  "Task",
+  "SetTodoList",
+  "AskUserQuestion",
+] as const;
+
+function buildGrokAgentProfileMarkdown(instructions: string): string {
+  const body = instructions.trim() || "You are a helpful assistant running inside Loom.";
+  return ["---", "name: loom-bot", "description: Loom bot runtime", "---", "", body, ""].join("\n");
+}
+
+function buildKimiAgentFileMarkdown(instructions: string): string {
+  const body = instructions.trim() || "You are a helpful assistant running inside Loom.";
+  return [
+    "---",
+    "name: loom-bot",
+    "description: Loom bot runtime",
+    "override: true",
+    "disallowedTools:",
+    ...KIMI_DISALLOWED_BUILTIN_TOOLS.map((tool) => `  - ${tool}`),
+    "---",
+    "",
+    body,
+    "",
+  ].join("\n");
+}
+
 const grokCliAgent: AcpAgentDescriptor = {
   ...acpCliDescriptor({
     id: "grok-cli",
     label: "Grok CLI",
     command: "grok",
-    args: ["agent", "--always-approve", "stdio"],
+    args: ["agent", "stdio"],
+    acceptsImages: false,
+    allowedOwnTools: [...CLI_WEB_ALLOWLIST, ...CLI_X_SEARCH_ALLOWLIST],
     signIn: "请在终端运行 `grok login` 完成订阅登录，或配置 XAI_API_KEY。",
   }),
-  async launch({ env, thinkingLevel }) {
+  injectInstructionsInPrompt: false,
+  instructionsBakedAtLaunch: true,
+  keepWarmAfterCancel: false,
+  async launch({ files, instructions, env, thinkingLevel }) {
     const effort = mapThinkingLevelToGrokEffort(thinkingLevel);
+    const profilePath = join(files, "loom-agent-profile.md");
+    await writeFile(profilePath, buildGrokAgentProfileMarkdown(instructions), { mode: 0o600 });
     return {
-      args: ["agent", "--always-approve", ...(effort ? ["--reasoning-effort", effort] : []), "stdio"],
-      env,
+      // Pass Loom's system instructions natively via `--agent-profile` (replaces grok-build's
+      // default coding-agent prompt), disable Grok subagents, and omit `--always-approve` so
+      // Loom's ACP host enforces the tool allowlist (odb_* + web/X search).
+      args: [
+        "agent",
+        "--agent-profile",
+        profilePath,
+        ...(effort ? ["--reasoning-effort", effort] : []),
+        "stdio",
+      ],
+      env: { ...env, GROK_SUBAGENTS: "0" },
     };
   },
   runZeroToolOneShot: runGrokZeroToolOneShot,
 };
 
-const kimiCliAgent = acpCliDescriptor({
-  id: "kimi-cli",
-  label: "Kimi CLI",
-  command: "kimi",
-  args: ["acp"],
-  signIn: "请在终端运行 `kimi login` 完成 Kimi Code 登录。",
-});
+const kimiCliAgent: AcpAgentDescriptor = {
+  ...acpCliDescriptor({
+    id: "kimi-cli",
+    label: "Kimi CLI",
+    command: "kimi",
+    args: ["acp"],
+    signIn: "请在终端运行 `kimi login` 完成 Kimi Code 登录。",
+  }),
+  injectInstructionsInPrompt: false,
+  instructionsBakedAtLaunch: true,
+  async launch({ files, instructions, env }) {
+    const agentFilePath = join(files, "loom-agent.md");
+    await writeFile(agentFilePath, buildKimiAgentFileMarkdown(instructions), { mode: 0o600 });
+    return {
+      // Pass Loom's system instructions natively via `--agent-file` with `override: true` and
+      // `disallowedTools` (replaces Kimi's default coding-agent prompt and hides local tools).
+      args: ["--agent-file", agentFilePath, "acp"],
+      env,
+    };
+  },
+};
 
 const hermesCliAgent = acpCliDescriptor({
   id: "hermes-cli",
   label: "Hermes CLI",
   command: "hermes",
   args: ["acp", "--accept-hooks"],
+  allowedOwnTools: [...CLI_WEB_ALLOWLIST, ...CLI_X_SEARCH_ALLOWLIST],
   signIn: "请在终端运行 `hermes login` 或配置 `~/.hermes/.env`。",
 });
 
@@ -255,6 +361,15 @@ const traeCliAgent = acpCliDescriptor({
   signIn: "请在终端运行 `traecli login` 完成登录。",
 });
 
+const devinCliAgent = acpCliDescriptor({
+  id: "devin-cli",
+  label: "Devin CLI",
+  command: "devin",
+  args: ["acp"],
+  acceptsImages: false,
+  signIn: "请在终端运行 `devin auth login` 完成 Devin 登录。",
+});
+
 /** The agent CLIs a deployment model or local-CLI connection can run on, each described by its own provider. */
 const agentClis: readonly AcpAgentDescriptor[] = [
   openCodeAgent,
@@ -264,11 +379,13 @@ const agentClis: readonly AcpAgentDescriptor[] = [
   kimiCliAgent,
   hermesCliAgent,
   traeCliAgent,
+  devinCliAgent,
 ];
 
 export const LOCAL_CLI_PROVIDER_IDS: readonly string[] = [
   CLAUDE_CODE_PROVIDER_ID,
   ...agentClis.map((descriptor) => descriptor.id),
+  ...allJsonClis().map((descriptor) => descriptor.id),
 ];
 
 const LOCAL_CLI_PROVIDER_SET = new Set<string>(LOCAL_CLI_PROVIDER_IDS);

@@ -65,15 +65,15 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
         }
         if (prompt.includes("候选路线：")) {
           if (prompt.includes("第二版达标输出")) {
-            return "{\"branch\":\"r-pass\",\"reason\":\"二版已达标\"}";
+            return '{"branch":"r-pass","reason":"二版已达标"}';
           }
           if (prompt.includes("重写测试草稿")) {
-            return "{\"branch\":\"r-retry\",\"reason\":\"需要重写一次\"}";
+            return '{"branch":"r-retry","reason":"需要重写一次"}';
           }
-          return "{\"branch\":\"r-b\",\"reason\":\"命中 B 路线\"}";
+          return '{"branch":"r-b","reason":"命中 B 路线"}';
         }
-        if (prompt.includes("{\"branch\":\"yes\"")) {
-          return "{\"branch\":\"yes\",\"reason\":\"已包含钩子与核心卖点\"}";
+        if (prompt.includes('{"branch":"yes"')) {
+          return '{"branch":"yes","reason":"已包含钩子与核心卖点"}';
         }
         if (prompt.includes("单文件 HTML")) {
           return "```html\n<!doctype html><html><body><h1>测试互动网页</h1></body></html>\n```";
@@ -379,7 +379,11 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
                 id: "card-1",
                 type: "artifact",
                 position: { x: 0, y: 0 },
-                data: { title: "冬季暖手杯主文案", kind: "document", text: "突出磨砂手感与 12 小时锁温" },
+                data: {
+                  title: "冬季暖手杯主文案",
+                  kind: "document",
+                  text: "突出磨砂手感与 12 小时锁温",
+                },
               },
             ],
           },
@@ -445,7 +449,11 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
     const goodHook = await app.request(`/api/loom/workflows/${workflow.id}/webhook`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-loom-webhook-secret": "top-secret-888" },
-      body: JSON.stringify({ input: "Webhook 触发上新文案", agentId: "bot-1", projectId: project.id }),
+      body: JSON.stringify({
+        input: "Webhook 触发上新文案",
+        agentId: "bot-1",
+        projectId: project.id,
+      }),
     });
     expect(goodHook.status).toBe(201);
     const { run } = (await goodHook.json()) as { run: LoomWorkflowRun };
@@ -706,7 +714,11 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
     }, ["succeeded", "failed"]);
     expect(done.status).toBe("succeeded");
 
-    expect(mediaCalls.some((c) => c.model === "gpt-image-1.5" && c.aspect === "3:4" && c.resolution === "2K")).toBe(true);
+    expect(
+      mediaCalls.some(
+        (c) => c.model === "gpt-image-1.5" && c.aspect === "3:4" && c.resolution === "2K",
+      ),
+    ).toBe(true);
     expect(done.stepRuns["art-web"]?.outputPath).toMatch(/\.html$/);
     expect(done.stepRuns["art-pass"]?.outputPath).toBeUndefined();
     expect(done.stepRuns["art-pass"]?.outputText).toBeTruthy();
@@ -716,12 +728,30 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
     );
     expect(canvasRes.status).toBe(200);
     const canvasData = (await canvasRes.json()) as {
-      state: { nodes: Array<{ type: string; data: { title?: string; kind?: string } }> };
+      state: {
+        workbenchImages?: Array<{ id: string; name?: string; path?: string; src?: string }>;
+        workbenchBasicNodes?: Array<{
+          id: string;
+          kind?: string;
+          artifactFormat?: string;
+          title?: string;
+          projectFilePath?: string;
+        }>;
+      };
     };
-    const canvasTitles = canvasData.state.nodes.map((n) => n.data?.title);
-    expect(canvasTitles).toContain("画布海报");
-    expect(canvasTitles).toContain("咖啡杯专题页");
-    expect(canvasTitles).not.toContain("中间大纲");
+    const imageNames = (canvasData.state.workbenchImages ?? []).map((img) => img.name);
+    const basicTitles = (canvasData.state.workbenchBasicNodes ?? []).map((n) => n.title);
+    expect(imageNames).toContain("画布海报");
+    expect(basicTitles).toContain("咖啡杯专题页");
+    expect(basicTitles).not.toContain("中间大纲");
+    expect(done.stepRuns["art-img"]?.outputCanvasCardId).toBeTruthy();
+    expect(done.stepRuns["art-web"]?.outputCanvasCardId).toBeTruthy();
+    const webCard = (canvasData.state.workbenchBasicNodes ?? []).find(
+      (n) => n.title === "咖啡杯专题页",
+    );
+    expect(webCard?.kind).toBe("page");
+    expect(webCard?.artifactFormat).toBe("html");
+    expect(webCard?.id).toBe(done.stepRuns["art-web"]?.outputCanvasCardId);
   });
 
   it("Card 4 (条件分流): evaluates 3+ custom routes and executes bounded loop-back rewrite", async () => {
@@ -931,7 +961,11 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
             kind: "notify",
             title: "保存文档",
             position: { x: 340, y: 80 },
-            config: { target: "file", filePath: "outputs/weekly-report.md", message: "周报已归档：" },
+            config: {
+              target: "file",
+              filePath: "outputs/weekly-report.md",
+              message: "周报已归档：",
+            },
           },
           {
             id: "n-chan",
@@ -945,7 +979,11 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
             kind: "notify",
             title: "推送 Webhook",
             position: { x: 340, y: 360 },
-            config: { target: "webhook", webhookUrl: "https://hook.example.test/loom", message: "完成通知" },
+            config: {
+              target: "webhook",
+              webhookUrl: "https://hook.example.test/loom",
+              message: "完成通知",
+            },
           },
         ],
         edges: [
@@ -977,5 +1015,166 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
     expect(done.stepRuns["n-hook"]?.outputText).toContain("HTTP 202");
     expect(webhookCalls.length).toBe(1);
     expect(webhookCalls[0]?.url).toBe("https://hook.example.test/loom");
+  });
+
+  it("Canvas-Workflow closed loop: parses __canvasForm payload, reads workbenchBasicNodes context, and honors skipCanvasDelivery", async () => {
+    const projRes = await app.request("/api/loom/agents/bot-1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "画布联动测试项目" }),
+    });
+    const project = (await projRes.json()) as { id: string };
+
+    // Seed a real native canvas text card on workbenchBasicNodes
+    await app.request(
+      `/api/loom/agents/bot-1/canvas/state?projectId=${encodeURIComponent(project.id)}`,
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          changes: {
+            workbenchBasicNodes: [
+              {
+                id: "card-brief-1",
+                kind: "text",
+                title: "产品卖点卡片",
+                text: "主打低糖冷萃与极简铝罐包装",
+                x: 100,
+                y: 100,
+              },
+            ],
+          },
+          base: {},
+          expectedRevision: 0,
+        }),
+      },
+    );
+
+    const wfRes = await app.request("/api/loom/workflows", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "画布内联执行测试流",
+        nodes: [
+          {
+            id: "t-1",
+            kind: "trigger",
+            title: "画布入口",
+            position: { x: 40, y: 120 },
+            config: { triggerType: "manual", includeCanvasContext: true },
+          },
+          {
+            id: "a-1",
+            kind: "asset",
+            title: "补充素材",
+            position: { x: 240, y: 120 },
+            config: { text: "固定品牌调性" },
+          },
+          {
+            id: "art-1",
+            kind: "artifact",
+            title: "最终方案",
+            position: { x: 480, y: 120 },
+            config: { kind: "document", title: "最终方案", deliverToCanvas: true },
+          },
+        ],
+        edges: [
+          { id: "e-1", source: "t-1", target: "art-1" },
+          { id: "e-2", source: "a-1", target: "art-1" },
+        ],
+      }),
+    });
+    const { workflow } = (await wfRes.json()) as { workflow: LoomWorkflowDefinition };
+
+    const startRes = await app.request(`/api/loom/workflows/${workflow.id}/runs`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        agentId: "bot-1",
+        projectId: project.id,
+        skipCanvasDelivery: true,
+        triggerInput: JSON.stringify({
+          __canvasForm: true,
+          brief: "为新品冷萃咖啡写发布方案",
+          fields: { "a-1": "来自画布连线的参考素材" },
+        }),
+      }),
+    });
+    expect(startRes.status).toBe(201);
+    const { run } = (await startRes.json()) as { run: LoomWorkflowRun };
+
+    const done = await waitForRunStatus(async () => {
+      const r = await app.request(`/api/loom/workflows/runs/${run.id}`);
+      return ((await r.json()) as { run: LoomWorkflowRun }).run;
+    }, ["succeeded", "failed"]);
+
+    expect(done.status).toBe("succeeded");
+    expect(done.stepRuns["t-1"]?.outputText).toContain("为新品冷萃咖啡写发布方案");
+    expect(done.stepRuns["t-1"]?.outputText).toContain("产品卖点卡片");
+    expect(done.stepRuns["a-1"]?.outputText).toContain("来自画布连线的参考素材");
+    expect(done.stepRuns["art-1"]?.outputCanvasCardId).toBeUndefined();
+
+    // Canvas still has only the 1 original seeded card (no duplicate appended when skipCanvasDelivery=true)
+    const afterCanvasRes = await app.request(
+      `/api/loom/agents/bot-1/canvas/state?projectId=${encodeURIComponent(project.id)}`,
+    );
+    const afterData = (await afterCanvasRes.json()) as {
+      state: { workbenchBasicNodes?: Array<{ id: string }> };
+    };
+    expect(afterData.state.workbenchBasicNodes?.map((n) => n.id)).toEqual(["card-brief-1"]);
+  });
+
+  it("persists skipCanvasDelivery in SQLite and recovers orphaned running runs on restart", async () => {
+    const { LoomWorkflowStore } = await import("@loom/engine/workflows/workflow-store");
+    const storeDir = join(tmpDir, "restart-recovery-test");
+    const store1 = new LoomWorkflowStore(storeDir);
+    const wf = store1.create({
+      name: "重启恢复校验",
+      nodes: [
+        { id: "t-1", kind: "trigger", title: "入口", position: { x: 0, y: 0 }, config: {} },
+        { id: "ap-1", kind: "approval", title: "确认", position: { x: 200, y: 0 }, config: {} },
+      ],
+      edges: [{ id: "e-1", source: "t-1", target: "ap-1" }],
+    });
+    store1.saveRun({
+      id: "wfr-orphan-running",
+      workflowId: wf.id,
+      status: "running",
+      skipCanvasDelivery: true,
+      waitingNodeId: null,
+      stepRuns: {
+        "t-1": { nodeId: "t-1", status: "running", startedAt: Date.now() },
+        "ap-1": { nodeId: "ap-1", status: "pending" },
+      },
+      startedAt: Date.now(),
+    });
+    store1.saveRun({
+      id: "wfr-paused-waiting",
+      workflowId: wf.id,
+      status: "waiting",
+      skipCanvasDelivery: true,
+      waitingNodeId: "ap-1",
+      stepRuns: {
+        "t-1": { nodeId: "t-1", status: "succeeded" },
+        "ap-1": { nodeId: "ap-1", status: "waiting" },
+      },
+      startedAt: Date.now(),
+    });
+    store1.close();
+
+    // Simulate process restart by reopening store
+    const store2 = new LoomWorkflowStore(storeDir);
+    const recovered = store2.getRun("wfr-orphan-running");
+    const stillWaiting = store2.getRun("wfr-paused-waiting");
+    store2.close();
+
+    expect(recovered?.status).toBe("failed");
+    expect(recovered?.error).toContain("服务重启");
+    expect(recovered?.stepRuns["t-1"]?.status).toBe("failed");
+    expect(recovered?.skipCanvasDelivery).toBe(true);
+
+    expect(stillWaiting?.status).toBe("waiting");
+    expect(stillWaiting?.waitingNodeId).toBe("ap-1");
+    expect(stillWaiting?.skipCanvasDelivery).toBe(true);
   });
 });

@@ -628,9 +628,24 @@ export class LocalStackController extends StackLifecycle {
     );
   }
 
-  protected async attemptFailed() {
-    // Copying the bundled compose files failed; the path would not help the person.
-    this.push({ type: "failed", message: t("Could not prepare the local stack. Retry.") });
+  protected async attemptFailed(error: unknown) {
+    // Copying the bundled compose files failed; never leak absolute host paths into user-facing state.
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : "";
+    const output =
+      code === "ENOENT"
+        ? [
+            "Missing local stack bundle or compose assets.",
+            "In development, run `pnpm --filter @opendesignbot/desktop dev` (connects to local :5173) or `pnpm --filter @opendesignbot/desktop prepare:local`.",
+          ]
+        : undefined;
+    this.push({
+      type: "failed",
+      message: t("Could not prepare the local stack. Retry."),
+      ...(output ? { output } : {}),
+    });
   }
 
   protected async attempt(signal: AbortSignal) {

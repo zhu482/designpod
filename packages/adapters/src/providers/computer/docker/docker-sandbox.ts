@@ -111,12 +111,43 @@ export class DockerSandboxProvider implements SandboxProvider {
   private stalls = 0;
   /** One check per computer, shared by every caller that needs it meanwhile. */
   private readonly healthChecks = new Map<string, Promise<void>>();
+  private availabilityCache: { available: boolean; checkedAt: number } | undefined;
 
   constructor(
     private readonly supervisorUrl: string,
     supervisorToken?: string,
   ) {
     this.supervisorToken = supervisorToken ?? resolveSupervisorToken(process.env);
+  }
+
+  /**
+   * Probes the sandbox supervisor's `/health` endpoint (cached 30s) to determine whether the Docker
+   * sandbox computer image is actually built and ready to run tools without blocking on an image build.
+   */
+  async isAvailable(): Promise<boolean> {
+    const now = Date.now();
+    if (this.availabilityCache && now - this.availabilityCache.checkedAt < 30_000) {
+      return this.availabilityCache.available;
+    }
+    try {
+      const res = await fetch(this.url("/health"), {
+        signal: AbortSignal.timeout(1_500),
+      });
+      if (!res.ok) {
+        this.availabilityCache = { available: false, checkedAt: now };
+        return false;
+      }
+      const body = (await res.json().catch(() => null)) as {
+        ok?: unknown;
+        imageReady?: unknown;
+      } | null;
+      const available = Boolean(body?.ok && body?.imageReady !== false);
+      this.availabilityCache = { available, checkedAt: now };
+      return available;
+    } catch {
+      this.availabilityCache = { available: false, checkedAt: now };
+      return false;
+    }
   }
 
   describe() {

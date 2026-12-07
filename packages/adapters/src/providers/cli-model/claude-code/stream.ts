@@ -358,7 +358,10 @@ interface OpenBlock {
 export function streamClaudeCode(
   model: Model<Api>,
   context: TranscriptContext,
-  options: SimpleStreamOptions & { assertAllowed?: () => Promise<void> } = {},
+  options: SimpleStreamOptions & {
+    assertAllowed?: () => Promise<void>;
+    extraCliEnv?: Record<string, string>;
+  } = {},
 ): AssistantMessageEventStream {
   const stream = createAssistantMessageEventStream();
   const output: AssistantMessage = {
@@ -405,7 +408,7 @@ export function streamClaudeCode(
       taken = resumable;
       files = await mkdtemp(join(tmpdir(), "odb-claude-code-request-"));
       const cwd = workingFolder();
-      await checkClaudeCode(cwd, options.signal);
+      await checkClaudeCode(cwd, options.signal, options.extraCliEnv);
       const systemFile = join(files, "system.md");
       await writeFile(systemFile, system, { mode: 0o600 });
       const args = [
@@ -456,8 +459,11 @@ export function streamClaudeCode(
       const maxTokens = options.maxTokens ?? model.maxTokens;
       const requestFiles = files;
       let tokenConfig: ReturnType<typeof tokenConfigFolder> | undefined;
+      const sourceEnv = options.extraCliEnv
+        ? { ...process.env, ...options.extraCliEnv }
+        : process.env;
       const env = claudeCodeEnv(
-        process.env,
+        sourceEnv,
         maxTokens ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxTokens) } : {},
         () => {
           tokenConfig = tokenConfigFolder(requestFiles);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import { flush } from "@opendesignbot/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type * as UiWeb from "@opendesignbot/ui-web";
@@ -7,6 +8,9 @@ import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+i18n.load("en", {});
+i18n.activate("en");
 
 const apiMocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -16,9 +20,15 @@ const apiMocks = vi.hoisted(() => ({
   stopRun: vi.fn(),
 }));
 
+const mediaApiMocks = vi.hoisted(() => ({
+  getModels: vi.fn(),
+  getConfig: vi.fn(),
+}));
+
 vi.mock("../../lib/loom/loom-api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/loom/loom-api-client")>()),
   loomWorkspaceSettingsApi: apiMocks,
+  loomMediaApi: mediaApiMocks,
 }));
 
 vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
@@ -64,8 +74,10 @@ vi.mock("@opendesignbot/ui-web", async (importOriginal) => ({
 
 import {
   LoomBotDefaultsPanel,
+  LoomBrowserProfilesPanel,
   LoomPersonalityPanel,
   LoomStorageSettingsPanel,
+  LoomWorkspaceMediaOverridesCard,
 } from "./LoomWorkspaceSettingsPanels";
 
 const defaultSettings = {
@@ -92,11 +104,24 @@ const defaultSettings = {
 
 beforeEach(() => {
   apiMocks.getSettings.mockResolvedValue(defaultSettings);
+  mediaApiMocks.getModels.mockResolvedValue({
+    aspects: ["1:1"],
+    resolutions: ["1K"],
+    providers: [],
+    image: [],
+    video: [],
+    music: [],
+  });
+  mediaApiMocks.getConfig.mockResolvedValue({
+    providers: {},
+    cliStatus: { codex: { available: false }, grok: { available: false } },
+  });
   apiMocks.saveSettings.mockImplementation(async (patch) => ({
     ...defaultSettings,
     personality: { ...defaultSettings.personality, ...patch.personality },
     botDefaults: { ...defaultSettings.botDefaults, ...patch.botDefaults },
     browserProfiles: { ...defaultSettings.browserProfiles, ...patch.browserProfiles },
+    ...(patch.mediaOverrides ? { mediaOverrides: patch.mediaOverrides } : {}),
     updatedAt: "2026-12-01T12:05:00Z",
   }));
   apiMocks.applyPersonality.mockResolvedValue({ updatedCount: 3 });
@@ -154,6 +179,15 @@ afterEach(() => {
 
 async function renderPanel(node: ReactNode) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Element.prototype.scrollIntoView = () => {};
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -218,7 +252,7 @@ describe("LoomWorkspaceSettingsPanels", () => {
       )!;
       await act(async () => applyBtn.click());
       expect(apiMocks.applyPersonality).toHaveBeenCalledTimes(1);
-      expect(view.container.textContent).toContain("已同步到 3 位助手");
+      expect(view.container.textContent).toContain("Synced to 3 bots");
     } finally {
       await view.unmount();
     }
@@ -253,6 +287,158 @@ describe("LoomWorkspaceSettingsPanels", () => {
       await act(async () => notifyToggle.click());
       expect(apiMocks.saveSettings).toHaveBeenCalledWith({
         botDefaults: { notifyOnFinish: false },
+      });
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("toggles per-workspace media overrides using only ready global models", async () => {
+    mediaApiMocks.getModels.mockResolvedValue({
+      aspects: ["1:1"],
+      resolutions: ["1K"],
+      providers: [
+        {
+          id: "openai",
+          label: "OpenAI",
+          hint: "GPT Image",
+          transport: "api",
+          integrated: true,
+          capabilities: ["image"],
+          credentialsRequired: true,
+        },
+        {
+          id: "fal",
+          label: "fal.ai",
+          hint: "Flux",
+          transport: "api",
+          integrated: true,
+          capabilities: ["image"],
+          credentialsRequired: true,
+        },
+        {
+          id: "kling",
+          label: "Kling",
+          hint: "未配置",
+          transport: "api",
+          integrated: true,
+          capabilities: ["image", "video"],
+          credentialsRequired: true,
+        },
+      ],
+      image: [
+        {
+          id: "gpt-image-2",
+          label: "GPT Image 2",
+          hint: "OpenAI",
+          provider: "openai",
+          transport: "api",
+          caps: ["t2i"],
+        },
+        {
+          id: "fal/flux-2-pro",
+          label: "Flux 2 Pro",
+          hint: "fal",
+          provider: "fal",
+          transport: "api",
+          caps: ["t2i"],
+        },
+        {
+          id: "kling/kling-v2",
+          label: "Kling V2",
+          hint: "kling",
+          provider: "kling",
+          transport: "api",
+          caps: ["t2i"],
+        },
+      ],
+      video: [],
+      music: [],
+    });
+    mediaApiMocks.getConfig.mockResolvedValue({
+      providers: {
+        openai: { configured: true, source: "vault" },
+        fal: { configured: true, source: "vault" },
+        kling: { configured: false, source: "none" },
+      },
+      cliStatus: { codex: { available: false }, grok: { available: false } },
+    });
+
+    const view = await renderPanel(<LoomWorkspaceMediaOverridesCard spaceId="space-alpha" />);
+    try {
+      const toggle = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="workspace-media-override-toggle"]',
+      )!;
+      await act(async () => toggle.click());
+      await flush();
+
+      expect(apiMocks.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mediaOverrides: expect.objectContaining({ enabled: true }),
+        }),
+        "space-alpha",
+      );
+
+      const imageTrigger = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="workspace-media-default-trigger-image"]',
+      )!;
+      expect(imageTrigger).not.toBeNull();
+      await act(async () => imageTrigger.click());
+      await flush();
+
+      const optionTexts = [...document.querySelectorAll('[role="option"]')].map(
+        (el) => el.textContent ?? "",
+      );
+      expect(optionTexts.some((t) => t.includes("GPT Image 2"))).toBe(true);
+      expect(optionTexts.some((t) => t.includes("Flux 2 Pro"))).toBe(true);
+      expect(optionTexts.some((t) => t.includes("Kling"))).toBe(false);
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("shows CDP port input in LoomBrowserProfilesPanel only when user_chrome mode is selected", async () => {
+    const view = await renderPanel(<LoomBrowserProfilesPanel />);
+    try {
+      const browserSelect = view.container.querySelector<HTMLSelectElement>(
+        '[data-testid="browser-profiles-default-browser-select"]',
+      )!;
+      expect(browserSelect.value).toBe("builtin");
+      expect(
+        view.container.querySelector('[data-testid="browser-profiles-cdp-input"]'),
+      ).toBeNull();
+
+      await act(async () => {
+        browserSelect.value = "user_chrome";
+        browserSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await act(flush);
+
+      expect(apiMocks.saveSettings).toHaveBeenCalledWith({
+        browserProfiles: { defaultBrowser: "user_chrome" },
+      });
+
+      const cdpInput = view.container.querySelector<HTMLInputElement>(
+        '[data-testid="browser-profiles-cdp-input"]',
+      )!;
+      expect(cdpInput).toBeTruthy();
+
+      const setNativeInput = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      await act(async () => {
+        cdpInput.focus();
+        setNativeInput?.call(cdpInput, "9222");
+        cdpInput.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => {
+        cdpInput.blur();
+      });
+      await act(flush);
+
+      expect(apiMocks.saveSettings).toHaveBeenCalledWith({
+        browserProfiles: { userChromeCdp: "9222" },
       });
     } finally {
       await view.unmount();

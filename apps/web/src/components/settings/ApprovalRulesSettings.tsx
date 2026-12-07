@@ -32,6 +32,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+import { useConfirm } from "../ConfirmDialog";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
@@ -71,6 +72,7 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
     },
   });
   const saving = change.pending;
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const failures: Record<Change["kind"], string> = {
     mode: t`Could not save Auto Review`,
     rule: t`Could not save rule`,
@@ -219,7 +221,15 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
                           onEffect={(effect) =>
                             change.run({ kind: "rule", rule: { ...rule, effect } })
                           }
-                          onRemove={() => change.run({ kind: "remove", rule })}
+                          onRemove={async () => {
+                            const ok = await confirm({
+                              title: t`Remove approval rule "${approvalRuleLabel(rule)}"?`,
+                              description: t`Actions matching this rule will fall back to the default approval policy.`,
+                              confirmLabel: t`Remove`,
+                            });
+                            if (!ok) return;
+                            change.run({ kind: "remove", rule });
+                          }}
                         />
                       }
                     />
@@ -235,6 +245,7 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
           {error}
         </p>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }
@@ -278,7 +289,12 @@ function AddRulePicker({
     >
       <PopoverTrigger
         render={
-          <Button variant="secondary" size="sm" className={SETTINGS_PILL_BUTTON} disabled={disabled} />
+          <Button
+            variant="secondary"
+            size="sm"
+            className={SETTINGS_PILL_BUTTON}
+            disabled={disabled}
+          />
         }
         data-testid="approval-rule-add"
       >

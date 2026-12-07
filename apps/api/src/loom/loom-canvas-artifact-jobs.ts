@@ -5,12 +5,22 @@ import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
 import { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import {
+  auditAiSlopSignals,
+  formatHydratedReferencePromptBlock,
+  hydrateInspirationReferences,
   postProcessGeneratedWebpageHtml,
   resolveMotionRecipe,
+  retrieveWebDesignReference,
+  type HydratedInspirationReference,
   type LoomMediaCapabilities,
+  type WebDesignReferenceResolution,
 } from "@loom/engine/web-design";
 import type { Actor } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
+import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@loom/engine";
+
+const RESTART_ERROR_ZH = "后台服务已重启，请点击重新生成";
+const RESTART_ERROR_EN = "Background service restarted; please click to regenerate";
 
 export type LoomCanvasArtifactFormat = "html" | "presentation";
 export type LoomCanvasArtifactJobStatus = "running" | "succeeded" | "failed";
@@ -24,6 +34,7 @@ export interface LoomCanvasArtifactJobRecord {
   readonly outputPath: string;
   readonly status: LoomCanvasArtifactJobStatus;
   readonly phase: LoomCanvasArtifactJobPhase;
+  readonly locale?: LoomLocale;
   readonly detail?: string;
   readonly error?: string;
   readonly createdAt: string;
@@ -37,6 +48,7 @@ export interface LoomCanvasArtifactJobPublic {
   readonly outputPath: string;
   readonly status: LoomCanvasArtifactJobStatus;
   readonly phase: LoomCanvasArtifactJobPhase;
+  readonly locale?: LoomLocale;
   readonly detail?: string;
   readonly error?: string;
   readonly createdAt: string;
@@ -176,33 +188,75 @@ export function buildBackgroundArtifactPrompt(input: {
   prompt: string;
   format: LoomCanvasArtifactFormat;
   outputPath: string;
+  dataDir?: string;
   existingHtml?: string;
-  designSystem?: { readonly name: string; readonly markdown: string; readonly tokensCss?: string };
+  designSystem?: {
+    readonly name: string;
+    readonly markdown: string;
+    readonly tokensCss?: string;
+    readonly hasCoverReference?: boolean;
+  };
+  preResolvedRef?: WebDesignReferenceResolution;
+  hydratedRefs?: readonly HydratedInspirationReference[];
   habitsPrompt?: string;
   mediaCapabilities?: Partial<LoomMediaCapabilities>;
 }): string {
+  const refResolution =
+    input.format === "html"
+      ? (input.preResolvedRef ??
+        retrieveWebDesignReference({
+          prompt: input.prompt,
+          dataDir: input.dataDir,
+          explicitDesignSystem: input.designSystem,
+        }))
+      : undefined;
+  const effectiveDesignSystem =
+    input.designSystem ??
+    (refResolution?.presetMarkdown && refResolution.presetName
+      ? { name: refResolution.presetName, markdown: refResolution.presetMarkdown }
+      : undefined);
+  const hasExplicitL0DesignSystem = Boolean(input.designSystem?.markdown?.trim());
+  const isL1VisualRef = refResolution?.level === "L1-inspiration";
+
   const formatGuidance =
     input.format === "presentation"
       ? [
-          "输出形态：16:9 交互式 HTML 演示文稿（使用 <section class=\"slide\"> 组织每一页幻灯片，内置上一页/下一页控制并支持 ArrowLeft / ArrowRight 键盘翻页，排版克制、信息层级清晰）。",
+          '输出形态：16:9 交互式 HTML 演示文稿（使用 <section class="slide"> 组织每一页幻灯片，内置上一页/下一页控制并支持 ArrowLeft / ArrowRight 键盘翻页，排版克制、信息层级清晰）。',
         ]
-      : [
-          "输出形态：灵动、有呼吸感、具 Z 轴空间深度与真实微交互的高级响应式单页 HTML 网页（绝不输出死板工程师排版或 AI 模板页）。",
-          [
-            "v4 灵动呼吸感与反 AI 味精工铁律：",
-            "1. **三层空间叠层与真实产品舞台**：弃用死板矩形细线牢笼，优先构建「底层呼吸感氛围光影场 + 中层超大品牌字标/雕塑标题 + 前景透光毛玻璃或深空顶光活产品交互舞台（真能点击切标签/打字过滤/拖拽）」，用柔和有机弧线或径向暗角过渡；严禁套用「顶部带点小胶囊 + 双按钮 + 3 个 KPI 数字条 + 右侧方卡片」的 AI 僵尸首屏；严禁标题半截染色或每个按钮加 `→`。",
-            "2. **中文轻盈纯色排版与反 AI 味硬地板**：中文主标严禁使用 700/800 粗黑体，也**严禁渐变文字**，统一采用 `400/500` 纯色主文字（短标题/按钮不加句号）；严禁紫蓝/粉紫跨色相渐变、彩色发光光晕、发光雷达图、全大写科幻眉标、中间点假遥测串、装饰脉冲圆点、Emoji 图标及虚构 `99.9% / 10,000+` 指标。若附带 DESIGN.md，严格锁死其色盘与克制度，严禁抄袭原站品牌名或文案。",
-            "3. **双模式图文联动（氛围底图 + 留白主图）**：氛围光影背景请写 `<img data-loom-image-prompt=\"具体光学光斑或体积光束描述\" data-loom-aspect=\"16:9\" data-loom-image-role=\"atmosphere\" />`；实景/产品主图请写 `<img data-loom-image-prompt=\"具体画面描述\" data-loom-aspect=\"16:9\" data-loom-safe-zone=\"left-50\" />`（自动按底色与留白区并行出真图）；精密控制台、拓扑与图标使用精准 SVG。",
-            "4. **字体、单家族图标与真物理动效**：字体使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)`；图标锁定 1 套开源家族写 `<i data-loom-icon=\"lucide:cpu\" data-size=\"18\" data-stroke=\"1.5\"></i>`（支持 lucide/phosphor/tabler/remix/heroicons/solar）。可轻量接入 `Lenis` 平滑滚动 + `GSAP 3 / ScrollTrigger` 连续跟手视差（带离线与 `prefers-reduced-motion` 无损降级），面板配 `inset 0 1px 0` 顶边高光与 60fps 鼠标追踪微光描边；首屏元素严禁永久 `opacity: 0` 白坑（延迟 < 0.15s）。",
-          ].join("\n"),
-        ];
+      : refResolution && refResolution.track !== "c-side-showcase"
+        ? [
+            "输出形态：高可读、零冗余装饰的企业级 B 端后台 / 数据观测单页 HTML 应用（严禁套用 C 端营销海报或 WebGL 背景着色器）。",
+            "核心工艺底线：导航清晰、筛选明确、顶部主操作按钮唯一、详情走右侧非阻断抽屉、数值右对齐等宽（tabular-nums）；全页无衬线 + 等宽字体；状态标签用 10% 微底 + 高对比深字；390px 移动端表格独立横滚且外层零溢出。",
+          ]
+        : [
+            "输出形态：具备真实审美判断、清晰版式节奏与克制交互的响应式单页 HTML5 网页。",
+            [
+              "核心工艺底线：",
+              "1. 去 AI 模板化：严禁满屏雷同的 `rounded-2xl border` 圆角小卡片墙与僵尸首屏；善用非对称栅格、1px 细线、大留白与 `4.5×–8×` 标题正文反差，首屏只留 1 个主行动按钮。",
+              "2. 克制视觉纪律：中文主标题用 `400/500` 纯色主文字（禁渐变文字、蓝紫渐变、霓虹阴影、科幻眉标、脉冲圆点、Emoji 及虚构 99.9%/10,000+）；全页锁 2 个字重 + 1 条缓动曲线；正文对比度 ≥ `4.5:1`（禁浅底白字）；纯代码无图模式下禁简笔画 SVG 冒充建筑/人物/摄影。",
+              '3. 字体与图标：使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)` 与 `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>`；390px 移动端真重排、0px 横向溢出。',
+            ].join("\n"),
+          ];
 
-  const routedMotion = resolveMotionRecipe({
-    format: input.format === "presentation" ? "presentation" : "webpage",
-    prompt: input.prompt,
-    designSystemText: input.designSystem?.markdown,
-    capabilities: input.mediaCapabilities ?? { hasImage: false, hasVideo: false },
-  });
+  const refBlock = refResolution
+    ? isL1VisualRef && input.hydratedRefs && input.hydratedRefs.length > 0
+      ? [
+          formatHydratedReferencePromptBlock(input.hydratedRefs),
+          ...(refResolution.compactTokensBlock ? [refResolution.compactTokensBlock] : []),
+        ].join("\n\n")
+      : refResolution.promptBlock
+    : undefined;
+
+  const shouldInjectMotionRecipe =
+    input.format === "presentation" || (input.format === "html" && !isL1VisualRef);
+  const routedMotion = shouldInjectMotionRecipe
+    ? resolveMotionRecipe({
+        format: input.format === "presentation" ? "presentation" : "webpage",
+        prompt: input.prompt,
+        designSystemText: effectiveDesignSystem?.markdown,
+        capabilities: input.mediaCapabilities ?? { hasImage: false, hasVideo: false },
+      })
+    : undefined;
 
   const sections = [
     "[后台静默产物生成指令]",
@@ -210,14 +264,18 @@ export function buildBackgroundArtifactPrompt(input: {
     "执行规范：你正在画布后台直接生成最终页面产物。严禁调用任何工具（例如 loom_write_file）、严禁向用户反问、严禁输出思考过程或解释性文字。",
     "输出格式要求：只返回一份完整、可独立运行的 HTML5 文档（以 <!DOCTYPE html> 开头、以 </html> 结尾），将全部 CSS 写入内联 <style>、全部交互脚本写入内联 <script>，不要输出额外说明。",
     ...formatGuidance,
-    routedMotion.promptBlock,
     `用户创作与修改需求：\n${input.prompt.trim()}`,
+    ...(refBlock ? [refBlock] : []),
+    ...(routedMotion ? [routedMotion.promptBlock] : []),
   ];
 
-  if (input.designSystem?.markdown?.trim()) {
-    const trimmedMd = input.designSystem.markdown.trim().slice(0, 24_000);
+  if (hasExplicitL0DesignSystem && input.designSystem?.markdown?.trim()) {
+    const trimmedMd = input.designSystem.markdown.trim().slice(0, 14_000);
+    const coverInstruction = input.designSystem.hasCoverReference
+      ? "\n注意：本次已同步附上该设计系统的真实视觉封面参考图——请直接看图吸收其首屏版式比例、留白节奏、表面明暗层次与材质质感（仅替换品牌文案与业务数据，绝不照抄原图文字）。"
+      : "";
     sections.push(
-      `[必须严格遵循的设计规范：${input.designSystem.name}]\n请严格使用以下 DESIGN.md 中的主色、背景色、表面色、文字色、字体层级、圆角、阴影、材质工艺和组件纪律，不要自行替换成其他配色或风格：\n\`\`\`markdown\n${trimmedMd}\n\`\`\``,
+      `[必须严格遵循的设计规范：${input.designSystem.name}]${coverInstruction}\n请严格使用以下 DESIGN.md 中的主色、背景色、表面色、文字色、字体层级、圆角、阴影、材质工艺和组件纪律：\n\`\`\`markdown\n${trimmedMd}\n\`\`\``,
     );
   }
 
@@ -239,7 +297,15 @@ export function buildBackgroundArtifactPrompt(input: {
   return sections.join("\n\n");
 }
 
-function toPublicJob(record: LoomCanvasArtifactJobRecord): LoomCanvasArtifactJobPublic {
+function toPublicJob(
+  record: LoomCanvasArtifactJobRecord,
+  requestLocale?: LoomLocale,
+): LoomCanvasArtifactJobPublic {
+  const effectiveLocale = requestLocale ?? record.locale;
+  const error =
+    record.error === RESTART_ERROR_ZH || record.error === RESTART_ERROR_EN
+      ? pickLoomText(effectiveLocale, RESTART_ERROR_ZH, RESTART_ERROR_EN)
+      : record.error;
   return {
     id: record.id,
     agentId: record.agentId,
@@ -248,24 +314,26 @@ function toPublicJob(record: LoomCanvasArtifactJobRecord): LoomCanvasArtifactJob
     status: record.status,
     phase: record.phase,
     ...(record.detail !== undefined ? { detail: record.detail } : {}),
-    ...(record.error !== undefined ? { error: record.error } : {}),
+    ...(error !== undefined ? { error } : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
 }
 
-function persistJobsToDisk(
-  filePath: string,
-  jobs: Map<string, LoomCanvasArtifactJobRecord>,
-): void {
+function persistJobsToDisk(filePath: string, jobs: Map<string, LoomCanvasArtifactJobRecord>): void {
   const now = Date.now();
-  const kept = [...jobs.values()]
+  const activeRunning = [...jobs.values()].filter((job) => job.status === "running");
+  const inactiveKept = [...jobs.values()]
     .filter((job) => {
+      if (job.status === "running") return false;
       const createdMs = Date.parse(job.createdAt);
       return !Number.isFinite(createdMs) || now - createdMs <= JOB_TTL_MS;
     })
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .slice(0, MAX_STORED_JOBS);
+    .slice(0, Math.max(0, MAX_STORED_JOBS - activeRunning.length));
+  const kept = [...activeRunning, ...inactiveKept].sort(
+    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+  );
 
   if (kept.length !== jobs.size) {
     jobs.clear();
@@ -274,12 +342,16 @@ function persistJobsToDisk(
     }
   }
 
+  const tmpPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`;
   try {
-    const tmpPath = `${filePath}.${randomUUID().slice(0, 8)}.tmp`;
     writeFileSync(tmpPath, JSON.stringify(kept, null, 2), "utf8");
     renameSync(tmpPath, filePath);
   } catch {
-    // Best-effort persistence; in-memory job state remains authoritative for active requests.
+    try {
+      rmSync(tmpPath, { force: true });
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -324,7 +396,7 @@ function loadJobsFromDisk(filePath: string): Map<string, LoomCanvasArtifactJobRe
         phase,
         ...(typeof entry.detail === "string" ? { detail: entry.detail } : {}),
         ...(status === "running"
-          ? { error: "后台服务已重启，请点击重新生成" }
+          ? { error: RESTART_ERROR_ZH }
           : typeof entry.error === "string"
             ? { error: entry.error }
             : {}),
@@ -375,11 +447,21 @@ export function mountLoomCanvasArtifactJobRoutes(
   app.post("/api/loom/agents/:agentId/canvas/generate-artifact/jobs", async (c) => {
     const actor = await deps.sessionActor(c.req.raw);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const cleanAgent = sanitizeSegment(c.req.param("agentId"));
     const cleanSpace = sanitizeSegment(actor.spaceId);
     if (!cleanAgent || !cleanSpace) return c.json({ ok: false, error: "Invalid agentId" }, 400);
     if (!deps.runPersonalAssetPrompt) {
-      return c.json({ error: "AI 后台生成能力暂不可用" }, 503);
+      return c.json(
+        {
+          error: pickLoomText(
+            locale,
+            "AI 后台生成能力暂不可用",
+            "Background AI generation is unavailable",
+          ),
+        },
+        503,
+      );
     }
 
     const body = await c.req.json().catch(() => null);
@@ -417,8 +499,62 @@ export function mountLoomCanvasArtifactJobRoutes(
     const ownerKey = ownerKeyFor(actor, cleanAgent);
     const planningDetail =
       format === "presentation"
-        ? "正在规划演示结构与大纲…"
-        : "正在构思页面结构与视觉样式…";
+        ? pickLoomText(locale, "正在规划演示结构与大纲…", "Planning presentation structure & outline…")
+        : pickLoomText(locale, "正在构思页面结构与视觉样式…", "Planning page structure & visual style…");
+    let tmpDir: string | null = null;
+    const imagePaths: string[] = [];
+    try {
+      if (rawImages.length > 0) {
+        tmpDir = join(engineDataRoot, "tmp-canvas-artifact-gen", jobId);
+        mkdirSync(tmpDir, { recursive: true });
+        for (let idx = 0; idx < rawImages.length; idx += 1) {
+          const entry = rawImages[idx];
+          if (!isPlainObject(entry) || typeof entry.base64 !== "string" || !entry.base64.trim()) {
+            continue;
+          }
+          const rawB64 = entry.base64.includes(",")
+            ? (entry.base64.split(",").at(-1) ?? "")
+            : entry.base64;
+          const bytes = Buffer.from(rawB64, "base64");
+          if (bytes.length === 0 || bytes.length > 6 * 1024 * 1024) continue;
+          const mime = typeof entry.mimeType === "string" ? entry.mimeType.toLowerCase() : "";
+          const nameExt = typeof entry.name === "string" ? extname(entry.name).toLowerCase() : "";
+          const ext =
+            mime.includes("jpeg") ||
+            mime.includes("jpg") ||
+            nameExt === ".jpg" ||
+            nameExt === ".jpeg"
+              ? ".jpg"
+              : mime.includes("webp") || nameExt === ".webp"
+                ? ".webp"
+                : mime.includes("gif") || nameExt === ".gif"
+                  ? ".gif"
+                  : ".png";
+          const imgPath = join(tmpDir, `img-${idx}${ext}`);
+          writeFileSync(imgPath, bytes);
+          imagePaths.push(imgPath);
+        }
+      }
+    } catch (error) {
+      if (tmpDir) {
+        try {
+          rmSync(tmpDir, { recursive: true, force: true });
+        } catch {
+          /* ignore */
+        }
+      }
+      return c.json(
+        {
+          ok: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : pickLoomText(locale, "参考图片预处理失败", "Failed to preprocess reference images"),
+        },
+        500,
+      );
+    }
+
     const initial: LoomCanvasArtifactJobRecord = {
       id: jobId,
       ownerKey,
@@ -427,43 +563,13 @@ export function mountLoomCanvasArtifactJobRoutes(
       outputPath,
       status: "running",
       phase: "planning",
+      locale,
       detail: planningDetail,
       createdAt: nowIso,
       updatedAt: nowIso,
     };
     jobs.set(jobId, initial);
     persistJobsToDisk(storePath, jobs);
-
-    let tmpDir: string | null = null;
-    const imagePaths: string[] = [];
-    if (rawImages.length > 0) {
-      tmpDir = join(engineDataRoot, "tmp-canvas-artifact-gen", jobId);
-      mkdirSync(tmpDir, { recursive: true });
-      for (let idx = 0; idx < rawImages.length; idx += 1) {
-        const entry = rawImages[idx];
-        if (!isPlainObject(entry) || typeof entry.base64 !== "string" || !entry.base64.trim()) {
-          continue;
-        }
-        const rawB64 = entry.base64.includes(",")
-          ? (entry.base64.split(",").at(-1) ?? "")
-          : entry.base64;
-        const bytes = Buffer.from(rawB64, "base64");
-        if (bytes.length === 0 || bytes.length > 6 * 1024 * 1024) continue;
-        const mime = typeof entry.mimeType === "string" ? entry.mimeType.toLowerCase() : "";
-        const nameExt = typeof entry.name === "string" ? extname(entry.name).toLowerCase() : "";
-        const ext =
-          mime.includes("jpeg") || mime.includes("jpg") || nameExt === ".jpg" || nameExt === ".jpeg"
-            ? ".jpg"
-            : mime.includes("webp") || nameExt === ".webp"
-              ? ".webp"
-              : mime.includes("gif") || nameExt === ".gif"
-                ? ".gif"
-                : ".png";
-        const imgPath = join(tmpDir, `img-${idx}${ext}`);
-        writeFileSync(imgPath, bytes);
-        imagePaths.push(imgPath);
-      }
-    }
 
     const runner = deps.runPersonalAssetPrompt;
     const updateProgress = (phase: LoomCanvasArtifactJobPhase, detail: string) => {
@@ -482,16 +588,16 @@ export function mountLoomCanvasArtifactJobRoutes(
         updateProgress(
           "generating",
           format === "presentation"
-            ? "正在编写幻灯片页面与排版…"
-            : "正在编写网页布局与交互代码…",
+            ? pickLoomText(locale, "正在编写幻灯片页面与排版…", "Authoring slide pages & layout…")
+            : pickLoomText(locale, "正在编写网页布局与交互代码…", "Authoring webpage layout & interactions…"),
         );
       }, 4_000);
       const timer2 = setTimeout(() => {
         updateProgress(
           "generating",
           format === "presentation"
-            ? "正在打磨演示视觉与翻页细节…"
-            : "正在完善页面细节与样式…",
+            ? pickLoomText(locale, "正在打磨演示视觉与翻页细节…", "Refining presentation visuals & transitions…")
+            : pickLoomText(locale, "正在完善页面细节与样式…", "Refining page details & styles…"),
         );
       }, 18_000);
       timer1.unref?.();
@@ -509,19 +615,39 @@ export function mountLoomCanvasArtifactJobRoutes(
         }
 
         let designSystem:
-          | { readonly name: string; readonly markdown: string; readonly tokensCss?: string; readonly hasCoverReference?: boolean }
+          | {
+              readonly name: string;
+              readonly markdown: string;
+              readonly tokensCss?: string;
+              readonly hasCoverReference?: boolean;
+            }
           | undefined;
-        if (designSystemId) {
+        const dsStore =
+          designSystemId || format === "html"
+            ? new LoomDesignSystemStore(join(engineDataRoot, "design-systems", cleanSpace))
+            : undefined;
+        const resolveDesignSystemCover = async (
+          coverImageUrl: string | undefined,
+        ): Promise<string | undefined> => {
+          if (!coverImageUrl || !dsStore) return undefined;
           try {
-            const dsStore = new LoomDesignSystemStore(
-              join(engineDataRoot, "design-systems", cleanSpace),
-            );
+            const coverFile = process.env.VITEST
+              ? dsStore.resolveLocalMediaPath(coverImageUrl)
+              : await dsStore.resolveOrFetchLocalMediaPath(coverImageUrl);
+            if (coverFile && !imagePaths.includes(coverFile)) {
+              imagePaths.push(coverFile);
+            }
+            return coverFile ?? undefined;
+          } catch {
+            return undefined;
+          }
+        };
+
+        if (designSystemId && dsStore) {
+          try {
             const asset = await dsStore.getWithMirror(designSystemId);
             if (asset?.markdown?.trim()) {
-              const coverFile = dsStore.resolveLocalMediaPath(asset.coverImageUrl);
-              if (coverFile && !imagePaths.includes(coverFile)) {
-                imagePaths.push(coverFile);
-              }
+              const coverFile = await resolveDesignSystemCover(asset.coverImageUrl);
               designSystem = {
                 name: asset.name,
                 markdown: asset.markdown,
@@ -542,11 +668,56 @@ export function mountLoomCanvasArtifactJobRoutes(
             })
           : "";
 
+        const preResolvedRef =
+          format === "html"
+            ? retrieveWebDesignReference({
+                prompt,
+                dataDir: deps.dataDir,
+                explicitDesignSystem: designSystem,
+              })
+            : undefined;
+        if (!designSystem && dsStore && preResolvedRef?.matchedDesignSystem?.id) {
+          try {
+            const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
+            if (autoAsset?.markdown?.trim()) {
+              const coverFile = await resolveDesignSystemCover(autoAsset.coverImageUrl);
+              designSystem = {
+                name: autoAsset.name,
+                markdown: autoAsset.markdown,
+                tokensCss: autoAsset.tokensCss,
+                hasCoverReference: Boolean(coverFile),
+              };
+            }
+          } catch {
+            // Non-fatal: proceed cleanly with preset tokens + L1 refs
+          }
+        }
+        const hydratedRefs =
+          preResolvedRef && preResolvedRef.inspirationRefs.length > 0 && !process.env.VITEST
+            ? await hydrateInspirationReferences(preResolvedRef.inspirationRefs, {
+                dataDir: deps.dataDir,
+                maxRefs: 1,
+                fetchLiveUrl: true,
+              }).catch(() => [])
+            : [];
+        for (const item of hydratedRefs) {
+          if (
+            item.screenshotPath &&
+            imagePaths.length < 6 &&
+            !imagePaths.includes(item.screenshotPath)
+          ) {
+            imagePaths.push(item.screenshotPath);
+          }
+        }
+
         const wrappedPrompt = buildBackgroundArtifactPrompt({
           prompt,
           format,
           outputPath,
+          dataDir: deps.dataDir,
           existingHtml,
+          preResolvedRef,
+          hydratedRefs,
           ...(designSystem ? { designSystem } : {}),
           ...(habitsPrompt ? { habitsPrompt } : {}),
         });
@@ -565,32 +736,103 @@ export function mountLoomCanvasArtifactJobRoutes(
 
         const rawHtml = extractGeneratedHtml(rawOutput);
         if (!rawHtml) {
-          throw new Error("AI 未返回有效的 HTML 页面内容，请重试");
+          throw new Error(
+            pickLoomText(
+              locale,
+              "AI 未返回有效的 HTML 页面内容，请重试",
+              "AI did not return valid HTML content; please retry",
+            ),
+          );
         }
 
+        const htmlTrack = preResolvedRef?.track;
         const html =
           format === "html"
             ? (
                 await postProcessGeneratedWebpageHtml(rawHtml, {
                   designSystemText: designSystem?.markdown,
+                  track: htmlTrack,
                 })
               ).html
             : rawHtml;
+        const slopWarnings = format === "html" ? auditAiSlopSignals(html) : [];
 
-        updateProgress("saving", "正在保存页面并刷新画布预览…");
+        updateProgress(
+          "saving",
+          pickLoomText(locale, "正在保存页面并刷新画布预览…", "Saving page and refreshing canvas preview…"),
+        );
         await canvasStore.writeFile({
           agentId: compositeKey,
           path: outputPath,
           text: html,
         });
 
+        // Best-effort sync of matching generating cards in canvas-state.json so closing/refreshing
+        // the browser tab while generation is in flight never leaves the card stuck in "generating".
+        try {
+          const listed = await canvasStore.listProjects(compositeKey);
+          const targetProjectId = listed.activeProjectId || "default";
+          const snap = await canvasStore.getCanvasState(compositeKey, targetProjectId);
+          const state = snap.state ?? {};
+          const basicNodes = Array.isArray(state.workbenchBasicNodes)
+            ? state.workbenchBasicNodes
+            : [];
+          let mutated = false;
+          const nextBasicNodes = basicNodes.map((node) => {
+            if (!isPlainObject(node)) return node;
+            const nodePath =
+              typeof node.projectFilePath === "string" ? node.projectFilePath.trim() : "";
+            const gen = isPlainObject(node.generation) ? node.generation : null;
+            if (
+              nodePath === outputPath &&
+              (gen?.status === "generating" || gen?.status === "running")
+            ) {
+              mutated = true;
+              return {
+                ...node,
+                generation: {
+                  ...gen,
+                  status: "ready",
+                  updatedAt: Date.now(),
+                },
+              };
+            }
+            return node;
+          });
+          if (mutated) {
+            await canvasStore.patchCanvasState({
+              agentId: compositeKey,
+              projectId: targetProjectId,
+              changes: { workbenchBasicNodes: nextBasicNodes },
+              base: state,
+              expectedRevision: snap.revision,
+            });
+          }
+        } catch {
+          // Non-fatal: frontend polling also reconciles on next load.
+        }
+
         const current = jobs.get(jobId);
         if (current) {
+          const auditDetail =
+            slopWarnings.length > 0
+              ? pickLoomText(
+                  locale,
+                  `（视觉质检提示 ${slopWarnings.length} 项：${slopWarnings
+                    .slice(0, 3)
+                    .map((w) => w.code)
+                    .join("、")}）`,
+                  ` (${slopWarnings.length} visual QA note(s): ${slopWarnings
+                    .slice(0, 3)
+                    .map((w) => w.code)
+                    .join(", ")})`,
+                )
+              : "";
           jobs.set(jobId, {
             ...current,
             status: "succeeded",
             phase: "done",
-            detail: "已生成并写入画布",
+            detail: `${pickLoomText(locale, "已生成并写入画布", "Generated and written to canvas")}${auditDetail}`,
             updatedAt: new Date().toISOString(),
           });
           persistJobsToDisk(storePath, jobs);
@@ -602,7 +844,10 @@ export function mountLoomCanvasArtifactJobRoutes(
             ...current,
             status: "failed",
             phase: "failed",
-            error: error instanceof Error ? error.message : "后台生成失败，请重试",
+            error:
+              error instanceof Error
+                ? error.message
+                : pickLoomText(locale, "后台生成失败，请重试", "Background generation failed; please retry"),
             updatedAt: new Date().toISOString(),
           });
           persistJobsToDisk(storePath, jobs);
@@ -620,19 +865,20 @@ export function mountLoomCanvasArtifactJobRoutes(
       }
     })();
 
-    return c.json({ job: toPublicJob(initial) }, 202);
+    return c.json({ job: toPublicJob(initial, locale) }, 202);
   });
 
   app.get("/api/loom/agents/:agentId/canvas/generate-artifact/jobs/:jobId", async (c) => {
     const actor = await deps.sessionActor(c.req.raw);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     const cleanAgent = sanitizeSegment(c.req.param("agentId"));
     if (!cleanAgent) return c.json({ ok: false, error: "Invalid agentId" }, 400);
     const jobId = c.req.param("jobId");
     const record = jobs.get(jobId);
     if (!record || record.ownerKey !== ownerKeyFor(actor, cleanAgent)) {
-      return c.json({ error: "任务不存在" }, 404);
+      return c.json({ error: pickLoomText(locale, "任务不存在", "Job not found") }, 404);
     }
-    return c.json({ job: toPublicJob(record) });
+    return c.json({ job: toPublicJob(record, locale) });
   });
 }

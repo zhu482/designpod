@@ -4,36 +4,47 @@ import {
   registerClaudeCodeProvider,
 } from "../providers/cli-model/claude-code/provider.js";
 import { acpAgentRuntime } from "../runtime/acp/acp-runtime.js";
+import { jsonCliAgentRuntime } from "../runtime/json-cli/json-cli-runtime.js";
 import { createRuntimeModels } from "../runtime/pi/pi-runtime-models.js";
 import { withRuntimeModels } from "../runtime/pi/pi-runtime-scope.js";
 import { agentCli, allAgentClis } from "./agent-clis.js";
+import { allJsonClis, jsonCli } from "./json-clis.js";
 import type { PersonalCliAccessCheck } from "./personal-access.js";
 
 type PersonalCliRoute = (
   modelId: string,
   accessCheck: PersonalCliAccessCheck,
+  resolveCliEnv?: (adapterProviderId: string) => Promise<Record<string, string>>,
 ) => (runtime: AgentRuntime) => AgentRuntime;
 
 /**
  * How each signed-in CLI runs a deployment model: one that only answers as the model inside
- * Open DesignBot's own loop, or an agent CLI that runs the bot's loop itself over the Agent Client Protocol.
+ * Open DesignBot's own loop, or an agent CLI that runs the bot's loop itself over ACP or JSON-stream.
  */
 const routes: Record<string, PersonalCliRoute> = {
-  [CLAUDE_CODE_PROVIDER_ID]: (modelId, accessCheck) => {
-    const models = registerClaudeCodeProvider(createRuntimeModels(), { modelId, accessCheck });
+  [CLAUDE_CODE_PROVIDER_ID]: (modelId, accessCheck, resolveCliEnv) => {
+    const models = registerClaudeCodeProvider(createRuntimeModels(), {
+      modelId,
+      accessCheck,
+      resolveCliEnv,
+    });
     return (runtime) => withRuntimeModels(runtime, models);
   },
 };
 
 /**
- * Wraps every local CLI provider (Claude Code + all ACP CLIs) so any chat or bot turn targeting a
- * local CLI provider runs directly through that CLI without requiring stored API credentials.
+ * Wraps every local CLI provider (Claude Code + all ACP CLIs + all JSON-stream CLIs) so any chat
+ * or bot turn targeting a local CLI provider runs directly through that CLI without stored keys.
  */
-const LOCAL_CLI_KEEP_ALIVE_MS = 3 * 60_000;
+const LOCAL_CLI_KEEP_ALIVE_MS = 30 * 60_000;
 
 export function localCliChatRuntime(
   fallback: AgentRuntime,
   accessCheck: PersonalCliAccessCheck,
+  options: {
+    resolveCliEnv?: (adapterProviderId: string) => Promise<Record<string, string>>;
+    isProviderDisabled?: (adapterProviderId: string) => boolean;
+  } = {},
 ): AgentRuntime {
   const withAcp = allAgentClis().reduce<AgentRuntime>(
     (next, descriptor) =>
@@ -41,22 +52,41 @@ export function localCliChatRuntime(
         accessCheck,
         fallbackOnModelMismatch: true,
         keepAliveMs: LOCAL_CLI_KEEP_ALIVE_MS,
+        resolveCliEnv: options.resolveCliEnv,
       }),
     fallback,
   );
+  const withAllClis = allJsonClis().reduce<AgentRuntime>(
+    (next, descriptor) =>
+      jsonCliAgentRuntime(next, descriptor, {
+        accessCheck,
+        fallbackOnModelMismatch: true,
+        resolveCliEnv: options.resolveCliEnv,
+      }),
+    withAcp,
+  );
   return {
-    describe: () => withAcp.describe(),
-    abort: (runId) => withAcp.abort(runId),
+    describe: () => withAllClis.describe(),
+    abort: (runId) => withAllClis.abort(runId),
     async *run(request, context) {
-      if (request.model.provider !== CLAUDE_CODE_PROVIDER_ID) {
-        yield* withAcp.run(request, context);
+      const providerId = request.model.provider;
+      const isLocalCli =
+        providerId === CLAUDE_CODE_PROVIDER_ID ||
+        Boolean(agentCli(providerId)) ||
+        Boolean(jsonCli(providerId));
+      if (isLocalCli && options.isProviderDisabled?.(providerId)) {
+        throw new Error(`本地 CLI 引擎「${providerId}」已在设置中停用，请重新启用或切换其他模型。`);
+      }
+      if (providerId !== CLAUDE_CODE_PROVIDER_ID) {
+        yield* withAllClis.run(request, context);
         return;
       }
       const models = registerClaudeCodeProvider(createRuntimeModels(), {
         modelId: request.model.id,
         accessCheck,
+        resolveCliEnv: options.resolveCliEnv,
       });
-      yield* withRuntimeModels(withAcp, models).run(request, context);
+      yield* withRuntimeModels(withAllClis, models).run(request, context);
     },
   };
 }
@@ -69,10 +99,27 @@ export function personalCliRuntime(
   provider: string,
   modelId: string,
   accessCheck: PersonalCliAccessCheck,
+  options: {
+    resolveCliEnv?: (adapterProviderId: string) => Promise<Record<string, string>>;
+  } = {},
 ): ((runtime: AgentRuntime) => AgentRuntime) | undefined {
-  if (Object.hasOwn(routes, provider)) return routes[provider]!(modelId, accessCheck);
-  const descriptor = agentCli(provider);
-  return descriptor
-    ? (runtime) => acpAgentRuntime(runtime, descriptor, { accessCheck })
+  if (Object.hasOwn(routes, provider)) {
+    return routes[provider]!(modelId, accessCheck, options.resolveCliEnv);
+  }
+  const acpDescriptor = agentCli(provider);
+  if (acpDescriptor) {
+    return (runtime) =>
+      acpAgentRuntime(runtime, acpDescriptor, {
+        accessCheck,
+        resolveCliEnv: options.resolveCliEnv,
+      });
+  }
+  const jsonDescriptor = jsonCli(provider);
+  return jsonDescriptor
+    ? (runtime) =>
+        jsonCliAgentRuntime(runtime, jsonDescriptor, {
+          accessCheck,
+          resolveCliEnv: options.resolveCliEnv,
+        })
     : undefined;
 }

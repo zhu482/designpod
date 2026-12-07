@@ -48,7 +48,7 @@ addEventListener("message", async (e) => {
       api.setSlideSize(m.slideSize.width, m.slideSize.height);
     }
     api.release();
-    applyLoomLocale(m.locale || "zh-CN");
+    applyLoomLocale(m.locale || "en");
     api.onChange((state) => post({ t: "change", state }));
     api.onSelection((selection) => post({ t: "selection", selection }));
     api.onSendAi((selection) => post({ t: "sendToAi", selection }));
@@ -78,7 +78,7 @@ addEventListener("message", async (e) => {
   } else if (m.t === "setTheme") {
     applyLoomTheme(m.theme);
   } else if (m.t === "setLocale") {
-    applyLoomLocale(m.locale || "zh-CN");
+    applyLoomLocale(m.locale || "en");
   } else if (m.t === "rpcResult") {
     const w = waiting.get(m.id);
     waiting.delete(m.id);

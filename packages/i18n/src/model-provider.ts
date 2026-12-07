@@ -1,7 +1,23 @@
 import { i18n } from "@lingui/core";
-import type { ModelCatalogEntry } from "@opendesignbot/contracts";
+import type { CompatibleEndpointPreset, ModelCatalogEntry } from "@opendesignbot/contracts";
 import { organizationModelProviders, providerDisplayName } from "@opendesignbot/contracts";
 import { popularModelProvidersFirst } from "@opendesignbot/core";
+
+export function localizeEndpointPreset<
+  T extends Pick<
+    CompatibleEndpointPreset,
+    "name" | "nameEn" | "badge" | "badgeEn" | "description" | "descriptionEn"
+  >,
+>(preset: T, locale: string = i18n.locale): T {
+  const isZh = locale.trim().toLowerCase().startsWith("zh");
+  if (isZh) return preset;
+  return {
+    ...preset,
+    name: preset.nameEn ?? preset.name,
+    ...(preset.badgeEn !== undefined ? { badge: preset.badgeEn } : {}),
+    ...(preset.descriptionEn !== undefined ? { description: preset.descriptionEn } : {}),
+  };
+}
 
 export function localizeModelEntry<
   T extends Pick<ModelCatalogEntry, "provider" | "subscriptionName" | "subscriptionNameId">,

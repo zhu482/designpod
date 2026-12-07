@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { i18n } from "@lingui/core";
 import type { LoomMediaConfigSnapshot, LoomMediaModelsResult } from "@loom/contracts/ipc";
 import { flush } from "@opendesignbot/core/test-async";
 import { act } from "react";
@@ -6,6 +7,9 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoomMediaConfigSection } from "./LoomMediaConfigSection";
 import { LoomMediaProviderDetailPage } from "./LoomMediaProviderDetailPage";
+
+i18n.load("en", {});
+i18n.activate("en");
 
 const mediaApiMocks = vi.hoisted(() => ({
   getModels: vi.fn(),
@@ -18,10 +22,18 @@ vi.mock("../../lib/loom/loom-api-client", () => ({
   loomMediaApi: mediaApiMocks,
 }));
 
+vi.mock("../../components/ConfirmDialog", () => ({
+  useConfirm: () => ({
+    confirm: async () => true,
+    dialog: null,
+  }),
+}));
+
 const sampleModels: LoomMediaModelsResult = {
   aspects: ["1:1", "16:9"],
   resolutions: ["1K", "2K"],
   videoLengthsSec: [5, 10],
+  musicLengthsSec: [30, 60],
   providers: [
     {
       id: "codex",
@@ -51,6 +63,37 @@ const sampleModels: LoomMediaModelsResult = {
       defaultBaseUrl: "https://ark.cn-beijing.volces.com/api/v3",
       docsUrl: "https://console.volcengine.com/ark",
       credentialsRequired: true,
+    },
+    {
+      id: "kling",
+      label: "可灵 Kling 官方",
+      hint: "可灵官方 AK/SK 鉴权",
+      transport: "api",
+      integrated: true,
+      capabilities: ["image", "video"],
+      authMode: "ak_sk",
+      defaultBaseUrl: "https://api-beijing.klingai.com",
+      credentialsRequired: true,
+    },
+    {
+      id: "elevenlabs",
+      label: "ElevenLabs",
+      hint: "Eleven Music 音乐生成与音效合成",
+      transport: "api",
+      integrated: true,
+      capabilities: ["music"],
+      defaultBaseUrl: "https://api.elevenlabs.io",
+      credentialsRequired: true,
+    },
+    {
+      id: "custom-image",
+      label: "自定义图像 API",
+      hint: "OpenAI 兼容 /v1/images/generations 与 /edits 接口",
+      transport: "api",
+      integrated: true,
+      capabilities: ["image"],
+      credentialsRequired: false,
+      supportsCustomModel: true,
     },
   ],
   image: [
@@ -99,6 +142,16 @@ const sampleModels: LoomMediaModelsResult = {
       caps: ["t2v", "i2v", "firstlast"],
     },
   ],
+  music: [
+    {
+      id: "elevenlabs/music-v1",
+      label: "Eleven Music (ElevenLabs)",
+      hint: "商用授权级完整人声与配乐创作",
+      provider: "elevenlabs",
+      transport: "api",
+      caps: ["t2m", "vocal", "instrumental"],
+    },
+  ],
 };
 
 const sampleConfig: LoomMediaConfigSnapshot = {
@@ -138,6 +191,15 @@ const sampleConfig: LoomMediaConfigSnapshot = {
 
 function mountView(element: React.ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Element.prototype.scrollIntoView = () => {};
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -175,7 +237,7 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("groups media providers by readiness status with source badges and opens provider details", async () => {
+  it("groups media providers into 3 tiers with capability badges and aligned right status column", async () => {
     const onOpenProvider = vi.fn();
     const onReadyCountChange = vi.fn();
     const view = mountView(
@@ -187,25 +249,38 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
     await view.render();
 
     try {
+      const subscriptionGroup = view.container.querySelector(
+        '[data-testid="loom-media-group-subscription"]',
+      );
+      const apiGroup = view.container.querySelector('[data-testid="loom-media-group-api"]');
+      const customGroup = view.container.querySelector('[data-testid="loom-media-group-custom"]');
       const codexRow = view.container.querySelector('[data-testid="loom-media-provider-codex"]');
       const grokRow = view.container.querySelector('[data-testid="loom-media-provider-grok-cli"]');
       const volcRow = view.container.querySelector(
         '[data-testid="loom-media-provider-volcengine"]',
       );
+      const customRow = view.container.querySelector(
+        '[data-testid="loom-media-provider-custom-image"]',
+      );
 
-      expect(view.container.textContent).toContain("已就绪创作引擎");
-      expect(view.container.textContent).toContain("其他创作引擎");
+      expect(subscriptionGroup?.textContent).toContain("Official Subscriptions · Local No-Key");
+      expect(apiGroup?.textContent).toContain("Official & Aggregator APIs");
+      expect(customGroup?.textContent).toContain("Custom & Third-Party Gateways");
       expect(onReadyCountChange).toHaveBeenCalledWith(2);
 
       expect(codexRow?.textContent).toContain("Codex CLI");
-      expect(codexRow?.textContent).toContain("本机 CLI · 免 Key");
-      expect(codexRow?.textContent).toContain("已就绪 · codex-cli 0.98.0");
+      expect(codexRow?.textContent).toContain("Image");
+      expect(codexRow?.textContent).toContain("Ready · codex-cli 0.98.0");
       expect(grokRow?.textContent).toContain("Grok CLI");
-      expect(grokRow?.textContent).toContain("本机 CLI · 免 Key");
-      expect(grokRow?.textContent).toContain("未就绪");
+      expect(grokRow?.textContent).toContain("Image");
+      expect(grokRow?.textContent).toContain("Video");
+      expect(grokRow?.textContent).toContain("Not ready");
       expect(volcRow?.textContent).toContain("火山方舟 Ark");
-      expect(volcRow?.textContent).toContain("云端 API");
-      expect(volcRow?.textContent).toContain("已配置 · sk-***45");
+      expect(volcRow?.textContent).toContain("Image");
+      expect(volcRow?.textContent).toContain("Video");
+      expect(volcRow?.textContent).toContain("Configured · sk-***45");
+      expect(customRow?.textContent).toContain("自定义图像 API");
+      expect(customRow?.textContent).toContain("Not configured");
 
       await act(async () => {
         (codexRow?.querySelector("button") as HTMLButtonElement | null)?.click();
@@ -237,8 +312,8 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
     try {
       const detail = view.container.querySelector('[data-testid="loom-media-provider-detail"]');
       expect(detail?.textContent).toContain("Codex CLI");
-      expect(detail?.textContent).toContain("已就绪 · codex-cli 0.98.0");
-      expect(detail?.textContent).toContain("透明抠图");
+      expect(detail?.textContent).toContain("Ready · codex-cli 0.98.0");
+      expect(detail?.textContent).toContain("Transparent Cutout");
       const specsStrip = view.container.querySelector('[data-testid="loom-media-specs-strip"]');
       expect(specsStrip?.textContent).toContain("1:1");
       expect(specsStrip?.textContent).toContain("16:9");
@@ -246,7 +321,7 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
       expect(specsStrip?.textContent).toContain("2K");
 
       const manageCliButton = [...view.container.querySelectorAll("button")].find((btn) =>
-        btn.textContent?.includes("管理 Codex CLI 安装与登录"),
+        btn.textContent?.includes("Manage Codex CLI install & sign-in"),
       );
       expect(manageCliButton).toBeDefined();
       await act(async () => {
@@ -268,7 +343,7 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
       ).toContain("Codex CLI 已就绪");
 
       const setDefaultButton = [...view.container.querySelectorAll("button")].find(
-        (btn) => btn.textContent?.trim() === "设为默认",
+        (btn) => btn.textContent?.trim() === "Set as default",
       );
       expect(setDefaultButton).toBeDefined();
       await act(async () => {
@@ -322,7 +397,7 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
       });
 
       const clearButton = [...view.container.querySelectorAll("button")].find((btn) =>
-        btn.textContent?.includes("清除密钥"),
+        btn.textContent?.includes("Clear key"),
       );
       await act(async () => {
         clearButton?.click();
@@ -349,8 +424,8 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
       const detail = view.container.querySelector('[data-testid="loom-media-provider-detail"]');
       expect(detail?.textContent).toContain("grok --version");
       expect(detail?.textContent).toContain("XAI_API_KEY");
-      expect(detail?.textContent).toContain("全能参考");
-      expect(detail?.textContent).toContain("含音效");
+      expect(detail?.textContent).toContain("Omni Reference");
+      expect(detail?.textContent).toContain("With Audio");
 
       const specsStrip = view.container.querySelector('[data-testid="loom-media-specs-strip"]');
       expect(specsStrip?.textContent).toContain("1K");
@@ -414,13 +489,275 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
     try {
       expect(view.container.querySelector('[data-testid="provider-brand-icon"]')).not.toBeNull();
       const manageGrokBtn = [...view.container.querySelectorAll("button")].find((btn) =>
-        btn.textContent?.includes("管理 Grok CLI 安装与登录"),
+        btn.textContent?.includes("Manage Grok CLI install & sign-in"),
       );
       expect(manageGrokBtn).toBeDefined();
       await act(async () => {
         manageGrokBtn?.click();
       });
       expect(onOpenCliProvider).toHaveBeenCalledWith("grok");
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("scopes providers and default model selectors cleanly per modality (image / video / music)", async () => {
+    const onReadyCountsChange = vi.fn();
+
+    const imageView = mountView(
+      <LoomMediaConfigSection
+        modality="image"
+        onReadyCountsChange={onReadyCountsChange}
+        onOpenProvider={vi.fn()}
+      />,
+    );
+    await imageView.render();
+    try {
+      expect(onReadyCountsChange).toHaveBeenCalledWith({ image: 2, video: 1, music: 0 });
+      expect(imageView.container.textContent).toContain("Default image model");
+      expect(imageView.container.textContent).not.toContain("Default video model");
+      expect(imageView.container.textContent).not.toContain("Default music model");
+      expect(
+        imageView.container.querySelector('[data-testid="loom-media-provider-elevenlabs"]'),
+      ).toBeNull();
+    } finally {
+      await imageView.unmount();
+    }
+
+    const videoView = mountView(
+      <LoomMediaConfigSection modality="video" onOpenProvider={vi.fn()} />,
+    );
+    await videoView.render();
+    try {
+      expect(videoView.container.textContent).toContain("Default video model");
+      expect(videoView.container.textContent).not.toContain("Default image model");
+      expect(
+        videoView.container.querySelector('[data-testid="loom-media-provider-codex"]'),
+      ).toBeNull();
+      expect(
+        videoView.container.querySelector('[data-testid="loom-media-provider-kling"]'),
+      ).not.toBeNull();
+    } finally {
+      await videoView.unmount();
+    }
+
+    const musicView = mountView(
+      <LoomMediaConfigSection modality="music" onOpenProvider={vi.fn()} />,
+    );
+    await musicView.render();
+    try {
+      expect(musicView.container.textContent).toContain("Default music model");
+      expect(musicView.container.textContent).not.toContain("Default image model");
+      expect(
+        musicView.container.querySelector('[data-testid="loom-media-provider-elevenlabs"]'),
+      ).not.toBeNull();
+      expect(
+        musicView.container.querySelector('[data-testid="loom-media-provider-volcengine"]'),
+      ).toBeNull();
+    } finally {
+      await musicView.unmount();
+    }
+  });
+
+  it("supports AK/SK dual inputs on kling and music specs/defaults on elevenlabs", async () => {
+    mediaApiMocks.testProvider.mockResolvedValue({ ok: true, message: "Kling JWT ok" });
+    const klingView = mountView(
+      <LoomMediaProviderDetailPage providerId="kling" onBack={vi.fn()} />,
+    );
+    await klingView.render();
+    try {
+      const inputs = klingView.container.querySelectorAll('input[type="password"]');
+      expect(inputs).toHaveLength(2);
+      const akInput = inputs[0] as HTMLInputElement;
+      const skInput = klingView.container.querySelector(
+        '[data-testid="loom-media-secret-key-input"]',
+      ) as HTMLInputElement;
+      expect(skInput).not.toBeNull();
+
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(akInput, "kling-ak-99");
+        akInput.dispatchEvent(new Event("input", { bubbles: true }));
+        setter?.call(skInput, "kling-sk-88");
+        skInput.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+
+      const testButton = klingView.container.querySelector(
+        '[data-testid="loom-media-test-button"]',
+      ) as HTMLButtonElement;
+      await act(async () => {
+        testButton.click();
+      });
+      await flush();
+
+      expect(mediaApiMocks.testProvider).toHaveBeenCalledWith({
+        provider: "kling",
+        apiKey: "kling-ak-99",
+        secretKey: "kling-sk-88",
+        baseUrl: "https://api-beijing.klingai.com",
+      });
+    } finally {
+      await klingView.unmount();
+    }
+
+    mediaApiMocks.getConfig.mockResolvedValueOnce(sampleConfig);
+    const unreadyMusicView = mountView(
+      <LoomMediaProviderDetailPage providerId="elevenlabs" onBack={vi.fn()} />,
+    );
+    await unreadyMusicView.render();
+    try {
+      const specsStrip = unreadyMusicView.container.querySelector(
+        '[data-testid="loom-media-specs-strip"]',
+      );
+      expect(specsStrip?.textContent).toContain("30s");
+      expect(specsStrip?.textContent).toContain("60s");
+      expect(unreadyMusicView.container.textContent).toContain("Text to Music");
+
+      const defaultBtn = unreadyMusicView.container.querySelector(
+        '[data-testid="loom-media-detail-default-elevenlabs/music-v1"]',
+      ) as HTMLButtonElement | null;
+      const fallbackBtn = unreadyMusicView.container.querySelector(
+        '[data-testid="loom-media-detail-fallback-elevenlabs/music-v1"]',
+      ) as HTMLButtonElement | null;
+      expect(defaultBtn?.disabled).toBe(true);
+      expect(defaultBtn?.textContent).toContain("Setup required");
+      expect(fallbackBtn?.disabled).toBe(true);
+    } finally {
+      await unreadyMusicView.unmount();
+    }
+
+    const readyMusicConfig: LoomMediaConfigSnapshot = {
+      ...sampleConfig,
+      providers: {
+        ...sampleConfig.providers,
+        elevenlabs: { configured: true, source: "vault", maskedKey: "el-***1" },
+      },
+    };
+    mediaApiMocks.getConfig.mockResolvedValueOnce(readyMusicConfig);
+    mediaApiMocks.saveConfig.mockResolvedValueOnce({
+      ...readyMusicConfig,
+      fallbackMusicModels: ["elevenlabs/music-v1"],
+    });
+    const readyMusicView = mountView(
+      <LoomMediaProviderDetailPage providerId="elevenlabs" onBack={vi.fn()} />,
+    );
+    await readyMusicView.render();
+    try {
+      const fallbackBtn = readyMusicView.container.querySelector(
+        '[data-testid="loom-media-detail-fallback-elevenlabs/music-v1"]',
+      ) as HTMLButtonElement | null;
+      expect(fallbackBtn?.disabled).toBe(false);
+      await act(async () => {
+        fallbackBtn?.click();
+      });
+      await flush();
+      expect(mediaApiMocks.saveConfig).toHaveBeenCalledWith({
+        fallbackMusicModels: ["elevenlabs/music-v1"],
+      });
+
+      const defaultBtn = readyMusicView.container.querySelector(
+        '[data-testid="loom-media-detail-default-elevenlabs/music-v1"]',
+      ) as HTMLButtonElement | null;
+      expect(defaultBtn?.disabled).toBe(false);
+      await act(async () => {
+        defaultBtn?.click();
+      });
+      await flush();
+      expect(mediaApiMocks.saveConfig).toHaveBeenCalledWith({
+        defaultMusicModel: "elevenlabs/music-v1",
+        fallbackMusicModels: [],
+      });
+    } finally {
+      await readyMusicView.unmount();
+    }
+  });
+
+  it("restricts default and backup pickers strictly to ready models and supports ordered backup management", async () => {
+    const configWithTwoReadyImageAndFallbacks: LoomMediaConfigSnapshot = {
+      ...sampleConfig,
+      defaultImageModel: "doubao-seedream-4-5",
+      fallbackImageModels: ["codex-gpt-image-2", "grok-cli-imagine"],
+      providers: {
+        ...sampleConfig.providers,
+        "custom-image": {
+          configured: true,
+          source: "vault",
+          baseUrl: "https://custom.local/v1",
+          model: "my-custom-flux",
+        },
+      },
+    };
+    mediaApiMocks.getConfig.mockResolvedValue(configWithTwoReadyImageAndFallbacks);
+    mediaApiMocks.saveConfig.mockResolvedValue(configWithTwoReadyImageAndFallbacks);
+
+    const view = mountView(<LoomMediaConfigSection modality="image" onOpenProvider={vi.fn()} />);
+    await view.render();
+    try {
+      const defaultTrigger = view.container.querySelector<HTMLButtonElement>(
+        '[data-testid="loom-media-default-trigger-image"]',
+      )!;
+      expect(defaultTrigger).not.toBeNull();
+      await act(async () => {
+        defaultTrigger.click();
+      });
+      await flush();
+      const optionTexts = [...document.querySelectorAll('[role="option"]')].map(
+        (el) => el.textContent ?? "",
+      );
+      expect(optionTexts.some((t) => t.includes("Seedream"))).toBe(true);
+      expect(optionTexts.some((t) => t.includes("GPT Image"))).toBe(true);
+      expect(optionTexts.some((t) => t.includes("my-custom-flux"))).toBe(true);
+      // Unready grok-cli-imagine must NEVER appear as a selectable option.
+      expect(optionTexts.some((t) => t.toLowerCase().includes("grok"))).toBe(false);
+      await act(async () => {
+        defaultTrigger.click();
+      });
+      await flush();
+
+      // Already-saved fallback grok-cli-imagine is marked Not ready in the active list.
+      const unreadyChip = view.container.querySelector(
+        '[data-testid="loom-media-fallback-item-grok-cli-imagine"]',
+      );
+      expect(unreadyChip?.textContent).toContain("Not ready");
+
+      // Reorder #2 -> up via DropdownMenu row action
+      const openMenu = async () => {
+        const menuTrigger = unreadyChip?.querySelector<HTMLButtonElement>(
+          'button[aria-label^="More actions"]',
+        );
+        expect(menuTrigger).not.toBeNull();
+        await act(async () => {
+          menuTrigger?.click();
+        });
+        await flush();
+      };
+
+      await openMenu();
+      const moveUpItem = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (el) => el.textContent?.trim() === "Move up",
+      );
+      expect(moveUpItem).toBeDefined();
+      await act(async () => {
+        moveUpItem?.click();
+      });
+      await flush();
+      expect(mediaApiMocks.saveConfig).toHaveBeenCalledWith({
+        fallbackImageModels: ["grok-cli-imagine", "codex-gpt-image-2"],
+      });
+
+      // Remove a fallback via DropdownMenu row action
+      await openMenu();
+      const removeItem = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (el) => el.textContent?.trim() === "Remove",
+      );
+      expect(removeItem).toBeDefined();
+      await act(async () => {
+        removeItem?.click();
+      });
+      await flush();
+      expect(mediaApiMocks.saveConfig).toHaveBeenCalledWith({
+        fallbackImageModels: ["codex-gpt-image-2"],
+      });
     } finally {
       await view.unmount();
     }

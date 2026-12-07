@@ -33,16 +33,6 @@ import {
 import type { LoomCanvasHostProps, LoomCanvasMountHandle } from "./types";
 import { type LoomTimelineManifest, timelineManifestPathForNode } from "./video";
 
-export type {
-  InspirationHubSection,
-  LoomInspirationBridge,
-  LoomInspirationCreateSimilarInput,
-  LoomInspirationHubHandle,
-  LoomInspirationHubProps,
-  LoomInspirationSaveAssetInput,
-} from "./inspiration/types";
-export { mountLoomInspirationHub } from "./inspiration/InspirationHubView";
-
 const ASSETS_DRAWER_WIDTH_STORAGE_KEY = "loom:canvas-assets-sidebar-width";
 
 function readSavedAssetsDrawerWidth(): number {
@@ -68,15 +58,38 @@ export * from "./video";
 export * from "./webpage";
 export * from "./workspace";
 
-function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
+const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
+  agentId,
+  serverId,
+  projectName,
+  locale,
+  backend,
+  onOpenArtifact,
+  onRevealFile,
+  onFilesMutated,
+  onDrawerClose,
+}: Pick<
+  LoomCanvasHostProps,
+  | "agentId"
+  | "serverId"
+  | "projectName"
+  | "locale"
+  | "backend"
+  | "onOpenArtifact"
+  | "onRevealFile"
+  | "onFilesMutated"
+> & {
+  onDrawerClose?: () => void;
+}) {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [drawerWidth, setDrawerWidth] = React.useState<number>(() => readSavedAssetsDrawerWidth());
-  const [referenceTargetId, setReferenceTargetId] = React.useState<string | null>(null);
-  const referenceSeqRef = React.useRef(0);
-  const activeReferenceSeqRef = React.useRef(0);
+  const wasOpenRef = React.useRef(false);
 
   const handleDrawerWidthChange = React.useCallback((nextWidth: number) => {
-    const clamped = Math.max(ASSETS_DRAWER_MIN_WIDTH, Math.min(ASSETS_DRAWER_MAX_WIDTH, Math.round(nextWidth)));
+    const clamped = Math.max(
+      ASSETS_DRAWER_MIN_WIDTH,
+      Math.min(ASSETS_DRAWER_MAX_WIDTH, Math.round(nextWidth)),
+    );
     setDrawerWidth(clamped);
     try {
       window.localStorage?.setItem(ASSETS_DRAWER_WIDTH_STORAGE_KEY, String(clamped));
@@ -85,13 +98,70 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
     }
   }, []);
 
-  const clearReferenceSelection = React.useCallback(() => {
-    activeReferenceSeqRef.current = 0;
-    setReferenceTargetId(null);
-  }, []);
-
   const closeDrawer = React.useCallback(() => {
     setDrawerOpen(false);
+  }, []);
+
+  React.useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("loom:project-assets-state", { detail: { open: drawerOpen } }),
+    );
+    if (wasOpenRef.current && !drawerOpen) {
+      onDrawerClose?.();
+    }
+    wasOpenRef.current = drawerOpen;
+  }, [drawerOpen, onDrawerClose]);
+
+  React.useEffect(() => {
+    const handleToggle = (event: Event) => {
+      const detail = (event as CustomEvent<{ open?: boolean; focusSearch?: boolean } | undefined>)
+        .detail;
+      setDrawerOpen((open) => {
+        if (typeof detail?.open === "boolean") {
+          return detail.open;
+        }
+        return !open;
+      });
+    };
+    window.addEventListener("loom:toggle-project-assets", handleToggle);
+    return () => window.removeEventListener("loom:toggle-project-assets", handleToggle);
+  }, []);
+
+  return (
+    <div
+      className={`loom-assets-drawer-slot${drawerOpen ? " is-open" : ""}`}
+      data-loom-assets-slot="true"
+      style={{ ["--loom-assets-drawer-width" as string]: `${drawerWidth}px` }}
+      aria-hidden={!drawerOpen || undefined}
+      inert={!drawerOpen}
+    >
+      <ProjectFilesDrawer
+        open={drawerOpen}
+        agentId={agentId}
+        serverId={serverId}
+        projectName={projectName}
+        locale={locale}
+        backend={backend}
+        width={drawerWidth}
+        onWidthChange={handleDrawerWidthChange}
+        onClose={closeDrawer}
+        onOpenArtifact={onOpenArtifact}
+        onRevealFile={onRevealFile}
+        onFilesMutated={onFilesMutated}
+      />
+    </div>
+  );
+});
+
+function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
+  const [referenceTargetId, setReferenceTargetId] = React.useState<string | null>(null);
+  const referenceSeqRef = React.useRef(0);
+  const activeReferenceSeqRef = React.useRef(0);
+
+  const clearReferenceSelection = React.useCallback(() => {
+    if (activeReferenceSeqRef.current === 0) return;
+    activeReferenceSeqRef.current = 0;
+    setReferenceTargetId(null);
   }, []);
 
   const effectiveProjectId = props.projectId || "default";
@@ -105,28 +175,14 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
   }, [clearReferenceSelection, surfaceKey]);
 
   React.useEffect(() => {
-    window.dispatchEvent(new CustomEvent("loom:project-assets-state", { detail: { open: drawerOpen } }));
-  }, [drawerOpen]);
-
-  React.useEffect(() => {
-    const handleToggle = () => {
-      setDrawerOpen((open) => {
-        if (open) {
-          activeReferenceSeqRef.current = 0;
-          setReferenceTargetId(null);
-          return false;
-        }
-        return true;
-      });
-    };
-    window.addEventListener("loom:toggle-project-assets", handleToggle);
-    return () => window.removeEventListener("loom:toggle-project-assets", handleToggle);
-  }, []);
-
-  React.useEffect(() => {
     const handlePersonalAssetDrop = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; projectId?: string }>).detail;
-      if (!detail?.id || detail.projectId !== props.agentId || !props.backend.usePersonalAssetInWorkspace) return;
+      if (
+        !detail?.id ||
+        detail.projectId !== props.agentId ||
+        !props.backend.usePersonalAssetInWorkspace
+      )
+        return;
       void props.backend
         .usePersonalAssetInWorkspace({ assetId: detail.id, agentId: props.agentId })
         .then(async ({ asset, file: rawFile }) => {
@@ -137,7 +193,10 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
           props.onFilesMutated?.();
           const kind: ProjectFileKind = whiteboard
             ? "sketch"
-            : asset.kind === "image" || asset.kind === "video" || asset.kind === "audio" || asset.kind === "text"
+            : asset.kind === "image" ||
+                asset.kind === "video" ||
+                asset.kind === "audio" ||
+                asset.kind === "text"
               ? asset.kind
               : asset.kind === "webpage"
                 ? "html"
@@ -152,7 +211,9 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
             kind,
             mime: file.mimeType,
           };
-          window.dispatchEvent(new CustomEvent(PROJECT_FILE_ADD_TO_CANVAS_EVENT, { detail: payload }));
+          window.dispatchEvent(
+            new CustomEvent(PROJECT_FILE_ADD_TO_CANVAS_EVENT, { detail: payload }),
+          );
         })
         .catch(() => undefined);
     };
@@ -177,7 +238,9 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
       serverId: props.serverId,
       locale: props.locale,
       backend: props.backend,
-      renderDialog: (dialogProps: Parameters<typeof LoomDialog>[0]) => <LoomDialog {...dialogProps} />,
+      renderDialog: (dialogProps: Parameters<typeof LoomDialog>[0]) => (
+        <LoomDialog {...dialogProps} />
+      ),
       renderTabs: (tabsProps: Parameters<typeof LoomTabs>[0]) => <LoomTabs {...tabsProps} />,
       onFilesMutated: props.onFilesMutated,
     }),
@@ -191,6 +254,7 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
         serverId: props.serverId,
         locale: props.locale,
         selectTextReference,
+        ...(props.renderModelIcon ? { renderModelIcon: props.renderModelIcon } : {}),
         onFilesMutated: props.onFilesMutated,
         ...(props.onOpenArtifact ? { onOpenArtifact: props.onOpenArtifact } : {}),
       }),
@@ -200,14 +264,17 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
       props.locale,
       props.onFilesMutated,
       props.onOpenArtifact,
+      props.renderModelIcon,
       props.serverId,
       selectTextReference,
     ],
   );
 
   React.useMemo(() => {
-    setCanvasTransport(createIpcCanvasTransport(props.backend, effectiveProjectId, props.serverId));
-  }, [effectiveProjectId, props.backend, props.serverId]);
+    setCanvasTransport(
+      createIpcCanvasTransport(props.backend, effectiveProjectId, props.serverId, props.locale),
+    );
+  }, [effectiveProjectId, props.backend, props.locale, props.serverId]);
 
   const handleOpenTextDocument = React.useCallback(
     async (request: TextDocumentOpenRequest): Promise<TextDocumentOpenResult> => {
@@ -280,28 +347,24 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
 
   const shouldApplyReference = React.useCallback(() => activeReferenceSeqRef.current !== 0, []);
 
+  const clipEditor = React.useMemo(
+    () => ({ onOpenTimeline: handleOpenTimeline }),
+    [handleOpenTimeline],
+  );
+
   return (
     <div className="loom-canvas-shell">
-      <div
-        className={`loom-assets-drawer-slot${drawerOpen ? " is-open" : ""}`}
-        data-loom-assets-slot="true"
-        style={{ ["--loom-assets-drawer-width" as string]: `${drawerWidth}px` }}
-        aria-hidden={!drawerOpen || undefined}
-      >
-        <ProjectFilesDrawer
-          open={drawerOpen}
-          agentId={props.agentId}
-          serverId={props.serverId}
-          projectName={props.projectName}
-          backend={props.backend}
-          width={drawerWidth}
-          onWidthChange={handleDrawerWidthChange}
-          onClose={closeDrawer}
-          onOpenArtifact={props.onOpenArtifact}
-          onRevealFile={props.onRevealFile}
-          onFilesMutated={props.onFilesMutated}
-        />
-      </div>
+      <ProjectFilesDrawerSlot
+        agentId={props.agentId}
+        serverId={props.serverId}
+        projectName={props.projectName}
+        locale={props.locale}
+        backend={props.backend}
+        onOpenArtifact={props.onOpenArtifact}
+        onRevealFile={props.onRevealFile}
+        onFilesMutated={props.onFilesMutated}
+        onDrawerClose={clearReferenceSelection}
+      />
       <div className="loom-canvas-stage">
         <CanvasWorkbenchSurface
           key={surfaceKey}
@@ -311,7 +374,7 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
           locale={props.locale ?? "zh-CN"}
           uiHost={uiHost}
           workflowBridge={props.workflowBridge}
-          clipEditor={{ onOpenTimeline: handleOpenTimeline }}
+          clipEditor={clipEditor}
           onInteractionActiveChange={props.onInteractionActiveChange}
           onSubmitAgentTask={props.onSubmitAgentTask}
           onStageChatAttachments={props.onStageChatAttachments}
@@ -340,7 +403,10 @@ export function LoomCanvasHost(props: LoomCanvasHostProps) {
   return <CanvasIslandRoot props={props} />;
 }
 
-export function mountLoomCanvas(container: HTMLElement, initialProps: LoomCanvasHostProps): LoomCanvasMountHandle {
+export function mountLoomCanvas(
+  container: HTMLElement,
+  initialProps: LoomCanvasHostProps,
+): LoomCanvasMountHandle {
   const root: Root = createRoot(container);
   let disposed = false;
 

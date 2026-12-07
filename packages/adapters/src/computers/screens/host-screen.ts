@@ -5,8 +5,8 @@ export const HOST_SCREEN_MAX_ACTIONS = 24;
 /** Tree text the model reads per window; the driver walks at most this many elements. */
 export const HOST_SCREEN_MAX_TREE_CHARS = 40_000;
 export const HOST_SCREEN_MAX_ELEMENTS = 400;
-/** Long screenshot edge. Larger images cost model tokens without making text easier to read. */
-export const HOST_SCREEN_MAX_IMAGE_DIMENSION = 1_568;
+/** Long screenshot edge. Larger images cost model tokens and vision latency without aiding text legibility. */
+export const HOST_SCREEN_MAX_IMAGE_DIMENSION = 1_024;
 
 const app = z.string().trim().min(1).max(200);
 const element = z.number().int().min(0).max(100_000);

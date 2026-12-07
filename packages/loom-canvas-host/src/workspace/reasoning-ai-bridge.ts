@@ -5,6 +5,7 @@ import {
   reasoningDisplayName,
 } from "../blocksuite";
 import { buildLoomFileUrl } from "../ipc-transport";
+import { pickLocaleText } from "../locale-utils";
 import { formatReasoningChatTag, parseReasoningTagFilePath } from "./chat-tags";
 
 export { formatReasoningChatTag, parseReasoningTagFilePath };
@@ -33,6 +34,7 @@ export async function resolveReasoningForAiWith(
   filePath: string,
   scope: "all" | "selection" = "all",
   serverId?: string,
+  locale?: string | null,
 ): Promise<ResolvedReasoningAiContext | null> {
   const live = await exportActiveReasoningForAi(agentId, filePath, scope).catch(() => null);
   if (live) {
@@ -52,7 +54,7 @@ export async function resolveReasoningForAiWith(
       path: filePath,
       ...(serverId !== undefined ? { serverId } : {}),
     });
-    const envelope = parseReasoningFileEnvelope(raw.content, filePath);
+    const envelope = parseReasoningFileEnvelope(raw.content, filePath, locale);
     if (!envelope) return null;
 
     let pngFile: File | null = null;
@@ -71,10 +73,16 @@ export async function resolveReasoningForAiWith(
     }
 
     return {
-      title: envelope.title || reasoningDisplayName(filePath),
+      title: envelope.title || reasoningDisplayName(filePath, locale),
       filePath,
       tagRefId: filePath,
-      markdown: envelope.aiContextMarkdown || `# 白板：${envelope.title}\n\n（当前白板暂无内容）`,
+      markdown:
+        envelope.aiContextMarkdown ||
+        pickLocaleText(
+          locale,
+          `# 白板：${envelope.title}\n\n（当前白板暂无内容）`,
+          `# Whiteboard: ${envelope.title}\n\n(No content on this whiteboard yet)`,
+        ),
       pngFile,
       selectedOnly: false,
     };

@@ -64,7 +64,7 @@ import {
   type StyleBucket,
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
-import { resolveBrandInspirationMirrorBase } from "../cloud-mirror.js";
+import { isLoomVisualGalleryEnabled, resolveBrandInspirationMirrorBase } from "../cloud-mirror.js";
 import { BRAND_INSPIRATION_CATEGORIES, WebInspirationService } from "./web-inspiration-service.js";
 
 const ORIGINAL_IMAGE_MIMES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif", "image/avif"];
@@ -201,6 +201,9 @@ export class LoomInspirationService {
   ensureSeeded(): void {
     if (this.#seedChecked) return;
     this.#seedChecked = true;
+    if (!isLoomVisualGalleryEnabled() && process.env.VITEST !== "true") {
+      return;
+    }
     const dbPath = promptGalleryDbPath(this.inspirationDir);
     const seedFile = resolveSeedFile(this.#resourcesDir);
     if (seedFile) {
@@ -513,21 +516,21 @@ export class LoomInspirationService {
     return { body, contentType: sniffImageMime(body) };
   }
 
-  getDailyReport(input: DailyReportGetInput): DailyReportGetResult {
+  getDailyReport(input: DailyReportGetInput, locale?: string | null): DailyReportGetResult {
     const kind = input.kind && isDailyReportKind(input.kind) ? input.kind : undefined;
     const date = input.date?.trim() || undefined;
     if (date && !isValidReportDate(date)) throw new Error(`invalid date: ${date}`);
     const report = date
-      ? this.dailyReport.readReport(date, kind, input.version)
-      : this.dailyReport.latestReport(kind);
-    const latest = this.dailyReport.listReports(1, kind)[0]?.date;
+      ? this.dailyReport.readReport(date, kind, input.version, locale)
+      : this.dailyReport.latestReport(kind, locale);
+    const latest = this.dailyReport.listReports(1, kind, locale)[0]?.date;
     return { report, ...(latest ? { latest } : {}) };
   }
 
-  listDailyReports(input: DailyReportListInput): DailyReportListResult {
+  listDailyReports(input: DailyReportListInput, locale?: string | null): DailyReportListResult {
     const kind = input.kind && isDailyReportKind(input.kind) ? input.kind : undefined;
     const limit = Math.min(100, Math.max(1, Math.floor(input.limit ?? 30)));
-    return { items: this.dailyReport.listReports(limit, kind) };
+    return { items: this.dailyReport.listReports(limit, kind, locale) };
   }
 
   deleteDailyReport(input: DailyReportDeleteInput): DailyReportDeleteResult | null {
@@ -583,12 +586,15 @@ export class LoomInspirationService {
     return this.dailyReport.refreshNewsFeed(input);
   }
 
-  getNativeAiDigest(date?: string): NativeAiDailyDigestResponse {
-    return this.dailyReport.getNativeAiDigest(date);
+  getNativeAiDigest(date?: string, locale?: string | null): NativeAiDailyDigestResponse {
+    return this.dailyReport.getNativeAiDigest(date, locale);
   }
 
-  refreshNativeAiDigest(date?: string): Promise<NativeAiDailyDigestResponse> {
-    return this.dailyReport.refreshNativeAiDigest(date);
+  refreshNativeAiDigest(
+    date?: string,
+    locale?: string | null,
+  ): Promise<NativeAiDailyDigestResponse> {
+    return this.dailyReport.refreshNativeAiDigest(date, locale);
   }
 
   searchWebInspiration(input: WebInspirationQueryInput = {}): WebInspirationResponse {

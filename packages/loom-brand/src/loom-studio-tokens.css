@@ -1,103 +1,130 @@
 /*
  * Loom Official Design System Token Bridge (Apache-2.0, Clean-Room)
  * Spec: Ethereal Mist & Obsidian AI Studio
- * Provides global :root design tokens so portaled menus, dialogs, canvas chrome,
- * and detail editors share one consistent light/dark visual language.
+ *
+ * Single source of truth: @opendesignbot/ui-tokens (packages/ui-tokens/src/tokens.css).
+ * This bridge maps legacy --loom-* and --openbot-* variables directly to the active
+ * semantic tokens so light and dark themes stay 100% synchronized with zero duplicate hex palettes.
  */
 
 :root {
-  /* Core Ethereal Mist (Light Default) */
-  --loom-bg-canvas: #f5f5f7;
-  --loom-bg-surface: #ffffff;
-  --loom-bg-surface-low: #f5f5f7;
-  --loom-bg-surface-mid: #efeff2;
-  --loom-bg-surface-high: #e6e7eb;
-  --loom-primary: #141518;
-  --loom-on-primary: #ffffff;
-  --loom-primary-hover: #26282e;
-  --loom-text-primary: #141518;
-  --loom-text-secondary: #5b5e66;
-  --loom-text-muted: #6c7078;
-  --loom-text-dim: #8e929b;
-  --loom-border-subtle: rgba(20, 21, 24, 0.08);
-  --loom-border-strong: rgba(20, 21, 24, 0.14);
+  /* Core Loom Studio Semantic Bridge */
+  --loom-bg-canvas: var(--background, #f5f5f7);
+  --loom-bg-surface: var(--card, #ffffff);
+  --loom-bg-surface-low: var(--background, #f5f5f7);
+  --loom-bg-surface-mid: var(--muted, #efeff2);
+  --loom-bg-surface-high: var(--border, #e6e7eb);
+  --loom-primary: var(--primary, #141518);
+  --loom-on-primary: var(--primary-foreground, #ffffff);
+  --loom-primary-hover: var(--primary-hover, #26282e);
+  --loom-text-primary: var(--foreground, #141518);
+  --loom-text-secondary: var(--muted-foreground, #5b5e66);
+  --loom-text-muted: var(--muted-foreground, #5b5e66);
+  --loom-text-dim: var(--faint-foreground, #8e929b);
+  --loom-border-subtle: color-mix(in srgb, var(--foreground, #141518) 8%, transparent);
+  --loom-border-strong: color-mix(in srgb, var(--foreground, #141518) 15%, transparent);
+  /* Intentional ambient mist glow pastels */
   --loom-accent-lavender: #c7bedb;
   --loom-accent-apricot: #f0b699;
-  --loom-success: #2e9e5b;
-  --loom-warning: #c47000;
-  --loom-danger: #ba1a1a;
+  --loom-success: var(--success, #2e9e5b);
+  --loom-warning: var(--warning, #c47000);
+  --loom-danger: var(--destructive, #ba1a1a);
 
-  /* Typography & Radii */
-  --openbot-font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --openbot-font-display: "Wix Madefor Display", "Instrument Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  /* Typography & Unified Radii (aligned with @opendesignbot/ui-web: 6 / 8 / 12 / 16 / 24 / pill) */
+  --openbot-font-sans:
+    "Instrument Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    sans-serif;
+  --openbot-font-display:
+    "Wix Madefor Display", "Instrument Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    sans-serif;
   --openbot-font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
   --openbot-text-xs: 12px;
   --openbot-text-sm: 13px;
   --openbot-text-base: 14px;
-  --openbot-text-md: 14px;
+  --openbot-text-md: 13px;
   --openbot-text-lg: 18px;
   --openbot-radius-xs: 6px;
-  --openbot-radius-sm: 8px;
-  --openbot-radius-md: 12px;
+  --openbot-radius-sm: 6px;
+  --openbot-radius-md: 8px;
   --openbot-radius-lg: 16px;
   --openbot-radius-xl: 24px;
   --openbot-radius-card: 16px;
   --openbot-radius-pill: 9999px;
   --openbot-radius-full: 9999px;
 
+  /* Control Heights (aligned with @opendesignbot/ui-tokens layout.ts) */
+  --openbot-control-xs: 24px;
+  --openbot-control-sm: 28px;
+  --openbot-control-md: 32px;
+  --openbot-control-lg: 36px;
+
+  /* 6-Tier Semantic Z-Index Ladder */
+  --z-sticky: 20;
+  --z-drawer: 40;
+  --z-modal: 60;
+  --z-popover: 70;
+  --z-confirm: 80;
+  --z-toast: 100;
+
   /* Bridge for @loom/components, @loom/workbench-ui, @loom/canvas-workbench & portaled popovers */
-  --openbot-bg: #f5f5f7;
-  --openbot-bg-canvas: #f5f5f7;
-  --openbot-bg-frame: #efeff2;
-  --openbot-bg-sidebar: #f5f5f7;
-  --openbot-bg-surface: #ffffff;
-  --openbot-bg-surface-raised: #ffffff;
-  --openbot-bg-sheet: #ffffff;
-  --openbot-bg-sheet-inset: #f5f5f7;
-  --openbot-bg-grouped: #efeff2;
-  --openbot-bg-control: #ffffff;
-  --openbot-bg-control-hover: #efeff2;
-  --openbot-bg-control-active: #e6e7eb;
-  --openbot-bg-overlay: rgba(245, 245, 247, 0.92);
-  --openbot-bg-glass: rgba(255, 255, 255, 0.88);
-  --openbot-bg-notch: #141518;
-  --openbot-surface: #ffffff;
-  --openbot-surface-2: #f5f5f7;
-  --openbot-surface-muted: #efeff2;
-  --openbot-surface-light: #141518;
-  --openbot-text: #141518;
-  --openbot-text-primary: #141518;
-  --openbot-text-secondary: #5b5e66;
-  --openbot-text-muted: #6c7078;
-  --openbot-text-dim: #8e929b;
-  --openbot-text-placeholder: #8e929b;
-  --openbot-text-on-light: #ffffff;
-  --openbot-text-muted-on-light: rgba(255, 255, 255, 0.72);
-  --openbot-border: rgba(20, 21, 24, 0.08);
-  --openbot-border-subtle: rgba(20, 21, 24, 0.06);
-  --openbot-border-strong: rgba(20, 21, 24, 0.14);
-  --openbot-border-grouped: #e6e7eb;
-  --openbot-hover: rgba(20, 21, 24, 0.045);
-  --openbot-accent: #141518;
-  --openbot-accent-hover: #26282e;
-  --openbot-accent-text: #141518;
-  --openbot-accent-soft: rgba(20, 21, 24, 0.07);
-  --openbot-accent-strong: rgba(20, 21, 24, 0.16);
-  --openbot-dialog-overlay: rgba(20, 21, 24, 0.22);
-  --openbot-dialog-ring: rgba(20, 21, 24, 0.08);
+  --openbot-bg: var(--background, #f5f5f7);
+  --openbot-bg-canvas: var(--background, #f5f5f7);
+  --openbot-bg-frame: var(--muted, #efeff2);
+  --openbot-bg-sidebar: var(--sidebar, #f5f5f7);
+  --openbot-bg-surface: var(--card, #ffffff);
+  --openbot-bg-surface-raised: var(--card, #ffffff);
+  --openbot-bg-sheet: var(--dialog, #ffffff);
+  --openbot-bg-sheet-inset: var(--background, #f5f5f7);
+  --openbot-bg-grouped: var(--muted, #efeff2);
+  --openbot-bg-control: var(--card, #ffffff);
+  --openbot-bg-control-hover: var(--muted, #efeff2);
+  --openbot-bg-control-active: var(--accent, #efeff2);
+  --openbot-bg-overlay: color-mix(in srgb, var(--background, #f5f5f7) 90%, transparent);
+  --openbot-bg-glass: color-mix(in srgb, var(--card, #ffffff) 88%, transparent);
+  --openbot-bg-notch: var(--primary, #141518);
+  --openbot-surface: var(--card, #ffffff);
+  --openbot-surface-2: var(--background, #f5f5f7);
+  --openbot-surface-muted: var(--muted, #efeff2);
+  --openbot-surface-light: var(--primary, #141518);
+  --openbot-text: var(--foreground, #141518);
+  --openbot-text-primary: var(--foreground, #141518);
+  --openbot-text-secondary: var(--muted-foreground, #5b5e66);
+  --openbot-text-muted: var(--muted-foreground, #5b5e66);
+  --openbot-text-dim: var(--faint-foreground, #8e929b);
+  --openbot-text-placeholder: var(--faint-foreground, #8e929b);
+  --openbot-text-on-light: var(--primary-foreground, #ffffff);
+  --openbot-text-muted-on-light: color-mix(
+    in srgb,
+    var(--primary-foreground, #ffffff) 72%,
+    transparent
+  );
+  --openbot-border: var(--border, #e6e7eb);
+  --openbot-border-subtle: color-mix(in srgb, var(--foreground, #141518) 6%, transparent);
+  --openbot-border-strong: color-mix(in srgb, var(--foreground, #141518) 14%, transparent);
+  --openbot-border-grouped: var(--border, #e6e7eb);
+  --openbot-border-focus: var(--ring, #6c7078);
+  --openbot-hover: color-mix(in srgb, var(--foreground, #141518) 5%, transparent);
+  --openbot-accent: var(--primary, #141518);
+  --openbot-accent-hover: var(--primary-hover, #26282e);
+  --openbot-accent-text: var(--primary, #141518);
+  --openbot-text-on-accent: var(--primary-foreground, #ffffff);
+  --openbot-accent-soft: color-mix(in srgb, var(--foreground, #141518) 7%, transparent);
+  --openbot-accent-strong: color-mix(in srgb, var(--foreground, #141518) 16%, transparent);
+  --openbot-dialog-overlay: var(--overlay, rgba(20, 21, 24, 0.25));
+  --openbot-dialog-ring: color-mix(in srgb, var(--foreground, #141518) 8%, transparent);
   --openbot-shadow-sm: 0 2px 8px rgba(20, 21, 24, 0.05);
   --openbot-shadow-md: 0 8px 24px rgba(20, 21, 24, 0.08);
-  --openbot-shadow-lg: 0 14px 36px rgba(20, 21, 24, 0.1);
-  --openbot-success: #2e9e5b;
-  --openbot-success-text: #227a45;
-  --openbot-success-soft: rgba(46, 158, 91, 0.12);
-  --openbot-warning: #c47000;
-  --openbot-warning-text: #965500;
-  --openbot-warning-soft: rgba(196, 112, 0, 0.12);
-  --openbot-danger: #ba1a1a;
-  --openbot-danger-text: #ba1a1a;
-  --openbot-danger-soft: rgba(186, 26, 26, 0.1);
-  --openbot-danger-border: rgba(186, 26, 26, 0.35);
+  --openbot-shadow-lg: 0 18px 40px rgba(20, 21, 24, 0.12), 0 2px 6px rgba(20, 21, 24, 0.04);
+  --openbot-success: var(--success, #2e9e5b);
+  --openbot-success-text: var(--success, #2e9e5b);
+  --openbot-success-soft: color-mix(in srgb, var(--success, #2e9e5b) 12%, transparent);
+  --openbot-warning: var(--warning, #c47000);
+  --openbot-warning-text: var(--warning, #c47000);
+  --openbot-warning-soft: color-mix(in srgb, var(--warning, #c47000) 12%, transparent);
+  --openbot-danger: var(--destructive, #ba1a1a);
+  --openbot-danger-text: var(--destructive, #ba1a1a);
+  --openbot-danger-soft: color-mix(in srgb, var(--destructive, #ba1a1a) 12%, transparent);
+  --openbot-danger-border: color-mix(in srgb, var(--destructive, #ba1a1a) 35%, transparent);
   --openbot-media-control-bg: rgba(20, 21, 24, 0.78);
   --openbot-media-control-text: #ffffff;
 }
@@ -109,65 +136,7 @@ svg.lucide {
 :root[data-theme="dark"],
 :root[data-openbot-color-scheme="dark"],
 :root.dark {
-  --loom-bg-canvas: #121316;
-  --loom-bg-surface: #1a1b1f;
-  --loom-bg-surface-low: #1e2025;
-  --loom-bg-surface-mid: #26282e;
-  --loom-bg-surface-high: #31343b;
-  --loom-primary: #f5f5f7;
-  --loom-on-primary: #141518;
-  --loom-primary-hover: #ffffff;
-  --loom-text-primary: #f5f5f7;
-  --loom-text-secondary: #a1a5ae;
-  --loom-text-muted: #a1a5ae;
-  --loom-text-dim: #757880;
-  --loom-border-subtle: rgba(255, 255, 255, 0.08);
-  --loom-border-strong: rgba(255, 255, 255, 0.16);
-  --loom-danger: #ffb4ab;
-
-  --openbot-bg: #121316;
-  --openbot-bg-canvas: #121316;
-  --openbot-bg-frame: #1e2025;
-  --openbot-bg-sidebar: #16171b;
-  --openbot-bg-surface: #1a1b1f;
-  --openbot-bg-surface-raised: #22242a;
-  --openbot-bg-sheet: #1a1b1f;
-  --openbot-bg-sheet-inset: #121316;
-  --openbot-bg-grouped: #26282e;
-  --openbot-bg-control: #22242a;
-  --openbot-bg-control-hover: #2c2e34;
-  --openbot-bg-control-active: #343740;
-  --openbot-bg-overlay: rgba(18, 19, 22, 0.88);
-  --openbot-bg-glass: rgba(26, 27, 31, 0.86);
-  --openbot-surface: #1a1b1f;
-  --openbot-surface-2: #1e2025;
-  --openbot-surface-muted: #26282e;
-  --openbot-surface-light: #f5f5f7;
-  --openbot-text: #f5f5f7;
-  --openbot-text-primary: #f5f5f7;
-  --openbot-text-secondary: #c7cad1;
-  --openbot-text-muted: #a1a5ae;
-  --openbot-text-dim: #757880;
-  --openbot-text-placeholder: #757880;
-  --openbot-text-on-light: #141518;
-  --openbot-text-muted-on-light: rgba(20, 21, 24, 0.65);
-  --openbot-border: rgba(255, 255, 255, 0.09);
-  --openbot-border-subtle: rgba(255, 255, 255, 0.06);
-  --openbot-border-strong: rgba(255, 255, 255, 0.16);
-  --openbot-border-grouped: #2e3037;
-  --openbot-hover: rgba(255, 255, 255, 0.06);
-  --openbot-accent: #f5f5f7;
-  --openbot-accent-hover: #ffffff;
-  --openbot-accent-text: #f5f5f7;
-  --openbot-accent-soft: rgba(245, 245, 247, 0.12);
-  --openbot-accent-strong: rgba(245, 245, 247, 0.22);
-  --openbot-dialog-overlay: rgba(0, 0, 0, 0.56);
-  --openbot-dialog-ring: rgba(255, 255, 255, 0.12);
   --openbot-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
   --openbot-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.36);
-  --openbot-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
-  --openbot-danger: #ffb4ab;
-  --openbot-danger-text: #ffb4ab;
-  --openbot-danger-soft: rgba(255, 180, 171, 0.14);
-  --openbot-danger-border: rgba(255, 180, 171, 0.35);
+  --openbot-shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.2);
 }

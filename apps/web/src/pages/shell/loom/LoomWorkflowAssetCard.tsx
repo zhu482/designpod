@@ -1,6 +1,7 @@
 import { Handle, Position } from "@loom/canvas-workbench";
 import type { LoomPersonalAsset } from "@loom/contracts/ipc";
 import type { LoomWorkflowNode, LoomWorkflowStepRun } from "@loom/contracts/workflow-graph";
+import { ListSearchInput } from "@opendesignbot/ui-web";
 import {
   Check,
   Copy,
@@ -15,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 
@@ -63,7 +65,7 @@ function createMentionChipElement(tile: LinkedAssetTile): HTMLSpanElement {
   chip.contentEditable = "false";
   chip.dataset.mentionAlias = tile.alias;
   chip.className =
-    "inline-flex items-center gap-1 align-middle mx-0.5 rounded-[7px] border border-[#E6E7EB] bg-white px-1.5 py-0.5 text-[12px] font-medium leading-[16px] text-[#141518] shadow-2xs select-none";
+    "inline-flex items-center gap-1 align-middle mx-0.5 rounded-[7px] border border-border bg-card px-1.5 py-0.5 text-label font-medium leading-[16px] text-foreground shadow-2xs select-none";
 
   if (tile.isImage) {
     const img = document.createElement("img");
@@ -79,7 +81,7 @@ function createMentionChipElement(tile: LinkedAssetTile): HTMLSpanElement {
     svg.setAttribute("stroke-width", "2");
     svg.setAttribute("stroke-linecap", "round");
     svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("class", "size-3.5 shrink-0 text-[#5B5E66] pointer-events-none");
+    svg.setAttribute("class", "size-3.5 shrink-0 text-muted-foreground pointer-events-none");
     const p1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
     p1.setAttribute("d", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z");
     const p2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -102,7 +104,7 @@ function hydrateMentionEditor(
 ) {
   root.innerHTML = "";
   if (!text) return;
-  const parts = text.split(/(@(?:图\d+|文件\d+)|\n)/g);
+  const parts = text.split(/(@(?:图\d+|图片\d+|文件\d+|Image\d+|File\d+)|\n)/g);
   for (const part of parts) {
     if (!part) continue;
     if (part === "\n") {
@@ -147,6 +149,7 @@ export function LoomWorkflowAssetCard({
   onPreviewImage,
   statusBadge,
 }: LoomWorkflowAssetCardProps) {
+  const { t } = useLingui();
   const cardRootRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
@@ -206,19 +209,19 @@ export function LoomWorkflowAssetCard({
     let fileIdx = 0;
     return linkedAssets.map((asset) => {
       const isImage = asset.kind === "image";
-      const alias = isImage ? `图${++imgIdx}` : `文件${++fileIdx}`;
+      const alias = isImage ? t`Image${++imgIdx}` : t`File${++fileIdx}`;
       const ext =
         (asset.versions.at(-1)?.filename || asset.name).split(".").pop()?.toUpperCase() || "FILE";
       return { asset, isImage, alias, ext };
     });
-  }, [linkedAssets]);
+  }, [linkedAssets, t]);
 
   const linkedTilesByAlias = useMemo(
     () => new Map(linkedAssetTiles.map((tile) => [tile.alias, tile])),
     [linkedAssetTiles],
   );
   const tilesSignature = useMemo(
-    () => linkedAssetTiles.map((t) => `${t.alias}:${t.asset.id}`).join("|"),
+    () => linkedAssetTiles.map((tile) => `${tile.alias}:${tile.asset.id}`).join("|"),
     [linkedAssetTiles],
   );
 
@@ -296,7 +299,7 @@ export function LoomWorkflowAssetCard({
         if (range.collapsed && range.startContainer.nodeType === Node.TEXT_NODE) {
           const textNode = range.startContainer as Text;
           const before = textNode.data.slice(0, range.startOffset);
-          const tagMatch = before.match(/(@(图\d+|文件\d+))$/);
+          const tagMatch = before.match(/(@(图\d+|图片\d+|文件\d+|Image\d+|File\d+))$/);
           if (tagMatch) {
             const tile = linkedTilesByAlias.get(tagMatch[2]!);
             if (tile) {
@@ -396,13 +399,13 @@ export function LoomWorkflowAssetCard({
   };
 
   const subtitleLabel =
-    node.subtitle && node.subtitle !== "产品资料" ? node.subtitle : "画布 · 表单卡(素材)";
+    node.subtitle && node.subtitle !== "产品资料" ? node.subtitle : t`Canvas · Form Card (Assets)`;
 
   const cardRingClass = assetDragActive
-    ? "border-[#C7BEDB] ring-[4px] ring-[#C7BEDB]/30 bg-[#F4F2F7]/50 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
+    ? "border-[#C7BEDB] ring-[4px] ring-[#C7BEDB]/30 bg-muted/50 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
     : selected
-      ? "border-[#141518] ring-[3px] ring-[#141518]/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
-      : "border-[#E6E7EB] shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-[#8E929B]/70";
+      ? "border-foreground ring-[3px] ring-foreground/10 shadow-[0_14px_34px_rgba(20,21,24,0.10)]"
+      : "border-border shadow-[0_10px_28px_rgba(20,21,24,0.08)] hover:border-foreground/25";
 
   return (
     <div
@@ -429,70 +432,70 @@ export function LoomWorkflowAssetCard({
       {selected && (
         <div
           role="toolbar"
-          aria-label="节点操作"
+          aria-label={t`Node actions`}
           onMouseDown={stopCanvasInteraction}
-          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-[#E6E7EB] bg-white/95 px-2 py-1 shadow-lg backdrop-blur-xl"
+          className="nodrag absolute bottom-[calc(100%+10px)] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card/95 px-2 py-1 shadow-lg backdrop-blur-xl"
         >
           <button
             type="button"
-            title={drawerOpen ? "收起资料库" : "展开资料库"}
-            aria-label="展开资料库"
+            title={drawerOpen ? t`Collapse Library` : t`Expand Library`}
+            aria-label={drawerOpen ? t`Collapse Library` : t`Expand Library`}
             onClick={() => setDrawerOpen((v) => !v)}
             className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
               drawerOpen
-                ? "bg-[#EFEFF2] text-[#141518]"
-                : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             <FolderOpen className="size-3.5" />
           </button>
           <button
             type="button"
-            title="本地上传素材"
-            aria-label="本地上传素材"
+            title={t`Upload local assets`}
+            aria-label={t`Upload local assets`}
             disabled={uploadingAssets}
             onClick={() => fileInputRef.current?.click()}
-            className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-120 hover:bg-[#EFEFF2] hover:text-[#141518] disabled:opacity-50"
+            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-muted hover:text-foreground disabled:opacity-50"
           >
             <Upload className="size-3.5" />
           </button>
           <button
             type="button"
-            title="复制已引用别名"
-            aria-label="复制已引用别名"
+            title={t`Copy referenced aliases`}
+            aria-label={t`Copy referenced aliases`}
             onClick={() => {
-              const tags = linkedAssetTiles.map((t) => `@${t.alias}`).join(" ");
+              const tags = linkedAssetTiles.map((tile) => `@${tile.alias}`).join(" ");
               if (tags) {
                 void navigator.clipboard.writeText(tags);
               }
             }}
-            className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-120 hover:bg-[#EFEFF2] hover:text-[#141518]"
+            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-muted hover:text-foreground"
           >
             <Copy className="size-3.5" />
           </button>
           <button
             type="button"
-            title={lockedView ? "解锁编辑" : "锁定预览"}
-            aria-label={lockedView ? "解锁编辑" : "锁定预览"}
+            title={lockedView ? t`Unlock editing` : t`Lock preview`}
+            aria-label={lockedView ? t`Unlock editing` : t`Lock preview`}
             onClick={() => setLockedView((v) => !v)}
             className={`flex size-7 items-center justify-center rounded-full transition-colors duration-120 ${
               lockedView
-                ? "bg-[#EFEFF2] text-[#141518]"
-                : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                ? "bg-muted text-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             {lockedView ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
           </button>
-          <div className="h-4 w-px bg-[#E6E7EB]" aria-hidden="true" />
+          <div className="h-4 w-px bg-border" aria-hidden="true" />
           <button
             type="button"
-            title="删除节点"
-            aria-label="删除节点"
+            title={t`Delete node`}
+            aria-label={t`Delete node`}
             onClick={(e) => {
               e.stopPropagation();
               onDeleteNode();
             }}
-            className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] transition-colors duration-120 hover:bg-[#FFDAD6]/50 hover:text-[#BA1A1A]"
+            className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-destructive/15/50 hover:text-destructive"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -502,7 +505,7 @@ export function LoomWorkflowAssetCard({
       {/* Floating Header Outside Card Top-Left */}
       <div className="flex cursor-grab items-center justify-between gap-2 px-1 active:cursor-grabbing">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-[#141518]">
+          <span className="inline-flex items-center gap-1 text-foreground">
             <FileText className="size-3.5 shrink-0" />
             {editingTitle ? (
               <input
@@ -520,7 +523,7 @@ export function LoomWorkflowAssetCard({
                     setEditingTitle(false);
                   }
                 }}
-                className="nodrag w-28 rounded border border-[#E6E7EB] bg-white px-1.5 py-0.5 text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518] outline-none"
+                className="nodrag w-28 rounded border border-input bg-card px-1.5 py-0.5 text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground outline-none"
               />
             ) : (
               <button
@@ -529,21 +532,19 @@ export function LoomWorkflowAssetCard({
                   e.stopPropagation();
                   setEditingTitle(true);
                 }}
-                title="双击修改节点名称"
-                className="truncate text-left text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518]"
+                title={t`Double-click to rename node`}
+                className="truncate text-left text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground"
               >
                 {node.title}
               </button>
             )}
           </span>
-          <span className="truncate rounded-full border border-[#E6E7EB] bg-white/90 px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
+          <span className="truncate rounded-full border border-border bg-card/90 px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
             {subtitleLabel}
           </span>
         </div>
 
-        <div className="nodrag flex shrink-0 items-center gap-1">
-          {statusBadge}
-        </div>
+        <div className="nodrag flex shrink-0 items-center gap-1">{statusBadge}</div>
       </div>
 
       {/* Outer Card Shell */}
@@ -569,12 +570,12 @@ export function LoomWorkflowAssetCard({
           e.stopPropagation();
           void handleCardFilesUpload(files);
         }}
-        className={`relative flex flex-col gap-2 rounded-[24px] border bg-white p-2 transition-all duration-150 ${cardRingClass}`}
+        className={`relative flex flex-col gap-2 rounded-[24px] border bg-card p-2 transition-all duration-150 ${cardRingClass}`}
       >
         {/* Left-Side Input Connector Port (•) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute right-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="target"
@@ -587,15 +588,18 @@ export function LoomWorkflowAssetCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !shadow-md"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !shadow-md"
         >
-          <span aria-hidden="true" className="pointer-events-none size-2 rounded-full bg-[#5B5E66]" />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none size-2 rounded-full bg-muted-foreground"
+          />
         </Handle>
 
         {/* Right-Side Output Connector Port (+) Outside Card */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-[#E6E7EB]"
+          className="pointer-events-none absolute left-full top-1/2 h-px w-3 -translate-y-1/2 bg-border"
         />
         <Handle
           type="source"
@@ -608,7 +612,7 @@ export function LoomWorkflowAssetCard({
             width: 28,
             height: 28,
           }}
-          className="!flex !items-center !justify-center !rounded-full !border !border-[#E6E7EB] !bg-white !text-[#5B5E66] !shadow-md !transition-colors hover:!border-[#8E929B] hover:!text-[#141518]"
+          className="!flex !items-center !justify-center !rounded-full !border !border-border !bg-card !text-muted-foreground !shadow-md !transition-colors hover:!border-foreground/35 hover:!text-foreground"
         >
           <Plus className="pointer-events-none size-4" />
         </Handle>
@@ -617,23 +621,23 @@ export function LoomWorkflowAssetCard({
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-br-lg border-r-2 border-b-2 ${
-            selected ? "border-[#141518]" : "border-[#8E929B]/60"
+            selected ? "border-foreground" : "border-foreground/25"
           }`}
         />
 
         {/* Section 1: 参考素材 */}
         <section
           onMouseDown={stopCanvasInteraction}
-          className="nodrag nowheel flex flex-col gap-3 rounded-[16px] border border-[#E6E7EB]/70 bg-[#F5F5F7] p-3"
+          className="nodrag nowheel flex flex-col gap-3 rounded-[16px] border border-border/70 bg-background p-3"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <h3 className="text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518]">
-                参考素材
+              <h3 className="text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground">
+                {t`Reference Assets`}
               </h3>
               {linkedAssetTiles.length > 0 && (
-                <span className="text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
-                  已选 {linkedAssetTiles.length}
+                <span className="text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
+                  {t`${linkedAssetTiles.length} selected`}
                 </span>
               )}
             </div>
@@ -644,14 +648,14 @@ export function LoomWorkflowAssetCard({
                   e.stopPropagation();
                   setDrawerOpen((v) => !v);
                 }}
-                className={`inline-flex items-center gap-1 rounded-[12px] border px-2 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] transition-colors duration-120 ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-label font-medium leading-[16px] tracking-[0.1px] transition-colors duration-120 ${
                   drawerOpen
-                    ? "border-[#141518] bg-[#141518] text-white"
-                    : "border-[#E6E7EB] bg-white text-[#141518] hover:border-[#8E929B]"
+                    ? "border-foreground bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:border-foreground/30"
                 }`}
               >
                 <FolderOpen className="size-3.5 opacity-80" />
-                <span>资料库</span>
+                <span>{t`Library`}</span>
               </button>
               <button
                 type="button"
@@ -660,19 +664,19 @@ export function LoomWorkflowAssetCard({
                   e.stopPropagation();
                   fileInputRef.current?.click();
                 }}
-                className="inline-flex items-center gap-1 rounded-[12px] border border-[#E6E7EB] bg-white px-2 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#141518] transition-colors duration-120 hover:border-[#8E929B] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-1 text-label font-medium leading-[16px] tracking-[0.1px] text-foreground transition-colors duration-120 hover:border-foreground/30 disabled:opacity-50"
               >
-                <Upload className="size-3.5 text-[#5B5E66]" />
-                <span>{uploadingAssets ? "上传中" : "本地上传"}</span>
+                <Upload className="size-3.5 text-muted-foreground" />
+                <span>{uploadingAssets ? t`Uploading` : t`Local upload`}</span>
               </button>
             </div>
           </div>
 
           {/* Empty Dropzone or Selected Asset Chips List */}
           {linkedAssetTiles.length === 0 ? (
-            <div className="rounded-[12px] border border-dashed border-[#8E929B]/60 px-3 py-6 text-center">
-              <p className="text-[12px] leading-[18px] text-[#5B5E66]">
-                支持多选资料库、本地上传，或直接拖入文件
+            <div className="rounded-[12px] border border-dashed border-foreground/25 px-3 py-6 text-center">
+              <p className="text-label leading-[18px] text-muted-foreground">
+                {t`Multi-select from Library, upload locally, or drop files directly`}
               </p>
             </div>
           ) : (
@@ -682,36 +686,36 @@ export function LoomWorkflowAssetCard({
                 return (
                   <div
                     key={asset.id}
-                    className="group/chip flex items-center justify-between gap-2 rounded-[12px] border border-[#E6E7EB] bg-white px-2 py-1.5"
+                    className="group/chip flex items-center justify-between gap-2 rounded-[12px] border border-border bg-card px-2 py-1.5"
                   >
                     <div className="flex min-w-0 items-center gap-2">
                       {isImage ? (
                         <button
                           type="button"
                           onClick={() => onPreviewImage?.(imgUrl, asset.name)}
-                          title={`${asset.name}（点击查看大图）`}
-                          className="relative size-6 shrink-0 overflow-hidden rounded-[6px] bg-[#EFEFF2]"
+                          title={t`${asset.name} (click to preview)`}
+                          className="relative size-6 shrink-0 overflow-hidden rounded-[6px] bg-muted"
                         >
                           <img src={imgUrl} alt={asset.name} className="size-full object-cover" />
                         </button>
                       ) : (
-                        <div className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-[#EFEFF2] text-[#5B5E66]">
+                        <div className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-muted text-muted-foreground">
                           <FileText className="size-3.5" />
                         </div>
                       )}
                       <button
                         type="button"
                         onClick={() => handleInsertMention(alias)}
-                        title={`点击插入 @${alias}`}
-                        className="shrink-0 font-medium text-[12px] leading-[16px] tracking-[0.1px] text-[#141518] hover:underline"
+                        title={t`Click to insert @${alias}`}
+                        className="shrink-0 font-medium text-label leading-[16px] tracking-[0.1px] text-foreground hover:underline"
                       >
                         @{alias}
                       </button>
-                      <span className="truncate text-[12px] leading-[18px] text-[#5B5E66]">
+                      <span className="truncate text-label leading-[18px] text-muted-foreground">
                         {asset.name}
                       </span>
                       {!isImage && (
-                        <span className="hidden rounded bg-[#F5F5F7] px-1 py-0.5 font-mono text-[9px] text-[#8E929B] sm:inline">
+                        <span className="hidden rounded bg-background px-1 py-0.5 font-mono text-[9px] text-faint-foreground sm:inline">
                           {ext}
                         </span>
                       )}
@@ -720,9 +724,9 @@ export function LoomWorkflowAssetCard({
                       {isImage && onPreviewImage && (
                         <button
                           type="button"
-                          title="查看大图"
+                          title={t`Preview`}
                           onClick={() => onPreviewImage(imgUrl, asset.name)}
-                          className="hidden text-[#5B5E66] hover:text-[#141518] group-hover/chip:inline-flex"
+                          className="hidden text-muted-foreground hover:text-foreground group-hover/chip:inline-flex"
                         >
                           <Maximize2 className="size-3.5" />
                         </button>
@@ -730,9 +734,9 @@ export function LoomWorkflowAssetCard({
                       {!lockedView && (
                         <button
                           type="button"
-                          aria-label={`移除 ${asset.name}`}
+                          aria-label={t`Remove ${asset.name}`}
                           onClick={() => toggleAssetSelection(asset.id)}
-                          className="text-[#5B5E66] hover:text-[#141518]"
+                          className="text-muted-foreground hover:text-foreground"
                         >
                           <X className="size-3.5" />
                         </button>
@@ -748,13 +752,13 @@ export function LoomWorkflowAssetCard({
         {/* Section 2: Prompt / Usage Instructions + Inline @ Thumbnail Chips */}
         <section
           onMouseDown={stopCanvasInteraction}
-          className="nodrag nowheel relative rounded-[16px] border border-[#E6E7EB]/70 bg-[#F5F5F7] p-3"
+          className="nodrag nowheel relative rounded-[16px] border border-border/70 bg-background p-3"
         >
           {!promptText && (
-            <div className="pointer-events-none absolute inset-x-3 top-3 text-[14px] leading-[21px] text-[#5B5E66]">
+            <div className="pointer-events-none absolute inset-x-3 top-3 text-body leading-[21px] text-muted-foreground">
               {linkedAssetTiles.length > 0
-                ? "可选：输入 @ 引用上方素材（如：参考 @图1 色调，保留 @图2 主体）"
-                : "可选：输入提示词、背景文案或素材使用说明..."}
+                ? t`Optional: type @ to reference assets above (e.g., match @Image1 palette, keep @Image2 subject)`
+                : t`Optional: enter prompt, background copy, or asset instructions...`}
             </div>
           )}
           <div
@@ -763,7 +767,7 @@ export function LoomWorkflowAssetCard({
             suppressContentEditableWarning
             role="textbox"
             aria-multiline="true"
-            aria-label="提示词与素材说明"
+            aria-label={t`Prompt and asset notes`}
             onInput={handleEditorInput}
             onCompositionStart={() => {
               isComposingRef.current = true;
@@ -804,24 +808,24 @@ export function LoomWorkflowAssetCard({
                 setMentionOpen(false);
               }
             }}
-            className="min-h-[84px] w-full whitespace-pre-wrap break-words bg-transparent p-0 text-[14px] leading-[24px] text-[#141518] focus:outline-none"
+            className="min-h-[84px] w-full whitespace-pre-wrap break-words bg-transparent p-0 text-body leading-[24px] text-foreground focus:outline-none"
           />
 
           {/* @ Mention Glass Popover */}
           {mentionOpen && linkedAssetTiles.length > 0 && (
             <div
               role="listbox"
-              aria-label="引用上方素材"
-              className="absolute left-3 top-14 z-50 flex w-72 flex-col gap-1 rounded-[24px] border border-[#E6E7EB] bg-white/95 p-1.5 shadow-2xl backdrop-blur-2xl"
+              aria-label={t`Reference assets above`}
+              className="absolute left-3 top-14 z-50 flex w-72 flex-col gap-1 rounded-[24px] border border-border bg-card/95 p-1.5 shadow-2xl backdrop-blur-2xl"
             >
               <div className="flex items-center justify-between px-2 py-1">
-                <span className="text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#5B5E66]">
-                  引用上方素材 (@)
+                <span className="text-label font-medium leading-[16px] tracking-[0.1px] text-muted-foreground">
+                  {t`Reference assets above (@)`}
                 </span>
                 <button
                   type="button"
                   onClick={() => setMentionOpen(false)}
-                  className="text-[#8E929B] hover:text-[#141518]"
+                  className="text-faint-foreground hover:text-foreground"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -834,7 +838,7 @@ export function LoomWorkflowAssetCard({
                       key={asset.id}
                       type="button"
                       onClick={() => handleInsertMention(alias)}
-                      className="flex w-full items-center gap-2 rounded-[12px] px-2 py-1.5 text-left transition-colors duration-120 hover:bg-[#EFEFF2]"
+                      className="flex w-full items-center gap-2 rounded-[12px] px-2 py-1.5 text-left transition-colors duration-120 hover:bg-muted"
                     >
                       {isImage ? (
                         <img
@@ -843,14 +847,14 @@ export function LoomWorkflowAssetCard({
                           className="size-6 shrink-0 rounded-[6px] object-cover"
                         />
                       ) : (
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-[#EFEFF2] text-[#5B5E66]">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-[6px] bg-muted text-muted-foreground">
                           <FileText className="size-3.5" />
                         </span>
                       )}
-                      <span className="shrink-0 text-[12px] font-medium leading-[16px] tracking-[0.1px] text-[#141518]">
+                      <span className="shrink-0 text-label font-medium leading-[16px] tracking-[0.1px] text-foreground">
                         @{alias}
                       </span>
-                      <span className="truncate text-[12px] leading-[18px] text-[#5B5E66]">
+                      <span className="truncate text-label leading-[18px] text-muted-foreground">
                         {asset.name}
                       </span>
                     </button>
@@ -862,7 +866,7 @@ export function LoomWorkflowAssetCard({
         </section>
 
         {stepRun?.status === "failed" && stepRun.error && (
-          <div className="rounded-[12px] bg-[#FFDAD6] px-3 py-2 text-[11.5px] text-[#93000A]">
+          <div className="rounded-[12px] bg-destructive/15 px-3 py-2 text-label text-destructive">
             {stepRun.error}
           </div>
         )}
@@ -870,30 +874,30 @@ export function LoomWorkflowAssetCard({
         {/* Attached Side 资料库 Glass Drawer (Top-aligned cleanly with white outer card) */}
         {drawerOpen && (
           <aside
-            aria-label="资料库选择器"
+            aria-label={t`Library picker`}
             onMouseDown={stopCanvasInteraction}
-            className="nodrag nowheel absolute left-[calc(100%+48px)] top-0 z-50 flex w-80 flex-col gap-3 rounded-[24px] border border-[#E6E7EB] bg-white/95 p-3 shadow-2xl backdrop-blur-2xl"
+            className="nodrag nowheel absolute left-[calc(100%+48px)] top-0 z-50 flex w-80 flex-col gap-3 rounded-[24px] border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-2xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between">
-              <h3 className="text-[14px] font-semibold leading-[20px] tracking-[-0.14px] text-[#141518]">
-                资料库
+              <h3 className="text-body font-semibold leading-[20px] tracking-[-0.14px] text-foreground">
+                {t`Library`}
               </h3>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={uploadingAssets || lockedView}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[#5B5E66] transition-colors duration-120 hover:text-[#141518] disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-label font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground disabled:opacity-50"
                 >
                   <Upload className="size-3.5" />
-                  <span>{uploadingAssets ? "上传中" : "上传"}</span>
+                  <span>{uploadingAssets ? t`Uploading` : t`Upload`}</span>
                 </button>
                 <button
                   type="button"
-                  aria-label="关闭资料库"
+                  aria-label={t`Close Library`}
                   onClick={() => setDrawerOpen(false)}
-                  className="rounded-full p-0.5 text-[#8E929B] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                  className="rounded-full p-0.5 text-faint-foreground hover:bg-muted hover:text-foreground"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -901,25 +905,23 @@ export function LoomWorkflowAssetCard({
             </div>
 
             {/* Searchbar */}
-            <div className="flex items-center gap-2 rounded-[16px] border border-[#E6E7EB] bg-[#EFEFF2] px-3 py-1.5 transition-colors duration-120 focus-within:border-[#8E929B] focus-within:bg-white">
-              <Search className="size-3.5 shrink-0 text-[#5B5E66]" />
-              <input
-                type="search"
-                value={libSearch}
-                onChange={(e) => setLibSearch(e.target.value)}
-                placeholder="搜索文件"
-                aria-label="搜索文件"
-                className="w-full border-0 bg-transparent p-0 text-[14px] leading-[21px] text-[#141518] placeholder:text-[#5B5E66] focus:outline-none"
-              />
-            </div>
+            <ListSearchInput
+              query={libSearch}
+              setQuery={setLibSearch}
+              label={t`Search files`}
+              placeholder={t`Search files`}
+              shape="default"
+              size="sm"
+              surface="muted"
+            />
 
             {/* Filter Tabs */}
             <div className="flex items-center gap-1">
               {(
                 [
-                  { id: "all", label: "最近" },
-                  { id: "image", label: "图片" },
-                  { id: "file", label: "文件" },
+                  { id: "all", label: t`Recent` },
+                  { id: "image", label: t`Images` },
+                  { id: "file", label: t`Files` },
                 ] as const
               ).map((tab) => {
                 const active = libFilter === tab.id;
@@ -928,10 +930,10 @@ export function LoomWorkflowAssetCard({
                     key={tab.id}
                     type="button"
                     onClick={() => setLibFilter(tab.id)}
-                    className={`rounded-full px-3 py-1 text-[12px] font-medium leading-[16px] tracking-[0.1px] transition-colors duration-120 ${
+                    className={`rounded-full px-3 py-1 text-label font-medium leading-[16px] tracking-[0.1px] transition-colors duration-120 ${
                       active
-                        ? "bg-[#EFEFF2] text-[#141518]"
-                        : "text-[#5B5E66] hover:bg-[#EFEFF2] hover:text-[#141518]"
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
                     {tab.label}
@@ -942,8 +944,10 @@ export function LoomWorkflowAssetCard({
 
             {/* 3-Column Asset Grid */}
             {filteredLibraryAssets.length === 0 ? (
-              <div className="rounded-[12px] bg-[#F5F5F7] py-8 text-center text-[12px] text-[#8E929B]">
-                {personalAssets.length === 0 ? "资料库暂无素材，请点击右上角上传" : "无匹配素材"}
+              <div className="rounded-[12px] bg-background py-8 text-center text-label text-faint-foreground">
+                {personalAssets.length === 0
+                  ? t`No assets in Library yet. Click Upload above to add.`
+                  : t`No matching assets`}
               </div>
             ) : (
               <div className="grid max-h-64 grid-cols-3 gap-2.5 overflow-y-auto p-1">
@@ -962,24 +966,24 @@ export function LoomWorkflowAssetCard({
                       <div
                         className={`relative h-16 w-full overflow-hidden rounded-[12px] transition-all duration-120 ${
                           isSelectedAsset
-                            ? "border-2 border-[#141518]"
-                            : "border border-[#E6E7EB] hover:border-[#8E929B]"
+                            ? "border-2 border-foreground"
+                            : "border border-border hover:border-foreground/30"
                         }`}
                       >
                         {isImage ? (
                           <img src={imgUrl} alt={asset.name} className="size-full object-cover" />
                         ) : (
-                          <div className="flex size-full items-center justify-center bg-[#EFEFF2] text-[#5B5E66]">
+                          <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
                             <FileText className="size-4" />
                           </div>
                         )}
                         {isSelectedAsset && (
-                          <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-[#141518] text-white">
+                          <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
                             <Check className="size-2.5" />
                           </span>
                         )}
                       </div>
-                      <span className="w-full truncate text-[12px] leading-[18px] text-[#141518]">
+                      <span className="w-full truncate text-label leading-[18px] text-foreground">
                         {asset.name}
                       </span>
                     </button>

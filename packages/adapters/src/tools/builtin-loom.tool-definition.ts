@@ -18,12 +18,24 @@ export const LOOM_TOOL_NAMES = [
   "loom_design_system",
   "loom_web_design_kit",
   "loom_list_workflows",
+  "loom_save_workflow",
   "loom_run_workflow",
   "loom_browser",
   "loom_browser_open",
   "loom_browser_snapshot",
   "loom_browser_act",
   "loom_browser_collect",
+  "loom_user_chrome",
+  "loom_export_artifact",
+  "loom_edit_clip",
+  "loom_card_tools",
+  "loom_media_tasks",
+  "loom_inspiration",
+  "loom_bot_skills",
+  "loom_skill_marketplace",
+  "loom_import_figma",
+  "loom_notification",
+  "loom_habits",
 ] as const;
 
 /**
@@ -149,11 +161,13 @@ export const loomTools: ConnectorTool[] = [
         status: {
           type: "string",
           enum: ["generating", "done", "failed"],
-          description: "Optional card lifecycle state. Use 'generating' to spawn a live skeleton card before filling content later.",
+          description:
+            "Optional card lifecycle state. Use 'generating' to spawn a live skeleton card before filling content later.",
         },
         status_text: {
           type: "string",
-          description: "Optional short progress label shown on the generating card (e.g. '正在设计网页…').",
+          description:
+            "Optional short progress label shown on the generating card (e.g. '正在设计网页…').",
         },
         file_path: {
           type: "string",
@@ -173,7 +187,8 @@ export const loomTools: ConnectorTool[] = [
         height: { type: "number", description: "Optional card height in px." },
         content: {
           type: "string",
-          description: "Emit LAST. Inline text/Markdown body for note/document cards or summary text.",
+          description:
+            "Emit LAST. Inline text/Markdown body for note/document cards or summary text.",
         },
       },
       required: ["title"],
@@ -183,19 +198,19 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_generate_media",
     description:
-      "Generate or edit an image (including transparent cutout) or generate a video (t2v/i2v/first-last frames) using the configured Loom Media Service, save it into this assistant's Loom workspace, and place a live generating card onto the canvas immediately. When placing on canvas (`place_on_canvas !== false`), defaults to `wait: false` and returns `{ ok: true, pending: true, canvasCard }` immediately so the loading card appears right away while generating in the background (NEVER claim it is already finished, and never retry or poll in a loop — tell the user honestly it is generating on the canvas and link `[title](canvas:<projectId>/<nodeId>)`). Emit `kind` and `title` BEFORE `prompt`.",
+      "Generate or edit an image (including transparent cutout), generate a video (t2v/i2v/first-last frames), or compose music/sound effects using the configured Loom Media Service and save it into this assistant's Loom workspace. For image/video when placing on canvas (`place_on_canvas !== false`), defaults to `wait: false` and returns `{ ok: true, pending: true, canvasCard }` immediately so the loading card appears right away while generating in the background (NEVER claim it is already finished, and never retry or poll in a loop — tell the user honestly it is generating on the canvas and link `[title](canvas:<projectId>/<nodeId>)`). Emit `kind` and `title` BEFORE `prompt`.",
     inputSchema: {
       type: "object",
       properties: {
         kind: {
           type: "string",
-          enum: ["image", "video"],
-          description: "Emit FIRST. Whether to generate an 'image' or a 'video'.",
+          enum: ["image", "video", "music"],
+          description: "Emit FIRST. Whether to generate an 'image', a 'video', or 'music'.",
         },
         title: {
           type: "string",
           description:
-            "Emit SECOND (before `prompt`). Concise, human-readable display title for the created canvas card (e.g. '夏日海滩主视觉').",
+            "Emit SECOND (before `prompt`). Concise, human-readable display title for the created canvas card or track (e.g. '夏日海滩主视觉').",
         },
         aspect_ratio: {
           type: "string",
@@ -209,8 +224,8 @@ export const loomTools: ConnectorTool[] = [
         length: {
           type: "integer",
           minimum: 1,
-          maximum: 60,
-          description: "Optional video duration in seconds (e.g. 3, 5, 8, 10, 15).",
+          maximum: 180,
+          description: "Optional duration in seconds (e.g. 3-15 for videos, 15-180 for music).",
         },
         operation: {
           type: "string",
@@ -249,7 +264,8 @@ export const loomTools: ConnectorTool[] = [
         prompt: {
           type: "string",
           minLength: 1,
-          description: "Emit AFTER `kind` and `title`. Detailed visual or motion generation prompt.",
+          description:
+            "Emit AFTER `kind` and `title`. Detailed visual or motion generation prompt.",
         },
       },
       required: ["kind", "prompt"],
@@ -259,14 +275,18 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_list_media_models",
     description:
-      "List available image and video models (列出可用生图/视频模型、比例与分辨率) configured in Loom Media Service along with supported aspect ratios, resolutions, and durations.",
+      "List available image/video/music models and diagnose workspace settings & provider readiness (列出可用生图/视频/音乐模型与工作区默认设置、服务商、CLI就绪状态诊断).",
     inputSchema: {
       type: "object",
       properties: {
         surface: {
           type: "string",
-          enum: ["image", "video", "all"],
+          enum: ["image", "video", "music", "all"],
           description: "Optional filter by media surface (default 'all').",
+        },
+        include_diagnostics: {
+          type: "boolean",
+          description: "Include non-secret workspace defaults, CLI readiness, and resource counts (default true).",
         },
       },
       additionalProperties: false,
@@ -276,7 +296,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_edit_canvas",
     description:
-      "Perform surgical edits and layout/wiring operations on the Loom canvas: edit single presentation slides, patch webpage HTML snippets, update reasoning whiteboards, create/update storyboards or visual generator cards, move/delete/align/auto-layout cards, group/connect/pause edges, and trigger downstream refresh.",
+      "Edit Loom canvas slides, webpages, storyboards, visual cards, reasoning boards, layout, grouping, edges, and downstream refresh.",
     inputSchema: {
       type: "object",
       properties: {
@@ -302,63 +322,86 @@ export const loomTools: ConnectorTool[] = [
             "resume_edge",
             "refresh_downstream",
           ],
-          description: "Canvas operation to execute.",
+          description: "Canvas operation.",
         },
         title: {
           type: "string",
-          description: "Emit EARLY (right after `action`) when creating/updating cards, slides, storyboards, or visual cards.",
+          description: "Card or slide title (emit right after action when creating).",
         },
         card_id: {
           type: "string",
-          description:
-            "Target card/node ID (used by surgical edits, move, delete, update_visual, refresh_downstream).",
+          description: "Target card ID.",
         },
         project_id: {
           type: "string",
-          description: "Optional Loom project ID. Omit to target the active project.",
+          description: "Project ID (default active).",
         },
         file_path: {
           type: "string",
-          description:
-            "Optional linked workspace file path fallback when card_id has no projectFilePath.",
+          description: "Fallback linked file path.",
         },
         slide_action: {
           type: "string",
-          enum: ["update", "add", "delete"],
-          description: "Slide action for action='update_slide' (default 'update').",
+          enum: ["update", "add", "delete", "reorder", "set_aspect_ratio"],
+          description: "Slide op (default 'update').",
         },
         slide_index: {
           type: "integer",
           minimum: 1,
-          description: "1-based slide index for action='update_slide'.",
+          description: "1-based slide index.",
+        },
+        from_index: {
+          type: "integer",
+          minimum: 1,
+          description: "Source index for reorder.",
+        },
+        to_index: {
+          type: "integer",
+          minimum: 1,
+          description: "Target index for reorder.",
+        },
+        order: {
+          type: "array",
+          items: { type: "integer", minimum: 1 },
+          description: "1-based slide order array.",
         },
         body_html: {
           type: "string",
-          description: "HTML body content for the slide when slide_action is 'update' or 'add'.",
+          description: "Slide HTML body.",
         },
         speaker_notes: {
           type: "string",
-          description: "Speaker notes for the slide.",
+          description: "Slide speaker notes.",
         },
         find: {
           type: "string",
-          description: "Exact HTML snippet to replace for action='patch_webpage'.",
+          description: "HTML snippet to replace.",
         },
         replace: {
           type: "string",
-          description: "Replacement HTML snippet for action='patch_webpage'.",
+          description: "Replacement HTML.",
         },
         append_body: {
           type: "string",
-          description: "HTML snippet to append before </body> for action='patch_webpage'.",
+          description: "HTML appended before </body>.",
         },
         add_note: {
           type: "string",
-          description: "Note text to append for action='update_reasoning'.",
+          description: "Note text for update_reasoning.",
         },
         markdown: {
           type: "string",
-          description: "Full markdown summary override for action='update_reasoning'.",
+          description: "Markdown summary for update_reasoning.",
+        },
+        nodes: {
+          type: "array",
+          items: { type: "object" },
+          description: "Whiteboard graph nodes.",
+        },
+        edges: {
+          type: "array",
+          items: { type: "object" },
+          description: "Whiteboard graph edges.",
         },
         aspect_ratio: {
           type: "string",
@@ -607,6 +650,14 @@ export const loomTools: ConnectorTool[] = [
           ],
           description: "Optional asset category filter.",
         },
+        folder_id: {
+          type: "string",
+          description: "Folder ID filter (or 'root').",
+        },
+        space_id: {
+          type: "string",
+          description: "Shared space ID filter.",
+        },
         only_current_agent: {
           type: "boolean",
           description: "When true, restrict search to assets created under this assistant.",
@@ -614,8 +665,8 @@ export const loomTools: ConnectorTool[] = [
         limit: {
           type: "integer",
           minimum: 1,
-          maximum: 10,
-          description: "Maximum results to return (1-10, default 5).",
+          maximum: 20,
+          description: "Max results (1-20, default 5).",
         },
       },
       additionalProperties: false,
@@ -625,7 +676,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_use_library_asset",
     description:
-      "Open a specific Personal Library asset by asset_id (returned from loom_search_library_assets), copy its file into this assistant's Loom workspace, and inspect its metadata, OCR text, and reverse-prompt.",
+      "Open a Personal Library asset by asset_id, stage its file into this assistant's workspace, and read metadata, OCR text, and reverse-prompt.",
     inputSchema: {
       type: "object",
       properties: {
@@ -633,15 +684,15 @@ export const loomTools: ConnectorTool[] = [
           type: "string",
           minLength: 1,
           maxLength: 128,
-          description: "Target asset ID returned by loom_search_library_assets.",
+          description: "Asset ID from loom_search_library_assets.",
         },
         stage_to_workspace: {
           type: "boolean",
-          description: "Copy the asset file into this assistant's Loom workspace (default true).",
+          description: "Copy file into workspace (default true).",
         },
         include_prompt: {
           type: "boolean",
-          description: "Include saved reverse-prompt, tags, style, and OCR text (default true).",
+          description: "Include reverse-prompt, tags, style, OCR (default true).",
         },
       },
       required: ["asset_id"],
@@ -689,22 +740,34 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_manage_library",
     description:
-      "Organize Personal Library folders and asset metadata (资料库管理、文件夹列表/新建/移动/修改/删除): list_folders, create_folder, move_asset, update_asset, or delete_asset (requires confirmation).",
+      "Organize, analyze, trace lineage, and manage spaces in the Personal Library (创作资料库管理、文件夹/空间/AI分析打标/血缘追踪): list_folders, create_folder, move_asset, update_asset, delete_asset, analyze_asset, get_lineage, list_spaces, create_space, or delete_space.",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["list_folders", "create_folder", "move_asset", "update_asset", "delete_asset"],
+          enum: [
+            "list_folders",
+            "create_folder",
+            "move_asset",
+            "update_asset",
+            "delete_asset",
+            "analyze_asset",
+            "get_lineage",
+            "list_spaces",
+            "create_space",
+            "delete_space",
+          ],
           description: "Library management action to perform.",
         },
         asset_id: {
           type: "string",
-          description: "Target asset or folder ID for move_asset, update_asset, or delete_asset.",
+          description:
+            "Target asset or folder ID (required for move_asset/update_asset/delete_asset/analyze_asset; optional filter for get_lineage).",
         },
         name: {
           type: "string",
-          description: "Folder name for create_folder, or updated display name for update_asset.",
+          description: "Folder/space name for create_folder/create_space, or updated display name for update_asset.",
         },
         parent_id: {
           type: ["string", "null"],
@@ -713,7 +776,16 @@ export const loomTools: ConnectorTool[] = [
         },
         space_id: {
           type: "string",
-          description: "Optional Personal Library space ID.",
+          description: "Optional Personal Library space ID (required for delete_space).",
+        },
+        analysis_kind: {
+          type: "string",
+          enum: ["metadata", "prompt"],
+          description: "Analysis mode for analyze_asset: 'metadata' (tags/style/summary, default) or 'prompt' (reverse prompt).",
+        },
+        confirm: {
+          type: "boolean",
+          description: "Set true after explicit user confirmation for destructive delete actions.",
         },
         description: {
           type: "string",
@@ -750,59 +822,60 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_design_system",
     description:
-      "Manage Loom Design Assets (DESIGN.md v2.4): list/search official curated and user-extracted styles, read full DESIGN.md & tokens, extract a new design system from a URL or live logged-in browser session into '我的提取', import DESIGN.md, or update metadata/markdown.",
+      "Manage DESIGN.md systems: list/filter, get, extract, import/patch, rollback/delete, audit, export.",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["list", "get", "extract_url", "extract_browser", "import_markdown", "patch"],
-          description: "Design asset action to execute.",
+          enum: [
+            "list",
+            "get",
+            "extract_url",
+            "extract_browser",
+            "extract_image",
+            "extract_video",
+            "import_markdown",
+            "patch",
+            "rollback",
+            "delete",
+            "audit",
+            "export",
+          ],
         },
-        asset_id: {
+        asset_id: { type: "string" },
+        query: { type: "string" },
+        source: { type: "string", enum: ["all", "preset", "custom"] },
+        tone: { type: "string", enum: ["all", "light", "dark"] },
+        color_hue: {
           type: "string",
-          description: "Target design system ID (required for action='get' and 'patch').",
+          enum: ["neutral", "blue", "purple", "green", "red", "orange", "yellow"],
         },
-        query: {
+        domain: {
           type: "string",
-          description: "Search keyword for action='list' (brand name, font, style, tag).",
+          description: "ai|dev-tech|saas|fintech|creative|consumer|health|media",
         },
-        source: {
+        style: {
           type: "string",
-          enum: ["all", "preset", "custom"],
-          description: "Filter for action='list': 'preset' (官方精选), 'custom' (我的提取), or 'all'.",
+          description: "minimal|editorial|precision|organic|dark-glow|swiss-grid|glass-3d|vibrant",
         },
-        limit: {
-          type: "integer",
-          minimum: 1,
-          maximum: 50,
-          description: "Max items to return for action='list' (default 20).",
-        },
-        url: {
+        layout: {
           type: "string",
-          description: "Target http(s) URL for action='extract_url'.",
+          description: "centered|bento|split|fullbleed|single-col|workspace",
         },
-        session_id: {
-          type: "string",
-          description: "Live browser session ID for action='extract_browser'.",
-        },
-        capture_mode: {
-          type: "string",
-          enum: ["quick", "deep"],
-          description: "Extraction depth ('quick' default, or 'deep').",
-        },
-        name: {
-          type: "string",
-          description: "Optional custom display name.",
-        },
-        description: {
-          type: "string",
-          description: "Optional description for action='patch'.",
-        },
-        markdown: {
-          type: "string",
-          description: "Full DESIGN.md markdown for action='import_markdown' or 'patch'.",
-        },
+        font_style: { type: "string", enum: ["sans", "geometric", "serif"] },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+        url: { type: "string" },
+        session_id: { type: "string" },
+        file_path: { type: "string", description: "Path or personal-asset:<id>." },
+        capture_mode: { type: "string", enum: ["quick", "deep"] },
+        name: { type: "string" },
+        description: { type: "string" },
+        markdown: { type: "string" },
+        version_id: { type: "string" },
+        format: { type: "string", enum: ["css", "json", "markdown", "all"] },
+        output_path: { type: "string" },
+        confirm: { type: "boolean" },
       },
       required: ["action"],
       additionalProperties: false,
@@ -826,7 +899,14 @@ export const loomTools: ConnectorTool[] = [
         },
         mood: {
           type: "string",
-          enum: ["tech-dark", "modern-saas", "editorial-serif", "humanist-warm", "swiss-finance", "creative-brand"],
+          enum: [
+            "tech-dark",
+            "modern-saas",
+            "editorial-serif",
+            "humanist-warm",
+            "swiss-finance",
+            "creative-brand",
+          ],
           description: "Optional aesthetic mood filter for action='list_fonts'.",
         },
         language: {
@@ -836,15 +916,21 @@ export const loomTools: ConnectorTool[] = [
         },
         file_path: {
           type: "string",
-          description: "Workspace relative HTML file path for action='audit_webpage' (e.g. 'outputs/pages/landing.html').",
+          description:
+            "Workspace relative HTML file path for action='audit_webpage' (e.g. 'outputs/pages/landing.html').",
         },
         capture_screenshots: {
           type: "boolean",
-          description: "Whether to save full-page desktop/mobile PNG screenshots during audit_webpage (default true).",
+          description:
+            "Whether to save full-page desktop/mobile PNG screenshots during audit_webpage (default true).",
         },
         check_mobile: {
           type: "boolean",
           description: "Whether to also audit 390×844 mobile viewport (default true).",
+        },
+        check_tablet: {
+          type: "boolean",
+          description: "Whether to also audit 768×1024 tablet viewport (default false).",
         },
       },
       required: ["action"],
@@ -855,13 +941,23 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_list_workflows",
     description:
-      "List available Loom creative workflows (列出工作流 / 查看工作流节点与运行记录) in this space, or inspect a single workflow's nodes, edges, and recent runs when workflow_id is provided.",
+      "List/inspect Loom workflows, match user intent to chat workflows, or list official presets (列出工作流/意图匹配工作流/预设模板): action='list' | 'get' | 'match_intent' | 'list_presets'.",
     inputSchema: {
       type: "object",
       properties: {
+        action: {
+          type: "string",
+          enum: ["list", "get", "match_intent", "list_presets"],
+          description: "Workflow query mode (auto-inferred from workflow_id/intent if omitted).",
+        },
         workflow_id: {
           type: "string",
-          description: "Optional workflow ID to inspect full graph structure and recent runs.",
+          description:
+            "Workflow ID to inspect full graph structure (nodes, config, position) and recent runs.",
+        },
+        intent: {
+          type: "string",
+          description: "User intent text for action='match_intent' against chat-triggered workflows.",
         },
       },
       additionalProperties: false,
@@ -869,16 +965,128 @@ export const loomTools: ConnectorTool[] = [
     readOnly: true,
   },
   {
+    name: "loom_save_workflow",
+    description:
+      "Create/update a runnable Loom workflow DAG or convert canvas cards into a workflow (创建/修改/画布转工作流).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        workflow_id: {
+          type: "string",
+          description: "Existing workflow ID to update; omit to create new.",
+        },
+        from_canvas_project: {
+          type: "string",
+          description: "Canvas project ID (or 'active') to convert cards/edges into a workflow.",
+        },
+        node_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional canvas card IDs subset for from_canvas_project.",
+        },
+        name: {
+          type: "string",
+          description: "Workflow name (required when creating without from_canvas_project).",
+        },
+        description: {
+          type: "string",
+          description: "Short workflow summary.",
+        },
+        icon: {
+          type: "string",
+          description: "Icon key (default 'hub').",
+        },
+        auto_layout: {
+          type: "boolean",
+          description: "Auto-layout nodes left-to-right (default true).",
+        },
+        nodes: {
+          type: "array",
+          description:
+            "Nodes (trigger, asset, llm, approval, condition, artifact, notify, browser, tool, canvas_op, subworkflow, note).",
+          items: {
+            type: "object",
+            properties: {
+              id: {
+                type: "string",
+                description: "Unique node ID.",
+              },
+              kind: {
+                type: "string",
+                enum: [
+                  "trigger",
+                  "asset",
+                  "llm",
+                  "media",
+                  "condition",
+                  "approval",
+                  "artifact",
+                  "notify",
+                  "browser",
+                  "tool",
+                  "canvas_op",
+                  "subworkflow",
+                  "note",
+                ],
+                description: "Node kind (prefer 'artifact' over 'media').",
+              },
+              title: {
+                type: "string",
+                description: "Node title.",
+              },
+              subtitle: {
+                type: "string",
+                description: "Optional subtitle.",
+              },
+              position: {
+                type: "object",
+                properties: {
+                  x: { type: "number" },
+                  y: { type: "number" },
+                },
+                required: ["x", "y"],
+                additionalProperties: false,
+              },
+              config: {
+                type: "object",
+                description: "Kind config (see Loom Workflow Creator skill).",
+              },
+            },
+            required: ["id", "kind", "title"],
+            additionalProperties: false,
+          },
+        },
+        edges: {
+          type: "array",
+          description: "Directed edges (set branch/label out of condition nodes).",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              source: { type: "string" },
+              target: { type: "string" },
+              branch: { type: "string" },
+              label: { type: "string" },
+            },
+            required: ["source", "target"],
+            additionalProperties: false,
+          },
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "loom_run_workflow",
     description:
-      "Start a Loom workflow run (运行工作流 / 查询工作流执行状态与产物) and optionally wait up to wait_ms for completion, or check the live status and outputs of an existing workflow run.",
+      "Control Loom workflow execution (运行/查状态/审批通过/打回重跑/取消工作流): start, get_status (or status), approve_step, rerun_step, or cancel.",
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["start", "status"],
-          description: "Workflow action (default 'start').",
+          enum: ["start", "get_status", "status", "approve_step", "rerun_step", "cancel"],
+          description: "Workflow execution control action (default 'start').",
         },
         workflow_id: {
           type: "string",
@@ -886,7 +1094,37 @@ export const loomTools: ConnectorTool[] = [
         },
         run_id: {
           type: "string",
-          description: "Workflow run ID to inspect when action='status'.",
+          description: "Workflow run ID (required for get_status, approve_step, rerun_step, cancel).",
+        },
+        node_id: {
+          type: "string",
+          description: "Target node ID (required for rerun_step; optional for approve_step, defaults to waitingNodeId).",
+        },
+        cascade: {
+          type: "boolean",
+          description: "Reset downstream dependent steps when action='rerun_step' (default true).",
+        },
+        answers: {
+          type: "object",
+          additionalProperties: { type: "string" },
+          description: "Single/text approval answers keyed by question ID for approve_step.",
+        },
+        multi_answers: {
+          type: "object",
+          additionalProperties: { type: "array", items: { type: "string" } },
+          description: "Multi-select approval answers keyed by question ID for approve_step.",
+        },
+        skipped: {
+          type: "boolean",
+          description: "Skip waiting approval step with defaults when action='approve_step'.",
+        },
+        regenerate: {
+          type: "boolean",
+          description: "Reject approval and ask upstream nodes to regenerate when action='approve_step'.",
+        },
+        custom_note: {
+          type: "string",
+          description: "Optional extra feedback note for approve_step.",
         },
         trigger_input: {
           type: "string",
@@ -894,7 +1132,7 @@ export const loomTools: ConnectorTool[] = [
         },
         project_id: {
           type: "string",
-          description: "Optional Loom project ID to associate with workflow outputs.",
+          description: "Optional Loom project ID to deliver workflow outputs onto canvas in-place.",
         },
         wait_ms: {
           type: "integer",
@@ -909,66 +1147,53 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_generate_artifact",
     description:
-      "One-stop parallel generator for HTML webpages, 16:9 HTML presentations, and stories/long Markdown documents on the Loom canvas. Immediately spawns a live loading card on the canvas and starts background generation, returning immediately (`pending: true`) by default so you can write chat copy/explanations in parallel while the card loads and auto-updates in-place.",
+      "Generate HTML webpages, 16:9 HTML presentations, or Markdown documents on the Loom canvas (spawns card immediately and streams in background by default).",
     inputSchema: {
       type: "object",
       properties: {
         format: {
           type: "string",
           enum: ["webpage", "presentation", "document"],
-          description: "Target format: 'webpage' for interactive HTML pages, 'presentation' for 16:9 slide decks, 'document' for stories/PRDs/articles.",
+          description: "Output format: webpage, presentation (16:9), or document (Markdown).",
         },
         title: {
           type: "string",
-          description: "Concise natural human-readable title for the canvas card (e.g. '2026 新品发布会官网', 'Q4 增长复盘演示', '雨停的那一站').",
+          description: "Concise card title.",
         },
         prompt: {
           type: "string",
           minLength: 1,
-          description: "Detailed creative brief, story/doc outline, sections/slides outline, style direction, or revision instructions.",
+          description: "Detailed brief, outline, style direction, or revision notes.",
         },
         slides: {
           type: "integer",
           minimum: 2,
           maximum: 30,
-          description: "Optional slide count for 'presentation' format (default 6-8 slides).",
+          description: "Slide count for presentation (default 6-8).",
         },
         design_system_id: {
           type: "string",
-          description: "Optional DESIGN.md asset ID to enforce brand palette, typography, and surface craft (for webpage/presentation).",
+          description: "DESIGN.md asset ID to lock palette, typography & surface craft.",
         },
         media_tier: {
           type: "string",
           enum: ["auto", "code-only", "image-only", "full-media"],
-          description:
-            "Optional capability tier override: 'auto' (default) probes configured image/video models automatically; 'code-only' skips image/video generation for instant pure-code physical craft; 'image-only' caps at bespoke images without generating video; 'full-media' enables real video generation (when configured).",
+          description: "Tier override: auto, code-only, image-only, or full-media.",
         },
         images: {
           type: "array",
           maxItems: 3,
-          description:
-            "Optional 1–3 bespoke images to generate in parallel in the background and embed directly into this webpage/presentation as real local URLs. Pass image briefs HERE instead of calling loom_generate_media beforehand so the loading webpage card spawns on Turn 1 immediately.",
+          description: "Up to 3 bespoke images to generate in parallel and embed inline.",
           items: {
             type: "object",
             properties: {
-              slot: {
-                type: "string",
-                description: "Short slot label indicating where the image goes (e.g. 'hero', 'section-1', 'gallery-2').",
-              },
-              prompt: {
-                type: "string",
-                minLength: 1,
-                description: "Concrete visual photography or illustration prompt for this image.",
-              },
-              aspect_ratio: {
-                type: "string",
-                description: "Optional aspect ratio (e.g. '16:9', '4:3', '3:4', '1:1'). Defaults to '16:9'.",
-              },
+              slot: { type: "string", description: "Slot label (e.g. hero, section-1)." },
+              prompt: { type: "string", minLength: 1, description: "Image generation prompt." },
+              aspect_ratio: { type: "string", description: "Aspect ratio (default 16:9)." },
               role: {
                 type: "string",
                 enum: ["subject", "atmosphere"],
-                description:
-                  "Optional visual role: 'atmosphere' generates a pure text-free breathing light/bokeh/volumetric backdrop engineered to sit behind translucent glass UI and display typography; 'subject' (default) frames a clean editorial subject with text safe-zones.",
+                description: "'subject' (default) or 'atmosphere' (backdrop behind UI).",
               },
             },
             required: ["prompt"],
@@ -978,61 +1203,29 @@ export const loomTools: ConnectorTool[] = [
         videos: {
           type: "array",
           maxItems: 2,
-          description:
-            "Optional 1–2 bespoke videos to generate in parallel in the background and embed into this webpage/presentation (auto-extracts first-frame poster JPEG, plus ffmpeg scroll-scrub frame sequence when role='scroll-scrub'). Only pass videos when the user asked for video or confirmed full-media tier (takes ~2 min).",
+          description: "Up to 2 parallel videos (only when user requests video or full-media).",
           items: {
             type: "object",
             properties: {
-              slot: {
-                type: "string",
-                description: "Short slot label indicating where the video goes (e.g. 'hero', 'showcase').",
-              },
-              prompt: {
-                type: "string",
-                minLength: 1,
-                description: "Concrete cinematography prompt (zero text, zero watermarks, zero neon purple/blue glow).",
-              },
-              aspect_ratio: {
-                type: "string",
-                description: "Optional aspect ratio (defaults to '16:9').",
-              },
-              duration: {
-                type: "integer",
-                minimum: 3,
-                maximum: 15,
-                description: "Optional video duration in seconds (default 6).",
-              },
+              slot: { type: "string", description: "Slot label (e.g. hero, showcase)." },
+              prompt: { type: "string", minLength: 1, description: "Cinematography prompt." },
+              aspect_ratio: { type: "string", description: "Aspect ratio (default 16:9)." },
+              duration: { type: "integer", minimum: 3, maximum: 15, description: "Seconds (default 6)." },
               role: {
                 type: "string",
                 enum: ["ambient-loop", "scroll-scrub"],
-                description:
-                  "'ambient-loop' (default) plays a serene looping background video with poster; 'scroll-scrub' unpacks frames via ffmpeg for smooth 60fps scroll-driven Canvas scrubbing plus raw MP4 toggle.",
+                description: "'ambient-loop' (default) or 'scroll-scrub' (ffmpeg frames).",
               },
             },
             required: ["prompt"],
             additionalProperties: false,
           },
         },
-        card_id: {
-          type: "string",
-          description: "Optional existing canvas card ID to regenerate or revise in-place.",
-        },
-        source_path: {
-          type: "string",
-          description: "Optional existing workspace file path to revise in-place.",
-        },
-        output_path: {
-          type: "string",
-          description: "Optional output path inside the workspace. Omit to auto-name cleanly.",
-        },
-        project_id: {
-          type: "string",
-          description: "Optional Loom project ID. Omit to target the active project.",
-        },
-        wait: {
-          type: "boolean",
-          description: "Default false (returns immediately while the card loads in background so you can write chat copy in parallel). Set true only if a follow-up tool in this same turn needs the finished file.",
-        },
+        card_id: { type: "string", description: "Existing card ID to revise in-place." },
+        source_path: { type: "string", description: "Existing file path to revise in-place." },
+        output_path: { type: "string", description: "Custom workspace output path." },
+        project_id: { type: "string", description: "Project ID (default active)." },
+        wait: { type: "boolean", description: "Wait synchronously (default false)." },
       },
       required: ["format", "prompt"],
       additionalProperties: false,
@@ -1041,66 +1234,39 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_browser",
     description:
-      "Unified built-in Loom canvas browser tool. Supports action='open' (navigate/create browser card), action='snapshot' (inspect URL/title/DOM/interactive elements), action='act' (click/type/scroll/back/forward/reload/wait), and action='collect' (save screenshot/text/images to canvas or workspace).",
+      "Built-in Loom canvas browser tool (open, snapshot, act, collect). Use loom_user_chrome for the user's own logged-in Chrome.",
     inputSchema: {
       type: "object",
       properties: {
-        action: {
-          type: "string",
-          enum: ["open", "snapshot", "act", "collect"],
-          description: "Browser operation to run.",
-        },
-        url: {
-          type: "string",
-          description: "For action='open': target http/https URL or search query.",
-        },
-        node_id: {
-          type: "string",
-          description: "Optional existing canvas browser node ID.",
-        },
-        session_id: {
-          type: "string",
-          description: "Optional explicit browser session ID (e.g. 'collector' or 'node-<nodeId>').",
-        },
-        mode: {
-          type: "string",
-          description: "For action='open': 'desktop' | 'mobile'. For action='collect': 'screenshot' | 'text' | 'images'.",
-        },
-        project_id: {
-          type: "string",
-          description: "Optional Loom canvas project ID.",
-        },
-        place_on_canvas: {
-          type: "boolean",
-          description: "For action='open': whether to place/update the browser node on canvas (default true).",
-        },
+        action: { type: "string", enum: ["open", "snapshot", "act", "collect"], description: "Operation." },
+        url: { type: "string", description: "Target URL or query (open)." },
+        node_id: { type: "string", description: "Canvas browser node ID." },
+        session_id: { type: "string", description: "Session ID ('collector' or 'node-<id>')." },
+        mode: { type: "string", description: "open: desktop|mobile; collect: screenshot|text|images." },
+        interactive: { type: "boolean", description: "Interactive @ref elements only (default true)." },
+        full_page: { type: "boolean", description: "Full-page screenshot (default false)." },
+        project_id: { type: "string", description: "Project ID." },
+        place_on_canvas: { type: "boolean", description: "Place/update canvas card (default true)." },
         actions: {
           type: "array",
-          description: "For action='act': ordered browser actions (click, type, press, scroll, back, forward, reload, wait).",
-          items: {
-            type: "object",
-            additionalProperties: true,
-          },
+          description: "Batch interactions ({ action/kind, target?, text?, key?, direction?, amount?, ms? }).",
+          items: { type: "object", additionalProperties: true },
         },
-        image_urls: {
-          type: "array",
-          items: { type: "string" },
-          description: "For action='collect' with mode='images': specific image URLs to save.",
-        },
-        max_images: {
-          type: "integer",
-          minimum: 1,
-          maximum: 12,
-          description: "For action='collect' with mode='images': max images to save (default 6).",
-        },
-        title: {
+        interaction: {
           type: "string",
-          description: "For action='collect': optional title for the collected card/file.",
+          enum: ["click", "fill", "type", "press", "scroll", "wait", "back", "forward", "reload"],
+          description: "Single interaction shortcut.",
         },
-        add_to_canvas: {
-          type: "boolean",
-          description: "For action='collect': whether to place collected result on canvas (default true).",
-        },
+        target: { type: "string", description: "Element @ref or CSS selector." },
+        text: { type: "string", description: "Text for fill/type." },
+        key: { type: "string", description: "Key for press (e.g. Enter)." },
+        direction: { type: "string", enum: ["up", "down", "left", "right"], description: "Scroll dir." },
+        amount: { type: "number", description: "Scroll px (default 600)." },
+        ms: { type: "number", description: "Wait ms." },
+        image_urls: { type: "array", items: { type: "string" }, description: "Image URLs to save." },
+        max_images: { type: "integer", minimum: 0, maximum: 12, description: "Max images (0=list)." },
+        title: { type: "string", description: "Collected card title." },
+        add_to_canvas: { type: "boolean", description: "Place onto canvas (default true)." },
       },
       required: ["action"],
       additionalProperties: false,
@@ -1119,11 +1285,13 @@ export const loomTools: ConnectorTool[] = [
         },
         node_id: {
           type: "string",
-          description: "Optional existing canvas browser node ID to control. Omit to create a new browser node on the canvas.",
+          description:
+            "Optional existing canvas browser node ID to control. Omit to create a new browser node on the canvas.",
         },
         session_id: {
           type: "string",
-          description: "Optional explicit browser session ID (e.g. 'collector' for the side collector tab or 'node-<nodeId>').",
+          description:
+            "Optional explicit browser session ID (e.g. 'collector' for the side collector tab or 'node-<nodeId>').",
         },
         mode: {
           type: "string",
@@ -1156,7 +1324,8 @@ export const loomTools: ConnectorTool[] = [
         },
         session_id: {
           type: "string",
-          description: "Optional explicit session ID (defaults to 'collector' if node_id is omitted).",
+          description:
+            "Optional explicit session ID (defaults to 'collector' if node_id is omitted).",
         },
         interactive: {
           type: "boolean",
@@ -1262,7 +1431,8 @@ export const loomTools: ConnectorTool[] = [
           type: "integer",
           minimum: 0,
           maximum: 8,
-          description: "Auto-save up to N top images onto the canvas when mode='images' (0 = list only).",
+          description:
+            "Auto-save up to N top images onto the canvas when mode='images' (0 = list only).",
         },
         add_to_canvas: {
           type: "boolean",
@@ -1270,6 +1440,632 @@ export const loomTools: ConnectorTool[] = [
         },
       },
       required: ["mode"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_user_chrome",
+    description:
+      "Control the user's running Chrome/Chromium via local CDP, reusing logged-in sessions and open tabs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: [
+            "status",
+            "tabs",
+            "switch_tab",
+            "close_tab",
+            "open",
+            "snapshot",
+            "act",
+            "text",
+            "screenshot",
+            "eval",
+          ],
+          description: "Browser op.",
+        },
+        cdp: { type: "string", description: "CDP port/URL (omit to auto-discover)." },
+        url: { type: "string", description: "URL or query (open)." },
+        new_tab: { type: "boolean", description: "New tab (default true)." },
+        tab_index: { type: "integer", minimum: 0, description: "0-based tab index." },
+        interactive: { type: "boolean", description: "Interactive @eN only (default true)." },
+        annotate: { type: "boolean", description: "Draw @eN boxes on screenshot." },
+        full_page: { type: "boolean", description: "Full-page screenshot." },
+        actions: {
+          type: "array",
+          description: "Batch of up to 20 actions ({ action, target?, text?, key?, direction?, amount?, ms? }).",
+          items: { type: "object", additionalProperties: true },
+        },
+        snapshot_after: { type: "boolean", description: "Return snapshot after act (default true)." },
+        expression: { type: "string", description: "JS expression (eval)." },
+        save_to_canvas: { type: "boolean", description: "Save screenshot to canvas." },
+        title: { type: "string", description: "Canvas card title." },
+        project_id: { type: "string", description: "Project ID." },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_export_artifact",
+    description:
+      "Export Loom workspace files or canvas cards into deliverable formats (导出交付物): convert presentation HTML -> native .pptx, HTML/Markdown -> .pdf or styled .html, and CSV tables -> .csv / .tsv / .json.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        format: {
+          type: "string",
+          enum: ["pptx", "pdf", "html", "csv", "tsv", "json"],
+          description: "Target export format.",
+        },
+        card_id: {
+          type: "string",
+          description: "Canvas card ID to export from.",
+        },
+        file_path: {
+          type: "string",
+          description: "Workspace-relative source file path (when card_id is omitted).",
+        },
+        output_path: {
+          type: "string",
+          description: "Optional output path (defaults under outputs/exports/).",
+        },
+        project_id: {
+          type: "string",
+          description: "Optional Loom project ID.",
+        },
+        aspect_ratio: {
+          type: "string",
+          enum: ["16:9", "4:3", "9:16", "1:1"],
+          description: "Presentation aspect ratio for format='pptx'.",
+        },
+        landscape: {
+          type: "boolean",
+          description: "Landscape page orientation for format='pdf' (default false).",
+        },
+      },
+      required: ["format"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_edit_clip",
+    description:
+      "Create, inspect, edit, or export Loom timeline video-clip projects (视频剪辑时间线编辑与成片导出): manage clips, markers, frame rate/canvas settings, and render final video via ffmpeg.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: [
+            "create",
+            "add_clip",
+            "update_clip",
+            "remove_clip",
+            "reorder_clips",
+            "add_marker",
+            "remove_marker",
+            "set_settings",
+            "export_video",
+          ],
+          description: "Clip timeline operation to perform.",
+        },
+        card_id: {
+          type: "string",
+          description: "Clip project card ID on canvas.",
+        },
+        project_id: {
+          type: "string",
+          description: "Optional Loom project ID.",
+        },
+        file_path: {
+          type: "string",
+          description: "Workspace-relative .clip.json path.",
+        },
+        output_path: {
+          type: "string",
+          description: "Output video path for action='export_video'.",
+        },
+        place_on_canvas: {
+          type: "boolean",
+          description: "Place exported video on canvas (default true).",
+        },
+        title: {
+          type: "string",
+          description: "Card or project title.",
+        },
+        clips: {
+          type: "array",
+          items: { type: "object" },
+          description: "Initial clips array for action='create'.",
+        },
+        clip_id: {
+          type: "string",
+          description: "Clip ID for update_clip / remove_clip.",
+        },
+        clip_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Ordered clip IDs for reorder_clips.",
+        },
+        kind: {
+          type: "string",
+          enum: ["video", "image", "audio"],
+          description: "Media clip kind for add_clip.",
+        },
+        name: {
+          type: "string",
+          description: "Clip display label.",
+        },
+        path: {
+          type: "string",
+          description: "Workspace media path for add_clip / update_clip.",
+        },
+        mime_type: {
+          type: "string",
+          description: "MIME type override.",
+        },
+        start: { type: "number", description: "Timeline start time in seconds." },
+        source_in: { type: "number", description: "Source trim-in seconds." },
+        duration: { type: "number", description: "Clip duration in seconds." },
+        track: { type: "integer", minimum: 0, description: "Track lane index." },
+        volume: { type: "number", description: "Audio volume multiplier (0..2)." },
+        muted: { type: "boolean", description: "Mute audio on clip." },
+        fit: { type: "string", enum: ["contain", "cover"], description: "Visual fit mode." },
+        fade_in: { type: "number", description: "Fade-in duration in seconds." },
+        fade_out: { type: "number", description: "Fade-out duration in seconds." },
+        playback_rate: { type: "number", description: "Speed multiplier." },
+        loop: { type: "boolean", description: "Loop media item." },
+        marker_id: { type: "string", description: "Marker ID for remove_marker." },
+        time: { type: "number", description: "Marker time in seconds." },
+        label: { type: "string", description: "Marker label." },
+        width: { type: "integer", description: "Timeline width in pixels." },
+        height: { type: "integer", description: "Timeline height in pixels." },
+        export_format: {
+          type: "string",
+          enum: ["mp4", "webm", "mov"],
+          description: "Export video container format.",
+        },
+        playhead: { type: "number", description: "Current playhead position in seconds." },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_card_tools",
+    description:
+      "Specialized Loom canvas card actions (表格精修/卡片版本历史与主版本切换/分镜资产绑定与批量出图/图片局部重绘替换抠图裁剪旋转调色/设计规范置入画布与连线): patch_table, list_card_history, set_primary_version, bind_storyboard_assets, generate_storyboard_shots, edit_image, and place_design_system.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: [
+            "patch_table",
+            "list_card_history",
+            "set_primary_version",
+            "bind_storyboard_assets",
+            "generate_storyboard_shots",
+            "edit_image",
+            "place_design_system",
+          ],
+          description: "Specialized card operation to execute.",
+        },
+        card_id: { type: "string", description: "Target card/node ID." },
+        project_id: { type: "string", description: "Optional Loom project ID." },
+        file_path: { type: "string", description: "Optional workspace-relative file path." },
+        title: { type: "string", description: "Optional card title override." },
+        table_action: {
+          type: "string",
+          enum: [
+            "add_row",
+            "update_cell",
+            "update_row",
+            "delete_row",
+            "add_column",
+            "delete_column",
+            "sort",
+          ],
+          description: "CSV table operation for action='patch_table'.",
+        },
+        row_index: { type: "integer", minimum: 1, description: "1-based data row index." },
+        column: { type: ["string", "integer"], description: "Column name or 0-based index." },
+        value: { type: "string", description: "Cell string value for update_cell." },
+        values: {
+          type: ["array", "object"],
+          description: "Row cell values array or column->value object.",
+        },
+        column_name: { type: "string", description: "Column header for add_column." },
+        default_value: { type: "string", description: "Default cell value for add_column." },
+        direction: { type: "string", enum: ["asc", "desc"], description: "Sort order." },
+        version_id: { type: "string", description: "Target version ID for set_primary_version." },
+        assets: {
+          type: "array",
+          items: { type: "object" },
+          description: "Character/scene/prop assets to bind for action='bind_storyboard_assets'.",
+        },
+        shot_indices: {
+          type: "array",
+          items: { type: "integer", minimum: 0 },
+          description: "0-based shot indices for generate_storyboard_shots.",
+        },
+        reference_images: {
+          type: "array",
+          items: { type: "string" },
+          description: "Workspace reference image paths / personal-asset:<id> refs.",
+        },
+        wait: { type: "boolean", description: "Wait for generation completion (default true)." },
+        model_id: { type: "string", description: "Optional media model ID." },
+        aspect_ratio: {
+          type: "string",
+          enum: ["16:9", "9:16", "1:1", "4:3", "3:4"],
+          description: "Aspect ratio override.",
+        },
+        edit_mode: {
+          type: "string",
+          enum: ["inpaint", "replace", "cutout", "crop", "rotate", "adjust"],
+          description: "Image edit mode for action='edit_image'.",
+        },
+        prompt: { type: "string", description: "Edit prompt for inpaint/replace/cutout." },
+        crop_rect: {
+          type: "object",
+          properties: {
+            x: { type: "number" },
+            y: { type: "number" },
+            width: { type: "number" },
+            height: { type: "number" },
+          },
+          description: "Pixel crop rect for edit_mode='crop'.",
+        },
+        rotate_deg: { type: "number", description: "Rotation angle in degrees for rotate." },
+        brightness: { type: "number", description: "Brightness delta (-1..1) for adjust." },
+        contrast: { type: "number", description: "Contrast multiplier (0..3) for adjust." },
+        saturation: { type: "number", description: "Saturation multiplier (0..3) for adjust." },
+        design_system_id: {
+          type: "string",
+          description: "Design system ID for action='place_design_system'.",
+        },
+        target_card_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Target card IDs wired from the placed design system card.",
+        },
+        x: { type: "number", description: "Optional target X coordinate." },
+        y: { type: "number", description: "Optional target Y coordinate." },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_media_tasks",
+    description:
+      "Inspect and track background/completed Loom image, video, and music generation tasks (查询生图/视频/音乐异步任务进度与历史): list recent tasks filtered by surface/status or inspect a single task's progress and error details by task_id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "get"],
+          description: "Task query action (default 'list', or 'get' when task_id is supplied).",
+        },
+        task_id: {
+          type: "string",
+          description: "Target media task ID for action='get'.",
+        },
+        surface: {
+          type: "string",
+          enum: ["all", "image", "video", "music"],
+          description: "Filter tasks by media modality (default 'all').",
+        },
+        status: {
+          type: "string",
+          enum: ["all", "running", "done", "failed"],
+          description: "Filter tasks by lifecycle status (default 'all').",
+        },
+        include_done: {
+          type: "boolean",
+          description: "Include completed/failed tasks in list results (default true).",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          description: "Max tasks to return (default 20).",
+        },
+      },
+      additionalProperties: false,
+    },
+    readOnly: true,
+  },
+  {
+    name: "loom_inspiration",
+    description:
+      "Browse Loom's Inspiration Center (灵感广场/网页与品牌灵感/设计AI日报) and pin references onto canvas: search gallery/web/brand showcases, inspect facets/prompts, read news & Daily Reports.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: [
+            "search_gallery",
+            "get_gallery_facets",
+            "get_gallery_item",
+            "add_to_canvas",
+            "search_web",
+            "get_web_facets",
+            "search_brand",
+            "read_news",
+            "read_ai_digest",
+            "list_daily_reports",
+            "get_daily_report",
+            "generate_daily_report",
+            "manage_sources",
+          ],
+          description: "Action.",
+        },
+        q: { type: "string", description: "Search keyword." },
+        item_id: { type: "string", description: "Gallery item ID." },
+        source: { type: "string", description: "Gallery source." },
+        source_id: { type: "string", description: "Web/brand/news source ID." },
+        model: { type: "string", description: "Generator model filter." },
+        tag: { type: "string", description: "Gallery tag filter." },
+        purpose: { type: "string", description: "Gallery purpose filter." },
+        style: { type: "string", description: "Style filter." },
+        aspect: { type: "string", description: "Aspect filter (e.g. 16:9)." },
+        category: { type: "string", description: "Category (web/brand/news)." },
+        scope: { type: "string", enum: ["full-site", "module", "all"], description: "Web scope." },
+        platform: { type: "string", enum: ["all", "web", "mobile"], description: "Platform (web)." },
+        web_scope: {
+          type: "string",
+          enum: ["all", "full-site", "section", "b-end"],
+          description: "Web scope bucket.",
+        },
+        tone: { type: "string", enum: ["all", "light", "dark"], description: "Polarity tone." },
+        industry: { type: "string", description: "Industry (web)." },
+        carrier: { type: "string", enum: ["live-page", "screenshot", "all"], description: "Carrier." },
+        sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
+        seed: { type: "integer", description: "Shuffle seed." },
+        cursor: { type: "string", description: "Pagination cursor." },
+        limit: { type: "integer", minimum: 1, maximum: 50, description: "Max results." },
+        refresh: { type: "boolean", description: "Force refresh." },
+        card_kind: { type: "string", enum: ["image", "browser"], description: "Card kind." },
+        url: { type: "string", description: "Image URL (add_to_canvas)." },
+        fallback_url: { type: "string", description: "Fallback image URL." },
+        browser_url: { type: "string", description: "Website URL (card_kind=browser)." },
+        title: { type: "string", description: "Card title." },
+        prompt: { type: "string", description: "Card prompt/note." },
+        project_id: { type: "string", description: "Project ID." },
+        kind: { type: "string", enum: ["design", "ai"], description: "Report track." },
+        date: { type: "string", description: "Date (YYYY-MM-DD)." },
+        version: { type: "string", description: "Report version." },
+        job_id: { type: "string", description: "Daily report job ID." },
+        force: { type: "boolean", description: "Force regenerate." },
+        enabled: { type: "boolean", description: "Auto-gen enabled." },
+        sources: { type: "object", additionalProperties: { type: "boolean" }, description: "Source map." },
+        disabled: { type: "array", items: { type: "string" }, description: "Disabled source IDs." },
+        opted_in: { type: "array", items: { type: "string" }, description: "Opted-in source IDs." },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_bot_skills",
+    description:
+      "Inspect and assign locally installed skills to an assistant without mixing in uninstalled marketplace skills (查看已安装技能/助手技能分配/启停局部技能): list, assign, or unassign.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "assign", "unassign"],
+          description: "Bot skill management action.",
+        },
+        bot_id: {
+          type: "string",
+          description: "Optional assistant/bot ID in this space (defaults to current assistant).",
+        },
+        skill_name: {
+          type: "string",
+          description: "Single local installed skill name for assign/unassign.",
+        },
+        skill_names: {
+          type: "array",
+          items: { type: "string" },
+          description: "List of local installed skill names for assign/unassign.",
+        },
+        filter: {
+          type: "string",
+          enum: ["all", "enabled", "disabled"],
+          description: "Optional filter when action='list' (default 'all').",
+        },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_skill_marketplace",
+    description:
+      "Browse, preview, and install official Loom Marketplace skills (官方技能市场搜索/预览/安装技能; strictly isolated from local skills until installed with confirm=true).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["search", "preview", "install"],
+          description: "Marketplace action: search catalog, preview SKILL.md, or install locally.",
+        },
+        query: {
+          type: "string",
+          description: "Search keywords (Chinese or English) for action='search'.",
+        },
+        category: {
+          type: "string",
+          description: "Optional category ID or Chinese category label filter.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 30,
+          description: "Max search results (default 10).",
+        },
+        slug: {
+          type: "string",
+          description: "Marketplace skill slug/ID (required for preview and install).",
+        },
+        custom_name: {
+          type: "string",
+          description: "Optional custom local name when installing.",
+        },
+        confirm: {
+          type: "boolean",
+          description: "Set true after explicit user confirmation when action='install'.",
+        },
+        assign_to_bot: {
+          type: "boolean",
+          description: "Ensure the newly installed skill is enabled on the assistant (default true).",
+        },
+        bot_id: {
+          type: "string",
+          description: "Optional target bot ID when assign_to_bot is true.",
+        },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_import_figma",
+    description:
+      "Import a local offline Figma archive (.fig, .jam, .deck) into the Loom workspace and canvas (导入 Figma .fig 文件/解析图层树与设计规范Token上画布), generating tree.json, tokens.json, assets/, thumbnail.png, and DESIGN-context.md.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file_path: {
+          type: "string",
+          minLength: 1,
+          description: "Workspace relative path or local filesystem path to a .fig, .jam, or .deck file.",
+        },
+        filename: {
+          type: "string",
+          description: "Optional display filename override.",
+        },
+        notes: {
+          type: "string",
+          description: "Optional architectural or styling notes to include in DESIGN-context.md.",
+        },
+        project_id: {
+          type: "string",
+          description: "Optional Loom canvas project ID (defaults to active project).",
+        },
+        place_on_canvas: {
+          type: "boolean",
+          description: "Place imported DESIGN-context document and thumbnail cards onto canvas (default true).",
+        },
+      },
+      required: ["file_path"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_notification",
+    description:
+      "List configured external notification channels and send or test IM/Webhook deliveries (通知渠道列表/飞书/钉钉/企业微信/Slack/Telegram/Webhook推送与测试; sending requires confirm=true).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list_channels", "send", "test_channel"],
+          description: "Notification channel action.",
+        },
+        channel_id: {
+          type: "string",
+          description: "Target channel ID for send or test_channel.",
+        },
+        channel_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Multiple target channel IDs for action='send'.",
+        },
+        title: {
+          type: "string",
+          description: "Notification title for action='send'.",
+        },
+        message: {
+          type: "string",
+          description: "Notification body (Markdown supported) for action='send'.",
+        },
+        confirm: {
+          type: "boolean",
+          description: "Must be true after explicit user confirmation when action='send'.",
+        },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_habits",
+    description:
+      "Inspect, propose, confirm, or reject Creative Habits & toolbox defaults for an assistant (查看创作习惯/视觉与文案偏好规则/默认画幅与导出格式).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["list", "propose", "confirm", "reject", "delete"],
+          description: "Creative Habits operation.",
+        },
+        bot_id: {
+          type: "string",
+          description: "Optional assistant ID (defaults to current assistant).",
+        },
+        status: {
+          type: "string",
+          enum: ["all", "confirmed", "pending"],
+          description: "Optional rule/board status filter for action='list'.",
+        },
+        type: {
+          type: "string",
+          enum: ["image", "slides", "webpage", "text"],
+          description: "Creative habit domain for list/propose/confirm.",
+        },
+        rule_id: {
+          type: "string",
+          description: "Existing style rule ID for confirm, reject, or delete.",
+        },
+        board_id: {
+          type: "string",
+          description: "Existing visual board ID for confirm, reject, or delete.",
+        },
+        scene: {
+          type: "string",
+          description: "Short scenario label (<=40 chars) for propose/confirm.",
+        },
+        text: {
+          type: "string",
+          description: "Habit preference rule text (<=240 chars) for propose/confirm.",
+        },
+        quote: {
+          type: "string",
+          description: "Optional user quote motivating a proposed habit.",
+        },
+        image_ratio: {
+          type: "string",
+          description: "Optional default image aspect ratio (e.g. '16:9', '3:4') when action='confirm'.",
+        },
+        export_format: {
+          type: "string",
+          description: "Optional default export format (e.g. 'pdf', 'pptx') when action='confirm'.",
+        },
+      },
+      required: ["action"],
       additionalProperties: false,
     },
   },

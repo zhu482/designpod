@@ -23,11 +23,18 @@ import type {
   LoomPersonalAssetSpace,
   LoomPersonalAssetVersion,
 } from "@loom/contracts/ipc";
+import { matchesLoomBotId } from "./atomic-fs.js";
 import type { LoomCanvasStore } from "./canvas-store.js";
+import { pickLoomText } from "./locale-utils.js";
 import { cleanDisplayFileName, extractFileTitleAndExcerpt } from "./workspace-file-meta.js";
 
 export const DEFAULT_PERSONAL_ASSET_SPACE_ID = "default";
 export const DEFAULT_PERSONAL_ASSET_SPACE_NAME = "默认空间";
+
+/** Return the localized display name for the built-in default Personal Library space. */
+export function getDefaultSpaceDisplayName(locale?: string | null): string {
+  return pickLoomText(locale, DEFAULT_PERSONAL_ASSET_SPACE_NAME, "Default Space");
+}
 
 const VALID_KINDS = new Set<LoomPersonalAssetKind>([
   "folder",
@@ -48,9 +55,11 @@ export interface PersonalAssetFilePayload {
   mime: string;
 }
 
-function normalizeName(raw: string): string {
+function normalizeName(raw: string, locale?: string | null): string {
   const trimmed = raw.trim().replace(/[\x00-\x1f/\\]/g, "_");
-  if (!trimmed) throw new Error("资料名称不能为空");
+  if (!trimmed) {
+    throw new Error(pickLoomText(locale, "资料名称不能为空", "Asset name is required"));
+  }
   return trimmed.slice(0, 200);
 }
 
@@ -117,10 +126,19 @@ export function inferPersonalAssetKind(filename: string, mime: string): LoomPers
   return "file";
 }
 
-function extractImageDimensions(bytes: Buffer, mime: string): { width?: number; height?: number; format?: string } {
+function extractImageDimensions(
+  bytes: Buffer,
+  mime: string,
+): { width?: number; height?: number; format?: string } {
   try {
     // PNG: 16..24 IHDR width/height big-endian
-    if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    if (
+      bytes.length >= 24 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    ) {
       return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), format: "png" };
     }
     // GIF: 6..10 width/height little-endian
@@ -128,7 +146,11 @@ function extractImageDimensions(bytes: Buffer, mime: string): { width?: number; 
       return { width: bytes.readUInt16LE(6), height: bytes.readUInt16LE(8), format: "gif" };
     }
     // WebP VP8 / VP8L / VP8X
-    if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
+    if (
+      bytes.length >= 30 &&
+      bytes.toString("ascii", 0, 4) === "RIFF" &&
+      bytes.toString("ascii", 8, 12) === "WEBP"
+    ) {
       const chunk = bytes.toString("ascii", 12, 16);
       if (chunk === "VP8X") {
         const w = 1 + (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16));
@@ -136,7 +158,11 @@ function extractImageDimensions(bytes: Buffer, mime: string): { width?: number; 
         return { width: w, height: h, format: "webp" };
       }
       if (chunk === "VP8 " && bytes.length >= 30) {
-        return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff, format: "webp" };
+        return {
+          width: bytes.readUInt16LE(26) & 0x3fff,
+          height: bytes.readUInt16LE(28) & 0x3fff,
+          format: "webp",
+        };
       }
       if (chunk === "VP8L" && bytes.length >= 25) {
         const bits = bytes.readUInt32LE(21);
@@ -272,20 +298,31 @@ export class LoomPersonalAssetStore {
     }
   }
 
-  listSpaces(): LoomPersonalAssetSpace[] {
+  listSpaces(locale?: string | null): LoomPersonalAssetSpace[] {
     this.#ensureDefaultSpace();
     const rows = this.#db
       .prepare("SELECT id, name, created_at FROM personal_asset_spaces ORDER BY created_at ASC")
       .all() as Array<{ id: string; name: string; created_at: number }>;
-    return rows.map((row) => ({ id: row.id, name: row.name, createdAt: row.created_at }));
+    return rows.map((row) => ({
+      id: row.id,
+      name:
+        row.id === DEFAULT_PERSONAL_ASSET_SPACE_ID &&
+        (row.name === DEFAULT_PERSONAL_ASSET_SPACE_NAME || row.name === "个人空间")
+          ? getDefaultSpaceDisplayName(locale)
+          : row.name,
+      createdAt: row.created_at,
+    }));
   }
 
-  saveSpace(input: { id?: string | undefined; name: string }): LoomPersonalAssetSpace[] {
-    const name = normalizeName(input.name);
+  saveSpace(
+    input: { id?: string | undefined; name: string },
+    locale?: string | null,
+  ): LoomPersonalAssetSpace[] {
+    const name = normalizeName(input.name, locale);
     const id = input.id?.trim() || `space_${randomUUID().slice(0, 8)}`;
-    const existing = this.#db.prepare("SELECT created_at FROM personal_asset_spaces WHERE id = ?").get(id) as
-      | { created_at: number }
-      | undefined;
+    const existing = this.#db
+      .prepare("SELECT created_at FROM personal_asset_spaces WHERE id = ?")
+      .get(id) as { created_at: number } | undefined;
     if (existing) {
       this.#db.prepare("UPDATE personal_asset_spaces SET name = ? WHERE id = ?").run(name, id);
     } else {
@@ -294,12 +331,14 @@ export class LoomPersonalAssetStore {
         .run(id, name, Date.now());
     }
     this.#emitChanged();
-    return this.listSpaces();
+    return this.listSpaces(locale);
   }
 
-  deleteSpace(id: string): LoomPersonalAssetSpace[] {
+  deleteSpace(id: string, locale?: string | null): LoomPersonalAssetSpace[] {
     if (id === DEFAULT_PERSONAL_ASSET_SPACE_ID) {
-      throw new Error("默认空间不能删除");
+      throw new Error(
+        pickLoomText(locale, "默认空间不能删除", "The default space cannot be deleted"),
+      );
     }
     // Reassign assets in deleted space back to default space so nothing is lost
     const all = this.list();
@@ -311,12 +350,14 @@ export class LoomPersonalAssetStore {
           updatedAt: Date.now(),
           revision: asset.revision + 1,
         };
-        this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), asset.id);
+        this.#db
+          .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+          .run(JSON.stringify(updated), asset.id);
       }
     }
     this.#db.prepare("DELETE FROM personal_asset_spaces WHERE id = ?").run(id);
     this.#emitChanged();
-    return this.listSpaces();
+    return this.listSpaces(locale);
   }
 
   listTags(preloaded?: readonly LoomPersonalAsset[]): string[] {
@@ -329,7 +370,9 @@ export class LoomPersonalAssetStore {
   }
 
   list(): LoomPersonalAsset[] {
-    const rows = this.#db.prepare("SELECT body FROM personal_assets").all() as Array<{ body: string }>;
+    const rows = this.#db.prepare("SELECT body FROM personal_assets").all() as Array<{
+      body: string;
+    }>;
     const assets: LoomPersonalAsset[] = [];
     for (const row of rows) {
       try {
@@ -342,11 +385,13 @@ export class LoomPersonalAssetStore {
     return assets.sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
-  read(id: string): LoomPersonalAsset {
+  read(id: string, locale?: string | null): LoomPersonalAsset {
     const row = this.#db.prepare("SELECT body FROM personal_assets WHERE id = ?").get(id) as
       | { body: string }
       | undefined;
-    if (!row) throw new Error("资料不存在");
+    if (!row) {
+      throw new Error(pickLoomText(locale, "资料不存在", "Asset not found"));
+    }
     return JSON.parse(row.body) as LoomPersonalAsset;
   }
 
@@ -370,14 +415,20 @@ export class LoomPersonalAssetStore {
     const assets = this.list();
     if (cleanNodeId) {
       for (const asset of assets) {
-        if (asset.source.projectId === cleanProjectId && asset.source.nodeId === cleanNodeId) {
+        if (
+          matchesLoomBotId(asset.source.projectId, cleanProjectId) &&
+          asset.source.nodeId === cleanNodeId
+        ) {
           return asset;
         }
       }
     }
     if (cleanFilename) {
       for (const asset of assets) {
-        if (asset.source.projectId === cleanProjectId && asset.source.filename === cleanFilename) {
+        if (
+          matchesLoomBotId(asset.source.projectId, cleanProjectId) &&
+          asset.source.filename === cleanFilename
+        ) {
           return asset;
         }
       }
@@ -385,7 +436,13 @@ export class LoomPersonalAssetStore {
     return null;
   }
 
-  upsertFromCanvas(input: LoomPersonalAssetCreateInput): { asset: LoomPersonalAsset; contentChanged: boolean } {
+  upsertFromCanvas(
+    input: LoomPersonalAssetCreateInput,
+    locale?: string | null,
+  ): {
+    asset: LoomPersonalAsset;
+    contentChanged: boolean;
+  } {
     const projectId = input.source?.projectId?.trim();
     const nodeId = input.source?.nodeId?.trim();
     const filenameHint = input.source?.filename?.trim();
@@ -393,12 +450,13 @@ export class LoomPersonalAssetStore {
       ? this.findByCanvasSource(projectId, { nodeId, filename: filenameHint })
       : null;
     if (!existing) {
-      return { asset: this.create(input), contentChanged: true };
+      return { asset: this.create(input, undefined, locale), contentChanged: true };
     }
 
     let bytes: Buffer | undefined;
     let mime = input.mime || "application/octet-stream";
-    let filename = input.filename || filenameHint || existing.versions.at(-1)?.filename || "asset";
+    const filename =
+      input.filename || filenameHint || existing.versions.at(-1)?.filename || "asset";
     if (input.base64) {
       bytes = Buffer.from(input.base64, "base64");
     } else if (typeof input.content === "string") {
@@ -420,24 +478,34 @@ export class LoomPersonalAssetStore {
           updatedAt: Date.now(),
           revision: existing.revision + 1,
         };
-        this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(patched), existing.id);
+        this.#db
+          .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+          .run(JSON.stringify(patched), existing.id);
         this.#emitChanged();
         return { asset: patched, contentChanged: false };
       }
       return { asset: existing, contentChanged: false };
     }
 
-    const updated = this.replaceVersion(existing.id, {
-      filename,
-      mimeType: mime,
-      bytes,
-    });
+    const updated = this.replaceVersion(
+      existing.id,
+      {
+        filename,
+        mimeType: mime,
+        bytes,
+      },
+      locale,
+    );
     return { asset: updated, contentChanged: true };
   }
 
-  create(input: LoomPersonalAssetCreateInput, file?: PersonalAssetFilePayload): LoomPersonalAsset {
+  create(
+    input: LoomPersonalAssetCreateInput,
+    file?: PersonalAssetFilePayload,
+    locale?: string | null,
+  ): LoomPersonalAsset {
     const kind = VALID_KINDS.has(input.kind) ? input.kind : "file";
-    const name = normalizeName(input.name);
+    const name = normalizeName(input.name, locale);
     const now = Date.now();
     const id = `pa_${randomUUID().slice(0, 12)}`;
     const spaceId = input.spaceId?.trim() || DEFAULT_PERSONAL_ASSET_SPACE_ID;
@@ -455,7 +523,10 @@ export class LoomPersonalAssetStore {
       effectiveFile = {
         bytes,
         filename: `${sanitizeFileSegment(name)}${ext}`,
-        mime: kind === "webpage" || kind === "slides" ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8",
+        mime:
+          kind === "webpage" || kind === "slides"
+            ? "text/html; charset=utf-8"
+            : "text/markdown; charset=utf-8",
       };
     }
 
@@ -466,7 +537,9 @@ export class LoomPersonalAssetStore {
         .prepare("INSERT OR IGNORE INTO personal_asset_blobs (hash, bytes) VALUES (?, ?)")
         .run(hash, effectiveFile.bytes);
       const dims =
-        kind === "image" ? extractImageDimensions(effectiveFile.bytes, effectiveFile.mime) : undefined;
+        kind === "image"
+          ? extractImageDimensions(effectiveFile.bytes, effectiveFile.mime)
+          : undefined;
       versions.push({
         id: `v_${randomUUID().slice(0, 8)}`,
         hash,
@@ -481,7 +554,10 @@ export class LoomPersonalAssetStore {
     }
 
     const rating =
-      typeof input.rating === "number" && Number.isInteger(input.rating) && input.rating >= 0 && input.rating <= 5
+      typeof input.rating === "number" &&
+      Number.isInteger(input.rating) &&
+      input.rating >= 0 &&
+      input.rating <= 5
         ? input.rating
         : undefined;
 
@@ -506,15 +582,27 @@ export class LoomPersonalAssetStore {
       revision: 1,
     };
 
-    this.#db.prepare("INSERT INTO personal_assets (id, body) VALUES (?, ?)").run(id, JSON.stringify(asset));
+    this.#db
+      .prepare("INSERT INTO personal_assets (id, body) VALUES (?, ?)")
+      .run(id, JSON.stringify(asset));
     this.#emitChanged();
     return asset;
   }
 
-  patch(id: string, patch: LoomPersonalAssetPatchInput): LoomPersonalAsset {
-    const current = this.read(id);
+  patch(
+    id: string,
+    patch: LoomPersonalAssetPatchInput,
+    locale?: string | null,
+  ): LoomPersonalAsset {
+    const current = this.read(id, locale);
     if (patch.revision !== undefined && patch.revision !== current.revision) {
-      throw new Error("该资料已被其他地方修改，请刷新后再保存");
+      throw new Error(
+        pickLoomText(
+          locale,
+          "该资料已被其他地方修改，请刷新后再保存",
+          "This asset was modified elsewhere. Please refresh and save again.",
+        ),
+      );
     }
     let nextSource = current.source;
     if (patch.agentId !== undefined) {
@@ -528,9 +616,11 @@ export class LoomPersonalAssetStore {
     }
     const updated: LoomPersonalAsset = {
       ...current,
-      ...(patch.name !== undefined ? { name: normalizeName(patch.name) } : {}),
+      ...(patch.name !== undefined ? { name: normalizeName(patch.name, locale) } : {}),
       ...(patch.parentId !== undefined ? { parentId: patch.parentId } : {}),
-      ...(patch.spaceId !== undefined ? { spaceId: patch.spaceId || DEFAULT_PERSONAL_ASSET_SPACE_ID } : {}),
+      ...(patch.spaceId !== undefined
+        ? { spaceId: patch.spaceId || DEFAULT_PERSONAL_ASSET_SPACE_ID }
+        : {}),
       ...(patch.description !== undefined ? { description: patch.description.slice(0, 4000) } : {}),
       ...(patch.style !== undefined ? { style: patch.style.slice(0, 4000) } : {}),
       ...(patch.usage !== undefined ? { usage: patch.usage.slice(0, 4000) } : {}),
@@ -538,13 +628,17 @@ export class LoomPersonalAssetStore {
       ...(patch.aiTags !== undefined ? { aiTags: normalizeTags(patch.aiTags) } : {}),
       ...(patch.ocrText !== undefined ? { ocrText: patch.ocrText.slice(0, 8000) } : {}),
       ...(patch.favorite !== undefined ? { favorite: Boolean(patch.favorite) } : {}),
-      ...(patch.rating !== undefined ? { rating: Math.max(0, Math.min(5, Math.round(patch.rating))) } : {}),
+      ...(patch.rating !== undefined
+        ? { rating: Math.max(0, Math.min(5, Math.round(patch.rating))) }
+        : {}),
       ...(patch.prompt !== undefined ? { prompt: patch.prompt } : {}),
       ...(patch.agentId !== undefined ? { source: nextSource } : {}),
       updatedAt: Date.now(),
       revision: current.revision + 1,
     };
-    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), id);
+    this.#db
+      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+      .run(JSON.stringify(updated), id);
     this.#emitChanged();
     return updated;
   }
@@ -572,7 +666,9 @@ export class LoomPersonalAssetStore {
       autoAnalyzeOnSave: patch.autoAnalyzeOnSave ?? current.autoAnalyzeOnSave,
     };
     this.#db
-      .prepare("INSERT OR REPLACE INTO personal_asset_settings (key, value_json, updated_at) VALUES (?, ?, ?)")
+      .prepare(
+        "INSERT OR REPLACE INTO personal_asset_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
+      )
       .run("preferences", JSON.stringify(next), Date.now());
     this.#emitChanged();
     return next;
@@ -581,15 +677,21 @@ export class LoomPersonalAssetStore {
   replaceVersion(
     id: string,
     input: { filename?: string | undefined; mimeType: string; bytes: Uint8Array | Buffer },
+    locale?: string | null,
   ): LoomPersonalAsset {
-    const current = this.read(id);
+    const current = this.read(id, locale);
     const bytes = Buffer.isBuffer(input.bytes) ? input.bytes : Buffer.from(input.bytes);
-    const mime = input.mimeType.trim() || current.versions.at(-1)?.mime || "application/octet-stream";
-    const fallbackName = current.versions.at(-1)?.filename || `${sanitizeFileSegment(current.name)}${extForMime(mime)}`;
+    const mime =
+      input.mimeType.trim() || current.versions.at(-1)?.mime || "application/octet-stream";
+    const fallbackName =
+      current.versions.at(-1)?.filename ||
+      `${sanitizeFileSegment(current.name)}${extForMime(mime)}`;
     const filename = sanitizeFileSegment(input.filename?.trim() || fallbackName);
     const hash = createHash("sha256").update(bytes).digest("hex");
     const now = Date.now();
-    this.#db.prepare("INSERT OR IGNORE INTO personal_asset_blobs (hash, bytes) VALUES (?, ?)").run(hash, bytes);
+    this.#db
+      .prepare("INSERT OR IGNORE INTO personal_asset_blobs (hash, bytes) VALUES (?, ?)")
+      .run(hash, bytes);
     const inferredKind = inferPersonalAssetKind(filename, mime);
     const nextKind = current.kind === "file" ? inferredKind : current.kind;
     const dims = nextKind === "image" ? extractImageDimensions(bytes, mime) : undefined;
@@ -611,28 +713,38 @@ export class LoomPersonalAssetStore {
       updatedAt: now,
       revision: current.revision + 1,
     };
-    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), id);
+    this.#db
+      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+      .run(JSON.stringify(updated), id);
     this.#purgeOrphanBlobs();
     this.#emitChanged();
     return updated;
   }
 
-  async saveFromFilePath(input: {
-    filePath: string;
-    filename?: string | undefined;
-    mimeType?: string | undefined;
-    name?: string | undefined;
-    spaceId?: string | undefined;
-    tags?: readonly string[] | undefined;
-    source?: LoomPersonalAssetSource | undefined;
-  }): Promise<LoomPersonalAsset> {
+  async saveFromFilePath(
+    input: {
+      filePath: string;
+      filename?: string | undefined;
+      mimeType?: string | undefined;
+      name?: string | undefined;
+      spaceId?: string | undefined;
+      tags?: readonly string[] | undefined;
+      source?: LoomPersonalAssetSource | undefined;
+    },
+    locale?: string | null,
+  ): Promise<LoomPersonalAsset> {
     const bytes = await readFile(input.filePath);
     const baseName =
-      input.filename?.trim() || input.filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || "asset";
+      input.filename?.trim() ||
+      input.filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ||
+      "asset";
     const mime = input.mimeType?.trim() || "application/octet-stream";
     let kind = inferPersonalAssetKind(baseName, mime);
     const head =
-      kind === "webpage" || kind === "slides" || kind === "text" || /\.(?:html?|md|markdown|txt|(?:reasoning|sketch|storyboard)\.json)$/i.test(baseName)
+      kind === "webpage" ||
+      kind === "slides" ||
+      kind === "text" ||
+      /\.(?:html?|md|markdown|txt|(?:reasoning|sketch|storyboard)\.json)$/i.test(baseName)
         ? bytes.subarray(0, 8192).toString("utf8")
         : "";
     if (kind === "webpage" && /data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(head)) {
@@ -642,7 +754,9 @@ export class LoomPersonalAssetStore {
     const displayName =
       input.name?.trim() ||
       extracted.title?.trim() ||
-      cleanDisplayFileName(baseName, { isPresentation: kind === "slides" || extracted.isPresentation }) ||
+      cleanDisplayFileName(baseName, {
+        isPresentation: kind === "slides" || extracted.isPresentation,
+      }) ||
       baseName;
     return this.create(
       {
@@ -653,6 +767,7 @@ export class LoomPersonalAssetStore {
         source: input.source ?? { filename: baseName },
       },
       { bytes, filename: baseName, mime },
+      locale,
     );
   }
 
@@ -678,20 +793,27 @@ export class LoomPersonalAssetStore {
     if (activeVersionId !== versionId) return null;
 
     const existingTagSet = new Set(current.tags.map((item) => item.toLowerCase()));
-    const incomingAiTags = normalizeTags([...(current.aiTags ?? []), ...(result.aiTags ?? [])]).filter(
-      (tag) => !existingTagSet.has(tag.toLowerCase()),
-    );
+    const incomingAiTags = normalizeTags([
+      ...(current.aiTags ?? []),
+      ...(result.aiTags ?? []),
+    ]).filter((tag) => !existingTagSet.has(tag.toLowerCase()));
 
     const nextDescription =
       !current.description.trim() && result.description?.trim()
         ? result.description.trim().slice(0, 4000)
         : current.description;
     const nextStyle =
-      !current.style?.trim() && result.style?.trim() ? result.style.trim().slice(0, 4000) : current.style;
+      !current.style?.trim() && result.style?.trim()
+        ? result.style.trim().slice(0, 4000)
+        : current.style;
     const nextUsage =
-      !current.usage?.trim() && result.usage?.trim() ? result.usage.trim().slice(0, 4000) : current.usage;
+      !current.usage?.trim() && result.usage?.trim()
+        ? result.usage.trim().slice(0, 4000)
+        : current.usage;
     const nextOcrText =
-      !current.ocrText?.trim() && result.ocrText?.trim() ? result.ocrText.trim().slice(0, 8000) : current.ocrText;
+      !current.ocrText?.trim() && result.ocrText?.trim()
+        ? result.ocrText.trim().slice(0, 8000)
+        : current.ocrText;
 
     const updated: LoomPersonalAsset = {
       ...current,
@@ -703,12 +825,18 @@ export class LoomPersonalAssetStore {
       updatedAt: Date.now(),
       revision: current.revision + 1,
     };
-    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), assetId);
+    this.#db
+      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+      .run(JSON.stringify(updated), assetId);
     this.#emitChanged();
     return updated;
   }
 
-  applyAnalysisPrompt(assetId: string, versionId: string, promptText: string): LoomPersonalAsset | null {
+  applyAnalysisPrompt(
+    assetId: string,
+    versionId: string,
+    promptText: string,
+  ): LoomPersonalAsset | null {
     const clean = promptText.trim().slice(0, 12000);
     if (!clean) return null;
     let current: LoomPersonalAsset;
@@ -732,7 +860,9 @@ export class LoomPersonalAssetStore {
       updatedAt: now,
       revision: current.revision + 1,
     };
-    this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(updated), assetId);
+    this.#db
+      .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+      .run(JSON.stringify(updated), assetId);
     this.#emitChanged();
     return updated;
   }
@@ -746,7 +876,9 @@ export class LoomPersonalAssetStore {
       .prepare(
         "SELECT id, status FROM personal_asset_analysis_jobs WHERE asset_id = ? AND version_id = ? AND kind = ? AND status IN ('queued', 'running') ORDER BY created_at DESC LIMIT 1",
       )
-      .get(assetId, versionId, kind) as { id: string; status: LoomPersonalAssetAnalysisJobStatus } | undefined;
+      .get(assetId, versionId, kind) as
+      | { id: string; status: LoomPersonalAssetAnalysisJobStatus }
+      | undefined;
     if (active) {
       return active;
     }
@@ -763,7 +895,9 @@ export class LoomPersonalAssetStore {
 
   requeueStaleRunningJobs(): number {
     const res = this.#db
-      .prepare("UPDATE personal_asset_analysis_jobs SET status = 'queued', updated_at = ? WHERE status = 'running'")
+      .prepare(
+        "UPDATE personal_asset_analysis_jobs SET status = 'queued', updated_at = ? WHERE status = 'running'",
+      )
       .run(Date.now());
     return Number(res.changes);
   }
@@ -798,14 +932,18 @@ export class LoomPersonalAssetStore {
 
   completeAnalysisJob(jobId: string): void {
     this.#db
-      .prepare("UPDATE personal_asset_analysis_jobs SET status = 'ready', error = NULL, updated_at = ? WHERE id = ?")
+      .prepare(
+        "UPDATE personal_asset_analysis_jobs SET status = 'ready', error = NULL, updated_at = ? WHERE id = ?",
+      )
       .run(Date.now(), jobId);
     this.#emitChanged();
   }
 
   failAnalysisJob(jobId: string, error: string): void {
     this.#db
-      .prepare("UPDATE personal_asset_analysis_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
+      .prepare(
+        "UPDATE personal_asset_analysis_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?",
+      )
       .run(error.slice(0, 600), Date.now(), jobId);
     this.#emitChanged();
   }
@@ -900,7 +1038,7 @@ export class LoomPersonalAssetStore {
     return out;
   }
 
-  remove(ids: readonly string[]): string[] {
+  remove(ids: readonly string[], _locale?: string | null): string[] {
     const removed: string[] = [];
     for (const id of ids) {
       const res = this.#db.prepare("DELETE FROM personal_assets WHERE id = ?").run(id);
@@ -922,7 +1060,9 @@ export class LoomPersonalAssetStore {
     for (const asset of this.list()) {
       for (const version of asset.versions) referenced.add(version.hash);
     }
-    const blobRows = this.#db.prepare("SELECT hash FROM personal_asset_blobs").all() as Array<{ hash: string }>;
+    const blobRows = this.#db.prepare("SELECT hash FROM personal_asset_blobs").all() as Array<{
+      hash: string;
+    }>;
     for (const row of blobRows) {
       if (!referenced.has(row.hash)) {
         this.#db.prepare("DELETE FROM personal_asset_blobs WHERE hash = ?").run(row.hash);
@@ -930,14 +1070,28 @@ export class LoomPersonalAssetStore {
     }
   }
 
-  content(id: string, versionId?: string): { asset: LoomPersonalAsset; version: LoomPersonalAssetVersion; bytes: Buffer } {
-    const asset = this.read(id);
-    const version = versionId ? asset.versions.find((v) => v.id === versionId) : asset.versions.at(-1);
-    if (!version) throw new Error("该资料没有可用的文件内容");
-    const row = this.#db.prepare("SELECT bytes FROM personal_asset_blobs WHERE hash = ?").get(version.hash) as
-      | { bytes: Uint8Array }
-      | undefined;
-    if (!row) throw new Error("资料文件内容缺失");
+  content(
+    id: string,
+    versionId?: string,
+    locale?: string | null,
+  ): { asset: LoomPersonalAsset; version: LoomPersonalAssetVersion; bytes: Buffer } {
+    const asset = this.read(id, locale);
+    const version = versionId
+      ? asset.versions.find((v) => v.id === versionId)
+      : asset.versions.at(-1);
+    if (!version) {
+      throw new Error(
+        pickLoomText(locale, "该资料没有可用的文件内容", "This asset has no available file content"),
+      );
+    }
+    const row = this.#db
+      .prepare("SELECT bytes FROM personal_asset_blobs WHERE hash = ?")
+      .get(version.hash) as { bytes: Uint8Array } | undefined;
+    if (!row) {
+      throw new Error(
+        pickLoomText(locale, "资料文件内容缺失", "Asset file content is missing"),
+      );
+    }
     return { asset, version, bytes: Buffer.from(row.bytes) };
   }
 
@@ -950,6 +1104,7 @@ export class LoomPersonalAssetStore {
       spaceId?: string | undefined;
       nodeId?: string | undefined;
     },
+    locale?: string | null,
   ): Promise<{ asset: LoomPersonalAsset; contentChanged: boolean }> {
     const absPath = await loomCanvas.resolveSafeFilePath(input.agentId, input.path);
     const bytes = await readFile(absPath);
@@ -972,23 +1127,32 @@ export class LoomPersonalAssetStore {
             updatedAt: Date.now(),
             revision: existing.revision + 1,
           };
-          this.#db.prepare("UPDATE personal_assets SET body = ? WHERE id = ?").run(JSON.stringify(patched), existing.id);
+          this.#db
+            .prepare("UPDATE personal_assets SET body = ? WHERE id = ?")
+            .run(JSON.stringify(patched), existing.id);
           this.#emitChanged();
           return { asset: patched, contentChanged: false };
         }
         return { asset: existing, contentChanged: false };
       }
-      const updated = this.replaceVersion(existing.id, {
-        filename: baseName,
-        mimeType: mime,
-        bytes,
-      });
+      const updated = this.replaceVersion(
+        existing.id,
+        {
+          filename: baseName,
+          mimeType: mime,
+          bytes,
+        },
+        locale,
+      );
       return { asset: updated, contentChanged: true };
     }
 
     let kind = inferPersonalAssetKind(baseName, mime);
     const head =
-      kind === "webpage" || kind === "slides" || kind === "text" || /\.(?:html?|md|markdown|txt|(?:reasoning|sketch|storyboard)\.json)$/i.test(baseName)
+      kind === "webpage" ||
+      kind === "slides" ||
+      kind === "text" ||
+      /\.(?:html?|md|markdown|txt|(?:reasoning|sketch|storyboard)\.json)$/i.test(baseName)
         ? bytes.subarray(0, 8192).toString("utf8")
         : "";
     if (kind === "webpage" && /data-loom-slide|class=["'][^"']*\bloom-slide\b/i.test(head)) {
@@ -999,7 +1163,9 @@ export class LoomPersonalAssetStore {
       input.name?.trim() ||
       matched?.title?.trim() ||
       extracted.title?.trim() ||
-      cleanDisplayFileName(baseName, { isPresentation: kind === "slides" || extracted.isPresentation }) ||
+      cleanDisplayFileName(baseName, {
+        isPresentation: kind === "slides" || extracted.isPresentation,
+      }) ||
       baseName;
     const cleanNodeId = input.nodeId?.trim();
     const created = this.create(
@@ -1014,6 +1180,7 @@ export class LoomPersonalAssetStore {
         },
       },
       { bytes, filename: baseName, mime },
+      locale,
     );
     return { asset: created, contentChanged: true };
   }
@@ -1027,16 +1194,18 @@ export class LoomPersonalAssetStore {
       spaceId?: string | undefined;
       nodeId?: string | undefined;
     },
+    locale?: string | null,
   ): Promise<LoomPersonalAsset> {
-    const { asset } = await this.saveFromWorkspaceFileWithStatus(loomCanvas, input);
+    const { asset } = await this.saveFromWorkspaceFileWithStatus(loomCanvas, input, locale);
     return asset;
   }
 
   async useInWorkspace(
     loomCanvas: LoomCanvasStore,
     input: { assetId: string; agentId: string; versionId?: string | undefined },
+    locale?: string | null,
   ): Promise<{ asset: LoomPersonalAsset; file: LoomCanvasFileEntry }> {
-    const { asset, version, bytes } = this.content(input.assetId, input.versionId);
+    const { asset, version, bytes } = this.content(input.assetId, input.versionId, locale);
     const ext = extname(version.filename) || extForMime(version.mime);
     const stem = sanitizeFileSegment(asset.name).replace(/\.[^.]+$/, "");
     const safeFilename = `${Date.now()}-${stem || "asset"}${ext}`;
@@ -1054,7 +1223,9 @@ export class LoomPersonalAssetStore {
     return { asset, file: saved };
   }
 
-  listUseCountsForAgent(agentId?: string): Map<string, { count: number; lastUsedAt: number | null }> {
+  listUseCountsForAgent(
+    agentId?: string,
+  ): Map<string, { count: number; lastUsedAt: number | null }> {
     const out = new Map<string, { count: number; lastUsedAt: number | null }>();
     try {
       const clean = agentId?.trim();

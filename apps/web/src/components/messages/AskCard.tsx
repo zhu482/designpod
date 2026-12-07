@@ -576,8 +576,8 @@ function PromptAskCard({
           {!answered && canAnswer && (block.allowCustomInput || extraDrawerOpen) ? (
             <div className="space-y-1.5">
               <Textarea
-                aria-label="补充说明"
-                placeholder="可选：补充要求、偏好或改图说明…"
+                aria-label={t`Additional notes`}
+                placeholder={t`Optional: add requirements, preferences, or revision notes…`}
                 rows={2}
                 value={customNote}
                 disabled={submitting}
@@ -601,12 +601,12 @@ function PromptAskCard({
                   }}
                   className="text-caption text-muted-foreground hover:text-foreground"
                 >
-                  收起多模态选项
+                  {t`Collapse options`}
                 </button>
               ) : block.allowMultiple ? (
                 <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
                   <Sparkles className="size-3" />
-                  支持多选
+                  {t`Multiple choices supported`}
                 </span>
               ) : (
                 <span />
@@ -622,7 +622,7 @@ function PromptAskCard({
                 onClick={() => void submitMultimodalQuestion()}
                 className="rounded-full px-4"
               >
-                {pendingAction === "multimodal-submit" ? "提交中…" : "确认提交"}
+                {pendingAction === "multimodal-submit" ? t`Submitting…` : t`Submit`}
               </Button>
             </div>
           ) : null}
@@ -635,7 +635,7 @@ function PromptAskCard({
                 className="inline-flex items-center gap-1 text-caption text-muted-foreground transition-colors hover:text-foreground"
               >
                 <Paperclip className="size-3" />
-                <span>附带画布/资料库资产或补充说明</span>
+                <span>{t`Attach canvas/library assets or add notes`}</span>
               </button>
             </div>
           ) : null}
@@ -654,7 +654,7 @@ function PromptAskCard({
               ))}
               {parsedAnsweredSummary.customNote ? (
                 <div className="break-words text-foreground/85">
-                  补充说明：{parsedAnsweredSummary.customNote}
+                  {t`Additional notes: ${parsedAnsweredSummary.customNote}`}
                 </div>
               ) : null}
             </div>

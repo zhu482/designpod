@@ -84,11 +84,22 @@ export class PromptGalleryCollectorError extends Error {
 }
 
 const defaultSpawner: CollectSpawner = ({ python, script, args, env }) =>
-  spawn(python, [script, ...args], { env, stdio: ["ignore", "pipe", "pipe"], cwd: path.dirname(script) });
+  spawn(python, [script, ...args], {
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+    cwd: path.dirname(script),
+  });
 
 export function parseProgressLine(
   line: string,
-): { source: PromptGalleryCollectSource; stored: number; errors: number; skipped: number; total?: number; remaining?: number } | null {
+): {
+  source: PromptGalleryCollectSource;
+  stored: number;
+  errors: number;
+  skipped: number;
+  total?: number;
+  remaining?: number;
+} | null {
   const m = /^@progress\s+(\{.*\})\s*$/.exec(line.trim());
   if (!m) return null;
   try {
@@ -109,18 +120,29 @@ export function parseProgressLine(
 }
 
 export function upstreamFailureNotes(notes: readonly string[]): string[] {
-  return notes.filter((n) => /HTTP Error|URLError|timed out|Connection|SSL|refused|unreachable/i.test(n));
+  return notes.filter((n) =>
+    /HTTP Error|URLError|timed out|Connection|SSL|refused|unreachable/i.test(n),
+  );
 }
 
 export function parseSummaryLine(
   line: string,
-): { source: PromptGalleryCollectSource; stored: number; errors: number; skipped: number; seconds?: number; notes?: string[] } | null {
+): {
+  source: PromptGalleryCollectSource;
+  stored: number;
+  errors: number;
+  skipped: number;
+  seconds?: number;
+  notes?: string[];
+} | null {
   const m = /^([a-z-]+)\s+(\{.*\})\s*$/.exec(line.trim());
   if (!m || !isCollectSource(m[1])) return null;
   try {
     const o = JSON.parse(m[2]!) as Record<string, unknown>;
     const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-    const notes = Array.isArray(o.notes) ? o.notes.filter((x): x is string => typeof x === "string") : undefined;
+    const notes = Array.isArray(o.notes)
+      ? o.notes.filter((x): x is string => typeof x === "string")
+      : undefined;
     return {
       source: m[1],
       stored: n(o.stored),
@@ -145,6 +167,8 @@ export class PromptGalleryCollector {
   };
   private children = new Set<ChildProcess>();
   private runPromise: Promise<void> | null = null;
+  private paused = false;
+  private runSeq = 0;
 
   constructor(private readonly deps: PromptGalleryCollectorDeps) {}
 
@@ -161,10 +185,18 @@ export class PromptGalleryCollector {
   }
 
   start(): { started: boolean; status: PromptGalleryCollectStatus } {
-    if (this.isRunning()) return { started: false, status: this.getStatus() };
-    const script = this.deps.script === undefined ? resolveCollectScript(this.deps.resourcesDir) : this.deps.script;
+    if (this.isRunning() || this.runPromise) return { started: false, status: this.getStatus() };
+    this.paused = false;
+    const seq = ++this.runSeq;
+    const script =
+      this.deps.script === undefined
+        ? resolveCollectScript(this.deps.resourcesDir)
+        : this.deps.script;
     if (!script) {
-      throw new PromptGalleryCollectorError("COLLECTOR_UNAVAILABLE", "找不到采集脚本 resources/inspiration/collect.py");
+      throw new PromptGalleryCollectorError(
+        "COLLECTOR_UNAVAILABLE",
+        "找不到采集脚本 resources/inspiration/collect.py",
+      );
     }
     const python = this.deps.python ?? process.env.LOOM_PYTHON ?? "python3";
     if (!this.deps.spawner && !pythonAvailable(python)) {
@@ -184,13 +216,17 @@ export class PromptGalleryCollector {
       error: null,
       message: null,
     };
-    this.runPromise = this.runQueue(script, queue).finally(() => {
-      this.runPromise = null;
+    this.runPromise = this.runQueue(script, queue, seq).finally(() => {
+      if (this.runSeq === seq) this.runPromise = null;
     });
     return { started: true, status: this.getStatus() };
   }
 
-  private async runQueue(script: string, queue: PromptGalleryCollectSource[]): Promise<void> {
+  private async runQueue(
+    script: string,
+    queue: PromptGalleryCollectSource[],
+    seq: number,
+  ): Promise<void> {
     const errors: string[] = [];
     const upstream: string[] = [];
     const mutableSources = queue.map((source) => ({
@@ -215,8 +251,10 @@ export class PromptGalleryCollector {
         let lastNotes: string[] = [];
         active.add(source);
         for (let round = 0; round < rounds; round++) {
+          if (this.paused || this.runSeq !== seq) break;
           const before = { stored: entry.stored, errors: entry.errors, skipped: entry.skipped };
           const e = await this.runOne(script, source, (c) => {
+            if (this.paused || this.runSeq !== seq) return;
             entry.stored = before.stored + c.stored;
             entry.errors = before.errors + c.errors;
             entry.skipped = before.skipped + c.skipped;
@@ -224,26 +262,44 @@ export class PromptGalleryCollector {
             if (c.total !== undefined) entry.total = c.total;
             if (c.remaining !== undefined) entry.remaining = c.remaining;
             if (c.notes) lastNotes = c.notes;
-            this.status = { ...this.status, currentSource: source, sources: mutableSources.map((s) => ({ ...s })) };
+            this.status = {
+              ...this.status,
+              currentSource: source,
+              sources: mutableSources.map((s) => ({ ...s })),
+            };
           });
+          if (this.paused || this.runSeq !== seq) break;
           if (e) {
             errors.push(`${PROMPT_GALLERY_SOURCE_LABEL[source]}：${e}`);
             break;
           }
           if (entry.stored === before.stored) break;
         }
+        if (this.paused || this.runSeq !== seq) {
+          active.delete(source);
+          return;
+        }
         if (entry.stored === 0) {
           const bad = upstreamFailureNotes(lastNotes);
-          if (bad.length) upstream.push(`${PROMPT_GALLERY_SOURCE_LABEL[source]}：${bad.join("，").slice(0, 200)}`);
+          if (bad.length)
+            upstream.push(
+              `${PROMPT_GALLERY_SOURCE_LABEL[source]}：${bad.join("，").slice(0, 200)}`,
+            );
         }
         active.delete(source);
         this.status = {
           ...this.status,
-          currentSource: this.status.currentSource === source ? [...active][0] ?? null : this.status.currentSource,
+          currentSource:
+            this.status.currentSource === source
+              ? ([...active][0] ?? null)
+              : this.status.currentSource,
           sources: mutableSources.map((s) => ({ ...s })),
         };
       }),
     );
+    if (this.paused || this.runSeq !== seq) {
+      return;
+    }
     const done = (this.deps.now ?? (() => new Date()))().toISOString();
     const anyStored = mutableSources.some((s) => s.stored > 0);
     this.status = {
@@ -276,7 +332,11 @@ export class PromptGalleryCollector {
     const db = promptGalleryDbPath(this.deps.inspirationDir);
     try {
       const child = spawn(python, [script, "--db", db, "--models", models, "--limit", "200"], {
-        env: { ...process.env, LOOM_INSPIRATION_DIR: this.deps.inspirationDir, PYTHONUNBUFFERED: "1" },
+        env: {
+          ...process.env,
+          LOOM_INSPIRATION_DIR: this.deps.inspirationDir,
+          PYTHONUNBUFFERED: "1",
+        },
         stdio: ["ignore", "ignore", "ignore"],
         detached: true,
       });
@@ -302,7 +362,11 @@ export class PromptGalleryCollector {
   ): Promise<string | null> {
     const cap = PROMPT_GALLERY_COLLECT_CAPS[source];
     const args = ["--source", source, "--delay", "1", ...(cap ? ["--cap", String(cap)] : [])];
-    const env = { ...process.env, LOOM_INSPIRATION_DIR: this.deps.inspirationDir, PYTHONUNBUFFERED: "1" };
+    const env = {
+      ...process.env,
+      LOOM_INSPIRATION_DIR: this.deps.inspirationDir,
+      PYTHONUNBUFFERED: "1",
+    };
     const python = this.deps.python ?? process.env.LOOM_PYTHON ?? "python3";
     return new Promise((resolve) => {
       let child: ChildProcess;
@@ -336,7 +400,11 @@ export class PromptGalleryCollector {
         stderr = (stderr + d.toString("utf8")).slice(-2000);
       });
       child.on("error", (e: NodeJS.ErrnoException) => {
-        finish(e.code === "ENOENT" ? `python3 not found（未找到 ${python}，请先安装 Python 3）` : e.message);
+        finish(
+          e.code === "ENOENT"
+            ? `python3 not found（未找到 ${python}，请先安装 Python 3）`
+            : e.message,
+        );
       });
       child.on("close", (code) => {
         if (buf) {
@@ -360,6 +428,7 @@ export class PromptGalleryCollector {
   }
 
   pause(): PromptGalleryCollectStatus {
+    this.paused = true;
     this.stop();
     if (this.status.state === "running") {
       this.status = {

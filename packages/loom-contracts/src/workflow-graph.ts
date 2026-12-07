@@ -7,6 +7,10 @@ export const LOOM_WORKFLOW_NODE_KINDS = [
   "approval",
   "artifact",
   "notify",
+  "browser",
+  "tool",
+  "canvas_op",
+  "subworkflow",
   "note",
 ] as const;
 
@@ -72,6 +76,7 @@ export interface LoomWorkflowStepRun {
   readonly outputAssetIds?: readonly string[] | undefined;
   readonly outputImageUrl?: string | undefined;
   readonly outputPath?: string | undefined;
+  readonly outputCanvasCardId?: string | undefined;
   readonly branchTaken?: LoomWorkflowBranch | undefined;
   readonly approvalQuestions?: readonly LoomWorkflowApprovalQuestion[] | undefined;
   readonly approvalAnswers?: Readonly<Record<string, string>> | undefined;
@@ -86,6 +91,7 @@ export interface LoomWorkflowRun {
   readonly triggerInput?: string | undefined;
   readonly agentId?: string | undefined;
   readonly projectId?: string | undefined;
+  readonly skipCanvasDelivery?: boolean | undefined;
   readonly waitingNodeId?: string | null | undefined;
   readonly stepRuns: Readonly<Record<string, LoomWorkflowStepRun>>;
   readonly startedAt: number;
@@ -119,6 +125,8 @@ export interface LoomWorkflowRunStartInput {
   readonly triggerInput?: string | undefined;
   readonly agentId?: string | undefined;
   readonly projectId?: string | undefined;
+  readonly fromNodeId?: string | undefined;
+  readonly skipCanvasDelivery?: boolean | undefined;
 }
 
 export interface LoomWorkflowApprovalSubmitInput {
@@ -138,8 +146,7 @@ export const LOOM_NOTIFICATION_CHANNEL_PROVIDERS = [
   "webhook",
 ] as const;
 
-export type LoomNotificationChannelProvider =
-  (typeof LOOM_NOTIFICATION_CHANNEL_PROVIDERS)[number];
+export type LoomNotificationChannelProvider = (typeof LOOM_NOTIFICATION_CHANNEL_PROVIDERS)[number];
 
 export interface LoomNotificationChannel {
   readonly id: string;

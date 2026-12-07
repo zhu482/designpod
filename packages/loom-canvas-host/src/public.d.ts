@@ -26,8 +26,15 @@ import type {
   LoomTextGenerationBinding,
 } from "./types";
 
-export declare function mountLoomCanvas(container: HTMLElement, props: LoomCanvasHostProps): LoomCanvasMountHandle;
-export declare function buildLoomFileUrl(agentId: string, relativePath: string, serverId?: string): string;
+export declare function mountLoomCanvas(
+  container: HTMLElement,
+  props: LoomCanvasHostProps,
+): LoomCanvasMountHandle;
+export declare function buildLoomFileUrl(
+  agentId: string,
+  relativePath: string,
+  serverId?: string,
+): string;
 export declare const PROJECT_FILE_ADD_TO_CANVAS_EVENT: string;
 
 export interface LoomReasoningStats {
@@ -126,7 +133,10 @@ export declare function parseReasoningFileEnvelope(
   rawText: string,
   filePath?: string,
 ): LoomReasoningFileEnvelope | null;
-export declare function renderReasoningSnapshotFallbackDataUrl(snapshot: unknown, isDark?: boolean): string | null;
+export declare function renderReasoningSnapshotFallbackDataUrl(
+  snapshot: unknown,
+  isDark?: boolean,
+): string | null;
 export declare function formatReasoningStatsBadge(stats: LoomReasoningStats): string;
 export declare function registerActiveReasoningHandle(
   agentId: string,
@@ -181,7 +191,10 @@ export interface MountLoomWebEditorOptions {
   locale?: string;
   siblingPages?: readonly LoomWebSiblingPage[];
   onWriteHtml: (filePath: string, html: string) => Promise<void> | void;
-  onCreateSiblingPage?: (fields: { title: string; htmlCode: string }) => Promise<{ id: string; version: number }>;
+  onCreateSiblingPage?: (fields: {
+    title: string;
+    htmlCode: string;
+  }) => Promise<{ id: string; version: number }>;
   onSaveStateChange?: (state: "idle" | "saving" | "saved" | "error") => void;
   onSelectionChange?: (selection: LoomWebSelectionContext | null) => void;
   onSendSelectionToAi?: (selection: LoomWebSelectionContext | null) => void;
@@ -195,7 +208,9 @@ export interface LoomWebEditorHandle {
   flushSave: () => Promise<void>;
   setTheme: (theme: "light" | "dark") => void;
   setLocale: (locale: string) => void;
-  setTool: (tool: "move" | "text" | "hand" | "interact" | "frame" | "rect" | "ellipse" | "arrow" | "line") => void;
+  setTool: (
+    tool: "move" | "text" | "hand" | "interact" | "frame" | "rect" | "ellipse" | "arrow" | "line",
+  ) => void;
   setViewport: (viewport: "1280" | "768" | "390" | "fill") => void;
   fitCanvas: () => void;
   undo: () => void;
@@ -299,8 +314,14 @@ export declare const DEFAULT_BLANK_SLIDE_BODY: string;
 export declare const DEFAULT_NEW_PRESENTATION_HTML: string;
 export declare const PRESENTATION_ASPECT_RATIOS: readonly LoomPresentationAspectRatioOption[];
 export declare const PRESENTATION_LAYOUTS: readonly LoomPresentationLayoutOption[];
-export declare function getPresentationAspectRatio(id?: string | null): LoomPresentationAspectRatioOption;
-export declare function resizeSlideBodyHtml(bodyHtml: string, width: number, height: number): string;
+export declare function getPresentationAspectRatio(
+  id?: string | null,
+): LoomPresentationAspectRatioOption;
+export declare function resizeSlideBodyHtml(
+  bodyHtml: string,
+  width: number,
+  height: number,
+): string;
 export declare function buildLayoutSlideBody(
   layoutId: LoomPresentationLayoutId,
   aspectRatio?: LoomPresentationAspectRatioId,
@@ -309,8 +330,15 @@ export declare function isPresentationFilePath(filePath: string): boolean;
 export declare function presentationDisplayName(filePath: string): string;
 export declare function dispatchPresentationSaved(detail: LoomPresentationSavedDetail): void;
 export declare function createSlideId(index: number): string;
-export declare function createBlankSlide(index: number, bodyHtml?: string, notes?: string): LoomPresentationSlide;
-export declare function parsePresentationDeck(rawHtml: string, fallbackTitle?: string): LoomPresentationDeck;
+export declare function createBlankSlide(
+  index: number,
+  bodyHtml?: string,
+  notes?: string,
+): LoomPresentationSlide;
+export declare function parsePresentationDeck(
+  rawHtml: string,
+  fallbackTitle?: string,
+): LoomPresentationDeck;
 export declare function buildSingleSlideDocument(
   deck: Pick<LoomPresentationDeck, "headMarkup" | "aspectRatio">,
   slide: LoomPresentationSlide,
@@ -404,7 +432,12 @@ export interface MountLoomVideoEditorOptions {
   }) => Promise<{ exportedPath: string }>;
   onBackToCanvas?: () => void;
   onSaveStateChange?: (state: "idle" | "saving" | "saved" | "error") => void;
-  onExportStateChange?: (state: { busy: boolean; progress: number; done?: boolean; error?: string }) => void;
+  onExportStateChange?: (state: {
+    busy: boolean;
+    progress: number;
+    done?: boolean;
+    error?: string;
+  }) => void;
 }
 
 export interface LoomVideoEditorHandle {
@@ -429,31 +462,29 @@ export declare function mountLoomVideoEditor(
   options: MountLoomVideoEditorOptions,
 ): LoomVideoEditorHandle;
 
-export type {
-  InspirationHubSection,
-  LoomInspirationBridge,
-  LoomInspirationCreateSimilarInput,
-  LoomInspirationHubHandle,
-  LoomInspirationHubProps,
-  LoomInspirationSaveAssetInput,
-} from "./inspiration/types";
-
-import type { LoomInspirationHubHandle, LoomInspirationHubProps } from "./inspiration/types";
-
-export declare function mountLoomInspirationHub(
-  container: HTMLElement,
-  initialProps: LoomInspirationHubProps,
-): LoomInspirationHubHandle;
-
 /* -------------------------------------------------------------------------- */
 /* Workspace Orchestration & Project State Controllers                        */
 /* -------------------------------------------------------------------------- */
 
-export type LoomChatTagKind = "agent" | "skill" | "mcp" | "quote" | "tab" | "thread" | "reasoning" | "canvas";
-export declare function serializeLoomChatTagReference(kind: LoomChatTagKind, name: string, id: string): string;
+export type LoomChatTagKind =
+  | "agent"
+  | "skill"
+  | "mcp"
+  | "quote"
+  | "tab"
+  | "thread"
+  | "reasoning"
+  | "canvas";
+export declare function serializeLoomChatTagReference(
+  kind: LoomChatTagKind,
+  name: string,
+  id: string,
+): string;
 export declare function formatReasoningChatTag(label: string, tagRefId: string): string;
 export declare function parseReasoningTagFilePath(refId: string): string;
-export declare function formatCanvasObjectReferenceText(reference: LoomCanvasObjectReference): string;
+export declare function formatCanvasObjectReferenceText(
+  reference: LoomCanvasObjectReference,
+): string;
 
 export interface LiveFocusPatch {
   agentId: string;
@@ -464,7 +495,14 @@ export interface LiveFocusPatch {
   activeView?: "canvas" | "file" | "none" | undefined;
   selectedNodeIds?: readonly string[] | undefined;
   activeFilePath?: string | undefined;
-  activeFileKind?: "document" | "reasoning" | "webpage" | "presentation" | "video" | "other" | undefined;
+  activeFileKind?:
+    | "document"
+    | "reasoning"
+    | "webpage"
+    | "presentation"
+    | "video"
+    | "other"
+    | undefined;
   activeSlideIndex?: number | undefined;
   activeSlideCount?: number | undefined;
   activeSlideTitle?: string | undefined;
@@ -472,7 +510,12 @@ export interface LiveFocusPatch {
 }
 
 export interface LoomWorkspaceFileSyncPort {
-  writeFile(input: { agentId: string; serverId?: string | undefined; path: string; text: string }): Promise<unknown>;
+  writeFile(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    path: string;
+    text: string;
+  }): Promise<unknown>;
   statFile(input: {
     agentId: string;
     serverId?: string | undefined;
@@ -531,8 +574,13 @@ export declare function aggregateBotProjectStats(
   projects: readonly LoomProjectSummary[],
   nowMs?: number,
 ): BotProjectDashboardStats;
-export declare function formatBreakdownSummary(breakdown?: LoomProjectDeliverableBreakdown, maxParts?: number): string;
-export declare function formatDeliverableBreakdownSummary(breakdown?: LoomProjectDeliverableBreakdown): string;
+export declare function formatBreakdownSummary(
+  breakdown?: LoomProjectDeliverableBreakdown,
+  maxParts?: number,
+): string;
+export declare function formatDeliverableBreakdownSummary(
+  breakdown?: LoomProjectDeliverableBreakdown,
+): string;
 
 export interface ResolvedReasoningAiContext {
   title: string;
@@ -593,9 +641,17 @@ export declare function readStoredOpenProjectIds(
   agentId: string,
   localServerId?: string,
 ): string[] | null;
-export declare function writeStoredOpenProjectIds(serverId: string, agentId: string, ids: readonly string[]): void;
+export declare function writeStoredOpenProjectIds(
+  serverId: string,
+  agentId: string,
+  ids: readonly string[],
+): void;
 export declare function readStoredActiveProjectId(serverId: string, agentId: string): string | null;
-export declare function writeStoredActiveProjectId(serverId: string, agentId: string, projectId: string): void;
+export declare function writeStoredActiveProjectId(
+  serverId: string,
+  agentId: string,
+  projectId: string,
+): void;
 export declare function sanitizeOpenProjectIds(
   candidates: readonly string[] | null,
   projects: readonly LoomProjectSummary[],
@@ -603,11 +659,19 @@ export declare function sanitizeOpenProjectIds(
   ensureActiveIfEmpty: boolean,
 ): string[];
 export declare function basenameOfWorkspacePath(filePath: string): string;
-export declare function resolveWorkspaceFileDisplayName(filePath: string, fallbackName?: string): string;
+export declare function resolveWorkspaceFileDisplayName(
+  filePath: string,
+  fallbackName?: string,
+): string;
 export declare function projectCanvasStateRelativePath(projectId: string): string;
-export declare function parseCanvasCardsFromStateJson(projectId: string, rawJson: string): LoomCanvasCardSummary[];
+export declare function parseCanvasCardsFromStateJson(
+  projectId: string,
+  rawJson: string,
+): LoomCanvasCardSummary[];
 export declare function parseCanvasSelectionEvent(event: Event): LoomSelectedCanvasNode[] | null;
-export declare function parseOpenFocusTargetEvent(event: Event): { projectId: string; filePath: string } | null;
+export declare function parseOpenFocusTargetEvent(
+  event: Event,
+): { projectId: string; filePath: string } | null;
 export declare function formatLoomFocusPrefix(target: LoomFocusTarget | null): string | null;
 
 export interface PendingCanvasTextTask {
@@ -643,22 +707,39 @@ export interface PendingPersonalAssetSaveDraft {
   reject?: ((error: Error) => void) | undefined;
 }
 
-export type NewWorkspaceArtifactKind = "document" | "reasoning" | "webpage" | "presentation" | "clip";
+export type NewWorkspaceArtifactKind =
+  | "document"
+  | "reasoning"
+  | "webpage"
+  | "presentation"
+  | "clip";
 
-export declare function readPersistedPendingTexts(agentId: string, projectId: string): PendingCanvasTextTask[];
+export declare function readPersistedPendingTexts(
+  agentId: string,
+  projectId: string,
+): PendingCanvasTextTask[];
 export declare function writePersistedPendingTexts(
   agentId: string,
   projectId: string,
   tasks: readonly PendingCanvasTextTask[],
 ): void;
-export declare function readPersistedPendingArtifacts(agentId: string, projectId: string): PendingCanvasArtifactTask[];
+export declare function readPersistedPendingArtifacts(
+  agentId: string,
+  projectId: string,
+): PendingCanvasArtifactTask[];
 export declare function writePersistedPendingArtifacts(
   agentId: string,
   projectId: string,
   tasks: readonly PendingCanvasArtifactTask[],
 ): void;
 export declare function reconcilePendingTextTasks<
-  TMessage extends { id: string; author: string; body: string; kind?: string | undefined; streaming?: boolean },
+  TMessage extends {
+    id: string;
+    author: string;
+    body: string;
+    kind?: string | undefined;
+    streaming?: boolean;
+  },
 >(input: {
   tasks: PendingCanvasTextTask[];
   messages: readonly TMessage[];
@@ -730,21 +811,6 @@ export declare function resolveSaveStatusLabel(
   isEn?: boolean,
 ): string;
 
-export interface LoomProjectDrawerHostProps {
-  open: boolean;
-  projectTitle: string;
-  meta: LoomProjectMeta;
-  readOnly?: boolean | undefined;
-  onClose: () => void;
-  onPatchMeta: (patch: Omit<LoomProjectMetaPatchInput, "serverId" | "agentId" | "projectId">) => Promise<void>;
-  onLocateCard: (cardId: string) => void;
-}
-
-export declare function mountLoomProjectDrawer(
-  container: HTMLElement,
-  initialProps: LoomProjectDrawerHostProps,
-): LoomPanelMountHandle<LoomProjectDrawerHostProps>;
-
 export type FigmaPluginSlug = "figma-context" | "figma" | "figma-console";
 
 export interface LoomFigmaMcpServerLike {
@@ -754,6 +820,8 @@ export interface LoomFigmaMcpServerLike {
   readonly args: readonly string[];
   readonly url: string;
   readonly enabled: boolean;
+  readonly oauthStatus?: "none" | "connected" | "reconnect" | undefined;
+  readonly healthStatus?: string | undefined;
 }
 
 export interface FigmaMcpOption {
@@ -791,13 +859,17 @@ export interface LoomFigmaImportModalHostProps {
   }) => Promise<void> | void;
   onStageUrlPrompt: (promptText: string) => void;
   onOpenPluginSetup: (slug: FigmaPluginSlug) => void;
+  onConnectMcpServer?: ((serverId: string) => Promise<void> | void) | undefined;
 }
 
 export declare const FIGMA_MCP_OPTIONS: readonly FigmaMcpOption[];
 export declare function bytesToBase64(bytes: Uint8Array): string;
 export declare function base64ToBytes(base64: string): Uint8Array;
 export declare function parseFigmaUrlInfo(rawUrl: string): ParsedFigmaUrlInfo;
-export declare function matchFigmaMcpServer(server: LoomFigmaMcpServerLike, option: FigmaMcpOption): boolean;
+export declare function matchFigmaMcpServer(
+  server: LoomFigmaMcpServerLike,
+  option: FigmaMcpOption,
+): boolean;
 export declare function buildFigmaUrlPrompt(input: {
   rawUrl: string;
   urlInfo: ParsedFigmaUrlInfo;
@@ -957,7 +1029,10 @@ export declare function mountLoomWebDetailWorkspace(
 ): LoomPanelMountHandle<LoomWebDetailWorkspaceProps>;
 
 export interface LoomVideoWorkspacePort extends LoomWorkspaceFileSyncPort {
-  listFiles(input: { agentId: string; serverId?: string | undefined }): Promise<LoomCanvasFileListResult>;
+  listFiles(input: {
+    agentId: string;
+    serverId?: string | undefined;
+  }): Promise<LoomCanvasFileListResult>;
   writeBase64File(input: {
     agentId: string;
     serverId?: string | undefined;

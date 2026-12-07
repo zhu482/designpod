@@ -14,6 +14,7 @@ import {
 } from "@blocksuite/blocks";
 import type { EdgelessEditor } from "@blocksuite/presets";
 import type { BlockModel, Doc, DocSnapshot } from "@blocksuite/store";
+import { isZhLocale, pickLocaleText } from "../locale-utils";
 import { reasoningDisplayName } from "./runtime";
 
 export interface LoomReasoningStats {
@@ -95,17 +96,17 @@ function readInlineLinks(textObj: unknown): Array<{ label: string; url: string }
   return links;
 }
 
-function shapeLabelCn(shapeType: unknown): string {
+function shapeLabel(shapeType: unknown, locale?: string | null): string {
   switch (shapeType) {
     case "diamond":
-      return "判断/菱形";
+      return pickLocaleText(locale, "判断/菱形", "Decision / Diamond");
     case "ellipse":
-      return "椭圆节点";
+      return pickLocaleText(locale, "椭圆节点", "Ellipse Node");
     case "triangle":
-      return "三角节点";
+      return pickLocaleText(locale, "三角节点", "Triangle Node");
     case "rect":
     default:
-      return "节点";
+      return pickLocaleText(locale, "节点", "Node");
   }
 }
 
@@ -121,6 +122,7 @@ function extractBlockTreeLines(
   indent = 0,
   collectedLinks: Array<{ title: string; url: string }> = [],
   collectedAttachments: Array<{ name: string; kind: string; caption?: string }> = [],
+  locale?: string | null,
 ): string[] {
   const pad = "  ".repeat(indent);
   const flavour = block.flavour;
@@ -176,35 +178,67 @@ function extractBlockTreeLines(
     const desc = typeof bm.description === "string" ? bm.description.trim() : "";
     if (url) {
       collectedLinks.push({ title, url });
-      lines.push(`${pad}- 链接：[${title}](${url})${desc ? ` — ${desc}` : ""}`);
+      lines.push(
+        pickLocaleText(
+          locale,
+          `${pad}- 链接：[${title}](${url})${desc ? ` — ${desc}` : ""}`,
+          `${pad}- Link: [${title}](${url})${desc ? ` — ${desc}` : ""}`,
+        ),
+      );
     }
   } else if (flavour === "affine:image") {
     const img = block as unknown as ImageBlockModel;
     const caption = typeof img.caption === "string" ? img.caption.trim() : "";
-    collectedAttachments.push({ name: caption || "白板图片", kind: "image", ...(caption ? { caption } : {}) });
-    lines.push(`${pad}- [图片] ${caption || "已嵌入参考图片（详见随附快照图）"}`);
+    const fallbackImg = pickLocaleText(locale, "白板图片", "Whiteboard image");
+    collectedAttachments.push({ name: caption || fallbackImg, kind: "image", ...(caption ? { caption } : {}) });
+    lines.push(
+      pickLocaleText(
+        locale,
+        `${pad}- [图片] ${caption || "已嵌入参考图片（详见随附快照图）"}`,
+        `${pad}- [Image] ${caption || "Embedded reference image (see attached snapshot)"}`,
+      ),
+    );
   } else if (flavour === "affine:attachment") {
     const att = block as unknown as AttachmentBlockModel;
-    const name = typeof att.name === "string" && att.name.trim() ? att.name.trim() : "未命名附件";
+    const name =
+      typeof att.name === "string" && att.name.trim()
+        ? att.name.trim()
+        : pickLocaleText(locale, "未命名附件", "Untitled attachment");
     const caption = typeof att.caption === "string" ? att.caption.trim() : "";
     collectedAttachments.push({ name, kind: att.type || "file", ...(caption ? { caption } : {}) });
-    lines.push(`${pad}- [附件] ${name}${caption ? `（${caption}）` : ""}`);
+    lines.push(
+      pickLocaleText(
+        locale,
+        `${pad}- [附件] ${name}${caption ? `（${caption}）` : ""}`,
+        `${pad}- [Attachment] ${name}${caption ? ` (${caption})` : ""}`,
+      ),
+    );
   } else if (flavour === "affine:edgeless-text") {
     const text = readYText(props.text);
     if (text) lines.push(`${pad}${text}`);
   }
 
   for (const child of block.children) {
-    lines.push(...extractBlockTreeLines(child, flavour === "affine:note" ? indent : indent + 1, collectedLinks, collectedAttachments));
+    lines.push(
+      ...extractBlockTreeLines(
+        child,
+        flavour === "affine:note" ? indent : indent + 1,
+        collectedLinks,
+        collectedAttachments,
+        locale,
+      ),
+    );
   }
   return lines;
 }
 
-function renderMindmapTree(node: MindmapNode, depth = 0): string[] {
-  const label = readYText((node.element as ShapeElementModel | undefined)?.text) || "(空节点)";
+function renderMindmapTree(node: MindmapNode, depth = 0, locale?: string | null): string[] {
+  const label =
+    readYText((node.element as ShapeElementModel | undefined)?.text) ||
+    pickLocaleText(locale, "(空节点)", "(Empty node)");
   const lines = [`${"  ".repeat(depth)}- ${label}`];
   for (const child of node.children ?? []) {
-    lines.push(...renderMindmapTree(child, depth + 1));
+    lines.push(...renderMindmapTree(child, depth + 1, locale));
   }
   return lines;
 }
@@ -221,13 +255,16 @@ export function extractReasoningAiContext(
   options?: {
     title?: string;
     selectedIds?: ReadonlySet<string> | null;
+    locale?: string | null;
   },
 ): ExtractedReasoningContext {
+  const locale = options?.locale;
+  const zh = isZhLocale(locale);
   const selectedIds = options?.selectedIds && options.selectedIds.size > 0 ? options.selectedIds : null;
   const includeId = (id: string) => !selectedIds || selectedIds.has(id);
 
   const rootTitle = readYText((doc.root as unknown as { title?: unknown } | null)?.title);
-  const title = options?.title?.trim() || rootTitle || "未命名白板";
+  const title = options?.title?.trim() || rootTitle || (zh ? "未命名白板" : "Untitled Whiteboard");
 
   const surface = getSurfaceBlock(doc);
   const collectedLinks: Array<{ title: string; url: string }> = [];
@@ -241,10 +278,10 @@ export function extractReasoningAiContext(
   const frames = frameBlocks
     .filter((frame) => includeId(frame.id))
     .map((frame) => {
-      const frameTitle = readYText(frame.title) || "未命名分区";
+      const frameTitle = readYText(frame.title) || (zh ? "未命名分区" : "Untitled Frame");
       const box = parseXYWH(frame.xywh);
       if (box) boxById.set(frame.id, box);
-      labelById.set(frame.id, `分区「${frameTitle}」`);
+      labelById.set(frame.id, zh ? `分区「${frameTitle}」` : `Frame "${frameTitle}"`);
       return { id: frame.id, title: frameTitle, box };
     });
 
@@ -265,11 +302,13 @@ export function extractReasoningAiContext(
         selectedIds.has(mm.id) ||
         [...mindmapMemberIds].some((memberId) => selectedIds.has(memberId));
       if (!anyMemberSelected) continue;
-      const rootLabel = readYText((mm.tree.element as ShapeElementModel | undefined)?.text) || "思维导图";
-      const lines = renderMindmapTree(mm.tree, 0);
+      const rootLabel =
+        readYText((mm.tree.element as ShapeElementModel | undefined)?.text) ||
+        (zh ? "思维导图" : "Mind Map");
+      const lines = renderMindmapTree(mm.tree, 0, locale);
       const box = parseXYWH(mm.xywh);
       if (box) boxById.set(mm.id, box);
-      labelById.set(mm.id, `导图「${rootLabel}」`);
+      labelById.set(mm.id, zh ? `导图「${rootLabel}」` : `Mind Map "${rootLabel}"`);
       // Also label individual mindmap nodes for connectors
       const registerNodeLabels = (node: MindmapNode) => {
         if (node.element?.id) {
@@ -290,9 +329,9 @@ export function extractReasoningAiContext(
   const noteSections: Array<{ id: string; title: string; body: string; box: RectBox | null }> = [];
   for (const note of noteModels) {
     if (!includeId(note.id)) continue;
-    const lines = extractBlockTreeLines(note, 0, collectedLinks, collectedAttachments).filter((l) => l.trim().length > 0);
+    const lines = extractBlockTreeLines(note, 0, collectedLinks, collectedAttachments, locale).filter((l) => l.trim().length > 0);
     if (lines.length === 0) continue;
-    const firstLine = (lines[0] ?? "便签").replace(/^#+\s*/, "").replace(/^[-*]\s*/, "").slice(0, 40);
+    const firstLine = (lines[0] ?? (zh ? "便签" : "Note")).replace(/^#+\s*/, "").replace(/^[-*]\s*/, "").slice(0, 40);
     const box = parseXYWH(note.xywh);
     if (box) boxById.set(note.id, box);
     labelById.set(note.id, firstLine);
@@ -302,9 +341,9 @@ export function extractReasoningAiContext(
   const edgelessTextModels = doc.getBlocksByFlavour("affine:edgeless-text").map((b) => b.model);
   for (const et of edgelessTextModels) {
     if (!includeId(et.id)) continue;
-    const lines = extractBlockTreeLines(et, 0, collectedLinks, collectedAttachments).filter((l) => l.trim().length > 0);
+    const lines = extractBlockTreeLines(et, 0, collectedLinks, collectedAttachments, locale).filter((l) => l.trim().length > 0);
     if (lines.length === 0) continue;
-    const firstLine = (lines[0] ?? "文字").slice(0, 40);
+    const firstLine = (lines[0] ?? (zh ? "文字" : "Text")).slice(0, 40);
     const box = parseXYWH((et as unknown as { xywh?: unknown }).xywh);
     if (box) boxById.set(et.id, box);
     labelById.set(et.id, firstLine);
@@ -321,7 +360,7 @@ export function extractReasoningAiContext(
     const bmTitle = (typeof bm.title === "string" && bm.title.trim()) || url;
     if (url) {
       collectedLinks.push({ title: bmTitle, url });
-      labelById.set(bm.id, `链接「${bmTitle}」`);
+      labelById.set(bm.id, zh ? `链接「${bmTitle}」` : `Link "${bmTitle}"`);
     }
   }
   for (const imgEntry of doc.getBlocksByFlavour("affine:image")) {
@@ -330,18 +369,24 @@ export function extractReasoningAiContext(
     const parentFlavour = doc.getParent(img)?.flavour;
     if (parentFlavour === "affine:note") continue;
     const caption = typeof img.caption === "string" ? img.caption.trim() : "";
-    collectedAttachments.push({ name: caption || "白板图片", kind: "image", ...(caption ? { caption } : {}) });
-    labelById.set(img.id, caption || "白板图片");
+    const imgLabel = caption || (zh ? "白板图片" : "Whiteboard image");
+    collectedAttachments.push({ name: imgLabel, kind: "image", ...(caption ? { caption } : {}) });
+    labelById.set(img.id, imgLabel);
   }
   for (const attEntry of doc.getBlocksByFlavour("affine:attachment")) {
     const att = attEntry.model as AttachmentBlockModel;
     if (!includeId(att.id)) continue;
     const parentFlavour = doc.getParent(att)?.flavour;
     if (parentFlavour === "affine:note") continue;
-    const name = typeof att.name === "string" && att.name.trim() ? att.name.trim() : "未命名附件";
+    const name =
+      typeof att.name === "string" && att.name.trim()
+        ? att.name.trim()
+        : zh
+          ? "未命名附件"
+          : "Untitled attachment";
     const caption = typeof att.caption === "string" ? att.caption.trim() : "";
     collectedAttachments.push({ name, kind: att.type || "file", ...(caption ? { caption } : {}) });
-    labelById.set(att.id, `附件「${name}」`);
+    labelById.set(att.id, zh ? `附件「${name}」` : `Attachment "${name}"`);
   }
 
   // 4. Standalone shapes & text elements
@@ -355,7 +400,7 @@ export function extractReasoningAiContext(
       if (mindmapMemberIds.has(shape.id)) continue;
       if (!includeId(shape.id)) continue;
       const text = readYText(shape.text);
-      const kind = shapeLabelCn(shape.shapeType);
+      const kind = shapeLabel(shape.shapeType, locale);
       const box = parseXYWH(shape.xywh);
       if (box) boxById.set(shape.id, box);
       const label = text || `${kind}(${shape.id.slice(0, 4)})`;
@@ -390,13 +435,30 @@ export function extractReasoningAiContext(
         const dstSelected = conn.target?.id && selectedIds?.has(conn.target.id);
         if (!srcSelected && !dstSelected) continue;
       }
-      const sourceLabel = conn.source?.id ? labelById.get(conn.source.id) ?? `元素(${conn.source.id.slice(0, 4)})` : "起点";
-      const targetLabel = conn.target?.id ? labelById.get(conn.target.id) ?? `元素(${conn.target.id.slice(0, 4)})` : "终点";
+      const fallbackItem = zh ? "元素" : "Element";
+      const sourceLabel = conn.source?.id
+        ? labelById.get(conn.source.id) ?? `${fallbackItem}(${conn.source.id.slice(0, 4)})`
+        : zh
+          ? "起点"
+          : "Start";
+      const targetLabel = conn.target?.id
+        ? labelById.get(conn.target.id) ?? `${fallbackItem}(${conn.target.id.slice(0, 4)})`
+        : zh
+          ? "终点"
+          : "End";
       const connText = readYText(conn.text);
       if (connText) {
-        connectorLines.push(`- 「${sourceLabel}」 ──(${connText})──> 「${targetLabel}」`);
+        connectorLines.push(
+          zh
+            ? `- 「${sourceLabel}」 ──(${connText})──> 「${targetLabel}」`
+            : `- "${sourceLabel}" ──(${connText})──> "${targetLabel}"`,
+        );
       } else {
-        connectorLines.push(`- 「${sourceLabel}」 ──> 「${targetLabel}」`);
+        connectorLines.push(
+          zh
+            ? `- 「${sourceLabel}」 ──> 「${targetLabel}」`
+            : `- "${sourceLabel}" ──> "${targetLabel}"`,
+        );
       }
     }
   }
@@ -416,24 +478,28 @@ export function extractReasoningAiContext(
   };
 
   const md: string[] = [];
-  md.push(`# 白板：${title}${selectedIds ? "（局部选中范围）" : ""}`);
+  md.push(
+    zh
+      ? `# 白板：${title}${selectedIds ? "（局部选中范围）" : ""}`
+      : `# Whiteboard: ${title}${selectedIds ? " (Selected region)" : ""}`,
+  );
 
   const statSummaryParts: string[] = [];
-  if (stats.mindmaps) statSummaryParts.push(`${stats.mindmaps} 个导图`);
-  if (stats.notes) statSummaryParts.push(`${stats.notes} 条便签/笔记`);
-  if (stats.shapes) statSummaryParts.push(`${stats.shapes} 个图形节点`);
-  if (stats.connectors) statSummaryParts.push(`${stats.connectors} 条连线`);
-  if (stats.frames) statSummaryParts.push(`${stats.frames} 个分区`);
-  if (stats.links) statSummaryParts.push(`${stats.links} 个链接`);
-  if (stats.attachments) statSummaryParts.push(`${stats.attachments} 个附件/图片`);
-  if (stats.drawings) statSummaryParts.push(`${stats.drawings} 笔手绘草图`);
+  if (stats.mindmaps) statSummaryParts.push(zh ? `${stats.mindmaps} 个导图` : `${stats.mindmaps} mind maps`);
+  if (stats.notes) statSummaryParts.push(zh ? `${stats.notes} 条便签/笔记` : `${stats.notes} notes`);
+  if (stats.shapes) statSummaryParts.push(zh ? `${stats.shapes} 个图形节点` : `${stats.shapes} shapes`);
+  if (stats.connectors) statSummaryParts.push(zh ? `${stats.connectors} 条连线` : `${stats.connectors} connectors`);
+  if (stats.frames) statSummaryParts.push(zh ? `${stats.frames} 个分区` : `${stats.frames} frames`);
+  if (stats.links) statSummaryParts.push(zh ? `${stats.links} 个链接` : `${stats.links} links`);
+  if (stats.attachments) statSummaryParts.push(zh ? `${stats.attachments} 个附件/图片` : `${stats.attachments} attachments/images`);
+  if (stats.drawings) statSummaryParts.push(zh ? `${stats.drawings} 笔手绘草图` : `${stats.drawings} freehand strokes`);
 
   if (statSummaryParts.length > 0) {
-    md.push(`> 内容概览：${statSummaryParts.join(" · ")}`);
+    md.push(zh ? `> 内容概览：${statSummaryParts.join(" · ")}` : `> Summary: ${statSummaryParts.join(" · ")}`);
   }
 
   if (frames.length > 0) {
-    md.push("", "## 分区结构");
+    md.push("", zh ? "## 分区结构" : "## Frames");
     for (const frame of frames) {
       const members: string[] = [];
       for (const [elId, box] of boxById.entries()) {
@@ -443,47 +509,51 @@ export function extractReasoningAiContext(
           if (label) members.push(label);
         }
       }
-      md.push(`- **${frame.title}**${members.length > 0 ? `：包含 ${members.join("、")}` : ""}`);
+      md.push(
+        zh
+          ? `- **${frame.title}**${members.length > 0 ? `：包含 ${members.join("、")}` : ""}`
+          : `- **${frame.title}**${members.length > 0 ? `: contains ${members.join(", ")}` : ""}`,
+      );
     }
   }
 
   if (mindmapSections.length > 0) {
-    md.push("", "## 思维导图");
+    md.push("", zh ? "## 思维导图" : "## Mind Maps");
     for (const mm of mindmapSections) {
       md.push(...mm.lines, "");
     }
   }
 
   if (shapeItems.length > 0 || freeTextItems.length > 0) {
-    md.push("", "## 流程图节点与文字");
+    md.push("", zh ? "## 流程图节点与文字" : "## Diagram Nodes & Text");
     for (const item of shapeItems) {
       md.push(`- [${item.kind}] ${item.text}`);
     }
     for (const item of freeTextItems) {
-      md.push(`- [文字] ${item.text}`);
+      md.push(`- [${zh ? "文字" : "Text"}] ${item.text}`);
     }
   }
 
   if (connectorLines.length > 0) {
-    md.push("", "## 节点连线与逻辑流向", ...connectorLines);
+    md.push("", zh ? "## 节点连线与逻辑流向" : "## Connectors & Flow", ...connectorLines);
   }
 
   if (noteSections.length > 0) {
-    md.push("", "## 便签与说明内容");
+    md.push("", zh ? "## 便签与说明内容" : "## Notes");
     for (const note of noteSections) {
       md.push(note.body, "");
     }
   }
 
   if (uniqueLinks.length > 0) {
-    md.push("", "## 参考链接");
+    md.push("", zh ? "## 参考链接" : "## Links");
     for (const link of uniqueLinks) {
       md.push(`- [${link.title}](${link.url})`);
     }
   }
 
   if (collectedAttachments.length > 0) {
-    md.push("", "## 附件与嵌入图片");
+    md.push("", zh ? "## 附件与嵌入图片" : "## Attachments & Images");
     for (const att of collectedAttachments) {
       md.push(`- ${att.name} (${att.kind})${att.caption ? ` — ${att.caption}` : ""}`);
     }
@@ -492,14 +562,16 @@ export function extractReasoningAiContext(
   if (brushCount > 0) {
     md.push(
       "",
-      "## 手绘草图提示",
-      `- 白板包含 ${brushCount} 笔手绘草图与视觉标注，请结合随附的高清白板快照图一并理解页面结构、圈选重点与视觉意图。`,
+      zh ? "## 手绘草图提示" : "## Freehand Sketches",
+      zh
+        ? `- 白板包含 ${brushCount} 笔手绘草图与视觉标注，请结合随附的高清白板快照图一并理解页面结构、圈选重点与视觉意图。`
+        : `- The whiteboard contains ${brushCount} freehand strokes and annotations; use the attached high-resolution snapshot to interpret structure and visual highlights.`,
     );
   }
 
   const hasContent = statSummaryParts.length > 0;
   if (!hasContent) {
-    md.push("", "（当前白板暂无内容）");
+    md.push("", zh ? "（当前白板暂无内容）" : "(No content on this whiteboard yet)");
   }
 
   return {
@@ -510,15 +582,16 @@ export function extractReasoningAiContext(
   };
 }
 
-export function formatReasoningStatsBadge(stats: LoomReasoningStats): string {
+export function formatReasoningStatsBadge(stats: LoomReasoningStats, locale?: string | null): string {
+  const zh = isZhLocale(locale);
   const parts: string[] = [];
-  if (stats.mindmaps > 0) parts.push(`${stats.mindmaps} 导图`);
-  if (stats.notes > 0) parts.push(`${stats.notes} 便签`);
-  if (stats.shapes > 0) parts.push(`${stats.shapes} 节点`);
-  if (stats.connectors > 0) parts.push(`${stats.connectors} 连线`);
-  if (stats.links > 0) parts.push(`${stats.links} 链接`);
-  if (stats.attachments > 0) parts.push(`${stats.attachments} 附件`);
-  if (stats.drawings > 0) parts.push(`手绘`);
+  if (stats.mindmaps > 0) parts.push(zh ? `${stats.mindmaps} 导图` : `${stats.mindmaps} maps`);
+  if (stats.notes > 0) parts.push(zh ? `${stats.notes} 便签` : `${stats.notes} notes`);
+  if (stats.shapes > 0) parts.push(zh ? `${stats.shapes} 节点` : `${stats.shapes} shapes`);
+  if (stats.connectors > 0) parts.push(zh ? `${stats.connectors} 连线` : `${stats.connectors} links`);
+  if (stats.links > 0) parts.push(zh ? `${stats.links} 链接` : `${stats.links} URLs`);
+  if (stats.attachments > 0) parts.push(zh ? `${stats.attachments} 附件` : `${stats.attachments} files`);
+  if (stats.drawings > 0) parts.push(zh ? `手绘` : `sketches`);
   return parts.slice(0, 4).join(" · ");
 }
 
@@ -747,15 +820,15 @@ function collectNoteRenderLines(block: BlockModel, isDark: boolean, depth = 0): 
     lines.push({ text: "", font: `400 12px ${FONT_STACK}`, lineHeight: 12, indent, isDivider: true });
   } else if (flavour === "affine:bookmark") {
     const bm = block as unknown as BookmarkBlockModel;
-    const label = (typeof bm.title === "string" && bm.title.trim()) || (typeof bm.url === "string" ? bm.url : "链接");
+    const label = (typeof bm.title === "string" && bm.title.trim()) || (typeof bm.url === "string" ? bm.url : "Link");
     lines.push({ text: `🔗 ${label}`, font: `500 13px ${FONT_STACK}`, lineHeight: 20, indent, color: linkColor });
   } else if (flavour === "affine:attachment") {
     const att = block as unknown as AttachmentBlockModel;
-    const label = (typeof att.name === "string" && att.name.trim()) || "附件";
+    const label = (typeof att.name === "string" && att.name.trim()) || "Attachment";
     lines.push({ text: `📎 ${label}`, font: `500 13px ${FONT_STACK}`, lineHeight: 20, indent, color: mutedColor });
   } else if (flavour === "affine:image") {
     const img = block as unknown as ImageBlockModel;
-    const caption = typeof img.caption === "string" && img.caption.trim() ? img.caption.trim() : "图片";
+    const caption = typeof img.caption === "string" && img.caption.trim() ? img.caption.trim() : "Image";
     lines.push({ text: `🖼 ${caption}`, font: `500 13px ${FONT_STACK}`, lineHeight: 20, indent, color: mutedColor });
   } else if (flavour === "affine:edgeless-text") {
     const text = readYText(props.text);
@@ -879,7 +952,7 @@ async function decodeImageBlockSource(
 
 export async function captureReasoningSnapshotPng(
   editor: EdgelessEditor,
-  options?: { selectedOnly?: boolean },
+  options?: { selectedOnly?: boolean; locale?: string | null },
 ): Promise<{ blob: Blob; base64: string; width: number; height: number } | null> {
   try {
     const host = editor.host;
@@ -1064,7 +1137,7 @@ export async function captureReasoningSnapshotPng(
 
     // 2. Frames (background grouping containers)
     for (const { model, box } of frames) {
-      const frameTitle = readYText(model.title) || "未命名分区";
+      const frameTitle = readYText(model.title) || pickLocaleText(options?.locale, "未命名分区", "Untitled Frame");
       ctx.save();
       drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 12);
       ctx.fillStyle = isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(241, 245, 249, 0.55)";
@@ -1114,7 +1187,7 @@ export async function captureReasoningSnapshotPng(
 
     // 6. Top-level bookmarks & attachments
     for (const { model, box } of bookmarks) {
-      const label = (typeof model.title === "string" && model.title.trim()) || model.url || "链接";
+      const label = (typeof model.title === "string" && model.title.trim()) || model.url || pickLocaleText(options?.locale, "链接", "Link");
       const url = typeof model.url === "string" ? model.url : "";
       ctx.save();
       drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 10);
@@ -1136,7 +1209,7 @@ export async function captureReasoningSnapshotPng(
     }
 
     for (const { model, box } of attachments) {
-      const label = (typeof model.name === "string" && model.name.trim()) || "附件";
+      const label = (typeof model.name === "string" && model.name.trim()) || pickLocaleText(options?.locale, "附件", "Attachment");
       ctx.save();
       drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 10);
       ctx.fillStyle = isDark ? "#202127" : "#f8fafc";
@@ -1233,7 +1306,11 @@ function collectSnapshotBlockTexts(node: unknown, out: string[]): void {
  * Fast, pure-data miniature preview renderer directly from a persisted BlockSuite DocSnapshot.
  * Used as an instant fit-to-view fallback for cards whose on-disk PNG is missing or stale.
  */
-export function renderReasoningSnapshotFallbackDataUrl(snapshot: unknown, isDark = false): string | null {
+export function renderReasoningSnapshotFallbackDataUrl(
+  snapshot: unknown,
+  isDark = false,
+  locale?: string | null,
+): string | null {
   if (typeof document === "undefined" || !snapshot || typeof snapshot !== "object") return null;
   const blocksRoot = (snapshot as { blocks?: { children?: unknown[] } }).blocks;
   const topChildren = Array.isArray(blocksRoot?.children) ? blocksRoot.children : [];
@@ -1253,7 +1330,7 @@ export function renderReasoningSnapshotFallbackDataUrl(snapshot: unknown, isDark
       const box = parseXYWH(item.props?.xywh);
       if (box) {
         boxes.push(box);
-        frames.push({ box, title: readSnapshotDeltaText(item.props?.title) || "分区" });
+        frames.push({ box, title: readSnapshotDeltaText(item.props?.title) || pickLocaleText(locale, "分区", "Frame") });
       }
     } else if (item.flavour === "affine:note") {
       const lines: string[] = [];
@@ -1455,14 +1532,18 @@ export function renderReasoningSnapshotFallbackDataUrl(snapshot: unknown, isDark
   }
 }
 
-export function parseReasoningFileEnvelope(rawText: string, filePath?: string): LoomReasoningFileEnvelope | null {
+export function parseReasoningFileEnvelope(
+  rawText: string,
+  filePath?: string,
+  locale?: string | null,
+): LoomReasoningFileEnvelope | null {
   if (!rawText || !rawText.trim()) return null;
   try {
     const parsed = JSON.parse(rawText) as Partial<LoomReasoningFileEnvelope>;
     if (parsed && parsed.format === "loom-reasoning-v1" && parsed.snapshot && typeof parsed.snapshot === "object") {
       return {
         format: "loom-reasoning-v1",
-        title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title : reasoningDisplayName(filePath ?? ""),
+        title: typeof parsed.title === "string" && parsed.title.trim() ? parsed.title : reasoningDisplayName(filePath ?? "", locale),
         updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
         snapshot: parsed.snapshot,
         ...(parsed.assets && typeof parsed.assets === "object" ? { assets: parsed.assets } : {}),

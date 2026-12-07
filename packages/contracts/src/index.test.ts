@@ -179,14 +179,26 @@ describe("contracts", () => {
       needsRouting: false,
       needsGateway: false,
       needsProject: false,
+      needsResourceName: false,
       routingReady: true,
     });
     expect(modelRoutingForm(["accountId", "gatewayId"], { accountId: "acct" })).toEqual({
       needsRouting: true,
       needsGateway: true,
       needsProject: false,
+      needsResourceName: false,
       routingReady: false,
     });
+    expect(modelRoutingForm(["resourceName"], { resourceName: "my-azure" })).toEqual({
+      needsRouting: true,
+      needsGateway: false,
+      needsProject: false,
+      needsResourceName: true,
+      routingReady: true,
+    });
+    expect(modelRoutingReady(["resourceName"], { resourceName: "https://evil.example.com" })).toBe(
+      false,
+    );
     expect(modelRoutingReady(["accountId"], { accountId: " acct " })).toBe(true);
     expect(modelRoutingReady(["accountId", "gatewayId"], { accountId: "acct" })).toBe(false);
     expect(modelRoutingReady(["accountId"], { accountId: "acct/x" })).toBe(false);
@@ -205,7 +217,7 @@ describe("contracts", () => {
     ).toBe(false);
   });
 
-  it.each(["accountId", "gatewayId", "projectId", "region"])(
+  it.each(["accountId", "gatewayId", "projectId", "region", "resourceName"])(
     "accepts a routing-only %s update only for a targeted connection",
     (field) => {
       const input = { provider: "example-provider", [field]: "example-route" };
@@ -274,7 +286,7 @@ describe("contracts", () => {
 
   it("parses bot create input", () => {
     const parsed = CreateBotInput.parse({ name: "Chief" });
-    expect(parsed.notifyOnFinish).toBe(true);
+    expect(parsed.notifyOnFinish).toBeUndefined();
     expect(parsed.avatarFamily).toBeUndefined();
     expect(parsed.computerMode).toBeUndefined();
     expect(CreateBotInput.parse({ name: "Chief", computerMode: "dedicated" }).computerMode).toBe(

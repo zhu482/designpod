@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Image as ImageIcon, Sparkles } from "lucide-react";
 import { useState } from "react";
@@ -8,12 +9,7 @@ function MiniAnchorThumb({ src }: { src: string }) {
   return (
     <span className="inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-card bg-muted text-muted-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:shadow-none">
       {!failed ? (
-        <img
-          src={src}
-          alt=""
-          className="size-full object-cover"
-          onError={() => setFailed(true)}
-        />
+        <img src={src} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
       ) : (
         <ImageIcon className="size-3.5 opacity-60" />
       )}
@@ -25,13 +21,8 @@ function MiniAnchorThumb({ src }: { src: string }) {
  * Compact Creative Habits card inside `助手主页` (WorkspaceHubPanel).
  * Sits cleanly beneath the 3 metric cards without pushing the project list off-screen.
  */
-export function LoomBotHabitsCard({
-  botId,
-  onOpen,
-}: {
-  botId: string;
-  onOpen: () => void;
-}) {
+export function LoomBotHabitsCard({ botId, onOpen }: { botId: string; onOpen: () => void }) {
+  const { t } = useLingui();
   const habitsQuery = useQuery({
     queryKey: ["loom", "bot-habits", botId],
     queryFn: () => getLoomBotHabits(botId),
@@ -43,24 +34,29 @@ export function LoomBotHabitsCard({
   const thumbnails = summary?.previewThumbnails ?? [];
   const pendingCount = summary?.pendingCount ?? 0;
 
-  let subtitle = "设置偏好的画风、规矩与出图比例";
+  let subtitle = t`Configure preferred visual styles, rules, and aspect ratios`;
   if (summary) {
     if (pendingCount > 0) {
-      subtitle = `${pendingCount} 条新总结的偏好等你确认`;
+      subtitle = t`${pendingCount} newly summarized preferences awaiting confirmation`;
     } else {
       const parts: string[] = [];
-      if (summary.confirmedBoardsCount > 0) parts.push(`${summary.confirmedBoardsCount} 组画风`);
-      if (summary.confirmedRulesCount > 0) parts.push(`${summary.confirmedRulesCount} 条规矩`);
+      if (summary.confirmedBoardsCount > 0) {
+        parts.push(t`${summary.confirmedBoardsCount} style boards`);
+      }
+      if (summary.confirmedRulesCount > 0) {
+        parts.push(t`${summary.confirmedRulesCount} rules`);
+      }
       if (parts.length < 2 && summary.topSkillsCount > 0) {
-        parts.push(`${summary.topSkillsCount} 个顺手技能`);
+        parts.push(t`${summary.topSkillsCount} frequent skills`);
       }
       if (overview?.toolbox.defaults.imageRatio) {
-        parts.push(`默认 ${overview.toolbox.defaults.imageRatio}`);
+        const ratio = overview.toolbox.defaults.imageRatio;
+        parts.push(t`Default ${ratio}`);
       }
       if (parts.length > 0) {
         subtitle = parts.join(" · ");
       } else if (summary.certifiedImageCount > 0) {
-        subtitle = `资料库有 ${summary.certifiedImageCount} 张图，可一键总结画风`;
+        subtitle = t`${summary.certifiedImageCount} images in Library ready for style summary`;
       }
     }
   }
@@ -87,8 +83,8 @@ export function LoomBotHabitsCard({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-foreground">创作习惯</div>
-          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{subtitle}</p>
+          <div className="truncate text-body-sm font-semibold text-foreground">{t`Creative Habits`}</div>
+          <p className="mt-0.5 truncate text-caption text-muted-foreground">{subtitle}</p>
         </div>
       </div>
 
@@ -96,16 +92,16 @@ export function LoomBotHabitsCard({
         {pendingCount > 0 ? (
           <span
             data-testid="hub-habits-pending-badge"
-            className="inline-flex items-center rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium tabular-nums text-primary-foreground"
+            className="inline-flex items-center rounded-full bg-primary px-2 py-0.5 text-caption font-medium tabular-nums text-primary-foreground"
           >
-            {pendingCount} 待确认
+            {t`${pendingCount} pending`}
           </span>
         ) : summary &&
           summary.confirmedBoardsCount === 0 &&
           summary.confirmedRulesCount === 0 &&
           summary.certifiedImageCount > 0 ? (
-          <span className="inline-flex items-center rounded-full border border-border/70 bg-card px-2 py-0.5 text-[11px] font-medium text-foreground">
-            去总结
+          <span className="inline-flex items-center rounded-full border border-border/70 bg-card px-2 py-0.5 text-caption font-medium text-foreground">
+            {t`Summarize`}
           </span>
         ) : null}
         <ChevronRight className="size-3.5 opacity-75" />

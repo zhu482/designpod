@@ -65,7 +65,14 @@ vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray, ...values: unknown[]) =>
     parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
   return {
-    useLingui: () => ({ t, i18n: { locale: "zh-CN" } }),
+    useLingui: () => ({
+      t,
+      i18n: {
+        locale: "zh-CN",
+        _: (descriptor: { message?: string } | string) =>
+          typeof descriptor === "string" ? descriptor : (descriptor.message ?? ""),
+      },
+    }),
     Trans: ({ children }: { children?: ReactNode }) => children,
   };
 });
@@ -254,20 +261,19 @@ describe("LoomAgentDockOverlay", () => {
       await act(async () => {
         imageBtn?.click();
       });
-      expect(view.container.querySelector('[data-testid="agent-dock-lightbox"]')).toBeTruthy();
+      expect(document.querySelector('[data-testid="agent-dock-lightbox"]')).toBeTruthy();
       await act(async () => {
-        view.container.querySelector<HTMLButtonElement>('button[aria-label="关闭大图"]')?.click();
+        document.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')?.click();
       });
 
       // Type and send a message via the shared canvas Composer
       expect(view.container.querySelector('[data-testid="composer-bar"]')).toBeTruthy();
       expect(view.container.querySelector('[data-testid="composer-plus-trigger"]')).toBeTruthy();
-      const input = view.container.querySelector<HTMLTextAreaElement>(
-        '[data-testid="composer-bar"] textarea[name="chat-message"]',
+      const input = view.container.querySelector<HTMLDivElement & { value: string }>(
+        '[data-testid="composer-bar"] [data-testid="composer-input"]',
       )!;
       await act(async () => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-        setter?.call(input, "按这个方向继续");
+        input.value = "按这个方向继续";
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
       const sendBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
@@ -286,7 +292,9 @@ describe("LoomAgentDockOverlay", () => {
 
       // Jump to main window
       await act(async () => {
-        view.container.querySelector<HTMLButtonElement>('[data-testid="agent-dock-open-main"]')?.click();
+        view.container
+          .querySelector<HTMLButtonElement>('[data-testid="agent-dock-open-main"]')
+          ?.click();
       });
       expect(view.onOpenInMain).toHaveBeenCalledWith("bot-1");
     } finally {
@@ -307,28 +315,27 @@ describe("LoomAgentDockOverlay", () => {
       await act(async () => seat1.click());
       await act(flush);
 
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-      let input = view.container.querySelector<HTMLTextAreaElement>(
-        '[data-testid="composer-bar"] textarea[name="chat-message"]',
+      let input = view.container.querySelector<HTMLDivElement & { value: string }>(
+        '[data-testid="composer-bar"] [data-testid="composer-input"]',
       )!;
       await act(async () => {
-        setter?.call(input, "Chief 的草稿");
+        input.value = "Chief 的草稿";
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
 
       // Switch directly to bot-2 on vertical rail
       await act(async () => seat2.click());
       await act(flush);
-      input = view.container.querySelector<HTMLTextAreaElement>(
-        '[data-testid="composer-bar"] textarea[name="chat-message"]',
+      input = view.container.querySelector<HTMLDivElement & { value: string }>(
+        '[data-testid="composer-bar"] [data-testid="composer-input"]',
       )!;
       expect(input.value).toBe("");
 
       // Switch back to bot-1 -> draft preserved via shared composer-draft store
       await act(async () => seat1.click());
       await act(flush);
-      input = view.container.querySelector<HTMLTextAreaElement>(
-        '[data-testid="composer-bar"] textarea[name="chat-message"]',
+      input = view.container.querySelector<HTMLDivElement & { value: string }>(
+        '[data-testid="composer-bar"] [data-testid="composer-input"]',
       )!;
       expect(input.value).toBe("Chief 的草稿");
 
@@ -336,7 +343,9 @@ describe("LoomAgentDockOverlay", () => {
       await act(async () => seat2.click());
       await act(flush);
       await act(async () => {
-        view.container.querySelector<HTMLButtonElement>('[data-testid="agent-dock-more-btn"]')?.click();
+        view.container
+          .querySelector<HTMLButtonElement>('[data-testid="agent-dock-more-btn"]')
+          ?.click();
       });
       await act(async () => {
         view.container
@@ -348,7 +357,9 @@ describe("LoomAgentDockOverlay", () => {
       expect(view.container.querySelector('[data-testid="agent-dock-seat-bot-2"]')).toBeNull();
 
       await act(async () => {
-        view.container.querySelector<HTMLButtonElement>('[data-testid="agent-dock-add-btn"]')?.click();
+        view.container
+          .querySelector<HTMLButtonElement>('[data-testid="agent-dock-add-btn"]')
+          ?.click();
       });
       const addItem = view.container.querySelector<HTMLButtonElement>(
         '[data-testid="agent-dock-add-item-bot-2"]',
@@ -377,7 +388,9 @@ describe("LoomAgentDockOverlay", () => {
       expect(handle).toBeTruthy();
 
       await act(async () => {
-        handle.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientY: 500, button: 0 }));
+        handle.dispatchEvent(
+          new MouseEvent("pointerdown", { bubbles: true, clientY: 500, button: 0 }),
+        );
       });
       await act(async () => {
         window.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientY: 250 }));
@@ -390,7 +403,9 @@ describe("LoomAgentDockOverlay", () => {
       expect(agentDockPreference.get().offsetYPercent).toBe(25);
 
       await act(async () => {
-        handle.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientY: 250, button: 0 }));
+        handle.dispatchEvent(
+          new MouseEvent("pointerdown", { bubbles: true, clientY: 250, button: 0 }),
+        );
       });
       await act(async () => {
         window.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientY: 50 }));

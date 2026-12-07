@@ -1,3 +1,5 @@
+import { i18n as coreI18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type {
   Bot,
@@ -6,12 +8,16 @@ import type {
   ModelCatalogEntry,
   ThinkingLevel,
 } from "@opendesignbot/contracts";
-import { BUILTIN_TOOL_NAMES, BOT_NAME_MAX_LENGTH, resolveBotAvatarSet } from "@opendesignbot/contracts";
+import {
+  BOT_NAME_MAX_LENGTH,
+  BUILTIN_TOOL_NAMES,
+  resolveBotAvatarSet,
+} from "@opendesignbot/contracts";
 import { botModelState, modelOptionKey } from "@opendesignbot/core";
 import { localizeModelEntry } from "@opendesignbot/i18n/model-provider";
 import { Button, Input, Switch, Textarea } from "@opendesignbot/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LucideIcon as LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   Bell,
   BookOpen,
@@ -43,7 +49,6 @@ import {
   saveLoomBotDisabledSkills,
 } from "../../../lib/loom/loom-api-client";
 import { getLoomBotHabits } from "../../../lib/loom/loom-habits-client";
-import { LoomBotHabitsPanel } from "./LoomBotHabitsPanel";
 import { lazyComponent } from "../../../lib/platform/preload-recovery";
 import { useSpaceQueries } from "../../../lib/query/query";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
@@ -52,6 +57,7 @@ import { KnowledgeSection } from "../../space/KnowledgeSection";
 import { AvatarStudioPopover } from "../bots/avatar-studio-popover";
 import { ModelRow, SwitchRow, VoiceRow } from "../bots/bot-settings-sections";
 import { InstructionSettings } from "../bots/instruction-settings";
+import { LoomBotHabitsPanel } from "./LoomBotHabitsPanel";
 
 const ScratchpadSection = lazyComponent(() =>
   import("../../space/ScratchpadSection").then((m) => m.ScratchpadSection),
@@ -67,24 +73,48 @@ export type BotSettingsSubView =
   | "permissions"
   | "advanced";
 
-export const BOT_SETTINGS_SUBVIEW_LABELS: Record<Exclude<BotSettingsSubView, "main">, string> = {
-  instructions: "指令",
-  habits: "创作习惯",
-  memory: "记忆",
-  skills: "技能",
-  files: "文件",
-  permissions: "权限与工具",
-  advanced: "高级",
+const BOT_SETTINGS_SUBVIEW_MESSAGES = {
+  instructions: msg`Instructions`,
+  habits: msg`Creative Habits`,
+  memory: msg`Memory`,
+  skills: msg`Skills`,
+  files: msg`Files`,
+  permissions: msg`Permissions & Tools`,
+  advanced: msg`Advanced`,
 };
 
-function formatSkillSourceLabel(source: string): string {
+export const BOT_SETTINGS_SUBVIEW_LABELS: Record<Exclude<BotSettingsSubView, "main">, string> = {
+  get instructions() {
+    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.instructions);
+  },
+  get habits() {
+    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.habits);
+  },
+  get memory() {
+    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.memory);
+  },
+  get skills() {
+    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.skills);
+  },
+  get files() {
+    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.files);
+  },
+  get permissions() {
+    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.permissions);
+  },
+  get advanced() {
+    return coreI18n._(BOT_SETTINGS_SUBVIEW_MESSAGES.advanced);
+  },
+};
+
+function formatSkillSourceLabel(source: string, t: ReturnType<typeof useLingui>["t"]): string {
   switch (source) {
     case "builtin":
-      return "系统内置";
+      return t`Built-in`;
     case "user":
-      return "自定义";
+      return t`Custom`;
     case "plugin":
-      return "插件";
+      return t`Plugin`;
     default:
       return source;
   }
@@ -156,16 +186,17 @@ function NavRow({
 }
 
 function SubViewHeader({ title, onBack }: { title: ReactNode; onBack: () => void }) {
+  const { t } = useLingui();
   return (
     <div className="mb-4 flex items-center gap-2 border-b border-border/50 pb-3">
       <button
         type="button"
         onClick={onBack}
-        aria-label="返回"
+        aria-label={t`Back`}
         className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-card px-2.5 py-1 text-label font-medium text-foreground transition-colors hover:bg-secondary"
       >
         <ChevronLeft className="size-3.5" />
-        <span>返回</span>
+        <span>{t`Back`}</span>
       </button>
       <h3 className="truncate text-body font-semibold text-foreground">{title}</h3>
     </div>
@@ -303,21 +334,21 @@ export function LoomBotSettingsPanel({
   const habitsSummary = habitsQuery.data?.summary;
   const habitsRowValue = habitsSummary
     ? habitsSummary.pendingCount > 0
-      ? `${habitsSummary.pendingCount} 条待确认`
+      ? t`${habitsSummary.pendingCount} pending`
       : habitsSummary.confirmedBoardsCount + habitsSummary.confirmedRulesCount > 0
         ? [
             habitsSummary.confirmedBoardsCount > 0
-              ? `${habitsSummary.confirmedBoardsCount} 组画风`
+              ? t`${habitsSummary.confirmedBoardsCount} style boards`
               : null,
             habitsSummary.confirmedRulesCount > 0
-              ? `${habitsSummary.confirmedRulesCount} 条规矩`
+              ? t`${habitsSummary.confirmedRulesCount} rules`
               : null,
           ]
             .filter(Boolean)
             .join(" · ")
         : habitsSummary.certifiedImageCount > 0
-          ? `${habitsSummary.certifiedImageCount} 张图可总结`
-          : "去设置"
+          ? t`${habitsSummary.certifiedImageCount} images to summarize`
+          : t`Set up`
     : undefined;
   const totalBytes = useMemo(() => files.reduce((sum, f) => sum + (f.size || 0), 0), [files]);
 
@@ -373,6 +404,26 @@ export function LoomBotSettingsPanel({
     setMcpSaving(true);
     setError(null);
     try {
+      const targetServer = mcpServers.find((s) => s.id === serverId);
+      if (!enabled && targetServer?.allBots) {
+        // Turning off an all-bots MCP server for a single bot atomically switches it to explicit
+        // per-bot assignment for all other active bots, genuinely disabling it for this bot at runtime.
+        const spaceBots = queryClient.getQueryData<Bot[]>(queries.bots.list.queryKey()) ?? [];
+        const otherActiveBotIds = spaceBots
+          .filter((other) => other.id !== bot.id && !other.archivedAt)
+          .map((other) => other.id);
+        await rpc.mcp.servers.agents({
+          id: serverId,
+          allBots: false,
+          botIds: otherActiveBotIds,
+        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queries.mcp.assignments.key() }),
+          queryClient.invalidateQueries({ queryKey: queries.mcp.servers.key() }),
+        ]);
+        return;
+      }
+
       const nextAssignments = enabled
         ? mcpAssignments.some((a) => a.serverId === serverId)
           ? mcpAssignments.map((a) => ({
@@ -400,7 +451,10 @@ export function LoomBotSettingsPanel({
         botId: bot.id,
         assignments: nextAssignments,
       });
-      await queryClient.invalidateQueries({ queryKey: queries.mcp.assignments.key() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queries.mcp.assignments.key() }),
+        queryClient.invalidateQueries({ queryKey: queries.mcp.servers.key() }),
+      ]);
     } catch (err) {
       setError(errorText(err, t`Could not update app permissions`));
     } finally {
@@ -460,7 +514,9 @@ export function LoomBotSettingsPanel({
   if (subView === "instructions") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-4">
-        {!isControlledSubView ? <SubViewHeader title="指令" onBack={() => setSubView("main")} /> : null}
+        {!isControlledSubView ? (
+          <SubViewHeader title={t`Instructions`} onBack={() => setSubView("main")} />
+        ) : null}
         <InstructionSettings key={bot.id} bot={bot} />
       </div>
     );
@@ -469,7 +525,9 @@ export function LoomBotSettingsPanel({
   if (subView === "habits") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-4">
-        {!isControlledSubView ? <SubViewHeader title="创作习惯" onBack={() => setSubView("main")} /> : null}
+        {!isControlledSubView ? (
+          <SubViewHeader title={t`Creative Habits`} onBack={() => setSubView("main")} />
+        ) : null}
         <LoomBotHabitsPanel botId={bot.id} />
       </div>
     );
@@ -478,7 +536,9 @@ export function LoomBotSettingsPanel({
   if (subView === "memory") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-4">
-        {!isControlledSubView ? <SubViewHeader title="记忆" onBack={() => setSubView("main")} /> : null}
+        {!isControlledSubView ? (
+          <SubViewHeader title={t`Memory`} onBack={() => setSubView("main")} />
+        ) : null}
         <ErrorBoundary fallback={<SectionLoadFailed />}>
           <Suspense fallback={null}>
             <KnowledgeSection botId={bot.id} />
@@ -491,11 +551,13 @@ export function LoomBotSettingsPanel({
   if (subView === "skills") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-4">
-        {!isControlledSubView ? <SubViewHeader title="技能" onBack={() => setSubView("main")} /> : null}
+        {!isControlledSubView ? (
+          <SubViewHeader title={t`Skills`} onBack={() => setSubView("main")} />
+        ) : null}
         {error ? <p className="text-body-sm text-destructive">{error}</p> : null}
         <div className="flex items-center justify-between gap-2 px-1">
           <span className="text-caption font-medium text-muted-foreground">
-            当前助手技能 · {enabledSkills.length}
+            {t`Active Assistant Skills · ${enabledSkills.length}`}
           </span>
           {onOpenMarketplace ? (
             <button
@@ -504,7 +566,7 @@ export function LoomBotSettingsPanel({
               className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)] transition-opacity hover:opacity-90 dark:shadow-none"
             >
               <Plus className="size-3.5" />
-              <span>添加技能</span>
+              <span>{t`Add Skill`}</span>
             </button>
           ) : null}
         </div>
@@ -521,14 +583,14 @@ export function LoomBotSettingsPanel({
                   ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    {formatSkillSourceLabel(skill.source)}
+                  <span className="rounded-full bg-secondary px-2.5 py-0.5 text-caption font-medium text-muted-foreground">
+                    {formatSkillSourceLabel(skill.source, t)}
                   </span>
                   <button
                     type="button"
                     disabled={skillSaving}
-                    aria-label={`移除 ${skill.name}`}
-                    title="从此助手移除"
+                    aria-label={t`Remove ${skill.name}`}
+                    title={t`Remove from this assistant`}
                     onClick={() => void toggleBotSkill(skill.name, false)}
                     className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                   >
@@ -539,14 +601,14 @@ export function LoomBotSettingsPanel({
             ))
           ) : (
             <p className="px-4 py-5 text-center text-body-sm text-muted-foreground">
-              当前助手暂未启用技能，可点击上方「+ 添加技能」或从下方重新启用。
+              {t`No skills enabled for this assistant yet. Click "+ Add Skill" above or re-enable one below.`}
             </p>
           )}
         </div>
         {disabledSkills.length > 0 ? (
           <div className="space-y-2 pt-1">
             <div className="px-1 text-caption font-medium text-muted-foreground">
-              工作区其他可用技能 · {disabledSkills.length}
+              {t`Other workspace skills · ${disabledSkills.length}`}
             </div>
             <div className="overflow-hidden rounded-2xl border border-border/50 bg-card/65 divide-y divide-border/40">
               {disabledSkills.map((skill) => (
@@ -556,8 +618,8 @@ export function LoomBotSettingsPanel({
                       <span className="truncate text-body-sm font-medium text-foreground">
                         {skill.name}
                       </span>
-                      <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                        {formatSkillSourceLabel(skill.source)}
+                      <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-caption font-medium text-muted-foreground">
+                        {formatSkillSourceLabel(skill.source, t)}
                       </span>
                     </div>
                   </div>
@@ -565,10 +627,10 @@ export function LoomBotSettingsPanel({
                     type="button"
                     disabled={skillSaving}
                     onClick={() => void toggleBotSkill(skill.name, true)}
-                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-caption font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
                   >
                     <Plus className="size-3" />
-                    <span>启用</span>
+                    <span>{t`Enable`}</span>
                   </button>
                 </div>
               ))}
@@ -582,7 +644,9 @@ export function LoomBotSettingsPanel({
   if (subView === "files") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-4">
-        {!isControlledSubView ? <SubViewHeader title="文件" onBack={() => setSubView("main")} /> : null}
+        {!isControlledSubView ? (
+          <SubViewHeader title={t`Files`} onBack={() => setSubView("main")} />
+        ) : null}
         <PagesList botId={bot.id} />
         <ErrorBoundary fallback={<SectionLoadFailed />}>
           <Suspense fallback={null}>
@@ -591,22 +655,27 @@ export function LoomBotSettingsPanel({
         </ErrorBoundary>
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
-            <span className="text-caption font-medium text-muted-foreground">工作区文件</span>
+            <span className="text-caption font-medium text-muted-foreground">{t`Workspace Files`}</span>
             {onOpenLibrary ? (
               <button
                 type="button"
                 onClick={onOpenLibrary}
                 className="text-caption font-medium text-foreground transition-colors hover:underline"
               >
-                打开资料库
+                {t`Open Library`}
               </button>
             ) : null}
           </div>
           <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 divide-y divide-border/50">
             {files.length > 0 ? (
               files.map((file) => (
-                <div key={file.path} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <span className="truncate font-mono text-caption text-foreground">{file.path}</span>
+                <div
+                  key={file.path}
+                  className="flex items-center justify-between gap-3 px-4 py-2.5"
+                >
+                  <span className="truncate font-mono text-caption text-foreground">
+                    {file.path}
+                  </span>
                   <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">
                     {formatBytes(file.size)}
                   </span>
@@ -614,7 +683,7 @@ export function LoomBotSettingsPanel({
               ))
             ) : (
               <p className="px-4 py-4 text-center text-body-sm text-muted-foreground">
-                该助手工作区暂无文件。
+                {t`No files in this assistant workspace yet.`}
               </p>
             )}
           </div>
@@ -626,13 +695,15 @@ export function LoomBotSettingsPanel({
   if (subView === "permissions") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-5">
-        {!isControlledSubView ? <SubViewHeader title="权限与工具" onBack={() => setSubView("main")} /> : null}
+        {!isControlledSubView ? (
+          <SubViewHeader title={t`Permissions & Tools`} onBack={() => setSubView("main")} />
+        ) : null}
         {error ? <p className="text-body-sm text-destructive">{error}</p> : null}
 
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <span className="text-caption font-medium text-muted-foreground">
-              此助手启用的 MCP 应用
+              {t`MCP Apps Enabled for This Assistant`}
             </span>
             {onOpenMarketplace ? (
               <button
@@ -640,14 +711,14 @@ export function LoomBotSettingsPanel({
                 onClick={() => onOpenMarketplace("apps")}
                 className="text-caption font-medium text-foreground hover:underline"
               >
-                市场
+                {t`Marketplace`}
               </button>
             ) : null}
           </div>
           <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 divide-y divide-border/50">
             {mcpServers.length > 0 ? (
               mcpServers.map((server) => {
-                const assignedOn = assignedServerIds.has(server.id);
+                const assignedOn = Boolean(server.allBots) || assignedServerIds.has(server.id);
                 return (
                   <label
                     key={server.id}
@@ -673,14 +744,14 @@ export function LoomBotSettingsPanel({
               })
             ) : (
               <div className="px-4 py-4 text-center text-body-sm text-muted-foreground">
-                暂未连接外部 MCP 应用，可前往市场一键连接。
+                {t`No external MCP apps connected yet. Visit Marketplace to connect one.`}
               </div>
             )}
           </div>
         </div>
 
         <div className="space-y-2">
-          <div className="px-1 text-caption font-medium text-muted-foreground">内置工具</div>
+          <div className="px-1 text-caption font-medium text-muted-foreground">{t`Built-in Tools`}</div>
           <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 divide-y divide-border/50">
             {BUILTIN_TOOL_NAMES.map((toolName) => {
               const enabled = !disabledBuiltinTools.includes(toolName);
@@ -713,7 +784,9 @@ export function LoomBotSettingsPanel({
   if (subView === "advanced") {
     return (
       <div data-testid="loom-bot-settings-subview" className="space-y-5">
-        {!isControlledSubView ? <SubViewHeader title="高级" onBack={() => setSubView("main")} /> : null}
+        {!isControlledSubView ? (
+          <SubViewHeader title={t`Advanced`} onBack={() => setSubView("main")} />
+        ) : null}
         {error ? <p className="text-body-sm text-destructive">{error}</p> : null}
 
         {computer ? <div className="space-y-2">{computer}</div> : null}
@@ -721,7 +794,7 @@ export function LoomBotSettingsPanel({
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 px-4 py-1 divide-y divide-border/50">
           <SwitchRow
             id={`${ids}-daily-check-ins`}
-            label="每日跟进未完成任务"
+            label={t`Daily follow-up on open tasks`}
             checked={dailyCheckIns}
             disabled={saving}
             onChange={(checked) => {
@@ -731,7 +804,7 @@ export function LoomBotSettingsPanel({
           />
           <SwitchRow
             id={`${ids}-fleet-management`}
-            label="管理其他助手"
+            label={t`Manage other assistants`}
             checked={fleetManagement}
             disabled={saving}
             onChange={(checked) => {
@@ -741,7 +814,7 @@ export function LoomBotSettingsPanel({
           />
           <SwitchRow
             id={`${ids}-auto-speak`}
-            label="自动朗读回复"
+            label={t`Auto-read replies`}
             checked={autoSpeak}
             disabled={saving}
             onChange={(checked) => {
@@ -773,7 +846,7 @@ export function LoomBotSettingsPanel({
             onClick={() => void onExport()}
           >
             <Download className="size-3.5" />
-            导出助手配置
+            {t`Export assistant config`}
           </Button>
           <Button
             type="button"
@@ -783,7 +856,7 @@ export function LoomBotSettingsPanel({
             onClick={onClear}
           >
             <Trash2 className="size-3.5" />
-            清空对话记录
+            {t`Clear conversation`}
           </Button>
         </div>
       </div>
@@ -814,8 +887,11 @@ export function LoomBotSettingsPanel({
       {/* Name & Description */}
       <div className="space-y-3">
         <div className="space-y-1.5">
-          <label htmlFor={`${ids}-name`} className="block px-1 text-caption font-medium text-muted-foreground">
-            名称
+          <label
+            htmlFor={`${ids}-name`}
+            className="block px-1 text-caption font-medium text-muted-foreground"
+          >
+            {t`Name`}
           </label>
           <Input
             id={`${ids}-name`}
@@ -838,14 +914,17 @@ export function LoomBotSettingsPanel({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={`${ids}-desc`} className="block px-1 text-caption font-medium text-muted-foreground">
-            描述
+          <label
+            htmlFor={`${ids}-desc`}
+            className="block px-1 text-caption font-medium text-muted-foreground"
+          >
+            {t`Description`}
           </label>
           <Textarea
             id={`${ids}-desc`}
             rows={2}
             value={description}
-            placeholder="描述这个助手擅长做什么…"
+            placeholder={t`Describe what this assistant specializes in…`}
             className="resize-none rounded-xl border-border/60 bg-card/95 shadow-[0_2px_8px_rgba(20,21,24,0.02)] dark:shadow-none"
             onChange={(e) => setDescription(e.target.value)}
             onBlur={() => {
@@ -860,7 +939,7 @@ export function LoomBotSettingsPanel({
 
       {/* Core: Model */}
       <section className="space-y-1.5">
-        <h3 className="px-1 text-caption font-medium text-muted-foreground">核心</h3>
+        <h3 className="px-1 text-caption font-medium text-muted-foreground">{t`Core`}</h3>
         <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card/95 px-4 shadow-[0_4px_16px_rgba(20,21,24,0.03)] dark:shadow-none">
           <ModelRow
             ids={ids}
@@ -877,40 +956,40 @@ export function LoomBotSettingsPanel({
 
       {/* Knowledge: Instructions, Memory, Skills, Files */}
       <section className="space-y-1.5">
-        <h3 className="px-1 text-caption font-medium text-muted-foreground">已知</h3>
+        <h3 className="px-1 text-caption font-medium text-muted-foreground">{t`Knowledge`}</h3>
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-[0_4px_16px_rgba(20,21,24,0.03)] dark:shadow-none divide-y divide-border/50">
           <NavRow
             testId="bot-nav-instructions"
             icon={FileText}
-            label="指令"
+            label={t`Instructions`}
             onClick={() => setSubView("instructions")}
           />
           <NavRow
             testId="bot-nav-habits"
             icon={Sparkles}
-            label="创作习惯"
+            label={t`Creative Habits`}
             value={habitsRowValue}
             onClick={() => setSubView("habits")}
           />
           <NavRow
             testId="bot-nav-memory"
             icon={MemoryStick}
-            label="记忆"
-            value={`已保存 ${memoryDocs.length} 条`}
+            label={t`Memory`}
+            value={t`${memoryDocs.length} saved`}
             onClick={() => setSubView("memory")}
           />
           <NavRow
             testId="bot-nav-skills"
             icon={BookOpen}
-            label="技能"
-            value={`已启用 ${enabledSkills.length} 个`}
+            label={t`Skills`}
+            value={t`${enabledSkills.length} enabled`}
             onClick={() => setSubView("skills")}
           />
           <NavRow
             testId="bot-nav-files"
             icon={FolderOpen}
-            label="文件"
-            value={`${files.length} 个 · ${formatBytes(totalBytes)}`}
+            label={t`Files`}
+            value={`${files.length} · ${formatBytes(totalBytes)}`}
             onClick={() => setSubView("files")}
           />
         </div>
@@ -918,19 +997,19 @@ export function LoomBotSettingsPanel({
 
       {/* Behavior: Routines & Usage */}
       <section className="space-y-1.5">
-        <h3 className="px-1 text-caption font-medium text-muted-foreground">行为</h3>
+        <h3 className="px-1 text-caption font-medium text-muted-foreground">{t`Behavior`}</h3>
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-[0_4px_16px_rgba(20,21,24,0.03)] dark:shadow-none divide-y divide-border/50">
           <NavRow
             testId="bot-nav-routines"
             icon={CalendarClock}
-            label="自动化任务"
-            value={`已配置 ${routinesCount} 个`}
+            label={t`Scheduled Tasks`}
+            value={t`${routinesCount} configured`}
             onClick={() => onOpenSchedule?.()}
           />
           <NavRow
             testId="bot-nav-usage"
             icon={Gauge}
-            label="用量"
+            label={t`Usage`}
             value={usageSummaryLabel}
             onClick={() => onOpenUsage?.()}
           />
@@ -939,19 +1018,19 @@ export function LoomBotSettingsPanel({
 
       {/* Rules: Permissions & Advanced */}
       <section className="space-y-1.5">
-        <h3 className="px-1 text-caption font-medium text-muted-foreground">规则</h3>
+        <h3 className="px-1 text-caption font-medium text-muted-foreground">{t`Rules`}</h3>
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-[0_4px_16px_rgba(20,21,24,0.03)] dark:shadow-none divide-y divide-border/50">
           <NavRow
             testId="bot-nav-permissions"
             icon={ShieldCheck}
-            label="权限与工具"
-            value={`${mcpAssignments.length} 应用 · ${enabledBuiltinCount} 工具`}
+            label={t`Permissions & Tools`}
+            value={t`${mcpAssignments.length} apps · ${enabledBuiltinCount} tools`}
             onClick={() => setSubView("permissions")}
           />
           <NavRow
             testId="bot-nav-advanced"
             icon={SlidersHorizontal}
-            label="高级"
+            label={t`Advanced`}
             onClick={() => setSubView("advanced")}
           />
         </div>
@@ -966,7 +1045,7 @@ export function LoomBotSettingsPanel({
           >
             <span className="flex items-center gap-2.5">
               <Bell className="size-4 shrink-0 text-muted-foreground" />
-              <span>通知我</span>
+              <span>{t`Notify me`}</span>
             </span>
             <Switch
               id={`${ids}-notify-finish`}
@@ -980,7 +1059,7 @@ export function LoomBotSettingsPanel({
           </label>
         </div>
         <p className="px-1 text-caption leading-relaxed text-muted-foreground">
-          此选择在你的所有设备上同步生效，助手完成任务或需要确认时会提醒你。
+          {t`Applies across all your devices. You'll be notified when the assistant finishes a task or needs confirmation.`}
         </p>
       </section>
 

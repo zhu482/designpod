@@ -1,3 +1,5 @@
+import { isLoomZhLocale } from "../locale-utils.js";
+
 export const PURPOSE_BUCKETS = [
   "海报·品牌",
   "电商·产品",
@@ -49,6 +51,41 @@ export const STYLE_IDS: Record<StyleBucket, string> = {
   "奇幻·科幻": "style.fantasy_scifi",
   "其他": "style.other",
 };
+
+export const PURPOSE_LABELS_EN: Record<PurposeBucket, string> = {
+  "海报·品牌": "Posters & Branding",
+  "电商·产品": "E-commerce & Product",
+  "人像·时尚": "Portrait & Fashion",
+  "角色·IP": "Character & IP",
+  "场景·空间": "Scenes & Spaces",
+  "自然·静物": "Nature & Still Life",
+  "图形·元素": "Graphics & Elements",
+  "图标·UI": "Icons & UI",
+  "其他": "Other",
+};
+
+export const STYLE_LABELS_EN: Record<StyleBucket, string> = {
+  "摄影写实": "Photorealistic",
+  "3D·CG": "3D & CG",
+  "插画·绘画": "Illustration & Painting",
+  "动漫·卡通": "Anime & Cartoon",
+  "国风·东方": "Eastern & Traditional",
+  "平面·极简": "Flat & Minimal",
+  "复古·印刷": "Retro & Print",
+  "奇幻·科幻": "Fantasy & Sci-Fi",
+  "其他": "Other",
+};
+
+/**
+ * Localizes a canonical Chinese taxonomy bucket label (`PurposeBucket` / `StyleBucket`)
+ * for display without mutating persisted IDs or bucket keys.
+ */
+export function localizeTaxonomyLabel(bucket: string, locale?: string | null): string {
+  if (isLoomZhLocale(locale)) return bucket;
+  if (isPurposeBucket(bucket)) return PURPOSE_LABELS_EN[bucket];
+  if (isStyleBucket(bucket)) return STYLE_LABELS_EN[bucket];
+  return bucket;
+}
 
 export const OTHER_PURPOSE: PurposeBucket = "其他";
 export const OTHER_STYLE: StyleBucket = "其他";

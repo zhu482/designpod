@@ -33,7 +33,7 @@ import {
 import { resolveScreenProxySecret } from "@opendesignbot/core/node/secrets-guard";
 import type { Logger } from "@opendesignbot/logging";
 import { ASSET_ARCHIVE_DIR, archiveAssets } from "./asset-archive.js";
-import { indexPageMiddleware, publicOrigin, withAbsoluteSocialImage } from "./index-page.js";
+import { indexPageMiddleware } from "./index-page.js";
 import { instanceThemeMiddleware, withInstanceThemeLink } from "./instance-theme.js";
 import { missingAssetMiddleware } from "./missing-asset.js";
 import {
@@ -559,7 +559,6 @@ export function webServerSettings(read: (name: string) => string | undefined, lo
       instanceThemeMiddleware(themeFile, (reason) =>
         log.warn("web.instance_theme_ignored", { reason }),
       ),
-    publicOrigin: publicOrigin(read("ODB_HOST")),
     imageTag: read("ODB_IMAGE_TAG") ?? "edge",
     appPolicy: appContentSecurityPolicy({
       scriptSrc: parseContentSecuritySources(
@@ -627,14 +626,10 @@ export function attachPreviewMiddleware(
   }
   attachNovncProxy(server, settings);
   return () => {
-    const { instanceTheme, publicOrigin } = settings;
-    if (!instanceTheme && !publicOrigin) return;
+    const { instanceTheme } = settings;
+    if (!instanceTheme) return;
     middlewares.use(
-      indexPageMiddleware(site.outDir, (html) => {
-        // Without ODB_THEME the page never links the theme, so the default deploy is unchanged.
-        const themed = instanceTheme ? withInstanceThemeLink(html) : html;
-        return publicOrigin ? withAbsoluteSocialImage(themed, publicOrigin) : themed;
-      }),
+      indexPageMiddleware(site.outDir, (html) => withInstanceThemeLink(html)),
     );
   };
 }

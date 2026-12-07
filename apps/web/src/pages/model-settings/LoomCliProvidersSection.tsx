@@ -1,9 +1,24 @@
-import type { LoomCliCatalogSnapshot, LoomCliProviderId } from "@loom/contracts/ipc";
+import { useLingui } from "@lingui/react/macro";
+import type {
+  LoomCliCatalogSnapshot,
+  LoomCliProviderId,
+  LoomCliProviderStatus,
+} from "@loom/contracts/ipc";
 import { Button, SectionHeading, Switch } from "@opendesignbot/ui-web";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import { loomCliProvidersApi } from "../../lib/loom/loom-api-client";
+
+function isCliUsable(item: LoomCliProviderStatus): boolean {
+  return item.installed && (item.loggedIn || item.authOptional === true);
+}
+
+function cliSortTier(item: LoomCliProviderStatus): number {
+  if (isCliUsable(item)) return item.enabled ? 0 : 1;
+  if (item.installed) return 2;
+  return 3;
+}
 
 export function LoomCliProvidersSection({
   searchQuery = "",
@@ -24,8 +39,10 @@ export function LoomCliProvidersSection({
   onToggleCliEnabled?: (providerId: LoomCliProviderId, enabled: boolean) => void;
   onOpenProvider: (providerId: LoomCliProviderId) => void;
 }) {
+  const { t } = useLingui();
   const [internalSnapshot, setInternalSnapshot] = useState<LoomCliCatalogSnapshot | null>(null);
   const [internalRefreshing, setInternalRefreshing] = useState(false);
+  const [showUninstalled, setShowUninstalled] = useState(false);
 
   const load = useCallback(async (checkUpdates = false) => {
     if (checkUpdates) setInternalRefreshing(true);
@@ -59,30 +76,49 @@ export function LoomCliProvidersSection({
 
   const scopedProviders =
     filterMode === "other-only"
-      ? snapshot.providers.filter((item) => !(item.installed && item.loggedIn))
+      ? snapshot.providers.filter((item) => !isCliUsable(item))
       : snapshot.providers;
 
   if (scopedProviders.length === 0) return null;
 
+  const sortedProviders = [...scopedProviders].sort((left, right) => {
+    const tierDiff = cliSortTier(left) - cliSortTier(right);
+    if (tierDiff !== 0) return tierDiff;
+    return left.name.localeCompare(right.name);
+  });
+
   const needle = searchQuery.trim().toLowerCase();
   const visibleProviders = needle
-    ? scopedProviders.filter((item) =>
+    ? sortedProviders.filter((item) =>
         `${item.name} ${item.id} ${item.description} ${item.authSummary}`
           .toLowerCase()
           .includes(needle),
       )
-    : scopedProviders;
+    : sortedProviders;
 
   if (needle && visibleProviders.length === 0) return null;
+
+  const readyCount = scopedProviders.filter((item) => isCliUsable(item)).length;
+  const installedList = visibleProviders.filter((item) => item.installed);
+  const uninstalledList = visibleProviders.filter((item) => !item.installed);
+  const canCollapseUninstalled =
+    filterMode === "all" && !needle && installedList.length > 0 && uninstalledList.length > 0;
+  const displayedProviders =
+    canCollapseUninstalled && !showUninstalled ? installedList : visibleProviders;
 
   return (
     <section className="mb-8" data-testid="loom-cli-providers-section">
       <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
-        <SectionHeading className="mb-0">
-          {filterMode === "other-only"
-            ? "更多本机 CLI 工具"
-            : "本机 CLI 引擎（安装 / 更新 / 登录）"}
-        </SectionHeading>
+        <div className="flex min-w-0 items-center gap-2">
+          <SectionHeading className="mb-0">
+            {filterMode === "other-only" ? t`More Local CLI Tools` : t`Local CLIs (Auto-Scanned)`}
+          </SectionHeading>
+          {filterMode === "all" ? (
+            <span className="rounded-full bg-secondary/85 px-2.5 py-0.5 font-mono text-caption tabular-nums text-muted-foreground">
+              {t`${readyCount}/${scopedProviders.length} ready`}
+            </span>
+          ) : null}
+        </div>
         <Button
           type="button"
           data-testid="loom-cli-check-updates"
@@ -93,27 +129,69 @@ export function LoomCliProvidersSection({
           className="rounded-full"
         >
           <RefreshCw className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-          <span>{isRefreshing ? "检查中…" : "检查更新"}</span>
+          <span>
+            {isRefreshing ? t`Scanning…` : filterMode === "all" ? t`Rescan` : t`Check updates`}
+          </span>
         </Button>
       </div>
 
       <ul className="overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
-        {visibleProviders.map((item) => {
+        {displayedProviders.map((item) => {
+          const usable = isCliUsable(item);
           const statusLabel = !item.installed
-            ? "未安装"
+            ? t`Not installed`
             : item.loggedIn
               ? !item.enabled
                 ? item.version
-                  ? `已登录 · 已停用 · v${item.version}`
-                  : "已登录 · 已停用"
+                  ? t`Signed in · Disabled · v${item.version}`
+                  : t`Signed in · Disabled`
                 : item.version
-                  ? `已登录 · v${item.version}`
-                  : "已登录"
-              : item.version
-                ? `已安装 v${item.version} · 未登录`
-                : "已安装 · 未登录";
-          const canToggle =
-            item.installed && item.loggedIn && item.runtimeSupported && Boolean(onToggleCliEnabled);
+                  ? t`Signed in · v${item.version}`
+                  : t`Signed in`
+              : item.authOptional
+                ? !item.enabled
+                  ? item.version
+                    ? t`Ready · Disabled · v${item.version}`
+                    : t`Ready · Disabled`
+                  : item.version
+                    ? t`Ready · v${item.version}`
+                    : t`Ready`
+                : item.version
+                  ? t`Installed v${item.version} · Auth needed`
+                  : t`Installed · Auth needed`;
+          const canToggle = usable && item.runtimeSupported && Boolean(onToggleCliEnabled);
+          const rightAction = canToggle ? (
+            <Switch
+              size="sm"
+              checked={item.enabled}
+              disabled={togglingCliId === item.id}
+              aria-label={t`Enable ${item.name}`}
+              data-testid={`cli-toggle-${item.id}`}
+              onCheckedChange={(checked) => onToggleCliEnabled?.(item.id, checked)}
+            />
+          ) : item.installed && !usable ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid={`cli-login-${item.id}`}
+              onClick={() => onOpenProvider(item.id)}
+              className="h-7 rounded-full px-3 text-label font-medium"
+            >
+              {item.loginSupported === false ? t`Configure` : t`Sign in`}
+            </Button>
+          ) : !item.installed ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid={`cli-install-${item.id}`}
+              onClick={() => onOpenProvider(item.id)}
+              className="h-7 rounded-full px-3 text-label font-medium"
+            >
+              {item.managedInstallSupported ? t`Install` : t`Configure`}
+            </Button>
+          ) : null;
           return (
             <li
               key={item.id}
@@ -123,7 +201,7 @@ export function LoomCliProvidersSection({
               <button
                 type="button"
                 onClick={() => onOpenProvider(item.id)}
-                className="group flex min-w-0 flex-1 items-center justify-between gap-3 px-6 py-3.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="group flex min-w-0 flex-1 items-center justify-between gap-3 ps-6 pe-3 py-3.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <ProviderBrandIcon
@@ -134,15 +212,15 @@ export function LoomCliProvidersSection({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+                      <span className="text-body font-semibold tracking-[-0.01em] text-foreground">
                         {item.name}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-secondary/80 px-2.5 py-0.5 font-mono text-[11px] text-foreground">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-secondary/80 px-2.5 py-0.5 font-mono text-caption text-foreground">
                         <span
                           className={`size-2 rounded-full ${
                             !item.installed
                               ? "bg-muted-foreground/40"
-                              : item.loggedIn && item.enabled
+                              : usable && item.enabled
                                 ? "bg-success"
                                 : "bg-warning"
                           }`}
@@ -150,12 +228,12 @@ export function LoomCliProvidersSection({
                         {statusLabel}
                       </span>
                       {item.updateAvailable && item.latestVersion ? (
-                        <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-medium text-primary-foreground">
-                          可更新 v{item.latestVersion}
+                        <span className="rounded-full bg-primary px-2.5 py-0.5 text-caption font-medium text-primary-foreground">
+                          {t`Update v${item.latestVersion}`}
                         </span>
                       ) : null}
-                      <span className="rounded-full bg-secondary/85 px-2.5 py-0.5 text-[12px] font-medium text-muted-foreground">
-                        {item.category === "both" ? "对话 & 生图" : "对话"}
+                      <span className="rounded-full bg-secondary/85 px-2.5 py-0.5 text-label font-medium text-muted-foreground">
+                        {item.category === "both" ? t`Chat & Image` : t`Chat`}
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-label text-muted-foreground">
@@ -168,21 +246,34 @@ export function LoomCliProvidersSection({
                   aria-hidden
                 />
               </button>
-              {canToggle ? (
-                <div className="shrink-0 pe-6">
-                  <Switch
-                    size="sm"
-                    checked={item.enabled}
-                    disabled={togglingCliId === item.id}
-                    aria-label={`启用 ${item.name}`}
-                    data-testid={`cli-toggle-${item.id}`}
-                    onCheckedChange={(checked) => onToggleCliEnabled?.(item.id, checked)}
-                  />
-                </div>
-              ) : null}
+              <div className="flex w-[96px] shrink-0 items-center justify-end pe-6">
+                {rightAction}
+              </div>
             </li>
           );
         })}
+        {canCollapseUninstalled ? (
+          <li>
+            <button
+              type="button"
+              data-testid="cli-uninstalled-toggle"
+              onClick={() => setShowUninstalled((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 px-6 py-3 text-start text-label font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span>
+                {showUninstalled
+                  ? t`Hide uninstalled local CLIs`
+                  : t`Show ${uninstalledList.length} uninstalled local CLIs (one-click install)`}
+              </span>
+              <ChevronDown
+                className={`size-4 shrink-0 transition-transform duration-150 ${
+                  showUninstalled ? "rotate-180" : ""
+                }`}
+                aria-hidden
+              />
+            </button>
+          </li>
+        ) : null}
       </ul>
     </section>
   );

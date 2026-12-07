@@ -4,7 +4,6 @@ import { useTimeout } from "@opendesignbot/chat-ui/hooks";
 import type { AgentSkillCatalogEntry, ThreadMessage } from "@opendesignbot/contracts";
 import type { ComposerMention, ComposerMentionRange, SlashActionId } from "@opendesignbot/core";
 import {
-  composerMentionQuery,
   composerMentionsForPrompt,
   composerSelectedMentions,
   mentionChipKey,
@@ -17,15 +16,15 @@ import {
 } from "@opendesignbot/core";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@opendesignbot/ui-web";
 import {
-  Check,
   CircleDot,
   FileText,
+  Image as ImageIcon,
   Layers,
-  MessageCircleQuestion,
   Palette,
   Plus,
   Puzzle,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import type { ClipboardEvent, ComponentProps, ReactNode, RefObject } from "react";
 import {
@@ -66,15 +65,33 @@ import type { PendingAttachment } from "../chat/chat-shared";
 import { previewMessageText } from "../chat/chat-shared";
 import { isApplePlatform, isEditableTarget, primaryModifier } from "../shell-shortcuts";
 import { ComposerError } from "./composer-error";
-import { ComposerChip, ComposerMentionHighlights } from "./composer-mentions";
-import {
-  ComposerActions,
-  MentionPicker,
-  PendingAttachmentChips,
-  SlashPicker,
-} from "./composer-parts";
+import { ComposerChip, InlineAttachmentLeadingChip } from "./composer-mentions";
+import { ComposerActions, MentionPicker, SlashPicker } from "./composer-parts";
 import { HoldToTalkStrip, useHoldToTalk } from "./hold-to-talk";
+import type {
+  InlineAttachmentBinding,
+  InlineTokenBinding,
+} from "./inline-attachments";
+import {
+  buildInlinePillToken,
+  findSafeComposerMentionQuery,
+  formatInlineAttachmentLabel,
+  INLINE_TOKEN_SENTINEL,
+  insertInlineAttachmentTokens,
+  insertInlineTokens,
+  reconcileInlineTokens,
+  removeInlineAttachmentById,
+  removeInlineToken,
+  resolveInlineTokenEdit,
+  serializeComposerSkillsPrompt,
+  serializeDraftWithInlineAttachments,
+  shiftInlineTokensDuringComposition,
+  snapCaretAroundInlineAttachments,
+  stripInlineAttachmentsForStorage,
+} from "./inline-attachments";
 import type { ComposerLoomCommand } from "./loom-composer-ecosystem";
+import type { ComposerInputElement } from "./rich-inline-editor";
+import { RichInlineEditor } from "./rich-inline-editor";
 import { useComposerFileDrop } from "./use-composer-file-drop";
 import { useComposerLayout } from "./use-composer-layout";
 import { useComposerTriggers } from "./use-composer-triggers";
@@ -82,7 +99,7 @@ import { useComposerTriggers } from "./use-composer-triggers";
 export const LARGE_PASTE_THRESHOLD = 4_000;
 
 const ATTACHMENT_ACCEPT = attachmentPickerAccept(navigator.userAgent);
-const COMPOSER_TEXT = "rk-scroll whitespace-pre-wrap break-words px-0.5 py-0.5 text-body-lg";
+const COMPOSER_TEXT = "loom-no-scrollbar whitespace-pre-wrap break-words pt-[7px] pb-[3px] pl-[3px] pr-[7px] text-[14px] leading-[22px]";
 const ComposerBody = memo(function Composer({
   artifactTarget,
   activeName,
@@ -128,11 +145,9 @@ const ComposerBody = memo(function Composer({
   onPickDesignSystem,
   onImportFigma,
   onTeachTask,
-  sideQuestionMode = false,
-  onToggleSideQuestion,
-  onClearSideQuestion,
   placeholderOverride,
   contextChips,
+  inlineContextChips,
   focusedProject,
   onDismissFocusedProject,
   queueSlot,
@@ -193,11 +208,18 @@ const ComposerBody = memo(function Composer({
   onPickDesignSystem?: () => void;
   onImportFigma?: () => void;
   onTeachTask?: () => void;
-  sideQuestionMode?: boolean;
-  onToggleSideQuestion?: () => void;
-  onClearSideQuestion?: () => void;
   placeholderOverride?: string;
   contextChips?: ReadonlyArray<{
+    id: string;
+    label: string;
+    variant?: "default" | "focus" | "accent";
+    testId?: string;
+    icon?: ReactNode;
+    previewUrl?: string;
+    removeLabel?: string;
+    onRemove?: () => void;
+  }>;
+  inlineContextChips?: ReadonlyArray<{
     id: string;
     label: string;
     variant?: "default" | "focus" | "accent";
@@ -213,11 +235,23 @@ const ComposerBody = memo(function Composer({
 }) {
   const { t } = useLingui();
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
-  const [composition, setComposition] = useState(() => ({
+  const [composition, setComposition] = useState<{
+    text: string;
+    bindings: ReturnType<typeof readComposerDraftBindings>;
+    attachments: InlineTokenBinding[];
+  }>(() => ({
     text: readComposerDraft(draftKey),
     bindings: readComposerDraftBindings(draftKey),
+    attachments: [],
   }));
-  const [imeComposing, setImeComposing] = useState(false);
+  const autoInsertedSlashRef = useRef<{ start: number; end: number } | null>(null);
+  const skillTokenSeqRef = useRef(0);
+  const lastCaretRef = useRef<ComposerMentionRange | null>(null);
+  const hasLeadingChipsRef = useRef(false);
+  const pendingReferenceInsertRef = useRef<ComposerMentionRange | null>(null);
+  const knownInlineRefIdsRef = useRef<Set<string>>(
+    new Set((inlineContextChips ?? []).map((chip) => chip.id)),
+  );
   const [largePaste, setLargePaste] = useState<{
     text: string;
     before: typeof composition;
@@ -229,6 +263,7 @@ const ComposerBody = memo(function Composer({
     onDraftTextChange?.(draft);
   }, [draft, onDraftTextChange]);
   const mentionBindings = composition.bindings;
+  const attachmentBindings = composition.attachments;
   const compositionRef = useRef(composition);
   compositionRef.current = composition;
   const selectedMentions = useMemo(
@@ -236,18 +271,66 @@ const ComposerBody = memo(function Composer({
     [mentionBindings],
   );
   const editSelections = useRef<ComposerMentionRange[]>([]);
-  function rememberSelection(field: HTMLTextAreaElement) {
-    editSelections.current = [
-      { start: field.selectionStart, end: field.selectionEnd },
-      ...editSelections.current,
-    ].slice(0, 3);
+  function rememberSelection(field: ComposerInputElement) {
+    const range = { start: field.selectionStart, end: field.selectionEnd };
+    lastCaretRef.current = range;
+    editSelections.current = [range, ...editSelections.current].slice(0, 3);
   }
-  function commitComposition(next: typeof composition, persist = true) {
+  function resolveInsertionRange(explicit?: ComposerMentionRange): ComposerMentionRange {
+    const current = compositionRef.current;
+    const maxLen = current.text.length;
+    const field = textareaRef.current;
+    let rawStart: number;
+    let rawEnd: number;
+    if (explicit) {
+      rawStart = explicit.start;
+      rawEnd = explicit.end;
+    } else if (field) {
+      rawStart = field.selectionStart;
+      rawEnd = field.selectionEnd;
+    } else if (lastCaretRef.current) {
+      rawStart = lastCaretRef.current.start;
+      rawEnd = lastCaretRef.current.end;
+    } else {
+      rawStart = maxLen;
+      rawEnd = maxLen;
+    }
+    const start = Math.max(0, Math.min(rawStart, maxLen));
+    const end = Math.max(start, Math.min(rawEnd, maxLen));
+    if (start === end) {
+      const snapped = snapCaretAroundInlineAttachments(start, end, undefined, current.attachments);
+      if (snapped) return snapped;
+    }
+    return { start, end };
+  }
+  function commitComposition(
+    next: {
+      text: string;
+      bindings: typeof composition.bindings;
+      attachments?: InlineTokenBinding[];
+    },
+    persist = true,
+  ) {
     setLargePaste(null);
-    compositionRef.current = next;
-    setComposition(next);
+    const prev = compositionRef.current;
+    const resolvedAttachments =
+      next.attachments !== undefined
+        ? next.attachments
+        : prev.attachments.length === 0
+          ? []
+          : resolveInlineTokenEdit(prev.text, next.text, prev.attachments).tokens;
+    const full = {
+      text: next.text,
+      bindings: next.bindings,
+      attachments: resolvedAttachments,
+    };
+    compositionRef.current = full;
+    setComposition(full);
     editSelections.current = [];
-    if (persist) writeComposerDraft(draftKey, next.text, undefined, next.bindings);
+    if (persist) {
+      const clean = stripInlineAttachmentsForStorage(full.text, full.bindings, full.attachments);
+      writeComposerDraft(draftKey, clean.text, undefined, clean.bindings);
+    }
   }
   /** False when the words went to this chat's saved draft because it is no longer shown. */
   function appendDictation(text: string): boolean {
@@ -263,15 +346,107 @@ const ComposerBody = memo(function Composer({
   }
   const pendingCaret = useRef<ComposerMentionRange | null>(null);
   const completedSelection = useRef<number | null>(null);
+  function placeInlineSkillOrCommand(
+    kind: "skill" | "command",
+    item:
+      | { kind: "skill"; skill: AgentSkillCatalogEntry }
+      | { kind: "command"; command: ComposerLoomCommand },
+    base: { text: string; bindings: typeof composition.bindings; caret: number },
+  ) {
+    const autoSlash = autoInsertedSlashRef.current;
+    autoInsertedSlashRef.current = null;
+    const prevTokens = compositionRef.current.attachments;
+    let workingText = base.text;
+    let workingMentions = base.bindings;
+    let workingTokens = resolveInlineTokenEdit(
+      compositionRef.current.text,
+      base.text,
+      prevTokens,
+    ).tokens;
+    let insertAt = base.caret;
+    // Strip the temporary space that openSkillPicker() prepended before "/" so mid-sentence pills
+    // keep symmetric 4px inline margins on both sides.
+    if (
+      autoSlash &&
+      autoSlash.end - autoSlash.start === 2 &&
+      autoSlash.start === insertAt - 1 &&
+      workingText[insertAt - 1] === " "
+    ) {
+      const cutAt = insertAt - 1;
+      workingText = `${workingText.slice(0, cutAt)}${workingText.slice(insertAt)}`;
+      workingMentions = workingMentions.map((m) =>
+        m.start >= insertAt ? { ...m, start: m.start - 1, end: m.end - 1 } : m,
+      );
+      workingTokens = workingTokens.map((t) =>
+        t.start >= insertAt ? { ...t, start: t.start - 1, end: t.end - 1 } : t,
+      );
+      insertAt = cutAt;
+    }
+
+    // Only keep the very first skill/command at index 0 of a token-free, chip-free draft
+    // in the leading slot (preserving placeholder & start-of-draft editing ergonomics).
+    // Every subsequent item or any mid-draft cursor position anchors inline at the exact cursor,
+    // so both skills and canvas commands stack infinitely in exact insertion order.
+    if (insertAt === 0 && workingTokens.length === 0 && !hasLeadingChipsRef.current) {
+      commitComposition({
+        text: workingText,
+        bindings: workingMentions,
+        attachments: workingTokens,
+      });
+      pendingCaret.current = { start: 0, end: 0 };
+      lastCaretRef.current = { start: 0, end: 0 };
+      return;
+    }
+
+    skillTokenSeqRef.current += 1;
+    const tokenSpec =
+      item.kind === "skill"
+        ? {
+            kind: "skill" as const,
+            id: `skill:${item.skill.id}:${skillTokenSeqRef.current}`,
+            skill: item.skill,
+            token: buildInlinePillToken(item.skill.name),
+            label: item.skill.name,
+          }
+        : {
+            kind: "command" as const,
+            id: `cmd:${item.command.id}:${skillTokenSeqRef.current}`,
+            command: item.command,
+            token: buildInlinePillToken(item.command.label),
+            label: item.command.label,
+          };
+    const inserted = insertInlineTokens(
+      workingText,
+      insertAt,
+      insertAt,
+      workingMentions,
+      workingTokens,
+      [tokenSpec],
+    );
+    commitComposition({
+      text: inserted.text,
+      bindings: inserted.mentions,
+      attachments: inserted.tokens,
+    });
+    pendingCaret.current = { start: inserted.caret, end: inserted.caret };
+    lastCaretRef.current = { start: inserted.caret, end: inserted.caret };
+  }
+
   const {
     knownMentions,
     setMentionQuery,
     setMentionHighlightKey,
     setSlashQuery,
+    clearSlashQuery,
+    slashQuery,
     selectedSkill,
+    selectedSkills,
     setSelectedSkill,
+    setSelectedSkills,
     selectedLoomCommand,
+    selectedLoomCommands,
     setSelectedLoomCommand,
+    setSelectedLoomCommands,
     updatePickers,
     updateSlashQuery,
     insertMention,
@@ -305,6 +480,7 @@ const ComposerBody = memo(function Composer({
   } = useComposerTriggers({
     draft,
     mentionBindings,
+    inlineTokens: attachmentBindings,
     selectedMentions,
     mentionTargets,
     agentSkills,
@@ -315,7 +491,17 @@ const ComposerBody = memo(function Composer({
     commitComposition,
     onSlashOpen,
     onSlashAction,
-    onLoomCommandAction,
+    onLoomCommandAction: (command, caret) => {
+      if (command.id === "pick-design-system") {
+        pendingReferenceInsertRef.current = { start: caret, end: caret };
+        lastCaretRef.current = { start: caret, end: caret };
+      }
+      onLoomCommandAction?.(command);
+    },
+    onSkillPicked: (skill, next) =>
+      placeInlineSkillOrCommand("skill", { kind: "skill", skill }, next),
+    onLoomCommandPicked: (command, next) =>
+      placeInlineSkillOrCommand("command", { kind: "command", command }, next),
   });
   const agentSkillsRef = useRef(agentSkills);
   agentSkillsRef.current = agentSkills;
@@ -334,12 +520,20 @@ const ComposerBody = memo(function Composer({
           source: "builtin",
           readOnly: true,
         };
-        setSelectedLoomCommand(null);
-        setSlashQuery(null);
-        setSelectedSkill(entry);
+        clearSlashQuery();
+        setSelectedSkills((prev) => [...prev, entry]);
+        const cur = compositionRef.current;
+        const field = textareaRef.current;
+        const caret =
+          field && document.activeElement === field ? field.selectionStart : cur.text.length;
+        placeInlineSkillOrCommand("skill", { kind: "skill", skill: entry }, {
+          text: cur.text,
+          bindings: cur.bindings,
+          caret,
+        });
         window.setTimeout(() => textareaRef.current?.focus(), 40);
       }),
-    [setSelectedLoomCommand, setSelectedSkill, setSlashQuery],
+    [clearSlashQuery, setSelectedSkills],
   );
 
   const onCall = useCallSession() !== null;
@@ -435,10 +629,120 @@ const ComposerBody = memo(function Composer({
     queuedDictation.current = null;
     if (editRevision.current === dictationSendDue) void send();
   }, [dictationSendDue, sending]);
+  const [leadingLayout, setLeadingLayout] = useState<{ topPx: number; indentPx: number }>({
+    topPx: 0,
+    indentPx: 0,
+  });
+  const boundAttachmentIds = useMemo(
+    () =>
+      new Set(
+        attachmentBindings
+          .filter((b): b is InlineAttachmentBinding => b.kind === "attachment")
+          .map((b) => b.attachmentId),
+      ),
+    [attachmentBindings],
+  );
+  const anchoredSkillCountById = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const b of attachmentBindings) {
+      if (b.kind === "skill") {
+        counts.set(b.skill.id, (counts.get(b.skill.id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [attachmentBindings]);
+  const leadingSkills = useMemo(() => {
+    const remaining = new Map(anchoredSkillCountById);
+    const out: AgentSkillCatalogEntry[] = [];
+    for (const skill of selectedSkills) {
+      const count = remaining.get(skill.id) ?? 0;
+      if (count > 0) {
+        remaining.set(skill.id, count - 1);
+      } else {
+        out.push(skill);
+      }
+    }
+    return out;
+  }, [selectedSkills, anchoredSkillCountById]);
+  const anchoredCommandCountById = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const b of attachmentBindings) {
+      if (b.kind === "command") {
+        counts.set(b.command.id, (counts.get(b.command.id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [attachmentBindings]);
+  const leadingCommands = useMemo(() => {
+    const remaining = new Map(anchoredCommandCountById);
+    const out: ComposerLoomCommand[] = [];
+    for (const command of selectedLoomCommands) {
+      const count = remaining.get(command.id) ?? 0;
+      if (count > 0) {
+        remaining.set(command.id, count - 1);
+      } else {
+        out.push(command);
+      }
+    }
+    return out;
+  }, [selectedLoomCommands, anchoredCommandCountById]);
+  const anchoredRefIds = useMemo(
+    () =>
+      new Set(
+        attachmentBindings
+          .filter(
+            (b): b is Extract<InlineTokenBinding, { kind: "reference" }> => b.kind === "reference",
+          )
+          .map((b) => b.refId),
+      ),
+    [attachmentBindings],
+  );
+  const leadingInlineChips = useMemo(
+    () => (inlineContextChips ?? []).filter((chip) => !anchoredRefIds.has(chip.id)),
+    [inlineContextChips, anchoredRefIds],
+  );
+  const unanchoredAttachments = useMemo(
+    () => pendingAttachments.filter((att) => !boundAttachmentIds.has(att.id)),
+    [pendingAttachments, boundAttachmentIds],
+  );
+  const unanchoredAttachmentLabels = useMemo(() => {
+    const used = new Set(
+      attachmentBindings
+        .filter((b): b is InlineAttachmentBinding => b.kind === "attachment")
+        .map((b) => b.label),
+    );
+    return unanchoredAttachments.map((att) => {
+      const { label } = formatInlineAttachmentLabel(att, used);
+      used.add(label);
+      return label;
+    });
+  }, [attachmentBindings, unanchoredAttachments]);
+  const hasLeadingChips =
+    leadingSkills.length > 0 ||
+    leadingCommands.length > 0 ||
+    leadingInlineChips.length > 0 ||
+    unanchoredAttachments.length > 0;
+  hasLeadingChipsRef.current = hasLeadingChips;
+  const leadingChipsSignature = [
+    ...leadingSkills.map((s, idx) => `${s.id}:${idx}`),
+    ...leadingCommands.map((c, idx) => `${c.id}:${idx}`),
+    ...leadingInlineChips.map((c) => `${c.id}:${c.label}`),
+    ...unanchoredAttachments.map((a, i) => `${a.id}:${unanchoredAttachmentLabels[i] ?? ""}`),
+  ].join("|");
+
+  const hasLeadingImages = useMemo(
+    () =>
+      unanchoredAttachments.some(
+        (att) => Boolean(att.previewUrl) || att.file.type.startsWith("image/"),
+      ),
+    [unanchoredAttachments],
+  );
+  const composerRichTextClass =
+    "loom-no-scrollbar block max-h-[214px] min-h-[32px] w-full overflow-y-auto whitespace-pre-wrap break-words pt-[7px] pb-[3px] pl-[3px] pr-[7px] text-[14px] leading-[22px] text-foreground outline-none selection:bg-[#141518]/[0.14] dark:selection:bg-foreground/22";
   const {
     textareaRef,
     onTextareaScroll,
-    mirrorRef,
+    leadingScrollRef,
     attachButtonRef,
     composerActionsRef,
     composerBarRef,
@@ -446,8 +750,53 @@ const ComposerBody = memo(function Composer({
     expanded,
   } = useComposerLayout(
     draft,
-    selectedSkill !== null || Boolean(sideQuestionMode) || (contextChips?.length ?? 0) > 0,
+    hasLeadingChips || (contextChips?.length ?? 0) > 0 || pendingAttachments.length > 0,
+    `${leadingLayout.topPx}:${leadingLayout.indentPx}:${attachmentBindings.length}`,
   );
+
+  useLayoutEffect(() => {
+    if (!hasLeadingChips || talk.recording !== null) {
+      setLeadingLayout((prev) =>
+        prev.topPx === 0 && prev.indentPx === 0 ? prev : { topPx: 0, indentPx: 0 },
+      );
+      return;
+    }
+    const container = leadingScrollRef.current;
+    if (!container) return;
+
+    const measure = () => {
+      const parentRect = container.getBoundingClientRect();
+      if (parentRect.width === 0) return;
+      const children = Array.from(container.children).filter(
+        (el): el is HTMLElement =>
+          el instanceof HTMLElement && !el.hidden && el.getBoundingClientRect().width > 0,
+      );
+      if (children.length === 0) {
+        setLeadingLayout((prev) =>
+          prev.topPx === 0 && prev.indentPx === 0 ? prev : { topPx: 0, indentPx: 0 },
+        );
+        return;
+      }
+      const first = children[0]!;
+      const last = children[children.length - 1]!;
+      const firstRect = first.getBoundingClientRect();
+      const lastRect = last.getBoundingClientRect();
+      const relTop = Math.max(0, Math.round(lastRect.top - firstRect.top));
+      const relRight = Math.max(0, Math.round(lastRect.right - parentRect.left));
+      const next =
+        parentRect.width - relRight < 68
+          ? { topPx: Math.max(0, Math.round(lastRect.bottom - parentRect.top)) + 4, indentPx: 0 }
+          : { topPx: relTop, indentPx: relRight + 6 };
+      setLeadingLayout((prev) =>
+        prev.topPx === next.topPx && prev.indentPx === next.indentPx ? prev : next,
+      );
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [hasLeadingChips, leadingChipsSignature, talk.recording, leadingScrollRef]);
   // Cmd/Ctrl+D in the message field dictates hands-free, like a keyboard press on the mic button,
   // and sends once pressed again. The field hides while recording, so the key is heard window-wide.
   const dictateKey = useRef({ talk, available: false });
@@ -474,9 +823,10 @@ const ComposerBody = memo(function Composer({
     if (pendingCaret.current === null) return;
     const selection = pendingCaret.current;
     pendingCaret.current = null;
+    lastCaretRef.current = selection;
     completedSelection.current = selection.start === selection.end ? selection.start : null;
-    textareaRef.current?.setSelectionRange(selection.start, selection.end);
     textareaRef.current?.focus();
+    textareaRef.current?.setSelectionRange(selection.start, selection.end);
   });
   // A reply button on the open page adds its text here for the user to send, about that page
   // rather than a message picked before it.
@@ -512,10 +862,14 @@ const ComposerBody = memo(function Composer({
     disabled,
     onDropFiles: pickAttachments,
   });
+  const plainDraftWithoutTokens = useMemo(
+    () => stripInlineAttachmentsForStorage(draft, mentionBindings, attachmentBindings).text,
+    [draft, mentionBindings, attachmentBindings],
+  );
   const canSend =
-    draft.trim().length > 0 ||
-    selectedSkill !== null ||
-    Boolean(selectedLoomCommand?.allowEmptySubmit) ||
+    plainDraftWithoutTokens.trim().length > 0 ||
+    selectedSkills.length > 0 ||
+    selectedLoomCommands.some((cmd) => Boolean(cmd.allowEmptySubmit)) ||
     pendingAttachments.length > 0;
 
   function markEdited() {
@@ -536,13 +890,224 @@ const ComposerBody = memo(function Composer({
     };
   }, []);
 
-  function pickAttachments(files: FileList | readonly File[] | null) {
+  const pendingInlineInsertRef = useRef<{
+    start: number;
+    end: number;
+    prevIds: Set<string>;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const validIds = new Set(pendingAttachments.map((att) => att.id));
+    const cur = compositionRef.current;
+
+    // 1. Prune attachment tokens whose attachment was removed externally (e.g. after send or discard).
+    const staleIds = cur.attachments
+      .filter((b): b is InlineAttachmentBinding => b.kind === "attachment" && !validIds.has(b.attachmentId))
+      .map((b) => b.attachmentId);
+    let workingText = cur.text;
+    let workingMentions = cur.bindings;
+    let workingAttachments = cur.attachments;
+    let changed = false;
+    for (const staleId of staleIds) {
+      const removed = removeInlineAttachmentById(
+        workingText,
+        workingMentions,
+        workingAttachments,
+        staleId,
+      );
+      workingText = removed.text;
+      workingMentions = removed.mentions;
+      workingAttachments = removed.attachments;
+      changed = true;
+    }
+
+    // 2. Insert tokens at the recorded caret for attachments added via paste / picker / drop.
+    const pendingInsert = pendingInlineInsertRef.current;
+    if (pendingInsert) {
+      const boundIds = new Set(
+        workingAttachments
+          .filter((b): b is InlineAttachmentBinding => b.kind === "attachment")
+          .map((b) => b.attachmentId),
+      );
+      const newlyAdded = pendingAttachments.filter(
+        (att) => !pendingInsert.prevIds.has(att.id) && !boundIds.has(att.id),
+      );
+      if (newlyAdded.length > 0) {
+        pendingInlineInsertRef.current = null;
+        const inserted = insertInlineAttachmentTokens(
+          workingText,
+          pendingInsert.start,
+          pendingInsert.end,
+          workingMentions,
+          workingAttachments,
+          newlyAdded,
+        );
+        workingText = inserted.text;
+        workingMentions = inserted.mentions;
+        workingAttachments = inserted.attachments;
+        pendingCaret.current = { start: inserted.caret, end: inserted.caret };
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      commitComposition(
+        { text: workingText, bindings: workingMentions, attachments: workingAttachments },
+        true,
+      );
+    }
+  }, [pendingAttachments]);
+
+  // Anchor newly added inline context chips (e.g. + -> 选择设计规范, or "引用到对话") right at the cursor,
+  // and prune reference tokens when removed externally (e.g. cleared after send).
+  useLayoutEffect(() => {
+    const chips = inlineContextChips ?? [];
+    const validIds = new Set(chips.map((chip) => chip.id));
+    const cur = compositionRef.current;
+    let workingText = cur.text;
+    let workingMentions = cur.bindings;
+    let workingTokens = cur.attachments;
+    let changed = false;
+
+    const staleRefIds = workingTokens
+      .filter(
+        (b): b is Extract<InlineTokenBinding, { kind: "reference" }> =>
+          b.kind === "reference" && !validIds.has(b.refId),
+      )
+      .map((b) => b.id);
+    for (const staleTokenId of staleRefIds) {
+      const removed = removeInlineToken(
+        workingText,
+        workingMentions,
+        workingTokens,
+        (t) => t.id === staleTokenId,
+      );
+      workingText = removed.text;
+      workingMentions = removed.mentions;
+      workingTokens = removed.tokens;
+      changed = true;
+    }
+
+    const boundRefIds = new Set(
+      workingTokens
+        .filter(
+          (b): b is Extract<InlineTokenBinding, { kind: "reference" }> => b.kind === "reference",
+        )
+        .map((b) => b.refId),
+    );
+    const newlyAdded = chips.filter(
+      (chip) => !knownInlineRefIdsRef.current.has(chip.id) && !boundRefIds.has(chip.id),
+    );
+    knownInlineRefIdsRef.current = validIds;
+
+    if (newlyAdded.length > 0) {
+      const pendingRange = pendingReferenceInsertRef.current;
+      pendingReferenceInsertRef.current = null;
+      const insertRange = resolveInsertionRange(pendingRange ?? undefined);
+      const specs = newlyAdded.map((chip) => ({
+        kind: "reference" as const,
+        id: `ref:${chip.id}`,
+        refId: chip.id,
+        token: buildInlinePillToken(chip.label),
+        label: chip.label,
+        testId: chip.testId,
+      }));
+      const inserted = insertInlineTokens(
+        workingText,
+        insertRange.start,
+        insertRange.end,
+        workingMentions,
+        workingTokens,
+        specs,
+      );
+      workingText = inserted.text;
+      workingMentions = inserted.mentions;
+      workingTokens = inserted.tokens;
+      pendingCaret.current = { start: inserted.caret, end: inserted.caret };
+      lastCaretRef.current = { start: inserted.caret, end: inserted.caret };
+      changed = true;
+    }
+
+    if (changed) {
+      commitComposition(
+        { text: workingText, bindings: workingMentions, attachments: workingTokens },
+        true,
+      );
+    }
+  }, [inlineContextChips]);
+
+  function handleRemoveInlineAttachment(attachment: PendingAttachment) {
+    markEdited();
+    const cur = compositionRef.current;
+    if (cur.attachments.some((b) => b.kind === "attachment" && b.attachmentId === attachment.id)) {
+      const removed = removeInlineAttachmentById(
+        cur.text,
+        cur.bindings,
+        cur.attachments,
+        attachment.id,
+      );
+      if (removed.caret !== null) {
+        pendingCaret.current = { start: removed.caret, end: removed.caret };
+      }
+      commitComposition({
+        text: removed.text,
+        bindings: removed.mentions,
+        attachments: removed.attachments,
+      });
+    }
+    onRemoveAttachment(attachment);
+  }
+
+  function handleRemoveInlineToken(binding: InlineTokenBinding) {
+    markEdited();
+    const cur = compositionRef.current;
+    const removed = removeInlineToken(
+      cur.text,
+      cur.bindings,
+      cur.attachments,
+      (t) => t.id === binding.id && t.start === binding.start,
+    );
+    if (removed.caret !== null) {
+      pendingCaret.current = { start: removed.caret, end: removed.caret };
+    }
+    commitComposition({
+      text: removed.text,
+      bindings: removed.mentions,
+      attachments: removed.tokens,
+    });
+    if (binding.kind === "skill") {
+      removeSkill(binding.skill.id);
+    } else if (binding.kind === "command") {
+      removeLoomCommand(binding.command.id);
+    } else if (binding.kind === "reference") {
+      inlineContextChips?.find((c) => c.id === binding.refId)?.onRemove?.();
+    } else if (binding.kind === "attachment") {
+      const target = pendingAttachments.find((att) => att.id === binding.attachmentId);
+      if (target) onRemoveAttachment(target);
+    }
+  }
+
+  function pickAttachments(
+    files: FileList | readonly File[] | null,
+    explicitRange?: { start: number; end: number },
+  ) {
     if (!files?.length) return;
-    if (onAttachmentPick(files)) markEdited();
+    const range = resolveInsertionRange(explicitRange);
+    pendingInlineInsertRef.current = {
+      start: range.start,
+      end: range.end,
+      prevIds: new Set(pendingAttachments.map((att) => att.id)),
+    };
+    if (onAttachmentPick(files)) {
+      markEdited();
+    } else {
+      pendingInlineInsertRef.current = null;
+    }
   }
 
   function openFilePicker() {
     if (disabled) return;
+    const insertRange = resolveInsertionRange();
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
@@ -550,7 +1115,7 @@ const ComposerBody = memo(function Composer({
     input.addEventListener(
       "change",
       () => {
-        pickAttachments(input.files);
+        pickAttachments(input.files, insertRange);
       },
       { once: true },
     );
@@ -565,28 +1130,75 @@ const ComposerBody = memo(function Composer({
   ) {
     markEdited();
     const current = compositionRef.current;
+    let workingValue = nativeValue;
+    let workingCaret = nativeCaret;
+    let workingEnd = nativeEnd;
+    let nextAttachments = current.attachments;
+
+    if (current.attachments.length > 0) {
+      if (composing) {
+        // Non-destructively shift tokens live during Chinese IME so images/chips never vanish or desync.
+        nextAttachments = shiftInlineTokensDuringComposition(
+          current.text,
+          nativeValue,
+          current.attachments,
+          editSelections.current[0]?.end,
+        );
+      } else {
+        const tokenEdit = resolveInlineTokenEdit(
+          current.text,
+          nativeValue,
+          current.attachments,
+          editSelections.current[0]?.end,
+        );
+        workingValue = tokenEdit.text;
+        nextAttachments = tokenEdit.tokens;
+        if (tokenEdit.caret !== null) {
+          workingCaret = tokenEdit.caret;
+          workingEnd = tokenEdit.caret;
+          pendingCaret.current = { start: tokenEdit.caret, end: tokenEdit.caret };
+        }
+        for (const removed of tokenEdit.removed) {
+          if (removed.kind === "attachment") {
+            const target = pendingAttachments.find((att) => att.id === removed.attachmentId);
+            if (target) onRemoveAttachment(target);
+          } else if (removed.kind === "skill") {
+            removeSkill(removed.skill.id);
+          } else if (removed.kind === "command") {
+            removeLoomCommand(removed.command.id);
+          } else if (removed.kind === "reference") {
+            inlineContextChips?.find((c) => c.id === removed.refId)?.onRemove?.();
+          }
+        }
+      }
+    }
+
     const hints = {
       before: editSelections.current,
-      after: { start: nativeCaret, end: nativeEnd },
+      after: { start: workingCaret, end: workingEnd },
     };
     const edit = composing
       ? {
-          text: nativeValue,
+          text: workingValue,
           bindings: updateComposerMentionBindings(
             current.text,
-            nativeValue,
+            workingValue,
             current.bindings,
             hints,
           ),
           caret: null,
         }
-      : resolveComposerMentionEdit(current.text, nativeValue, current.bindings, hints);
+      : resolveComposerMentionEdit(current.text, workingValue, current.bindings, hints);
     const value = edit.text;
-    const caret = edit.caret ?? nativeCaret;
-    const end = edit.caret ?? nativeEnd;
+    const caret = edit.caret ?? workingCaret;
+    const end = edit.caret ?? workingEnd;
     if (edit.caret !== null) pendingCaret.current = { start: caret, end };
-    commitComposition({ text: value, bindings: edit.bindings });
-    updatePickers(value, caret, end, edit.bindings);
+    // If mention atomic edit further modified text, keep inline token offsets synced.
+    if (value !== workingValue && nextAttachments.length > 0) {
+      nextAttachments = resolveInlineTokenEdit(workingValue, value, nextAttachments).tokens;
+    }
+    commitComposition({ text: value, bindings: edit.bindings, attachments: nextAttachments });
+    updatePickers(value, caret, end, edit.bindings, nextAttachments);
   }
 
   async function send(imageHandling?: "file") {
@@ -599,8 +1211,8 @@ const ComposerBody = memo(function Composer({
     const nonceRecoverable =
       !replyTarget &&
       pendingAttachments.length === 0 &&
-      selectedSkill === null &&
-      selectedLoomCommand === null &&
+      selectedSkills.length === 0 &&
+      selectedLoomCommands.length === 0 &&
       openPageId === null;
     const clientNonce =
       retryNonce.current ??
@@ -610,18 +1222,54 @@ const ComposerBody = memo(function Composer({
       newClientId();
     retryNonce.current = null;
     const submitted = compositionRef.current;
-    const activeLoomCommand = selectedLoomCommand;
-    const text = activeLoomCommand?.buildPrompt
-      ? activeLoomCommand.buildPrompt(submitted.text)
-      : serializeComposerPrompt(submitted.text, selectedSkill);
-    const mentions = composerMentionsForPrompt(submitted.text, selectedSkill, submitted.bindings);
-    const submission = beginComposerDraftSubmission(draftKey, draft);
-    commitComposition({ text: "", bindings: [] }, false);
+    const submittedSkills = [...selectedSkills];
+    const submittedCommands = [...selectedLoomCommands];
+    const serialized = serializeDraftWithInlineAttachments(
+      submitted.text,
+      submitted.bindings,
+      submitted.attachments,
+    );
+    const orderedSkills: AgentSkillCatalogEntry[] = [
+      ...leadingSkills,
+      ...submitted.attachments
+        .filter((b): b is Extract<InlineTokenBinding, { kind: "skill" }> => b.kind === "skill")
+        .map((b) => b.skill),
+    ];
+    const orderedCommands: ComposerLoomCommand[] = [
+      ...leadingCommands,
+      ...submitted.attachments
+        .filter((b): b is Extract<InlineTokenBinding, { kind: "command" }> => b.kind === "command")
+        .map((b) => b.command),
+    ];
+    const skillsForPrompt = orderedSkills.length > 0 ? orderedSkills : submittedSkills;
+    const rawCommandsForPrompt = orderedCommands.length > 0 ? orderedCommands : submittedCommands;
+    const seenCmdIds = new Set<string>();
+    const commandsForPrompt = rawCommandsForPrompt.filter((cmd) => {
+      if (seenCmdIds.has(cmd.id)) return false;
+      seenCmdIds.add(cmd.id);
+      return true;
+    });
+    const baseText =
+      skillsForPrompt.length > 1
+        ? serializeComposerSkillsPrompt(serialized.text, skillsForPrompt)
+        : serializeComposerPrompt(serialized.text, skillsForPrompt[0] ?? null);
+    const text = commandsForPrompt.reduceRight(
+      (acc, cmd) => (cmd.buildPrompt ? cmd.buildPrompt(acc) : acc),
+      baseText,
+    );
+    const mentions = composerMentionsForPrompt(
+      serialized.text,
+      skillsForPrompt[0] ?? null,
+      serialized.bindings,
+    );
+    const submission = beginComposerDraftSubmission(draftKey, serialized.text);
+    commitComposition({ text: "", bindings: [], attachments: [] }, false);
+    lastCaretRef.current = { start: 0, end: 0 };
     setMentionQuery(null);
     setMentionHighlightKey(null);
-    setSlashQuery(null);
-    setSelectedSkill(null);
-    setSelectedLoomCommand(null);
+    clearSlashQuery();
+    setSelectedSkills([]);
+    setSelectedLoomCommands([]);
     try {
       const accepted =
         (await (imageHandling
@@ -648,11 +1296,15 @@ const ComposerBody = memo(function Composer({
       retryNonce.current = null;
       const queued = compositionRef.current;
       const words = queued.text;
-      const restored = { text: `${submitted.text} ${words}`, bindings: submitted.bindings };
+      const restored = {
+        text: `${submitted.text} ${words}`,
+        bindings: submitted.bindings,
+        attachments: submitted.attachments,
+      };
       if (mountedRef.current && draftKeyRef.current === draftKey) {
         commitComposition(restored);
-        setSelectedSkill(selectedSkill);
-        setSelectedLoomCommand(activeLoomCommand);
+        setSelectedSkills(submittedSkills);
+        setSelectedLoomCommands(submittedCommands);
         return;
       }
       // Once the chat was left, a composer reopened for it owns the saved draft; only a draft
@@ -672,28 +1324,32 @@ const ComposerBody = memo(function Composer({
     retryNonce.current = clientNonce;
     if (nonceRecoverable) keepComposerRetryNonce(draftKey, submission, clientNonce);
     commitComposition(submitted, false);
-    setSelectedSkill(selectedSkill);
-    setSelectedLoomCommand(activeLoomCommand);
+    setSelectedSkills(submittedSkills);
+    setSelectedLoomCommands(submittedCommands);
   }
 
-  function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+  function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
     const clipboardData = event.clipboardData;
     if (disabled || !clipboardData) return;
     const text = clipboardData.getData("text/plain");
     const files = isFilePaste(clipboardData);
     if (!files && text.length <= LARGE_PASTE_THRESHOLD) return;
     event.preventDefault();
-    if (files) pickAttachments(clipboardData.files);
-    if (!text) return;
-    const textarea = event.currentTarget;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const before = compositionRef.current;
-    rememberSelection(textarea);
-    const caret = start + text.length;
-    updateDraft(`${before.text.slice(0, start)}${text}${before.text.slice(end)}`, caret);
-    pendingCaret.current = { start: caret, end: caret };
-    if (!files) setLargePaste({ text, before, start, end });
+    const field = textareaRef.current;
+    const range = resolveInsertionRange();
+    const start = range.start;
+    const end = range.end;
+    if (text) {
+      const before = compositionRef.current;
+      if (field) rememberSelection(field);
+      const caret = start + text.length;
+      updateDraft(`${before.text.slice(0, start)}${text}${before.text.slice(end)}`, caret);
+      pendingCaret.current = { start: caret, end: caret };
+      if (!files) setLargePaste({ text, before, start, end });
+      if (files) pickAttachments(clipboardData.files, { start: caret, end: caret });
+      return;
+    }
+    if (files) pickAttachments(clipboardData.files, { start, end });
   }
 
   function attachLargePaste() {
@@ -714,31 +1370,55 @@ const ComposerBody = memo(function Composer({
 
   function openSkillPicker() {
     onSlashOpen?.();
-    setSelectedSkill(null);
-    setSelectedLoomCommand(null);
     const current = compositionRef.current;
-    if (current.text.startsWith("/")) {
-      pendingCaret.current = { start: 1, end: 1 };
-      updatePickers(current.text, 1, 1, current.bindings);
-    } else if (current.text.length === 0) {
-      commitComposition({ text: "/", bindings: [] });
-      pendingCaret.current = { start: 1, end: 1 };
-      updatePickers("/", 1, 1, []);
-    } else {
-      const shiftedBindings = current.bindings.map((binding) => ({
-        ...binding,
-        start: binding.start + 2,
-        end: binding.end + 2,
-      }));
-      const nextText = `/ ${current.text}`;
-      commitComposition({ text: nextText, bindings: shiftedBindings });
-      pendingCaret.current = { start: 1, end: 1 };
-      updatePickers(nextText, 1, 1, shiftedBindings);
+    // If slash picker is already open, just keep it open and focus the input (never wipe active skill).
+    if (showSlashPicker && slashQuery) {
+      pendingCaret.current = { start: slashQuery.end, end: slashQuery.end };
+      requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
+      return;
     }
+
+    const range = resolveInsertionRange();
+    const caret = range.end;
+
+    // If a slash already sits immediately before the caret, reuse it cleanly.
+    if (caret > 0 && current.text[caret - 1] === "/") {
+      pendingCaret.current = { start: caret, end: caret };
+      updateSlashQuery(current.text, caret, caret, current.bindings, current.attachments, true);
+      requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
+      return;
+    }
+
+    const needsLeadingSpace =
+      caret > 0 &&
+      current.text[caret - 1] !== INLINE_TOKEN_SENTINEL &&
+      !/\s/.test(current.text[caret - 1]!);
+    const inserted = needsLeadingSpace ? " /" : "/";
+    const nextText = `${current.text.slice(0, caret)}${inserted}${current.text.slice(caret)}`;
+    const nextCaret = caret + inserted.length;
+    const delta = inserted.length;
+    const shiftedBindings = current.bindings.map((binding) =>
+      binding.start >= caret
+        ? { ...binding, start: binding.start + delta, end: binding.end + delta }
+        : binding,
+    );
+    const shiftedTokens = current.attachments.map((tok) =>
+      tok.start >= caret
+        ? { ...tok, start: tok.start + delta, end: tok.end + delta }
+        : tok,
+    );
+    autoInsertedSlashRef.current = { start: caret, end: nextCaret };
+    commitComposition({
+      text: nextText,
+      bindings: shiftedBindings,
+      attachments: shiftedTokens,
+    });
+    pendingCaret.current = { start: nextCaret, end: nextCaret };
+    updateSlashQuery(nextText, nextCaret, nextCaret, shiftedBindings, shiftedTokens, true);
     requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
   }
 
-  const showComposerPlaceholder = draft.length === 0 && selectedSkill === null;
+  const showComposerPlaceholder = draft.length === 0;
 
   const replyName = replyTarget ? (replyTargetName ?? previewMessageText(replyTarget)) : "";
   // A new object restarts the wait; null cancels it.
@@ -782,13 +1462,7 @@ const ComposerBody = memo(function Composer({
     }
   }, [replyTarget, replyName, t]);
 
-  const hasTargetContext =
-    Boolean(focusedProject) ||
-    (contextChips?.length ?? 0) > 0 ||
-    Boolean(sideQuestionMode) ||
-    selectedSkill !== null ||
-    selectedLoomCommand !== null;
-  const hasTopTray = pendingAttachments.length > 0 || hasTargetContext;
+  const hasTopTray = Boolean(focusedProject) || (contextChips?.length ?? 0) > 0;
 
   return (
     <fieldset
@@ -907,6 +1581,72 @@ const ComposerBody = memo(function Composer({
             {queueSlot}
           </div>
         ) : null}
+        {hasTopTray ? (
+          <div
+            data-testid="composer-top-strip"
+            className="mb-2 flex flex-wrap items-center gap-1.5 px-1"
+          >
+            {focusedProject ? (
+              <ComposerChip
+                data-testid="focused-project-chip"
+                variant="focus"
+                prefix={t`Focused project`}
+                icon={
+                  <Layers
+                    size={14}
+                    strokeWidth={1.6}
+                    className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                }
+                label={focusedProject.title}
+                removeLabel={t`Unfocus project`}
+                onRemove={onDismissFocusedProject}
+              />
+            ) : null}
+            {contextChips?.map((chip) => {
+              const chipTestId =
+                chip.testId ?? (chip.onRemove ? "detail-selection-chip" : "detail-scope-chip");
+              const isCardFocus = chip.testId === "focused-card-chip";
+              return (
+                <ComposerChip
+                  key={chip.id}
+                  variant="focus"
+                  data-testid={chipTestId}
+                  prefix={isCardFocus ? t`Focused card` : undefined}
+                  icon={
+                    chip.previewUrl ? (
+                      <img
+                        src={chip.previewUrl}
+                        alt={chip.label}
+                        className="size-[18px] shrink-0 rounded-[4px] bg-muted object-cover ring-1 ring-black/10 dark:ring-white/15"
+                      />
+                    ) : chip.icon ? (
+                      chip.icon
+                    ) : isCardFocus ? (
+                      <ImageIcon
+                        size={14}
+                        strokeWidth={1.6}
+                        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Layers
+                        size={14}
+                        strokeWidth={1.6}
+                        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    )
+                  }
+                  label={chip.label}
+                  removeLabel={chip.removeLabel}
+                  onRemove={chip.onRemove}
+                />
+              );
+            })}
+          </div>
+        ) : null}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: Padding redirects to the keyboard-accessible textarea. */}
         <div
           ref={composerBarRef}
@@ -925,141 +1665,209 @@ const ComposerBody = memo(function Composer({
             event.preventDefault();
             textareaRef.current?.focus({ preventScroll: true });
           }}
-          className={`flex flex-col gap-2.5 rounded-[24px] border border-black/[0.08] transition-all focus-within:border-black/[0.16] [&_button:disabled]:pointer-events-auto dark:border-border dark:focus-within:border-input ${
+          className={`flex flex-col gap-2 rounded-[24px] border border-black/[0.08] transition-all focus-within:border-black/[0.16] [&_button:disabled]:pointer-events-auto dark:border-border dark:focus-within:border-input ${
             docked
-              ? "bg-card px-4 pb-3 pt-3.5"
+              ? "bg-card px-4 pb-3 pt-[7px]"
               : embedded
-                ? "bg-card px-3.5 pb-2.5 pt-3 shadow-none"
-                : "bg-white/95 px-4 pb-3 pt-3.5 shadow-[0_14px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)] backdrop-blur-md dark:bg-card"
+                ? "bg-card px-3.5 pb-2.5 pt-[5px] shadow-none"
+                : "bg-white/95 px-4 pb-3 pt-[7px] shadow-[0_14px_36px_rgba(20,21,24,0.08),0_1px_3px_rgba(20,21,24,0.04)] backdrop-blur-md dark:bg-card"
           }`}
         >
-          {hasTopTray ? (
-            <div
-              data-testid="composer-top-strip"
-              className="flex flex-col gap-2 border-b border-border/55 pb-2.5"
-            >
-              <PendingAttachmentChips
-                embedded
-                attachments={pendingAttachments}
-                onAddMore={disabled ? undefined : openFilePicker}
-                onRemove={(attachment) => {
-                  markEdited();
-                  onRemoveAttachment(attachment);
-                }}
-              />
-              {hasTargetContext ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {focusedProject ? (
-                    <ComposerChip
-                      data-testid="focused-project-chip"
-                      variant="focus"
-                      icon={
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 shrink-0 rounded-full bg-[#2E9E5B]"
-                        />
-                      }
-                      label={focusedProject.title}
-                      removeLabel="取消项目聚焦"
-                      onRemove={onDismissFocusedProject}
-                    />
-                  ) : null}
-                  {contextChips?.map((chip) => (
-                    <ComposerChip
-                      key={chip.id}
-                      variant={chip.variant ?? "default"}
-                      data-testid={
-                        chip.testId ??
-                        (chip.onRemove ? "detail-selection-chip" : "detail-scope-chip")
-                      }
-                      icon={
-                        chip.icon ?? (
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 shrink-0 rounded-full bg-[#2E9E5B]"
-                          />
-                        )
-                      }
-                      label={chip.label}
-                      removeLabel={chip.removeLabel}
-                      onRemove={chip.onRemove}
-                    />
-                  ))}
-                  {sideQuestionMode ? (
-                    <ComposerChip
-                      data-testid="side-question-chip"
-                      variant="accent"
-                      icon={
-                        <MessageCircleQuestion
-                          size={12}
-                          className="shrink-0 text-foreground/75"
-                        />
-                      }
-                      label="旁问"
-                      removeLabel="退出旁问"
-                      onRemove={() => onClearSideQuestion?.()}
-                    />
-                  ) : null}
-                  {selectedSkill ? (
-                    <ComposerChip
-                      data-testid="skill-chip"
-                      variant="accent"
-                      icon={
-                        <Sparkles
-                          size={12}
-                          className="shrink-0 text-foreground/75"
-                        />
-                      }
-                      label={selectedSkill.name}
-                      removeLabel={t`Remove skill ${selectedSkill.name}`}
-                      onRemove={removeSkill}
-                    />
-                  ) : null}
-                  {selectedLoomCommand ? (
-                    <ComposerChip
-                      data-testid="loom-command-chip"
-                      variant="accent"
-                      icon={
-                        <Sparkles
-                          size={12}
-                          className="shrink-0 text-foreground/75"
-                        />
-                      }
-                      label={selectedLoomCommand.label}
-                      removeLabel={`移除 ${selectedLoomCommand.label}`}
-                      onRemove={removeLoomCommand}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
           <div
             ref={composerFieldRef}
             data-testid="composer-field"
-            className="flex min-w-0 flex-wrap items-end gap-1.5"
+            className="flex min-w-0 items-start"
           >
             <HoldToTalkStrip talk={talk} />
-            <div className="relative min-w-[8rem] flex-1" hidden={talk.recording !== null}>
-              <textarea
-                ref={textareaRef}
-                onScroll={onTextareaScroll}
+            <div className="relative min-w-0 flex-1" hidden={talk.recording !== null}>
+              {hasLeadingChips ? (
+                <div
+                  data-testid="composer-leading-chips"
+                  className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
+                >
+                  <div
+                    ref={leadingScrollRef}
+                    className={`flex flex-wrap items-center gap-1.5 ${
+                      hasLeadingImages ? "min-h-[44px] pt-0.5" : "min-h-[26px] pt-[1px]"
+                    }`}
+                  >
+                    {leadingSkills.map((skill, idx) => (
+                      <ComposerChip
+                        key={`${skill.id}:${idx}`}
+                        data-testid="skill-chip"
+                        variant="accent"
+                        hidden={talk.recording !== null}
+                        className={talk.recording !== null ? "hidden" : "pointer-events-auto"}
+                        icon={
+                          <Sparkles
+                            size={14}
+                            strokeWidth={1.6}
+                            className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+                          />
+                        }
+                        label={skill.name}
+                        removeLabel={t`Remove skill ${skill.name}`}
+                        onRemove={() => removeSkill(skill.id)}
+                      />
+                    ))}
+                    {leadingCommands.map((cmd, idx) => (
+                      <ComposerChip
+                        key={`${cmd.id}:${idx}`}
+                        data-testid="loom-command-chip"
+                        variant="accent"
+                        hidden={talk.recording !== null}
+                        className={talk.recording !== null ? "hidden" : "pointer-events-auto"}
+                        icon={
+                          <Zap
+                            size={14}
+                            strokeWidth={1.6}
+                            className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+                          />
+                        }
+                        label={cmd.label}
+                        removeLabel={t`Remove ${cmd.label}`}
+                        onRemove={() => removeLoomCommand(cmd.id)}
+                      />
+                    ))}
+                    {leadingInlineChips.map((chip) => (
+                      <ComposerChip
+                        key={chip.id}
+                        data-testid={chip.testId ?? "staged-reference-chip"}
+                        variant={chip.variant ?? "default"}
+                        hidden={talk.recording !== null}
+                        className={talk.recording !== null ? "hidden" : "pointer-events-auto"}
+                        icon={
+                          chip.icon ?? (
+                            <Layers
+                              size={14}
+                              strokeWidth={1.6}
+                              className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          )
+                        }
+                        label={chip.label}
+                        removeLabel={chip.removeLabel}
+                        onRemove={chip.onRemove}
+                      />
+                    ))}
+                    {unanchoredAttachments.map((attachment, idx) => (
+                      <InlineAttachmentLeadingChip
+                        key={attachment.id}
+                        attachment={attachment}
+                        label={unanchoredAttachmentLabels[idx] ?? attachment.file.name}
+                        hidden={talk.recording !== null}
+                        className="pointer-events-auto"
+                        onRemove={handleRemoveInlineAttachment}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              <RichInlineEditor
+                editorRef={textareaRef}
                 value={draft}
-                onCompositionStart={() => setImeComposing(true)}
-                onCompositionEnd={() => setImeComposing(false)}
-                onBlur={() => setImeComposing(false)}
-                onChange={(event) => {
-                  completedSelection.current = null;
-                  updateDraft(
-                    event.target.value,
-                    event.target.selectionStart,
-                    event.target.selectionEnd,
-                    (event.nativeEvent as InputEvent).isComposing,
-                  );
+                mentionBindings={mentionBindings}
+                mentionTargets={mentionTargets ?? []}
+                inlineTokens={attachmentBindings}
+                pendingAttachments={pendingAttachments}
+                disabled={disabled}
+                placeholder={
+                  showComposerPlaceholder
+                    ? placeholderOverride
+                      ? placeholderOverride
+                      : selectedLoomCommand?.placeholder
+                        ? selectedLoomCommand.placeholder
+                        : queueOnRunning && running
+                          ? t`Task running — type and press Enter to queue…`
+                          : activeName
+                            ? t`Message ${activeName}`
+                            : t`Message…`
+                    : undefined
+                }
+                ariaLabel={activeName ? t`Message ${activeName}` : t`Message`}
+                ariaExpanded={mentionPickerOpen || showSlashPicker}
+                ariaControls={
+                  mentionPickerOpen
+                    ? mentionListboxId
+                    : showSlashPicker
+                      ? slashListboxId
+                      : undefined
+                }
+                ariaActiveDescendant={activeOptionId}
+                style={{
+                  ...(leadingLayout.topPx > 0
+                    ? { paddingTop: `${leadingLayout.topPx + 7}px` }
+                    : {}),
+                  ...(leadingLayout.indentPx > 0
+                    ? { textIndent: `${leadingLayout.indentPx}px` }
+                    : {}),
                 }}
-                onBeforeInput={(event) => rememberSelection(event.currentTarget)}
-                onSelect={(event) => {
-                  const field = event.currentTarget;
+                className={`${composerRichTextClass} ${disabled ? "opacity-40" : ""}`}
+                onScroll={onTextareaScroll}
+                onCompositionEnd={(field) => {
+                  const cur = compositionRef.current;
+                  if (cur.attachments.length > 0) {
+                    const reconciled = reconcileInlineTokens(field.value, cur.attachments);
+                    const same =
+                      reconciled.tokens.length === cur.attachments.length &&
+                      reconciled.tokens.every(
+                        (tok, idx) =>
+                          tok.start === cur.attachments[idx]?.start &&
+                          tok.end === cur.attachments[idx]?.end,
+                      );
+                    if (!same || field.value !== cur.text) {
+                      for (const removed of reconciled.removed) {
+                        if (removed.kind === "attachment") {
+                          const target = pendingAttachments.find(
+                            (att) => att.id === removed.attachmentId,
+                          );
+                          if (target) onRemoveAttachment(target);
+                        } else if (removed.kind === "skill") {
+                          removeSkill(removed.skill.id);
+                        } else if (removed.kind === "command") {
+                          removeLoomCommand(removed.command.id);
+                        } else if (removed.kind === "reference") {
+                          inlineContextChips?.find((c) => c.id === removed.refId)?.onRemove?.();
+                        }
+                      }
+                      commitComposition({
+                        text: field.value,
+                        bindings: cur.bindings,
+                        attachments: reconciled.tokens,
+                      });
+                    }
+                  }
+                }}
+                onFocus={() => {
+                  const field = textareaRef.current;
+                  if (field) {
+                    lastCaretRef.current = {
+                      start: field.selectionStart,
+                      end: field.selectionEnd,
+                    };
+                  }
+                }}
+                onBlur={() => {
+                  const field = textareaRef.current;
+                  if (field) {
+                    lastCaretRef.current = {
+                      start: field.selectionStart,
+                      end: field.selectionEnd,
+                    };
+                  }
+                }}
+                onChange={(nextVal, selStart, selEnd, isComposing) => {
+                  pendingReferenceInsertRef.current = null;
+                  completedSelection.current = null;
+                  lastCaretRef.current = { start: selStart, end: selEnd };
+                  updateDraft(nextVal, selStart, selEnd, isComposing);
+                }}
+                onBeforeInput={(field) => {
+                  rememberSelection(field);
+                }}
+                onSelectionChange={(field) => {
+                  pendingReferenceInsertRef.current = null;
                   if (pendingCaret.current !== null) return;
                   rememberSelection(field);
                   if (
@@ -1069,12 +1877,13 @@ const ComposerBody = memo(function Composer({
                     return;
                   completedSelection.current = null;
                   setMentionQuery(
-                    composerMentionQuery(
+                    findSafeComposerMentionQuery(
                       field.value,
                       field.selectionStart,
                       field.selectionEnd,
                       knownMentions,
                       mentionBindings,
+                      compositionRef.current.attachments,
                     )?.query ?? null,
                   );
                   updateSlashQuery(
@@ -1085,48 +1894,58 @@ const ComposerBody = memo(function Composer({
                   );
                 }}
                 onPaste={handlePaste}
+                onRemoveAttachment={handleRemoveInlineAttachment}
+                onRemoveToken={handleRemoveInlineToken}
                 onKeyDown={(event) => {
-                  rememberSelection(event.currentTarget);
-                  if (event.key === "Backspace" && draft.length === 0 && selectedSkill !== null) {
-                    event.preventDefault();
-                    removeSkill();
-                    return;
-                  }
+                  const field = textareaRef.current;
+                  if (field) rememberSelection(field);
+                  const selStart = field?.selectionStart ?? 0;
+                  const selEnd = field?.selectionEnd ?? 0;
                   if (
                     event.key === "Backspace" &&
-                    draft.length === 0 &&
-                    selectedSkill === null &&
-                    selectedLoomCommand !== null
+                    selStart === 0 &&
+                    selEnd === 0 &&
+                    (draft.length === 0 || hasLeadingChips)
                   ) {
-                    event.preventDefault();
-                    removeLoomCommand();
-                    return;
-                  }
-                  if (
-                    event.key === "Backspace" &&
-                    draft.length === 0 &&
-                    selectedSkill === null &&
-                    selectedLoomCommand === null &&
-                    sideQuestionMode
-                  ) {
-                    event.preventDefault();
-                    onClearSideQuestion?.();
-                    return;
-                  }
-                  if (
-                    event.key === "Backspace" &&
-                    draft.length === 0 &&
-                    selectedSkill === null &&
-                    selectedLoomCommand === null &&
-                    !sideQuestionMode &&
-                    contextChips &&
-                    contextChips.length > 0
-                  ) {
-                    const lastRemovable = [...contextChips].reverse().find((c) => c.onRemove);
-                    if (lastRemovable?.onRemove) {
+                    if (unanchoredAttachments.length > 0) {
+                      const lastAtt = unanchoredAttachments[unanchoredAttachments.length - 1];
+                      if (lastAtt) {
+                        event.preventDefault();
+                        handleRemoveInlineAttachment(lastAtt);
+                        return;
+                      }
+                    }
+                    const lastInline = [...leadingInlineChips].reverse().find((c) => c.onRemove);
+                    if (lastInline?.onRemove) {
                       event.preventDefault();
-                      lastRemovable.onRemove();
+                      lastInline.onRemove();
                       return;
+                    }
+                    if (leadingCommands.length > 0) {
+                      const lastCmd = leadingCommands[leadingCommands.length - 1];
+                      if (lastCmd) {
+                        event.preventDefault();
+                        removeLoomCommand(lastCmd.id);
+                        return;
+                      }
+                    }
+                    if (leadingSkills.length > 0) {
+                      const lastSkill = leadingSkills[leadingSkills.length - 1];
+                      if (lastSkill) {
+                        event.preventDefault();
+                        removeSkill(lastSkill.id);
+                        return;
+                      }
+                    }
+                    if (draft.length === 0) {
+                      const lastFocus = contextChips
+                        ? [...contextChips].reverse().find((c) => c.onRemove)
+                        : undefined;
+                      if (lastFocus?.onRemove) {
+                        event.preventDefault();
+                        lastFocus.onRemove();
+                        return;
+                      }
                     }
                   }
                   const action = resolveMentionPickerKey({
@@ -1148,8 +1967,35 @@ const ComposerBody = memo(function Composer({
                     else if (action.type === "move")
                       setSlashHighlightKey(slashOptionKeys[action.index] ?? null);
                     else {
-                      completedSelection.current = event.currentTarget.selectionStart;
-                      setSlashQuery(null);
+                      completedSelection.current = selStart;
+                      clearSlashQuery();
+                      // If `+ → 使用技能` auto-inserted `/`, clean up that temporary `/` on Escape.
+                      const autoSlash = autoInsertedSlashRef.current;
+                      autoInsertedSlashRef.current = null;
+                      if (autoSlash) {
+                        const cur = compositionRef.current;
+                        const slice = cur.text.slice(autoSlash.start, autoSlash.end);
+                        if (slice === "/" || slice === " /") {
+                          const nextText = `${cur.text.slice(0, autoSlash.start)}${cur.text.slice(autoSlash.end)}`;
+                          const delta = autoSlash.end - autoSlash.start;
+                          const nextBindings = cur.bindings.map((b) =>
+                            b.start >= autoSlash.end
+                              ? { ...b, start: b.start - delta, end: b.end - delta }
+                              : b,
+                          );
+                          const nextTokens = cur.attachments.map((t) =>
+                            t.start >= autoSlash.end
+                              ? { ...t, start: t.start - delta, end: t.end - delta }
+                              : t,
+                          );
+                          commitComposition({
+                            text: nextText,
+                            bindings: nextBindings,
+                            attachments: nextTokens,
+                          });
+                          pendingCaret.current = { start: autoSlash.start, end: autoSlash.start };
+                        }
+                      }
                     }
                     return;
                   }
@@ -1167,7 +2013,7 @@ const ComposerBody = memo(function Composer({
                   }
                   if (action.type === "dismiss") {
                     event.preventDefault();
-                    completedSelection.current = event.currentTarget.selectionStart;
+                    completedSelection.current = selStart;
                     setMentionQuery(null);
                     setMentionHighlightKey(null);
                     return;
@@ -1193,47 +2039,6 @@ const ComposerBody = memo(function Composer({
                     void onStop();
                   }
                 }}
-                disabled={disabled}
-                placeholder={
-                  showComposerPlaceholder
-                    ? sideQuestionMode
-                      ? "顺便问一句，不打断当前话题…"
-                      : placeholderOverride
-                        ? placeholderOverride
-                        : selectedLoomCommand?.placeholder
-                          ? selectedLoomCommand.placeholder
-                          : queueOnRunning && running
-                            ? "当前任务进行中，输入内容回车加入排队…"
-                            : activeName
-                              ? t`Message ${activeName}`
-                              : t`Message…`
-                    : undefined
-                }
-                aria-label={activeName ? t`Message ${activeName}` : t`Message`}
-                role="combobox"
-                aria-autocomplete="list"
-                aria-haspopup="listbox"
-                aria-expanded={mentionPickerOpen || showSlashPicker}
-                aria-controls={
-                  mentionPickerOpen
-                    ? mentionListboxId
-                    : showSlashPicker
-                      ? slashListboxId
-                      : undefined
-                }
-                aria-activedescendant={activeOptionId}
-                name="chat-message"
-                autoComplete="off"
-                dir="auto"
-                rows={1}
-                className={`${COMPOSER_TEXT} block max-h-25 min-h-[24px] w-full resize-none overflow-y-auto bg-transparent caret-foreground outline-none placeholder:text-muted-foreground selection:bg-ring/30 disabled:opacity-40 forced-colors:text-[CanvasText] ${imeComposing ? "text-foreground" : "text-transparent selection:text-transparent"}`}
-              />
-              <ComposerMentionHighlights
-                ref={mirrorRef}
-                text={draft}
-                bindings={mentionBindings}
-                targets={mentionTargets ?? []}
-                className={`${COMPOSER_TEXT} pointer-events-none absolute inset-0 overflow-y-hidden text-foreground [unicode-bidi:plaintext] forced-colors:hidden ${disabled ? "opacity-40" : ""} ${imeComposing ? "invisible" : ""}`}
               />
             </div>
           </div>
@@ -1246,9 +2051,18 @@ const ComposerBody = memo(function Composer({
                       ref={attachButtonRef}
                       variant="ghost"
                       size="icon"
-                      aria-label="更多输入能力"
+                      aria-label={t`More input options`}
                       data-testid="composer-plus-trigger"
                       disabled={disabled}
+                      onPointerDown={() => {
+                        const field = textareaRef.current;
+                        if (field && document.activeElement === field) {
+                          lastCaretRef.current = {
+                            start: field.selectionStart,
+                            end: field.selectionEnd,
+                          };
+                        }
+                      }}
                       className="size-8 shrink-0 rounded-full border-0 bg-[#F5F5F7] text-[#141518] transition-colors hover:bg-[#EFEFF2] dark:bg-muted dark:text-foreground dark:hover:bg-accent"
                     />
                   }
@@ -1276,7 +2090,7 @@ const ComposerBody = memo(function Composer({
                       <FileText
                         className="size-4 shrink-0 text-muted-foreground"
                       />
-                      <span>附加文件</span>
+                      <span>{t`Attach file`}</span>
                     </button>
                     <button
                       type="button"
@@ -1287,12 +2101,13 @@ const ComposerBody = memo(function Composer({
                       className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                     >
                       <Puzzle className="size-4 shrink-0 text-muted-foreground" />
-                      <span>使用技能</span>
+                      <span>{t`Use skill`}</span>
                     </button>
                     {onPickDesignSystem ? (
                       <button
                         type="button"
                         onClick={() => {
+                          pendingReferenceInsertRef.current = resolveInsertionRange();
                           setPlusMenuOpen(false);
                           onPickDesignSystem();
                         }}
@@ -1301,7 +2116,7 @@ const ComposerBody = memo(function Composer({
                         <Palette
                           className="size-4 shrink-0 text-muted-foreground"
                         />
-                        <span>选择设计规范</span>
+                        <span>{t`Choose design system`}</span>
                       </button>
                     ) : null}
                     {onImportFigma ? (
@@ -1316,7 +2131,7 @@ const ComposerBody = memo(function Composer({
                         <Layers
                           className="size-4 shrink-0 text-muted-foreground"
                         />
-                        <span>导入 Figma</span>
+                        <span>{t`Import Figma`}</span>
                       </button>
                     ) : null}
                     {onTeachTask ? (
@@ -1329,39 +2144,15 @@ const ComposerBody = memo(function Composer({
                         className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
                       >
                         <CircleDot className="size-4 shrink-0 text-destructive" />
-                        <span>教一项任务</span>
+                        <span>{t`Teach a task`}</span>
                       </button>
-                    ) : null}
-                    {onToggleSideQuestion ? (
-                      <>
-                        <div className="my-1 border-t border-border/70" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPlusMenuOpen(false);
-                            onToggleSideQuestion();
-                            requestAnimationFrame(() =>
-                              textareaRef.current?.focus({ preventScroll: true }),
-                            );
-                          }}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
-                        >
-                          <MessageCircleQuestion
-                            className="size-4 shrink-0 text-muted-foreground"
-                          />
-                          <span className="flex-1">旁问</span>
-                          {sideQuestionMode ? (
-                            <Check className="size-3.5 shrink-0 text-foreground" />
-                          ) : null}
-                        </button>
-                      </>
                     ) : null}
                   </PopoverContent>
                 ) : null}
               </Popover>
               {!docked && !embedded && !talk.recording && !running && draft.length === 0 ? (
                 <span className="hidden truncate text-label text-muted-foreground/80 md:inline">
-                  键入 @ 提及或 / 指令
+                  {t`Type @ to mention or / for commands`}
                 </span>
               ) : null}
             </div>
@@ -1371,7 +2162,9 @@ const ComposerBody = memo(function Composer({
               talk={talk}
               running={running}
               canQueueSend={Boolean(queueOnRunning && running && canSend && !sending && !disabled)}
-              showTalk={Boolean(phoneCallsEnabled) && draft.trim().length === 0}
+              showTalk={
+                Boolean(phoneCallsEnabled) && plainDraftWithoutTokens.trim().length === 0
+              }
               talkDisabled={disabled || onCall}
               sendDisabled={sending || !canSend || disabled}
               stopDisabled={sending}

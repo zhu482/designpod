@@ -1,5 +1,8 @@
 import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
-import type { ModelCredentialFailedState, ModelCredentialRetireReason } from "@opendesignbot/adapter-kit";
+import type {
+  ModelCredentialFailedState,
+  ModelCredentialRetireReason,
+} from "@opendesignbot/adapter-kit";
 import { isModelCredentialRejected } from "@opendesignbot/adapter-kit";
 import { containsSecret, redactSecrets } from "@opendesignbot/core";
 import type { Deferred } from "@opendesignbot/core/test-async";
@@ -1506,11 +1509,11 @@ describe("PiOAuthLogins", () => {
     expect(loadProviderOAuth(CHATGPT_OAUTH_PROVIDER)?.isSubscription).toBe(true);
   });
 
-  it.each(["openrouter", "openai"])("rejects subscription sign-in for %s", async (provider) => {
+  it.each(["google", "openai"])("rejects subscription sign-in for %s", async (provider) => {
     const logins = new PiOAuthLogins();
     await expect(
       logins.begin({ userId: "u", spaceId: "w", provider, persist: keep }),
-    ).rejects.toThrow(/ChatGPT Plus\/Pro, Claude Pro\/Max, GitHub Copilot, and SuperGrok/);
+    ).rejects.toThrow(/In-app subscription sign-in is not supported for this provider/);
   });
 
   it("runs the anthropic auth-url flow via submitted code", async () => {

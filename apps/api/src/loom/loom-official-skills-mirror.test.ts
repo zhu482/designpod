@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { localizeOfficialSkillItem } from "@loom/engine/official-skills-mirror";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createOfficialSkillsMirror } from "./loom-official-skills-mirror.js";
 
@@ -144,5 +145,130 @@ describe("createOfficialSkillsMirror", () => {
 
     const offline = await mirror.loadMarkdown("demo-skill");
     expect(offline).toEqual({ content: mdBody, source: "cache" });
+  });
+
+  it("serves local official-skills previews immediately without invoking remote fetch", async () => {
+    const dataDir = await makeDataDir();
+    const previewsDir = join(dataDir, "loom-engine", "official-skills", "previews");
+    await mkdir(previewsDir, { recursive: true });
+    const imgBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02]);
+    await writeFile(join(previewsDir, "local-only.jpg"), imgBytes);
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const mirror = createOfficialSkillsMirror({
+      dataDir,
+      env: { LOOM_OFFICIAL_SKILLS_CDN_BASE: "https://mirror.example.com/official-skills" },
+    });
+
+    const loaded = await mirror.loadPreview("local-only.jpg");
+    expect(loaded?.contentType).toBe("image/jpeg");
+    expect(loaded?.body.equals(imgBytes)).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("preserves English i18n fields during normalization and localizes items by locale", async () => {
+    const dataDir = await makeDataDir();
+    const skillsDir = join(dataDir, "loom-engine", "official-skills");
+    await mkdir(skillsDir, { recursive: true });
+    const manifest = {
+      schemaVersion: 1,
+      updatedAt: "2026-12-06T08:21:23.700Z",
+      totalCount: 2,
+      items: [
+        {
+          id: "taxue-creative-style",
+          slug: "taxue-creative-style",
+          title: "踏雪影像风格引擎",
+          titleEn: "Taxue Visual Style Engine",
+          description: "全风格生图引擎",
+          descriptionEn: "All-style image generation engine",
+          category: "image",
+          categoryLabel: "图像生成",
+          categoryLabelEn: "Image Generation",
+          spec: "全风格",
+          compatLabel: "适配 Brand · Launch",
+          compatLabelEn: "Fits Brand · Launch",
+          keywords: ["生图", "水墨"],
+          keywordsEn: ["image gen", "ink wash"],
+          samplePrompts: [
+            {
+              label: "治愈插画",
+              labelEn: "Cozy Illustration",
+              prompt: "用踏雪治愈插画风格画一只熊猫",
+              promptEn: "Draw a panda in Taxue cozy illustration style",
+            },
+          ],
+          verified: true,
+          public: true,
+          content: "# taxue",
+        },
+        {
+          id: "fallback-only-skill",
+          slug: "fallback-only-skill",
+          title: "仅中文技能",
+          description: "暂无英文翻译",
+          category: "web",
+          categoryLabel: "网页与原型",
+          spec: "原型",
+          compatLabel: "适配 Builder",
+          keywords: ["原型"],
+          samplePrompts: [
+            {
+              label: "默认示例",
+              prompt: "中文提示词",
+            },
+          ],
+          verified: true,
+          public: true,
+          content: "# fallback",
+        },
+      ],
+    };
+    await writeFile(join(skillsDir, "catalog.json"), JSON.stringify(manifest), "utf8");
+
+    const mirror = createOfficialSkillsMirror({ dataDir });
+    const snapshot = await mirror.loadCatalog();
+    expect(snapshot?.items).toHaveLength(2);
+
+    const bilingual = snapshot!.items[0]!;
+    expect(bilingual.titleEn).toBe("Taxue Visual Style Engine");
+    expect(bilingual.descriptionEn).toBe("All-style image generation engine");
+    expect(bilingual.categoryLabelEn).toBe("Image Generation");
+    expect(bilingual.compatLabelEn).toBe("Fits Brand · Launch");
+    expect(bilingual.keywordsEn).toEqual(["image gen", "ink wash"]);
+    expect(bilingual.samplePrompts[0]).toEqual({
+      label: "治愈插画",
+      labelEn: "Cozy Illustration",
+      prompt: "用踏雪治愈插画风格画一只熊猫",
+      promptEn: "Draw a panda in Taxue cozy illustration style",
+    });
+
+    // Chinese & omitted locales return the item unchanged.
+    expect(localizeOfficialSkillItem(bilingual, "zh-CN")).toBe(bilingual);
+    expect(localizeOfficialSkillItem(bilingual, null)).toBe(bilingual);
+    expect(localizeOfficialSkillItem(bilingual, undefined)).toBe(bilingual);
+
+    // English locales swap user-facing and preset prompt fields.
+    const localizedEn = localizeOfficialSkillItem(bilingual, "en-US");
+    expect(localizedEn.title).toBe("Taxue Visual Style Engine");
+    expect(localizedEn.description).toBe("All-style image generation engine");
+    expect(localizedEn.categoryLabel).toBe("Image Generation");
+    expect(localizedEn.compatLabel).toBe("Fits Brand · Launch");
+    expect(localizedEn.keywords).toEqual(["image gen", "ink wash"]);
+    expect(localizedEn.samplePrompts[0]?.label).toBe("Cozy Illustration");
+    expect(localizedEn.samplePrompts[0]?.prompt).toBe(
+      "Draw a panda in Taxue cozy illustration style",
+    );
+
+    // Items without *En fields fall back gracefully to originals.
+    const fallbackOnly = snapshot!.items[1]!;
+    const localizedFallback = localizeOfficialSkillItem(fallbackOnly, "en");
+    expect(localizedFallback.title).toBe("仅中文技能");
+    expect(localizedFallback.description).toBe("暂无英文翻译");
+    expect(localizedFallback.categoryLabel).toBe("网页与原型");
+    expect(localizedFallback.compatLabel).toBe("适配 Builder");
+    expect(localizedFallback.keywords).toEqual(["原型"]);
+    expect(localizedFallback.samplePrompts[0]?.label).toBe("默认示例");
+    expect(localizedFallback.samplePrompts[0]?.prompt).toBe("中文提示词");
   });
 });

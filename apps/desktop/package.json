@@ -9,8 +9,9 @@
   "type": "module",
   "main": "dist/launch.js",
   "scripts": {
-    "dev": "pnpm build && electron .",
-    "build": "node scripts/build.mjs && node scripts/copy-static.mjs && node scripts/build-speech.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:standalone": "node scripts/dev.mjs --standalone",
+    "build": "node scripts/build.mjs && node scripts/copy-static.mjs && node scripts/build-speech.mjs && node scripts/build-ocr.mjs",
     "prepare:local": "node scripts/prepare-local-bundle.mjs",
     "pack": "pnpm --filter @opendesignbot/web build && pnpm build && pnpm prepare:local && electron-builder --mac --win --linux",
     "pack:dir": "pnpm --filter @opendesignbot/web build && pnpm build && pnpm prepare:local && electron-builder --dir",
@@ -64,14 +65,6 @@
       {
         "from": "assets/app-icons",
         "to": "app-icons"
-      },
-      {
-        "from": "../../infra/compose/docker-compose.images.yml",
-        "to": "stack/docker-compose.images.yml"
-      },
-      {
-        "from": "../../infra/compose/.env.images.example",
-        "to": "stack/.env.images.example"
       }
     ],
     "extraMetadata": {
@@ -79,7 +72,7 @@
       "main": "dist/launch.js"
     },
     "mac": {
-      "icon": "../../packages/ui-tokens/assets/Rakazo.icon",
+      "icon": "assets/icon.icns",
       "category": "public.app-category.productivity",
       "x64ArchFiles": "{**/node_modules/@koromix/koffi-darwin-*/darwin_*/koffi.node,**/node_modules/@oxc-parser/binding-darwin-*/parser.darwin-*.node}",
       "entitlements": "assets/entitlements.mac.plist",
@@ -92,6 +85,10 @@
         {
           "from": "build/speech/odb-speech",
           "to": "speech/odb-speech"
+        },
+        {
+          "from": "build/ocr/odb-ocr",
+          "to": "ocr/odb-ocr"
         },
         {
           "from": "assets/es.lproj",

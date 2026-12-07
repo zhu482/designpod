@@ -14,6 +14,8 @@ import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { FALLBACK_BOT_COLOR } from "./chat-shared";
 import { resolveTranscriptMemberName as groupTranscriptMemberName } from "./transcript-member-name";
 
+const EMPTY_WORKING_BOTS: GroupAvatarMember[] = [];
+
 /** What the open chat's transcript shows: its snapshot, the runs working in it, and who is who. */
 export function useTranscriptView({
   snapshot,
@@ -50,7 +52,10 @@ export function useTranscriptView({
     () => dismissableAskMessageIds(activeSnapshot, meId),
     [activeSnapshot, meId],
   );
-  const workingRuns = currentRuns.filter((run) => isRunWorking(run.status));
+  const workingRuns = useMemo(
+    () => currentRuns.filter((run) => isRunWorking(run.status)),
+    [currentRuns],
+  );
   const transcript = useMemo(
     () => foldPeerReplies(activeSnapshot?.messages ?? [], { includePeerReceipts: true }),
     [activeSnapshot?.messages],
@@ -68,16 +73,19 @@ export function useTranscriptView({
     },
     [bots, transcriptMembers],
   );
-  const workingBots: GroupAvatarMember[] = workingRuns.map((run) => {
-    const bot = resolveBot(run.botId);
-    return {
-      botId: run.botId,
-      color: bot?.color ?? FALLBACK_BOT_COLOR,
-      avatarSet: bot?.avatarSet,
-      name: bot?.name,
-      status: run.status,
-    };
-  });
+  const workingBots: GroupAvatarMember[] = useMemo(() => {
+    if (workingRuns.length === 0) return EMPTY_WORKING_BOTS;
+    return workingRuns.map((run) => {
+      const bot = resolveBot(run.botId);
+      return {
+        botId: run.botId,
+        color: bot?.color ?? FALLBACK_BOT_COLOR,
+        avatarSet: bot?.avatarSet,
+        name: bot?.name,
+        status: run.status,
+      };
+    });
+  }, [resolveBot, workingRuns]);
   const resolveMemberName = useCallback(
     (botId: string | undefined) =>
       groupTranscriptMemberName({

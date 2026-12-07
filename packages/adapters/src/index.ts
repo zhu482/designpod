@@ -1,4 +1,5 @@
 export * from "./analytics/product-analytics.js";
+export { WebSocketServer } from "ws";
 export * from "./approvals/auto-review.js";
 export {
   AUTO_REVIEW_ASK,
@@ -36,7 +37,8 @@ export {
   createApnsVoipProvider,
 } from "./calls/apns-voip-config.js";
 export { loadUserIncomingCalls, settleCallRequest } from "./calls/call-request.js";
-export { isLocalCliProvider, LOCAL_CLI_PROVIDER_IDS } from "./cli-models/agent-clis.js";
+export { agentCli, isLocalCliProvider, LOCAL_CLI_PROVIDER_IDS } from "./cli-models/agent-clis.js";
+export { clearWarmAcpPool, prewarmAcpAgent } from "./runtime/acp/acp-runtime.js";
 export * from "./cloud-agents/cloud-agent-emulator.js";
 export * from "./cloud-agents/cloud-agent-factory.js";
 export * from "./cloud-agents/cloud-agent-poll.js";
@@ -106,6 +108,11 @@ export * from "./mcp/mcp-server-removal.js";
 export * from "./mcp/mcp-server-tool.js";
 export * from "./mcp/mcp-transport.js";
 export * from "./mcp/remote-mcp.js";
+export * from "./media/inherited-media-credentials.js";
+export {
+  disposeLoomServices,
+  registerLoomMediaCredentialResolver,
+} from "./runs/tools/run-tools-loom-shared.js";
 export * from "./media/media-generation-factory.js";
 export * from "./media/media-generation-provider.js";
 export * from "./media/media-model-choices.js";

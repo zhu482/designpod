@@ -25,8 +25,9 @@ import type {
   LoomWorkflowSummary,
 } from "@loom/contracts/workflow-graph";
 import type { ConnectedModelChoice } from "@opendesignbot/core";
-import { toast } from "@opendesignbot/ui-web";
+import { ListSearchInput, toast } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
+import { MediaLightbox } from "../../../components/MediaLightbox";
 import {
   Bot,
   Check,
@@ -56,7 +57,11 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useConfirm } from "../../../components/ConfirmDialog";
 import {
   LOOM_NOTIFICATION_CHANNELS_QUERY_KEY,
   loomMediaApi,
@@ -64,6 +69,7 @@ import {
   loomPersonalAssetsApi,
   loomWorkflowsApi,
 } from "../../../lib/loom/loom-api-client";
+import { emitLoomWorkflowsChanged } from "../../../lib/loom/loom-workflow-bridge";
 import { connectedModelOptions } from "../../../lib/models/model-catalog";
 import { useSpaceQueries } from "../../../lib/query/query";
 import { useSpaceRpc } from "../../../lib/query/space-rpc";
@@ -77,94 +83,122 @@ interface LoomWorkflowsViewProps {
   agentId?: string;
   projectId?: string | null;
   bots?: readonly LoomWorkflowBotOption[];
+  initialWorkflowId?: string | null;
+  onConsumeInitialWorkflow?: () => void;
+  onOpenCanvasCard?: (target: { projectId: string; cardId: string }) => void;
   onOpenLibrary?: () => void;
   onOpenMessagingSettings?: () => void;
 }
 
 type SidebarFilter = "all" | "running" | "waiting";
 
+type PaletteCategory = "input" | "ai" | "condition" | "output";
+
+const PALETTE_CATEGORY_ORDER: readonly PaletteCategory[] = ["input", "ai", "condition", "output"];
+
+const PALETTE_CATEGORY_LABELS: Readonly<Record<PaletteCategory, MessageDescriptor>> = {
+  input: msg`Input`,
+  ai: msg`AI`,
+  condition: msg`Condition`,
+  output: msg`Output`,
+};
+
 interface NodePaletteEntry {
   kind: LoomWorkflowNodeKind;
-  category: "输入" | "AI" | "条件" | "输出";
-  label: string;
-  subtitle: string;
+  category: PaletteCategory;
+  label: MessageDescriptor;
+  subtitle: MessageDescriptor;
   icon: typeof Zap;
   iconColor: string;
-  defaultConfig: Record<string, unknown>;
+  buildDefaultConfig: (
+    translate: (descriptor: MessageDescriptor) => string,
+  ) => Record<string, unknown>;
 }
 
 const NODE_PALETTE: readonly NodePaletteEntry[] = [
   {
     kind: "trigger",
-    category: "输入",
-    label: "触发器",
-    subtitle: "表单入口",
+    category: "input",
+    label: msg`Trigger`,
+    subtitle: msg`Form entry`,
     icon: Zap,
-    iconColor: "text-[#9A5B00]",
-    defaultConfig: { triggerType: "manual", defaultInput: "" },
+    iconColor: "text-warning",
+    buildDefaultConfig: () => ({ triggerType: "manual", defaultInput: "" }),
   },
   {
     kind: "asset",
-    category: "输入",
-    label: "素材",
-    subtitle: "资料库引用",
+    category: "input",
+    label: msg`Assets`,
+    subtitle: msg`Library reference`,
     icon: FileText,
-    iconColor: "text-[#6B707B]",
-    defaultConfig: { assetIds: [], text: "" },
+    iconColor: "text-muted-foreground",
+    buildDefaultConfig: () => ({ assetIds: [], text: "" }),
   },
   {
     kind: "llm",
-    category: "AI",
-    label: "AI 执行",
-    subtitle: "深度推理",
+    category: "ai",
+    label: msg`AI Step`,
+    subtitle: msg`Deep reasoning`,
     icon: Bot,
-    iconColor: "text-[#2E9E5B]",
-    defaultConfig: { executionMode: "model", prompt: "请基于上游内容执行下一步创作：\n{{input}}" },
+    iconColor: "text-success",
+    buildDefaultConfig: (translate) => ({
+      executionMode: "model",
+      prompt: translate(msg`Execute the next creation step based on upstream content:\n{{input}}`),
+    }),
   },
   {
     kind: "condition",
-    category: "条件",
-    label: "条件分流",
-    subtitle: "分支路由",
+    category: "condition",
+    label: msg`Condition`,
+    subtitle: msg`Branch routing`,
     icon: GitBranch,
-    iconColor: "text-[#9A5B00]",
-    defaultConfig: { rule: "判断上游输出是否满足条件；满足走 yes，否则走 no。" },
+    iconColor: "text-warning",
+    buildDefaultConfig: (translate) => ({
+      rule: translate(
+        msg`Evaluate whether upstream output meets the criteria; route to yes if met, otherwise no.`,
+      ),
+    }),
   },
   {
     kind: "approval",
-    category: "条件",
-    label: "用户确认",
-    subtitle: "人工拍板节点",
+    category: "condition",
+    label: msg`User Approval`,
+    subtitle: msg`Human decision node`,
     icon: ClipboardCheck,
-    iconColor: "text-[#9A5B00]",
-    defaultConfig: {
+    iconColor: "text-warning",
+    buildDefaultConfig: (translate) => ({
       mode: "ai",
-      questionPrompt: "请提炼 2 个关键选择题，方便用户快速拍板。",
-    },
+      questionPrompt: translate(
+        msg`Distill 2 key multiple-choice questions for a quick user decision.`,
+      ),
+    }),
   },
   {
     kind: "artifact",
-    category: "输出",
-    label: "画布产物",
-    subtitle: "图/视频/文档/白板/网页/PPT",
+    category: "output",
+    label: msg`Canvas Artifact`,
+    subtitle: msg`Image/Video/Doc/Board/Web/Slides`,
     icon: ImageIcon,
     iconColor: "text-[#6E56CF]",
-    defaultConfig: {
+    buildDefaultConfig: () => ({
       kind: "image",
       aspect: "1:1",
       resolution: "1K",
       deliverToCanvas: true,
       prompt: "{{input}}",
-    },
+    }),
   },
   {
     kind: "notify",
-    category: "输出",
-    label: "通知与同步",
-    subtitle: "完成提醒",
+    category: "output",
+    label: msg`Notify & Sync`,
+    subtitle: msg`Completion alert`,
     icon: Send,
-    iconColor: "text-[#6B707B]",
-    defaultConfig: { channel: "workspace", message: "工作流节点已执行完成。" },
+    iconColor: "text-muted-foreground",
+    buildDefaultConfig: (translate) => ({
+      channel: "workspace",
+      message: translate(msg`Workflow step completed.`),
+    }),
   },
 ];
 
@@ -185,12 +219,12 @@ function computeRunProgress(
 }
 
 function formatRelativeTime(ts?: number): string {
-  if (!ts) return "未运行";
+  if (!ts) return coreT`Not run`;
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return "刚刚";
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`;
-  return `${Math.floor(diffSec / 86400)} 天前`;
+  if (diffSec < 60) return coreT`Just now`;
+  if (diffSec < 3600) return coreT`${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return coreT`${Math.floor(diffSec / 3600)}h ago`;
+  return coreT`${Math.floor(diffSec / 86400)}d ago`;
 }
 
 function estimateWorkflowNodeHeight(kind: LoomWorkflowNodeKind): number {
@@ -296,6 +330,7 @@ function LoomWorkflowBezierEdge({
   selected,
   data,
 }: FlowEdgeProps) {
+  const { t } = useLingui();
   const edgeData = (data ?? {}) as Partial<LoomWorkflowEdgeData>;
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -341,18 +376,18 @@ function LoomWorkflowBezierEdge({
             {selected && (
               <button
                 type="button"
-                title="删除连线"
+                title={t`Delete connection`}
                 onClick={(e) => {
                   e.stopPropagation();
                   edgeData.onDeleteEdge?.(id);
                 }}
-                className="flex size-5 items-center justify-center rounded-full bg-[#141518] text-[11px] font-semibold text-white shadow-sm transition-transform hover:scale-110"
+                className="flex size-5 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-foreground shadow-sm transition-transform hover:scale-110"
               >
                 ×
               </button>
             )}
             {label && (
-              <span className="rounded-full border border-black/[0.12] bg-white px-2 py-0.5 text-[10px] font-medium text-[#6B707B] shadow-xs">
+              <span className="rounded-full border border-black/[0.12] bg-card px-2 py-0.5 text-caption font-medium text-muted-foreground shadow-xs">
                 {label}
               </span>
             )}
@@ -375,9 +410,13 @@ export function LoomWorkflowsView({
   agentId = "default",
   projectId,
   bots = [],
+  initialWorkflowId,
+  onConsumeInitialWorkflow,
+  onOpenCanvasCard,
   onOpenLibrary,
   onOpenMessagingSettings,
 }: LoomWorkflowsViewProps) {
+  const { t, i18n } = useLingui();
   const [summaries, setSummaries] = useState<LoomWorkflowSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -504,11 +543,11 @@ export function LoomWorkflowsView({
         return res.workflows[0]?.workflow.id ?? null;
       });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "加载工作流列表失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to load workflows`);
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [t]);
 
   const loadWorkflowDetail = useCallback(async (wfId: string) => {
     try {
@@ -539,9 +578,9 @@ export function LoomWorkflowsView({
       setSelectedNodeIds([]);
       setSelectedEdgeIds([]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "加载工作流详情失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to load workflow details`);
     }
-  }, []);
+  }, [t]);
 
   const refreshAssets = useCallback(async () => {
     try {
@@ -581,9 +620,9 @@ export function LoomWorkflowsView({
         ),
       };
       scheduleSave(nextWf, true);
-      toast.success(`已上传并绑定 ${uploadedIds.length} 份素材`);
+      toast.success(t`Uploaded and bound ${uploadedIds.length} asset(s)`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "上传素材失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to upload assets`);
     }
   };
 
@@ -597,6 +636,14 @@ export function LoomWorkflowsView({
   }, [refreshSummaries, refreshAssets]);
 
   useEffect(() => {
+    const onChanged = () => {
+      void refreshSummaries();
+    };
+    window.addEventListener("loom:workflows-changed", onChanged);
+    return () => window.removeEventListener("loom:workflows-changed", onChanged);
+  }, [refreshSummaries]);
+
+  useEffect(() => {
     let cancelled = false;
     void Promise.all([rpc.models.credentials(), rpc.models.list()])
       .then(([creds, catalog]) => {
@@ -608,6 +655,12 @@ export function LoomWorkflowsView({
       cancelled = true;
     };
   }, [rpc]);
+
+  useEffect(() => {
+    if (!initialWorkflowId) return;
+    setSelectedId(initialWorkflowId);
+    onConsumeInitialWorkflow?.();
+  }, [initialWorkflowId, onConsumeInitialWorkflow]);
 
   useEffect(() => {
     if (selectedId) {
@@ -656,6 +709,14 @@ export function LoomWorkflowsView({
           if (run.status !== "running") {
             void refreshSummaries();
             void loomWorkflowsApi.listRuns(wfId).then((r) => setRuns(r.runs));
+            if (
+              Object.values(run.stepRuns).some(
+                (step) =>
+                  step.status === "succeeded" && (step.outputCanvasCardId || step.outputPath),
+              )
+            ) {
+              window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+            }
           }
         })
         .catch(() => {});
@@ -676,11 +737,12 @@ export function LoomWorkflowsView({
       setSummaries((prev) =>
         prev.map((s) => (s.workflow.id === res.workflow.id ? { ...s, workflow: res.workflow } : s)),
       );
+      emitLoomWorkflowsChanged(res.workflow.id);
     } catch (err) {
       setSavingStatus("idle");
-      toast.error(err instanceof Error ? err.message : "保存工作流失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to save workflow`);
     }
-  }, []);
+  }, [t]);
 
   const [wfHistoryState, setWfHistoryState] = useState<{ canUndo: boolean; canRedo: boolean }>({
     canUndo: false,
@@ -818,9 +880,9 @@ export function LoomWorkflowsView({
       };
       scheduleSave(restored, true, { record: false });
       syncWfHistoryState();
-      toast.message(redo ? "已重做工作流操作" : "已撤回工作流操作");
+      toast.message(redo ? t`Workflow action redone` : t`Workflow action undone`);
     },
-    [scheduleSave, syncWfHistoryState],
+    [scheduleSave, syncWfHistoryState, t],
   );
 
   useEffect(() => {
@@ -837,9 +899,7 @@ export function LoomWorkflowsView({
         (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       if (
         target &&
-        (target.closest(
-          'input, textarea, select, [contenteditable="true"], [role="dialog"]',
-        ) ||
+        (target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]') ||
           target.isContentEditable)
       ) {
         return;
@@ -861,32 +921,32 @@ export function LoomWorkflowsView({
       const lId = `n-llm-${idSuffix}`;
       const aId = `n-art-${idSuffix}`;
       const res = await loomWorkflowsApi.create({
-        name: `新工作流 ${summaries.length + 1}`,
-        description: "自定义多步骤自动化创作流程",
+        name: t`New Workflow ${summaries.length + 1}`,
+        description: t`Custom multi-step automated creative workflow`,
         nodes: [
           {
             id: tId,
             kind: "trigger",
-            title: "触发器",
-            subtitle: "表单入口",
+            title: t`Trigger`,
+            subtitle: t`Form entry`,
             position: { x: 80, y: 200 },
             config: { triggerType: "manual", defaultInput: "" },
           },
           {
             id: lId,
             kind: "llm",
-            title: "AI 执行",
-            subtitle: "方案生成",
+            title: t`AI Step`,
+            subtitle: t`Plan generation`,
             position: { x: 520, y: 200 },
-            config: { prompt: "围绕以下输入生成完整执行方案：\n{{input}}" },
+            config: { prompt: t`Generate a complete execution plan based on the following input:\n{{input}}` },
           },
           {
             id: aId,
             kind: "artifact",
-            title: "画布产物",
-            subtitle: "写入画布",
+            title: t`Canvas Artifact`,
+            subtitle: t`Write to canvas`,
             position: { x: 990, y: 200 },
-            config: { kind: "document", title: "工作流方案" },
+            config: { kind: "document", title: t`Workflow Plan` },
           },
         ],
         edges: [
@@ -895,20 +955,29 @@ export function LoomWorkflowsView({
         ],
       });
       await refreshSummaries(res.workflow.id);
-      toast.success("已新建工作流");
+      emitLoomWorkflowsChanged(res.workflow.id);
+      toast.success(t`Workflow created`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "新建工作流失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to create workflow`);
     }
   };
 
+  const { confirm, dialog: confirmDialog } = useConfirm();
+
   const handleDeleteWorkflow = async (id: string, name: string) => {
-    if (!window.confirm(`确定删除工作流「${name}」吗？相关运行记录也会一起清除。`)) return;
+    const ok = await confirm({
+      title: t`Delete workflow "${name}"?`,
+      description: t`This workflow and its run history will be permanently removed and cannot be recovered.`,
+      confirmLabel: t`Delete`,
+    });
+    if (!ok) return;
     try {
       await loomWorkflowsApi.remove(id);
-      toast.success("已删除工作流");
+      emitLoomWorkflowsChanged(id);
+      toast.success(t`Workflow deleted`);
       await refreshSummaries();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "删除工作流失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to delete workflow`);
     }
   };
 
@@ -934,7 +1003,7 @@ export function LoomWorkflowsView({
       setActiveRunId(run.id);
       void refreshSummaries();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "启动工作流失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to start workflow`);
     }
   };
 
@@ -943,10 +1012,10 @@ export function LoomWorkflowsView({
     try {
       const { run } = await loomWorkflowsApi.cancelRun(activeRun.id);
       setRuns((prev) => prev.map((r) => (r.id === run.id ? run : r)));
-      toast.success("已停止当前运行");
+      toast.success(t`Current run stopped`);
       void refreshSummaries();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "停止运行失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to stop run`);
     }
   };
 
@@ -955,9 +1024,9 @@ export function LoomWorkflowsView({
     try {
       const { run } = await loomWorkflowsApi.rerunStep(activeRun.id, nodeId, true);
       setRuns((prev) => prev.map((r) => (r.id === run.id ? run : r)));
-      toast.success("已从该节点重新运行");
+      toast.success(t`Rerunning from this step`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "重跑节点失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to rerun step`);
     }
   };
 
@@ -968,7 +1037,7 @@ export function LoomWorkflowsView({
       setRuns((prev) => prev.map((r) => (r.id === run.id ? run : r)));
       void refreshSummaries();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "提交确认失败");
+      toast.error(err instanceof Error ? err.message : t`Failed to submit approval`);
     }
   };
 
@@ -980,10 +1049,10 @@ export function LoomWorkflowsView({
     const newNode: LoomWorkflowNode = {
       id: `n-${entry.kind}-${Date.now().toString(36)}`,
       kind: entry.kind,
-      title: entry.label,
-      subtitle: entry.subtitle,
+      title: i18n._(entry.label),
+      subtitle: i18n._(entry.subtitle),
       position: { x: Math.round(center.x - 130 + offset), y: Math.round(center.y - 80 + offset) },
-      config: structuredClone(entry.defaultConfig),
+      config: structuredClone(entry.buildDefaultConfig((d) => i18n._(d))),
     };
     const nextWf: LoomWorkflowDefinition = {
       ...current,
@@ -1011,7 +1080,7 @@ export function LoomWorkflowsView({
     window.requestAnimationFrame(() => {
       canvasApiRef.current?.fitView({ padding: 0.14, maxZoom: 1, duration: 220 });
     });
-    toast.success("已自动整理节点布局");
+    toast.success(t`Node layout auto-arranged`);
   };
 
   const handleFitView = () => {
@@ -1195,11 +1264,11 @@ export function LoomWorkflowsView({
     if (!q) return NODE_PALETTE;
     return NODE_PALETTE.filter(
       (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q),
+        i18n._(item.label).toLowerCase().includes(q) ||
+        i18n._(item.subtitle).toLowerCase().includes(q) ||
+        i18n._(PALETTE_CATEGORY_LABELS[item.category]).toLowerCase().includes(q),
     );
-  }, [pickerSearch]);
+  }, [pickerSearch, i18n]);
 
   const matchedSearchNodes = useMemo(() => {
     if (!workflow) return [];
@@ -1295,6 +1364,13 @@ export function LoomWorkflowsView({
           },
           onUploadAssets: (files) => nodeActionsRef.current.handleUploadNodeAssets(node.id, files),
           onPreviewImage: (url, title) => setPreviewImage({ url, title }),
+          onOpenCanvasCard: onOpenCanvasCard
+            ? (cardId) =>
+                onOpenCanvasCard({
+                  projectId: activeRun?.projectId || projectId || "active",
+                  cardId,
+                })
+            : undefined,
           onOpenMessagingSettings,
         },
       },
@@ -1307,7 +1383,9 @@ export function LoomWorkflowsView({
     connectedModels,
     installedSkills,
     notificationChannels,
+    onOpenCanvasCard,
     onOpenMessagingSettings,
+    projectId,
     activeRun,
     personalAssets,
     scheduleSave,
@@ -1363,8 +1441,8 @@ export function LoomWorkflowsView({
       {/* Unified 48px Titlebar Slot for Workflows */}
       <ShellTopBarSlot owner="workflows">
         <div className="app-no-drag flex min-w-0 items-center gap-2.5">
-          <span className="shrink-0 text-[14px] leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
-            工作流
+          <span className="shrink-0 text-body leading-[20px] font-semibold tracking-[-0.14px] text-foreground whitespace-nowrap">
+            {t`Workflows`}
           </span>
           {workflow ? (
             <div className="flex min-w-0 items-center gap-2">
@@ -1386,20 +1464,22 @@ export function LoomWorkflowsView({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
                 }}
-                className="h-8 min-w-[120px] max-w-[280px] truncate rounded-full border border-transparent bg-transparent px-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-secondary/90 focus:border-border focus:bg-card focus:outline-none"
+                className="h-8 min-w-[120px] max-w-[280px] truncate rounded-full border border-transparent bg-transparent px-2.5 text-body-sm font-medium text-foreground transition-colors hover:bg-secondary/90 focus:border-border focus:bg-card focus:outline-none"
               />
               {savingStatus === "saving" && (
-                <span className="text-[11px] text-muted-foreground whitespace-nowrap">
-                  保存中...
+                <span className="text-caption text-muted-foreground whitespace-nowrap">
+                  {t`Saving...`}
                 </span>
               )}
               {savingStatus === "saved" && (
-                <span className="text-[11px] text-muted-foreground whitespace-nowrap">已保存</span>
+                <span className="text-caption text-muted-foreground whitespace-nowrap">
+                  {t`Saved`}
+                </span>
               )}
             </div>
           ) : (
-            <span className="text-[12px] text-muted-foreground whitespace-nowrap">
-              请选择或新建工作流
+            <span className="text-label text-muted-foreground whitespace-nowrap">
+              {t`Select or create a workflow`}
             </span>
           )}
         </div>
@@ -1407,7 +1487,7 @@ export function LoomWorkflowsView({
         {workflow ? (
           <div className="app-no-drag flex shrink-0 items-center gap-2">
             {/* Frosted Status Pill */}
-            <div className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/80 px-3 text-[12px]">
+            <div className="inline-flex h-8 items-center gap-1.5 rounded-full bg-secondary/80 px-3 text-label">
               <span
                 className={`size-1.5 rounded-full ${
                   activeRun?.status === "waiting"
@@ -1432,20 +1512,20 @@ export function LoomWorkflowsView({
               >
                 {activeRun
                   ? activeRun.status === "waiting"
-                    ? "等待确认"
+                    ? t`Waiting`
                     : activeRun.status === "running"
-                      ? "运行中"
+                      ? t`Running`
                       : activeRun.status === "succeeded"
-                        ? "已完成"
+                        ? t`Completed`
                         : activeRun.status === "failed"
-                          ? "运行失败"
-                          : "已停止"
-                  : "就绪"}
+                          ? t`Failed`
+                          : t`Stopped`
+                  : t`Ready`}
               </span>
               <span className="whitespace-nowrap text-muted-foreground tabular-nums">
                 {activeRun
-                  ? `第 ${progress.completed}/${progress.total} 步`
-                  : `共 ${progress.total} 步`}
+                  ? t`Step ${progress.completed}/${progress.total}`
+                  : t`${progress.total} steps`}
               </span>
             </div>
 
@@ -1453,14 +1533,14 @@ export function LoomWorkflowsView({
             <button
               type="button"
               onClick={() => setHistoryOpen((v) => !v)}
-              className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors duration-120 ${
+              className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-label font-medium transition-colors duration-120 ${
                 historyOpen
                   ? "bg-primary text-primary-foreground shadow-xs"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               <History className="size-3.5" />
-              <span>历史 {runs.length}</span>
+              <span>{t`History ${runs.length}`}</span>
             </button>
 
             {/* Primary Obsidian Run / Stop CTA */}
@@ -1468,19 +1548,19 @@ export function LoomWorkflowsView({
               <button
                 type="button"
                 onClick={handleStopRun}
-                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
               >
                 <Square className="size-3 fill-current" />
-                <span>停止运行</span>
+                <span>{t`Stop run`}</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => void handleRunWorkflow()}
-                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-[12px] font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
               >
                 <Play className="size-3 fill-current" />
-                <span>运行工作流</span>
+                <span>{t`Run workflow`}</span>
               </button>
             )}
           </div>
@@ -1494,22 +1574,22 @@ export function LoomWorkflowsView({
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Frosted Search Pill + Create Button */}
           <div className="mb-3 flex items-center gap-1.5">
-            <div className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-full border border-black/[0.06] bg-white/95 px-2.5 shadow-[0_1px_3px_rgba(20,21,24,0.03)] transition-colors focus-within:border-black/[0.16]">
-              <Search className="size-3.5 shrink-0 text-[#8E929B]" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索..."
-                className="w-full min-w-0 border-0 bg-transparent p-0 text-[12px] leading-[18px] text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
-              />
-            </div>
+            <ListSearchInput
+              query={searchQuery}
+              setQuery={setSearchQuery}
+              label={t`Search workflows`}
+              placeholder={t`Search...`}
+              shape="pill"
+              size="sm"
+              surface="card"
+              className="min-w-0 flex-1"
+            />
             <button
               type="button"
-              title="新建工作流"
-              aria-label="新建工作流"
+              title={t`New workflow`}
+              aria-label={t`New workflow`}
               onClick={handleCreateWorkflow}
-              className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.06] bg-white/95 text-[#5B5E66] shadow-[0_1px_3px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-[#F5F5F7] hover:text-[#141518]"
+              className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.06] bg-card/95 text-muted-foreground shadow-[0_1px_3px_rgba(20,21,24,0.03)] transition-colors duration-120 hover:bg-background hover:text-foreground"
             >
               <Plus className="size-3.5" />
             </button>
@@ -1519,9 +1599,9 @@ export function LoomWorkflowsView({
           <div className="mb-3 flex items-center gap-1">
             {(
               [
-                { id: "all", label: "全部" },
-                { id: "running", label: "运行中" },
-                { id: "waiting", label: "待确认" },
+                { id: "all", label: t`All` },
+                { id: "running", label: t`Running` },
+                { id: "waiting", label: t`Waiting` },
               ] as const
             ).map((tab) => {
               const active = filter === tab.id;
@@ -1530,19 +1610,19 @@ export function LoomWorkflowsView({
                   key={tab.id}
                   type="button"
                   onClick={() => setFilter(tab.id)}
-                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full py-1 text-[12px] font-medium transition-all ${
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full py-1 text-label font-medium transition-all ${
                     tab.id === "all" ? "px-3" : "px-2.5"
                   } ${
                     active
-                      ? "bg-[#141518] text-white shadow-[0_2px_8px_rgba(20,21,24,0.12)]"
-                      : "bg-white/75 text-[#5B5E66] hover:bg-white hover:text-[#141518]"
+                      ? "bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(20,21,24,0.12)]"
+                      : "bg-card/75 text-muted-foreground hover:bg-card hover:text-foreground"
                   }`}
                 >
                   <span>{tab.label}</span>
                   {tab.id === "waiting" && waitingCount > 0 && (
                     <span
-                      className={`inline-flex size-4 items-center justify-center rounded-full font-mono text-[11px] ${
-                        active ? "bg-white/20 text-white" : "bg-[#C47000]/25 text-[#1D1D1D]"
+                      className={`inline-flex size-4 items-center justify-center rounded-full font-mono text-caption ${
+                        active ? "bg-card/20 text-white" : "bg-warning/25 text-foreground"
                       }`}
                     >
                       {waitingCount}
@@ -1556,9 +1636,11 @@ export function LoomWorkflowsView({
           {/* Workflow Cards */}
           <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5">
             {loadingList ? (
-              <div className="py-8 text-center text-xs text-[#8E929B]">加载中...</div>
+              <div className="py-8 text-center text-xs text-faint-foreground">{t`Loading...`}</div>
             ) : filteredSummaries.length === 0 ? (
-              <div className="py-8 text-center text-xs text-[#8E929B]">没有匹配的工作流</div>
+              <div className="py-8 text-center text-xs text-faint-foreground">
+                {t`No matching workflows`}
+              </div>
             ) : (
               filteredSummaries.map((item) => {
                 const isActive = item.workflow.id === selectedId;
@@ -1566,31 +1648,31 @@ export function LoomWorkflowsView({
                 const prog = computeRunProgress(item.workflow, item.latestRun);
                 const statusDotClass =
                   st === "waiting"
-                    ? "bg-[#C47000]"
+                    ? "bg-warning"
                     : st === "running"
-                      ? "bg-[#2E9E5B] animate-pulse"
+                      ? "bg-success animate-pulse"
                       : st === "succeeded"
-                        ? "bg-[#2E9E5B]"
+                        ? "bg-success"
                         : st === "failed"
                           ? "bg-[#BA1A1A]"
                           : null;
                 const rightBadge =
                   st === "waiting"
-                    ? "待确认"
+                    ? t`Waiting`
                     : st === "running"
-                      ? "运行中"
+                      ? t`Running`
                       : item.latestRun?.finishedAt
                         ? formatRelativeTime(item.latestRun.finishedAt)
                         : "";
                 const subText = item.latestRun
                   ? st === "waiting"
-                    ? `第 ${prog.completed}/${prog.total} 步 · 人工拍板`
+                    ? t`Step ${prog.completed}/${prog.total} · Approval`
                     : st === "succeeded"
-                      ? `${prog.total} 步 · 已完成`
+                      ? t`${prog.total} steps · Completed`
                       : st === "failed"
-                        ? `第 ${prog.completed}/${prog.total} 步 · 失败`
-                        : `第 ${prog.completed}/${prog.total} 步`
-                  : `${item.workflow.nodes.filter((n) => n.kind !== "note").length} 步 · 就绪`;
+                        ? t`Step ${prog.completed}/${prog.total} · Failed`
+                        : t`Step ${prog.completed}/${prog.total}`
+                  : t`${item.workflow.nodes.filter((n) => n.kind !== "note").length} steps · Ready`;
 
                 return (
                   <div
@@ -1598,16 +1680,16 @@ export function LoomWorkflowsView({
                     onClick={() => setSelectedId(item.workflow.id)}
                     className={`group relative flex cursor-pointer items-center gap-2.5 rounded-[20px] p-3 transition-all duration-150 ${
                       isActive
-                        ? "bg-white shadow-[0_4px_16px_rgba(20,21,24,0.06)]"
-                        : "hover:bg-white/60"
+                        ? "bg-card shadow-[0_4px_16px_rgba(20,21,24,0.06)]"
+                        : "hover:bg-card/60"
                     }`}
                   >
                     <div className="relative shrink-0">
                       <span
                         className={`flex size-9 items-center justify-center rounded-[12px] ${
                           isActive
-                            ? "bg-[#C7BEDB]/35 text-[#141518]"
-                            : "bg-[#EFEFF2] text-[#5B5E66]"
+                            ? "bg-[#C7BEDB]/35 text-foreground"
+                            : "bg-muted text-muted-foreground"
                         }`}
                       >
                         <Waypoints className="size-4" />
@@ -1620,29 +1702,31 @@ export function LoomWorkflowsView({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-[14px] font-semibold tracking-[-0.14px] text-[#141518]">
+                        <span className="truncate text-body font-semibold tracking-[-0.14px] text-foreground">
                           {item.workflow.name}
                         </span>
                         {rightBadge && (
                           <span
-                            className={`shrink-0 text-[11px] font-medium ${
-                              st === "waiting" ? "text-[#1D1D1D]" : "text-[#5B5E66]"
+                            className={`shrink-0 text-caption font-medium ${
+                              st === "waiting" ? "text-foreground" : "text-muted-foreground"
                             }`}
                           >
                             {rightBadge}
                           </span>
                         )}
                       </div>
-                      <p className="truncate text-[12px] text-[#5B5E66] tabular-nums">{subText}</p>
+                      <p className="truncate text-label text-muted-foreground tabular-nums">
+                        {subText}
+                      </p>
                     </div>
                     <button
                       type="button"
-                      title="删除工作流"
+                      title={t`Delete workflow`}
                       onClick={(e) => {
                         e.stopPropagation();
                         void handleDeleteWorkflow(item.workflow.id, item.workflow.name);
                       }}
-                      className="hidden size-6 shrink-0 items-center justify-center rounded-full text-[#8E929B] hover:bg-[#FFDAD6] hover:text-[#93000A] group-hover:flex"
+                      className="hidden size-6 shrink-0 items-center justify-center rounded-full text-faint-foreground hover:bg-destructive/15 hover:text-destructive group-hover:flex"
                     >
                       <Trash2 className="size-3.5" />
                     </button>
@@ -1663,7 +1747,7 @@ export function LoomWorkflowsView({
               ? "bg-[#F5F3EF]"
               : canvasTone === "cool-gray"
                 ? "bg-[#F2F4F8]"
-                : "bg-[#F5F5F7]"
+                : "bg-background"
           }`}
         >
           {/* Ambient Mist Accents */}
@@ -1722,8 +1806,8 @@ export function LoomWorkflowsView({
               <button
                 type="button"
                 onClick={() => setMinimapOpen((v) => !v)}
-                aria-label="小地图"
-                title={minimapOpen ? "隐藏小地图" : "显示小地图"}
+                aria-label={t`Minimap`}
+                title={minimapOpen ? t`Hide minimap` : t`Show minimap`}
                 className={`flex size-6 items-center justify-center rounded-full transition-colors ${
                   minimapOpen
                     ? "bg-muted text-foreground"
@@ -1737,8 +1821,8 @@ export function LoomWorkflowsView({
                 ref={zoomLabelRef}
                 type="button"
                 onClick={() => canvasApiRef.current?.setZoom(1)}
-                title="点击重置为 100%"
-                className="min-w-[38px] rounded-full px-1.5 py-0.5 text-center font-mono text-[11px] tabular-nums text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                title={t`Click to reset to 100%`}
+                className="min-w-[38px] rounded-full px-1.5 py-0.5 text-center font-mono text-caption tabular-nums text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
               >
                 100%
               </button>
@@ -1746,8 +1830,8 @@ export function LoomWorkflowsView({
               <button
                 type="button"
                 onClick={handleFitView}
-                aria-label="适应视图"
-                title="适应视图"
+                aria-label={t`Fit view`}
+                title={t`Fit view`}
                 className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
               >
                 <Maximize2 className="size-3" />
@@ -1759,8 +1843,8 @@ export function LoomWorkflowsView({
                 type="button"
                 disabled={!wfHistoryState.canUndo}
                 onClick={() => stepWorkflowHistory(false)}
-                aria-label="撤回"
-                title="撤回 (⌘Z)"
+                aria-label={t`Undo`}
+                title={t`Undo (⌘Z)`}
                 className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
               >
                 <Undo2 className="size-3.5" />
@@ -1770,8 +1854,8 @@ export function LoomWorkflowsView({
                 type="button"
                 disabled={!wfHistoryState.canRedo}
                 onClick={() => stepWorkflowHistory(true)}
-                aria-label="重做"
-                title="重做 (⇧⌘Z)"
+                aria-label={t`Redo`}
+                title={t`Redo (⇧⌘Z)`}
                 className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
               >
                 <Redo2 className="size-3.5" />
@@ -1786,8 +1870,8 @@ export function LoomWorkflowsView({
                     prev === "canvas-settings" ? "none" : "canvas-settings",
                   )
                 }
-                aria-label="画布整理与外观"
-                title="画布整理与外观"
+                aria-label={t`Canvas layout & appearance`}
+                title={t`Canvas layout & appearance`}
                 className={`flex size-6 items-center justify-center rounded-full transition-colors ${
                   openHudMenu === "canvas-settings"
                     ? "bg-primary text-primary-foreground"
@@ -1798,10 +1882,10 @@ export function LoomWorkflowsView({
               </button>
 
               {openHudMenu === "canvas-settings" && (
-                <div className="absolute bottom-10 start-0 z-50 flex w-[216px] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.14),0_2px_6px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card">
+                <div className="absolute bottom-10 start-0 z-50 flex w-[216px] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-card p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.14),0_2px_6px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card">
                   <div className="flex flex-col gap-1">
-                    <span className="px-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                      画布整理
+                    <span className="px-2 pb-0.5 text-caption font-medium tracking-wide text-muted-foreground/80">
+                      {t`Canvas Layout`}
                     </span>
                     <button
                       type="button"
@@ -1809,33 +1893,33 @@ export function LoomWorkflowsView({
                         handleAutoLayout();
                         setOpenHudMenu("none");
                       }}
-                      className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[12.5px] font-normal text-foreground transition-colors hover:bg-muted/70"
+                      className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-body-sm font-normal text-foreground transition-colors hover:bg-muted/70"
                     >
                       <Sparkles className="size-3.5 text-muted-foreground" />
-                      <span>按连线流向整理</span>
+                      <span>{t`Auto-arrange by flow`}</span>
                     </button>
                     <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-muted/70 p-0.5">
                       <button
                         type="button"
-                        title="缩小"
+                        title={t`Zoom out`}
                         onClick={() => canvasApiRef.current?.zoomOut()}
-                        className="flex h-7 items-center justify-center rounded-[8px] text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white hover:text-foreground"
+                        className="flex h-7 items-center justify-center rounded-[8px] text-label font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
                       >
                         <Minus className="size-3.5" />
                       </button>
                       <button
                         type="button"
-                        title="重置为 100%"
+                        title={t`Reset to 100%`}
                         onClick={() => canvasApiRef.current?.setZoom(1)}
-                        className="flex h-7 items-center justify-center rounded-[8px] font-mono text-[11px] font-medium text-foreground tabular-nums transition-colors hover:bg-white"
+                        className="flex h-7 items-center justify-center rounded-[8px] font-mono text-caption font-medium text-foreground tabular-nums transition-colors hover:bg-card"
                       >
                         100%
                       </button>
                       <button
                         type="button"
-                        title="放大"
+                        title={t`Zoom in`}
                         onClick={() => canvasApiRef.current?.zoomIn()}
-                        className="flex h-7 items-center justify-center rounded-[8px] text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white hover:text-foreground"
+                        className="flex h-7 items-center justify-center rounded-[8px] text-label font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
                       >
                         <Plus className="size-3.5" />
                       </button>
@@ -1845,24 +1929,24 @@ export function LoomWorkflowsView({
                   <span className="h-px w-full bg-border/60" aria-hidden="true" />
 
                   <div className="flex flex-col gap-1.5 px-1">
-                    <span className="text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                      背景样式
+                    <span className="text-caption font-medium tracking-wide text-muted-foreground/80">
+                      {t`Background Style`}
                     </span>
                     <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
                       {(
                         [
-                          { id: "dots", label: "点阵" },
-                          { id: "grid", label: "网格" },
-                          { id: "none", label: "纯净" },
+                          { id: "dots", label: t`Dots` },
+                          { id: "grid", label: t`Grid` },
+                          { id: "none", label: t`Clean` },
                         ] as const
                       ).map((opt) => (
                         <button
                           key={opt.id}
                           type="button"
                           onClick={() => setCanvasBackground(opt.id)}
-                          className={`h-7 rounded-[8px] text-[12px] font-medium transition-all ${
+                          className={`h-7 rounded-[8px] text-label font-medium transition-all ${
                             canvasBackground === opt.id
-                              ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
+                              ? "bg-card text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
                               : "text-muted-foreground hover:text-foreground"
                           }`}
                         >
@@ -1873,24 +1957,24 @@ export function LoomWorkflowsView({
                   </div>
 
                   <div className="flex flex-col gap-1.5 px-1">
-                    <span className="text-[11px] font-medium tracking-wide text-muted-foreground/80">
-                      画布底色
+                    <span className="text-caption font-medium tracking-wide text-muted-foreground/80">
+                      {t`Canvas Tone`}
                     </span>
                     <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-muted/70 p-0.5">
                       {(
                         [
-                          { id: "default", label: "雾灰" },
-                          { id: "warm-gray", label: "暖灰" },
-                          { id: "cool-gray", label: "冷灰" },
+                          { id: "default", label: t`Mist` },
+                          { id: "warm-gray", label: t`Warm` },
+                          { id: "cool-gray", label: t`Cool` },
                         ] as const
                       ).map((opt) => (
                         <button
                           key={opt.id}
                           type="button"
                           onClick={() => setCanvasTone(opt.id)}
-                          className={`h-7 rounded-[8px] text-[12px] font-medium transition-all ${
+                          className={`h-7 rounded-[8px] text-label font-medium transition-all ${
                             canvasTone === opt.id
-                              ? "bg-white text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
+                              ? "bg-card text-foreground shadow-[0_1px_3px_rgba(20,21,24,0.08)] dark:bg-background"
                               : "text-muted-foreground hover:text-foreground"
                           }`}
                         >
@@ -1915,8 +1999,8 @@ export function LoomWorkflowsView({
               <div className="pointer-events-auto flex flex-col items-center gap-1 rounded-full border border-white/80 bg-card/88 p-1 shadow-[0_4px_14px_rgba(20,21,24,0.06)] backdrop-blur-md dark:border-border">
                 <button
                   type="button"
-                  title="添加节点"
-                  aria-label="添加节点"
+                  title={t`Add node`}
+                  aria-label={t`Add node`}
                   onClick={() =>
                     setOpenHudMenu((prev) => (prev === "add-node" ? "none" : "add-node"))
                   }
@@ -1934,8 +2018,8 @@ export function LoomWorkflowsView({
                 <button
                   type="button"
                   onClick={() => setToolMode("select")}
-                  aria-label="选择指针"
-                  title="选择指针 (V)"
+                  aria-label={t`Select tool`}
+                  title={t`Select tool (V)`}
                   className={`flex size-7 items-center justify-center rounded-full transition-colors ${
                     toolMode === "select"
                       ? "bg-primary text-primary-foreground"
@@ -1948,8 +2032,8 @@ export function LoomWorkflowsView({
                 <button
                   type="button"
                   onClick={() => setToolMode("hand")}
-                  aria-label="抓手平移"
-                  title="抓手平移 (H)"
+                  aria-label={t`Hand pan`}
+                  title={t`Hand pan (H)`}
                   className={`flex size-7 items-center justify-center rounded-full transition-colors ${
                     toolMode === "hand"
                       ? "bg-primary text-primary-foreground"
@@ -1966,8 +2050,8 @@ export function LoomWorkflowsView({
                   onClick={() =>
                     setOpenHudMenu((prev) => (prev === "node-search" ? "none" : "node-search"))
                   }
-                  aria-label="定位画布节点"
-                  title="定位画布节点"
+                  aria-label={t`Locate canvas node`}
+                  title={t`Locate canvas node`}
                   className={`flex size-7 items-center justify-center rounded-full transition-colors ${
                     openHudMenu === "node-search"
                       ? "bg-primary text-primary-foreground"
@@ -1979,26 +2063,25 @@ export function LoomWorkflowsView({
               </div>
 
               {openHudMenu === "add-node" && (
-                <div className="pointer-events-auto z-50 flex w-[240px] flex-col gap-2.5 rounded-[24px] border border-black/[0.08] bg-white p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
-                  <div className="flex items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1.5 dark:bg-muted/70">
-                    <Search className="size-3.5 text-[#5B5E66] dark:text-muted-foreground" />
-                    <input
-                      type="search"
-                      autoFocus
-                      value={pickerSearch}
-                      onChange={(e) => setPickerSearch(e.target.value)}
-                      placeholder="搜索节点"
-                      className="w-full border-0 bg-transparent p-0 text-[12px] text-[#141518] placeholder:text-[#5B5E66] focus:outline-none dark:text-foreground"
-                    />
-                  </div>
+                <div className="pointer-events-auto z-50 flex w-[240px] flex-col gap-2.5 rounded-[24px] border border-black/[0.08] bg-card p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
+                  <ListSearchInput
+                    query={pickerSearch}
+                    setQuery={setPickerSearch}
+                    label={t`Search nodes`}
+                    placeholder={t`Search nodes`}
+                    shape="pill"
+                    size="sm"
+                    surface="muted"
+                    autoFocus
+                  />
                   <div className="flex max-h-72 flex-col gap-2.5 overflow-y-auto">
-                    {(["输入", "AI", "条件", "输出"] as const).map((cat) => {
+                    {PALETTE_CATEGORY_ORDER.map((cat) => {
                       const items = filteredPalette.filter((i) => i.category === cat);
                       if (items.length === 0) return null;
                       return (
                         <div key={cat} className="flex flex-col gap-1">
-                          <span className="px-1.5 text-[11px] font-medium text-[#5B5E66] dark:text-muted-foreground">
-                            {cat}
+                          <span className="px-1.5 text-caption font-medium text-muted-foreground dark:text-muted-foreground">
+                            {i18n._(PALETTE_CATEGORY_LABELS[cat])}
                           </span>
                           <div className="grid grid-cols-2 gap-1">
                             {items.map((item) => {
@@ -2008,10 +2091,10 @@ export function LoomWorkflowsView({
                                   key={item.kind}
                                   type="button"
                                   onClick={() => handleAddNode(item)}
-                                  className="group flex h-8 items-center gap-2 rounded-xl px-2 text-left text-[12.5px] font-medium text-[#141518] transition-colors hover:bg-[#F5F5F7] dark:text-foreground dark:hover:bg-muted/75"
+                                  className="group flex h-8 items-center gap-2 rounded-xl px-2 text-left text-body-sm font-medium text-foreground transition-colors hover:bg-background dark:text-foreground dark:hover:bg-muted/75"
                                 >
                                   <ItemIcon className={`size-4 shrink-0 ${item.iconColor}`} />
-                                  <span className="truncate">{item.label}</span>
+                                  <span className="truncate">{i18n._(item.label)}</span>
                                 </button>
                               );
                             })}
@@ -2024,18 +2107,17 @@ export function LoomWorkflowsView({
               )}
 
               {openHudMenu === "node-search" && (
-                <div className="pointer-events-auto z-50 flex w-[240px] flex-col gap-2 rounded-[24px] border border-black/[0.08] bg-white p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
-                  <div className="flex items-center gap-2 rounded-full bg-[#F5F5F7] px-3 py-1.5 dark:bg-muted/70">
-                    <Search className="size-3.5 text-[#5B5E66] dark:text-muted-foreground" />
-                    <input
-                      type="search"
-                      autoFocus
-                      value={nodeSearchQuery}
-                      onChange={(e) => setNodeSearchQuery(e.target.value)}
-                      placeholder="定位画布中的节点..."
-                      className="w-full border-0 bg-transparent p-0 text-[12px] text-[#141518] placeholder:text-[#9EA3AE] focus:outline-none dark:text-foreground"
-                    />
-                  </div>
+                <div className="pointer-events-auto z-50 flex w-[240px] flex-col gap-2 rounded-[24px] border border-black/[0.08] bg-card p-3.5 shadow-[0_16px_40px_rgba(20,21,24,0.12),0_2px_6px_rgba(20,21,24,0.04)] dark:border-border dark:bg-card">
+                  <ListSearchInput
+                    query={nodeSearchQuery}
+                    setQuery={setNodeSearchQuery}
+                    label={t`Locate node on canvas`}
+                    placeholder={t`Locate node on canvas...`}
+                    shape="pill"
+                    size="sm"
+                    surface="muted"
+                    autoFocus
+                  />
                   <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
                     {matchedSearchNodes.map((n) => (
                       <button
@@ -2047,12 +2129,12 @@ export function LoomWorkflowsView({
                           setSelectedEdgeIds([]);
                           setOpenHudMenu("none");
                         }}
-                        className="flex h-8 w-full items-center justify-between rounded-xl px-2 text-left text-[12.5px] transition-colors hover:bg-[#F5F5F7] dark:hover:bg-muted/75"
+                        className="flex h-8 w-full items-center justify-between rounded-xl px-2 text-left text-body-sm transition-colors hover:bg-background dark:hover:bg-muted/75"
                       >
-                        <span className="truncate font-medium text-[#141518] dark:text-foreground">
+                        <span className="truncate font-medium text-foreground dark:text-foreground">
                           {n.title}
                         </span>
-                        <span className="shrink-0 pl-2 text-[10px] text-[#9EA3AE]">
+                        <span className="shrink-0 pl-2 text-caption text-faint-foreground">
                           {n.subtitle || n.kind}
                         </span>
                       </button>
@@ -2067,17 +2149,17 @@ export function LoomWorkflowsView({
           {historyOpen && workflow && (
             <aside
               onMouseDown={(e) => e.stopPropagation()}
-              className="absolute right-0 top-0 z-40 flex h-full w-80 flex-col border-l border-black/[0.07] bg-white/95 p-4 shadow-[-12px_0_32px_rgba(20,21,24,0.08)] backdrop-blur-xl"
+              className="absolute right-0 top-0 z-40 flex h-full w-80 flex-col border-l border-black/[0.07] bg-card/95 p-4 shadow-[-12px_0_32px_rgba(20,21,24,0.08)] backdrop-blur-xl"
             >
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <History className="size-4 text-[#141518]" />
-                  <h2 className="text-sm font-semibold text-[#141518]">运行历史记录</h2>
+                  <History className="size-4 text-foreground" />
+                  <h2 className="text-sm font-semibold text-foreground">{t`Run History`}</h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setHistoryOpen(false)}
-                  className="flex size-7 items-center justify-center rounded-full text-[#6B707B] hover:bg-[#F4F5F7] hover:text-[#141518]"
+                  className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-[#F4F5F7] hover:text-foreground"
                 >
                   <X className="size-4" />
                 </button>
@@ -2085,8 +2167,8 @@ export function LoomWorkflowsView({
 
               <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
                 {runs.length === 0 ? (
-                  <div className="py-12 text-center text-xs text-[#9EA3AE]">
-                    还没有运行记录，点击右上角「运行工作流」开始执行。
+                  <div className="py-12 text-center text-xs text-faint-foreground">
+                    {t`No run history yet. Click "Run workflow" above to start.`}
                   </div>
                 ) : (
                   runs.map((run) => {
@@ -2099,41 +2181,41 @@ export function LoomWorkflowsView({
                         onClick={() => setActiveRunId(run.id)}
                         className={`flex flex-col gap-1.5 rounded-xl border p-3 text-left transition-all ${
                           isViewing
-                            ? "border-[#141518] bg-[#F4F5F7]/70"
-                            : "border-black/[0.06] bg-white hover:bg-[#F4F5F7]/40"
+                            ? "border-foreground bg-[#F4F5F7]/70"
+                            : "border-black/[0.06] bg-card hover:bg-[#F4F5F7]/40"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#141518]">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
                             {run.status === "succeeded" ? (
-                              <CheckCircle2 className="size-3.5 text-[#2E9E5B]" />
+                              <CheckCircle2 className="size-3.5 text-success" />
                             ) : (
-                              <Clock3 className="size-3.5 text-[#9A5B00]" />
+                              <Clock3 className="size-3.5 text-warning" />
                             )}
                             <span>
                               {run.status === "succeeded"
-                                ? "执行完成"
+                                ? t`Completed`
                                 : run.status === "waiting"
-                                  ? "等待人工拍板"
+                                  ? t`Awaiting user approval`
                                   : run.status === "running"
-                                    ? "正在执行"
+                                    ? t`Running`
                                     : run.status === "cancelled"
-                                      ? "已手动停止"
-                                      : "执行失败"}
+                                      ? t`Stopped`
+                                      : t`Failed`}
                             </span>
                           </span>
-                          <span className="text-[11px] text-[#9EA3AE] tabular-nums">
+                          <span className="text-caption text-faint-foreground tabular-nums">
                             {formatRelativeTime(run.startedAt)}
                           </span>
                         </div>
                         {run.triggerInput && (
-                          <p className="line-clamp-2 text-[11px] text-[#6B707B]">
+                          <p className="line-clamp-2 text-caption text-muted-foreground">
                             {run.triggerInput}
                           </p>
                         )}
-                        <div className="flex items-center justify-between text-[11px] text-[#9EA3AE] tabular-nums">
+                        <div className="flex items-center justify-between text-caption text-faint-foreground tabular-nums">
                           <span>
-                            进度 {prog.completed}/{prog.total} 步
+                            {t`Progress ${prog.completed}/${prog.total} steps`}
                           </span>
                           <span className="font-mono">{run.id}</span>
                         </div>
@@ -2151,23 +2233,25 @@ export function LoomWorkflowsView({
       {assetPickerNode && workflow && (
         <div
           onClick={() => setAssetPickerNodeId(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[var(--z-modal,60)] flex items-center justify-center bg-black/25 p-4 backdrop-blur-xs"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[78vh] w-full max-w-lg flex-col rounded-2xl border border-white bg-white p-4 shadow-[0_24px_60px_rgba(20,21,24,0.18)]"
+            className="flex max-h-[78vh] w-full max-w-lg flex-col rounded-2xl border border-border/80 bg-dialog p-4 shadow-[0_24px_60px_rgba(20,21,24,0.18)]"
           >
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-[#141518]">从资料库选择参考素材</h3>
-                <p className="text-[11px] text-[#5B5E66]">
-                  选中的图片和文档内容将真实注入工作流上下文，并在知识图谱生成血缘连线。
+                <h3 className="text-sm font-semibold text-foreground">
+                  {t`Select Reference Assets from Library`}
+                </h3>
+                <p className="text-caption text-muted-foreground">
+                  {t`Selected images and documents are injected into workflow context and linked in the knowledge graph.`}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAssetPickerNodeId(null)}
-                className="flex size-7 items-center justify-center rounded-full text-[#5B5E66] hover:bg-[#F5F5F7]"
+                className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-background"
               >
                 <X className="size-4" />
               </button>
@@ -2175,38 +2259,38 @@ export function LoomWorkflowsView({
 
             {/* Filter & Search Row */}
             <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1 rounded-full bg-[#F5F5F7] p-0.5">
+              <div className="flex items-center gap-1 rounded-full bg-background p-0.5">
                 {(
                   [
-                    { id: "all", label: "全部" },
-                    { id: "images", label: "图片" },
-                    { id: "files", label: "文档与文件" },
+                    { id: "all", label: t`All` },
+                    { id: "images", label: t`Images` },
+                    { id: "files", label: t`Docs & Files` },
                   ] as const
                 ).map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setAssetPickerFilter(tab.id)}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-all ${
+                    className={`rounded-full px-2.5 py-1 text-caption font-medium transition-all ${
                       assetPickerFilter === tab.id
-                        ? "bg-white text-[#141518] shadow-xs"
-                        : "text-[#5B5E66] hover:text-[#141518]"
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {tab.label}
                   </button>
                 ))}
               </div>
-              <div className="flex flex-1 items-center gap-1.5 rounded-full bg-[#F5F5F7] px-3 py-1">
-                <Search className="size-3.5 text-[#5B5E66]" />
-                <input
-                  type="search"
-                  value={assetPickerSearch}
-                  onChange={(e) => setAssetPickerSearch(e.target.value)}
-                  placeholder="搜索素材名称..."
-                  className="w-full border-0 bg-transparent p-0 text-xs text-[#141518] placeholder:text-[#8E929B] focus:outline-none"
-                />
-              </div>
+              <ListSearchInput
+                query={assetPickerSearch}
+                setQuery={setAssetPickerSearch}
+                label={t`Search asset name`}
+                placeholder={t`Search asset name...`}
+                shape="pill"
+                size="sm"
+                surface="muted"
+                className="flex-1"
+              />
             </div>
 
             <div className="flex-1 overflow-y-auto">
@@ -2228,8 +2312,8 @@ export function LoomWorkflowsView({
 
                 if (candidates.length === 0) {
                   return (
-                    <div className="flex flex-col items-center gap-2 py-10 text-center text-xs text-[#5B5E66]">
-                      <p>当前筛选下没有可用素材。</p>
+                    <div className="flex flex-col items-center gap-2 py-10 text-center text-xs text-muted-foreground">
+                      <p>{t`No assets match the current filter.`}</p>
                       {onOpenLibrary && (
                         <button
                           type="button"
@@ -2237,9 +2321,9 @@ export function LoomWorkflowsView({
                             setAssetPickerNodeId(null);
                             onOpenLibrary();
                           }}
-                          className="rounded-full bg-[#141518] px-3.5 py-1.5 text-xs font-medium text-white"
+                          className="rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground"
                         >
-                          前往资料库上传
+                          {t`Upload in Library`}
                         </button>
                       )}
                     </div>
@@ -2274,11 +2358,11 @@ export function LoomWorkflowsView({
                           }}
                           className={`flex items-center justify-between gap-3 rounded-xl border p-2 text-left transition-colors ${
                             picked
-                              ? "border-[#141518] bg-[#F5F5F7]"
-                              : "border-[#E6E7EB] hover:bg-[#F5F5F7]/60"
+                              ? "border-foreground bg-background"
+                              : "border-border hover:bg-background/60"
                           }`}
                         >
-                          <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#EFEFF2]">
+                          <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
                             {isImg ? (
                               <img
                                 src={loomPersonalAssetsApi.fileUrl(asset.id)}
@@ -2286,21 +2370,21 @@ export function LoomWorkflowsView({
                                 className="size-full object-cover"
                               />
                             ) : (
-                              <FileText className="size-4 text-[#5B5E66]" />
+                              <FileText className="size-4 text-muted-foreground" />
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-xs font-medium text-[#141518]">
+                            <div className="truncate text-xs font-medium text-foreground">
                               {asset.name}
                             </div>
-                            <div className="truncate text-[11px] text-[#5B5E66]">
+                            <div className="truncate text-caption text-muted-foreground">
                               {asset.description || asset.style || asset.kind}
                             </div>
                           </div>
                           <span
                             className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${
                               picked
-                                ? "border-[#141518] bg-[#141518] text-white"
+                                ? "border-foreground bg-primary text-primary-foreground"
                                 : "border-black/15 text-transparent"
                             }`}
                           >
@@ -2318,9 +2402,9 @@ export function LoomWorkflowsView({
               <button
                 type="button"
                 onClick={() => setAssetPickerNodeId(null)}
-                className="rounded-full bg-[#141518] px-4 py-1.5 text-xs font-medium text-white"
+                className="rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground"
               >
-                完成
+                {t`Done`}
               </button>
             </div>
           </div>
@@ -2328,34 +2412,24 @@ export function LoomWorkflowsView({
       )}
 
       {/* Image Lightbox Modal */}
-      {previewImage && (
-        <div
-          onClick={() => setPreviewImage(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6 backdrop-blur-xs"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative flex max-h-[88vh] max-w-4xl flex-col items-center gap-3"
-          >
-            <button
-              type="button"
-              title="关闭大图"
-              onClick={() => setPreviewImage(null)}
-              className="absolute -right-3 -top-3 flex size-8 items-center justify-center rounded-full bg-white text-[#141518] shadow-lg hover:bg-[#F5F5F7]"
-            >
-              <X className="size-4" />
-            </button>
-            <img
-              src={previewImage.url}
-              alt={previewImage.title}
-              className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl"
-            />
-            <span className="rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white">
-              {previewImage.title}
-            </span>
-          </div>
-        </div>
-      )}
+      <MediaLightbox
+        open={Boolean(previewImage)}
+        onClose={() => setPreviewImage(null)}
+        title={previewImage?.title ?? t`Image preview`}
+        downloadHref={previewImage?.url}
+        downloadFilename={previewImage?.title}
+        closeLabel={t`Close preview`}
+      >
+        {previewImage ? (
+          <img
+            src={previewImage.url}
+            alt={previewImage.title}
+            data-lightbox-keep=""
+            className="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
+          />
+        ) : null}
+      </MediaLightbox>
+      {confirmDialog}
     </div>
   );
 }

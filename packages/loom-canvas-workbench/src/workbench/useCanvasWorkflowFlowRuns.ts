@@ -13,6 +13,7 @@ import type { CanvasWorkflowStepBadgeInfo } from './CanvasWorkflowStepBadge';
 import type { CanvasBasicNode } from './BasicCanvasNode';
 import type { WorkbenchImage } from './ImageAssetNode';
 import type { CanvasEdge } from './model/canvas-domain';
+import { useCanvasLocale } from '../platform/canvas-locale';
 
 export type WorkflowFlowLiveSnapshot = {
   detail: CanvasWorkflowDetail | null;
@@ -40,6 +41,7 @@ export function useCanvasWorkflowFlowRuns({
   setImages: React.Dispatch<React.SetStateAction<WorkbenchImage[]>>;
   edges: readonly CanvasEdge[];
 }) {
+  const isZh = useCanvasLocale() === 'zh-CN';
   const [snapshots, setSnapshots] = React.useState<Record<string, WorkflowFlowLiveSnapshot>>({});
   const flowsRef = React.useRef(flows);
   flowsRef.current = flows;
@@ -140,7 +142,11 @@ export function useCanvasWorkflowFlowRuns({
           if (step.status === 'running') {
             imageUpdates.set(canvasNodeId, { status: 'generating', workflowPending: true });
           } else if (step.status === 'failed') {
-            imageUpdates.set(canvasNodeId, { status: 'failed', error: step.error || '生成失败', workflowPending: false });
+            imageUpdates.set(canvasNodeId, {
+              status: 'failed',
+              error: step.error || (isZh ? '生成失败' : 'Generation failed'),
+              workflowPending: false,
+            });
           }
         }
 
@@ -177,6 +183,21 @@ export function useCanvasWorkflowFlowRuns({
                 resolution: typeof wfNode.fields.resolution === 'string' ? wfNode.fields.resolution : '720p',
               }],
               activeVideoResultId: resultId,
+            });
+          } else if (
+            wfNode.kind === 'image' &&
+            (artifactKind === 'webpage' ||
+              artifactKind === 'web' ||
+              artifactKind === 'slides' ||
+              artifactKind === 'presentation' ||
+              artifactKind === 'html')
+          ) {
+            const outputPath = typeof step.outputPath === 'string' && step.outputPath.trim()
+              ? step.outputPath.trim()
+              : undefined;
+            basicUpdates.set(canvasNodeId, {
+              ...(outputPath ? { projectFilePath: outputPath } : {}),
+              text: rawOutput,
             });
           } else {
             basicUpdates.set(canvasNodeId, { text: rawOutput });
@@ -222,12 +243,14 @@ export function useCanvasWorkflowFlowRuns({
         const b = basicNodesRef.current.find(n => n.id === edge.source);
         if (b) {
           const content = (b.text || b.textInstruction || '').trim();
-          parts.push(content ? `【画布卡片 · ${b.title}】\n${content.slice(0, 1500)}` : `【画布卡片 · ${b.title}】`);
+          const tag = isZh ? `【画布卡片 · ${b.title}】` : `[Canvas Card · ${b.title}]`;
+          parts.push(content ? `${tag}\n${content.slice(0, 1500)}` : tag);
           continue;
         }
         const img = imagesRef.current.find(n => n.id === edge.source);
         if (img) {
-          parts.push(`【参考图片 · ${img.name}】${img.path ? ` (${img.path})` : ''}${img.prompt ? `\n${img.prompt}` : ''}`);
+          const imgTag = isZh ? `【参考图片 · ${img.name}】` : `[Reference Image · ${img.name}]`;
+          parts.push(`${imgTag}${img.path ? ` (${img.path})` : ''}${img.prompt ? `\n${img.prompt}` : ''}`);
         }
       }
       return parts.join('\n\n');
@@ -305,12 +328,13 @@ export function useCanvasWorkflowFlowRuns({
     const basePayload = buildPayloadForFlow(flow);
     let payload = basePayload;
     if (feedback?.trim()) {
+      const feedbackLabel = isZh ? '用户打回重做意见：' : 'User redo feedback: ';
       try {
         const parsed = JSON.parse(basePayload) as { __canvasForm?: boolean; brief?: string; fields?: Record<string, string> };
-        parsed.brief = [parsed.brief, `用户打回重做意见：${feedback.trim()}`].filter(Boolean).join('\n\n');
+        parsed.brief = [parsed.brief, `${feedbackLabel}${feedback.trim()}`].filter(Boolean).join('\n\n');
         payload = JSON.stringify(parsed);
       } catch {
-        payload = `${basePayload}\n\n用户打回重做意见：${feedback.trim()}`;
+        payload = `${basePayload}\n\n${feedbackLabel}${feedback.trim()}`;
       }
     }
     const started = await bridge.startRun({
@@ -352,9 +376,9 @@ export function useCanvasWorkflowFlowRuns({
       if (imageEntries.length > 0 && bridge) {
         return imageEntries.map((item, idx) => ({
           id: `cand-img-${item.nodeId}`,
-          tag: `图片 ${String.fromCharCode(65 + idx)}`,
-          title: item.label || `候选图 ${idx + 1}`,
-          desc: '上游生成的候选画面',
+          tag: isZh ? `图片 ${String.fromCharCode(65 + idx)}` : `Image ${String.fromCharCode(65 + idx)}`,
+          title: item.label || (isZh ? `候选图 ${idx + 1}` : `Option ${idx + 1}`),
+          desc: isZh ? '上游生成的候选画面' : 'Generated upstream candidate',
           imageSrc: bridge.mediaUrl(item.output.trim(), 'image'),
         }));
       }
@@ -375,8 +399,8 @@ export function useCanvasWorkflowFlowRuns({
           const desc = rest.join(' ').replace(/\s+/g, ' ').trim().slice(0, 140);
           parsed.push({
             id: `cand-${i + 1}`,
-            tag: `方案 ${String.fromCharCode(65 + i)}`,
-            title: title || `候选方案 ${i + 1}`,
+            tag: isZh ? `方案 ${String.fromCharCode(65 + i)}` : `Option ${String.fromCharCode(65 + i)}`,
+            title: title || (isZh ? `候选方案 ${i + 1}` : `Option ${i + 1}`),
             desc,
           });
         }
@@ -384,8 +408,10 @@ export function useCanvasWorkflowFlowRuns({
       }
       return textEntries.map((item, idx) => ({
         id: `cand-node-${item.nodeId}`,
-        tag: textEntries.length > 1 ? `方案 ${String.fromCharCode(65 + idx)}` : '上游方案',
-        title: item.label || `方案 ${idx + 1}`,
+        tag: textEntries.length > 1
+          ? (isZh ? `方案 ${String.fromCharCode(65 + idx)}` : `Option ${String.fromCharCode(65 + idx)}`)
+          : (isZh ? '上游方案' : 'Upstream'),
+        title: item.label || (isZh ? `方案 ${idx + 1}` : `Option ${idx + 1}`),
         desc: item.output.replace(/\s+/g, ' ').trim().slice(0, 140),
       }));
     };
@@ -437,7 +463,7 @@ export function useCanvasWorkflowFlowRuns({
                 const label = (typeof upNode?.fields.artifactTitle === 'string' && upNode.fields.artifactTitle.trim())
                   || (typeof upNode?.fields.label === 'string' && upNode.fields.label.trim())
                   || (typeof upNode?.fields.title === 'string' && upNode.fields.title.trim())
-                  || (isImage ? '生成图片' : '上游方案');
+                  || (isImage ? (isZh ? '生成图片' : 'Generated image') : (isZh ? '上游方案' : 'Upstream'));
                 incomingData.push({ nodeId: upId, label, isImage, output: upStep.output });
               }
             }
@@ -468,8 +494,8 @@ export function useCanvasWorkflowFlowRuns({
           });
         } else {
           const roleLabel = wfNode?.kind === 'llm' || wfNode?.kind === 'agent'
-            ? 'AI 处理'
-            : '画布产物';
+            ? (isZh ? 'AI 处理' : 'AI Step')
+            : (isZh ? '画布产物' : 'Artifact');
           nativeBadgeByCanvasId.set(canvasId, {
             roleLabel,
             status: step?.status ?? 'idle',

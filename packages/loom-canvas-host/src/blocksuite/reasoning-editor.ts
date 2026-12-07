@@ -1,6 +1,7 @@
 import { EdgelessEditorBlockSpecs } from "@blocksuite/blocks";
 import { EdgelessEditor } from "@blocksuite/presets";
 import { type Doc, Job, Text } from "@blocksuite/store";
+import { isZhLocale } from "../locale-utils";
 import {
   base64ToBlob,
   blobToBase64,
@@ -44,6 +45,7 @@ export interface MountBlocksuiteReasoningOptions {
   onSaveStateChange?: (state: "idle" | "saving" | "saved" | "error") => void;
   onStatsChange?: (stats: LoomReasoningStats, markdown: string) => void;
   onSelectionCountChange?: (count: number) => void;
+  locale?: string | null;
 }
 
 export interface BlocksuiteReasoningHandle {
@@ -65,6 +67,7 @@ async function loadReasoningDoc(
   collection: ReturnType<typeof createBlocksuiteCollection>,
   filePath: string,
   initialRawContent: string,
+  locale?: string | null,
 ): Promise<{
   doc: Doc;
   title: string;
@@ -72,8 +75,8 @@ async function loadReasoningDoc(
   initialPreviewPath?: string;
   initialPreviewVersion?: number;
 }> {
-  const fallbackTitle = reasoningDisplayName(filePath);
-  const envelope = parseReasoningFileEnvelope(initialRawContent, filePath);
+  const fallbackTitle = reasoningDisplayName(filePath, locale);
+  const envelope = parseReasoningFileEnvelope(initialRawContent, filePath, locale);
   const initialAssets = new Map<string, { mimeType: string; base64: string }>();
 
   if (envelope) {
@@ -177,7 +180,7 @@ export function mountBlocksuiteReasoningEditor(
 
   let disposed = false;
   let currentDoc: Doc | null = null;
-  let currentTitle = reasoningDisplayName(options.filePath);
+  let currentTitle = reasoningDisplayName(options.filePath, options.locale);
   let editor: EdgelessEditor | null = null;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let lastEditAt = 0;
@@ -254,7 +257,10 @@ export function mountBlocksuiteReasoningEditor(
         }
       }
 
-      const extracted = extractReasoningAiContext(currentDoc, { title: currentTitle });
+      const extracted = extractReasoningAiContext(currentDoc, {
+        title: currentTitle,
+        locale: options.locale,
+      });
       latestMarkdown = extracted.markdown;
       if (!disposed) {
         options.onStatsChange?.(extracted.stats, extracted.markdown);
@@ -262,7 +268,10 @@ export function mountBlocksuiteReasoningEditor(
 
       let previewUpdated = false;
       if (captureImage && editor) {
-        const png = await captureReasoningSnapshotPng(editor, { selectedOnly: false });
+        const png = await captureReasoningSnapshotPng(editor, {
+          selectedOnly: false,
+          locale: options.locale,
+        });
         if (png) {
           await options.onWriteBase64File(previewPngPath, png.base64);
           knownPreviewPath = previewPngPath;
@@ -364,7 +373,7 @@ export function mountBlocksuiteReasoningEditor(
   root.addEventListener("pointercancel", onPointerUp, { passive: true });
   document.addEventListener("visibilitychange", onVisibilityChange);
 
-  void loadReasoningDoc(collection, options.filePath, options.initialRawContent).then(
+  void loadReasoningDoc(collection, options.filePath, options.initialRawContent, options.locale).then(
     ({ doc, title, initialAssets, initialPreviewPath, initialPreviewVersion }) => {
       if (disposed) {
         try {
@@ -382,7 +391,7 @@ export function mountBlocksuiteReasoningEditor(
         assetBase64Cache.set(k, v);
       }
 
-      const extracted = extractReasoningAiContext(doc, { title });
+      const extracted = extractReasoningAiContext(doc, { title, locale: options.locale });
       latestMarkdown = extracted.markdown;
       options.onStatsChange?.(extracted.stats, extracted.markdown);
 
@@ -431,11 +440,16 @@ export function mountBlocksuiteReasoningEditor(
     const extracted = currentDoc
       ? extractReasoningAiContext(currentDoc, {
           title: currentTitle,
+          locale: options.locale,
           ...(useSelection ? { selectedIds } : {}),
         })
       : {
           title: currentTitle,
-          markdown: latestMarkdown || `# 白板：${currentTitle}\n\n（当前白板暂无内容）`,
+          markdown:
+            latestMarkdown ||
+            (isZhLocale(options.locale)
+              ? `# 白板：${currentTitle}\n\n（当前白板暂无内容）`
+              : `# Whiteboard: ${currentTitle}\n\n(No content on this whiteboard yet)`),
           stats: { notes: 0, mindmaps: 0, shapes: 0, connectors: 0, frames: 0, links: 0, attachments: 0, drawings: 0 },
           hasContent: false,
         };
@@ -453,7 +467,10 @@ export function mountBlocksuiteReasoningEditor(
 
       await options.onWriteTextFile(outAiContextPath, `${extracted.markdown}\n`);
       if (editor) {
-        const captured = await captureReasoningSnapshotPng(editor, { selectedOnly: true });
+        const captured = await captureReasoningSnapshotPng(editor, {
+          selectedOnly: true,
+          locale: options.locale,
+        });
         if (captured) {
           await options.onWriteBase64File(outPreviewPngPath, captured.base64);
           const safeName = `${extracted.title.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, "_") || "reasoning"}-selection.png`;
@@ -461,7 +478,10 @@ export function mountBlocksuiteReasoningEditor(
         }
       }
     } else if (editor) {
-      const captured = await captureReasoningSnapshotPng(editor, { selectedOnly: false });
+      const captured = await captureReasoningSnapshotPng(editor, {
+        selectedOnly: false,
+        locale: options.locale,
+      });
       if (captured) {
         await options.onWriteBase64File(previewPngPath, captured.base64);
         const safeName = `${extracted.title.replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]/g, "_") || "reasoning"}.png`;

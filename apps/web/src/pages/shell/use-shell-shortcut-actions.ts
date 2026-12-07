@@ -91,8 +91,8 @@ export function useShellShortcutActions({
     quoteShortcutRef.current = handler;
   }, []);
   const focusComposer = useCallback(() => {
-    const composer = document.querySelector<HTMLTextAreaElement>(
-      'textarea[name="chat-message"]:not(:disabled)',
+    const composer = document.querySelector<HTMLElement>(
+      '[data-composer-input="true"][contenteditable="true"], textarea[name="chat-message"]:not(:disabled)',
     );
     composer?.focus();
     return Boolean(composer);

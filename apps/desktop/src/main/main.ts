@@ -235,7 +235,9 @@ async function probeServer(
         ok: false,
         status: response.status,
         url,
-        error: t("That address redirects elsewhere. Enter the final Open DesignBot server address."),
+        error: t(
+          "That address redirects elsewhere. Enter the final Open DesignBot server address.",
+        ),
       };
     }
     if (!response.ok) {
@@ -646,6 +648,12 @@ app.whenReady().then(async () => {
       app.quit();
     },
   });
+  const ocrHelper =
+    process.platform === "darwin"
+      ? app.isPackaged
+        ? path.join(process.resourcesPath, "ocr", "odb-ocr")
+        : path.join(app.getAppPath(), "build", "ocr", "odb-ocr")
+      : undefined;
   hostScreen =
     screenDriver &&
     createDesktopHostScreen({
@@ -658,6 +666,7 @@ app.whenReady().then(async () => {
       home: path.join(userDataDir, "screen-driver", "home"),
       permissions: screenPermissions,
       locked: () => powerMonitor.getSystemIdleState(1) === "locked",
+      ...(ocrHelper ? { ocrHelper } : {}),
       fitImage: (png, maxDimension) => {
         const image = nativeImage.createFromBuffer(png);
         const { width, height } = image.getSize();
@@ -702,8 +711,7 @@ app.whenReady().then(async () => {
     appPath: app.getAppPath(),
   });
   const localWebUrl =
-    process.env.ODB_LOCAL_WEB_URL?.trim() ||
-    (await readStackWebUrl(userStackDir, LOCAL_WEB_URL));
+    process.env.ODB_LOCAL_WEB_URL?.trim() || (await readStackWebUrl(userStackDir, LOCAL_WEB_URL));
   const imageTag = resolveImageTag({
     version: app.getVersion(),
     packaged: app.isPackaged,

@@ -23,9 +23,48 @@ export interface ExistingCanvasEdgeLike {
   readonly target?: unknown;
 }
 
+export interface CanvasViewportHint {
+  readonly x: number;
+  readonly y: number;
+  readonly scale?: number | undefined;
+  readonly zoom?: number | undefined;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
+}
+
 export interface CreationPlacementOptions {
   readonly artifactGroup?: CanvasArtifactGroup | undefined;
   readonly upstreamNodeId?: string | undefined;
+  readonly viewport?: CanvasViewportHint | undefined;
+}
+
+export function extractCanvasViewportHint(raw: unknown): CanvasViewportHint | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const rec = raw as Record<string, unknown>;
+  const x = typeof rec.x === "number" && Number.isFinite(rec.x) ? rec.x : undefined;
+  const y = typeof rec.y === "number" && Number.isFinite(rec.y) ? rec.y : undefined;
+  if (x === undefined || y === undefined) return undefined;
+  const rawScale =
+    typeof rec.scale === "number" && Number.isFinite(rec.scale) && rec.scale > 0
+      ? rec.scale
+      : typeof rec.zoom === "number" && Number.isFinite(rec.zoom) && rec.zoom > 0
+        ? rec.zoom
+        : undefined;
+  const width =
+    typeof rec.width === "number" && Number.isFinite(rec.width) && rec.width > 0
+      ? rec.width
+      : undefined;
+  const height =
+    typeof rec.height === "number" && Number.isFinite(rec.height) && rec.height > 0
+      ? rec.height
+      : undefined;
+  return {
+    x,
+    y,
+    ...(rawScale !== undefined ? { scale: rawScale } : {}),
+    ...(width !== undefined ? { width } : {}),
+    ...(height !== undefined ? { height } : {}),
+  };
 }
 
 export interface CanvasLayoutBox {
@@ -47,6 +86,8 @@ export interface ExistingCanvasImageLike {
   readonly naturalWidth?: unknown;
   readonly naturalHeight?: unknown;
   readonly groupId?: unknown;
+  readonly embeddedInSource?: unknown;
+  readonly sourceInstanceId?: unknown;
   readonly chatSyncZone?: unknown;
   readonly chatSyncHash?: unknown;
   readonly chatArtifactIds?: unknown;
@@ -65,10 +106,21 @@ export interface ExistingCanvasBasicNodeLike {
   readonly chatArtifactIds?: unknown;
 }
 
+export interface ExistingCanvasGroupLike {
+  readonly id?: unknown;
+  readonly x?: unknown;
+  readonly y?: unknown;
+  readonly width?: unknown;
+  readonly height?: unknown;
+  readonly chatSyncZone?: unknown;
+}
+
 export interface CanvasPlacementInput {
   readonly images?: readonly ExistingCanvasImageLike[] | undefined;
   readonly basicNodes?: readonly ExistingCanvasBasicNodeLike[] | undefined;
   readonly instances?: readonly ExistingCanvasBasicNodeLike[] | undefined;
+  readonly organizationGroups?: readonly ExistingCanvasGroupLike[] | undefined;
+  readonly imageGroups?: readonly ExistingCanvasGroupLike[] | undefined;
   readonly edges?: readonly ExistingCanvasEdgeLike[] | undefined;
 }
 
@@ -193,6 +245,7 @@ export function extractCanvasObstacleBoxes(input: CanvasPlacementInput): CanvasL
 
   for (const img of input.images ?? []) {
     if (typeof img.id !== "string" || !img.id) continue;
+    if (img.embeddedInSource === true) continue;
     if (typeof img.groupId === "string" && img.groupId) continue;
     const explicitW =
       typeof img.width === "number" && Number.isFinite(img.width) && img.width > 0 ? img.width : 0;
@@ -248,6 +301,19 @@ export function extractCanvasObstacleBoxes(input: CanvasPlacementInput): CanvasL
       width: Math.max(120, asFiniteNumber(inst.width, 360)),
       height: Math.max(80, asFiniteNumber(inst.height, 340)),
       chatSyncZone: normalizeZone(inst.chatSyncZone),
+      artifactGroup: "image",
+    });
+  }
+
+  for (const group of [...(input.organizationGroups ?? []), ...(input.imageGroups ?? [])]) {
+    if (typeof group.id !== "string" || !group.id) continue;
+    boxes.push({
+      id: group.id,
+      x: asFiniteNumber(group.x, 0),
+      y: asFiniteNumber(group.y, 0),
+      width: Math.max(120, asFiniteNumber(group.width, 400)),
+      height: Math.max(80, asFiniteNumber(group.height, 320)),
+      chatSyncZone: normalizeZone(group.chatSyncZone),
       artifactGroup: "image",
     });
   }
@@ -347,13 +413,162 @@ function shelfPackWithinBounds(
   return { x: originX, y: maxBottom };
 }
 
+function computeVisibleViewportRect(viewport: CanvasViewportHint): {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  centerX: number;
+  centerY: number;
+} {
+  const scale = Math.max(0.1, Math.min(4, viewport.scale ?? viewport.zoom ?? 1));
+  const vw = Math.max(400, viewport.width ?? 1440);
+  const vh = Math.max(300, viewport.height ?? 900);
+  const padX = Math.min(72, vw * 0.1);
+  const padTop = Math.min(96, vh * 0.12);
+  const padBottom = Math.min(140, vh * 0.18);
+  const left = (padX - viewport.x) / scale;
+  const top = (padTop - viewport.y) / scale;
+  const right = (vw - padX - viewport.x) / scale;
+  const bottom = (vh - padBottom - viewport.y) / scale;
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    centerX: (left + right) / 2,
+    centerY: (top + bottom) / 2,
+  };
+}
+
+function isRectVisibleInViewport(
+  pos: { x: number; y: number },
+  width: number,
+  height: number,
+  vis: { left: number; top: number; right: number; bottom: number },
+): boolean {
+  const cx = pos.x + width / 2;
+  const cy = pos.y + height / 2;
+  return cx >= vis.left && cx <= vis.right && cy >= vis.top && cy <= vis.bottom;
+}
+
+function placeInsideViewportFreeSpace(
+  vis: { left: number; top: number; right: number; bottom: number; centerX: number; centerY: number },
+  width: number,
+  height: number,
+  allObstacles: readonly CanvasLayoutBox[],
+  targetGroup?: CanvasArtifactGroup,
+): { x: number; y: number } {
+  const visWidth = Math.max(width, vis.right - vis.left);
+  const visibleObstacles = allObstacles.filter(
+    (box) =>
+      box.x + box.width >= vis.left &&
+      box.x <= vis.right &&
+      box.y + box.height >= vis.top &&
+      box.y <= vis.bottom,
+  );
+
+  // If the user already has creation cards of this modality inside the viewport,
+  // place cleanly adjacent within the viewport shelf before falling back to center spiral.
+  if (targetGroup) {
+    const visibleSameGroup = visibleObstacles.filter(
+      (box) => box.chatSyncZone !== "moodboard" && box.artifactGroup === targetGroup,
+    );
+    if (visibleSameGroup.length > 0) {
+      const anchorOriginX = Math.max(
+        Math.round(vis.left),
+        Math.min(...visibleSameGroup.map((box) => Math.round(box.x))),
+      );
+      const localLaneWidth = Math.max(
+        width,
+        Math.min(MODALITY_LANE_WIDTHS[targetGroup], Math.round(vis.right - anchorOriginX)),
+      );
+      const shelfCandidate = shelfPackWithinBounds(
+        anchorOriginX,
+        localLaneWidth,
+        visibleSameGroup,
+        allObstacles,
+        width,
+        height,
+      );
+      if (isRectVisibleInViewport(shelfCandidate, width, height, vis)) {
+        return shelfCandidate;
+      }
+    }
+  }
+
+  // Spiral outward from viewport center so unparented AI cards always appear in front of the user.
+  const minX = Math.round(vis.left);
+  const minY = Math.round(vis.top);
+  const maxX = Math.max(minX, Math.round(vis.right - width));
+  const maxY = Math.max(minY, Math.round(vis.bottom - height));
+  const clampVal = (val: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, val));
+  const originX = clampVal(Math.round(vis.centerX - width / 2), minX, maxX);
+  const originY = clampVal(Math.round(vis.centerY - height / 2), minY, maxY);
+
+  const step = Math.max(64, Math.min(120, Math.round(visWidth / 14)));
+  const maxRings = 16;
+  const seen = new Set<string>();
+  const tryPos = (rawX: number, rawY: number): { x: number; y: number } | null => {
+    const x = clampVal(Math.round(rawX), minX, maxX);
+    const y = clampVal(Math.round(rawY), minY, maxY);
+    const key = `${x}:${y}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const blocker = findFirstBlocker(
+      { x, y, width, height },
+      allObstacles,
+      CANVAS_GAP_X,
+      CANVAS_GAP_Y,
+    );
+    return blocker ? null : { x, y };
+  };
+
+  const centerHit = tryPos(originX, originY);
+  if (centerHit) return centerHit;
+
+  for (let ring = 1; ring <= maxRings; ring += 1) {
+    for (let offset = -ring; offset <= ring; offset += 1) {
+      const candidates: Array<[number, number]> = [
+        [originX + offset * step, originY - ring * step],
+        [originX + offset * step, originY + ring * step],
+        [originX - ring * step, originY + offset * step],
+        [originX + ring * step, originY + offset * step],
+      ];
+      for (const [cx, cy] of candidates) {
+        const hit = tryPos(cx, cy);
+        if (hit) return hit;
+      }
+    }
+  }
+
+  // Viewport is packed wall-to-wall: anchor neatly right beside the rightmost visible card.
+  const rightEdge = visibleObstacles.length
+    ? Math.max(...visibleObstacles.map((box) => Math.round(box.x + box.width)))
+    : Math.round(vis.right);
+  const sideX = rightEdge + UPSTREAM_CHILD_GAP_X;
+  let sideY = minY;
+  for (let guard = 0; guard < 40; guard += 1) {
+    const blocker = findFirstBlocker(
+      { x: sideX, y: sideY, width, height },
+      allObstacles,
+      CANVAS_GAP_X,
+      CANVAS_GAP_Y,
+    );
+    if (!blocker) return { x: sideX, y: sideY };
+    sideY = Math.max(sideY + CANVAS_GAP_Y, Math.round(blocker.y + blocker.height + CANVAS_GAP_Y));
+  }
+  return { x: sideX, y: sideY };
+}
+
 /**
  * Dynamic shelf-packing placement for the main right-hand Creation Zone (`x >= 80`).
  * Supports:
- * - Upstream/downstream placement directly to the right of `upstreamNodeId`.
+ * - Upstream/downstream placement directly to the right of `upstreamNodeId` (vertical column, wraps after 4 rows).
+ * - Viewport-aware placement when `options.viewport` is provided and the default modality lane is off-screen.
  * - Modality-separated horizontal lanes (`image`, `video`, `page`, `text`, `storyboard`, `sketch`)
  *   separated by `MODALITY_LANE_GAP_X` (220px).
- * - Compact left-to-right shelf packing within each modality lane (`32px x 40px` gaps).
+ * - Compact left-to-right shelf packing within each modality lane (`32px x 64px` gaps).
  */
 export function computeCreationZonePlacement(
   input: CanvasPlacementInput,
@@ -366,26 +581,44 @@ export function computeCreationZonePlacement(
 
   // Exception: downstream cards with an explicit upstream source sit right beside their parent.
   if (options?.upstreamNodeId) {
-    const parent = allObstacles.find((box) => box.id === options.upstreamNodeId);
+    let resolvedUpstreamId = options.upstreamNodeId;
+    const embeddedSource = (input.images ?? []).find(
+      (img) =>
+        img.id === resolvedUpstreamId &&
+        img.embeddedInSource === true &&
+        typeof img.sourceInstanceId === "string" &&
+        img.sourceInstanceId,
+    );
+    if (embeddedSource && typeof embeddedSource.sourceInstanceId === "string") {
+      resolvedUpstreamId = embeddedSource.sourceInstanceId;
+    }
+    const parent = allObstacles.find((box) => box.id === resolvedUpstreamId);
     if (parent) {
-      const childX = Math.round(parent.x + parent.width + UPSTREAM_CHILD_GAP_X);
-      let childY = Math.round(parent.y);
-      for (let guard = 0; guard < 80; guard += 1) {
-        const blocker = findFirstBlocker(
-          { x: childX, y: childY, width, height },
-          allObstacles,
-          CANVAS_GAP_X,
-          CANVAS_GAP_Y,
-        );
-        if (!blocker) {
-          return { x: childX, y: childY };
+      const baseX = Math.round(parent.x + parent.width + UPSTREAM_CHILD_GAP_X);
+      const baseY = Math.round(parent.y);
+      const colStep = Math.max(width, 280) + Math.max(UPSTREAM_CHILD_GAP_X * 0.5, 48);
+      let fallback = { x: baseX, y: baseY };
+      for (let col = 0; col < 12; col += 1) {
+        const childX = Math.round(baseX + col * colStep);
+        let childY = baseY;
+        for (let row = 0; row < 4; row += 1) {
+          const blocker = findFirstBlocker(
+            { x: childX, y: childY, width, height },
+            allObstacles,
+            CANVAS_GAP_X,
+            CANVAS_GAP_Y,
+          );
+          if (!blocker) {
+            return { x: childX, y: childY };
+          }
+          childY = Math.max(
+            childY + height + CANVAS_GAP_Y,
+            Math.round(blocker.y + blocker.height + CANVAS_GAP_Y),
+          );
         }
-        childY = Math.max(
-          childY + CANVAS_GAP_Y,
-          Math.round(blocker.y + blocker.height + CANVAS_GAP_Y),
-        );
+        fallback = { x: childX, y: childY };
       }
-      return { x: childX, y: childY };
+      return fallback;
     }
   }
 
@@ -410,65 +643,79 @@ export function computeCreationZonePlacement(
   const laneAnchors = creationObstacles.filter((box) => !crossModalityDownstreamIds.has(box.id));
   const targetGroup = options?.artifactGroup;
 
-  if (!targetGroup) {
-    return shelfPackWithinBounds(
-      CREATION_ORIGIN_X,
-      CREATION_MAX_ROW_WIDTH,
-      laneAnchors,
-      allObstacles,
-      width,
-      height,
-    );
-  }
+  const computeDefaultLanePosition = (): { x: number; y: number } => {
+    if (!targetGroup) {
+      return shelfPackWithinBounds(
+        CREATION_ORIGIN_X,
+        CREATION_MAX_ROW_WIDTH,
+        laneAnchors,
+        allObstacles,
+        width,
+        height,
+      );
+    }
 
-  const sameGroupBoxes = laneAnchors.filter((box) => box.artifactGroup === targetGroup);
-  if (sameGroupBoxes.length > 0) {
-    const laneOriginX = Math.max(
-      CREATION_ORIGIN_X,
-      Math.min(...sameGroupBoxes.map((box) => Math.round(box.x))),
-    );
-    const laneWidth = Math.max(MODALITY_LANE_WIDTHS[targetGroup], width);
+    const sameGroupBoxes = laneAnchors.filter((box) => box.artifactGroup === targetGroup);
+    if (sameGroupBoxes.length > 0) {
+      const laneOriginX = Math.max(
+        CREATION_ORIGIN_X,
+        Math.min(...sameGroupBoxes.map((box) => Math.round(box.x))),
+      );
+      const laneWidth = Math.max(MODALITY_LANE_WIDTHS[targetGroup], width);
+      return shelfPackWithinBounds(
+        laneOriginX,
+        laneWidth,
+        sameGroupBoxes,
+        allObstacles,
+        width,
+        height,
+      );
+    }
+
+    let laneOriginX = CREATION_ORIGIN_X;
+    if (laneAnchors.length > 0) {
+      const groups = new Map<CanvasArtifactGroup, CanvasLayoutBox[]>();
+      for (const box of laneAnchors) {
+        const list = groups.get(box.artifactGroup);
+        if (list) list.push(box);
+        else groups.set(box.artifactGroup, [box]);
+      }
+      let maxReservedRight = CREATION_ORIGIN_X;
+      for (const [groupKey, groupBoxes] of groups) {
+        const gOriginX = Math.max(
+          CREATION_ORIGIN_X,
+          Math.min(...groupBoxes.map((box) => Math.round(box.x))),
+        );
+        const gMaxRight = Math.max(...groupBoxes.map((box) => Math.round(box.x + box.width)));
+        const gReservedRight = Math.max(gMaxRight, gOriginX + MODALITY_LANE_WIDTHS[groupKey]);
+        if (gReservedRight > maxReservedRight) {
+          maxReservedRight = gReservedRight;
+        }
+      }
+      laneOriginX = Math.round(maxReservedRight + MODALITY_LANE_GAP_X);
+    }
+
     return shelfPackWithinBounds(
       laneOriginX,
-      laneWidth,
-      sameGroupBoxes,
+      Math.max(MODALITY_LANE_WIDTHS[targetGroup], width),
+      [],
       allObstacles,
       width,
       height,
     );
+  };
+
+  const lanePos = computeDefaultLanePosition();
+  if (!options?.viewport) {
+    return lanePos;
   }
 
-  let laneOriginX = CREATION_ORIGIN_X;
-  if (laneAnchors.length > 0) {
-    const groups = new Map<CanvasArtifactGroup, CanvasLayoutBox[]>();
-    for (const box of laneAnchors) {
-      const list = groups.get(box.artifactGroup);
-      if (list) list.push(box);
-      else groups.set(box.artifactGroup, [box]);
-    }
-    let maxReservedRight = CREATION_ORIGIN_X;
-    for (const [groupKey, groupBoxes] of groups) {
-      const gOriginX = Math.max(
-        CREATION_ORIGIN_X,
-        Math.min(...groupBoxes.map((box) => Math.round(box.x))),
-      );
-      const gMaxRight = Math.max(...groupBoxes.map((box) => Math.round(box.x + box.width)));
-      const gReservedRight = Math.max(gMaxRight, gOriginX + MODALITY_LANE_WIDTHS[groupKey]);
-      if (gReservedRight > maxReservedRight) {
-        maxReservedRight = gReservedRight;
-      }
-    }
-    laneOriginX = Math.round(maxReservedRight + MODALITY_LANE_GAP_X);
+  const vis = computeVisibleViewportRect(options.viewport);
+  if (isRectVisibleInViewport(lanePos, width, height, vis)) {
+    return lanePos;
   }
 
-  return shelfPackWithinBounds(
-    laneOriginX,
-    Math.max(MODALITY_LANE_WIDTHS[targetGroup], width),
-    [],
-    allObstacles,
-    width,
-    height,
-  );
+  return placeInsideViewportFreeSpace(vis, width, height, allObstacles, targetGroup);
 }
 
 /**
@@ -543,4 +790,86 @@ export function computeUnifiedCardPlacement(
   return zone === "moodboard"
     ? computeMoodboardPlacement(input, size)
     : computeCreationZonePlacement(input, size, options);
+}
+
+/**
+ * Row-aware compact grid placement for multi-file drops and clipboard batch pastes.
+ * - Single item: respects the user's exact cursor drop position.
+ * - 2+ items: arranges into a balanced 2..4 column moodboard grid with clean gaps
+ *   (`gapX = 24px`, `gapY = 32px`), row-height awareness (no overlap between portrait
+ *   and landscape cards), and collision avoidance against existing canvas cards.
+ */
+export function placeBatchCardsInGrid(input: {
+  readonly origin: { readonly x: number; readonly y: number };
+  readonly items: ReadonlyArray<{ readonly width: number; readonly height: number }>;
+  readonly obstacles?: ReadonlyArray<{
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  }>;
+  readonly maxColumns?: number;
+  readonly gapX?: number;
+  readonly gapY?: number;
+}): Array<{ x: number; y: number }> {
+  const { origin, items } = input;
+  if (items.length === 0) return [];
+  if (items.length === 1) {
+    return [{ x: Math.round(origin.x), y: Math.round(origin.y) }];
+  }
+
+  const gapX = input.gapX ?? 24;
+  const gapY = input.gapY ?? 32;
+  const cols =
+    input.maxColumns && input.maxColumns > 0
+      ? Math.min(items.length, input.maxColumns)
+      : items.length <= 3
+        ? items.length
+        : Math.min(4, Math.ceil(Math.sqrt(items.length)));
+
+  const placedObstacles: Array<{ x: number; y: number; width: number; height: number }> = [
+    ...(input.obstacles ?? []),
+  ];
+  const results: Array<{ x: number; y: number }> = [];
+
+  let curY = Math.round(origin.y);
+  let idx = 0;
+
+  while (idx < items.length) {
+    let curX = Math.round(origin.x);
+    let rowMaxBottom = curY;
+
+    for (let col = 0; col < cols && idx < items.length; col += 1) {
+      const raw = items[idx]!;
+      const width = Math.max(80, Math.round(raw.width));
+      const height = Math.max(60, Math.round(raw.height));
+      let x = curX;
+      const y = curY;
+
+      // Avoid stomping on pre-existing canvas cards while preserving tidy row alignment.
+      for (let guard = 0; guard < 30; guard += 1) {
+        const blocker = placedObstacles.find(
+          (obs) =>
+            x < obs.x + obs.width + gapX &&
+            x + width + gapX > obs.x &&
+            y < obs.y + obs.height + gapY &&
+            y + height + gapY > obs.y,
+        );
+        if (!blocker) break;
+        x = Math.round(blocker.x + blocker.width + gapX);
+      }
+
+      results.push({ x, y });
+      placedObstacles.push({ x, y, width, height });
+      curX = x + width + gapX;
+      if (y + height > rowMaxBottom) {
+        rowMaxBottom = y + height;
+      }
+      idx += 1;
+    }
+
+    curY = rowMaxBottom + gapY;
+  }
+
+  return results;
 }

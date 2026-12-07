@@ -13,7 +13,6 @@ import {
 import {
   Check,
   ChevronDown,
-  Gift,
   LayoutGrid,
   Menu,
   MessageSquare,
@@ -24,9 +23,7 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useBilling } from "../../../components/billing/SubscriptionGate";
 import { IconTooltip } from "../../../components/IconTooltip";
-import { InviteDialog } from "../../../components/spaces/InviteDialog";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
 import { ShellTopBarSlot, useShellTopBar } from "../shell-topbar-context";
@@ -88,8 +85,6 @@ export function ChatHeader({
   onNewChat?: () => void;
 }) {
   const { t } = useLingui();
-  const referral = useBilling().status?.referral;
-  const [inviteOpen, setInviteOpen] = useState(false);
   const [botMenuOpen, setBotMenuOpen] = useState(false);
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const shellTopBar = useShellTopBar();
@@ -105,19 +100,16 @@ export function ChatHeader({
 
   const chatName = inGroup
     ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-    : (active?.name ?? "AI 助手");
+    : (active?.name ?? t`AI Bot`);
   const activeProject =
     loomProjects.find((p) => p.id === activeLoomProjectId) ?? loomProjects[0] ?? null;
-  const activeProjectLabel = activeProject?.title || "默认项目";
+  const activeProjectLabel = activeProject?.title || t`Default project`;
 
   return (
     <>
       <ShellTopBarSlot owner="chat" fallbackTestId="chat-header">
         {/* Left: Mobile drawer trigger + contextual left slot (Chat: AI 助手 controls; Canvas: 主画布 + detail tabs + '+' new file) */}
-        <div
-          data-testid="chat-header-left"
-          className="flex min-w-0 flex-1 items-center gap-1.5"
-        >
+        <div data-testid="chat-header-left" className="flex min-w-0 flex-1 items-center gap-1.5">
           {!shellTopBar && macChrome ? <WindowChrome className="md:hidden" /> : null}
           <Button
             variant="ghost"
@@ -162,29 +154,16 @@ export function ChatHeader({
             <MeetingsControl key={active.id} botId={active.id} />
           ) : null}
 
-          {referral && !inGroup && active ? (
-            <IconTooltip label={t`Invite a friend`}>
-              <button
-                type="button"
-                aria-label={t`Invite a friend`}
-                onClick={() => setInviteOpen(true)}
-                className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Gift className="size-4" />
-              </button>
-            </IconTooltip>
-          ) : null}
-
           {/* Right control cluster: Bot Avatar + Project Switcher + divider + 对话/画布 */}
           <div className="flex h-8 max-w-full items-center gap-1">
             {/* Clickable Bot Avatar -> in canvas mode opens bot switcher popover; in chat mode toggles right panel */}
             {inGroup || active ? (
               workspaceMode === "canvas" ? (
                 <Popover open={botMenuOpen} onOpenChange={setBotMenuOpen}>
-                  <IconTooltip label={`${chatName} · 点击切换助手`}>
+                  <IconTooltip label={t`${chatName} · Click to switch bot`}>
                     <PopoverTrigger
                       data-testid="bot-switcher-trigger"
-                      aria-label="切换助手"
+                      aria-label={t`Switch bot`}
                       className="relative flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-120 hover:bg-secondary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {inGroup ? (
@@ -213,8 +192,8 @@ export function ChatHeader({
                       sideOffset={8}
                       className="w-60 gap-0 rounded-2xl border border-border/80 bg-popover/95 p-1.5 shadow-[0_12px_36px_rgba(20,21,24,0.10)] backdrop-blur-md data-closed:animate-none"
                     >
-                      <div className="px-2.5 py-1.5 text-[11px] font-medium text-faint-foreground">
-                        切换助手
+                      <div className="px-2.5 py-1.5 text-caption font-medium text-faint-foreground">
+                        {t`Switch bot`}
                       </div>
                       <div className="max-h-64 overflow-y-auto">
                         {visibleBots.map((bot) => {
@@ -260,7 +239,7 @@ export function ChatHeader({
                             className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-body-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           >
                             <Plus className="size-3.5" />
-                            <span>新建助手</span>
+                            <span>{t`New bot`}</span>
                           </button>
                         </>
                       ) : null}
@@ -268,7 +247,7 @@ export function ChatHeader({
                   ) : null}
                 </Popover>
               ) : (
-                <IconTooltip label={`${chatName} · 点击切换助手主页`}>
+                <IconTooltip label={t`${chatName} · Click to toggle bot home`}>
                   <button
                     type="button"
                     data-testid="bot-settings-trigger"
@@ -302,9 +281,9 @@ export function ChatHeader({
             {/* Active Real Loom Project Dropdown (stays on right, exact original position & function) */}
             <Popover open={projectMenuOpen} onOpenChange={setProjectMenuOpen}>
               <PopoverTrigger
-                aria-label="切换当前项目"
+                aria-label={t`Switch current project`}
                 data-testid="project-switcher-trigger"
-                className="flex h-8 max-w-[160px] items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-foreground transition-colors duration-120 hover:bg-secondary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[200px]"
+                className="flex h-8 max-w-[160px] items-center gap-1 rounded-full px-2.5 text-label font-medium text-foreground transition-colors duration-120 hover:bg-secondary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[200px]"
               >
                 <span className="truncate" dir="auto">
                   {activeProjectLabel}
@@ -320,8 +299,8 @@ export function ChatHeader({
                   sideOffset={8}
                   className="w-64 gap-0 rounded-2xl border border-border/80 bg-popover/95 p-1.5 shadow-[0_12px_36px_rgba(20,21,24,0.10)] backdrop-blur-md data-closed:animate-none"
                 >
-                  <div className="px-2.5 py-1.5 text-[11px] font-medium text-faint-foreground">
-                    {chatName} 的项目
+                  <div className="px-2.5 py-1.5 text-caption font-medium text-faint-foreground">
+                    {t`${chatName}'s projects`}
                   </div>
                   {loomProjects.length > 0 ? (
                     loomProjects.map((project) => {
@@ -344,10 +323,10 @@ export function ChatHeader({
                             />
                             <span className="min-w-0">
                               <span className="block truncate font-medium">{project.title}</span>
-                              <span className="block truncate text-[11px] text-faint-foreground">
-                                {project.cardCount} 张卡片
+                              <span className="block truncate text-caption text-faint-foreground">
+                                {t`${project.cardCount} cards`}
                                 {project.deliverableCount
-                                  ? ` · ${project.deliverableCount} 定稿`
+                                  ? t` · ${project.deliverableCount} final`
                                   : ""}
                               </span>
                             </span>
@@ -375,7 +354,7 @@ export function ChatHeader({
                         className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-start text-body-sm font-medium text-foreground transition-colors hover:bg-muted"
                       >
                         <Plus className="size-3.5 text-muted-foreground" />
-                        <span>新建项目</span>
+                        <span>{t`New project`}</span>
                       </button>
                     </>
                   ) : null}
@@ -386,10 +365,10 @@ export function ChatHeader({
             {/* Hairline vertical divider */}
             <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-border/70" />
 
-            {/* Segmented Mode Toggle: 对话 / 画布 */}
+            {/* Segmented Mode Toggle: Chat / Canvas */}
             <div
               role="tablist"
-              aria-label="工作模式切换"
+              aria-label={t`Workspace mode`}
               className="flex h-8 items-center gap-0.5 rounded-full bg-secondary/90 p-0.5"
             >
               <button
@@ -398,14 +377,14 @@ export function ChatHeader({
                 aria-selected={workspaceMode === "chat"}
                 data-testid="mode-tab-chat"
                 onClick={() => onWorkspaceModeChange?.("chat")}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label font-medium whitespace-nowrap transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   workspaceMode === "chat"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <MessageSquare className="size-3.5" aria-hidden="true" />
-                <span>对话</span>
+                <span>{t`Chat`}</span>
               </button>
               <button
                 type="button"
@@ -413,18 +392,18 @@ export function ChatHeader({
                 aria-selected={workspaceMode === "canvas"}
                 data-testid="mode-tab-canvas"
                 onClick={() => onWorkspaceModeChange?.("canvas")}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium whitespace-nowrap transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-label font-medium whitespace-nowrap transition-colors duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   workspaceMode === "canvas"
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <LayoutGrid className="size-3.5" aria-hidden="true" />
-                <span>画布</span>
+                <span>{t`Canvas`}</span>
                 {workspaceMode === "chat" && unseenCanvasCount > 0 ? (
                   <span
                     data-testid="canvas-sync-badge"
-                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-[10px] font-semibold tabular-nums text-foreground"
+                    className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-caption font-semibold tabular-nums text-foreground"
                   >
                     {unseenCanvasCount > 99 ? "+99+" : `+${unseenCanvasCount}`}
                   </span>
@@ -434,11 +413,11 @@ export function ChatHeader({
           </div>
 
           {workspaceMode === "chat" && !panelOpen ? (
-            <IconTooltip label="展开助手主页">
+            <IconTooltip label={t`Expand bot home`}>
               <button
                 type="button"
                 data-testid="right-workspace-toggle"
-                aria-label="展开助手主页"
+                aria-label={t`Expand bot home`}
                 onClick={onTogglePanel}
                 className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -448,10 +427,6 @@ export function ChatHeader({
           ) : null}
         </div>
       </ShellTopBarSlot>
-
-      {referral ? (
-        <InviteDialog referral={referral} open={inviteOpen} onOpenChange={setInviteOpen} />
-      ) : null}
     </>
   );
 }

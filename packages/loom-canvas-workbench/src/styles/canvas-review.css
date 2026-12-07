@@ -225,6 +225,10 @@
   background: rgba(255, 255, 255, 0.68);
   color: var(--text-strong);
 }
+[data-theme="dark"] .canvas-workbench .article-review-footer button.is-secondary:hover,
+.dark .canvas-workbench .article-review-footer button.is-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
 .canvas-workbench .article-review-footer button:disabled { cursor: not-allowed; opacity: 0.4; }
 
 /* ── 视觉卡：分析写词 / 方向选择 ── */
@@ -246,7 +250,7 @@
 .canvas-workbench .word-loading {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: var(--z-modal, 60);
   display: grid;
   place-items: center;
   background: var(--openbot-bg-grouped);
@@ -409,6 +413,10 @@
   font-weight: 650;
   letter-spacing: -0.01em;
   transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+[data-theme="dark"] .canvas-workbench .knowledge-trigger,
+.dark .canvas-workbench .knowledge-trigger {
+  background: rgba(26, 27, 31, 0.84);
 }
 .canvas-workbench .knowledge-trigger:hover {
   color: var(--text-strong);

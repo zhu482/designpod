@@ -251,4 +251,183 @@ describe("createLocalCliMediaAdapter", () => {
     expect(video.providerNote).toContain("grok-cli/imagine-video · 16:9 · 5s");
     expect(progressMessages.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("restricts Grok CLI image edit tools and reads output path from streaming-json session output", async () => {
+    const home = await makeHome();
+    const refImagePath = path.join(home, "annotated-ref.png");
+    await writeFile(refImagePath, VALID_PNG);
+    const sessionImgDir = path.join(home, ".grok", "sessions", "fake-cwd", "sess-1", "images");
+    await mkdir(sessionImgDir, { recursive: true });
+    const sessionOutputPath = path.join(sessionImgDir, "1.jpg");
+    await writeFile(sessionOutputPath, VALID_JPG);
+
+    let capturedArgs: readonly string[] = [];
+    const spawnImpl = vi.fn((_cmd: string, args: readonly string[]) => {
+      capturedArgs = args;
+      return createFakeChildProcess(() => ({
+        code: 0,
+        stdout: [
+          JSON.stringify({
+            type: "tool_call_update",
+            status: "completed",
+            locations: [{ path: refImagePath }],
+            content: [{ type: "content", content: { type: "image", data: "..." } }],
+          }),
+          JSON.stringify({
+            type: "tool_call_update",
+            status: "completed",
+            content: [
+              {
+                type: "content",
+                content: {
+                  type: "text",
+                  text: JSON.stringify({ path: sessionOutputPath, filename: "1.jpg" }),
+                },
+              },
+            ],
+          }),
+          JSON.stringify({ type: "end", sessionId: "sess-1", cwd: "fake-cwd" }),
+        ].join("\n"),
+      }));
+    });
+
+    const adapter = createLocalCliMediaAdapter({
+      deps: {
+        spawnImpl,
+        homedir: () => home,
+        env: { PATH: "/usr/bin", XAI_API_KEY: "xai-key" },
+      },
+    });
+
+    const edited = await adapter.renderGrokImage({
+      prompt: "把狗头换成猫头",
+      aspect: "1:1",
+      resolution: "2K",
+      referencePaths: [refImagePath],
+    });
+
+    expect(capturedArgs).toContain("-m");
+    expect(capturedArgs).toContain("grok-4.7-build-fast");
+    expect(capturedArgs).toContain("--reasoning-effort");
+    expect(capturedArgs).toContain("low");
+    expect(capturedArgs).toContain("--tools");
+    expect(capturedArgs).toContain("read_file,image_edit");
+    expect(capturedArgs).toContain("--max-turns");
+    expect(capturedArgs).toContain("--no-plan");
+    expect(capturedArgs).toContain("--no-subagents");
+    expect(capturedArgs).toContain("--disable-web-search");
+    expect(capturedArgs).toContain("--always-approve");
+    expect(capturedArgs).toContain("--output-format");
+    expect(capturedArgs).toContain("streaming-json");
+    expect(edited.bytes.equals(VALID_JPG)).toBe(true);
+    expect(edited.suggestedExt).toBe(".jpg");
+  });
+
+  it("prioritizes Codex account-cached models over unlisted config.toml models and disables plugins/MCP", async () => {
+    const home = await makeHome();
+    const codexHome = path.join(home, ".codex");
+    await mkdir(codexHome, { recursive: true });
+    await writeFile(path.join(codexHome, "auth.json"), JSON.stringify({ access_token: "ok" }));
+    await writeFile(path.join(codexHome, "config.toml"), 'model = "gpt-6.2-sol"\n');
+    await writeFile(
+      path.join(codexHome, "models_cache.json"),
+      JSON.stringify({
+        models: [
+          { slug: "gpt-6.1-terra", visibility: "list", priority: 1 },
+          { slug: "gpt-6.1-sol", visibility: "list", priority: 3 },
+        ],
+      }),
+    );
+
+    const seenArgs: Array<readonly string[]> = [];
+    const spawnImpl = vi.fn((_cmd: string, args: readonly string[]) => {
+      seenArgs.push(args);
+      return createFakeChildProcess(() => {
+        const threadDir = path.join(codexHome, "generated_images", "thr_fast");
+        mkdirSync(threadDir, { recursive: true });
+        writeFileSync(path.join(threadDir, "gen.png"), VALID_PNG);
+        return {
+          code: 0,
+          stdout: `${JSON.stringify({ type: "thread.started", thread_id: "thr_fast" })}\n`,
+        };
+      });
+    });
+
+    const adapter = createLocalCliMediaAdapter({
+      deps: { spawnImpl, homedir: () => home, env: { PATH: "/usr/bin" } },
+    });
+
+    const res = await adapter.renderCodexImage({ prompt: "minimal cup", aspect: "1:1" });
+    expect(res.bytes.equals(VALID_PNG)).toBe(true);
+    expect(seenArgs).toHaveLength(1);
+    const firstCall = seenArgs[0]!;
+    expect(firstCall[firstCall.indexOf("--model") + 1]).toBe("gpt-6.1-terra");
+    expect(firstCall).toContain("mcp_servers={}");
+    expect(firstCall).toContain("plugins");
+    expect(firstCall).toContain("apps");
+  });
+
+  it("falls back to default Grok model if fast orchestrator model is rejected", async () => {
+    const home = await makeHome();
+    let calls = 0;
+    const spawnImpl = vi.fn((_cmd: string, args: readonly string[], opts) => {
+      calls += 1;
+      if (calls === 1) {
+        expect(args).toContain("grok-4.7-build-fast");
+        return createFakeChildProcess(() => ({
+          code: 1,
+          stderr: "Error: unknown model grok-4.7-build-fast",
+        }));
+      }
+      expect(args).not.toContain("-m");
+      return createFakeChildProcess(() => {
+        writeFileSync(path.join(opts.cwd, "fallback.jpg"), VALID_JPG);
+        return { code: 0, stdout: "ok" };
+      });
+    });
+
+    const adapter = createLocalCliMediaAdapter({
+      deps: { spawnImpl, homedir: () => home, env: { PATH: "/usr/bin", XAI_API_KEY: "xai-key" } },
+    });
+
+    const img = await adapter.renderGrokImage({ prompt: "studio chair", aspect: "1:1" });
+    expect(calls).toBe(2);
+    expect(img.bytes.equals(VALID_JPG)).toBe(true);
+  });
+
+  it("never returns the input reference image when Grok CLI produces no new output", async () => {
+    const home = await makeHome();
+    const refImagePath = path.join(home, "annotated-ref.png");
+    await writeFile(refImagePath, VALID_PNG);
+
+    const spawnImpl = vi.fn(() =>
+      createFakeChildProcess(() => ({
+        code: 0,
+        stdout: [
+          JSON.stringify({
+            type: "tool_call_update",
+            status: "completed",
+            locations: [{ path: refImagePath }],
+            content: [{ type: "content", content: { type: "text", text: JSON.stringify({ path: refImagePath }) } }],
+          }),
+          JSON.stringify({ type: "text", data: "Unable to edit image" }),
+        ].join("\n"),
+      })),
+    );
+
+    const adapter = createLocalCliMediaAdapter({
+      deps: {
+        spawnImpl,
+        homedir: () => home,
+        env: { PATH: "/usr/bin", XAI_API_KEY: "xai-key" },
+      },
+    });
+
+    await expect(
+      adapter.renderGrokImage({
+        prompt: "把狗头换成猫头",
+        referencePaths: [refImagePath],
+      }),
+    ).rejects.toThrow("Unable to edit image");
+  });
 });

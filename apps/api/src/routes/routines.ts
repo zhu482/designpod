@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { type LoomLocale, pickLoomText } from "@loom/engine";
 import { routineJobKey, routineWakeupJob } from "@opendesignbot/adapter-kit";
 import {
   botEventRoutines,
@@ -82,6 +83,7 @@ async function resolveGroupThreadId(
   spaceId: string,
   botId: string,
   groupId: string | null | undefined,
+  locale?: LoomLocale,
 ): Promise<string | null | undefined> {
   if (groupId === undefined) return undefined;
   if (groupId === null) return null;
@@ -93,10 +95,20 @@ async function resolveGroupThreadId(
     },
   });
   if (!group?.thread) {
-    throw new ClientError("NOT_FOUND", "所选群组不存在或已归档");
+    throw new ClientError(
+      "NOT_FOUND",
+      pickLoomText(locale, "所选群组不存在或已归档", "Selected group not found or archived"),
+    );
   }
   if (!group.members.some((member) => member.botId === botId)) {
-    throw new ClientError("BAD_REQUEST", "该助手不在所选群组中，请先将助手加入群组或选择对应助手");
+    throw new ClientError(
+      "BAD_REQUEST",
+      pickLoomText(
+        locale,
+        "该助手不在所选群组中，请先将助手加入群组或选择对应助手",
+        "This assistant is not in the selected group; add it to the group or choose a matching assistant",
+      ),
+    );
   }
   return group.thread.id;
 }
@@ -224,6 +236,7 @@ export function routinesRoutes(ctx: RouterContext) {
           context.actor.spaceId,
           bot.id,
           input.groupId,
+          context.locale,
         );
         if (input.watch) await validateWatch(input.watch, context.actor, bot);
         if (input.emailSenders) {
@@ -276,6 +289,7 @@ export function routinesRoutes(ctx: RouterContext) {
           context.actor.spaceId,
           bot.id,
           input.groupId,
+          context.locale,
         );
         const active = input.active ?? existing.active;
         const crons = input.crons ?? existing.crons;
@@ -581,7 +595,7 @@ export function routinesRoutes(ctx: RouterContext) {
         });
         if (!existing) throw new IsolationError();
         await deps.prisma.routine.delete({ where: { id: existing.id } });
-        deleteRoutineExtras(existing.id);
+        deleteRoutineExtras(existing.id, deps.dataDir);
         await deps.jobs.cancel(routineJobKey(existing.id));
         await postRoutineNotice(deps, {
           spaceId: context.actor.spaceId,

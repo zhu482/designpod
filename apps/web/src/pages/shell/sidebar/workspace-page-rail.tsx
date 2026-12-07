@@ -1,3 +1,4 @@
+import { t as coreT } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, NavLink } from "@opendesignbot/contracts";
 import { canonicalPiProviderId, planUsagePercent } from "@opendesignbot/contracts";
@@ -5,6 +6,7 @@ import {
   accountDisplay,
   botModelPick,
   botModelState,
+  canManageOrganizationMembers,
   formatTimeUntil,
   groupModelChoices,
   modelOptionKey,
@@ -29,23 +31,25 @@ import {
   ChevronRight,
   Cpu,
   FolderOpen,
+  LogIn,
   LogOut,
   Plus,
   Settings,
   Sparkles,
   Store,
-  UserPlus,
   User as UserRound,
+  UserPlus,
+  Users,
   Waypoints,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlanUsage } from "../../../components/billing/PlanUsage";
-import { useBilling } from "../../../components/billing/SubscriptionGate";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
 import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
-import { InviteDialog } from "../../../components/spaces/InviteDialog";
+import { InviteOrganizationMembersDialog } from "../../../components/spaces/InviteOrganizationMembersDialog";
+import { JoinTeamDialog } from "../../../components/spaces/JoinTeamDialog";
 import { useSignOut } from "../../../lib/auth/sign-out";
 import { useQueryUserId, useSave, useSpaceQueries } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
@@ -115,11 +119,11 @@ function formatCompactTokens(tokens: number): string {
 function periodLabelFor(period: "session" | "week" | "month"): string {
   switch (period) {
     case "session":
-      return "当前会话";
+      return coreT`Current session`;
     case "week":
-      return "每周额度";
+      return coreT`Weekly limit`;
     case "month":
-      return "每月额度";
+      return coreT`Monthly limit`;
   }
 }
 
@@ -147,9 +151,9 @@ function channelKindTag(
   providerId: string,
   authKind?: string,
   hasPlan = false,
-): "CLI" | "订阅" | "API" {
+): "CLI" | "subscription" | "API" {
   if (providerId.endsWith("-cli") || providerId === "claude-code") return "CLI";
-  if (authKind === "oauth" || hasPlan) return "订阅";
+  if (authKind === "oauth" || hasPlan) return "subscription";
   return "API";
 }
 
@@ -199,7 +203,7 @@ function ModelUsageRingButton({
   const saveModel = useSave({
     save: (key: string, client) => {
       if (!targetBot) {
-        return Promise.reject(new Error("当前没有可切换模型的会话"));
+        return Promise.reject(new Error(t`No active thread available to switch model`));
       }
       return client.bots.update({ botId: targetBot.id, ...botModelPick(key) });
     },
@@ -394,7 +398,7 @@ function ModelUsageRingButton({
       key: string;
       providerId: string;
       label: string;
-      kindTag: "CLI" | "订阅" | "API";
+      kindTag: "CLI" | "subscription" | "API";
       tokens: number;
       costUsd: number;
       calls: number;
@@ -605,7 +609,7 @@ function ModelUsageRingButton({
     >
       <PopoverTrigger
         data-testid="rail-models-usage"
-        aria-label={selectedName ? `模型与用量 · ${selectedName}` : "模型与用量"}
+        aria-label={selectedName ? t`Models & Usage · ${selectedName}` : t`Models & Usage`}
         aria-current={active ? "page" : undefined}
         onPointerEnter={() => {
           preloadSettingsOverlay();
@@ -658,7 +662,7 @@ function ModelUsageRingButton({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Cpu className="size-4 text-foreground" aria-hidden="true" />
-              <span className="text-[14px] font-semibold text-foreground">模型与用量</span>
+              <span className="text-body font-semibold text-foreground">{t`Models & Usage`}</span>
             </div>
             <div className="flex items-center gap-1">
               <button
@@ -668,9 +672,9 @@ function ModelUsageRingButton({
                   closeImmediately();
                   onOpenModels();
                 }}
-                className="rounded-full px-2.5 py-0.5 text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="rounded-full px-2.5 py-0.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                服务商
+                {t`Providers`}
               </button>
               <button
                 type="button"
@@ -679,9 +683,9 @@ function ModelUsageRingButton({
                   closeImmediately();
                   onOpenUsage();
                 }}
-                className="rounded-full px-2.5 py-0.5 text-[12px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="rounded-full px-2.5 py-0.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                明细
+                {t`Details`}
               </button>
             </div>
           </div>
@@ -692,7 +696,7 @@ function ModelUsageRingButton({
                 {providerSections.length > 0 ? (
                   <div
                     role="tablist"
-                    aria-label="已启用服务商"
+                    aria-label={t`Enabled providers`}
                     className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                   >
                     {providerSections.map((section) => {
@@ -754,7 +758,7 @@ function ModelUsageRingButton({
                                 aria-selected={activeSection}
                                 data-testid={`rail-provider-tab-${rawProvider}`}
                                 onClick={() => setSelectedProviderKey(section.key)}
-                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-medium transition-colors ${
                                   activeSection
                                     ? "bg-primary text-primary-foreground shadow-xs"
                                     : isCurrentModelProvider
@@ -825,16 +829,16 @@ function ModelUsageRingButton({
                                       : "provider"
                                   }
                                 />
-                                <span className="truncate text-[12px] font-semibold text-foreground">
+                                <span className="truncate text-label font-semibold text-foreground">
                                   {shortLabel}
                                 </span>
                                 {matchedPlan?.label && matchedPlan.label !== shortLabel ? (
-                                  <span className="truncate text-[10px] text-muted-foreground">
+                                  <span className="truncate text-caption text-muted-foreground">
                                     {matchedPlan.label}
                                   </span>
                                 ) : null}
                               </div>
-                              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-caption font-medium text-muted-foreground">
                                 {kindTag}
                               </span>
                             </div>
@@ -863,12 +867,12 @@ function ModelUsageRingButton({
                                         : "text-emerald-600 dark:text-emerald-400";
                                   return (
                                     <div key={win.period} className="space-y-1">
-                                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                                      <div className="flex items-center justify-between gap-2 text-caption">
                                         <span className="text-muted-foreground">
                                           {periodLabelFor(win.period)}
                                         </span>
                                         <span className={`font-semibold tabular-nums ${textColor}`}>
-                                          剩余 {rem}%
+                                          {t`${rem}% left`}
                                         </span>
                                       </div>
                                       <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
@@ -878,8 +882,8 @@ function ModelUsageRingButton({
                                         />
                                       </div>
                                       {reset ? (
-                                        <div className="text-[10px] tabular-nums text-muted-foreground">
-                                          {reset}后重置
+                                        <div className="text-caption tabular-nums text-muted-foreground">
+                                          {t`Resets in ${reset}`}
                                         </div>
                                       ) : null}
                                     </div>
@@ -887,19 +891,19 @@ function ModelUsageRingButton({
                                 })}
                               </div>
                             ) : null}
-                            <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-[11px]">
-                              <span className="text-muted-foreground">近 7 天消耗</span>
+                            <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-caption">
+                              <span className="text-muted-foreground">{t`Last 7d usage`}</span>
                               <span className="font-medium tabular-nums text-foreground">
                                 {providerStats &&
                                 (providerStats.tokens > 0 || providerStats.calls > 0)
                                   ? `${
                                       providerStats.tokens > 0
                                         ? formatCompactTokens(providerStats.tokens)
-                                        : `${providerStats.calls} 次`
+                                        : t`${providerStats.calls} calls`
                                     }${providerStats.costUsd > 0 ? ` · $${providerStats.costUsd.toFixed(2)}` : ""}`
                                   : matchedPlan
-                                    ? "暂无调用"
-                                    : `暂无调用 · ${section.data.length} 个模型`}
+                                    ? t`No calls yet`
+                                    : t`No calls yet · ${section.data.length} models`}
                               </span>
                             </div>
                           </TooltipContent>
@@ -926,7 +930,7 @@ function ModelUsageRingButton({
                         disabled={saveModel.pending}
                         data-testid={`rail-quick-model-${choice.key}`}
                         onClick={() => handlePickModel(choice.key)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12px] transition-colors ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-label transition-colors ${
                           isSelected
                             ? "bg-muted font-semibold text-foreground"
                             : "text-foreground/85 hover:bg-muted/60 hover:text-foreground"
@@ -935,10 +939,10 @@ function ModelUsageRingButton({
                         <span className="min-w-0 flex-1 truncate">{rowTitle}</span>
                         <div className="flex shrink-0 items-center gap-2">
                           {modelStats && (modelStats.tokens > 0 || modelStats.calls > 0) ? (
-                            <span className="text-[11px] tabular-nums text-muted-foreground">
+                            <span className="text-caption tabular-nums text-muted-foreground">
                               {modelStats.tokens > 0
                                 ? formatCompactTokens(modelStats.tokens)
-                                : `${modelStats.calls} 次`}
+                                : t`${modelStats.calls} calls`}
                             </span>
                           ) : null}
                           {isSelected ? (
@@ -962,10 +966,10 @@ function ModelUsageRingButton({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-medium text-faint-foreground">
-                      近 7 天全量用量
+                    <span className="text-caption font-medium text-faint-foreground">
+                      {t`7d total usage`}
                     </span>
-                    <div className="inline-flex rounded-full bg-muted/80 p-0.5 text-[10px]">
+                    <div className="inline-flex rounded-full bg-muted/80 p-0.5 text-caption">
                       <button
                         type="button"
                         data-testid="rail-usage-mode-providers"
@@ -979,7 +983,7 @@ function ModelUsageRingButton({
                             : "text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        渠道
+                        {t`Providers`}
                       </button>
                       <button
                         type="button"
@@ -994,14 +998,14 @@ function ModelUsageRingButton({
                             : "text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        模型
+                        {t`Models`}
                       </button>
                     </div>
                   </div>
-                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                  <span className="text-caption tabular-nums text-muted-foreground">
                     {totalUsageTokens > 0
                       ? formatCompactTokens(totalUsageTokens)
-                      : `${totalUsageCalls} 次`}
+                      : t`${totalUsageCalls} calls`}
                     {totalUsageCostUsd > 0 ? ` · $${totalUsageCostUsd.toFixed(2)}` : ""}
                   </span>
                 </div>
@@ -1035,10 +1039,10 @@ function ModelUsageRingButton({
                         const metricText = row.hasUsage
                           ? row.tokens > 0
                             ? `${formatCompactTokens(row.tokens)}${row.costUsd > 0 ? ` · $${row.costUsd.toFixed(2)}` : ""}`
-                            : `${row.calls} 次`
+                            : t`${row.calls} calls`
                           : row.planRemaining !== null
-                            ? `剩 ${row.planRemaining}%`
-                            : "0 次";
+                            ? t`${row.planRemaining}% left`
+                            : t`0 calls`;
                         const rowInner = (
                           <>
                             <span
@@ -1056,8 +1060,8 @@ function ModelUsageRingButton({
                             <span className="min-w-0 flex-1 truncate text-foreground/90">
                               {row.label}
                             </span>
-                            <span className="shrink-0 rounded-full bg-muted/70 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                              {row.kindTag}
+                            <span className="shrink-0 rounded-full bg-muted/70 px-1.5 py-0.5 text-caption text-muted-foreground">
+                              {row.kindTag === "subscription" ? t`Plan` : row.kindTag}
                             </span>
                             <div className="h-[3px] w-10 shrink-0 overflow-hidden rounded-full bg-muted">
                               {row.hasUsage ? (
@@ -1072,7 +1076,7 @@ function ModelUsageRingButton({
                                 />
                               ) : null}
                             </div>
-                            <span className="w-[74px] shrink-0 text-end text-[11px] tabular-nums text-muted-foreground">
+                            <span className="w-[74px] shrink-0 text-end text-caption tabular-nums text-muted-foreground">
                               {metricText}
                             </span>
                           </>
@@ -1087,7 +1091,7 @@ function ModelUsageRingButton({
                               onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
                               onPointerLeave={() => setHoveredChartKey(null)}
                               onClick={() => setSelectedProviderKey(targetSectionKey)}
-                              className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-[11px] transition-colors ${
+                              className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-caption transition-colors ${
                                 hoveredChartKey === row.key ||
                                 targetSectionKey === resolvedProviderKey
                                   ? "bg-muted/65"
@@ -1104,7 +1108,7 @@ function ModelUsageRingButton({
                             data-testid={`rail-usage-channel-${row.providerId}`}
                             onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
                             onPointerLeave={() => setHoveredChartKey(null)}
-                            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] ${
+                            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-caption ${
                               hoveredChartKey === row.key ? "bg-muted/65" : ""
                             }`}
                           >
@@ -1119,9 +1123,9 @@ function ModelUsageRingButton({
                           ? `${row.percent}% · ${
                               row.tokens > 0
                                 ? `${formatCompactTokens(row.tokens)}${row.costUsd > 0 ? ` · $${row.costUsd.toFixed(2)}` : ""}`
-                                : `${row.calls} 次`
+                                : t`${row.calls} calls`
                             }`
-                          : "0 次";
+                          : t`0 calls`;
                         const rowInner = (
                           <>
                             <span
@@ -1148,7 +1152,7 @@ function ModelUsageRingButton({
                                 />
                               ) : null}
                             </div>
-                            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                            <span className="shrink-0 text-caption tabular-nums text-muted-foreground">
                               {metricText}
                             </span>
                           </>
@@ -1164,7 +1168,7 @@ function ModelUsageRingButton({
                               onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
                               onPointerLeave={() => setHoveredChartKey(null)}
                               onClick={() => handlePickModel(matchedKey)}
-                              className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-[11px] transition-colors ${
+                              className={`flex w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-start text-caption transition-colors ${
                                 hoveredChartKey === row.key || isActiveRow
                                   ? "bg-muted/65"
                                   : "hover:bg-muted/45"
@@ -1180,7 +1184,7 @@ function ModelUsageRingButton({
                             data-testid={`rail-chart-model-${row.key}`}
                             onPointerEnter={() => row.hasUsage && setHoveredChartKey(row.key)}
                             onPointerLeave={() => setHoveredChartKey(null)}
-                            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] ${
+                            className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-caption ${
                               hoveredChartKey === row.key ? "bg-muted/65" : ""
                             }`}
                           >
@@ -1193,20 +1197,21 @@ function ModelUsageRingButton({
             ) : null}
 
             {creditsUsd !== null || media ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-                {creditsUsd !== null ? <span>模型额度：剩余 ${creditsUsd.toFixed(2)}</span> : null}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-caption text-muted-foreground">
+                {creditsUsd !== null ? (
+                  <span>{t`Model credits: $${creditsUsd.toFixed(2)} left`}</span>
+                ) : null}
                 {media ? (
                   <span>
-                    生图与视频：剩余 ${(media.leftCents / 100).toFixed(2)} / $
-                    {(media.limitCents / 100).toFixed(2)}
+                    {t`Image & video: $${(media.leftCents / 100).toFixed(2)} / $${(media.limitCents / 100).toFixed(2)} left`}
                   </span>
                 ) : null}
               </div>
             ) : null}
 
             {!hasAnySection ? (
-              <div className="rounded-xl bg-muted/40 px-3 py-2.5 text-[12px] text-muted-foreground">
-                暂无模型与用量记录，点击左侧图标或上方「服务商」可配置模型与凭证
+              <div className="rounded-xl bg-muted/40 px-3 py-2.5 text-label text-muted-foreground">
+                {t`No model or usage records yet. Click the left icon or Providers above to configure models and credentials.`}
               </div>
             ) : null}
           </div>
@@ -1246,7 +1251,6 @@ export function WorkspacePageRail({
   activeBot,
   onBotSaved,
   user,
-  boardEnabled,
   navigate,
   openSettings,
   openIntegrations,
@@ -1277,7 +1281,6 @@ export function WorkspacePageRail({
   activeBot?: Bot;
   onBotSaved?: (bot: Bot) => void;
   user: User | undefined;
-  boardEnabled: boolean;
   navLinks: NavLink[];
   navigate: (path: string) => void;
   openSettings: (section: SettingsSection) => void;
@@ -1289,14 +1292,18 @@ export function WorkspacePageRail({
   const { t } = useLingui();
   const userId = useQueryUserId();
   const { organizations, activeOrganizationId } = useOrganizations();
-  const { status: billing } = useBilling();
-  const referral = billing?.referral;
 
   const [accountOpen, setAccountOpen] = useState(false);
   const [creatingOrganization, setCreatingOrganization] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [invitingMembers, setInvitingMembers] = useState(false);
+  const [joiningTeam, setJoiningTeam] = useState(false);
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [logOutError, setLogOutError] = useState<string | null>(null);
+
+  const activeOrganization =
+    organizations.find((organization) => organization.id === activeOrganizationId) ?? null;
+  const canInviteMembers =
+    activeOrganization !== null && canManageOrganizationMembers(activeOrganization);
 
   const { signingOut, logOut } = useSignOut("/sign-in", (message) => {
     setAccountOpen(true);
@@ -1342,7 +1349,7 @@ export function WorkspacePageRail({
       <nav
         data-testid="workspace-page-rail"
         aria-label={t`Navigation`}
-        className="relative z-20 hidden h-full w-14 shrink-0 flex-col items-center justify-between border-e border-border/50 bg-card/75 py-3 backdrop-blur-md select-none md:flex"
+        className="relative z-20 hidden h-full w-14 shrink-0 flex-col items-center justify-between border-e border-border/60 bg-card/96 py-3 select-none md:flex"
       >
         {/* Top navigation group */}
         <div className="flex flex-col items-center gap-2">
@@ -1365,7 +1372,7 @@ export function WorkspacePageRail({
 
           <RailIconButton
             testId="rail-inspiration"
-            label="灵感发现"
+            label={t`Inspiration`}
             active={onInspiration}
             badge={hasUnread}
             onClick={() => {
@@ -1434,13 +1441,7 @@ export function WorkspacePageRail({
 
           <RailIconButton
             testId="rail-workflows"
-            label={
-              onToggleWorkflows
-                ? "工作流编排"
-                : boardEnabled
-                  ? t`Board & Workflows`
-                  : t`Activity & Runs`
-            }
+            label={onToggleWorkflows ? t`Workflows` : t`Activity & Runs`}
             active={onWorkflows}
             onClick={() => {
               onCloseInspiration?.();
@@ -1450,8 +1451,6 @@ export function WorkspacePageRail({
               setOverlay(null);
               if (onToggleWorkflows) {
                 onToggleWorkflows();
-              } else if (boardEnabled) {
-                navigate("/app/board");
               } else {
                 toggleActivityMode();
               }
@@ -1506,11 +1505,30 @@ export function WorkspacePageRail({
                 sideOffset={10}
                 className="max-h-(--available-height) w-[280px] gap-0 overflow-y-auto p-1 *:shrink-0 data-closed:animate-none"
               >
-                <div className="mb-1 min-w-0 border-b border-border px-2.5 py-2.5">
-                  <p className="truncate text-body font-medium">{userName}</p>
-                  {user?.email && user.email !== userName ? (
-                    <p className="truncate text-label text-muted-foreground">{user.email}</p>
-                  ) : null}
+                <div className="mb-1 flex min-w-0 items-center gap-2.5 border-b border-border px-2.5 py-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary text-xs font-semibold text-secondary-foreground ring-1 ring-border/70"
+                  >
+                    {user?.image && failedImage !== user.image ? (
+                      <img
+                        src={user.image}
+                        alt=""
+                        className="size-full object-cover"
+                        onError={() => setFailedImage(user.image ?? null)}
+                      />
+                    ) : initials ? (
+                      initials
+                    ) : (
+                      <UserRound size={15} aria-hidden="true" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-body font-medium">{userName}</p>
+                    {user?.email && user.email !== userName ? (
+                      <p className="truncate text-label text-muted-foreground">{user.email}</p>
+                    ) : null}
+                  </div>
                 </div>
                 <RailOrganizationRow
                   organizations={organizations}
@@ -1524,6 +1542,18 @@ export function WorkspacePageRail({
                   onCreate={() => {
                     setAccountOpen(false);
                     setCreatingOrganization(true);
+                  }}
+                  onInviteMembers={
+                    canInviteMembers
+                      ? () => {
+                          setAccountOpen(false);
+                          setInvitingMembers(true);
+                        }
+                      : undefined
+                  }
+                  onJoinTeam={() => {
+                    setAccountOpen(false);
+                    setJoiningTeam(true);
                   }}
                 />
                 <Button
@@ -1539,20 +1569,6 @@ export function WorkspacePageRail({
                   <Settings className="size-4 text-muted-foreground" />
                   <Trans>Settings</Trans>
                 </Button>
-                {referral ? (
-                  <Button
-                    variant="ghost"
-                    size="default"
-                    className="w-full justify-start gap-2.5 font-normal"
-                    onClick={() => {
-                      setAccountOpen(false);
-                      setInviteOpen(true);
-                    }}
-                  >
-                    <UserPlus className="size-4 text-muted-foreground" />
-                    <Trans>Invite friends</Trans>
-                  </Button>
-                ) : null}
                 <div className="my-1 border-t border-border" />
                 <Button
                   variant="ghost"
@@ -1583,9 +1599,15 @@ export function WorkspacePageRail({
         onOpenChange={setCreatingOrganization}
         openSpaceChat={openSpaceChat}
       />
-      {referral ? (
-        <InviteDialog referral={referral} open={inviteOpen} onOpenChange={setInviteOpen} />
-      ) : null}
+
+      <InviteOrganizationMembersDialog
+        open={invitingMembers}
+        onOpenChange={setInvitingMembers}
+        organization={activeOrganization}
+        onManageMembers={() => openSettings("members")}
+      />
+
+      <JoinTeamDialog open={joiningTeam} onOpenChange={setJoiningTeam} />
     </>
   );
 }
@@ -1595,11 +1617,15 @@ function RailOrganizationRow({
   activeOrganizationId,
   onSwitch,
   onCreate,
+  onInviteMembers,
+  onJoinTeam,
 }: {
   organizations: Organization[];
   activeOrganizationId?: string | null;
   onSwitch?: (organization: Organization) => void;
   onCreate?: () => void;
+  onInviteMembers?: () => void;
+  onJoinTeam?: () => void;
 }) {
   const active = organizations.find((organization) => organization.id === activeOrganizationId);
   if (!active) return null;
@@ -1639,9 +1665,7 @@ function RailOrganizationRow({
                 onClick={() => onSwitch?.(organization)}
               >
                 <span className="min-w-0 truncate">{organization.name}</span>
-                {current ? (
-                  <Check className="size-4" aria-hidden="true" />
-                ) : null}
+                {current ? <Check className="size-4" aria-hidden="true" /> : null}
               </Button>
             );
           })}
@@ -1661,6 +1685,59 @@ function RailOrganizationRow({
           ) : null}
         </PopoverContent>
       </Popover>
+      {onInviteMembers || onJoinTeam ? (
+        <Popover>
+          <PopoverTrigger
+            openOnHover
+            delay={100}
+            data-testid="rail-team-collaboration"
+            render={
+              <Button
+                variant="ghost"
+                size="default"
+                className="w-full justify-start gap-2.5 font-normal"
+              />
+            }
+          >
+            <Users className="size-4 text-muted-foreground" />
+            <span className="min-w-0 truncate">
+              <Trans>Team collaboration</Trans>
+            </span>
+            <ChevronRight className="ms-auto size-4 text-muted-foreground" />
+          </PopoverTrigger>
+          <PopoverContent
+            side="right"
+            align="start"
+            sideOffset={4}
+            className="w-48 gap-0 p-1 *:shrink-0"
+          >
+            {onInviteMembers ? (
+              <Button
+                variant="ghost"
+                size="default"
+                data-testid="rail-invite-members"
+                className="w-full justify-start gap-2.5 font-normal"
+                onClick={onInviteMembers}
+              >
+                <UserPlus className="size-4 text-muted-foreground" />
+                <Trans>Invite people</Trans>
+              </Button>
+            ) : null}
+            {onJoinTeam ? (
+              <Button
+                variant="ghost"
+                size="default"
+                data-testid="rail-join-team"
+                className="w-full justify-start gap-2.5 font-normal"
+                onClick={onJoinTeam}
+              >
+                <LogIn className="size-4 text-muted-foreground" />
+                <Trans>Join team</Trans>
+              </Button>
+            ) : null}
+          </PopoverContent>
+        </Popover>
+      ) : null}
       <div className="my-1 border-t border-border" />
     </>
   );

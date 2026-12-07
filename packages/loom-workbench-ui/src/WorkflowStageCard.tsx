@@ -40,6 +40,7 @@ export type WorkflowStageCardProps = {
    */
   evaluation?: React.ReactNode;
   onInteract: (interaction: WorkflowStageInteraction) => Promise<void>;
+  locale?: string | null;
 };
 
 type RendererProps = {
@@ -336,7 +337,7 @@ export function WorkflowStageCard({
   onInteract,
   rootRef,
   locale,
-}: WorkflowStageCardProps & { locale?: string | null }) {
+}: WorkflowStageCardProps) {
   bindWorkflowLocale(locale);
   const [selectedIds, setSelectedIds] = React.useState<string[]>(artifact.selectedIds ?? []);
   const [feedback, setFeedback] = React.useState(artifact.feedbackValue ?? '');

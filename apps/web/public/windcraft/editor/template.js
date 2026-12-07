@@ -5,7 +5,7 @@ export const editorHtml = `<div class="flex h-full flex-col">
     <div class="flex min-h-0 flex-1">
                 <aside id="leftPanel" class="hidden w-[240px] shrink-0 flex-col border-r border-neutral-200 bg-white">
             <div id="leftHead" class="flex items-center border-b border-neutral-200 px-2 py-2">
-                <span id="leftTitle" class="left-panel-title">图层结构</span>
+                <span id="leftTitle" class="left-panel-title">Layers</span>
                 <button id="leftClose" type="button" title="Close"
                     class="left-close-btn ml-auto flex h-6 w-6 items-center justify-center rounded text-neutral-500 hover:bg-neutral-100">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"
@@ -99,26 +99,26 @@ export const editorHtml = `<div class="flex h-full flex-col">
                     </div>
                 </div>
                 <span id="dockSep" class="mx-0.5 h-5 w-px bg-neutral-200"></span>
-                <div id="vpSwitch" class="flex shrink-0 items-center gap-0.5" role="group" aria-label="视口预设">
-                    <button type="button" data-vp="1280" title="桌面端 (1280px)" class="tbtn on"><svg
+                <div id="vpSwitch" class="flex shrink-0 items-center gap-0.5" role="group" aria-label="Viewport presets">
+                    <button type="button" data-vp="1280" title="Desktop (1280px)" class="tbtn on"><svg
                             class="mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="4" width="18" height="12" rx="2" />
                             <path d="M8 20h8M12 16v4" />
                         </svg></button>
-                    <button type="button" data-vp="768" title="平板 (768px)" class="tbtn"><svg
+                    <button type="button" data-vp="768" title="Tablet (768px)" class="tbtn"><svg
                             class="mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="5" y="3" width="14" height="18" rx="2" />
                             <path d="M11 18h2" />
                         </svg></button>
-                    <button type="button" data-vp="390" title="手机端 (390px)" class="tbtn"><svg
+                    <button type="button" data-vp="390" title="Mobile (390px)" class="tbtn"><svg
                             class="mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="7" y="3" width="10" height="18" rx="2" />
                             <path d="M11 18h2" />
                         </svg></button>
-                    <button type="button" data-vp="fill" title="铺满窗口" class="tbtn"><svg
+                    <button type="button" data-vp="fill" title="Fill window" class="tbtn"><svg
                             class="mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4" />

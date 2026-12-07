@@ -1,11 +1,18 @@
-# Desktop icons
+# Desktop icons & DMG artwork
 
-The shared editable source and export notes are in
-[`packages/ui-tokens/assets`](../../../packages/ui-tokens/assets/README.md).
+The single canonical brand icon source lives at
+[`packages/ui-tokens/assets/app-icons/default.png`](../../../packages/ui-tokens/assets/app-icons/default.png).
+See [`packages/ui-tokens/assets/README.md`](../../../packages/ui-tokens/assets/README.md) for the
+full export pipeline.
 
-Mac packaging requires Xcode 26 or newer. Electron builder compiles `Rakazo.icon`
-into `Assets.car` for Tahoe and generates `icon.icns` for older macOS versions.
-`icon-macos.png` is the matching development export with Dock margins.
+- `icon.icns`: native macOS app bundle icon compiled from `icon-macos.png`.
+- `icon-macos.png`: 1024×1024 macOS development Dock icon with standard macOS margins.
+- `icon.png` / `icon.ico`: Linux and Windows desktop icons.
+- `background.png` (`660×400`) and `background@2x.png` (`1320×800`): macOS DMG installer background.
 
-`icon.png` and `icon.ico` are matching orange exports for Linux and Windows.
-Refresh them with `pnpm --filter @opendesignbot/ui-tokens export:brand`.
+Refresh all icon exports with:
+
+```bash
+pnpm --filter @opendesignbot/ui-tokens export:brand
+pnpm --filter @opendesignbot/ui-tokens export:app-icons
+```

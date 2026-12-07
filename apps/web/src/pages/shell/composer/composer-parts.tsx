@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { AgentSkillCatalogEntry } from "@opendesignbot/contracts";
 import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@opendesignbot/core";
@@ -85,7 +87,7 @@ export function PendingAttachmentChips({
       data-testid="pending-attachments-strip"
       className={
         embedded
-          ? "flex flex-wrap items-center gap-2"
+          ? "contents"
           : "mb-1.5 flex flex-wrap items-center gap-2 px-4 pt-3"
       }
     >
@@ -94,10 +96,10 @@ export function PendingAttachmentChips({
           return (
             <div key={attachment.id} className="group relative shrink-0">
               {locatePendingAttachment ? (
-                <IconTooltip label="在画布中定位">
+                <IconTooltip label={t`Locate on canvas`}>
                   <button
                     type="button"
-                    aria-label={`在画布中定位 ${attachment.file.name}`}
+                    aria-label={t`Locate ${attachment.file.name} on canvas`}
                     onClick={() => void locatePendingAttachment(attachment)}
                     className="relative block size-12 overflow-hidden rounded-[10px] bg-muted ring-1 ring-border/75 transition-transform hover:scale-[1.03]"
                   >
@@ -192,10 +194,10 @@ export function PendingAttachmentChips({
             className={`group inline-flex h-12 max-w-[228px] shrink-0 items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 transition-colors ${chipTone}`}
           >
             {syncKind && locatePendingAttachment ? (
-              <IconTooltip label="在画布中定位">
+              <IconTooltip label={t`Locate on canvas`}>
                 <button
                   type="button"
-                  aria-label={`在画布中定位 ${attachment.file.name}`}
+                  aria-label={t`Locate ${attachment.file.name} on canvas`}
                   onClick={() => void locatePendingAttachment(attachment)}
                   className="flex min-w-0 flex-1 items-center text-start"
                 >
@@ -220,10 +222,10 @@ export function PendingAttachmentChips({
         );
       })}
       {onAddMore ? (
-        <IconTooltip label="继续添加附件">
+        <IconTooltip label={t`Attach more files`}>
           <button
             type="button"
-            aria-label="继续添加附件"
+            aria-label={t`Attach more files`}
             onClick={onAddMore}
             className="grid size-12 shrink-0 place-items-center rounded-[10px] border border-dashed border-border/90 text-muted-foreground transition-colors hover:border-foreground/50 hover:bg-muted/40 hover:text-foreground"
           >
@@ -236,20 +238,20 @@ export function PendingAttachmentChips({
 }
 
 /** The `@` list; compact Ethereal Mist popover anchored above the composer. */
-const MENTION_CATEGORY_LABELS: Record<MentionPickerCategory, string> = {
-  all: "全部",
-  canvas: "画布",
-  library: "资料库",
-  workflow: "工作流",
-  team: "协作",
+const MENTION_CATEGORY_LABELS: Record<MentionPickerCategory, MessageDescriptor> = {
+  all: msg`All`,
+  canvas: msg`Canvas`,
+  library: msg`Library`,
+  workflow: msg`Workflows`,
+  team: msg`Team`,
 };
 
-const SLASH_CATEGORY_LABELS: Record<SlashPickerCategory, string> = {
-  all: "全部",
-  create: "画布创作",
-  ecosystem: "生态闭环",
-  skills: "创作技能",
-  actions: "系统设置",
+const SLASH_CATEGORY_LABELS: Record<SlashPickerCategory, MessageDescriptor> = {
+  all: msg`All`,
+  create: msg`Create`,
+  ecosystem: msg`Ecosystem`,
+  skills: msg`Skills`,
+  actions: msg`Actions`,
 };
 
 function LoomSlashIcon({ icon }: { icon: ComposerLoomCommandIcon }) {
@@ -299,7 +301,7 @@ export function MentionPicker({
   onPick: (mention: ComposerMention) => void;
   onHighlight: (mention: ComposerMention) => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   // Options sharing a name are told apart by their kind and visible subtitle. Bot and group
   // subtitles already name their kind; routine and connector subtitles do not.
   const nameCounts = new Map<string, number>();
@@ -332,17 +334,17 @@ export function MentionPicker({
                     : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                 }`}
               >
-                {MENTION_CATEGORY_LABELS[cat]}
+                {i18n._(MENTION_CATEGORY_LABELS[cat])}
               </button>
             );
           })}
         </div>
       ) : (
         <div className="px-2 py-1 text-label font-medium text-muted-foreground">
-          上下文引用与协作成员
+          {t`Context references & team members`}
         </div>
       )}
-      <div className="rk-scroll flex max-h-[260px] flex-col gap-0.5 overflow-y-auto">
+      <div className="loom-no-scrollbar flex max-h-[260px] flex-col gap-0.5 overflow-y-auto">
         {options.map((mention, index) => {
           const optionId = `${listboxId}-option-${index}`;
           const highlighted = index === activeIndex;
@@ -426,7 +428,7 @@ export function SlashPicker({
   onSkill: (skill: AgentSkillCatalogEntry) => void;
   onAction: (action: SlashActionId) => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const visibleTabs: readonly SlashPickerCategory[] =
     categories && categories.length > 1
       ? categories
@@ -465,7 +467,7 @@ export function SlashPicker({
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className="truncate text-body-sm font-semibold text-foreground">{cmd.label}</span>
-            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+            <span className="shrink-0 font-mono text-caption text-muted-foreground">
               {cmd.command}
             </span>
           </span>
@@ -499,18 +501,18 @@ export function SlashPicker({
                     : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                 }`}
               >
-                {SLASH_CATEGORY_LABELS[tab]}
+                {i18n._(SLASH_CATEGORY_LABELS[tab])}
               </button>
             );
           })}
         </div>
       ) : null}
-      <div className="rk-scroll flex max-h-[280px] flex-col gap-0.5 overflow-y-auto">
+      <div className="loom-no-scrollbar flex max-h-[280px] flex-col gap-0.5 overflow-y-auto">
         {createCommands.length > 0 ? (
           <>
             {category === "all" && visibleTabs.length > 1 ? (
-              <div className="px-2 pb-0.5 pt-1 text-[11px] font-medium text-muted-foreground">
-                画布创作
+              <div className="px-2 pb-0.5 pt-1 text-caption font-medium text-muted-foreground">
+                {t`Create`}
               </div>
             ) : null}
             {createCommands.map((cmd, idx) => renderLoomCommand(cmd, idx))}
@@ -519,16 +521,16 @@ export function SlashPicker({
         {ecosystemCommands.length > 0 ? (
           <>
             {category === "all" && visibleTabs.length > 1 ? (
-              <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-muted-foreground">
-                生态闭环
+              <div className="px-2 pb-0.5 pt-1.5 text-caption font-medium text-muted-foreground">
+                {t`Ecosystem`}
               </div>
             ) : null}
             {ecosystemCommands.map((cmd, idx) => renderLoomCommand(cmd, ecosystemStart + idx))}
           </>
         ) : null}
         {skills.length > 0 && category === "all" && visibleTabs.length > 1 ? (
-          <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-muted-foreground">
-            创作技能
+          <div className="px-2 pb-0.5 pt-1.5 text-caption font-medium text-muted-foreground">
+            {t`Skills`}
           </div>
         ) : null}
         {skills.map((skill, skillIdx) => {
@@ -573,8 +575,8 @@ export function SlashPicker({
           );
         })}
         {actions.length > 0 && category === "all" && visibleTabs.length > 1 ? (
-          <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium text-muted-foreground">
-            系统设置
+          <div className="px-2 pb-0.5 pt-1.5 text-caption font-medium text-muted-foreground">
+            {t`Actions`}
           </div>
         ) : null}
         {actions.map((action, actionIndex) => {
@@ -675,15 +677,15 @@ export function ComposerActions({
                 <Button
                   size="sm"
                   data-testid="composer-queue-send-btn"
-                  aria-label="加入队列"
-                  title="加入发送队列（回车）"
+                  aria-label={t`Add to queue`}
+                  title={t`Add to queue (Enter)`}
                   disabled={sendDisabled}
                   onClick={onSend}
                   style={sendStyle}
-                  className={`h-8 gap-1 rounded-full px-3 text-[12.5px] font-medium ${sendClassName}`}
+                  className={`h-8 gap-1 rounded-full px-3 text-body-sm font-medium ${sendClassName}`}
                 >
                   <ArrowUp size={13} />
-                  <span>排队</span>
+                  <span>{t`Queue`}</span>
                 </Button>
               ) : null}
               <Button

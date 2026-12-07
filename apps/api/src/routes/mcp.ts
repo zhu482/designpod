@@ -415,19 +415,24 @@ export function mcpRoutes(ctx: RouterContext) {
               ...(stored ? { secretId: stored.id } : clearing ? { secretId: null } : {}),
             },
           });
-          if ((stored || clearing) && existing.secretId)
-            await tx.secret.deleteMany({
-              where: {
-                id: existing.secretId,
-                ...serverSecretIn(actor),
-              },
+          let replacedSecret: { id: string; ciphertext: string } | null = null;
+          if ((stored || clearing) && existing.secretId) {
+            const secretWhere = {
+              id: existing.secretId,
+              ...serverSecretIn(actor),
+            };
+            replacedSecret = await tx.secret.findFirst({
+              where: secretWhere,
+              select: { id: true, ciphertext: true },
             });
+            await tx.secret.deleteMany({ where: secretWhere });
+          }
           // Under allBots the assignments stay as they were, so choosing agents again restores them.
           const seqs =
             access && !access.allBots && !current.organizationId
               ? await chooseMcpServerBots(tx, actor, existing.id, access.botIds)
               : [];
-          return { updated, seqs };
+          return { updated, seqs, replacedSecret };
         }),
       ).catch((error: unknown) => {
         // An organization's names are held by its index, so a rename onto one fails there.
@@ -436,6 +441,11 @@ export function mcpRoutes(ctx: RouterContext) {
         throw error;
       });
       if (row) {
+        if (row.replacedSecret) {
+          await deps.secrets
+            .delete(row.replacedSecret.ciphertext, row.replacedSecret.id)
+            .catch(() => undefined);
+        }
         for (const event of row.seqs) await deps.events.notify(event.threadId, event.seq);
         const oauth = await mcpOAuth.summaryFor(row.updated, actor);
         return mcpServerDto(await beginMcpProbe(row.updated, actor, oauth), oauth, viewer);
@@ -673,9 +683,13 @@ export function mcpRoutes(ctx: RouterContext) {
           if (!server) throw new IsolationError();
           // Assignments cascade; the encrypted credential must go with the server.
           // Cards are closed first, including ones that were never assigned.
+          const removedSecrets: Array<{ id: string; ciphertext: string }> = [];
           const seqs = await deps.prisma.$transaction((tx) =>
-            removeMcpServerInTransaction(tx, context.actor, server),
+            removeMcpServerInTransaction(tx, context.actor, server, removedSecrets),
           );
+          for (const secret of removedSecrets) {
+            await deps.secrets.delete(secret.ciphertext, secret.id).catch(() => undefined);
+          }
           for (const event of seqs) await deps.events.notify(event.threadId, event.seq);
           return { ok: true as const };
         }),

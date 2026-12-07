@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { cr } from "../locales/canvas-remainder";
 import { getCanvasHostContext } from "../platform/api-base";
+import { useCanvasLocale } from "../platform/canvas-locale";
 import type { IconName } from "../ui/Icon";
 import { Icon } from "../ui/Icon";
 
@@ -25,8 +26,9 @@ export function CanvasNodeStarter({
   icon,
   title,
   subtitle,
-  actionsLabel = "快捷指令",
+  actionsLabel,
   onHeaderClick,
+  onHeaderDoubleClick,
   actions,
   readOnly = Boolean(getCanvasHostContext().preview),
 }: {
@@ -35,9 +37,12 @@ export function CanvasNodeStarter({
   subtitle?: string;
   actionsLabel?: string;
   onHeaderClick?: (event: React.MouseEvent<HTMLElement>) => void;
+  onHeaderDoubleClick?: (event: React.MouseEvent<HTMLElement>) => void;
   actions: React.ReactNode;
   readOnly?: boolean;
 }) {
+  const isZh = useCanvasLocale() === "zh-CN";
+  const resolvedActionsLabel = actionsLabel ?? (isZh ? "快捷指令" : "Quick actions");
   const iconNode =
     typeof icon === "string" ? <Icon name={icon as IconName} size={22} strokeWidth={1.75} /> : icon;
   const clickableHeader = Boolean(onHeaderClick && !readOnly);
@@ -65,7 +70,12 @@ export function CanvasNodeStarter({
           {headerInner}
         </button>
       ) : (
-        <div className="canvas-node-starter-head">{headerInner}</div>
+        <div
+          className="canvas-node-starter-head"
+          onDoubleClick={!readOnly ? onHeaderDoubleClick : undefined}
+        >
+          {headerInner}
+        </div>
       )}
 
       <CanvasTicketTearLine />
@@ -73,13 +83,13 @@ export function CanvasNodeStarter({
       <div className="canvas-node-starter-body">
         <div className="canvas-node-starter-bar">
           <span className="canvas-node-starter-hint">
-            {readOnly ? cr().previewEmptyNode : actionsLabel}
+            {readOnly ? cr().previewEmptyNode : resolvedActionsLabel}
           </span>
         </div>
         {!readOnly ? (
           <fieldset
             className="canvas-node-starter-actions nodrag nowheel"
-            aria-label={actionsLabel}
+            aria-label={resolvedActionsLabel}
             onPointerDown={(event) => event.stopPropagation()}
             onDoubleClick={(event) => event.stopPropagation()}
           >

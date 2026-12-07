@@ -4,6 +4,7 @@ import type {
   LoomBrowserProfilePolicy,
   LoomBrowserViewportMode,
 } from "@loom/engine/browser/agent-browser-service";
+import { resolveRequestLocale } from "@loom/engine";
 import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
@@ -18,7 +19,7 @@ export interface MountLoomBrowserRoutesDeps {
   readonly engineDataRoot: string;
   readonly canvasStore: LoomCanvasStore;
   readonly getPersonalAssetStore: (spaceId: string) => LoomPersonalAssetStore;
-  readonly requireActor: (c: Context) => Promise<Actor | null>;
+  readonly requireActor: (c: Context, spaceIdOverride?: string) => Promise<Actor | null>;
   readonly scopedAgentKey: (actor: Actor, rawAgentId: string) => string | null;
   readonly getBrowserPolicy?: (spaceId: string) => LoomBrowserProfilePolicy;
 }
@@ -30,6 +31,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function scopedBrowserSessionId(spaceId: string, rawSessionId: string): string {
   const cleanSpace = sanitizeBrowserSessionId(spaceId).slice(0, 16);
   const cleanSession = sanitizeBrowserSessionId(rawSessionId);
+  if (cleanSession.startsWith(`${cleanSpace}-`)) return cleanSession;
   return `${cleanSpace}-${cleanSession}`;
 }
 
@@ -59,7 +61,8 @@ export function mountLoomBrowserRoutes(
     const actor = await deps.requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const force = c.req.query("refresh") === "1";
-    const status = await browserService.probe(force);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const status = await browserService.probe(force, locale);
     return c.json({ ok: true, ...status });
   });
 
@@ -75,7 +78,8 @@ export function mountLoomBrowserRoutes(
           ? "tablet"
           : "desktop";
     const sessionId = scopedBrowserSessionId(actor.spaceId, rawId);
-    return c.json(browserService.getState(sessionId, defaultMode, actor.spaceId));
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    return c.json(browserService.getState(sessionId, defaultMode, actor.spaceId, locale));
   });
 
   app.post("/api/loom/browser/sessions/:sessionId/navigate", async (c) => {
@@ -114,6 +118,7 @@ export function mountLoomBrowserRoutes(
       mode ?? (rawId === "collector" ? "mobile" : "desktop");
     const sessionId = scopedBrowserSessionId(actor.spaceId, rawId);
     try {
+      const locale = resolveRequestLocale(c.req.raw.headers);
       const state = await browserService.navigate(
         sessionId,
         {
@@ -125,6 +130,7 @@ export function mountLoomBrowserRoutes(
         },
         defaultMode,
         actor.spaceId,
+        { locale },
       );
       return c.json(state);
     } catch (error) {
@@ -136,7 +142,8 @@ export function mountLoomBrowserRoutes(
   });
 
   app.get("/api/loom/browser/sessions/:sessionId/stream", async (c) => {
-    const actor = await deps.requireActor(c);
+    const querySpaceId = c.req.query("spaceId")?.trim() || undefined;
+    const actor = await deps.requireActor(c, querySpaceId);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const rawId = c.req.param("sessionId");
     const modeQuery = c.req.query("mode");
@@ -147,6 +154,7 @@ export function mountLoomBrowserRoutes(
           ? "tablet"
           : "desktop";
     const sessionId = scopedBrowserSessionId(actor.spaceId, rawId);
+    const locale = resolveRequestLocale(c.req.raw.headers);
 
     c.header("Cache-Control", "no-cache, no-transform");
     c.header("X-Accel-Buffering", "no");
@@ -166,6 +174,7 @@ export function mountLoomBrowserRoutes(
         },
         defaultMode,
         actor.spaceId,
+        locale,
       );
 
       const keepalive = setInterval(() => {
@@ -210,7 +219,8 @@ export function mountLoomBrowserRoutes(
     }
     const mode: LoomBrowserControlMode = rawMode;
     const sessionId = scopedBrowserSessionId(actor.spaceId, rawId);
-    const state = await browserService.setControlMode(sessionId, mode);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    const state = await browserService.setControlMode(sessionId, mode, locale);
     return c.json({ ok: true, state });
   });
 
@@ -228,8 +238,9 @@ export function mountLoomBrowserRoutes(
     const target = body.target === "personal-asset" ? "personal-asset" : "canvas";
     const fullPage = body.fullPage === true;
     const sessionId = scopedBrowserSessionId(actor.spaceId, rawId);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     try {
-      const shot = await browserService.captureScreenshot(sessionId, { fullPage });
+      const shot = await browserService.captureScreenshot(sessionId, { fullPage, locale });
       const slug = slugTitle(shot.title, "browser-capture");
       const relPath = `inputs/collected/${Date.now()}-${slug}.png`;
       const savedFile = await deps.canvasStore.writeFile({
@@ -261,8 +272,9 @@ export function mountLoomBrowserRoutes(
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     const rawId = c.req.param("sessionId");
     const sessionId = scopedBrowserSessionId(actor.spaceId, rawId);
+    const locale = resolveRequestLocale(c.req.raw.headers);
     try {
-      const content = await browserService.extractPageContent(sessionId);
+      const content = await browserService.extractPageContent(sessionId, { locale });
       return c.json({ ok: true, ...content });
     } catch (error) {
       return c.json(
@@ -323,8 +335,9 @@ export function mountLoomBrowserRoutes(
 
     const sessionId = scopedBrowserSessionId(actor.spaceId, rawId);
     const target = body.target === "personal-asset" ? "personal-asset" : "canvas";
+    const locale = resolveRequestLocale(c.req.raw.headers);
     try {
-      const fetched = await browserService.fetchImageBytes(sessionId, body.imageUrl);
+      const fetched = await browserService.fetchImageBytes(sessionId, body.imageUrl, locale);
       const label =
         typeof body.title === "string" && body.title.trim() ? body.title.trim() : "web-image";
       const relPath = `inputs/collected/${Date.now()}-${slugTitle(label, "web-image")}${fetched.ext}`;

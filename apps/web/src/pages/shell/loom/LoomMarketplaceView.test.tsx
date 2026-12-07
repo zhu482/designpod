@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { i18n } from "@lingui/core";
 import type { Bot, BotTemplateListing, ConnectionCatalogItem } from "@opendesignbot/contracts";
 import { flush } from "@opendesignbot/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,49 +10,50 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { api, connectMcpOauthMock, getLoomBotSkillsMock, assignLoomSkillToBotsMock } = vi.hoisted(
   () => ({
-  api: {
-    connections: {
-      catalog: vi.fn(),
-      list: vi.fn(),
-      tools: vi.fn(),
-    },
-    capabilities: {
-      list: vi.fn(),
-      catalogSearch: vi.fn(),
-      sourcePresets: vi.fn(),
-    },
-    mcp: {
-      servers: {
+    api: {
+      connections: {
+        catalog: vi.fn(),
+        list: vi.fn(),
+        tools: vi.fn(),
+      },
+      capabilities: {
+        list: vi.fn(),
+        catalogSearch: vi.fn(),
+        sourcePresets: vi.fn(),
+      },
+      mcp: {
+        servers: {
+          list: vi.fn(),
+          create: vi.fn(),
+        },
+        assignments: { list: vi.fn() },
+      },
+      marketplace: {
+        catalog: vi.fn(),
+      },
+      bots: {
+        templates: vi.fn(),
+        createFromTemplate: vi.fn(),
+        create: vi.fn(),
+        get: vi.fn(),
+        list: vi.fn(),
+      },
+      agentSkills: {
         list: vi.fn(),
         create: vi.fn(),
+        remove: vi.fn(),
       },
-      assignments: { list: vi.fn() },
+      organizations: {
+        list: vi.fn(),
+      },
     },
-    marketplace: {
-      catalog: vi.fn(),
-    },
-    bots: {
-      templates: vi.fn(),
-      createFromTemplate: vi.fn(),
-      create: vi.fn(),
-      get: vi.fn(),
-      list: vi.fn(),
-    },
-    agentSkills: {
-      list: vi.fn(),
-      create: vi.fn(),
-      remove: vi.fn(),
-    },
-    organizations: {
-      list: vi.fn(),
-    },
-  },
-  connectMcpOauthMock: vi.fn(),
-  getLoomBotSkillsMock: vi.fn(async (): Promise<Record<string, string[]>> => ({})),
-  assignLoomSkillToBotsMock: vi.fn(
-    async (): Promise<Record<string, string[]>> => ({ "bot-2": ["hallmark"] }),
-  ),
-}));
+    connectMcpOauthMock: vi.fn(),
+    getLoomBotSkillsMock: vi.fn(async (): Promise<Record<string, string[]>> => ({})),
+    assignLoomSkillToBotsMock: vi.fn(
+      async (): Promise<Record<string, string[]>> => ({ "bot-2": ["hallmark"] }),
+    ),
+  }),
+);
 
 vi.mock("../../../lib/query/rpc", () => ({
   rpc: api,
@@ -80,17 +82,35 @@ vi.mock("../../../components/integrations/space-availability", () => ({
   useOwnSpaces: () => [],
 }));
 
+i18n.activate("en");
+
 vi.mock("@lingui/react/macro", () => ({
   Plural: () => null,
   Trans: ({ children }: { children?: ReactNode }) => children,
   useLingui: () => ({
     t: (parts: TemplateStringsArray, ...values: unknown[]) =>
       parts.reduce((text, part, i) => text + (i ? String(values[i - 1]) : "") + part, ""),
-    i18n: { locale: "en" },
+    i18n,
   }),
 }));
 
 vi.mock("@opendesignbot/ui-web", () => ({
+  AlertDialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+    open ? <div role="alertdialog">{children}</div> : null,
+  AlertDialogAction: ({
+    variant: _variant,
+    ...props
+  }: ComponentProps<"button"> & { variant?: string }) => (
+    <button type="button" data-slot="alert-dialog-action" {...props} />
+  ),
+  AlertDialogCancel: (props: ComponentProps<"button">) => (
+    <button type="button" data-slot="alert-dialog-cancel" {...props} />
+  ),
+  AlertDialogContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  AlertDialogDescription: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+  AlertDialogFooter: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  AlertDialogHeader: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  AlertDialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
   BotAvatar: ({ identity }: { identity?: string }) => (
     <span data-testid={`bot-avatar-${identity ?? "unknown"}`} />
   ),
@@ -106,13 +126,49 @@ vi.mock("@opendesignbot/ui-web", () => ({
   }: ComponentProps<"button"> & { variant?: string; size?: string }) => (
     <button type="button" {...props} />
   ),
+  Checkbox: ({
+    checked,
+    onCheckedChange,
+    ...props
+  }: {
+    checked?: boolean;
+    onCheckedChange?: (checked: boolean) => void;
+    disabled?: boolean;
+    className?: string;
+    "aria-label"?: string;
+  }) => (
+    <input
+      type="checkbox"
+      checked={Boolean(checked)}
+      onChange={(e) => onCheckedChange?.(e.target.checked)}
+      {...props}
+    />
+  ),
+  ListSearchInput: ({
+    query,
+    setQuery,
+    label,
+    placeholder,
+  }: {
+    query: string;
+    setQuery: (next: string) => void;
+    label: string;
+    placeholder: string;
+  }) => (
+    <input
+      type="search"
+      aria-label={label}
+      placeholder={placeholder}
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+    />
+  ),
   Spinner: () => <span role="status" />,
 }));
 
 vi.mock("../../../components/integrations/plugin-marketplace", async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import("../../../components/integrations/plugin-marketplace")
-  >();
+  const actual =
+    await importOriginal<typeof import("../../../components/integrations/plugin-marketplace")>();
   return {
     ...actual,
     PluginLogo: () => null,
@@ -186,7 +242,7 @@ async function renderMarketplace(
   });
   api.bots.list.mockResolvedValue([]);
   api.bots.templates.mockResolvedValue([templateItem]);
-  api.bots.create.mockResolvedValue({ id: "bot-chief", name: "Chief · 总控策划" } as Bot);
+  api.bots.create.mockResolvedValue({ id: "bot-chief", name: "Chief · Lead Strategist" } as Bot);
   api.bots.createFromTemplate.mockResolvedValue({
     bot: { id: "bot-created", name: "Morning briefing" } as Bot,
   });
@@ -277,7 +333,9 @@ describe("LoomMarketplaceView", () => {
       );
       expect(connectMcpOauthMock).toHaveBeenCalledWith("mcp-figma-1");
 
-      const search = view.container.querySelector<HTMLInputElement>('input[aria-label="Search apps"]')!;
+      const search = view.container.querySelector<HTMLInputElement>(
+        'input[aria-label="Search apps"]',
+      )!;
       await act(async () => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
         setter?.call(search, "Figma");
@@ -306,14 +364,14 @@ describe("LoomMarketplaceView", () => {
       const createBotBtn = view.container.querySelector<HTMLButtonElement>(
         '[data-testid="marketplace-create-bot"]',
       )!;
-      expect(createBotBtn.textContent).toContain("新建员工");
+      expect(createBotBtn.textContent).toContain("New Assistant");
       await act(async () => {
         createBotBtn.click();
       });
       expect(view.onCreateBot).toHaveBeenCalledTimes(1);
 
       const chiefCard = view.container.querySelector('[data-testid="curated-assistant-chief"]')!;
-      expect(chiefCard.textContent).toContain("Chief · 总控策划");
+      expect(chiefCard.textContent).toContain("Chief · Lead Strategist");
       const addButton = chiefCard.querySelector("button")!;
       await act(async () => {
         addButton.click();
@@ -322,12 +380,15 @@ describe("LoomMarketplaceView", () => {
 
       expect(api.bots.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          name: "Chief · 总控策划",
+          name: "Chief · Lead Strategist",
           color: expect.stringMatching(/^#[0-9a-fA-F]{6}::shape_\d+$/),
           notifyOnFinish: true,
         }),
       );
-      expect(view.onOpenBot).toHaveBeenCalledWith({ id: "bot-chief", name: "Chief · 总控策划" });
+      expect(view.onOpenBot).toHaveBeenCalledWith({
+        id: "bot-chief",
+        name: "Chief · Lead Strategist",
+      });
     } finally {
       await view.unmount();
     }
@@ -350,7 +411,7 @@ describe("LoomMarketplaceView", () => {
       expect(view.container.textContent).not.toContain("管理全部技能");
 
       const skillCard = view.container.querySelector('[data-testid="curated-skill-hallmark"]')!;
-      expect(skillCard.textContent).toContain("Hallmark 反 AI 味网页设计");
+      expect(skillCard.textContent).toContain("Hallmark Anti-Slop Web Design");
       const addButton = skillCard.querySelector<HTMLButtonElement>(
         '[data-testid="skill-enable-btn"]',
       )!;
@@ -373,9 +434,13 @@ describe("LoomMarketplaceView", () => {
       expect(view.onCreateSkillWithAi).toHaveBeenCalledTimes(1);
 
       // Card "去使用" triggers direct use without force-installing
-      const pitchCard = view.container.querySelector('[data-testid="curated-skill-taxue-creative-style"]')!;
-      const cardUseBtn = pitchCard.querySelector<HTMLButtonElement>('[data-testid="skill-use-btn"]')!;
-      expect(cardUseBtn.textContent).toContain("去使用");
+      const pitchCard = view.container.querySelector(
+        '[data-testid="curated-skill-taxue-creative-style"]',
+      )!;
+      const cardUseBtn = pitchCard.querySelector<HTMLButtonElement>(
+        '[data-testid="skill-use-btn"]',
+      )!;
+      expect(cardUseBtn.textContent).toContain("Use");
       await act(async () => {
         cardUseBtn.click();
       });
@@ -386,9 +451,9 @@ describe("LoomMarketplaceView", () => {
         }),
       );
 
-      // Clicking cover opens preview modal with preset switcher and "去使用"
+      // Clicking cover opens preview modal with preset switcher and "Use"
       const previewCover = pitchCard.querySelector<HTMLButtonElement>(
-        'button[aria-label="预览 踏雪影像风格引擎 效果"]',
+        'button[aria-label="Preview Taxue Visual Style Engine"]',
       )!;
       await act(async () => {
         previewCover.click();
@@ -397,7 +462,7 @@ describe("LoomMarketplaceView", () => {
 
       const modal = document.body.querySelector('[data-testid="skill-preview-modal"]')!;
       expect(modal).toBeTruthy();
-      expect(modal.textContent).toContain("踏雪影像风格引擎");
+      expect(modal.textContent).toContain("Taxue Visual Style Engine");
 
       const preset1 = modal.querySelector<HTMLButtonElement>('[data-testid="skill-preset-1"]')!;
       await act(async () => {
@@ -451,7 +516,7 @@ describe("LoomMarketplaceView", () => {
 
       const dialog = view.container.querySelector('[data-testid="skill-assign-dialog"]')!;
       expect(dialog).toBeTruthy();
-      expect(dialog.textContent).toContain("全选（2 / 2）");
+      expect(dialog.textContent).toContain("Select all (2 / 2)");
 
       const checkboxes = [...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
       // checkboxes[0] is Select All, checkboxes[1] is bot-1, checkboxes[2] is bot-2
@@ -460,10 +525,10 @@ describe("LoomMarketplaceView", () => {
         checkboxes[2]?.click();
       });
       await act(flush);
-      expect(dialog.textContent).toContain("全选（1 / 2）");
+      expect(dialog.textContent).toContain("Select all (1 / 2)");
 
       const confirmBtn = [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-        b.textContent?.includes("确认安装"),
+        b.textContent?.includes("Confirm install"),
       )!;
       api.agentSkills.list.mockResolvedValue([
         {
@@ -490,11 +555,11 @@ describe("LoomMarketplaceView", () => {
         allBotIds: ["bot-1", "bot-2"],
       });
 
-      // Now card shows "已装"; clicking it and unchecking all bots flips card back to "安装"
+      // Now card shows "Installed"; clicking it and unchecking all bots flips card back to "Install"
       const enabledBtn = skillCard.querySelector<HTMLButtonElement>(
         '[data-testid="skill-enable-btn"]',
       )!;
-      expect(enabledBtn.textContent).toContain("已装");
+      expect(enabledBtn.textContent).toContain("Installed");
       await act(async () => {
         enabledBtn.click();
       });
@@ -511,7 +576,7 @@ describe("LoomMarketplaceView", () => {
       await act(flush);
 
       const disableBtn = [...assignDialog.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-        b.textContent?.includes("移除安装"),
+        b.textContent?.includes("Uninstall"),
       )!;
       expect(disableBtn).toBeTruthy();
       assignLoomSkillToBotsMock.mockResolvedValue({
@@ -529,13 +594,11 @@ describe("LoomMarketplaceView", () => {
       await act(flush);
 
       expect(
-        skillCard.querySelector<HTMLButtonElement>('[data-testid="skill-enable-btn"]')
-          ?.textContent,
-      ).toContain("安装");
+        skillCard.querySelector<HTMLButtonElement>('[data-testid="skill-enable-btn"]')?.textContent,
+      ).toContain("Install");
       expect(
-        skillCard.querySelector<HTMLButtonElement>('[data-testid="skill-enable-btn"]')
-          ?.textContent,
-      ).not.toContain("已装");
+        skillCard.querySelector<HTMLButtonElement>('[data-testid="skill-enable-btn"]')?.textContent,
+      ).not.toContain("Installed");
     } finally {
       await view.unmount();
     }
@@ -585,11 +648,13 @@ describe("LoomMarketplaceView", () => {
 
       // Default is 官方 (Official); no "全部" scope tab
       expect(
-        view.container.querySelector('[data-testid="skills-scope-official"]')?.getAttribute(
-          "aria-selected",
-        ),
+        view.container
+          .querySelector('[data-testid="skills-scope-official"]')
+          ?.getAttribute("aria-selected"),
       ).toBe("true");
-      expect(view.container.querySelector('[data-testid="curated-skill-taxue-creative-style"]')).toBeTruthy();
+      expect(
+        view.container.querySelector('[data-testid="curated-skill-taxue-creative-style"]'),
+      ).toBeTruthy();
 
       // Switch to 我的 -> defaults to 我创建的 (Created)
       const mineTab = view.container.querySelector<HTMLButtonElement>(
@@ -618,8 +683,8 @@ describe("LoomMarketplaceView", () => {
         personalCard.querySelector<HTMLButtonElement>('[data-testid="skill-delete-btn"]')?.click();
       });
       await act(async () => {
-        personalCard
-          .querySelector<HTMLButtonElement>('[data-testid="skill-confirm-delete-btn"]')
+        document.body
+          .querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')
           ?.click();
       });
       await act(flush);
@@ -647,6 +712,11 @@ describe("LoomMarketplaceView", () => {
       await act(async () => {
         installedOfficialCard
           .querySelector<HTMLButtonElement>('[data-testid="skill-uninstall-btn"]')
+          ?.click();
+      });
+      await act(async () => {
+        document.body
+          .querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')
           ?.click();
       });
       await act(flush);

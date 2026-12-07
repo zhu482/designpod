@@ -8,11 +8,14 @@ import type { CliSpawnedProcess } from "./cli-runtime-manager.js";
 import {
   isNewerSemver,
   LoomCliRuntimeManager,
+  parseCodexModelsCache,
+  parseCursorModelsOutput,
   parseGeminiSettingsDefaultModel,
   parseGrokModelsOutput,
   parseHermesModelsCache,
   parseKimiConfigTomlModels,
   parseOpenCodeModelsOutput,
+  withCliModelMeta,
 } from "./cli-runtime-manager.js";
 import type { LoomMediaSecretCipher } from "./media/config-store.js";
 
@@ -104,7 +107,7 @@ describe("LoomCliRuntimeManager", () => {
     expect(snapshot.managementEnabled).toBe(true);
     const claude = snapshot.providers.find((p) => p.id === "claude-code");
     const codex = snapshot.providers.find((p) => p.id === "codex");
-    const gemini = snapshot.providers.find((p) => p.id === "gemini-cli");
+    const grok = snapshot.providers.find((p) => p.id === "grok");
 
     expect(claude).toMatchObject({
       installed: true,
@@ -119,7 +122,13 @@ describe("LoomCliRuntimeManager", () => {
       updateAvailable: false,
       loggedIn: true,
     });
-    expect(gemini?.installed).toBe(false);
+    expect(grok?.installed).toBe(false);
+    expect(grok?.enabled).toBe(false);
+    expect(snapshot.providers.find((p) => p.id === "gemini-cli")).toBeUndefined();
+    expect(snapshot.providers.find((p) => p.id === "antigravity")).toBeUndefined();
+
+    // Uninstalled / unlogged-in CLIs cannot be enabled
+    await expect(manager.saveConfig("grok", { enabled: true })).rejects.toThrow(/登录后再启用/);
 
     // Reject blocked system env keys
     await expect(
@@ -216,7 +225,7 @@ describe("LoomCliRuntimeManager", () => {
     );
   });
 
-  it("exposes all 13 CLIs and probes auth for cursor-agent, grok, kimi, hermes, and deepseek-cli", async () => {
+  it("exposes the 10 supported active CLIs (excluding hidden gemini/antigravity/pi) and probes auth", async () => {
     const root = makeTempDir("loom-cli-expanded-");
     const homeDir = join(root, "home");
     mkdirSync(join(homeDir, ".cursor"), { recursive: true });
@@ -259,16 +268,20 @@ describe("LoomCliRuntimeManager", () => {
       "codex",
       "cursor-agent",
       "grok",
-      "gemini-cli",
       "opencode",
-      "antigravity",
       "kimi",
       "hermes",
       "deepseek-cli",
       "devin",
-      "pi",
       "trae-cli",
     ]);
+
+    for (const id of ["codex", "cursor-agent", "deepseek-cli", "devin"] as const) {
+      const entry = snapshot.providers.find((p) => p.id === id);
+      expect(entry?.runtimeSupported).toBe(true);
+      expect(entry?.adapterProviderId).toBeTruthy();
+      expect(entry?.models.length).toBeGreaterThan(0);
+    }
 
     for (const id of ["cursor-agent", "grok", "kimi", "hermes", "deepseek-cli"] as const) {
       const entry = snapshot.providers.find((p) => p.id === id);
@@ -353,7 +366,7 @@ Available models:
     mkdirSync(join(homeDir, ".hermes"), { recursive: true });
     writeFileSync(
       join(homeDir, ".kimi-code", "credentials", "kimi-code.json"),
-      JSON.stringify({ token: "k" }),
+      JSON.stringify({ access_token: "k" }),
     );
     writeFileSync(
       join(homeDir, ".kimi-code", "config.toml"),
@@ -386,20 +399,20 @@ Available models:
       },
     });
 
-    // Parallel listSnapshot calls share one in-flight probe (13 CLIs total)
+    // Parallel listSnapshot calls share one in-flight probe (10 visible CLIs total)
     const [s1, s2, s3] = await Promise.all([
       manager.listSnapshot(),
       manager.listSnapshot(),
       manager.listSnapshot(),
     ]);
-    expect(probeCalls).toBe(13);
+    expect(probeCalls).toBe(10);
     expect(s1.providers.find((p) => p.id === "kimi")?.models).toEqual([
       {
         id: "kimi-code/k3",
         label: "K3",
         images: true,
         contextWindow: 524_288,
-        thinkingLevels: ["low", "medium", "high", "xhigh"],
+        thinkingLevels: [],
       },
     ]);
     expect(s2.providers.find((p) => p.id === "hermes")?.models).toEqual([
@@ -408,14 +421,14 @@ Available models:
         label: "Claude Opus 4.6",
         images: true,
         contextWindow: 200_000,
-        thinkingLevels: ["low", "medium", "high", "xhigh", "max"],
+        thinkingLevels: [],
       },
       {
         id: "gemini-2.5-flash",
         label: "Gemini 2.5 Flash",
         images: true,
         contextWindow: 1_048_576,
-        thinkingLevels: ["minimal", "low", "medium", "high"],
+        thinkingLevels: [],
       },
     ]);
     expect(s1.providers.find((p) => p.id === "grok")?.models[0]).toMatchObject({
@@ -446,5 +459,363 @@ Available models:
     expect([...(await reloaded.getDisabledCredentialIds())]).toEqual([]);
     manager.dispose();
     reloaded.dispose();
+  });
+
+  it("handles Codex cache discovery, Devin credentials.toml, OpenCode authOptional, and sanitized Claude auth", async () => {
+    const root = makeTempDir("loom-cli-fixes-");
+    const homeDir = join(root, "home");
+    mkdirSync(join(homeDir, ".codex"), { recursive: true });
+    mkdirSync(join(homeDir, ".local", "share", "devin"), { recursive: true });
+    writeFileSync(join(homeDir, ".codex", "auth.json"), JSON.stringify({ access_token: "tok" }));
+    writeFileSync(
+      join(homeDir, ".codex", "models_cache.json"),
+      JSON.stringify({
+        models: [
+          {
+            slug: "gpt-6.1-terra",
+            display_name: "GPT-6.1 Terra",
+            visibility: "list",
+            supported_in_api: true,
+          },
+          {
+            slug: "gpt-hidden",
+            display_name: "Hidden",
+            visibility: "hide",
+            supported_in_api: true,
+          },
+          {
+            slug: "gpt-unsupported",
+            display_name: "No API",
+            visibility: "list",
+            supported_in_api: false,
+          },
+          {
+            slug: "gpt-5.6-luna",
+            display_name: "GPT-5.6 Luna",
+            visibility: "list",
+            supported_in_api: true,
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      join(homeDir, ".local", "share", "devin", "credentials.toml"),
+      'token = "devin-tok"\n',
+    );
+
+    expect(
+      parseCodexModelsCache(
+        '{"models":[{"slug":"a","visibility":"list"},{"slug":"b","visibility":"hide"}]}',
+      ),
+    ).toEqual([{ id: "a", label: "A", images: true }]);
+
+    expect(
+      parseCodexModelsCache(
+        JSON.stringify({
+          models: [
+            {
+              slug: "gpt-5.3-codex",
+              display_name: "GPT-5.3 Codex",
+              visibility: "list",
+              context_window: 400000,
+              supported_reasoning_levels: [
+                { effort: "low" },
+                { effort: "medium" },
+                { effort: "high" },
+                { effort: "xhigh" },
+                { effort: "max" },
+              ],
+            },
+            {
+              slug: "gpt-4o",
+              display_name: "GPT-4o",
+              visibility: "list",
+              context_window: 128000,
+              supported_reasoning_levels: [],
+            },
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        id: "gpt-5.3-codex",
+        label: "GPT-5.3 Codex",
+        images: true,
+        contextWindow: 400000,
+        thinkingLevels: ["low", "medium", "high", "xhigh"],
+      },
+      {
+        id: "gpt-4o",
+        label: "GPT-4o",
+        images: true,
+        contextWindow: 128000,
+        thinkingLevels: [],
+      },
+    ]);
+
+    const cursorOutput = Array.from({ length: 24 }, (_, idx) =>
+      idx === 20 ? "grok-4.7-medium - Grok 4.7 Medium" : `model-${idx} - Model ${idx}`,
+    ).join("\n");
+    expect(parseCursorModelsOutput(cursorOutput).some((m) => m.id === "grok-4.7-medium")).toBe(
+      true,
+    );
+
+    let sawClaudeEnvLeaks = false;
+    const manager = new LoomCliRuntimeManager({
+      configFilePath: join(root, "loom-cli-config.json"),
+      cipher: testCipher,
+      deps: {
+        homedir: () => homeDir,
+        env: {
+          ANTHROPIC_API_KEY: "proxy-key",
+          ANTHROPIC_AUTH_TOKEN: "proxy-tok",
+          ANTHROPIC_BASE_URL: "https://proxy.example",
+        },
+        execFileImpl: async (file, args, options) => {
+          if (file === "claude" && args[0] === "--version")
+            return { stdout: "2.1.224", stderr: "" };
+          if (file === "claude" && args[0] === "auth") {
+            const envObj = options?.env ?? {};
+            if (
+              envObj.ANTHROPIC_API_KEY ||
+              envObj.ANTHROPIC_AUTH_TOKEN ||
+              envObj.ANTHROPIC_BASE_URL
+            ) {
+              sawClaudeEnvLeaks = true;
+            }
+            return { stdout: '{"loggedIn":false}', stderr: "" };
+          }
+          if (file === "codex" && args[0] === "--version") return { stdout: "0.162.1", stderr: "" };
+          if (file === "devin" && args[0] === "--version")
+            return { stdout: "3000.12.57", stderr: "" };
+          if (file === "opencode" && args[0] === "--version")
+            return { stdout: "2.1.0", stderr: "" };
+          throw new Error(`ENOENT ${file}`);
+        },
+        spawnImpl: () => {
+          const proc = new FakeChildProcess();
+          queueMicrotask(() => proc.emit("exit", 1));
+          return proc;
+        },
+      },
+    });
+
+    const snapshot = await manager.listSnapshot({ checkUpdates: false });
+    expect(sawClaudeEnvLeaks).toBe(false);
+
+    const claude = snapshot.providers.find((p) => p.id === "claude-code");
+    expect(claude).toMatchObject({ installed: true, loggedIn: false, enabled: false });
+
+    const devin = snapshot.providers.find((p) => p.id === "devin");
+    expect(devin).toMatchObject({ installed: true, loggedIn: true, enabled: true });
+
+    const codex = snapshot.providers.find((p) => p.id === "codex");
+    expect(codex?.models.map((m) => m.id)).toEqual(["gpt-6.1-terra", "gpt-5.6-luna", "default"]);
+
+    const opencode = snapshot.providers.find((p) => p.id === "opencode");
+    expect(opencode).toMatchObject({
+      installed: true,
+      authOptional: true,
+      enabled: true,
+    });
+
+    const activeIds = (await manager.listActiveChatProviders()).map((p) => p.id);
+    expect(activeIds).toContain("opencode");
+    expect(activeIds).toContain("devin");
+    expect(activeIds).not.toContain("claude-code");
+
+    manager.dispose();
+
+    // Clean environment: OpenCode stays loggedIn: false, authOptional: true, enabled: true and toggleable;
+    // adding ~/.config/opencode/opencode.json with custom provider marks loggedIn: true.
+    const cleanRoot = makeTempDir("loom-cli-opencode-");
+    const cleanHome = join(cleanRoot, "home");
+    mkdirSync(join(cleanHome, ".config", "opencode"), { recursive: true });
+    const ocManager = new LoomCliRuntimeManager({
+      configFilePath: join(cleanRoot, "loom-cli-config.json"),
+      cipher: testCipher,
+      deps: {
+        homedir: () => cleanHome,
+        env: {},
+        execFileImpl: async (file, args) => {
+          if (file === "opencode" && args[0] === "--version")
+            return { stdout: "2.1.0", stderr: "" };
+          throw new Error(`ENOENT ${file}`);
+        },
+        spawnImpl: () => {
+          const proc = new FakeChildProcess();
+          queueMicrotask(() => proc.emit("exit", 1));
+          return proc;
+        },
+      },
+    });
+
+    const ocSnap1 = await ocManager.listSnapshot({ checkUpdates: false });
+    expect(ocSnap1.providers.find((p) => p.id === "opencode")).toMatchObject({
+      installed: true,
+      loggedIn: false,
+      authOptional: true,
+      enabled: true,
+    });
+    expect((await ocManager.listActiveChatProviders()).map((p) => p.id)).toContain("opencode");
+
+    await ocManager.saveConfig("opencode", { enabled: false });
+    expect((await ocManager.listActiveChatProviders()).map((p) => p.id)).not.toContain("opencode");
+    await ocManager.saveConfig("opencode", { enabled: true });
+    expect((await ocManager.listActiveChatProviders()).map((p) => p.id)).toContain("opencode");
+
+    writeFileSync(
+      join(cleanHome, ".config", "opencode", "opencode.json"),
+      JSON.stringify({ provider: { myproxy: { npm: "@ai-sdk/openai-compatible" } } }),
+    );
+    const ocSnap2 = await ocManager.listSnapshot({ checkUpdates: true });
+    expect(ocSnap2.providers.find((p) => p.id === "opencode")).toMatchObject({
+      installed: true,
+      loggedIn: true,
+      authOptional: true,
+      enabled: true,
+    });
+    ocManager.dispose();
+
+    // Kimi empty token / 0-byte oauth file must stay loggedIn: false;
+    // DeepSeek must expose loginSupported: false & reject non-interactive login;
+    // Adapter provider env lookup must decrypt & sync across manager instances via mtime reload.
+    const edgeRoot = makeTempDir("loom-cli-edge-");
+    const edgeHome = join(edgeRoot, "home");
+    mkdirSync(join(edgeHome, ".kimi-code", "credentials"), { recursive: true });
+    mkdirSync(join(edgeHome, ".kimi-code", "oauth"), { recursive: true });
+    writeFileSync(
+      join(edgeHome, ".kimi-code", "credentials", "kimi-code.json"),
+      JSON.stringify({ access_token: "", refresh_token: "", expires_at: 0 }),
+    );
+    writeFileSync(join(edgeHome, ".kimi-code", "oauth", "kimi-code"), "");
+
+    const edgeCfg = join(edgeRoot, "loom-cli-config.json");
+    const edgeMgrA = new LoomCliRuntimeManager({
+      configFilePath: edgeCfg,
+      cipher: testCipher,
+      managementEnabled: true,
+      deps: {
+        homedir: () => edgeHome,
+        env: {},
+        execFileImpl: async (file, args) => {
+          if (file === "kimi" && args[0] === "--version") return { stdout: "2.0.2", stderr: "" };
+          if (file === "dsh" && args[0] === "--version")
+            return { stdout: "0.2.0-rc.2", stderr: "" };
+          if (file === "codex" && args[0] === "--version") return { stdout: "0.162.1", stderr: "" };
+          if (file === "cursor-agent" && args[0] === "--version")
+            return { stdout: "2026.08.04", stderr: "" };
+          throw new Error(`ENOENT ${file}`);
+        },
+        spawnImpl: () => {
+          const proc = new FakeChildProcess();
+          queueMicrotask(() => proc.emit("exit", 1));
+          return proc;
+        },
+      },
+    });
+    const edgeMgrB = new LoomCliRuntimeManager({
+      configFilePath: edgeCfg,
+      cipher: testCipher,
+      deps: { homedir: () => edgeHome, env: {} },
+    });
+
+    const edgeSnap = await edgeMgrA.listSnapshot({ checkUpdates: false });
+    expect(edgeSnap.providers.find((p) => p.id === "kimi")).toMatchObject({
+      installed: true,
+      loggedIn: false,
+      enabled: false,
+    });
+    expect(edgeSnap.providers.find((p) => p.id === "deepseek-cli")).toMatchObject({
+      installed: true,
+      loginSupported: false,
+    });
+    await expect(edgeMgrA.startAction("deepseek-cli", "login")).rejects.toThrow(
+      /不支持非交互一键登录/,
+    );
+
+    expect(await edgeMgrB.getResolvedEnvForAdapterProvider("codex-cli")).toEqual({});
+    await edgeMgrA.saveConfig("codex", {
+      envVars: [{ key: "OPENAI_API_KEY", value: "sk-codex-override", sensitive: true }],
+    });
+    await edgeMgrA.saveConfig("cursor-agent", {
+      envVars: [{ key: "CURSOR_API_KEY", value: "cur-secret-override", sensitive: true }],
+    });
+    expect(await edgeMgrB.getResolvedEnvForAdapterProvider("codex-cli")).toEqual({
+      OPENAI_API_KEY: "sk-codex-override",
+    });
+    expect(await edgeMgrB.getResolvedEnvForAdapterProvider("cursor-agent-cli")).toEqual({
+      CURSOR_API_KEY: "cur-secret-override",
+    });
+
+    const claudeStatus = edgeSnap.providers.find((p) => p.id === "claude-code");
+    expect(claudeStatus?.supportsPromptCache).toBeUndefined();
+    expect(claudeStatus?.supportsCompactWindow).toBeUndefined();
+    expect(edgeSnap.providers.find((p) => p.id === "grok")?.models.every((m) => !m.images)).toBe(
+      true,
+    );
+    expect(edgeSnap.providers.find((p) => p.id === "devin")?.models.every((m) => !m.images)).toBe(
+      true,
+    );
+    expect(edgeSnap.providers.find((p) => p.id === "codex")?.models[0]?.images).toBe(true);
+
+    // Per-CLI & per-model thinking level accuracy: no fake levels on cursor-agent, cap codex at xhigh
+    expect(
+      withCliModelMeta("cursor-agent", [
+        { id: "claude-4.5-sonnet", label: "Claude 4.5 Sonnet" },
+        { id: "gpt-5", label: "GPT-5" },
+      ]),
+    ).toEqual([
+      { id: "claude-4.5-sonnet", label: "Claude 4.5 Sonnet", contextWindow: 200_000, thinkingLevels: [] },
+      { id: "gpt-5", label: "GPT-5", contextWindow: 400_000, thinkingLevels: [] },
+    ]);
+    expect(
+      withCliModelMeta("codex", [
+        { id: "gpt-5.3-codex", label: "GPT-5.3 Codex", thinkingLevels: ["low", "high", "xhigh", "max"] },
+        { id: "o3", label: "o3" },
+        { id: "gpt-4o", label: "GPT-4o" },
+      ]),
+    ).toEqual([
+      {
+        id: "gpt-5.3-codex",
+        label: "GPT-5.3 Codex",
+        contextWindow: 400_000,
+        thinkingLevels: ["low", "high", "xhigh"],
+      },
+      {
+        id: "o3",
+        label: "o3",
+        contextWindow: 400_000,
+        thinkingLevels: ["low", "medium", "high"],
+      },
+      {
+        id: "gpt-4o",
+        label: "GPT-4o",
+        contextWindow: 200_000,
+        thinkingLevels: [],
+      },
+    ]);
+    expect(
+      withCliModelMeta("grok", [
+        { id: "grok-4.7", label: "Grok 4.7" },
+        { id: "grok-4-non-reasoning", label: "Grok 4 Non-Reasoning" },
+      ]),
+    ).toEqual([
+      {
+        id: "grok-4.7",
+        label: "Grok 4.7",
+        contextWindow: 500_000,
+        thinkingLevels: ["low", "medium", "high", "xhigh"],
+      },
+      {
+        id: "grok-4-non-reasoning",
+        label: "Grok 4 Non-Reasoning",
+        contextWindow: 500_000,
+        thinkingLevels: [],
+      },
+    ]);
+
+    edgeMgrA.dispose();
+    edgeMgrB.dispose();
   });
 });

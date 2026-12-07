@@ -1,13 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import { useNow, useTimeout } from "@opendesignbot/chat-ui/hooks";
-import { Button, cn } from "@opendesignbot/ui-web";
-import {
-  ArrowUp,
-  ChevronUp,
-  Lock,
-  Mic,
-  Trash2,
-} from "lucide-react";
+import { useNow } from "@opendesignbot/chat-ui/hooks";
+import { Button, cn, toast } from "@opendesignbot/ui-web";
+import { ArrowUp, ChevronUp, Lock, Mic, Trash2 } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
@@ -17,7 +11,6 @@ import { dictation } from "../../../lib/calls/dictation";
 export const LOCK_DISTANCE_PX = 64;
 /** A press shorter than this is a tap: nothing was said, so it only shows the hint. */
 export const TAP_MS = 350;
-const HINT_MS = 2_500;
 
 type Recording = { locked: boolean; startedAt: number } | null;
 
@@ -40,9 +33,6 @@ export function useHoldToTalk({
   const [transcribing, setTranscribing] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [lift, setLift] = useState(0);
-  // A new object shows the notice for another HINT_MS.
-  const [notice, setNotice] = useState<{ text: string } | null>(null);
-  useTimeout(() => setNotice(null), notice ? HINT_MS : null, notice);
   const recordingRef = useRef(recording);
   const onTextRef = useRef(onText);
   useEffect(() => {
@@ -52,7 +42,10 @@ export function useHoldToTalk({
   const started = useRef(false);
   const gesture = useRef<{ startY: number; startedAt: number } | null>(null);
 
-  const showNotice = useCallback((text: string) => setNotice({ text }), []);
+  const showNotice = useCallback((text: string, isError = false) => {
+    if (isError) toast.error(text);
+    else toast.info(text);
+  }, []);
 
   useEffect(
     () =>
@@ -67,7 +60,7 @@ export function useHoldToTalk({
         setRecording(null);
         setTranscribing(false);
         setLift(0);
-        if (snapshot.error) showNotice(snapshot.error);
+        if (snapshot.error) showNotice(snapshot.error, true);
       }),
     [showNotice],
   );
@@ -85,7 +78,6 @@ export function useHoldToTalk({
   const start = useCallback(
     (locked: boolean) => {
       started.current = false;
-      setNotice(null);
       setTranscript("");
       const next = { locked, startedAt: Date.now() };
       recordingRef.current = next;
@@ -134,7 +126,6 @@ export function useHoldToTalk({
     transcribing,
     transcript,
     lift,
-    notice: notice?.text ?? null,
     submit,
     cancel,
     startHandsFree,
@@ -280,14 +271,6 @@ export function HoldToTalkControls({
         >
           <Lock size={14} />
           <ChevronUp size={14} className="animate-bounce" />
-        </span>
-      ) : null}
-      {talk.notice && !recording ? (
-        <span
-          role="status"
-          className="pointer-events-none absolute bottom-full end-0 mb-2 w-max max-w-64 rounded-lg border border-border bg-card px-2.5 py-1.5 text-label text-foreground shadow-md"
-        >
-          {talk.notice}
         </span>
       ) : null}
       <IconTooltip label={t`Hold to talk, release to send`}>

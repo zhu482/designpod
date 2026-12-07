@@ -1,17 +1,21 @@
 'use client';
 
-import { Button } from '@loom/components';
 import { memo } from 'react';
-import type { Node, NodeProps } from '@xyflow/react';
+import { NodeResizer, type Node, type NodeProps } from '@xyflow/react';
 import { CanvasGroupFrame } from './CanvasGroupFrame';
-import { CanvasNodeActions } from './CanvasNodeActions';
-import { CanvasGroupName } from './CanvasGroupName';
-import { Icon } from '../ui/Icon';
-import type { OrganizationGroup } from './canvas-organization-groups';
+import type { OrganizationGroup, OrganizationGroupColor } from './canvas-organization-groups';
 import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
 import type { CanvasNodeCreationKind } from './canvas-node-catalog';
 import { cr } from '../locales/canvas-remainder';
 import { notifyCanvasToast } from '../platform/canvas-toast';
+import {
+  CanvasGroupCollapsedCard,
+  CanvasGroupHeaderBar,
+  GROUP_COLOR_SWATCHES,
+  type GroupArrangeMode,
+} from './CanvasGroupChrome';
+
+export { GROUP_COLOR_SWATCHES, type GroupArrangeMode };
 
 export type OrganizationGroupData = {
   group: OrganizationGroup;
@@ -19,38 +23,77 @@ export type OrganizationGroupData = {
   onRename: (name: string) => void;
   onDissolve: () => string | void;
   onAddNode: (kind: CanvasNodeCreationKind) => string | void;
+  onSetColor?: (color: OrganizationGroupColor) => void;
+  onToggleCollapse?: () => void;
+  onArrangeMembers?: (mode: GroupArrangeMode) => void;
+  onResizeEnd?: (bounds: { x: number; y: number; width: number; height: number }) => void;
+  onSendToAi?: () => void;
+  onSaveAllAssets?: () => void;
+  onDownloadAll?: () => void;
   referenceReady: boolean;
 };
 
-export const OrganizationGroupNode = memo(function OrganizationGroupNode({ data, selected }: NodeProps<Node<OrganizationGroupData>>) {
-  return <CanvasGroupFrame selected={selected}>
-    <CanvasNodeSourceHandle
-      level="group"
-      onAddNode={kind => {
-        const error = data.onAddNode(kind);
-        if (error) notifyCanvasToast(error, 'error');
-      }}
-      excludedKinds={['clip', 'video', 'storyboard', 'text']}
-    />
-    <div className="image-group-chrome nopan">
-      <div className="image-group-anchor">
-        <div className="image-group-label node-drag-surface" title={cr().dragWholeGroup}>
-          <Icon name="layers" size={16} />
-          <span>{data.group.name} · {cr().itemCount(data.count)}</span>
-        </div>
-        <CanvasNodeActions>
-          <CanvasGroupName name={data.group.name} onRename={data.onRename} />
-          <Button
-            variant="ghost"
-            onClick={() => {
-              const error = data.onDissolve();
-              if (error) notifyCanvasToast(error, 'error');
-            }}
-          >
-            {cr().ungroup}
-          </Button>
-        </CanvasNodeActions>
-      </div>
-    </div>
-  </CanvasGroupFrame>;
+export const OrganizationGroupNode = memo(function OrganizationGroupNode({
+  data,
+  selected,
+}: NodeProps<Node<OrganizationGroupData>>) {
+  const collapsed = Boolean(data.group.collapsed);
+  const currentColor: OrganizationGroupColor = data.group.color ?? 'neutral';
+
+  return (
+    <CanvasGroupFrame selected={selected} color={currentColor} collapsed={collapsed}>
+      {!collapsed && data.onResizeEnd ? (
+        <NodeResizer
+          isVisible={Boolean(selected)}
+          minWidth={240}
+          minHeight={160}
+          lineClassName="loom-group-resizer-line"
+          handleClassName="loom-group-resizer-handle"
+          onResizeEnd={(_event, params) => {
+            data.onResizeEnd?.({
+              x: Math.round(params.x),
+              y: Math.round(params.y),
+              width: Math.round(params.width),
+              height: Math.round(params.height),
+            });
+          }}
+        />
+      ) : null}
+
+      {!collapsed ? (
+        <CanvasNodeSourceHandle
+          level="group"
+          onAddNode={(kind) => {
+            const error = data.onAddNode(kind);
+            if (error) notifyCanvasToast(error, 'error');
+          }}
+          excludedKinds={['clip', 'video', 'storyboard', 'text']}
+        />
+      ) : null}
+
+      {collapsed ? (
+        <CanvasGroupCollapsedCard
+          name={data.group.name}
+          countText={cr().itemCount(data.count)}
+          color={currentColor}
+          onExpand={data.onToggleCollapse}
+        />
+      ) : (
+        <CanvasGroupHeaderBar
+          name={data.group.name}
+          count={data.count}
+          color={currentColor}
+          selected={Boolean(selected)}
+          onRename={data.onRename}
+          onSetColor={data.onSetColor}
+          onArrangeMembers={data.onArrangeMembers}
+          onSendToAi={data.onSendToAi}
+          onSaveAllAssets={data.onSaveAllAssets}
+          onDownloadAll={data.onDownloadAll}
+          onToggleCollapse={data.onToggleCollapse}
+          onUngroup={data.onDissolve}
+        />
+      )}
+    </CanvasGroupFrame>
+  );
 });

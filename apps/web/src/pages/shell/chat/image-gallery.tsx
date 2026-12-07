@@ -1,10 +1,11 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@opendesignbot/ui-web";
-import { ChevronLeft, ChevronRight, LocateFixed, X } from "lucide-react";
+import { Button, cn } from "@opendesignbot/ui-web";
+import { ChevronLeft, ChevronRight, LocateFixed } from "lucide-react";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
+import { MediaLightbox } from "../../../components/MediaLightbox";
 import { chatImageCardId } from "../../../lib/loom/chat-canvas-sync-layout";
 import { useLocateChatArtifact } from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
@@ -82,12 +83,12 @@ export function MessageImageRow({
             </button>
             {!counts && locateChatArtifact ? (
               <div className="pointer-events-none absolute end-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                <IconTooltip label="在画布中定位">
+                <IconTooltip label={t`Locate on canvas`}>
                   <Button
                     type="button"
                     variant="secondary"
                     size="icon"
-                    aria-label="在画布中定位"
+                    aria-label={t`Locate on canvas`}
                     onClick={(event) => {
                       event.stopPropagation();
                       void locateChatArtifact({
@@ -256,55 +257,40 @@ export function ImageLightbox({
   if (!current) return null;
 
   return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        showCloseButton={false}
-        onClick={(event) => {
-          if (!(event.target as Element).closest("button")) onClose();
-        }}
-        className="flex h-[min(88vh,52rem)] w-[min(94vw,60rem)] max-w-none flex-col gap-0 bg-transparent p-0 shadow-none ring-0 sm:max-w-none"
-      >
-        <DialogTitle className="sr-only">{current.name}</DialogTitle>
-        <div className="relative flex min-h-0 flex-1 items-center justify-center">
-          <LightboxPicture key={selectedKey} image={current} keeper={keeper} />
-          <DialogClose
-            ref={close}
-            render={
-              <Button
-                variant="floating"
-                size="icon-sm"
-                aria-label={t`Close image preview`}
-                className="absolute end-2 top-2"
-              />
-            }
-          >
-            <X />
-          </DialogClose>
-          {single ? null : (
-            <>
-              <Button
-                variant="floating"
-                size="icon-lg"
-                aria-label={t`Previous image`}
-                onClick={() => step(-1)}
-                className="absolute left-1 top-1/2 -translate-y-1/2 sm:-left-6"
-              >
-                <ChevronLeft />
-              </Button>
-              <Button
-                variant="floating"
-                size="icon-lg"
-                aria-label={t`Next image`}
-                onClick={() => step(1)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 sm:-right-6"
-              >
-                <ChevronRight />
-              </Button>
-            </>
-          )}
-        </div>
-        {single ? null : (
-          <div className="mt-4 shrink-0 pb-1">
+    <MediaLightbox
+      open
+      onClose={onClose}
+      title={current.name}
+      subtitle={single ? undefined : `${index + 1} / ${images.length}`}
+      closeLabel={t`Close image preview`}
+      closeButtonRef={close}
+      stageOverlay={
+        single ? null : (
+          <>
+            <Button
+              variant="floating"
+              size="icon-lg"
+              aria-label={t`Previous image`}
+              onClick={() => step(-1)}
+              className="absolute left-1 top-1/2 -translate-y-1/2 sm:-left-6"
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant="floating"
+              size="icon-lg"
+              aria-label={t`Next image`}
+              onClick={() => step(1)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 sm:-right-6"
+            >
+              <ChevronRight />
+            </Button>
+          </>
+        )
+      }
+      footer={
+        single ? null : (
+          <div className="pt-1 pb-1">
             <div className="relative h-24 overflow-hidden [perspective:900px]">
               {images.map((image, position) => {
                 const offset = position - index;
@@ -331,15 +317,17 @@ export function ImageLightbox({
                 );
               })}
             </div>
-            <div className="mt-1 flex justify-center gap-2 text-label text-muted-foreground">
+            <div className="mt-1 flex justify-center gap-2 text-label text-white/70">
               <span className="max-w-[60%] truncate">{current.name}</span>
               <span className="tabular-nums">
                 {index + 1} / {images.length}
               </span>
             </div>
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
+        )
+      }
+    >
+      <LightboxPicture key={selectedKey} image={current} keeper={keeper} />
+    </MediaLightbox>
   );
 }

@@ -1,0 +1,437 @@
+import { createHmac } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  renderApiImage,
+  renderApiMusic,
+  renderApiVideo,
+  resolveProviderWireModel,
+  signKlingJwt,
+  testApiProviderConnection,
+} from "./api-providers.js";
+import { LoomMediaConfigStore, type LoomMediaSecretCipher } from "./config-store.js";
+import { LoomMediaService } from "./media-service.js";
+import {
+  findLoomImageModel,
+  findLoomMediaProvider,
+  findLoomMusicModel,
+  findLoomVideoModel,
+  LOOM_IMAGE_MODELS,
+  LOOM_MEDIA_PROVIDERS,
+  LOOM_MUSIC_MODELS,
+  LOOM_VIDEO_MODELS,
+} from "./models.js";
+
+const testCipher: LoomMediaSecretCipher = {
+  canPersist: () => true,
+  encrypt: (value) => Buffer.from(value, "utf8"),
+  decrypt: (buf) => buf.toString("utf8"),
+};
+
+function makeJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+describe("loom media catalog & providers", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("ensures every provider declares models matching every listed capability", () => {
+    for (const provider of LOOM_MEDIA_PROVIDERS) {
+      expect(provider.capabilities.length).toBeGreaterThan(0);
+      if (provider.capabilities.includes("image")) {
+        expect(LOOM_IMAGE_MODELS.some((m) => m.provider === provider.id)).toBe(true);
+      }
+      if (provider.capabilities.includes("video")) {
+        expect(LOOM_VIDEO_MODELS.some((m) => m.provider === provider.id)).toBe(true);
+      }
+      if (provider.capabilities.includes("music")) {
+        expect(LOOM_MUSIC_MODELS.some((m) => m.provider === provider.id)).toBe(true);
+      }
+    }
+  });
+
+  it("signs valid HS256 JWT tokens for Kling official AK/SK auth", () => {
+    const token = signKlingJwt("ak-demo-123", "sk-secret-456", 1_700_000_000);
+    const parts = token.split(".");
+    expect(parts).toHaveLength(3);
+    const header = JSON.parse(Buffer.from(parts[0]!, "base64url").toString("utf8")) as {
+      alg: string;
+      typ: string;
+    };
+    const payload = JSON.parse(Buffer.from(parts[1]!, "base64url").toString("utf8")) as {
+      iss: string;
+      exp: number;
+      nbf: number;
+    };
+    expect(header).toEqual({ alg: "HS256", typ: "JWT" });
+    expect(payload).toEqual({
+      iss: "ak-demo-123",
+      exp: 1_700_001_800,
+      nbf: 1_699_999_995,
+    });
+    const expectedSig = createHmac("sha256", "sk-secret-456")
+      .update(`${parts[0]}.${parts[1]}`)
+      .digest("base64url");
+    expect(parts[2]).toBe(expectedSig);
+  });
+
+  it("encrypts dual AK/SK keys for kling and persists defaultMusicModel", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loom-media-cfg-"));
+    tempDirs.push(dir);
+    const filePath = join(dir, "media.json");
+    const store = new LoomMediaConfigStore(filePath, testCipher);
+    const cliStatus = { codex: { available: false }, grok: { available: false } };
+
+    // Only AK without SK should not mark an ak_sk provider as configured.
+    const partialSnap = await store.save(
+      {
+        defaultMusicModel: "minimax-music-2.0",
+        providers: { kling: { apiKey: "kling-ak-123456" } },
+      },
+      cliStatus,
+    );
+    expect(partialSnap.defaultMusicModel).toBe("minimax-music-2.0");
+    expect(partialSnap.providers.kling?.configured).toBe(false);
+    expect(partialSnap.providers.kling?.maskedKey).toBe("klin••••3456");
+
+    const fullSnap = await store.save(
+      {
+        providers: { kling: { secretKey: "kling-sk-654321" } },
+      },
+      cliStatus,
+    );
+    expect(fullSnap.providers.kling?.configured).toBe(true);
+    expect(fullSnap.providers.kling?.maskedSecretKey).toBe("klin••••4321");
+
+    // Re-load from disk to verify persistence and decryption.
+    const reloaded = new LoomMediaConfigStore(filePath, testCipher);
+    await reloaded.load();
+    const creds = reloaded.resolveCredentials("kling");
+    expect(creds.apiKey).toBe("kling-ak-123456");
+    expect(creds.secretKey).toBe("kling-sk-654321");
+    expect(reloaded.getDefaultMusicModel()).toBe("minimax-music-2.0");
+  });
+
+  it("sends accurate auth headers & probe URLs in testApiProviderConnection", async () => {
+    const calls: Array<{ url: string; headers: Record<string, string> }> = [];
+    const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
+      const headers: Record<string, string> = {};
+      if (init?.headers && !(init.headers instanceof Headers) && !Array.isArray(init.headers)) {
+        for (const [k, v] of Object.entries(init.headers)) {
+          headers[k.toLowerCase()] = String(v);
+        }
+      }
+      calls.push({ url: String(input), headers });
+      return makeJsonResponse({ ok: true }, 200);
+    };
+
+    expect(
+      (
+        await testApiProviderConnection(
+          "fal",
+          { provider: "fal", apiKey: "fal-secret", baseUrl: "https://queue.fal.run", source: "vault" },
+          mockFetch,
+        )
+      ).ok,
+    ).toBe(true);
+    expect(calls.at(-1)).toMatchObject({
+      url: "https://api.fal.ai/v1/models?limit=1",
+      headers: { authorization: "Key fal-secret" },
+    });
+
+    expect(
+      (
+        await testApiProviderConnection(
+          "replicate",
+          { provider: "replicate", apiKey: "rep-token", source: "vault" },
+          mockFetch,
+        )
+      ).ok,
+    ).toBe(true);
+    expect(calls.at(-1)).toMatchObject({
+      url: "https://api.replicate.com/v1/account",
+      headers: { authorization: "Bearer rep-token" },
+    });
+
+    expect(
+      (
+        await testApiProviderConnection(
+          "elevenlabs",
+          { provider: "elevenlabs", apiKey: "el-key", source: "vault" },
+          mockFetch,
+        )
+      ).ok,
+    ).toBe(true);
+    expect(calls.at(-1)).toMatchObject({
+      url: "https://api.elevenlabs.io/v1/user",
+      headers: { "xi-api-key": "el-key" },
+    });
+
+    expect(
+      (
+        await testApiProviderConnection(
+          "bfl",
+          { provider: "bfl", apiKey: "bfl-key", source: "vault" },
+          mockFetch,
+        )
+      ).ok,
+    ).toBe(true);
+    expect(calls.at(-1)).toMatchObject({
+      url: "https://api.bfl.ai/v1/get_result?id=00000000-0000-0000-0000-000000000000",
+      headers: { "x-key": "bfl-key" },
+    });
+
+    expect(
+      (
+        await testApiProviderConnection(
+          "runway",
+          { provider: "runway", apiKey: "rw-key", source: "vault" },
+          mockFetch,
+        )
+      ).ok,
+    ).toBe(true);
+    expect(calls.at(-1)).toMatchObject({
+      url: "https://api.dev.runwayml.com/v1/organization",
+      headers: { authorization: "Bearer rw-key", "x-runway-version": "2024-11-06" },
+    });
+
+    expect(
+      (
+        await testApiProviderConnection(
+          "vidu",
+          { provider: "vidu", apiKey: "vd-key", source: "vault" },
+          mockFetch,
+        )
+      ).ok,
+    ).toBe(true);
+    expect(calls.at(-1)).toMatchObject({
+      url: "https://api.vidu.cn/ent/v2/credits",
+      headers: { authorization: "Token vd-key" },
+    });
+
+    // Kling requires both AK and SK.
+    const missingSk = await testApiProviderConnection(
+      "kling",
+      { provider: "kling", apiKey: "ak-only", source: "vault" },
+      mockFetch,
+    );
+    expect(missingSk.ok).toBe(false);
+    expect(missingSk.message).toContain("Access Key");
+
+    const klingOk = await testApiProviderConnection(
+      "kling",
+      { provider: "kling", apiKey: "ak-1", secretKey: "sk-1", source: "vault" },
+      mockFetch,
+    );
+    expect(klingOk.ok).toBe(true);
+    expect(calls.at(-1)?.url).toBe("https://api-beijing.klingai.com/v1/images/generations?pageNum=1&pageSize=1");
+    expect(calls.at(-1)?.headers.authorization?.startsWith("Bearer ")).toBe(true);
+  });
+
+  it("dispatches mocked image, video, and music rendering across new providers", async () => {
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const mp4Bytes = Buffer.from("ftypmp42-video-bytes");
+    const mp3Bytes = Buffer.from("ID3-audio-bytes");
+
+    const falImageRes = await renderApiImage({
+      model: findLoomImageModel("fal/flux-2-pro")!,
+      credentials: { provider: "fal", apiKey: "fal-k", baseUrl: "https://queue.fal.run", source: "vault" },
+      prompt: "studio lamp",
+      referenceImages: [],
+      fetchImpl: async (url) => {
+        const u = String(url);
+        if (u.endsWith("/fal-ai/flux-2-pro")) {
+          return makeJsonResponse({ images: [{ url: "https://cdn.fal.test/out.png" }] });
+        }
+        return new Response(pngBytes, { status: 200 });
+      },
+    });
+    expect(falImageRes.suggestedExt).toBe(".png");
+    expect(falImageRes.bytes.equals(pngBytes)).toBe(true);
+
+    const openaiVideoRes = await renderApiVideo({
+      model: findLoomVideoModel("sora-2")!,
+      credentials: { provider: "openai", apiKey: "oa-k", baseUrl: "https://api.openai.com/v1", source: "vault" },
+      prompt: "city timelapse",
+      pollIntervalMs: 0,
+      fetchImpl: async (url, init) => {
+        const u = String(url);
+        if (u.endsWith("/videos") && init?.method === "POST") {
+          return makeJsonResponse({ id: "vid-1", status: "queued" });
+        }
+        if (u.endsWith("/videos/vid-1")) {
+          return makeJsonResponse({ id: "vid-1", status: "completed" });
+        }
+        return new Response(mp4Bytes, { status: 200 });
+      },
+    });
+    expect(openaiVideoRes.suggestedExt).toBe(".mp4");
+    expect(openaiVideoRes.bytes.equals(mp4Bytes)).toBe(true);
+
+    const elevenMusicRes = await renderApiMusic({
+      model: findLoomMusicModel("elevenlabs/music-v1")!,
+      credentials: { provider: "elevenlabs", apiKey: "el-k", baseUrl: "https://api.elevenlabs.io", source: "vault" },
+      prompt: "chill lofi beats",
+      length: 30,
+      fetchImpl: async (url) => {
+        expect(String(url)).toBe("https://api.elevenlabs.io/v1/music");
+        return new Response(mp3Bytes, { status: 200, headers: { "content-type": "audio/mpeg" } });
+      },
+    });
+    expect(elevenMusicRes.suggestedExt).toBe(".mp3");
+    expect(elevenMusicRes.bytes.equals(mp3Bytes)).toBe(true);
+
+    const minimaxMusicRes = await renderApiMusic({
+      model: findLoomMusicModel("minimax-music-2.0")!,
+      credentials: { provider: "minimax", apiKey: "mm-k", baseUrl: "https://api.minimax.io", source: "vault" },
+      prompt: "acoustic sunset",
+      fetchImpl: async () =>
+        makeJsonResponse({
+          base_resp: { status_code: 0 },
+          data: { audio: mp3Bytes.toString("hex") },
+        }),
+    });
+    expect(minimaxMusicRes.bytes.equals(mp3Bytes)).toBe(true);
+
+    expect(findLoomMediaProvider("kling")?.authMode).toBe("ak_sk");
+  });
+
+  it("enforces explicit catalog wire model precedence over provider credentials.model", () => {
+    expect(
+      resolveProviderWireModel("fal/flux-2-pro", "fal-ai/custom-override", "fal-ai/fallback"),
+    ).toBe("fal/flux-2-pro");
+    expect(
+      resolveProviderWireModel("doubao-seedream-4-5", "ep-20260101-custom", "doubao-seedream-4-5"),
+    ).toBe("doubao-seedream-4-5");
+    expect(resolveProviderWireModel("custom-image", "my-custom-lora-v1", "gpt-image-1")).toBe(
+      "my-custom-lora-v1",
+    );
+    expect(resolveProviderWireModel("suno", "chirp-v4", "chirp-v3-5")).toBe("chirp-v4");
+    expect(resolveProviderWireModel("suno", undefined, "chirp-v3-5")).toBe("chirp-v3-5");
+  });
+
+  it("persists deduplicated fallback chains per modality and strips active defaults", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loom-media-fb-cfg-"));
+    tempDirs.push(dir);
+    const store = new LoomMediaConfigStore(join(dir, "media.json"), testCipher);
+    const cliStatus = { codex: { available: false }, grok: { available: false } };
+
+    const snap = await store.save(
+      {
+        defaultImageModel: "gpt-image-2",
+        fallbackImageModels: [
+          "gpt-image-2",
+          "doubao-seedream-4-5",
+          "doubao-seedream-4-5",
+          "flux-pro-1.1",
+        ],
+        defaultVideoModel: "sora-2",
+        fallbackVideoModels: ["kling/kling-v2-master", "sora-2"],
+        defaultMusicModel: "elevenlabs/music-v1",
+        fallbackMusicModels: ["minimax-music-2.0", "elevenlabs/music-v1", "suno"],
+      },
+      cliStatus,
+    );
+
+    expect(snap.fallbackImageModels).toEqual(["doubao-seedream-4-5", "flux-pro-1.1"]);
+    expect(snap.fallbackVideoModels).toEqual(["kling/kling-v2-master"]);
+    expect(snap.fallbackMusicModels).toEqual(["minimax-music-2.0", "suno"]);
+
+    const reloaded = new LoomMediaConfigStore(join(dir, "media.json"), testCipher);
+    await reloaded.load();
+    expect(reloaded.getFallbackImageModels()).toEqual(["doubao-seedream-4-5", "flux-pro-1.1"]);
+    expect(reloaded.getFallbackVideoModels()).toEqual(["kling/kling-v2-master"]);
+    expect(reloaded.getFallbackMusicModels()).toEqual(["minimax-music-2.0", "suno"]);
+  });
+
+  it("executes runtime failover across ready backup models and writes music mp3 output", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loom-media-svc-"));
+    tempDirs.push(dir);
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const mp3Bytes = Buffer.from("ID3-failover-music");
+    const writtenFiles = new Map<string, Buffer>();
+
+    const fakeCanvas = {
+      resolveSafeFilePath: async (_agentId: string, relPath: string) => join(dir, relPath),
+      writeFile: async ({ path, base64 }: { path: string; base64: string }) => {
+        writtenFiles.set(path, Buffer.from(base64, "base64"));
+        return { path };
+      },
+    };
+
+    const triedModels: string[] = [];
+    const service = new LoomMediaService(dir, testCipher, fakeCanvas as never, {
+      probeCli: async () => ({
+        codex: { available: false },
+        grok: { available: false },
+      }),
+      renderApi: async (req) => {
+        triedModels.push(req.model.id);
+        if (req.model.id === "gpt-image-2") {
+          throw new Error("OpenAI temporary rate limit");
+        }
+        return {
+          bytes: pngBytes,
+          suggestedExt: ".png",
+          providerNote: `api/${req.model.id}`,
+        };
+      },
+      renderApiMusic: async (req) => ({
+        bytes: mp3Bytes,
+        suggestedExt: ".mp3",
+        providerNote: `music/${req.model.id}`,
+      }),
+    });
+    await service.init();
+
+    // Configure OpenAI (primary), Fal (ready backup), and ElevenLabs (music), leaving Replicate unready.
+    await service.saveConfig({
+      defaultImageModel: "gpt-image-2",
+      fallbackImageModels: ["replicate/flux-2-dev", "fal/flux-2-pro"],
+      defaultMusicModel: "elevenlabs/music-v1",
+      providers: {
+        openai: { apiKey: "oa-key" },
+        fal: { apiKey: "fal-key" },
+        elevenlabs: { apiKey: "el-key" },
+      },
+    });
+
+    const imageTask = await service.generate({
+      agentId: "agent-1",
+      prompt: "minimal ceramic vase",
+    });
+    const doneImage = await service.waitForTask(imageTask.taskId, 5_000);
+    expect(doneImage.status).toBe("done");
+    // Should skip unready replicate/flux-2-dev and succeed on fal/flux-2-pro.
+    expect(triedModels).toEqual(["gpt-image-2", "fal/flux-2-pro"]);
+    expect(doneImage.model).toBe("fal/flux-2-pro");
+    expect(doneImage.provider).toBe("fal");
+    expect(doneImage.providerNote).toContain("自动回退自");
+    expect(doneImage.progress?.some((p) => p.includes("切换至备选模型"))).toBe(true);
+
+    const musicTask = await service.generate({
+      agentId: "agent-1",
+      surface: "music",
+      prompt: "calm piano intro",
+      length: 30,
+    });
+    const doneMusic = await service.waitForTask(musicTask.taskId, 5_000);
+    expect(doneMusic.status).toBe("done");
+    expect(doneMusic.surface).toBe("music");
+    expect(doneMusic.file?.mime).toBe("audio/mpeg");
+    const musicPath = doneMusic.file?.path ?? "";
+    expect(musicPath).not.toBe("");
+    expect(writtenFiles.get(musicPath)?.equals(mp3Bytes)).toBe(true);
+  });
+});

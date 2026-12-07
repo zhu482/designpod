@@ -68,11 +68,16 @@ function extractAttr(attrs: string, name: string): string | null {
 
 function extractGroundColorHint(designSystemText?: string): { hex?: string; isDark?: boolean } {
   if (!designSystemText) return {};
-  const darkSection = /dark:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(designSystemText);
-  const lightSection = /light:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(designSystemText);
-  const mentionsDark = /measured dark polarity|matte-dark|dark mode|background:\s*["']?#0[0-9a-f]{5}/i.test(
+  const darkSection = /dark:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
     designSystemText,
   );
+  const lightSection = /light:\s*\n[\s\S]*?background:\s*["']?(#[0-9a-fA-F]{6})["']?/i.exec(
+    designSystemText,
+  );
+  const mentionsDark =
+    /measured dark polarity|matte-dark|dark mode|background:\s*["']?#0[0-9a-f]{5}/i.test(
+      designSystemText,
+    );
   if (mentionsDark && darkSection?.[1]) {
     return { hex: darkSection[1].toUpperCase(), isDark: true };
   }
@@ -110,11 +115,14 @@ export function buildArtDirectedImagePrompt(input: {
   if (input.styleAnchor?.trim()) {
     parts.push(`Cohesive site art direction: ${input.styleAnchor.trim()}.`);
   }
-  parts.push("Hard constraint: strictly NO text, NO letters, NO numbers, NO watermarks, NO UI chrome inside the image.");
+  parts.push(
+    "Hard constraint: strictly NO text, NO letters, NO numbers, NO watermarks, NO UI chrome inside the image.",
+  );
   return parts.join(" ");
 }
 
-const IMAGE_SLOT_RE = /<img\b([^>]*?\bdata-loom-image-prompt\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*)\/?>/gi;
+const IMAGE_SLOT_RE =
+  /<img\b([^>]*?\bdata-loom-image-prompt\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*)\/?>/gi;
 
 /**
  * Resolves `<img data-loom-image-prompt="..." data-loom-aspect="16:9" data-loom-safe-zone="left-50" />`
@@ -198,23 +206,37 @@ export async function hydrateLoomImagesInHtml(
   let skippedCount = 0;
   let slotCursor = 0;
 
-  const nextHtml = html.replace(IMAGE_SLOT_RE, (full, attrs: string) => {
-    const idx = slotCursor++;
-    const resolved = idx < results.length ? results[idx] : null;
-    if (!resolved?.url) {
-      skippedCount++;
-      return full;
-    }
-    hydratedCount++;
-    const cleanedAttrs = attrs
-      .replace(/\s*\bdata-loom-image-prompt\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
-      .replace(/\s*\bdata-loom-aspect\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
-      .replace(/\s*\bdata-loom-safe-zone\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
-      .replace(/\s*\bdata-loom-cutout\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
-      .replace(/\s*\bsrc\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
-      .trim();
-    return `<img src="${resolved.url}" data-loom-image-hydrated="true"${cleanedAttrs ? ` ${cleanedAttrs}` : ""} />`;
-  });
+  const escapeAttr = (value: string): string =>
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  const nextHtml = html.replace(
+    IMAGE_SLOT_RE,
+    (full, attrs: string, dqPrompt?: string, sqPrompt?: string) => {
+      const rawPrompt = (dqPrompt || sqPrompt || "").trim();
+      if (!rawPrompt) {
+        return full;
+      }
+      const idx = slotCursor++;
+      const resolved = idx < results.length ? results[idx] : null;
+      if (!resolved?.url) {
+        skippedCount++;
+        return full;
+      }
+      hydratedCount++;
+      const cleanedAttrs = attrs
+        .replace(/\s*\bdata-loom-image-prompt\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+        .replace(/\s*\bdata-loom-aspect\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+        .replace(/\s*\bdata-loom-safe-zone\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+        .replace(/\s*\bdata-loom-cutout\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+        .replace(/\s*\bsrc\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+        .trim();
+      return `<img src="${escapeAttr(resolved.url)}" data-loom-image-hydrated="true"${cleanedAttrs ? ` ${cleanedAttrs}` : ""} />`;
+    },
+  );
 
   return {
     html: nextHtml,

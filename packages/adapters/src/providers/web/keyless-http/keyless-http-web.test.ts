@@ -17,7 +17,9 @@ import { FakeWebProvider } from "../fake/fake-web.js";
 import {
   extractReadableText,
   KeylessHttpWebProvider,
+  parseBingResults,
   parseDuckDuckGoResults,
+  unwrapBingUrl,
 } from "./keyless-http-web.js";
 
 const ctx: AdapterContext = {
@@ -546,5 +548,55 @@ describe("web tool clamps", () => {
       error: `web_fetch can skip at most ${MAX_WEB_FETCH_OFFSET} characters.`,
     });
     expect(rejected.lastFetch).toBeUndefined();
+  });
+
+  it("unwraps Bing /ck/a redirect URLs and falls back to Bing when DuckDuckGo returns no hits", async () => {
+    const encodedTarget = `a1${Buffer.from("https://openai.com/research", "utf8").toString("base64url")}`;
+    expect(unwrapBingUrl(`https://www.bing.com/ck/a?u=${encodedTarget}`)).toBe(
+      "https://openai.com/research",
+    );
+
+    const bingHtml = `<html><body><ol id="b_results">
+      <li class="b_algo">
+        <h2><a href="https://www.bing.com/ck/a?u=${encodedTarget}">OpenAI Research</a></h2>
+        <div class="b_caption"><p>Research and deployment of AI.</p></div>
+      </li>
+    </ol></body></html>`;
+    await expect(parseBingResults(bingHtml, 5)).resolves.toEqual([
+      {
+        title: "OpenAI Research",
+        url: "https://openai.com/research",
+        snippet: "Research and deployment of AI.",
+      },
+    ]);
+
+    const seenUrls: string[] = [];
+    const provider = new KeylessHttpWebProvider({
+      resolveHostname: publicResolver,
+      fetch: async (input) => {
+        const href = typeof input === "string" ? input : input.toString();
+        seenUrls.push(href);
+        if (href.includes("duckduckgo.com")) {
+          return new Response("<html><body>anomaly-modal challenge</body></html>", {
+            status: 200,
+            headers: { "content-type": "text/html" },
+          });
+        }
+        return new Response(bingHtml, {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      },
+    });
+    const hits = await provider.search({ query: "OpenAI", maxResults: 3 }, ctx);
+    expect(hits).toEqual([
+      {
+        title: "OpenAI Research",
+        url: "https://openai.com/research",
+        snippet: "Research and deployment of AI.",
+      },
+    ]);
+    expect(seenUrls.some((u) => u.includes("duckduckgo.com"))).toBe(true);
+    expect(seenUrls.some((u) => u.includes("bing.com"))).toBe(true);
   });
 });

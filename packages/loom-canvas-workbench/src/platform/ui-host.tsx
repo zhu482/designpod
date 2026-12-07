@@ -135,6 +135,16 @@ export type CanvasResourceGridRenderer = (
   props: CanvasResourceGridRenderProps,
 ) => React.ReactNode;
 
+export interface CanvasModelIconProps {
+  modelId?: string;
+  provider?: string;
+  label?: string;
+  kind?: 'image' | 'video' | 'music' | 'chat';
+  className?: string;
+}
+
+export type CanvasModelIconRenderer = (props: CanvasModelIconProps) => React.ReactNode;
+
 export interface CanvasUiHost {
   renderWorkflowQuestion?: (snapshot: import("@loom/contracts").WorkflowCanvasRun) => React.ReactNode;
   /** Read at submission only. Never store this result in canvas or workflow state. */
@@ -182,6 +192,8 @@ export interface CanvasUiHost {
   renderDialog: CanvasDialogRenderer;
   renderMenu: CanvasMenuRenderer;
   renderTabs: CanvasTabsRenderer;
+  /** Shared brand mark renderer synchronized with Model Settings. */
+  renderModelIcon?: CanvasModelIconRenderer;
   /** Category filters are pressed chips, not content tabs. */
   renderTemplateCategories?: CanvasTabsRenderer;
   /** Host-owned card renderer shared with the Assets template catalogue. */

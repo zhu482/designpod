@@ -182,7 +182,7 @@ describe("Loom tool safety classifications and destructive confirmation holds", 
     expect(projectDeleteReq.heldForApproval).toBe(true);
     expect(projectDeleteReq.ignoresAllowRules).toBe(true);
     expect(projectDeleteReq.fleetSummary).toMatchObject({
-      title: "删除 Loom 画布项目",
+      title: "删除画布项目",
       onceOnly: true,
     });
 

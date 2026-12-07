@@ -12,8 +12,8 @@ export function warmWindowTtlMs(value: string | undefined) {
 // Keep in sync with the web background tokens from @opendesignbot/ui-tokens (asserted in tests).
 // Do not import that package here: desktop packs compiled JS only and ui-tokens is a
 // TypeScript source / devDependency.
-const DARK_BACKGROUND = "#0A0A0A";
-const LIGHT_BACKGROUND = "#FFFFFF";
+const DARK_BACKGROUND = "#121316";
+const LIGHT_BACKGROUND = "#F5F5F7";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -104,8 +104,12 @@ export function developmentIconFile(platform: NodeJS.Platform) {
   return platform === "darwin" ? "icon-macos.png" : "icon.png";
 }
 
-/** The local boot splash window is a clean floating sheet with no outer bezel. */
-export function setupWindowOptions(platform: NodeJS.Platform, workArea: WorkArea) {
+/** The local boot splash window matches the OS appearance to avoid flashing white in dark mode. */
+export function setupWindowOptions(
+  platform: NodeJS.Platform,
+  workArea: WorkArea,
+  systemUsesDarkColors = false,
+) {
   const width = Math.min(880, workArea.width);
   const height = Math.min(600, workArea.height);
   return {
@@ -113,7 +117,7 @@ export function setupWindowOptions(platform: NodeJS.Platform, workArea: WorkArea
     height,
     minWidth: Math.min(480, width),
     minHeight: Math.min(520, height),
-    backgroundColor: LIGHT_BACKGROUND,
+    backgroundColor: systemWindowBackground(systemUsesDarkColors),
     ...windowChrome(platform),
   };
 }

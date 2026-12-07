@@ -1,4 +1,5 @@
 import { implement, ORPCError } from "@orpc/server";
+import { type LoomLocale, pickLoomText } from "@loom/engine";
 import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
 import type { CatalogReads } from "@opendesignbot/adapters";
 import {
@@ -106,6 +107,7 @@ export async function asTenant<T extends { output: unknown }>(
 export function createRouterContext(deps: RouterDeps) {
   const os = implement(appContract).$context<{
     actor: Actor | null;
+    locale?: LoomLocale;
     /** The signed-in session, so a push token ends with the session that registered it. */
     sessionId?: string;
     browserSessionCookie?: string;
@@ -181,7 +183,12 @@ export function createRouterContext(deps: RouterDeps) {
   });
   // The scripted fixture only exists to drive the scripted runtime; a real runtime
   // cannot execute it, so it stays out of the user-facing catalog otherwise.
-  const chatCatalog = async (actor: Actor, role: ModelRole = "main", reads?: CatalogReads) => {
+  const chatCatalog = async (
+    actor: Actor,
+    role: ModelRole = "main",
+    reads?: CatalogReads,
+    locale?: LoomLocale,
+  ) => {
     const [catalog, cliProviders] = await Promise.all([
       catalogForSpace(actor, role, reads),
       deps.cliManager ? deps.cliManager.listActiveChatProviders() : Promise.resolve([]),
@@ -199,7 +206,7 @@ export function createRouterContext(deps: RouterDeps) {
           providerName: cli.name,
           id: model.id,
           label: model.label,
-          billing: "本机 CLI",
+          billing: pickLoomText(locale, "本机 CLI", "Local CLI"),
           credentialIds: [credId],
           ...(model.images !== undefined ? { images: model.images } : {}),
           ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
@@ -347,7 +354,9 @@ export function createRouterContext(deps: RouterDeps) {
           ? {
               ...entry,
               managed: true,
-              billing: runsOnHostedCredits(auth, entry) ? "Uses Open DesignBot credits" : entry.billing,
+              billing: runsOnHostedCredits(auth, entry)
+                ? "Uses Open DesignBot credits"
+                : entry.billing,
             }
           : entry,
       );
@@ -488,8 +497,9 @@ export function createRouterContext(deps: RouterDeps) {
     actor: Actor,
     role: ModelRole,
     reads?: CatalogReads,
+    locale?: LoomLocale,
   ): Promise<ModelCatalogEntry[]> => {
-    const catalog = await chatCatalog(actor, role, reads);
+    const catalog = await chatCatalog(actor, role, reads, locale);
     return withServingConnections(
       actor,
       catalog.filter((entry) => modelSupportsRole(entry, role)),
@@ -504,10 +514,16 @@ export function createRouterContext(deps: RouterDeps) {
     actor: Actor,
     catalog: ModelCatalogEntry[],
   ): Promise<ModelCatalogEntry[]> => {
-    const connections = await deps.prisma.userModelCredential.findMany({
-      where: { userId: actor.userId },
-      select: { id: true, provider: true, secretId: true },
-    });
+    const [rawConnections, disabledIds] = await Promise.all([
+      deps.prisma.userModelCredential.findMany({
+        where: { userId: actor.userId },
+        select: { id: true, provider: true, secretId: true },
+      }),
+      deps.cliManager
+        ? deps.cliManager.getDisabledCredentialIds()
+        : Promise.resolve(new Set<string>()),
+    ]);
+    const connections = rawConnections.filter((connection) => !disabledIds.has(connection.id));
     // Every entry checks the same connections, so their rows are read once for the whole list.
     const requestServingDeps = { ...servingDeps, reads: new Map() };
     const byProvider = new Map<string, typeof connections>();
@@ -550,9 +566,10 @@ export function createRouterContext(deps: RouterDeps) {
     role: ModelRole,
     choices: ModelRoleChoice[],
     reads: CatalogReads = new Map(),
+    locale?: LoomLocale,
   ): Promise<void> => {
     if (choices.length === 0) return;
-    const catalog = await modelRoleCatalog(actor, role, reads);
+    const catalog = await modelRoleCatalog(actor, role, reads, locale);
     for (const choice of choices) {
       assertModelProviderAllowed(choice.provider);
       const entry = catalog.find(
@@ -587,7 +604,11 @@ export function createRouterContext(deps: RouterDeps) {
       if (isLocalCliProvider(choice.provider)) {
         if (!entry) {
           throw new ORPCError("BAD_REQUEST", {
-            message: "该本机 CLI 模型未启用或未登录",
+            message: pickLoomText(
+              locale,
+              "该本机 CLI 模型未启用或未登录",
+              "This local CLI model is not enabled or not signed in",
+            ),
           });
         }
         continue;
@@ -671,7 +692,7 @@ export function createRouterContext(deps: RouterDeps) {
     home: deps.home,
     dataDir: deps.dataDir,
   });
-  const agentSkills = createAgentSkillsService(deps.prisma, deps.events);
+  const agentSkills = createAgentSkillsService(deps.prisma, deps.events, deps.dataDir);
 
   const signedIn = os.middleware(async ({ context, next }) => {
     const actor = context.actor;

@@ -3,7 +3,7 @@ import { emitLoomCanvasEvent } from "@loom/canvas-workbench";
 import { useTimeout } from "@opendesignbot/chat-ui/hooks";
 import type { MessageBlock, Routine } from "@opendesignbot/contracts";
 import { isIdentityConfirmationRequired } from "@opendesignbot/contracts";
-import { Button } from "@opendesignbot/ui-web";
+import { Button, OptionSelect } from "@opendesignbot/ui-web";
 import { CalendarClock, Clock, KeyRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -14,11 +14,11 @@ import { errorCode, errorText } from "../../../lib/query/user-error";
 import { appBotInboundUrl, useInboundOrigin } from "../../../lib/routines/inbound-url";
 import {
   buildCronFromConfig,
-  formatRoutineScheduleZh,
+  formatRoutineSchedule,
+  getWeekdayChipOptions,
   parseConfigFromRoutine,
   resolveViewerTimeZone,
   toDateKey,
-  WEEKDAY_CHIP_OPTIONS,
 } from "../../../lib/routines/schedule-calendar";
 import { InboundKeyRows } from "../../routines/routine-editor/trigger-cards";
 
@@ -84,6 +84,7 @@ function InlineRoutineScheduleBar({
   routineName: string;
   rpc: ReturnType<typeof createSpaceRpc>;
 }) {
+  const { t } = useLingui();
   const [routine, setRoutine] = useState<Routine | null>(null);
   const [editing, setEditing] = useState(false);
   const [mode, setMode] = useState<"daily" | "weekdays" | "weekly">("daily");
@@ -145,7 +146,7 @@ function InlineRoutineScheduleBar({
       setRoutine(updated);
       setEditing(false);
     } catch (err) {
-      setSaveError(errorText(err, "修改时间失败"));
+      setSaveError(errorText(err, t`Failed to update schedule`));
     } finally {
       setSaving(false);
     }
@@ -153,9 +154,9 @@ function InlineRoutineScheduleBar({
 
   return (
     <div className="flex flex-col items-center gap-1.5">
-      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-border/55 bg-card/85 px-2.5 py-0.5 text-[11px] text-muted-foreground shadow-2xs">
+      <div className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-border/55 bg-card/85 px-2.5 py-0.5 text-caption text-muted-foreground shadow-2xs">
         <Clock className="size-3 shrink-0" aria-hidden="true" />
-        <span className="font-mono">{formatRoutineScheduleZh(routine)}</span>
+        <span className="font-mono">{formatRoutineSchedule(routine)}</span>
         {routine.editable !== false ? (
           <>
             <span aria-hidden="true" className="text-border">
@@ -169,7 +170,7 @@ function InlineRoutineScheduleBar({
               }}
               className="font-medium text-primary hover:underline"
             >
-              {editing ? "收起" : "改时间"}
+              {editing ? t`Collapse` : t`Edit time`}
             </button>
           </>
         ) : null}
@@ -182,18 +183,18 @@ function InlineRoutineScheduleBar({
           className="inline-flex items-center gap-1 font-medium text-foreground/80 hover:text-foreground hover:underline"
         >
           <CalendarClock className="size-3" aria-hidden="true" />
-          <span>日历详情</span>
+          <span>{t`Calendar details`}</span>
         </button>
       </div>
 
       {editing ? (
-        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2 text-[11px] shadow-md">
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card px-3 py-2 text-caption shadow-md">
           <div className="inline-flex rounded-full border border-border/50 bg-muted/40 p-0.5">
             {(
               [
-                { id: "daily", label: "每天" },
-                { id: "weekdays", label: "工作日" },
-                { id: "weekly", label: "每周" },
+                { id: "daily", label: t`Daily` },
+                { id: "weekdays", label: t`Weekdays` },
+                { id: "weekly", label: t`Weekly` },
               ] as const
             ).map((opt) => (
               <button
@@ -211,25 +212,24 @@ function InlineRoutineScheduleBar({
             ))}
           </div>
           {mode === "weekly" ? (
-            <select
-              aria-label="选择星期"
-              value={weekday}
-              onChange={(e) => setWeekday(Number(e.target.value))}
-              className="h-7 rounded-full border border-border/55 bg-background px-2 text-[11px] text-foreground outline-none"
-            >
-              {WEEKDAY_CHIP_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <OptionSelect
+              aria-label={t`Select day of week`}
+              size="sm"
+              value={String(weekday)}
+              options={getWeekdayChipOptions().map((opt) => ({
+                value: String(opt.value),
+                label: opt.label,
+              }))}
+              onValueChange={(next) => setWeekday(Number(next))}
+              className="w-auto min-w-[78px]"
+            />
           ) : null}
           <input
-            aria-label="执行时间"
+            aria-label={t`Run time`}
             type="time"
             value={time}
             onChange={(e) => setTime(e.target.value)}
-            className="h-7 rounded-full border border-border/55 bg-background px-2.5 font-mono text-[11px] text-foreground outline-none"
+            className="h-7 rounded-full border border-border/55 bg-background px-2.5 font-mono text-caption text-foreground outline-none"
           />
           <button
             type="button"
@@ -237,7 +237,7 @@ function InlineRoutineScheduleBar({
             onClick={() => void handleSaveInline()}
             className="rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            {saving ? "保存中…" : "保存"}
+            {saving ? t`Saving…` : t`Save`}
           </button>
           {saveError ? <p className="w-full text-center text-destructive">{saveError}</p> : null}
         </div>

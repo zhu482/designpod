@@ -102,7 +102,11 @@ export function OnboardingPage() {
   if (step === "loading" || (step === "bot" && !error)) {
     return (
       <OnboardingLoadingSplash
-        message={step === "bot" ? "正在为您进入本地创意工作室…" : "正在启动本地创意工作室…"}
+        message={
+          step === "bot"
+            ? t`Entering your local creative studio…`
+            : t`Starting local creative studio…`
+        }
       />
     );
   }

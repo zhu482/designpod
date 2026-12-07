@@ -11,6 +11,8 @@ import type {
   LoomWorkflowRunStartInput,
   LoomWorkflowStepRun,
 } from "@loom/contracts/workflow-graph";
+import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
+import { pickLoomText } from "../locale-utils.js";
 import type { LoomWorkflowStore } from "./workflow-store.js";
 
 export interface LoomWorkflowAssetInfo {
@@ -42,6 +44,8 @@ export interface LoomWorkflowRunnerDeps {
       agentId?: string | undefined;
       executionMode?: "model" | "agent" | undefined;
       reasoning?: "low" | "medium" | "high" | undefined;
+      maxTokens?: number | undefined;
+      timeoutMs?: number | undefined;
     },
   ) => Promise<string>;
   readonly readCanvasContext?: (input: {
@@ -69,7 +73,7 @@ export interface LoomWorkflowRunnerDeps {
     imagePath?: string;
     kind: LoomWorkflowArtifactModality;
     deliverToCanvas?: boolean;
-  }) => Promise<{ path?: string; assetId?: string }>;
+  }) => Promise<{ path?: string; assetId?: string; cardId?: string }>;
   readonly writeWorkspaceFile?: (input: {
     agentId: string;
     path: string;
@@ -92,6 +96,86 @@ export interface LoomWorkflowRunnerDeps {
     url: string;
     payload: Record<string, unknown>;
   }) => Promise<{ status: number }>;
+  readonly runBrowserAction?: (input: {
+    url?: string;
+    action?: "open" | "snapshot" | "extract" | "screenshot";
+    instruction?: string;
+    agentId: string;
+    projectId?: string;
+  }) => Promise<{ text: string; url?: string; screenshotPath?: string; cardId?: string }>;
+  readonly invokeTool?: (input: {
+    toolName: string;
+    args: Record<string, unknown>;
+    agentId: string;
+    projectId?: string;
+  }) => Promise<{ text: string; data?: unknown }>;
+  readonly executeCanvasOp?: (input: {
+    operation: string;
+    args: Record<string, unknown>;
+    agentId: string;
+    projectId?: string;
+  }) => Promise<{ text: string; cardId?: string; data?: unknown }>;
+  /** Optional lookup of disabled skill names for a target bot so workflows honor `bot-skills.json`. */
+  readonly getDisabledSkillsForAgent?: (agentId: string) => ReadonlySet<string>;
+  readonly locale?: string | null | undefined;
+}
+
+const MAX_SUBWORKFLOW_DEPTH = 3;
+
+function resolveWorkflowTemplate(
+  tpl: string,
+  workflow: LoomWorkflowDefinition,
+  stepRuns: Readonly<Record<string, LoomWorkflowStepRun>>,
+  fallbackInput: string,
+): string {
+  let resolved = tpl;
+  for (const otherNode of workflow.nodes) {
+    const otherStep = stepRuns[otherNode.id];
+    if (!otherStep || otherStep.status !== "succeeded") continue;
+    const otherOut = otherStep.outputText?.trim() || "";
+    if (resolved.includes(`{{${otherNode.id}.output}}`)) {
+      resolved = resolved.replaceAll(`{{${otherNode.id}.output}}`, otherOut);
+    }
+    if (otherNode.title && resolved.includes(`@${otherNode.title}`)) {
+      resolved = resolved.replaceAll(
+        `@${otherNode.title}`,
+        otherOut ? `「${otherNode.title}」产出（${otherOut.slice(0, 600)}）` : `「${otherNode.title}」`,
+      );
+    }
+  }
+  if (resolved.includes("{{prev}}")) {
+    resolved = resolved.replaceAll("{{prev}}", fallbackInput);
+  }
+  if (resolved.includes("{{input}}")) {
+    resolved = resolved.replaceAll("{{input}}", fallbackInput);
+  }
+  return resolved;
+}
+
+function interpolateRecordStrings(
+  rawArgs: unknown,
+  workflow: LoomWorkflowDefinition,
+  stepRuns: Readonly<Record<string, LoomWorkflowStepRun>>,
+  fallbackInput: string,
+): Record<string, unknown> {
+  if (!rawArgs || typeof rawArgs !== "object" || Array.isArray(rawArgs)) return {};
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(rawArgs as Record<string, unknown>)) {
+    if (typeof v === "string") {
+      out[k] = resolveWorkflowTemplate(v, workflow, stepRuns, fallbackInput);
+    } else if (Array.isArray(v)) {
+      out[k] = v.map((item) =>
+        typeof item === "string"
+          ? resolveWorkflowTemplate(item, workflow, stepRuns, fallbackInput)
+          : item,
+      );
+    } else if (v && typeof v === "object") {
+      out[k] = interpolateRecordStrings(v, workflow, stepRuns, fallbackInput);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
 }
 
 function asString(value: unknown, fallback = ""): string {
@@ -182,9 +266,16 @@ function formatUpstreamContext(
   node: LoomWorkflowNode,
   workflow: LoomWorkflowDefinition,
   stepRuns: Readonly<Record<string, LoomWorkflowStepRun>>,
-): { text: string; imagePaths: string[]; assetIds: string[]; lastImageUrl?: string } {
+): {
+  text: string;
+  rawText: string;
+  imagePaths: string[];
+  assetIds: string[];
+  lastImageUrl?: string;
+} {
   const incomingEdges = workflow.edges.filter((e) => e.target === node.id);
   const parts: string[] = [];
+  const rawParts: string[] = [];
   const imagePaths: string[] = [];
   const assetIds: string[] = [];
   let lastImageUrl: string | undefined;
@@ -195,7 +286,9 @@ function formatUpstreamContext(
     if (!srcNode || !srcRun || srcRun.status !== "succeeded") continue;
 
     if (srcRun.outputText?.trim()) {
-      parts.push(`【来自「${srcNode.title}」】\n${srcRun.outputText.trim()}`);
+      const trimmed = srcRun.outputText.trim();
+      parts.push(`【来自「${srcNode.title}」】\n${trimmed}`);
+      rawParts.push(trimmed);
     }
     if (srcRun.outputPath) {
       if (/\.(png|jpe?g|webp|gif)$/i.test(srcRun.outputPath)) {
@@ -214,10 +307,39 @@ function formatUpstreamContext(
 
   return {
     text: parts.join("\n\n"),
+    rawText: rawParts.join("\n\n"),
     imagePaths,
     assetIds,
     ...(lastImageUrl ? { lastImageUrl } : {}),
   };
+}
+
+function parseCanvasFormPayload(
+  raw: string | undefined,
+): { brief: string; fields: Record<string, string> } | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("{")) return null;
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      __canvasForm?: unknown;
+      brief?: unknown;
+      fields?: unknown;
+    };
+    if (parsed.__canvasForm !== true) return null;
+    const fields: Record<string, string> = {};
+    if (parsed.fields && typeof parsed.fields === "object" && !Array.isArray(parsed.fields)) {
+      for (const [k, v] of Object.entries(parsed.fields as Record<string, unknown>)) {
+        if (typeof v === "string" && v.trim()) fields[k] = v.trim();
+      }
+    }
+    return {
+      brief: typeof parsed.brief === "string" ? parsed.brief.trim() : "",
+      fields,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -228,20 +350,75 @@ export class LoomWorkflowRunner {
   readonly #deps: LoomWorkflowRunnerDeps;
   readonly #aborts = new Map<string, AbortController>();
   readonly #activeExecutions = new Map<string, Promise<void>>();
+  readonly #skipCanvasDeliveryRuns = new Set<string>();
+  readonly #runLocales = new Map<string, string | null | undefined>();
+  readonly #subworkflowTrails = new Map<
+    string,
+    { readonly depth: number; readonly visited: ReadonlySet<string> }
+  >();
 
   constructor(deps: LoomWorkflowRunnerDeps) {
     this.#deps = deps;
   }
 
-  startRun(workflowId: string, input?: LoomWorkflowRunStartInput): LoomWorkflowRun {
+  #localeFor(runId?: string, override?: string | null): string | null | undefined {
+    if (override !== undefined) return override;
+    if (runId && this.#runLocales.has(runId)) return this.#runLocales.get(runId);
+    return this.#deps.locale;
+  }
+
+  startRun(
+    workflowId: string,
+    input?: LoomWorkflowRunStartInput,
+    locale?: string | null,
+  ): LoomWorkflowRun {
+    return this.#startRunInternal(workflowId, input, undefined, locale);
+  }
+
+  #startRunInternal(
+    workflowId: string,
+    input?: LoomWorkflowRunStartInput,
+    trail?: { readonly depth: number; readonly visited: ReadonlySet<string> },
+    locale?: string | null,
+  ): LoomWorkflowRun {
+    const effectiveLocale = this.#localeFor(undefined, locale);
     const workflow = this.#deps.store.get(workflowId);
     if (!workflow) {
-      throw new Error(`Workflow not found: ${workflowId}`);
+      throw new Error(
+        pickLoomText(
+          effectiveLocale,
+          `未找到工作流：${workflowId}`,
+          `Workflow not found: ${workflowId}`,
+        ),
+      );
     }
     const now = Date.now();
     const stepRuns: Record<string, LoomWorkflowStepRun> = {};
+    const fromNodeId =
+      input?.fromNodeId &&
+      workflow.nodes.some((n) => n.id === input.fromNodeId && n.kind !== "note")
+        ? input.fromNodeId
+        : undefined;
+    const targetDownstream = fromNodeId
+      ? collectDownstreamIds(
+          [fromNodeId],
+          workflow.edges,
+          findBackEdgeIds(workflow.nodes, workflow.edges),
+        )
+      : null;
+    const priorRun = fromNodeId ? this.#deps.store.listRuns(workflow.id, 1)[0] : undefined;
+
     for (const node of workflow.nodes) {
       if (node.kind === "note") continue;
+      if (targetDownstream && !targetDownstream.has(node.id)) {
+        const prevStep = priorRun?.stepRuns[node.id];
+        if (prevStep && prevStep.status === "succeeded") {
+          stepRuns[node.id] = { ...prevStep };
+        } else {
+          stepRuns[node.id] = { nodeId: node.id, status: "skipped", finishedAt: now };
+        }
+        continue;
+      }
       stepRuns[node.id] = { nodeId: node.id, status: "pending" };
     }
 
@@ -252,27 +429,57 @@ export class LoomWorkflowRunner {
       ...(input?.triggerInput !== undefined ? { triggerInput: input.triggerInput } : {}),
       ...(input?.agentId !== undefined ? { agentId: input.agentId } : {}),
       ...(input?.projectId !== undefined ? { projectId: input.projectId } : {}),
+      ...(input?.skipCanvasDelivery ? { skipCanvasDelivery: true } : {}),
       waitingNodeId: null,
       stepRuns,
       startedAt: now,
     };
     this.#deps.store.saveRun(run);
+    this.#subworkflowTrails.set(
+      run.id,
+      trail ?? { depth: 0, visited: new Set([workflow.id]) },
+    );
+    if (locale !== undefined) {
+      this.#runLocales.set(run.id, locale);
+    }
+    if (input?.skipCanvasDelivery) {
+      this.#skipCanvasDeliveryRuns.add(run.id);
+    }
     this.#launchExecution(run.id);
     return run;
   }
 
-  rerunStep(runId: string, nodeId: string, cascade = true): LoomWorkflowRun {
+  rerunStep(
+    runId: string,
+    nodeId: string,
+    cascade = true,
+    locale?: string | null,
+  ): LoomWorkflowRun {
+    const effectiveLocale = this.#localeFor(runId, locale);
     const run = this.#deps.store.getRun(runId);
-    if (!run) throw new Error(`Workflow run not found: ${runId}`);
-    const workflow = this.#deps.store.get(run.workflowId);
-    if (!workflow) throw new Error(`Workflow not found: ${run.workflowId}`);
-    if (!workflow.nodes.some((n) => n.id === nodeId)) {
-      throw new Error(`Node not found in workflow: ${nodeId}`);
+    if (!run) {
+      throw new Error(
+        pickLoomText(effectiveLocale, `未找到工作流运行记录：${runId}`, `Workflow run not found: ${runId}`),
+      );
     }
+    const workflow = this.#deps.store.get(run.workflowId);
+    if (!workflow) {
+      throw new Error(
+        pickLoomText(effectiveLocale, `未找到工作流：${run.workflowId}`, `Workflow not found: ${run.workflowId}`),
+      );
+    }
+    if (!workflow.nodes.some((n) => n.id === nodeId)) {
+      throw new Error(
+        pickLoomText(
+          effectiveLocale,
+          `工作流中未找到节点：${nodeId}`,
+          `Node not found in workflow: ${nodeId}`,
+        ),
+      );
+    }
+    if (locale !== undefined) this.#runLocales.set(runId, locale);
 
-    const resetIds = cascade
-      ? collectDownstreamIds([nodeId], workflow.edges)
-      : new Set([nodeId]);
+    const resetIds = cascade ? collectDownstreamIds([nodeId], workflow.edges) : new Set([nodeId]);
     const nextSteps: Record<string, LoomWorkflowStepRun> = { ...run.stepRuns };
     for (const id of resetIds) {
       const node = workflow.nodes.find((n) => n.id === id);
@@ -297,13 +504,28 @@ export class LoomWorkflowRunner {
     runId: string,
     nodeId: string,
     input: LoomWorkflowApprovalSubmitInput,
+    locale?: string | null,
   ): LoomWorkflowRun {
+    const effectiveLocale = this.#localeFor(runId, locale);
     const run = this.#deps.store.getRun(runId);
-    if (!run) throw new Error(`Workflow run not found: ${runId}`);
+    if (!run) {
+      throw new Error(
+        pickLoomText(effectiveLocale, `未找到工作流运行记录：${runId}`, `Workflow run not found: ${runId}`),
+      );
+    }
     const workflow = this.#deps.store.get(run.workflowId);
-    if (!workflow) throw new Error(`Workflow not found: ${run.workflowId}`);
+    if (!workflow) {
+      throw new Error(
+        pickLoomText(effectiveLocale, `未找到工作流：${run.workflowId}`, `Workflow not found: ${run.workflowId}`),
+      );
+    }
     const existingStep = run.stepRuns[nodeId];
-    if (!existingStep) throw new Error(`Step run not found: ${nodeId}`);
+    if (!existingStep) {
+      throw new Error(
+        pickLoomText(effectiveLocale, `未找到步骤记录：${nodeId}`, `Step run not found: ${nodeId}`),
+      );
+    }
+    if (locale !== undefined) this.#runLocales.set(runId, locale);
 
     if (input.regenerate) {
       const incomingSources = workflow.edges
@@ -313,7 +535,12 @@ export class LoomWorkflowRunner {
       const backEdges = findBackEdgeIds(workflow.nodes, workflow.edges);
       const resetIds = collectDownstreamIds(resetRoots, workflow.edges, backEdges);
       const feedbackText =
-        input.customNote?.trim() || "请换一种视觉角度或表达方向重新生成方案。";
+        input.customNote?.trim() ||
+        pickLoomText(
+          effectiveLocale,
+          "请换一种视觉角度或表达方向重新生成方案。",
+          "Please regenerate the proposal with a different visual angle or creative direction.",
+        );
       const nextSteps: Record<string, LoomWorkflowStepRun> = { ...run.stepRuns };
 
       for (const id of resetIds) {
@@ -342,40 +569,54 @@ export class LoomWorkflowRunner {
     }
 
     const summaryLines: string[] = [];
+    const sep = pickLoomText(effectiveLocale, "、", ", ");
+    const colon = pickLoomText(effectiveLocale, "：", ": ");
     if (input.skipped) {
-      summaryLines.push("用户已跳过人工确认，按默认方案继续推进。");
+      summaryLines.push(
+        pickLoomText(
+          effectiveLocale,
+          "用户已跳过人工确认，按默认方案继续推进。",
+          "Approval skipped by user; continuing with default plan.",
+        ),
+      );
     } else {
       const questions = existingStep.approvalQuestions ?? [];
       for (const q of questions) {
         const multi = input.multiAnswers?.[q.id];
         if (multi && multi.length > 0) {
-          summaryLines.push(`- ${q.title}：${multi.join("、")}`);
+          summaryLines.push(`- ${q.title}${colon}${multi.join(sep)}`);
           continue;
         }
         const chosen = input.answers?.[q.id];
-        if (chosen) summaryLines.push(`- ${q.title}：${chosen}`);
+        if (chosen) summaryLines.push(`- ${q.title}${colon}${chosen}`);
       }
       if (summaryLines.length === 0) {
         if (input.multiAnswers) {
           for (const [k, vals] of Object.entries(input.multiAnswers)) {
-            if (vals.length > 0) summaryLines.push(`- ${k}：${vals.join("、")}`);
+            if (vals.length > 0) summaryLines.push(`- ${k}${colon}${vals.join(sep)}`);
           }
         }
         if (input.answers) {
           for (const [k, v] of Object.entries(input.answers)) {
-            if (v) summaryLines.push(`- ${k}：${v}`);
+            if (v) summaryLines.push(`- ${k}${colon}${v}`);
           }
         }
       }
       if (input.customNote?.trim()) {
-        summaryLines.push(`补充要求：${input.customNote.trim()}`);
+        summaryLines.push(
+          pickLoomText(
+            effectiveLocale,
+            `补充要求：${input.customNote.trim()}`,
+            `Additional notes: ${input.customNote.trim()}`,
+          ),
+        );
       }
     }
 
     const mergedAnswers: Record<string, string> = { ...(input.answers ?? {}) };
     if (input.multiAnswers) {
       for (const [k, vals] of Object.entries(input.multiAnswers)) {
-        if (vals.length > 0) mergedAnswers[k] = vals.join("、");
+        if (vals.length > 0) mergedAnswers[k] = vals.join(sep);
       }
     }
 
@@ -386,7 +627,9 @@ export class LoomWorkflowRunner {
         status: "succeeded",
         finishedAt: Date.now(),
         ...(Object.keys(mergedAnswers).length > 0 ? { approvalAnswers: mergedAnswers } : {}),
-        outputText: summaryLines.join("\n") || "用户已确认继续。",
+        outputText:
+          summaryLines.join("\n") ||
+          pickLoomText(effectiveLocale, "用户已确认继续。", "Approved by user to continue."),
       },
     };
 
@@ -442,6 +685,12 @@ export class LoomWorkflowRunner {
     const exec = this.#executeFrom(runId, controller.signal).finally(() => {
       this.#aborts.delete(runId);
       this.#activeExecutions.delete(runId);
+      const latest = this.#deps.store.getRun(runId);
+      if (latest && latest.status !== "running" && latest.status !== "waiting") {
+        this.#skipCanvasDeliveryRuns.delete(runId);
+        this.#subworkflowTrails.delete(runId);
+        this.#runLocales.delete(runId);
+      }
     });
     this.#activeExecutions.set(runId, exec);
   }
@@ -452,6 +701,7 @@ export class LoomWorkflowRunner {
     const workflow = this.#deps.store.get(initialRun.workflowId);
     if (!workflow) return;
 
+    const effectiveLocale = this.#localeFor(runId);
     const executableNodes = workflow.nodes.filter((n) => n.kind !== "note");
     const backEdgeIds = findBackEdgeIds(executableNodes, workflow.edges);
     const stepRuns: Record<string, LoomWorkflowStepRun> = { ...initialRun.stepRuns };
@@ -498,10 +748,13 @@ export class LoomWorkflowRunner {
             return true;
           });
 
-          if (activeIncoming.length === 0 && incoming.every((e) => {
-            const s = stepRuns[e.source]?.status;
-            return s === "succeeded" || s === "skipped" || s === "failed" || s === "cancelled";
-          })) {
+          if (
+            activeIncoming.length === 0 &&
+            incoming.every((e) => {
+              const s = stepRuns[e.source]?.status;
+              return s === "succeeded" || s === "skipped" || s === "failed" || s === "cancelled";
+            })
+          ) {
             stepRuns[node.id] = {
               nodeId: node.id,
               status: "skipped",
@@ -539,7 +792,13 @@ export class LoomWorkflowRunner {
           if (failedStep) {
             persistRun("failed", {
               finishedAt: Date.now(),
-              error: failedStep.error || "部分工作流节点执行失败",
+              error:
+                failedStep.error ||
+                pickLoomText(
+                  effectiveLocale,
+                  "部分工作流节点执行失败",
+                  "One or more workflow nodes failed",
+                ),
             });
           } else {
             persistRun("succeeded", { finishedAt: Date.now() });
@@ -548,8 +807,7 @@ export class LoomWorkflowRunner {
         }
 
         // Prioritize non-approval nodes before waiting at an approval gate in the same wave
-        const nextNode =
-          readyNodes.find((n) => n.kind !== "approval") ?? readyNodes[0]!;
+        const nextNode = readyNodes.find((n) => n.kind !== "approval") ?? readyNodes[0]!;
 
         const priorFeedback = stepRuns[nextNode.id]?.outputText?.trim();
         const prevLoopCount = stepRuns[nextNode.id]?.loopCount ?? 0;
@@ -584,7 +842,13 @@ export class LoomWorkflowRunner {
         if (result.status === "failed") {
           persistRun("failed", {
             finishedAt: Date.now(),
-            error: result.error || `节点「${nextNode.title}」执行失败`,
+            error:
+              result.error ||
+              pickLoomText(
+                effectiveLocale,
+                `节点「${nextNode.title}」执行失败`,
+                `Node "${nextNode.title}" failed`,
+              ),
           });
           return;
         }
@@ -599,9 +863,7 @@ export class LoomWorkflowRunner {
           );
           if (matchedLoopEdges.length > 0) {
             const rawMax =
-              typeof nextNode.config.maxLoops === "number"
-                ? nextNode.config.maxLoops
-                : 2;
+              typeof nextNode.config.maxLoops === "number" ? nextNode.config.maxLoops : 2;
             const maxLoops = rawMax <= 0 ? 5 : Math.min(10, rawMax);
             if (prevLoopCount < maxLoops) {
               const nextLoopCount = prevLoopCount + 1;
@@ -622,7 +884,9 @@ export class LoomWorkflowRunner {
                     nodeId: rid,
                     status: "pending",
                     ...(isDirectTarget && result.outputText
-                      ? { outputText: `【条件退回第 ${nextLoopCount} 次修改意见】\n${result.outputText}` }
+                      ? {
+                          outputText: `【条件退回第 ${nextLoopCount} 次修改意见】\n${result.outputText}`,
+                        }
                       : {}),
                   };
                 }
@@ -657,12 +921,16 @@ export class LoomWorkflowRunner {
   ): Promise<LoomWorkflowStepRun> {
     const startedAt = stepRuns[node.id]?.startedAt ?? Date.now();
     const upstream = formatUpstreamContext(node, workflow, stepRuns);
+    const locale = this.#localeFor(run.id);
 
     try {
       switch (node.kind) {
         case "trigger": {
+          const canvasPayload = parseCanvasFormPayload(run.triggerInput);
           const baseText =
-            run.triggerInput?.trim() || asString(node.config.defaultInput).trim() || "手动触发工作流";
+            (canvasPayload ? canvasPayload.brief : run.triggerInput?.trim()) ||
+            asString(node.config.defaultInput).trim() ||
+            pickLoomText(locale, "手动触发工作流", "Manual workflow trigger");
           let fullText = baseText;
           if (node.config.includeCanvasContext === true && this.#deps.readCanvasContext) {
             const ctx = await this.#deps
@@ -686,7 +954,9 @@ export class LoomWorkflowRunner {
 
         case "asset": {
           const assetIds = Array.isArray(node.config.assetIds)
-            ? node.config.assetIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+            ? node.config.assetIds.filter(
+                (id): id is string => typeof id === "string" && id.trim().length > 0,
+              )
             : [];
           const textParts: string[] = [];
           const imagePaths: string[] = [];
@@ -718,6 +988,12 @@ export class LoomWorkflowRunner {
             if (info.imagePath) imagePaths.push(info.imagePath);
           }
 
+          const canvasPayload = parseCanvasFormPayload(run.triggerInput);
+          const canvasFieldText = canvasPayload?.fields[node.id]?.trim();
+          if (canvasFieldText) {
+            textParts.push(canvasFieldText);
+          }
+
           let inlineText = asString(node.config.text).trim();
           if (inlineText) {
             for (const [alias, name] of aliasToName.entries()) {
@@ -731,7 +1007,9 @@ export class LoomWorkflowRunner {
             status: "succeeded",
             startedAt,
             finishedAt: Date.now(),
-            outputText: textParts.join("\n") || "参考素材节点已就绪",
+            outputText:
+              textParts.join("\n") ||
+              pickLoomText(locale, "参考素材节点已就绪", "Reference asset node ready"),
             ...(resolvedIds.length > 0 ? { outputAssetIds: resolvedIds } : {}),
             ...(imagePaths[0] ? { outputPath: imagePaths[0] } : {}),
           };
@@ -739,15 +1017,25 @@ export class LoomWorkflowRunner {
 
         case "llm": {
           const sys = asString(node.config.system).trim();
-          const executionMode =
-            node.config.executionMode === "agent" ? "agent" : "model";
+          const executionMode = node.config.executionMode === "agent" ? "agent" : "model";
           const targetAgentId = asString(node.config.agentId).trim() || run.agentId;
           const targetModel = asString(node.config.model).trim() || undefined;
+          const disabledSkillSet =
+            targetAgentId && this.#deps.getDisabledSkillsForAgent
+              ? this.#deps.getDisabledSkillsForAgent(targetAgentId)
+              : null;
           const mountedSkills = Array.isArray(node.config.skills)
-            ? node.config.skills.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+            ? node.config.skills.filter(
+                (s): s is string =>
+                  typeof s === "string" &&
+                  s.trim().length > 0 &&
+                  !(disabledSkillSet && disabledSkillSet.has(s.trim())),
+              )
             : [];
           const mountedAssetIds = Array.isArray(node.config.assetIds)
-            ? node.config.assetIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+            ? node.config.assetIds.filter(
+                (id): id is string => typeof id === "string" && id.trim().length > 0,
+              )
             : [];
 
           const mountedNotes: string[] = [];
@@ -779,7 +1067,9 @@ export class LoomWorkflowRunner {
             if (otherNode.title && tpl.includes(`@${otherNode.title}`)) {
               tpl = tpl.replaceAll(
                 `@${otherNode.title}`,
-                otherOut ? `「${otherNode.title}」产出（${otherOut.slice(0, 600)}）` : `「${otherNode.title}」`,
+                otherOut
+                  ? `「${otherNode.title}」产出（${otherOut.slice(0, 600)}）`
+                  : `「${otherNode.title}」`,
               );
             }
           }
@@ -796,7 +1086,9 @@ export class LoomWorkflowRunner {
           const sections: string[] = [];
           if (sys) sections.push(sys);
           if (mountedSkills.length > 0) {
-            sections.push(`【已挂载技能与方法论】\n${mountedSkills.map((s) => `- ${s}`).join("\n")}`);
+            sections.push(
+              `【已挂载技能与方法论】\n${mountedSkills.map((s) => `- ${s}`).join("\n")}`,
+            );
           }
           if (mountedNotes.length > 0) {
             sections.push(`【已指定参考资料】\n${mountedNotes.join("\n")}`);
@@ -816,6 +1108,8 @@ export class LoomWorkflowRunner {
               executionMode,
               ...(targetAgentId ? { agentId: targetAgentId } : {}),
               ...(targetModel ? { model: targetModel } : {}),
+              maxTokens: 4096,
+              timeoutMs: 90_000,
             },
           );
           if (signal.aborted) {
@@ -851,7 +1145,10 @@ export class LoomWorkflowRunner {
                 .filter((r) => r && typeof r.id === "string" && r.id.trim().length > 0)
                 .map((r) => ({
                   id: (r.id as string).trim(),
-                  label: typeof r.label === "string" && r.label.trim() ? r.label.trim() : (r.id as string).trim(),
+                  label:
+                    typeof r.label === "string" && r.label.trim()
+                      ? r.label.trim()
+                      : (r.id as string).trim(),
                   condition: typeof r.condition === "string" ? r.condition.trim() : "",
                 }))
             : [];
@@ -878,27 +1175,30 @@ export class LoomWorkflowRunner {
               startedAt,
               finishedAt: Date.now(),
               branchTaken: matched.id,
-              outputText: parsed?.reason?.trim() || `命中路线：${matched.label}`,
+              outputText:
+                parsed?.reason?.trim() ||
+                pickLoomText(locale, `命中路线：${matched.label}`, `Matched route: ${matched.label}`),
             };
           }
 
           const rule = asString(node.config.rule).trim() || "内容是否满足继续执行的条件？";
           const evalPrompt = [
-            "请根据给定输入内容严格判断条件是否成立，仅输出一行 JSON，格式为 {\"branch\":\"yes\",\"reason\":\"一句话原因\"} 或 {\"branch\":\"no\",\"reason\":\"一句话原因\"}。",
+            '请根据给定输入内容严格判断条件是否成立，仅输出一行 JSON，格式为 {"branch":"yes","reason":"一句话原因"} 或 {"branch":"no","reason":"一句话原因"}。',
             `判断规则：${rule}`,
             `输入内容：\n${upstream.text || "(空)"}`,
           ].join("\n\n");
           const raw = await this.#deps.runLlmPrompt(evalPrompt, undefined, llmOpts);
           const parsed = parseJsonObject<{ branch?: string; reason?: string }>(raw);
-          const branchTaken: LoomWorkflowBranch =
-            parsed?.branch === "no" ? "no" : "yes";
+          const branchTaken: LoomWorkflowBranch = parsed?.branch === "no" ? "no" : "yes";
           return {
             nodeId: node.id,
             status: "succeeded",
             startedAt,
             finishedAt: Date.now(),
             branchTaken,
-            outputText: parsed?.reason?.trim() || `分支结果：${branchTaken}`,
+            outputText:
+              parsed?.reason?.trim() ||
+              pickLoomText(locale, `分支结果：${branchTaken}`, `Branch result: ${branchTaken}`),
           };
         }
 
@@ -935,9 +1235,10 @@ export class LoomWorkflowRunner {
             ].join("\n\n");
             try {
               const rawQ = await this.#deps.runLlmPrompt(genPrompt);
-              const parsed = parseJsonObject<
-                Array<{ id?: string; title?: string; type?: string; options?: unknown[] }>
-              >(rawQ);
+              const parsed =
+                parseJsonObject<
+                  Array<{ id?: string; title?: string; type?: string; options?: unknown[] }>
+                >(rawQ);
               if (Array.isArray(parsed) && parsed.length > 0) {
                 const valid = parsed
                   .filter((q) => typeof q?.title === "string")
@@ -972,9 +1273,20 @@ export class LoomWorkflowRunner {
             questions = [
               {
                 id: "q-confirm",
-                title: "是否确认按当前上游方案继续下游产出？",
+                title: pickLoomText(
+                  locale,
+                  "是否确认按当前上游方案继续下游产出？",
+                  "Confirm continuing downstream generation with the current upstream proposal?",
+                ),
                 type: typeList[0],
-                options: typeList[0] === "text" ? [] : ["确认继续", "微调风格后继续"],
+                options:
+                  typeList[0] === "text"
+                    ? []
+                    : pickLoomText(
+                        locale,
+                        ["确认继续", "微调风格后继续"],
+                        ["Confirm & Continue", "Adjust Style & Continue"],
+                      ),
                 ...(allowOther ? { allowOther: true } : {}),
               },
             ];
@@ -1007,9 +1319,13 @@ export class LoomWorkflowRunner {
             rawKind === "slides"
               ? rawKind
               : "document";
-          const title = asString(node.config.title).trim() || node.title || "工作流产物";
+          const title =
+            asString(node.config.title).trim() ||
+            node.title ||
+            pickLoomText(locale, "工作流产物", "Workflow Artifact");
           const deliverToCanvas = node.config.deliverToCanvas !== false;
-          const tpl = asString(node.config.prompt).trim() || asString(node.config.requirements).trim();
+          const tpl =
+            asString(node.config.prompt).trim() || asString(node.config.requirements).trim();
           const composedInput = tpl
             ? tpl.includes("{{input}}")
               ? tpl.replaceAll("{{input}}", upstream.text || run.triggerInput || "")
@@ -1019,9 +1335,13 @@ export class LoomWorkflowRunner {
           if (modality === "image" || modality === "video") {
             let mediaOutputPath: string | undefined;
             let mediaPreviewUrl: string | undefined;
-            let mediaText = `媒体提示词已就绪：\n${composedInput}`;
+            let mediaText = pickLoomText(
+              locale,
+              `媒体提示词已就绪：\n${composedInput}`,
+              `Media prompt ready:\n${composedInput}`,
+            );
 
-            if (this.#deps.generateMedia && run.agentId) {
+            if (this.#deps.generateMedia) {
               const durationNum =
                 typeof node.config.length === "number"
                   ? node.config.length
@@ -1029,7 +1349,7 @@ export class LoomWorkflowRunner {
                     ? node.config.duration
                     : undefined;
               const mediaRes = await this.#deps.generateMedia({
-                agentId: run.agentId,
+                agentId: run.agentId || "default",
                 surface: modality,
                 prompt: composedInput,
                 ...(asString(node.config.aspect) ? { aspect: asString(node.config.aspect) } : {}),
@@ -1046,10 +1366,18 @@ export class LoomWorkflowRunner {
               });
               mediaOutputPath = mediaRes.outputPath;
               mediaPreviewUrl = mediaRes.previewUrl;
-              mediaText = mediaOutputPath ? `已生成产物：${mediaOutputPath}` : "媒体生成任务已完成";
+              mediaText = mediaOutputPath
+                ? pickLoomText(
+                    locale,
+                    `已生成产物：${mediaOutputPath}`,
+                    `Generated artifact: ${mediaOutputPath}`,
+                  )
+                : pickLoomText(locale, "媒体生成任务已完成", "Media generation completed");
             }
 
             if (deliverToCanvas && this.#deps.saveArtifactToCanvas && mediaOutputPath) {
+              const skipCanvas =
+                Boolean(run.skipCanvasDelivery) || this.#skipCanvasDeliveryRuns.has(run.id);
               const saved = await this.#deps.saveArtifactToCanvas({
                 agentId: run.agentId || "default",
                 ...(run.projectId ? { projectId: run.projectId } : {}),
@@ -1057,7 +1385,7 @@ export class LoomWorkflowRunner {
                 content: mediaText,
                 imagePath: mediaOutputPath,
                 kind: modality,
-                deliverToCanvas: true,
+                deliverToCanvas: !skipCanvas,
               });
               const outAssetIds = saved.assetId
                 ? Array.from(new Set([...upstream.assetIds, saved.assetId]))
@@ -1069,6 +1397,7 @@ export class LoomWorkflowRunner {
                 finishedAt: Date.now(),
                 outputText: mediaText,
                 outputPath: saved.path || mediaOutputPath,
+                ...(saved.cardId ? { outputCanvasCardId: saved.cardId } : {}),
                 ...(mediaPreviewUrl ? { outputImageUrl: mediaPreviewUrl } : {}),
                 ...(outAssetIds.length > 0 ? { outputAssetIds: outAssetIds } : {}),
               };
@@ -1098,7 +1427,7 @@ export class LoomWorkflowRunner {
                   : "篇幅标准：结构完整、层次清晰。";
             const modalityPrompt =
               modality === "webpage"
-                ? `请生成完整的单文件 HTML 互动网页（含现代排版 CSS），直接输出 HTML 代码：\n${detailHint}\n\n标题：${title}\n需求与上游内容：\n${composedInput}`
+                ? `请生成一个完整、可直接渲染的单文件 HTML 互动网页（从 <!DOCTYPE html> 到 </html> 完整闭合，CSS 保持精炼紧凑，确保 body 内容与交互模块完整呈现），直接输出 HTML 代码，不要包裹解释文字：\n${detailHint}\n\n标题：${title}\n需求与上游内容：\n${composedInput}`
                 : modality === "whiteboard"
                   ? `请生成清晰的白板思维导图 / 推演结构（使用 Markdown 层级大纲与分组）：\n${detailHint}\n\n主题：${title}\n输入：\n${composedInput}`
                   : modality === "slides"
@@ -1107,6 +1436,10 @@ export class LoomWorkflowRunner {
             finalContent = await this.#deps.runLlmPrompt(
               modalityPrompt,
               upstream.imagePaths.length > 0 ? upstream.imagePaths : undefined,
+              {
+                maxTokens: modality === "webpage" || modality === "slides" ? 12000 : 4096,
+                timeoutMs: modality === "webpage" || modality === "slides" ? 120_000 : 90_000,
+              },
             );
             if (modality === "webpage") {
               finalContent = stripCodeFences(finalContent);
@@ -1124,6 +1457,8 @@ export class LoomWorkflowRunner {
             };
           }
 
+          const skipCanvas =
+            Boolean(run.skipCanvasDelivery) || this.#skipCanvasDeliveryRuns.has(run.id);
           const saved = await this.#deps.saveArtifactToCanvas({
             agentId: run.agentId || "default",
             ...(run.projectId ? { projectId: run.projectId } : {}),
@@ -1131,7 +1466,7 @@ export class LoomWorkflowRunner {
             content: finalContent,
             ...(upstream.imagePaths[0] ? { imagePath: upstream.imagePaths[0] } : {}),
             kind: modality,
-            deliverToCanvas: true,
+            deliverToCanvas: !skipCanvas,
           });
           const outAssetIds = saved.assetId
             ? Array.from(new Set([...upstream.assetIds, saved.assetId]))
@@ -1141,8 +1476,9 @@ export class LoomWorkflowRunner {
             status: "succeeded",
             startedAt,
             finishedAt: Date.now(),
-            outputText: saved.path ? `已写入画布并同步：${saved.path}` : finalContent,
+            outputText: finalContent,
             ...(saved.path ? { outputPath: saved.path } : {}),
+            ...(saved.cardId ? { outputCanvasCardId: saved.cardId } : {}),
             ...(outAssetIds.length > 0 ? { outputAssetIds: outAssetIds } : {}),
           };
         }
@@ -1151,7 +1487,11 @@ export class LoomWorkflowRunner {
           const target = asString(node.config.target, "notify");
           const msg =
             asString(node.config.message).trim() ||
-            `工作流「${workflow.name}」执行完成`;
+            pickLoomText(
+              locale,
+              `工作流「${workflow.name}」执行完成`,
+              `Workflow "${workflow.name}" completed`,
+            );
           const fullText = upstream.text ? `${msg}\n\n${upstream.text}` : msg;
 
           if (target === "file" && this.#deps.writeWorkspaceFile) {
@@ -1173,13 +1513,18 @@ export class LoomWorkflowRunner {
               startedAt,
               finishedAt: Date.now(),
               outputPath: saved.path,
-              outputText: `已保存为文件并同步资料库：${saved.path}`,
+              outputText: pickLoomText(
+                locale,
+                `已保存为文件并同步资料库：${saved.path}`,
+                `Saved to file and synced to library: ${saved.path}`,
+              ),
               ...(outAssetIds.length > 0 ? { outputAssetIds: outAssetIds } : {}),
             };
           }
 
           if (target === "channel" && this.#deps.deliverChannelMessage) {
-            const targetBotId = asString(node.config.targetBotId).trim() || run.agentId || "default";
+            const targetBotId =
+              asString(node.config.targetBotId).trim() || run.agentId || "default";
             const delivered = await this.#deps.deliverChannelMessage({
               targetBotId,
               message: fullText,
@@ -1191,13 +1536,20 @@ export class LoomWorkflowRunner {
               startedAt,
               finishedAt: Date.now(),
               outputText:
-                delivered.summary || `已投递到对话频道（助手 ${targetBotId}）：\n${fullText.slice(0, 240)}`,
+                delivered.summary ||
+                pickLoomText(
+                  locale,
+                  `已投递到对话频道（助手 ${targetBotId}）：\n${fullText.slice(0, 240)}`,
+                  `Delivered to chat channel (assistant ${targetBotId}):\n${fullText.slice(0, 240)}`,
+                ),
             };
           }
 
           if (target === "messaging") {
             const rawIds = Array.isArray(node.config.channelIds)
-              ? node.config.channelIds.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+              ? node.config.channelIds.filter(
+                  (item): item is string => typeof item === "string" && item.trim().length > 0,
+                )
               : [];
             const singleId = asString(node.config.channelId).trim();
             const channelIds = rawIds.length > 0 ? rawIds : singleId ? [singleId] : [];
@@ -1207,7 +1559,11 @@ export class LoomWorkflowRunner {
                 status: "failed",
                 startedAt,
                 finishedAt: Date.now(),
-                error: "请先在「设置 → 消息渠道」连接并选择推送渠道",
+                error: pickLoomText(
+                  locale,
+                  "请先在「设置 → 消息渠道」连接并选择推送渠道",
+                  "Please connect and select a notification channel in Settings → Channels first",
+                ),
               };
             }
             if (!this.#deps.deliverNotificationChannels) {
@@ -1216,7 +1572,11 @@ export class LoomWorkflowRunner {
                 status: "failed",
                 startedAt,
                 finishedAt: Date.now(),
-                error: "当前运行环境尚未挂载消息渠道投递能力",
+                error: pickLoomText(
+                  locale,
+                  "当前运行环境尚未挂载消息渠道投递能力",
+                  "Notification channel delivery is not available in the current runtime",
+                ),
               };
             }
             const delivered = await this.#deps.deliverNotificationChannels({
@@ -1232,7 +1592,10 @@ export class LoomWorkflowRunner {
                 status: "failed",
                 startedAt,
                 finishedAt: Date.now(),
-                error: delivered.errors?.join("；") || delivered.summary || "消息推送失败",
+                error:
+                  delivered.errors?.join(pickLoomText(locale, "；", "; ")) ||
+                  delivered.summary ||
+                  pickLoomText(locale, "消息推送失败", "Notification delivery failed"),
               };
             }
             return {
@@ -1252,7 +1615,7 @@ export class LoomWorkflowRunner {
                 status: "failed",
                 startedAt,
                 finishedAt: Date.now(),
-                error: "请填写 Webhook 接收地址",
+                error: pickLoomText(locale, "请填写 Webhook 接收地址", "Please provide a Webhook URL"),
               };
             }
             const payload = {
@@ -1263,19 +1626,25 @@ export class LoomWorkflowRunner {
               output: upstream.text || "",
               timestamp: Date.now(),
             };
+            const safeHookUrl = (await assertOutboundHttpUrl(url)).toString();
             const hookRes = this.#deps.sendWebhook
-              ? await this.#deps.sendWebhook({ url, payload })
-              : await fetch(url, {
+              ? await this.#deps.sendWebhook({ url: safeHookUrl, payload })
+              : await fetch(safeHookUrl, {
                   method: "POST",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify(payload),
+                  signal: AbortSignal.timeout(15_000),
                 }).then((r) => ({ status: r.status }));
             return {
               nodeId: node.id,
               status: "succeeded",
               startedAt,
               finishedAt: Date.now(),
-              outputText: `已推送至 Webhook（HTTP ${hookRes.status}）`,
+              outputText: pickLoomText(
+                locale,
+                `已推送至 Webhook（HTTP ${hookRes.status}）`,
+                `Sent to Webhook (HTTP ${hookRes.status})`,
+              ),
             };
           }
 
@@ -1285,6 +1654,298 @@ export class LoomWorkflowRunner {
             startedAt,
             finishedAt: Date.now(),
             outputText: upstream.text ? `${msg}\n\n${upstream.text.slice(0, 300)}` : msg,
+          };
+        }
+
+        case "browser": {
+          if (!this.#deps.runBrowserAction) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                "当前运行环境尚未挂载浏览器工作流节点能力",
+                "Browser workflow node capability is not available in the current runtime",
+              ),
+            };
+          }
+          const fallbackInput = upstream.rawText || run.triggerInput || "";
+          const rawUrl = asString(node.config.url).trim();
+          const url = rawUrl
+            ? resolveWorkflowTemplate(rawUrl, workflow, stepRuns, fallbackInput).trim()
+            : undefined;
+          if (url) {
+            await assertOutboundHttpUrl(url);
+          }
+          const rawAction = asString(node.config.action, "extract").trim();
+          const action: "open" | "snapshot" | "extract" | "screenshot" =
+            rawAction === "open" ||
+            rawAction === "snapshot" ||
+            rawAction === "extract" ||
+            rawAction === "screenshot"
+              ? rawAction
+              : "extract";
+          const rawInstruction = asString(node.config.instruction).trim();
+          const instruction = rawInstruction
+            ? resolveWorkflowTemplate(rawInstruction, workflow, stepRuns, fallbackInput)
+            : undefined;
+          const browserRes = await this.#deps.runBrowserAction({
+            ...(url ? { url } : {}),
+            action,
+            ...(instruction ? { instruction } : {}),
+            agentId: run.agentId || "default",
+            ...(run.projectId ? { projectId: run.projectId } : {}),
+          });
+          return {
+            nodeId: node.id,
+            status: "succeeded",
+            startedAt,
+            finishedAt: Date.now(),
+            outputText: browserRes.text,
+            ...(browserRes.screenshotPath ? { outputPath: browserRes.screenshotPath } : {}),
+            ...(browserRes.cardId ? { outputCanvasCardId: browserRes.cardId } : {}),
+            ...(upstream.assetIds.length > 0 ? { outputAssetIds: upstream.assetIds } : {}),
+          };
+        }
+
+        case "tool": {
+          if (!this.#deps.invokeTool) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                "当前运行环境尚未挂载通用工具调用节点能力",
+                "Tool invocation node capability is not available in the current runtime",
+              ),
+            };
+          }
+          const toolName = asString(node.config.toolName || node.config.tool).trim();
+          if (!toolName) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                "tool 节点缺少 toolName 配置",
+                "tool node is missing toolName configuration",
+              ),
+            };
+          }
+          if (toolName === "loom_run_workflow") {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                "tool 节点禁止递归调用 loom_run_workflow，请改用 subworkflow 节点",
+                "tool node cannot recursively invoke loom_run_workflow; use a subworkflow node instead",
+              ),
+            };
+          }
+          const fallbackInput = upstream.rawText || run.triggerInput || "";
+          const interpolatedArgs = interpolateRecordStrings(
+            node.config.args,
+            workflow,
+            stepRuns,
+            fallbackInput,
+          );
+          const toolRes = await this.#deps.invokeTool({
+            toolName,
+            args: interpolatedArgs,
+            agentId: run.agentId || "default",
+            ...(run.projectId ? { projectId: run.projectId } : {}),
+          });
+          return {
+            nodeId: node.id,
+            status: "succeeded",
+            startedAt,
+            finishedAt: Date.now(),
+            outputText: toolRes.text,
+            ...(upstream.assetIds.length > 0 ? { outputAssetIds: upstream.assetIds } : {}),
+          };
+        }
+
+        case "canvas_op": {
+          if (!this.#deps.executeCanvasOp) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                "当前运行环境尚未挂载画布操作节点能力",
+                "Canvas operation node capability is not available in the current runtime",
+              ),
+            };
+          }
+          const operation = asString(node.config.operation || node.config.action).trim();
+          if (!operation) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                "canvas_op 节点缺少 operation 配置",
+                "canvas_op node is missing operation configuration",
+              ),
+            };
+          }
+          const fallbackInput = upstream.rawText || run.triggerInput || "";
+          const interpolatedArgs = interpolateRecordStrings(
+            node.config.args ?? node.config,
+            workflow,
+            stepRuns,
+            fallbackInput,
+          );
+          const canvasRes = await this.#deps.executeCanvasOp({
+            operation,
+            args: interpolatedArgs,
+            agentId: run.agentId || "default",
+            ...(run.projectId ? { projectId: run.projectId } : {}),
+          });
+          return {
+            nodeId: node.id,
+            status: "succeeded",
+            startedAt,
+            finishedAt: Date.now(),
+            outputText: canvasRes.text,
+            ...(canvasRes.cardId ? { outputCanvasCardId: canvasRes.cardId } : {}),
+            ...(upstream.assetIds.length > 0 ? { outputAssetIds: upstream.assetIds } : {}),
+          };
+        }
+
+        case "subworkflow": {
+          const targetWorkflowId = asString(
+            node.config.workflowId || node.config.targetWorkflowId,
+          ).trim();
+          if (!targetWorkflowId) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                "subworkflow 节点缺少目标 workflowId",
+                "subworkflow node is missing target workflowId",
+              ),
+            };
+          }
+          const targetWorkflow = this.#deps.store.get(targetWorkflowId);
+          if (!targetWorkflow) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                `未找到子工作流：${targetWorkflowId}`,
+                `Subworkflow not found: ${targetWorkflowId}`,
+              ),
+            };
+          }
+          const trail = this.#subworkflowTrails.get(run.id) ?? {
+            depth: 0,
+            visited: new Set([workflow.id]),
+          };
+          if (trail.visited.has(targetWorkflowId)) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                `检测到子工作流循环引用：${targetWorkflowId}`,
+                `Cyclic subworkflow reference detected: ${targetWorkflowId}`,
+              ),
+            };
+          }
+          if (trail.depth + 1 > MAX_SUBWORKFLOW_DEPTH) {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error: pickLoomText(
+                locale,
+                `子工作流嵌套深度超过上限 (${MAX_SUBWORKFLOW_DEPTH})`,
+                `Subworkflow nesting depth exceeded limit (${MAX_SUBWORKFLOW_DEPTH})`,
+              ),
+            };
+          }
+          const fallbackInput = upstream.rawText || run.triggerInput || "";
+          const rawTriggerInput = asString(node.config.triggerInput).trim();
+          const childInput = rawTriggerInput
+            ? resolveWorkflowTemplate(rawTriggerInput, workflow, stepRuns, fallbackInput)
+            : fallbackInput;
+          const nextVisited = new Set(trail.visited);
+          nextVisited.add(targetWorkflowId);
+          const childRun = this.#startRunInternal(
+            targetWorkflowId,
+            {
+              triggerInput: childInput,
+              agentId: run.agentId,
+              ...(run.projectId ? { projectId: run.projectId } : {}),
+              ...(this.#skipCanvasDeliveryRuns.has(run.id) ? { skipCanvasDelivery: true } : {}),
+            },
+            { depth: trail.depth + 1, visited: nextVisited },
+            locale,
+          );
+          const finishedChild = await this.waitForIdle(childRun.id);
+          if (!finishedChild || finishedChild.status !== "succeeded") {
+            return {
+              nodeId: node.id,
+              status: "failed",
+              startedAt,
+              finishedAt: Date.now(),
+              error:
+                finishedChild?.error ||
+                pickLoomText(
+                  locale,
+                  `子工作流「${targetWorkflow.name}」执行状态为 ${finishedChild?.status ?? "unknown"}`,
+                  `Subworkflow "${targetWorkflow.name}" ended with status ${finishedChild?.status ?? "unknown"}`,
+                ),
+            };
+          }
+          const childSteps = Object.values(finishedChild.stepRuns).filter(
+            (s) => s.status === "succeeded",
+          );
+          const lastText =
+            [...childSteps].reverse().find((s) => s.outputText?.trim())?.outputText ??
+            pickLoomText(
+              locale,
+              `子工作流「${targetWorkflow.name}」执行完成`,
+              `Subworkflow "${targetWorkflow.name}" completed`,
+            );
+          const lastPath = [...childSteps].reverse().find((s) => s.outputPath)?.outputPath;
+          const lastCardId = [...childSteps]
+            .reverse()
+            .find((s) => s.outputCanvasCardId)?.outputCanvasCardId;
+          const childAssetIds = childSteps.flatMap((s) => s.outputAssetIds ?? []);
+          const mergedAssetIds = Array.from(new Set([...upstream.assetIds, ...childAssetIds]));
+          return {
+            nodeId: node.id,
+            status: "succeeded",
+            startedAt,
+            finishedAt: Date.now(),
+            outputText: lastText,
+            ...(lastPath ? { outputPath: lastPath } : {}),
+            ...(lastCardId ? { outputCanvasCardId: lastCardId } : {}),
+            ...(mergedAssetIds.length > 0 ? { outputAssetIds: mergedAssetIds } : {}),
           };
         }
 

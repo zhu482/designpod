@@ -537,7 +537,7 @@ export function ChartBlockView({
               data-testid="chart-send-to-canvas-btn"
               onClick={() => void handleSendToCanvas()}
             >
-              {sending ? "发送中…" : "送上画布"}
+              {sending ? t`Sending…` : t`Send to canvas`}
             </Button>
           ) : null}
           <Button variant="outline" size="xs" onClick={() => setExpanded(true)}>
@@ -584,6 +584,7 @@ export function ArtifactImage({
   name: string;
   role?: "user" | "bot" | undefined;
 }) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const visible = useNearViewport(container);
@@ -609,12 +610,12 @@ export function ArtifactImage({
       )}
       {src && locateChatArtifact ? (
         <div className="pointer-events-none absolute end-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-          <IconTooltip label="在画布中定位">
+          <IconTooltip label={t`Locate on canvas`}>
             <Button
               type="button"
               variant="secondary"
               size="icon"
-              aria-label="在画布中定位"
+              aria-label={t`Locate on canvas`}
               onClick={(event) => {
                 event.stopPropagation();
                 void locateChatArtifact({

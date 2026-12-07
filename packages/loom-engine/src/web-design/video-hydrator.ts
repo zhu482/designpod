@@ -322,19 +322,16 @@ export function injectResolvedVideoSlotsIntoHtml(
       `<(div|figure|section|aside)\\b([^>]*\\bdata-loom-video-slot=["']${escapedSlot}["'][^>]*)>([\\s\\S]*?)<\\/\\1>`,
       "gi",
     );
-    output = output.replace(
-      boxTagRe,
-      (_match, tag: string, attrs: string, inner: string) => {
-        if (/<video\b/i.test(inner)) {
-          return `<${tag}${attrs}>${inner}</${tag}>`;
-        }
-        const posterPart = safePoster ? ` poster="${safePoster}"` : "";
-        const framesPart = asset.frameUrls?.length
-          ? ` data-loom-video-frames="${safeFramesAttr}"`
-          : "";
-        return `<${tag}${attrs}><video src="${safeUrl}"${posterPart}${framesPart} autoplay muted loop playsinline aria-label="${safeLabel}" data-loom-video-hydrated="true" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;"></video></${tag}>`;
-      },
-    );
+    output = output.replace(boxTagRe, (_match, tag: string, attrs: string, inner: string) => {
+      if (/<video\b/i.test(inner)) {
+        return `<${tag}${attrs}>${inner}</${tag}>`;
+      }
+      const posterPart = safePoster ? ` poster="${safePoster}"` : "";
+      const framesPart = asset.frameUrls?.length
+        ? ` data-loom-video-frames="${safeFramesAttr}"`
+        : "";
+      return `<${tag}${attrs}><video src="${safeUrl}"${posterPart}${framesPart} autoplay muted loop playsinline aria-label="${safeLabel}" data-loom-video-hydrated="true" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit;"></video></${tag}>`;
+    });
   }
 
   // 4. Upsert machine-readable manifest so Canvas scrubbers & late-backfill scripts can inspect resolved assets.
@@ -355,9 +352,9 @@ export function injectResolvedVideoSlotsIntoHtml(
   const existingManifestRe =
     /<script\b[^>]*\bid=["']loom-video-manifest["'][^>]*>[\s\S]*?<\/script>/i;
   if (existingManifestRe.test(output)) {
-    output = output.replace(existingManifestRe, manifestTag);
+    output = output.replace(existingManifestRe, () => manifestTag);
   } else if (/<\/body>/i.test(output)) {
-    output = output.replace(/<\/body>/i, `${manifestTag}\n</body>`);
+    output = output.replace(/<\/body>/i, () => `${manifestTag}\n</body>`);
   } else {
     output = `${output}\n${manifestTag}`;
   }

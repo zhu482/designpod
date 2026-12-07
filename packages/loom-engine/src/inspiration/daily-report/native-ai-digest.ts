@@ -7,6 +7,7 @@ import type {
   NativeAiTopicDigest,
 } from "@loom/contracts/inspiration";
 import { extractTagBlocks, firstTagRaw, firstTagText } from "../html-xml.js";
+import { isLoomZhLocale } from "../../locale-utils.js";
 import { decodeHtmlEntities } from "./clean.js";
 import { canonicalizeUrl, sha1 } from "./pipeline.js";
 import { todayInShanghai } from "./report.js";
@@ -24,17 +25,23 @@ interface StoredNativeAiDigestFile {
   byDate: Record<string, StoredNativeAiDateSnapshot>;
 }
 
-const TOPIC_META: Array<{ match: RegExp; slug: string; label: string; order: number }> = [
-  { match: /官方内容追踪/, slug: "official", label: "官方动态追踪", order: 1 },
-  { match: /开源趋势/, slug: "opensource", label: "开源趋势", order: 2 },
-  { match: /Product Hunt/i, slug: "producthunt", label: "Product Hunt 产品", order: 3 },
-  { match: /Hacker News/i, slug: "hn", label: "HN 社区热议", order: 4 },
-  { match: /ArXiv/i, slug: "arxiv", label: "ArXiv 论文", order: 5 },
-  { match: /技术社区/, slug: "tech-community", label: "技术社区动态", order: 6 },
-  { match: /Agents?\s*生态/i, slug: "agents", label: "Agents 生态", order: 7 },
-  { match: /CLI\s*工具/i, slug: "ai-cli", label: "AI CLI 工具", order: 8 },
-  { match: /基础设施/, slug: "infra", label: "AI 基础设施", order: 9 },
+const TOPIC_META: Array<{ match: RegExp; slug: string; label: string; labelEn: string; order: number }> = [
+  { match: /官方内容追踪/, slug: "official", label: "官方动态追踪", labelEn: "Official Updates", order: 1 },
+  { match: /开源趋势/, slug: "opensource", label: "开源趋势", labelEn: "Open-Source Trends", order: 2 },
+  { match: /Product Hunt/i, slug: "producthunt", label: "Product Hunt 产品", labelEn: "Product Hunt", order: 3 },
+  { match: /Hacker News/i, slug: "hn", label: "HN 社区热议", labelEn: "Hacker News", order: 4 },
+  { match: /ArXiv/i, slug: "arxiv", label: "ArXiv 论文", labelEn: "ArXiv Papers", order: 5 },
+  { match: /技术社区/, slug: "tech-community", label: "技术社区动态", labelEn: "Tech Community", order: 6 },
+  { match: /Agents?\s*生态/i, slug: "agents", label: "Agents 生态", labelEn: "Agents Ecosystem", order: 7 },
+  { match: /CLI\s*工具/i, slug: "ai-cli", label: "AI CLI 工具", labelEn: "AI CLI Tools", order: 8 },
+  { match: /基础设施/, slug: "infra", label: "AI 基础设施", labelEn: "AI Infrastructure", order: 9 },
 ];
+
+const TOPIC_LABEL_EN_BY_SLUG: Readonly<Record<string, string>> = Object.fromEntries(
+  TOPIC_META.map((row) => [row.slug, row.labelEn]),
+);
+
+const HAN_RE = /[\u4e00-\u9fff]/;
 
 function classifyTopic(title: string): { slug: string; label: string; order: number } {
   for (const row of TOPIC_META) {
@@ -451,7 +458,7 @@ export class NativeAiDigestManager {
     });
   }
 
-  async refresh(date?: string): Promise<NativeAiDailyDigestResponse> {
+  async refresh(date?: string, locale?: string | null): Promise<NativeAiDailyDigestResponse> {
     if (!this.inflight) {
       this.inflight = this.runRefresh().finally(() => {
         this.inflight = null;
@@ -462,12 +469,12 @@ export class NativeAiDigestManager {
     } catch {
       // non-fatal
     }
-    return this.get(date, { triggerAutoRefresh: false });
+    return this.get(date, { triggerAutoRefresh: false, locale });
   }
 
   get(
     date?: string,
-    options: { triggerAutoRefresh?: boolean } = {},
+    options: { triggerAutoRefresh?: boolean; locale?: string | null } = {},
   ): NativeAiDailyDigestResponse {
     const stored = this.readFile();
     const updatedMs = stored?.updatedAt ? Date.parse(stored.updatedAt) : NaN;
@@ -484,14 +491,46 @@ export class NativeAiDigestManager {
     const targetDate =
       (date && stored?.byDate[date] ? date : availableDates[0]) ?? todayInShanghai();
     const snap = stored?.byDate[targetDate];
+    const isZh = isLoomZhLocale(options.locale);
+
+    const briefItems: NativeAiBriefItem[] = (snap?.briefItems ?? []).map((item) => {
+      if (isZh) return item;
+      const cleanTitleEn = item.titleEn?.trim();
+      const title = cleanTitleEn && !HAN_RE.test(cleanTitleEn) ? cleanTitleEn : item.title;
+      const cleanReasonEn = item.reasonEn?.trim();
+      const reason =
+        cleanReasonEn && !HAN_RE.test(cleanReasonEn)
+          ? cleanReasonEn
+          : HAN_RE.test(item.reason || "")
+            ? ""
+            : item.reason;
+      return {
+        ...item,
+        title,
+        reason,
+      };
+    });
+
+    const topicDigests: NativeAiTopicDigest[] = (snap?.topicDigests ?? []).map((topic) => {
+      if (isZh) return topic;
+      const labelEn =
+        topic.labelEn?.trim() ||
+        TOPIC_LABEL_EN_BY_SLUG[topic.slug] ||
+        (!HAN_RE.test(topic.label) ? topic.label : topic.slug);
+      return {
+        ...topic,
+        label: labelEn,
+        labelEn,
+      };
+    });
 
     // If selected date lacks briefItems (e.g. older agents-radar date), keep it empty or show its digests
     return {
       date: targetDate,
       availableDates,
       generatedAt: snap?.generatedAt ?? stored?.updatedAt ?? null,
-      briefItems: snap?.briefItems ?? [],
-      topicDigests: snap?.topicDigests ?? [],
+      briefItems,
+      topicDigests,
       refreshing: this.inflight !== null,
     };
   }

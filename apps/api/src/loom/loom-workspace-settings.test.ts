@@ -114,4 +114,51 @@ describe("Loom Workspace Settings & Storage routes (/api/loom/settings/*)", () =
       { runId: "run-123", botId: undefined },
     );
   });
+
+  it("isolates per-space mediaOverrides and deduplicates fallback lists", async () => {
+    const resA = await app.request("/api/loom/settings/workspace", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        mediaOverrides: {
+          enabled: true,
+          defaultImageModel: "gpt-image-2",
+          fallbackImageModels: ["gpt-image-2", "fal/flux-2-pro", "fal/flux-2-pro"],
+          defaultMusicModel: "elevenlabs/music-v1",
+          fallbackMusicModels: ["minimax-music-2.0", "elevenlabs/music-v1"],
+        },
+      }),
+    });
+    expect(resA.status).toBe(200);
+    const jsonA = (await resA.json()) as {
+      settings: {
+        mediaOverrides: {
+          enabled: boolean;
+          defaultImageModel: string | null;
+          fallbackImageModels: string[];
+          defaultMusicModel: string | null;
+          fallbackMusicModels: string[];
+        };
+      };
+    };
+    expect(jsonA.settings.mediaOverrides.enabled).toBe(true);
+    expect(jsonA.settings.mediaOverrides.defaultImageModel).toBe("gpt-image-2");
+    expect(jsonA.settings.mediaOverrides.fallbackImageModels).toEqual(["fal/flux-2-pro"]);
+    expect(jsonA.settings.mediaOverrides.fallbackMusicModels).toEqual(["minimax-music-2.0"]);
+
+    // Switching to another space should keep independent mediaOverrides defaults.
+    currentActor = {
+      userId: "user-1",
+      spaceId: "space-b",
+      email: "user1@example.com",
+      isDeploymentOwner: true,
+    };
+    const resB = await app.request("/api/loom/settings/workspace");
+    expect(resB.status).toBe(200);
+    const jsonB = (await resB.json()) as {
+      settings: { mediaOverrides: { enabled: boolean; defaultImageModel: string | null } };
+    };
+    expect(jsonB.settings.mediaOverrides.enabled).toBe(false);
+    expect(jsonB.settings.mediaOverrides.defaultImageModel).toBeNull();
+  });
 });

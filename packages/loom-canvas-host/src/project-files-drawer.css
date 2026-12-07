@@ -105,7 +105,10 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 110ms ease, color 110ms ease, box-shadow 110ms ease;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease,
+    box-shadow 110ms ease;
 }
 
 .loom-assets-seg-tabs button:hover {
@@ -250,7 +253,9 @@
   border-radius: 9px;
   color: var(--openbot-text-muted);
   background: var(--openbot-bg-grouped);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .loom-assets-search-box:focus-within {
@@ -368,7 +373,9 @@
   font-size: 12px;
   font-weight: 480;
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease;
 }
 
 .loom-filter-trigger:hover,
@@ -401,7 +408,7 @@
 
 .loom-filter-menu {
   position: fixed;
-  z-index: 1280;
+  z-index: var(--z-popover, 70);
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -533,6 +540,8 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  contain: layout paint style;
+  will-change: scroll-position;
   padding: 2px 8px 12px;
   scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
   scrollbar-width: thin;
@@ -611,7 +620,9 @@
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease;
 }
 
 .loom-assets-empty-link:hover {
@@ -632,6 +643,9 @@
   min-width: 0;
   border-radius: var(--openbot-radius-md);
   transition: background-color 110ms ease;
+  content-visibility: auto;
+  contain: layout paint style;
+  contain-intrinsic-size: auto 42px;
 }
 
 .loom-assets-item[draggable="true"] {
@@ -824,7 +838,7 @@
   align-items: center;
   gap: 1px;
   padding: 2px 2px 2px 14px;
-  background: linear-gradient(90deg, rgba(245, 245, 245, 0), var(--openbot-bg-grouped) 14px);
+  background: linear-gradient(90deg, transparent, var(--openbot-bg-grouped) 14px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 110ms ease;
@@ -855,7 +869,7 @@
 
 .loom-assets-action-btn:hover:not(:disabled) {
   color: var(--openbot-text-primary);
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--openbot-bg-control-hover, rgba(255, 255, 255, 0.96));
 }
 
 .loom-assets-action-btn:disabled {
@@ -899,6 +913,7 @@
   display: block;
   min-width: 0;
   background: transparent;
+  contain-intrinsic-size: auto 148px;
 }
 
 .loom-assets-content[data-view="grid"] .loom-assets-item-main {
@@ -951,14 +966,16 @@
 
 .loom-assets-content[data-view="grid"] .loom-assets-item-actions,
 .loom-assets-content[data-view="grid"] .loom-assets-item.is-selected .loom-assets-item-actions,
-.loom-assets-content[data-view="grid"] .loom-assets-item.is-selected:hover .loom-assets-item-actions {
+.loom-assets-content[data-view="grid"]
+  .loom-assets-item.is-selected:hover
+  .loom-assets-item-actions {
   top: 6px;
   right: 6px;
   transform: none;
   gap: 1px;
   padding: 2px;
   border-radius: var(--openbot-radius-md);
-  background: rgba(255, 255, 255, 0.94);
+  background: color-mix(in srgb, var(--openbot-bg-surface, #ffffff) 94%, transparent);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 
@@ -973,7 +990,7 @@
 
 .loom-assets-item-menu {
   position: fixed;
-  z-index: 1250;
+  z-index: var(--z-popover, 70);
   display: flex;
   flex-direction: column;
   min-width: 146px;
@@ -1103,13 +1120,13 @@
 
 .loom-assets-preview-card {
   position: fixed;
-  z-index: 1200;
+  z-index: var(--z-popover, 70);
   width: 304px;
   padding: 12px;
-  border: 1px solid rgba(15, 23, 42, 0.1);
+  border: 1px solid var(--openbot-border, rgba(15, 23, 42, 0.1));
   border-radius: var(--openbot-radius-card);
   color: var(--openbot-text-primary);
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--openbot-bg-surface, #ffffff) 96%, transparent);
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);
   backdrop-filter: blur(16px);
 }
@@ -1272,7 +1289,7 @@
 .loom-assets-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1300;
+  z-index: var(--z-modal, 60);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1406,12 +1423,16 @@
   padding: 4px 8px 12px;
 }
 
-.loom-assets-sidebar[data-compact="true"] .loom-assets-content[data-view="grid"] .loom-assets-item-main {
+.loom-assets-sidebar[data-compact="true"]
+  .loom-assets-content[data-view="grid"]
+  .loom-assets-item-main {
   height: auto;
   padding: 0;
 }
 
-.loom-assets-sidebar[data-compact="true"] .loom-assets-content[data-view="grid"] .loom-assets-thumb {
+.loom-assets-sidebar[data-compact="true"]
+  .loom-assets-content[data-view="grid"]
+  .loom-assets-thumb {
   width: 100%;
   height: auto;
 }
@@ -1470,12 +1491,64 @@
   color: var(--openbot-text-secondary);
   background: var(--openbot-bg-grouped);
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease;
 }
 
 .loom-assets-secondary-icon-btn:hover {
   background: var(--openbot-bg-grouped);
   color: var(--openbot-text-primary);
+}
+
+.loom-assets-ds-scope-toggle {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--openbot-border);
+  border-radius: 7px;
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    border-color 110ms ease,
+    color 110ms ease,
+    background-color 110ms ease;
+}
+
+.loom-assets-ds-scope-toggle:hover,
+.loom-assets-ds-scope-toggle.is-active {
+  border-color: var(--openbot-border-strong);
+  color: var(--openbot-text-primary);
+  background: var(--openbot-bg-grouped);
+}
+
+.loom-assets-ds-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--openbot-border);
+  border-radius: inherit;
+  box-sizing: border-box;
+}
+
+.loom-assets-ds-dots {
+  display: grid;
+  grid-template-columns: repeat(2, 10px);
+  gap: 3px;
+}
+
+.loom-assets-ds-dots > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 
 /* ── Embedded Collector Browser Tab (采集) ────────────────────────────────── */
@@ -1513,7 +1586,9 @@
   color: var(--openbot-text-secondary);
   background: transparent;
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease;
 }
 
 .loom-collector-nav-btn:hover:not(:disabled),
@@ -1548,7 +1623,9 @@
   border: 1px solid transparent;
   border-radius: var(--openbot-radius-md);
   background: var(--openbot-bg-grouped);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .loom-collector-url-form:focus-within {
@@ -1734,7 +1811,9 @@
   text-align: left;
   cursor: pointer;
   font: inherit;
-  transition: border-color 110ms ease, background-color 110ms ease;
+  transition:
+    border-color 110ms ease,
+    background-color 110ms ease;
 }
 
 .loom-collector-site-card:hover {
@@ -1915,7 +1994,7 @@
   align-items: flex-start;
   justify-content: center;
   overflow: hidden;
-  background: #f8f9fb;
+  background: var(--background, #f5f5f7);
   outline: none;
 }
 
@@ -1944,7 +2023,7 @@
   z-index: 6;
   display: flex;
   flex-direction: column;
-  background: rgba(255, 255, 255, 0.96);
+  background: color-mix(in srgb, var(--openbot-bg-surface, #ffffff) 96%, transparent);
   backdrop-filter: blur(12px);
 }
 
@@ -1956,7 +2035,7 @@
   border-bottom: 1px solid rgba(15, 23, 42, 0.08);
   font-size: 12px;
   font-weight: 600;
-  color: #18181b;
+  color: var(--foreground, #141518);
 }
 
 .loom-collector-extract-empty {
@@ -1966,7 +2045,7 @@
   justify-content: center;
   padding: 20px;
   font-size: 12px;
-  color: #71717a;
+  color: var(--muted-foreground, #5b5e66);
   text-align: center;
 }
 
@@ -1991,7 +2070,7 @@
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  background: #f4f4f5;
+  background: var(--muted, #efeff2);
 }
 
 .loom-collector-extract-card img {
@@ -2022,8 +2101,8 @@
   height: 26px;
   border-radius: 999px;
   border: 0;
-  background: #ffffff;
-  color: #18181b;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #141518);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2032,8 +2111,8 @@
 }
 
 .loom-collector-extract-actions button:hover:not(:disabled) {
-  background: #18181b;
-  color: #ffffff;
+  background: var(--primary, #141518);
+  color: var(--primary-foreground, #ffffff);
 }
 
 /* ── Bridge Info & Asset Edit Modals ─────────────────────────────────────── */

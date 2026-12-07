@@ -1,3 +1,7 @@
+import {
+  readLoomBotDisabledSkillsSync,
+  syncLoomSkillRenameOrDelete,
+} from "@loom/engine/lifecycle-cleanup";
 import { redactSecrets } from "@opendesignbot/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
@@ -44,6 +48,7 @@ import {
   skillUpdateFromTool,
 } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { recordActivatedSkill } from "../lifecycle/run-progress.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 
 /** A command watch may not run what the desktop guard keeps the bot from running itself. */
@@ -256,20 +261,46 @@ export const taskTools: ToolHandlers = {
     return call.finish(cancelled);
   },
   async skill_read(ctx, call) {
-    const { deps, run } = ctx;
+    const { deps, run, bot } = ctx;
     const { args } = call;
-    return skillReadFromTool(
+    const disabledSkills = readLoomBotDisabledSkillsSync(deps.dataDir, run.spaceId, bot.id);
+    const requestedName = args.name ? String(args.name).trim() : undefined;
+    if (requestedName && disabledSkills.has(requestedName)) {
+      return {
+        ok: false,
+        error: `Skill "${requestedName}" is disabled for this assistant.`,
+      };
+    }
+    const result = await skillReadFromTool(
       deps.prisma,
       {
         spaceId: run.spaceId,
         userId: run.userId,
       },
       {
-        name: args.name ? String(args.name) : undefined,
+        name: requestedName,
         skillId: args.skillId ? String(args.skillId) : undefined,
         file: args.file ? String(args.file) : undefined,
       },
     );
+    if (
+      result &&
+      typeof result === "object" &&
+      "name" in result &&
+      typeof result.name === "string" &&
+      disabledSkills.has(result.name)
+    ) {
+      return {
+        ok: false,
+        error: `Skill "${result.name}" is disabled for this assistant.`,
+      };
+    }
+    if (result && typeof result === "object" && !("error" in result && result.error)) {
+      const resolvedName =
+        "name" in result && typeof result.name === "string" ? result.name : requestedName;
+      recordActivatedSkill(ctx.state.reply, resolvedName);
+    }
+    return result;
   },
   async skill_create(ctx, call) {
     const { deps, run } = ctx;
@@ -293,41 +324,75 @@ export const taskTools: ToolHandlers = {
   async skill_update(ctx, call) {
     const { deps, run } = ctx;
     const { args } = call;
-    return call.finish(
-      await skillUpdateFromTool(
-        deps.prisma,
-        {
-          spaceId: run.spaceId,
-          userId: run.userId,
-        },
-        {
-          name: args.name ? String(args.name) : undefined,
-          skillId: args.skillId ? String(args.skillId) : undefined,
-          newName: args.newName ? String(args.newName) : undefined,
-          description: args.description !== undefined ? String(args.description) : undefined,
-          body: args.body !== undefined ? String(args.body) : undefined,
-          content: args.content ? String(args.content) : undefined,
-        },
-        deps.events,
-      ),
+    const rawName = args.name ? String(args.name).trim() : undefined;
+    const rawSkillId = args.skillId ? String(args.skillId) : undefined;
+    let oldName = rawName;
+    if (!oldName && rawSkillId) {
+      const existing = await deps.prisma.agentSkill.findFirst({
+        where: { id: rawSkillId },
+        select: { name: true },
+      });
+      oldName = existing?.name?.trim() || undefined;
+    }
+    const result = await skillUpdateFromTool(
+      deps.prisma,
+      {
+        spaceId: run.spaceId,
+        userId: run.userId,
+      },
+      {
+        name: rawName,
+        skillId: rawSkillId,
+        newName: args.newName ? String(args.newName) : undefined,
+        description: args.description !== undefined ? String(args.description) : undefined,
+        body: args.body !== undefined ? String(args.body) : undefined,
+        content: args.content ? String(args.content) : undefined,
+      },
+      deps.events,
     );
+    const updatedName =
+      result && typeof result === "object" && "name" in result && typeof result.name === "string"
+        ? result.name
+        : undefined;
+    if (oldName && updatedName && oldName !== updatedName) {
+      const memberSpaces = await deps.prisma.spaceMember.findMany({
+        where: { userId: run.userId, space: { deletingAt: null } },
+        select: { spaceId: true },
+      });
+      const targetSpaces = [...new Set([run.spaceId, ...memberSpaces.map((m) => m.spaceId)])];
+      syncLoomSkillRenameOrDelete(deps.dataDir, targetSpaces, oldName, updatedName);
+    }
+    return call.finish(result);
   },
   async skill_delete(ctx, call) {
     const { deps, run } = ctx;
     const { args } = call;
-    return call.finish(
-      await skillDeleteFromTool(
-        deps.prisma,
-        {
-          spaceId: run.spaceId,
-          userId: run.userId,
-        },
-        {
-          name: args.name ? String(args.name) : undefined,
-          skillId: args.skillId ? String(args.skillId) : undefined,
-        },
-      ),
+    const result = await skillDeleteFromTool(
+      deps.prisma,
+      {
+        spaceId: run.spaceId,
+        userId: run.userId,
+      },
+      {
+        name: args.name ? String(args.name) : undefined,
+        skillId: args.skillId ? String(args.skillId) : undefined,
+      },
     );
+    const deletedName =
+      result && typeof result === "object" && "name" in result && typeof result.name === "string"
+        ? result.name
+        : args.name
+          ? String(args.name).trim()
+          : undefined;
+    if (deletedName && result && typeof result === "object" && "ok" in result && result.ok) {
+      const memberSpaces = await deps.prisma.spaceMember.findMany({
+        where: { userId: run.userId, space: { deletingAt: null } },
+        select: { spaceId: true },
+      });
+      const targetSpaces = [...new Set([run.spaceId, ...memberSpaces.map((m) => m.spaceId)])];
+      syncLoomSkillRenameOrDelete(deps.dataDir, targetSpaces, deletedName, null);
+    }
+    return call.finish(result);
   },
 };
 

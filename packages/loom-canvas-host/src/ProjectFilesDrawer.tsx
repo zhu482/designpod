@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@loom/components";
 import {
   type ArtifactKind,
   dispatchLoomToast,
@@ -50,8 +51,14 @@ import {
   StaticHtmlThumb,
 } from "./html-thumbnail";
 import { buildLoomFileUrl } from "./ipc-transport";
+import { isZhLocale, pickLocaleText } from "./locale-utils";
 import { PersonalAssetsTab } from "./PersonalAssetsTab";
 import { isPresentationFilePath } from "./presentation";
+import {
+  type DedupedProjectFile,
+  dedupeProjectFiles,
+  expandDedupedDeletePaths,
+} from "./project-file-dedup";
 import type {
   LoomArtifactResource,
   LoomBrowserCaptureBridgeStatus,
@@ -67,6 +74,50 @@ export const ASSETS_DRAWER_DEFAULT_WIDTH = 320;
 const ASSETS_DRAWER_COMPACT_THRESHOLD = 248;
 const PREVIEW_SHOW_DELAY_MS = 180;
 const PREVIEW_HIDE_DELAY_MS = 90;
+const INITIAL_RENDER_BATCH = 28;
+
+function areFileListsEqual(
+  a: readonly LoomCanvasFileInfo[],
+  b: readonly LoomCanvasFileInfo[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i]!;
+    const right = b[i]!;
+    if (
+      left.path !== right.path ||
+      left.mtimeMs !== right.mtimeMs ||
+      left.size !== right.size ||
+      left.title !== right.title ||
+      left.thumbnailUrl !== right.thumbnailUrl ||
+      left.isPresentation !== right.isPresentation ||
+      left.excerpt !== right.excerpt ||
+      left.contentHash !== right.contentHash ||
+      left.dedupKey !== right.dedupKey
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function areReferencesEqual(
+  a: Record<string, string[]>,
+  b: Record<string, string[]>,
+): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    const arrA = a[key];
+    const arrB = b[key];
+    if (!arrB || !arrA || arrA.length !== arrB.length) return false;
+    for (let i = 0; i < arrA.length; i += 1) {
+      if (arrA[i] !== arrB[i]) return false;
+    }
+  }
+  return true;
+}
 
 type ViewMode = "list" | "grid";
 type TimeFilter = "all" | "today" | "week" | "month";
@@ -76,6 +127,7 @@ export interface ProjectFilesDrawerProps {
   agentId: string;
   serverId?: string | undefined;
   projectName?: string;
+  locale?: string | null;
   backend: LoomCanvasBackend;
   width: number;
   onWidthChange: (width: number) => void;
@@ -103,7 +155,8 @@ function inferProjectFileKind(
   isPresentation = false,
 ): ProjectFileKind {
   const lower = filePath.toLowerCase();
-  if (mimeType.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(lower)) return "image";
+  if (mimeType.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(lower))
+    return "image";
   if (mimeType.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(lower)) return "video";
   if (mimeType.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(lower)) return "audio";
   if (isPresentation || isPresentationFilePath(filePath)) return "presentation";
@@ -142,28 +195,29 @@ function compareProjectFiles(a: LoomCanvasFileInfo, b: LoomCanvasFileInfo): numb
   return fileSortRank(a) - fileSortRank(b) || b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path);
 }
 
-function kindLabel(kind: ProjectFileKind): string {
+function kindLabel(kind: ProjectFileKind, locale?: string | null): string {
+  const zh = isZhLocale(locale);
   switch (kind) {
     case "image":
-      return "图片";
+      return zh ? "图片" : "Image";
     case "video":
-      return "视频";
+      return zh ? "视频" : "Video";
     case "presentation":
       return "PPT";
     case "html":
-      return "网页";
+      return zh ? "网页" : "Webpage";
     case "sketch":
-      return "白板";
+      return zh ? "白板" : "Whiteboard";
     case "text":
-      return "文档";
+      return zh ? "文档" : "Doc";
     case "audio":
-      return "音频";
+      return zh ? "音频" : "Audio";
     case "code":
-      return "代码";
+      return zh ? "代码" : "Code";
     case "pdf":
       return "PDF";
     default:
-      return "文件";
+      return zh ? "文件" : "File";
   }
 }
 
@@ -229,10 +283,14 @@ async function bytesToBase64(buffer: ArrayBuffer): Promise<string> {
   return btoa(chunks.join(""));
 }
 
-function toDragPayload(agentId: string, file: LoomCanvasFileInfo): ProjectFileDragPayload {
+function toDragPayload(
+  agentId: string,
+  file: LoomCanvasFileInfo,
+  locale?: string | null,
+): ProjectFileDragPayload {
   const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
   const artifactKind = inferArtifactKind(file.path, Boolean(file.isPresentation));
-  const title = formatWorkspaceFileTitle(file);
+  const title = formatWorkspaceFileTitle(file, locale);
   return {
     projectId: agentId,
     name: file.path,
@@ -261,31 +319,57 @@ function WhiteboardThumbnail({
   serverId,
   file,
   backend,
+  locale,
 }: {
   agentId: string;
   serverId?: string | undefined;
   file: LoomCanvasFileInfo;
   backend: LoomCanvasBackend;
+  locale?: string | null;
 }) {
   const cacheKey = `${serverId ?? "local"}:${agentId}:${file.path}@${Math.floor(file.mtimeMs)}`;
-  const [src, setSrc] = React.useState<string | null>(() => whiteboardThumbCache.get(cacheKey) ?? null);
+  const anchorRef = React.useRef<HTMLSpanElement | null>(null);
+  const [src, setSrc] = React.useState<string | null>(
+    () => whiteboardThumbCache.get(cacheKey) ?? null,
+  );
+  const [inView, setInView] = React.useState(
+    () => whiteboardThumbCache.has(cacheKey) || typeof IntersectionObserver === "undefined",
+  );
+
+  React.useEffect(() => {
+    if (inView || typeof IntersectionObserver === "undefined") return;
+    const target = anchorRef.current;
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "180px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [inView]);
 
   React.useEffect(() => {
     if (whiteboardThumbCache.has(cacheKey)) {
       setSrc(whiteboardThumbCache.get(cacheKey) ?? null);
       return;
     }
+    if (!inView) return;
     let cancelled = false;
     void backend
       .readTextFile(agentId, file.path)
       .then((res) => {
         if (cancelled) return;
-        const env = parseReasoningFileEnvelope(res.content, file.path);
+        const env = parseReasoningFileEnvelope(res.content, file.path, locale);
         let resolved: string | null = null;
         if (env?.previewPngPath && (env.previewVersion ?? 0) >= REASONING_PREVIEW_VERSION) {
           resolved = `${buildLoomFileUrl(agentId, env.previewPngPath, serverId)}?v=${Math.floor(file.mtimeMs)}`;
         } else if (env?.snapshot) {
-          resolved = renderReasoningSnapshotFallbackDataUrl(env.snapshot);
+          resolved = renderReasoningSnapshotFallbackDataUrl(env.snapshot, false, locale);
         }
         whiteboardThumbCache.set(cacheKey, resolved);
         setSrc(resolved);
@@ -296,12 +380,22 @@ function WhiteboardThumbnail({
     return () => {
       cancelled = true;
     };
-  }, [agentId, backend, cacheKey, file.mtimeMs, file.path, serverId]);
+  }, [agentId, backend, cacheKey, file.mtimeMs, file.path, inView, locale, serverId]);
 
-  if (src) {
-    return <img src={src} alt="" draggable={false} decoding="async" />;
-  }
-  return <FileGlyph kind="sketch" />;
+  return (
+    <span
+      ref={anchorRef}
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {src ? <img src={src} alt="" draggable={false} decoding="async" /> : <FileGlyph kind="sketch" />}
+    </span>
+  );
 }
 
 function HtmlStaticFileThumb({
@@ -344,22 +438,225 @@ function HtmlStaticFileThumb({
         compact ? (
           <FileGlyph kind={isPpt ? "presentation" : "html"} />
         ) : (
-          <MiniDocumentThumb
-            title={title}
-            excerpt={file.excerpt}
-            badge={isPpt ? "PPT" : "HTML"}
-          />
+          <MiniDocumentThumb title={title} excerpt={file.excerpt} badge={isPpt ? "PPT" : "HTML"} />
         )
       }
     />
   );
 }
 
+interface ProjectFileRowProps {
+  file: LoomCanvasFileInfo;
+  agentId: string;
+  serverId?: string | undefined;
+  locale?: string | null;
+  backend: LoomCanvasBackend;
+  viewMode: ViewMode;
+  refsCount: number;
+  isSelected: boolean;
+  isDragging: boolean;
+  isChecked: boolean;
+  isMenuOpen: boolean;
+  busy: boolean;
+  selecting: boolean;
+  deleting: boolean;
+  onSelectBatch: (filePath: string) => void;
+  onSelectFile: (filePath: string) => void;
+  onDragStart: (event: React.DragEvent<HTMLElement>, file: LoomCanvasFileInfo) => void;
+  onDragEnd: () => void;
+  onMouseEnter: (file: LoomCanvasFileInfo, anchor: HTMLElement) => void;
+  onMouseLeave: () => void;
+  onOpenFile: (file: LoomCanvasFileInfo) => void;
+  onAddToCanvas: (file: LoomCanvasFileInfo) => void;
+  onLocateFile: (file: LoomCanvasFileInfo) => void;
+  onOpenMenu: (event: React.MouseEvent<HTMLButtonElement>, file: LoomCanvasFileInfo) => void;
+}
+
+const ProjectFileRow = React.memo(function ProjectFileRow({
+  file,
+  agentId,
+  serverId,
+  locale,
+  backend,
+  viewMode,
+  refsCount,
+  isSelected,
+  isDragging,
+  isChecked,
+  isMenuOpen,
+  busy,
+  selecting,
+  deleting,
+  onSelectBatch,
+  onSelectFile,
+  onDragStart,
+  onDragEnd,
+  onMouseEnter,
+  onMouseLeave,
+  onOpenFile,
+  onAddToCanvas,
+  onLocateFile,
+  onOpenMenu,
+}: ProjectFileRowProps) {
+  const zh = isZhLocale(locale);
+  const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
+  const name = formatWorkspaceFileTitle(file, locale);
+  const fileUrl = `${buildLoomFileUrl(agentId, file.path, serverId)}?v=${Math.floor(file.mtimeMs)}`;
+  const compactThumb = viewMode === "list";
+
+  return (
+    <article
+      className={`loom-assets-item${isSelected ? " is-selected" : ""}${isDragging ? " is-dragging" : ""}${isMenuOpen ? " is-menu-open" : ""}`}
+      data-testid={`canvas-sidebar-file-${file.path}`}
+      draggable={!selecting}
+      onDragStart={(event) => onDragStart(event, file)}
+      onDragEnd={onDragEnd}
+      onMouseEnter={(event) => onMouseEnter(file, event.currentTarget)}
+      onMouseLeave={onMouseLeave}
+      onDoubleClick={() => {
+        if (!selecting) onOpenFile(file);
+      }}
+    >
+      <button
+        type="button"
+        className="loom-assets-item-main"
+        disabled={deleting}
+        title={`${name} (${file.path})`}
+        onClick={() => {
+          if (selecting) {
+            onSelectBatch(file.path);
+          } else {
+            onSelectFile(file.path);
+          }
+        }}
+      >
+        {selecting ? (
+          <span
+            className="loom-assets-check"
+            data-selected={isChecked ? "true" : "false"}
+            aria-hidden="true"
+          >
+            {isChecked ? <Check size={11} strokeWidth={1.75} /> : null}
+          </span>
+        ) : null}
+
+        <span className="loom-assets-thumb" data-kind={kind}>
+          {kind === "image" ? (
+            <img
+              src={fileUrl}
+              alt=""
+              draggable={false}
+              loading="lazy"
+              decoding="async"
+            />
+          ) : kind === "video" ? (
+            compactThumb ? (
+              <FileGlyph kind="video" />
+            ) : (
+              <video src={fileUrl} muted preload="none" />
+            )
+          ) : kind === "html" || kind === "presentation" ? (
+            <HtmlStaticFileThumb
+              agentId={agentId}
+              file={file}
+              fileUrl={fileUrl}
+              title={name}
+              compact={compactThumb}
+              backend={backend}
+            />
+          ) : kind === "sketch" ? (
+            <WhiteboardThumbnail
+              agentId={agentId}
+              serverId={serverId}
+              file={file}
+              backend={backend}
+              locale={locale}
+            />
+          ) : kind === "pdf" ? (
+            <PdfPageThumb fileUrl={fileUrl} title={name} compact={compactThumb} />
+          ) : !compactThumb && (kind === "text" || kind === "code" || kind === "document") ? (
+            <MiniDocumentThumb
+              title={name}
+              excerpt={file.excerpt}
+              badge={formatMiniDocBadge(file.path, file.mimeType)}
+              monospace={isMonospaceDocFile(file.path, file.mimeType)}
+            />
+          ) : (
+            <FileGlyph kind={kind} />
+          )}
+        </span>
+
+        <span className="loom-assets-item-text">
+          <span className="loom-assets-item-name">{name}</span>
+          <span className="loom-assets-item-sub">
+            {isPresentationFile(file) ? "PPT" : kindLabel(kind, locale)}
+            {refsCount > 0 ? (zh ? ` · 画布 ${refsCount} 处` : ` · ${refsCount} on canvas`) : ""}
+          </span>
+        </span>
+      </button>
+
+      {!selecting ? (
+        <div
+          className="loom-assets-item-actions"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="loom-assets-action-btn"
+            title={zh ? "添加到画布" : "Add to canvas"}
+            aria-label={zh ? `将 ${name} 添加到画布` : `Add ${name} to canvas`}
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              onAddToCanvas(file);
+            }}
+          >
+            <Plus size={14} />
+          </button>
+          <button
+            type="button"
+            className="loom-assets-action-btn"
+            title={
+              refsCount > 1
+                ? zh
+                  ? "在画布中循环定位"
+                  : "Cycle through canvas cards"
+                : zh
+                  ? "定位到画布卡片"
+                  : "Locate on canvas"
+            }
+            aria-label={zh ? `定位 ${name}` : `Locate ${name}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onLocateFile(file);
+            }}
+          >
+            <Crosshair size={13.5} />
+          </button>
+          <span className="loom-assets-menu-anchor">
+            <button
+              type="button"
+              className="loom-assets-action-btn"
+              title={zh ? "更多操作" : "More actions"}
+              aria-label={zh ? `${name} 更多操作` : `More actions for ${name}`}
+              aria-expanded={isMenuOpen}
+              onClick={(event) => onOpenMenu(event, file)}
+            >
+              <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </span>
+        </div>
+      ) : null}
+    </article>
+  );
+});
+
 export function ProjectFilesDrawer({
   open,
   agentId,
   serverId,
   projectName,
+  locale,
   backend,
   width,
   onWidthChange,
@@ -368,14 +665,27 @@ export function ProjectFilesDrawer({
   onRevealFile,
   onFilesMutated,
 }: ProjectFilesDrawerProps) {
+  const zh = isZhLocale(locale);
+  const t = React.useCallback(
+    (zhText: string, enText: string) => pickLocaleText(locale, zhText, enText),
+    [locale],
+  );
   const [files, setFiles] = React.useState<readonly LoomCanvasFileInfo[]>([]);
+  const filesRef = React.useRef(files);
+  filesRef.current = files;
+  const openRef = React.useRef(open);
+  openRef.current = open;
+  const [hasOpened, setHasOpened] = React.useState(open);
+  const [renderLimit, setRenderLimit] = React.useState(INITIAL_RENDER_BATCH);
   const [loading, setLoading] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [addingPath, setAddingPath] = React.useState<string | null>(null);
 
   const [activeTab, setActiveTab] = React.useState<"canvas" | "library" | "collector">("canvas");
-  const [bridgeStatus, setBridgeStatus] = React.useState<LoomBrowserCaptureBridgeStatus | null>(null);
+  const [bridgeStatus, setBridgeStatus] = React.useState<LoomBrowserCaptureBridgeStatus | null>(
+    null,
+  );
   const [bridgeModalOpen, setBridgeModalOpen] = React.useState(false);
   const [collectorState, setCollectorState] = React.useState<LoomCollectorBrowserState>({
     url: "",
@@ -408,15 +718,45 @@ export function ProjectFilesDrawer({
   const [previewText, setPreviewText] = React.useState<string | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const [focusSearchNonce, setFocusSearchNonce] = React.useState(0);
+  const pendingFocusSearchRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const onToggleAssets = (event: Event) => {
+      const detail = (event as CustomEvent<{ open?: boolean; focusSearch?: boolean } | undefined>)
+        .detail;
+      if (!detail?.focusSearch) return;
+      pendingFocusSearchRef.current = true;
+      setActiveTab("canvas");
+      setFocusSearchNonce((n) => n + 1);
+    };
+    window.addEventListener("loom:toggle-project-assets", onToggleAssets);
+    return () => window.removeEventListener("loom:toggle-project-assets", onToggleAssets);
+  }, []);
+
+  React.useEffect(() => {
+    if (!open || activeTab !== "canvas" || !pendingFocusSearchRef.current) return;
+    pendingFocusSearchRef.current = false;
+    const raf = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus({ preventScroll: true });
+      searchInputRef.current?.select();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, activeTab, focusSearchNonce]);
   const previewShowTimerRef = React.useRef<number | null>(null);
   const previewHideTimerRef = React.useRef<number | null>(null);
+  const scrollIdleTimerRef = React.useRef<number | null>(null);
+  const scrollingRef = React.useRef(false);
+  const previewRef = React.useRef<PreviewState | null>(null);
+  previewRef.current = preview;
   const resizeCleanupRef = React.useRef<(() => void) | null>(null);
 
   const compact = width <= ASSETS_DRAWER_COMPACT_THRESHOLD;
 
   const showNotice = React.useCallback((message: string | null) => {
     if (!message) return;
-    const isError = /失败|错误|异常|未能|超时|无法/.test(message);
+    const isError = /失败|错误|异常|未能|超时|无法|failed|error|unable|could not|timeout|cannot/i.test(message);
     dispatchLoomToast({ tone: isError ? "error" : "success", message });
   }, []);
 
@@ -430,23 +770,41 @@ export function ProjectFilesDrawer({
   React.useEffect(() => {
     return () => {
       clearPreviewTimers();
+      if (scrollIdleTimerRef.current != null) window.clearTimeout(scrollIdleTimerRef.current);
       resizeCleanupRef.current?.();
     };
   }, [clearPreviewTimers]);
 
-  const loadFiles = React.useCallback(async () => {
-    setLoading(true);
-    setErrorMessage(null);
-    try {
-      const list = await backend.listFiles(agentId);
-      const visible = list.filter((item) => isVisibleProjectFile(item.path)).sort(compareProjectFiles);
-      setFiles(visible);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "读取项目资料失败");
-    } finally {
-      setLoading(false);
-    }
-  }, [agentId, backend]);
+  const loadFiles = React.useCallback(
+    async (options?: { silent?: boolean }) => {
+      const silent = Boolean(options?.silent);
+      if (!silent) {
+        setLoading(true);
+        setErrorMessage(null);
+      }
+      try {
+        const list = await backend.listFiles(agentId);
+        const visible = list
+          .filter((item) => isVisibleProjectFile(item.path))
+          .sort(compareProjectFiles);
+        if (!areFileListsEqual(filesRef.current, visible)) {
+          setFiles(visible);
+        }
+        if (silent) {
+          setErrorMessage(null);
+        }
+      } catch (error) {
+        if (!silent || filesRef.current.length === 0) {
+          setErrorMessage(error instanceof Error ? error.message : t("读取项目资料失败", "Failed to load project files"));
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [agentId, backend, t],
+  );
 
   React.useEffect(() => {
     if (!open) {
@@ -455,11 +813,22 @@ export function ProjectFilesDrawer({
       setMenu(null);
       return;
     }
-    void loadFiles();
+    setHasOpened(true);
+    if (filesRef.current.length === 0) {
+      void loadFiles();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void loadFiles({ silent: true });
+    }, 220);
+    return () => window.clearTimeout(timer);
   }, [open, loadFiles, clearPreviewTimers]);
 
   // Reset selection state when switching agent
   React.useEffect(() => {
+    setFiles([]);
+    setRenderLimit(INITIAL_RENDER_BATCH);
+    setHasOpened(openRef.current);
     setSelectedBatch([]);
     setSelecting(false);
     setConfirmDeletePaths(null);
@@ -468,30 +837,57 @@ export function ProjectFilesDrawer({
     setPreview(null);
   }, [agentId]);
 
+  const dedupedEntries = React.useMemo(
+    () =>
+      dedupeProjectFiles(files, fileReferences).sort((a, b) =>
+        compareProjectFiles(a.file, b.file),
+      ),
+    [fileReferences, files],
+  );
+
+  const dedupedFiles = React.useMemo(
+    () => dedupedEntries.map((entry) => entry.file),
+    [dedupedEntries],
+  );
+
+  const dedupedByPath = React.useMemo(() => {
+    const map = new Map<string, DedupedProjectFile>();
+    for (const entry of dedupedEntries) {
+      map.set(entry.file.path, entry);
+    }
+    return map;
+  }, [dedupedEntries]);
+
   React.useEffect(() => {
-    setSelectedBatch((current) => current.filter((path) => files.some((item) => item.path === path)));
-  }, [files]);
+    setSelectedBatch((current) => current.filter((path) => dedupedByPath.has(path)));
+  }, [dedupedByPath]);
 
   // Sync canvas file reference counts
   React.useEffect(() => {
     setFileReferences({});
     const receive = (event: Event) => {
-      const detail = (event as CustomEvent<{ projectId?: string; references?: Record<string, string[]> }>).detail;
+      const detail = (
+        event as CustomEvent<{ projectId?: string; references?: Record<string, string[]> }>
+      ).detail;
       if (detail?.projectId === agentId && detail.references) {
-        setFileReferences(detail.references);
+        const nextRefs = detail.references;
+        setFileReferences((prev) => (areReferencesEqual(prev, nextRefs) ? prev : nextRefs));
       }
     };
     window.addEventListener("loom:project-file-references", receive);
-    window.dispatchEvent(new CustomEvent("loom:request-project-file-references", { detail: { projectId: agentId } }));
+    window.dispatchEvent(
+      new CustomEvent("loom:request-project-file-references", { detail: { projectId: agentId } }),
+    );
     return () => window.removeEventListener("loom:project-file-references", receive);
   }, [agentId]);
 
   React.useEffect(() => {
     if (!open) return;
     const requestRefs = () =>
-      window.dispatchEvent(new CustomEvent("loom:request-project-file-references", { detail: { projectId: agentId } }));
-    requestRefs();
-    const timer = window.setTimeout(requestRefs, 300);
+      window.dispatchEvent(
+        new CustomEvent("loom:request-project-file-references", { detail: { projectId: agentId } }),
+      );
+    const timer = window.setTimeout(requestRefs, 280);
     return () => window.clearTimeout(timer);
   }, [agentId, open, files.length]);
 
@@ -500,11 +896,15 @@ export function ProjectFilesDrawer({
     const onLocationResult = (event: Event) => {
       const detail = (event as CustomEvent<{ fileName?: string; found?: boolean }>).detail;
       if (!detail?.fileName) return;
-      showNotice(detail.found ? "已定位到画布卡片" : "暂未添加到当前画布，可拖拽或点击 + 添加");
+      showNotice(
+        detail.found
+          ? t("已定位到画布卡片", "Located card on canvas")
+          : t("暂未添加到当前画布，可拖拽或点击 + 添加", "Not yet on canvas. Drag or click + to add."),
+      );
     };
     window.addEventListener("loom:project-file-location-result", onLocationResult);
     return () => window.removeEventListener("loom:project-file-location-result", onLocationResult);
-  }, [showNotice]);
+  }, [showNotice, t]);
 
   // Close menus on outside pointerdown or Escape
   React.useEffect(() => {
@@ -560,58 +960,95 @@ export function ProjectFilesDrawer({
         if (active) setPreviewText(res.content.slice(0, 2400));
       })
       .catch(() => {
-        if (active) setPreviewText("无法读取文本预览");
+        if (active) setPreviewText(t("无法读取文本预览", "Unable to load text preview"));
       });
     return () => {
       active = false;
     };
-  }, [agentId, backend, preview?.file]);
+  }, [agentId, backend, preview?.file, t]);
 
   const fileKinds = React.useMemo(() => {
     const kinds = new Set<ProjectFileKind>();
-    for (const file of files) {
+    for (const entry of dedupedEntries) {
+      const file = entry.file;
       kinds.add(inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation)));
     }
     return [...kinds];
-  }, [files]);
+  }, [dedupedEntries]);
 
-  const visibleFiles = React.useMemo(() => {
+  const visibleEntries = React.useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    return files
+    return dedupedEntries
       .filter(
-        (file) =>
+        ({ file }) =>
           kindFilter === "all" ||
-          inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation)) === kindFilter,
+          inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation)) ===
+            kindFilter,
       )
-      .filter((file) => matchesTime(file.mtimeMs, timeFilter))
-      .filter((file) => {
+      .filter(({ file }) => matchesTime(file.mtimeMs, timeFilter))
+      .filter(({ file, duplicatePaths }) => {
         if (!needle) return true;
-        const displayName = formatWorkspaceFileTitle(file);
-        return `${displayName} ${file.path}`.toLocaleLowerCase().includes(needle);
+        const displayName = formatWorkspaceFileTitle(file, locale);
+        return `${displayName} ${duplicatePaths.join(" ")}`.toLocaleLowerCase().includes(needle);
       });
-  }, [files, kindFilter, query, timeFilter]);
+  }, [dedupedEntries, kindFilter, locale, query, timeFilter]);
+
+  const visibleFiles = React.useMemo(
+    () => visibleEntries.map((entry) => entry.file),
+    [visibleEntries],
+  );
+
+  React.useEffect(() => {
+    if (!open) return;
+    if (visibleFiles.length <= renderLimit) return;
+    const frame = window.requestAnimationFrame(() => {
+      React.startTransition(() => {
+        setRenderLimit(visibleFiles.length);
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, renderLimit, visibleFiles.length]);
 
   const showFilePreview = React.useCallback(
     (file: LoomCanvasFileInfo, anchor: HTMLElement) => {
-      if (selecting || menu) return;
+      if (selecting || menu || scrollingRef.current) return;
       clearPreviewTimers();
-      const rect = anchor.getBoundingClientRect();
-      const sidebarRect = anchor.closest<HTMLElement>(".loom-assets-sidebar")?.getBoundingClientRect();
-      const anchorRight = sidebarRect ? sidebarRect.right : rect.right;
-      const anchorLeft = sidebarRect ? sidebarRect.left : rect.left;
       previewShowTimerRef.current = window.setTimeout(() => {
+        if (scrollingRef.current || !anchor.isConnected) return;
+        const rect = anchor.getBoundingClientRect();
+        const sidebarRect = anchor
+          .closest<HTMLElement>(".loom-assets-sidebar")
+          ?.getBoundingClientRect();
+        const anchorRight = sidebarRect ? sidebarRect.right : rect.right;
+        const anchorLeft = sidebarRect ? sidebarRect.left : rect.left;
         const previewWidth = 304;
         const previewHeight = 430;
         const left =
           anchorRight + 10 + previewWidth <= window.innerWidth
             ? anchorRight + 10
             : Math.max(12, anchorLeft - previewWidth - 10);
-        const top = Math.min(Math.max(12, rect.top - 40), Math.max(12, window.innerHeight - previewHeight - 12));
+        const top = Math.min(
+          Math.max(12, rect.top - 40),
+          Math.max(12, window.innerHeight - previewHeight - 12),
+        );
         setPreview({ file, left, top });
       }, PREVIEW_SHOW_DELAY_MS);
     },
     [clearPreviewTimers, menu, selecting],
   );
+
+  const handleContentScroll = React.useCallback(() => {
+    scrollingRef.current = true;
+    if (previewRef.current) {
+      clearPreviewTimers();
+      setPreview(null);
+    }
+    if (scrollIdleTimerRef.current != null) window.clearTimeout(scrollIdleTimerRef.current);
+    scrollIdleTimerRef.current = window.setTimeout(() => {
+      scrollingRef.current = false;
+      scrollIdleTimerRef.current = null;
+    }, 140);
+  }, [clearPreviewTimers]);
 
   const hideFilePreview = React.useCallback(() => {
     if (previewShowTimerRef.current != null) window.clearTimeout(previewShowTimerRef.current);
@@ -628,7 +1065,7 @@ export function ProjectFilesDrawer({
   const handleAddToCanvas = React.useCallback(
     (file: LoomCanvasFileInfo) => {
       setAddingPath(file.path);
-      const payload = toDragPayload(agentId, file);
+      const payload = toDragPayload(agentId, file, locale);
       const detail: ProjectFileDragPayload &
         ProjectFileCanvasAddOptions & {
           onComplete: (success: boolean) => void;
@@ -637,13 +1074,14 @@ export function ProjectFilesDrawer({
         onComplete: (success) => {
           setAddingPath((current) => (current === file.path ? null : current));
           if (success) {
-            showNotice(`已将「${formatWorkspaceFileTitle(file)}」添加到画布`);
+            const title = formatWorkspaceFileTitle(file, locale);
+            showNotice(zh ? `已将「${title}」添加到画布` : `Added "${title}" to canvas`);
           }
         },
       };
       window.dispatchEvent(new CustomEvent(PROJECT_FILE_ADD_TO_CANVAS_EVENT, { detail }));
     },
-    [agentId, showNotice],
+    [agentId, locale, showNotice, zh],
   );
 
   const handleLocateFile = React.useCallback(
@@ -661,14 +1099,18 @@ export function ProjectFilesDrawer({
   const handleRevealInFinder = React.useCallback(
     async (filePath?: string) => {
       if (!onRevealFile) {
-        showNotice("仅桌面端支持在 Finder 中打开");
+        showNotice(t("仅桌面端支持在 Finder 中打开", "Reveal in Finder is only supported in the desktop app"));
         return;
       }
       const target = filePath ?? files[0]?.path;
       const ok = await onRevealFile(target);
-      showNotice(ok ? "已在 Finder 中打开" : "当前目录暂无法在 Finder 中定位");
+      showNotice(
+        ok
+          ? t("已在 Finder 中打开", "Revealed in Finder")
+          : t("当前目录暂无法在 Finder 中定位", "Cannot locate folder in Finder"),
+      );
     },
-    [files, onRevealFile, showNotice],
+    [files, onRevealFile, showNotice, t],
   );
 
   const handleUploadFiles = React.useCallback(
@@ -689,25 +1131,26 @@ export function ProjectFilesDrawer({
         await loadFiles();
         onFilesMutated?.();
         if (lastUploaded) setSelectedFilePath(lastUploaded);
-        showNotice(`已上传 ${count} 个文件`);
+        showNotice(zh ? `已上传 ${count} 个文件` : `Uploaded ${count} file${count === 1 ? "" : "s"}`);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : "上传文件失败");
+        setErrorMessage(error instanceof Error ? error.message : t("上传文件失败", "Failed to upload files"));
       } finally {
         setUploading(false);
         if (fileInputRef.current) fileInputRef.current.value = "";
       }
     },
-    [agentId, backend, loadFiles, onFilesMutated, showNotice],
+    [agentId, backend, loadFiles, onFilesMutated, showNotice, t, zh],
   );
 
   const handleConfirmDelete = React.useCallback(async () => {
     if (!confirmDeletePaths || confirmDeletePaths.length === 0) return;
-    const targets = confirmDeletePaths;
+    const primaryTargets = confirmDeletePaths;
+    const expandedTargets = expandDedupedDeletePaths(primaryTargets, dedupedEntries);
     setConfirmDeletePaths(null);
     setDeleting(true);
     let deletedCount = 0;
     try {
-      for (const path of targets) {
+      for (const path of expandedTargets) {
         try {
           await backend.deleteFile(agentId, path);
           deletedCount += 1;
@@ -715,19 +1158,43 @@ export function ProjectFilesDrawer({
           // continue deleting remaining items
         }
       }
-      setSelectedBatch((current) => current.filter((path) => !targets.includes(path)));
-      if (preview && targets.includes(preview.file.path)) setPreview(null);
+      setSelectedBatch((current) => current.filter((path) => !primaryTargets.includes(path)));
+      if (preview && expandedTargets.includes(preview.file.path)) setPreview(null);
       await loadFiles();
       onFilesMutated?.();
-      if (deletedCount === targets.length) {
-        showNotice(`已删除 ${deletedCount} 个文件`);
+      if (deletedCount === expandedTargets.length) {
+        const extraCopies = expandedTargets.length - primaryTargets.length;
+        showNotice(
+          extraCopies > 0
+            ? zh
+              ? `已删除 ${primaryTargets.length} 项（含 ${extraCopies} 个重复副本）`
+              : `Deleted ${primaryTargets.length} items (incl. ${extraCopies} duplicates)`
+            : zh
+              ? `已删除 ${primaryTargets.length} 个文件`
+              : `Deleted ${primaryTargets.length} file${primaryTargets.length === 1 ? "" : "s"}`,
+        );
       } else {
-        showNotice(`已删除 ${deletedCount} 个文件，${targets.length - deletedCount} 个删除失败`);
+        const failedCount = expandedTargets.length - deletedCount;
+        showNotice(
+          zh
+            ? `已删除 ${deletedCount} 个文件，${failedCount} 个删除失败`
+            : `Deleted ${deletedCount} files, ${failedCount} failed`,
+        );
       }
     } finally {
       setDeleting(false);
     }
-  }, [agentId, backend, confirmDeletePaths, loadFiles, onFilesMutated, preview, showNotice]);
+  }, [
+    agentId,
+    backend,
+    confirmDeletePaths,
+    dedupedEntries,
+    loadFiles,
+    onFilesMutated,
+    preview,
+    showNotice,
+    zh,
+  ]);
 
   const handleConfirmRename = React.useCallback(async () => {
     if (!renameTarget) return;
@@ -744,12 +1211,16 @@ export function ProjectFilesDrawer({
     try {
       const existing = await backend.statFile(agentId, nextPath);
       if (existing.exists) {
-        showNotice("同名文件已存在，请换一个名称");
+        showNotice(t("同名文件已存在，请换一个名称", "A file with this name already exists"));
         setRenaming(false);
         return;
       }
       const res = await fetch(buildLoomFileUrl(agentId, renameTarget.path, serverId));
-      if (!res.ok) throw new Error(`读取原文件失败 (${res.status})`);
+      if (!res.ok) {
+        throw new Error(
+          zh ? `读取原文件失败 (${res.status})` : `Failed to read original file (${res.status})`,
+        );
+      }
       const base64 = await bytesToBase64(await res.arrayBuffer());
       await backend.writeFile({ agentId, path: nextPath, base64 });
       await backend.deleteFile(agentId, renameTarget.path);
@@ -757,13 +1228,24 @@ export function ProjectFilesDrawer({
       setSelectedFilePath(nextPath);
       await loadFiles();
       onFilesMutated?.();
-      showNotice(`已重命名为「${nextBase}」`);
+      showNotice(zh ? `已重命名为「${nextBase}」` : `Renamed to "${nextBase}"`);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "重命名失败");
+      setErrorMessage(error instanceof Error ? error.message : t("重命名失败", "Rename failed"));
     } finally {
       setRenaming(false);
     }
-  }, [agentId, backend, loadFiles, onFilesMutated, renameDraft, renameTarget, serverId, showNotice]);
+  }, [
+    agentId,
+    backend,
+    loadFiles,
+    onFilesMutated,
+    renameDraft,
+    renameTarget,
+    serverId,
+    showNotice,
+    t,
+    zh,
+  ]);
 
   const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -785,7 +1267,10 @@ export function ProjectFilesDrawer({
     const paint = () => {
       frame = null;
       slot?.style.setProperty("--loom-assets-drawer-width", `${pendingWidth}px`);
-      sidebar?.setAttribute("data-compact", pendingWidth <= ASSETS_DRAWER_COMPACT_THRESHOLD ? "true" : "false");
+      sidebar?.setAttribute(
+        "data-compact",
+        pendingWidth <= ASSETS_DRAWER_COMPACT_THRESHOLD ? "true" : "false",
+      );
       handle.setAttribute("aria-valuenow", String(Math.round(pendingWidth)));
     };
 
@@ -851,28 +1336,69 @@ export function ProjectFilesDrawer({
     onWidthChange(next);
   };
 
-  const openItemMenu = (event: React.MouseEvent<HTMLButtonElement>, file: LoomCanvasFileInfo) => {
-    event.stopPropagation();
-    clearPreviewTimers();
-    setPreview(null);
-    if (menu?.file.path === file.path) {
-      setMenu(null);
-      return;
-    }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const menuWidth = 152;
-    const menuHeight = 148;
-    const left = Math.min(Math.max(8, rect.right - menuWidth), window.innerWidth - menuWidth - 8);
-    const top =
-      rect.bottom + 4 + menuHeight <= window.innerHeight ? rect.bottom + 4 : Math.max(8, rect.top - menuHeight - 4);
-    setMenu({ file, left, top });
-  };
+  const openItemMenu = React.useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>, file: LoomCanvasFileInfo) => {
+      event.stopPropagation();
+      clearPreviewTimers();
+      setPreview(null);
+      if (menu?.file.path === file.path) {
+        setMenu(null);
+        return;
+      }
+      const rect = event.currentTarget.getBoundingClientRect();
+      const menuWidth = 152;
+      const menuHeight = 148;
+      const left = Math.min(Math.max(8, rect.right - menuWidth), window.innerWidth - menuWidth - 8);
+      const top =
+        rect.bottom + 4 + menuHeight <= window.innerHeight
+          ? rect.bottom + 4
+          : Math.max(8, rect.top - menuHeight - 4);
+      setMenu({ file, left, top });
+    },
+    [clearPreviewTimers, menu?.file.path],
+  );
 
-  const toggleBatchItem = (filePath: string) => {
+  const toggleBatchItem = React.useCallback((filePath: string) => {
     setSelectedBatch((current) =>
-      current.includes(filePath) ? current.filter((item) => item !== filePath) : [...current, filePath],
+      current.includes(filePath)
+        ? current.filter((item) => item !== filePath)
+        : [...current, filePath],
     );
-  };
+  }, []);
+
+  const handleRowDragStart = React.useCallback(
+    (event: React.DragEvent<HTMLElement>, file: LoomCanvasFileInfo) => {
+      clearPreviewTimers();
+      setPreview(null);
+      setMenu(null);
+      setDraggingPath(file.path);
+      setSelectedFilePath(file.path);
+    const payload = toDragPayload(agentId, file, locale);
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData(PROJECT_FILE_DRAG_MIME, JSON.stringify(payload));
+    event.dataTransfer.setData("text/plain", file.path);
+  },
+  [agentId, clearPreviewTimers, locale],
+);
+
+  const handleRowDragEnd = React.useCallback(() => setDraggingPath(null), []);
+
+  const handleRowOpenFile = React.useCallback(
+    (file: LoomCanvasFileInfo) => {
+      if (onOpenArtifact) {
+        void onOpenArtifact({
+          kind: "project-file",
+          path: file.path,
+          mimeType: file.mimeType,
+        });
+      } else {
+        void handleRevealInFinder(file.path);
+      }
+    },
+    [handleRevealInFinder, onOpenArtifact],
+  );
+
+  const selectedBatchSet = React.useMemo(() => new Set(selectedBatch), [selectedBatch]);
 
   const allVisibleSelected =
     visibleFiles.length > 0 && visibleFiles.every((file) => selectedBatch.includes(file.path));
@@ -900,12 +1426,12 @@ export function ProjectFilesDrawer({
 
   const ariaTitle =
     effectiveTab === "library"
-      ? "资料库"
+      ? t("资料库", "Library")
       : effectiveTab === "collector"
-        ? "网页采集"
-        : projectName?.trim() || "画布资料";
+        ? t("网页采集", "Web Collector")
+        : projectName?.trim() || t("画布资料", "Canvas Files");
 
-  if (!open) return null;
+  if (!hasOpened && !open) return null;
 
   return (
     <section
@@ -917,7 +1443,7 @@ export function ProjectFilesDrawer({
     >
       <header className="loom-assets-topbar">
         {hasLibraryTab || hasCollectorTab ? (
-          <div className="loom-assets-seg-tabs" role="tablist" aria-label="资料库面板切换">
+          <div className="loom-assets-seg-tabs" role="tablist" aria-label={t("资料库面板切换", "Assets panel tabs")}>
             <button
               type="button"
               role="tab"
@@ -925,7 +1451,7 @@ export function ProjectFilesDrawer({
               className={effectiveTab === "canvas" ? "is-active" : undefined}
               onClick={() => switchTab("canvas")}
             >
-              画布
+              {t("画布", "Canvas")}
             </button>
             {hasLibraryTab ? (
               <button
@@ -935,7 +1461,7 @@ export function ProjectFilesDrawer({
                 className={effectiveTab === "library" ? "is-active" : undefined}
                 onClick={() => switchTab("library")}
               >
-                资料库
+                {t("资料库", "Library")}
               </button>
             ) : null}
             {hasCollectorTab ? (
@@ -946,12 +1472,12 @@ export function ProjectFilesDrawer({
                 className={effectiveTab === "collector" ? "is-active" : undefined}
                 onClick={() => switchTab("collector")}
               >
-                采集
+                {t("采集", "Collect")}
               </button>
             ) : null}
           </div>
         ) : (
-          <div className="loom-assets-ref-title">{projectName?.trim() || "画布"}</div>
+          <div className="loom-assets-ref-title">{projectName?.trim() || t("画布", "Canvas")}</div>
         )}
 
         <div className="loom-assets-header-actions">
@@ -959,8 +1485,8 @@ export function ProjectFilesDrawer({
             <button
               type="button"
               className="loom-assets-icon-btn"
-              title="在 Finder 中打开"
-              aria-label="在 Finder 中打开"
+              title={t("在 Finder 中打开", "Reveal in Finder")}
+              aria-label={t("在 Finder 中打开", "Reveal in Finder")}
               onClick={() => void handleRevealInFinder()}
             >
               <FolderOpen size={15} />
@@ -970,8 +1496,12 @@ export function ProjectFilesDrawer({
             <button
               type="button"
               className={`loom-assets-icon-btn loom-assets-plugin-btn${bridgeStatus?.extensionConnected ? " is-connected" : ""}`}
-              title={bridgeStatus?.extensionConnected ? "浏览器采集插件已连接" : "安装浏览器采集插件"}
-              aria-label="浏览器采集插件"
+              title={
+                bridgeStatus?.extensionConnected
+                  ? t("浏览器采集插件已连接", "Browser clipper connected")
+                  : t("安装浏览器采集插件", "Install browser clipper extension")
+              }
+              aria-label={t("浏览器采集插件", "Browser clipper extension")}
               onClick={() => setBridgeModalOpen(true)}
             >
               <Puzzle size={15} />
@@ -982,8 +1512,8 @@ export function ProjectFilesDrawer({
             <button
               type="button"
               className="loom-assets-icon-btn"
-              title="在内置浏览器中打开"
-              aria-label="在内置浏览器中打开"
+              title={t("在内置浏览器中打开", "Open in built-in browser")}
+              aria-label={t("在内置浏览器中打开", "Open in built-in browser")}
               onClick={() => {
                 if (backend.openInBuiltInBrowser) {
                   void backend.openInBuiltInBrowser(collectorState.url);
@@ -998,8 +1528,8 @@ export function ProjectFilesDrawer({
           <button
             type="button"
             className="loom-assets-icon-btn"
-            title="收起面板"
-            aria-label="收起面板"
+            title={t("收起面板", "Collapse panel")}
+            aria-label={t("收起面板", "Collapse panel")}
             onClick={onClose}
           >
             <X size={16} />
@@ -1009,7 +1539,9 @@ export function ProjectFilesDrawer({
 
       {effectiveTab === "library" ? (
         <PersonalAssetsTab
+          active={open}
           agentId={agentId}
+          locale={locale}
           backend={backend}
           onNotice={showNotice}
           bridgeModalOpen={bridgeModalOpen}
@@ -1026,8 +1558,9 @@ export function ProjectFilesDrawer({
           active={open && effectiveTab === "collector"}
           agentId={agentId}
           serverId={serverId}
+          locale={locale}
           backend={backend}
-          files={files}
+          files={dedupedFiles}
           onNotice={showNotice}
           onFilesMutated={() => {
             void loadFiles();
@@ -1038,335 +1571,240 @@ export function ProjectFilesDrawer({
         />
       ) : (
         <>
-
-      <div className="loom-assets-toolbar">
-        <label className="loom-assets-search-box">
-          <Search size={14} />
-          <input
-            type="text"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索文件…"
-            aria-label="搜索项目文件"
-          />
-          {query ? (
-            <button
-              type="button"
-              className="loom-assets-search-clear"
-              aria-label="清除搜索"
-              onClick={() => setQuery("")}
-            >
-              <X size={12} />
-            </button>
-          ) : null}
-        </label>
-
-        <div className="loom-assets-view-toggle" role="group" aria-label="切换视图">
-          <button
-            type="button"
-            className={viewMode === "list" ? "is-active" : undefined}
-            aria-pressed={viewMode === "list"}
-            title="列表视图"
-            aria-label="列表视图"
-            onClick={() => setViewMode("list")}
-          >
-            <List size={15} />
-          </button>
-          <button
-            type="button"
-            className={viewMode === "grid" ? "is-active" : undefined}
-            aria-pressed={viewMode === "grid"}
-            title="网格视图"
-            aria-label="网格视图"
-            onClick={() => setViewMode("grid")}
-          >
-            <LayoutGrid size={14} />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          className="loom-assets-refresh-btn"
-          title={loading ? "刷新中…" : "刷新列表"}
-          aria-label="刷新列表"
-          disabled={loading}
-          onClick={() => void loadFiles()}
-        >
-          <RefreshCw size={14} className={loading ? "loom-assets-spin" : undefined} />
-        </button>
-      </div>
-
-      <div className="loom-assets-filters">
-        <FilterDropdown
-          value={kindFilter}
-          ariaLabel="按类型筛选"
-          active={kindFilter !== "all"}
-          options={[
-            { value: "all", label: "全部类型" },
-            ...fileKinds.map((kind) => ({ value: kind, label: kindLabel(kind) })),
-          ]}
-          onChange={setKindFilter}
-        />
-
-        <FilterDropdown
-          value={timeFilter}
-          ariaLabel="按时间筛选"
-          active={timeFilter !== "all"}
-          options={[
-            { value: "all", label: "全部时间" },
-            { value: "today", label: "今天" },
-            { value: "week", label: "近 7 天" },
-            { value: "month", label: "近 30 天" },
-          ]}
-          onChange={(next) => setTimeFilter(next as TimeFilter)}
-        />
-
-        <span className="loom-assets-filter-count">{visibleFiles.length} 项</span>
-
-        {files.length > 0 ? (
-          <button
-            type="button"
-            className="loom-assets-batch-entry"
-            disabled={deleting}
-            onClick={() => {
-              setSelecting((current) => !current);
-              setSelectedBatch([]);
-              setMenu(null);
-              setPreview(null);
-            }}
-          >
-            {selecting ? "完成" : "选择"}
-          </button>
-        ) : null}
-      </div>
-
-      {selecting ? (
-        <div className="loom-assets-batch-bar">
-          <button
-            type="button"
-            disabled={deleting || visibleFiles.length === 0}
-            onClick={() =>
-              setSelectedBatch(allVisibleSelected ? [] : visibleFiles.map((file) => file.path))
-            }
-          >
-            {allVisibleSelected ? "取消全选" : "全选"}
-          </button>
-          <span>已选 {selectedBatch.length} 项</span>
-          <button
-            type="button"
-            className="loom-assets-batch-delete"
-            disabled={deleting || selectedBatch.length === 0}
-            onClick={() => setConfirmDeletePaths(selectedBatch)}
-          >
-            <Trash2 size={13} />
-            {deleting ? "删除中…" : "删除"}
-          </button>
-        </div>
-      ) : null}
-
-      <div className="loom-assets-content" data-view={viewMode}>
-        {errorMessage ? <div className="loom-assets-error">{errorMessage}</div> : null}
-
-        {visibleFiles.map((file) => {
-          const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
-          const name = formatWorkspaceFileTitle(file);
-          const fileUrl = `${buildLoomFileUrl(agentId, file.path, serverId)}?v=${Math.floor(file.mtimeMs)}`;
-          const refsCount = fileReferences[file.path]?.length ?? 0;
-          const isSelected = selectedFilePath === file.path;
-          const isChecked = selectedBatch.includes(file.path);
-          const isMenuOpen = menu?.file.path === file.path;
-          const busy = addingPath === file.path;
-          const compactThumb = viewMode === "list";
-
-          return (
-            <article
-              key={file.path}
-              className={`loom-assets-item${isSelected ? " is-selected" : ""}${draggingPath === file.path ? " is-dragging" : ""}${isMenuOpen ? " is-menu-open" : ""}`}
-              data-testid={`canvas-sidebar-file-${file.path}`}
-              draggable={!selecting}
-              onDragStart={(event) => {
-                clearPreviewTimers();
-                setPreview(null);
-                setMenu(null);
-                setDraggingPath(file.path);
-                setSelectedFilePath(file.path);
-                const payload = toDragPayload(agentId, file);
-                event.dataTransfer.effectAllowed = "copy";
-                event.dataTransfer.setData(PROJECT_FILE_DRAG_MIME, JSON.stringify(payload));
-                event.dataTransfer.setData("text/plain", file.path);
-              }}
-              onDragEnd={() => setDraggingPath(null)}
-              onMouseEnter={(event) => showFilePreview(file, event.currentTarget)}
-              onMouseLeave={hideFilePreview}
-              onDoubleClick={() => {
-                if (selecting) return;
-                if (onOpenArtifact) {
-                  void onOpenArtifact({ kind: "project-file", path: file.path, mimeType: file.mimeType });
-                } else {
-                  void handleRevealInFinder(file.path);
-                }
-              }}
-            >
-              <button
-                type="button"
-                className="loom-assets-item-main"
-                disabled={deleting}
-                title={`${name} (${file.path})`}
-                onClick={() => {
-                  if (selecting) {
-                    toggleBatchItem(file.path);
-                  } else {
-                    setSelectedFilePath(file.path);
+          <div className="loom-assets-toolbar">
+            <label className="loom-assets-search-box">
+              <Search size={14} />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onClose();
                   }
                 }}
+                placeholder={t("搜索文件…", "Search files…")}
+                aria-label={t("搜索项目文件", "Search project files")}
+              />
+              {query ? (
+                <button
+                  type="button"
+                  className="loom-assets-search-clear"
+                  aria-label={t("清除搜索", "Clear search")}
+                  onClick={() => setQuery("")}
+                >
+                  <X size={12} />
+                </button>
+              ) : null}
+            </label>
+
+            <div className="loom-assets-view-toggle" role="group" aria-label={t("切换视图", "Switch view")}>
+              <button
+                type="button"
+                className={viewMode === "list" ? "is-active" : undefined}
+                aria-pressed={viewMode === "list"}
+                title={t("列表视图", "List view")}
+                aria-label={t("列表视图", "List view")}
+                onClick={() => setViewMode("list")}
               >
-                {selecting ? (
-                  <span className="loom-assets-check" data-selected={isChecked ? "true" : "false"} aria-hidden="true">
-                    {isChecked ? <Check size={11} strokeWidth={1.75} /> : null}
-                  </span>
-                ) : null}
-
-                <span className="loom-assets-thumb" data-kind={kind}>
-                  {kind === "image" ? (
-                    <img src={fileUrl} alt="" draggable={false} loading="lazy" decoding="async" />
-                  ) : kind === "video" ? (
-                    <video src={fileUrl} muted preload="metadata" />
-                  ) : kind === "html" || kind === "presentation" ? (
-                    <HtmlStaticFileThumb
-                      agentId={agentId}
-                      file={file}
-                      fileUrl={fileUrl}
-                      title={name}
-                      compact={compactThumb}
-                      backend={backend}
-                    />
-                  ) : kind === "sketch" ? (
-                    <WhiteboardThumbnail agentId={agentId} serverId={serverId} file={file} backend={backend} />
-                  ) : kind === "pdf" ? (
-                    <PdfPageThumb fileUrl={fileUrl} title={name} compact={compactThumb} />
-                  ) : !compactThumb && (kind === "text" || kind === "code" || kind === "document") ? (
-                    <MiniDocumentThumb
-                      title={name}
-                      excerpt={file.excerpt}
-                      badge={formatMiniDocBadge(file.path, file.mimeType)}
-                      monospace={isMonospaceDocFile(file.path, file.mimeType)}
-                    />
-                  ) : (
-                    <FileGlyph kind={kind} />
-                  )}
-                </span>
-
-                <span className="loom-assets-item-text">
-                  <span className="loom-assets-item-name">{name}</span>
-                  <span className="loom-assets-item-sub">
-                    {isPresentationFile(file) ? "PPT" : kindLabel(kind)}
-                    {refsCount > 0 ? ` · 画布 ${refsCount} 处` : ""}
-                  </span>
-                </span>
+                <List size={15} />
               </button>
+              <button
+                type="button"
+                className={viewMode === "grid" ? "is-active" : undefined}
+                aria-pressed={viewMode === "grid"}
+                title={t("网格视图", "Grid view")}
+                aria-label={t("网格视图", "Grid view")}
+                onClick={() => setViewMode("grid")}
+              >
+                <LayoutGrid size={14} />
+              </button>
+            </div>
 
-              {!selecting ? (
-                <div className="loom-assets-item-actions" onPointerDown={(event) => event.stopPropagation()}>
-                  <button
-                    type="button"
-                    className="loom-assets-action-btn"
-                    title="添加到画布"
-                    aria-label={`将 ${name} 添加到画布`}
-                    disabled={busy}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleAddToCanvas(file);
-                    }}
-                  >
-                    <Plus size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="loom-assets-action-btn"
-                    title={refsCount > 1 ? "在画布中循环定位" : "定位到画布卡片"}
-                    aria-label={`定位 ${name}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      handleLocateFile(file);
-                    }}
-                  >
-                    <Crosshair size={13.5} />
-                  </button>
-                  <span className="loom-assets-menu-anchor">
+            <button
+              type="button"
+              className="loom-assets-refresh-btn"
+              title={loading ? t("刷新中…", "Refreshing…") : t("刷新列表", "Refresh list")}
+              aria-label={t("刷新列表", "Refresh list")}
+              disabled={loading}
+              onClick={() => void loadFiles()}
+            >
+              <RefreshCw size={14} className={loading ? "loom-assets-spin" : undefined} />
+            </button>
+          </div>
+
+          <div className="loom-assets-filters">
+            <FilterDropdown
+              value={kindFilter}
+              ariaLabel={t("按类型筛选", "Filter by type")}
+              active={kindFilter !== "all"}
+              options={[
+                { value: "all", label: t("全部类型", "All types") },
+                ...fileKinds.map((kind) => ({ value: kind, label: kindLabel(kind, locale) })),
+              ]}
+              onChange={setKindFilter}
+            />
+
+            <FilterDropdown
+              value={timeFilter}
+              ariaLabel={t("按时间筛选", "Filter by time")}
+              active={timeFilter !== "all"}
+              options={[
+                { value: "all", label: t("全部时间", "All time") },
+                { value: "today", label: t("今天", "Today") },
+                { value: "week", label: t("近 7 天", "Last 7 days") },
+                { value: "month", label: t("近 30 天", "Last 30 days") },
+              ]}
+              onChange={(next) => setTimeFilter(next as TimeFilter)}
+            />
+
+            <span className="loom-assets-filter-count">
+              {zh ? `${visibleFiles.length} 项` : `${visibleFiles.length} items`}
+            </span>
+
+            {files.length > 0 ? (
+              <button
+                type="button"
+                className="loom-assets-batch-entry"
+                disabled={deleting}
+                onClick={() => {
+                  setSelecting((current) => !current);
+                  setSelectedBatch([]);
+                  setMenu(null);
+                  setPreview(null);
+                }}
+              >
+                {selecting ? t("完成", "Done") : t("选择", "Select")}
+              </button>
+            ) : null}
+          </div>
+
+          {selecting ? (
+            <div className="loom-assets-batch-bar">
+              <button
+                type="button"
+                disabled={deleting || visibleFiles.length === 0}
+                onClick={() =>
+                  setSelectedBatch(allVisibleSelected ? [] : visibleFiles.map((file) => file.path))
+                }
+              >
+                {allVisibleSelected ? t("取消全选", "Deselect all") : t("全选", "Select all")}
+              </button>
+              <span>
+                {zh ? `已选 ${selectedBatch.length} 项` : `${selectedBatch.length} selected`}
+              </span>
+              <button
+                type="button"
+                className="loom-assets-batch-delete"
+                disabled={deleting || selectedBatch.length === 0}
+                onClick={() => setConfirmDeletePaths(selectedBatch)}
+              >
+                <Trash2 size={13} />
+                {deleting ? t("删除中…", "Deleting…") : t("删除", "Delete")}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="loom-assets-content" data-view={viewMode} onScroll={handleContentScroll}>
+            {errorMessage ? <div className="loom-assets-error">{errorMessage}</div> : null}
+
+            {visibleEntries.slice(0, renderLimit).map((entry) => {
+              const file = entry.file;
+              return (
+                <ProjectFileRow
+                  key={file.path}
+                  file={file}
+                  agentId={agentId}
+                  serverId={serverId}
+                  locale={locale}
+                  backend={backend}
+                  viewMode={viewMode}
+                  refsCount={entry.totalRefsCount}
+                  isSelected={selectedFilePath === file.path}
+                  isDragging={draggingPath === file.path}
+                  isChecked={selectedBatchSet.has(file.path)}
+                  isMenuOpen={menu?.file.path === file.path}
+                  busy={addingPath === file.path}
+                  selecting={selecting}
+                  deleting={deleting}
+                  onSelectBatch={toggleBatchItem}
+                  onSelectFile={setSelectedFilePath}
+                  onDragStart={handleRowDragStart}
+                  onDragEnd={handleRowDragEnd}
+                  onMouseEnter={showFilePreview}
+                  onMouseLeave={hideFilePreview}
+                  onOpenFile={handleRowOpenFile}
+                  onAddToCanvas={handleAddToCanvas}
+                  onLocateFile={handleLocateFile}
+                  onOpenMenu={openItemMenu}
+                />
+              );
+            })}
+
+            {!loading && !errorMessage && visibleFiles.length === 0 ? (
+              <div className="loom-assets-empty">
+                <FolderOpen size={20} className="loom-assets-empty-glyph" />
+                <strong>
+                  {query || kindFilter !== "all" || timeFilter !== "all"
+                    ? t("没有匹配的文件", "No matching files")
+                    : t("暂无画布文件", "No canvas files yet")}
+                </strong>
+                <div className="loom-assets-empty-actions">
+                  {query || kindFilter !== "all" || timeFilter !== "all" ? (
                     <button
                       type="button"
-                      className="loom-assets-action-btn"
-                      title="更多操作"
-                      aria-label={`${name} 更多操作`}
-                      aria-expanded={isMenuOpen}
-                      onClick={(event) => openItemMenu(event, file)}
+                      className="loom-assets-empty-link"
+                      onClick={() => {
+                        setQuery("");
+                        setKindFilter("all");
+                        setTimeFilter("all");
+                      }}
                     >
-                      <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
+                      {t("重置筛选", "Reset filters")}
                     </button>
-                  </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="loom-assets-empty-link"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {t("上传文件", "Upload files")}
+                    </button>
+                  )}
                 </div>
-              ) : null}
-            </article>
-          );
-        })}
-
-        {!loading && !errorMessage && visibleFiles.length === 0 ? (
-          <div className="loom-assets-empty">
-            <FolderOpen size={20} className="loom-assets-empty-glyph" />
-            <strong>{query || kindFilter !== "all" || timeFilter !== "all" ? "没有匹配的文件" : "暂无画布文件"}</strong>
-            <div className="loom-assets-empty-actions">
-              {query || kindFilter !== "all" || timeFilter !== "all" ? (
-                <button
-                  type="button"
-                  className="loom-assets-empty-link"
-                  onClick={() => {
-                    setQuery("");
-                    setKindFilter("all");
-                    setTimeFilter("all");
-                  }}
-                >
-                  重置筛选
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="loom-assets-empty-link"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  上传文件
-                </button>
-              )}
-            </div>
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </div>
 
-      <footer className="loom-assets-footer">
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => void handleUploadFiles(event.target.files)}
-        />
-        <button
-          type="button"
-          className="loom-assets-upload-btn"
-          disabled={uploading}
-          title="上传文件"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Upload size={14} />
-          <span>{uploading ? "上传中…" : "上传文件"}</span>
-        </button>
-      </footer>
+          <footer className="loom-assets-footer">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => void handleUploadFiles(event.target.files)}
+            />
+            <button
+              type="button"
+              className="loom-assets-upload-btn"
+              disabled={uploading}
+              title={t("上传文件", "Upload files")}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload size={14} />
+              <span>{uploading ? t("上传中…", "Uploading…") : t("上传文件", "Upload")}</span>
+            </button>
+          </footer>
         </>
       )}
 
       <div
         className="loom-assets-resize-handle"
         role="separator"
-        aria-label="调整资料库侧栏宽度"
+        aria-label={t("调整资料库侧栏宽度", "Resize assets sidebar")}
         aria-orientation="vertical"
         aria-valuemin={ASSETS_DRAWER_MIN_WIDTH}
         aria-valuemax={ASSETS_DRAWER_MAX_WIDTH}
@@ -1391,11 +1829,15 @@ export function ProjectFilesDrawer({
                   onClick={() => {
                     const target = menu.file;
                     setMenu(null);
-                    void onOpenArtifact({ kind: "project-file", path: target.path, mimeType: target.mimeType });
+                    void onOpenArtifact({
+                      kind: "project-file",
+                      path: target.path,
+                      mimeType: target.mimeType,
+                    });
                   }}
                 >
                   <ExternalLink size={13} />
-                  打开预览
+                  {t("打开预览", "Open preview")}
                 </button>
               ) : null}
               <button
@@ -1408,7 +1850,7 @@ export function ProjectFilesDrawer({
                 }}
               >
                 <Plus size={13} />
-                添加到画布
+                {t("添加到画布", "Add to canvas")}
               </button>
               {backend.saveWorkspaceFileToPersonalAssets ? (
                 <button
@@ -1452,7 +1894,7 @@ export function ProjectFilesDrawer({
                       agentId,
                       handled: false,
                       draft: {
-                        name: formatWorkspaceFileTitle(target),
+                        name: formatWorkspaceFileTitle(target, locale),
                         filename: fileName,
                         kind: inferredKind,
                         mime: target.mimeType || "application/octet-stream",
@@ -1465,16 +1907,20 @@ export function ProjectFilesDrawer({
                       draftDetail.resolve = resolve;
                       draftDetail.reject = reject;
                     });
-                    window.dispatchEvent(new CustomEvent("loom:open-library-save-draft", { detail: draftDetail }));
+                    window.dispatchEvent(
+                      new CustomEvent("loom:open-library-save-draft", { detail: draftDetail }),
+                    );
                     if (draftDetail.handled) {
-                      void waitConfirm.catch((error) => showNotice(error instanceof Error ? error.message : "保存失败"));
+                      void waitConfirm.catch((error) =>
+                        showNotice(error instanceof Error ? error.message : t("保存失败", "Save failed")),
+                      );
                       return;
                     }
-                    showNotice("正在保存到资料库…");
+                    showNotice(t("正在保存到资料库…", "Saving to library…"));
                     void backend
                       .saveWorkspaceFileToPersonalAssets?.({ agentId, path: target.path })
                       .then((saved) => {
-                        showNotice("已保存到资料库");
+                        showNotice(t("已保存到资料库", "Saved to library"));
                         if (saved?.id) {
                           window.dispatchEvent(
                             new CustomEvent("loom:open-library-inspector", {
@@ -1483,11 +1929,13 @@ export function ProjectFilesDrawer({
                           );
                         }
                       })
-                      .catch((error) => showNotice(error instanceof Error ? error.message : "保存失败"));
+                      .catch((error) =>
+                        showNotice(error instanceof Error ? error.message : t("保存失败", "Save failed")),
+                      );
                   }}
                 >
                   <BookmarkPlus size={13} />
-                  保存到资料库
+                  {t("保存到资料库", "Save to library")}
                 </button>
               ) : null}
               {onRevealFile ? (
@@ -1501,7 +1949,7 @@ export function ProjectFilesDrawer({
                   }}
                 >
                   <FolderOpen size={13} />
-                  在 Finder 中显示
+                  {t("在 Finder 中显示", "Reveal in Finder")}
                 </button>
               ) : null}
               <button
@@ -1515,7 +1963,7 @@ export function ProjectFilesDrawer({
                 }}
               >
                 <Pencil size={13} />
-                重命名
+                {t("重命名", "Rename")}
               </button>
               <div className="loom-assets-menu-sep" role="separator" />
               <button
@@ -1529,7 +1977,7 @@ export function ProjectFilesDrawer({
                 }}
               >
                 <Trash2 size={13} />
-                删除
+                {t("删除", "Delete")}
               </button>
             </div>,
             document.body,
@@ -1540,8 +1988,12 @@ export function ProjectFilesDrawer({
         ? createPortal(
             (() => {
               const file = preview.file;
-              const kind = inferProjectFileKind(file.path, file.mimeType, Boolean(file.isPresentation));
-              const name = formatWorkspaceFileTitle(file);
+              const kind = inferProjectFileKind(
+                file.path,
+                file.mimeType,
+                Boolean(file.isPresentation),
+              );
+              const name = formatWorkspaceFileTitle(file, locale);
               const previewUrl = `${buildLoomFileUrl(agentId, file.path, serverId)}?v=${Math.floor(file.mtimeMs)}`;
               return (
                 <aside
@@ -1549,15 +2001,15 @@ export function ProjectFilesDrawer({
                   style={{ left: preview.left, top: preview.top }}
                   onMouseEnter={keepFilePreview}
                   onMouseLeave={hideFilePreview}
-                  aria-label={`${name} 预览`}
+                  aria-label={zh ? `${name} 预览` : `${name} preview`}
                 >
                   <div className="loom-assets-preview-header">
                     <strong title={file.path}>{name}</strong>
                     <div className="loom-assets-preview-header-actions">
                       <button
                         type="button"
-                        title="定位到画布卡片"
-                        aria-label="定位到画布卡片"
+                        title={t("定位到画布卡片", "Locate on canvas")}
+                        aria-label={t("定位到画布卡片", "Locate on canvas")}
                         onClick={() => handleLocateFile(file)}
                       >
                         <Crosshair size={14} />
@@ -1565,11 +2017,15 @@ export function ProjectFilesDrawer({
                       {onOpenArtifact ? (
                         <button
                           type="button"
-                          title="打开预览"
-                          aria-label="打开预览"
+                          title={t("打开预览", "Open preview")}
+                          aria-label={t("打开预览", "Open preview")}
                           onClick={() => {
                             setPreview(null);
-                            void onOpenArtifact({ kind: "project-file", path: file.path, mimeType: file.mimeType });
+                            void onOpenArtifact({
+                              kind: "project-file",
+                              path: file.path,
+                              mimeType: file.mimeType,
+                            });
                           }}
                         >
                           <ExternalLink size={14} />
@@ -1592,11 +2048,11 @@ export function ProjectFilesDrawer({
                         backend={backend}
                       />
                     ) : kind === "sketch" ? (
-                      <WhiteboardThumbnail agentId={agentId} file={file} backend={backend} />
+                      <WhiteboardThumbnail agentId={agentId} serverId={serverId} file={file} backend={backend} locale={locale} />
                     ) : kind === "pdf" ? (
                       <PdfPageThumb fileUrl={previewUrl} title={name} />
                     ) : kind === "text" || kind === "code" ? (
-                      <pre>{previewText ?? "正在读取预览…"}</pre>
+                      <pre>{previewText ?? t("正在读取预览…", "Loading preview…")}</pre>
                     ) : (
                       <span className="loom-assets-preview-glyph">
                         <FileGlyph kind={kind} size={24} />
@@ -1605,13 +2061,13 @@ export function ProjectFilesDrawer({
                   </div>
 
                   <dl className="loom-assets-preview-meta">
-                    <dt>类型</dt>
-                    <dd>{isPresentationFile(file) ? "PPT" : kindLabel(kind)}</dd>
-                    <dt>路径</dt>
+                    <dt>{t("类型", "Type")}</dt>
+                    <dd>{isPresentationFile(file) ? "PPT" : kindLabel(kind, locale)}</dd>
+                    <dt>{t("路径", "Path")}</dt>
                     <dd title={file.path}>{file.path}</dd>
-                    <dt>大小</dt>
+                    <dt>{t("大小", "Size")}</dt>
                     <dd>{formatFileSize(file.size)}</dd>
-                    <dt>修改时间</dt>
+                    <dt>{t("修改时间", "Modified")}</dt>
                     <dd>{formatModifiedTime(file.mtimeMs)}</dd>
                   </dl>
 
@@ -1623,7 +2079,7 @@ export function ProjectFilesDrawer({
                         onClick={() => void handleRevealInFinder(file.path)}
                       >
                         <FolderOpen size={13} />
-                        在 Finder 中显示
+                        {t("在 Finder 中显示", "Reveal in Finder")}
                       </button>
                     ) : (
                       <span />
@@ -1634,7 +2090,7 @@ export function ProjectFilesDrawer({
                       onClick={() => handleAddToCanvas(file)}
                     >
                       <Plus size={13} />
-                      添加到画布
+                      {t("添加到画布", "Add to canvas")}
                     </button>
                   </div>
                 </aside>
@@ -1646,43 +2102,66 @@ export function ProjectFilesDrawer({
 
       {confirmDeletePaths && typeof document !== "undefined"
         ? createPortal(
-            <div className="loom-assets-modal-backdrop" onClick={() => setConfirmDeletePaths(null)}>
-              <div
-                className="loom-assets-modal"
-                role="alertdialog"
-                aria-modal="true"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <h3>
-                  {confirmDeletePaths.length === 1
-                    ? `删除「${formatWorkspaceFileTitle(files.find((f) => f.path === confirmDeletePaths[0]) ?? { path: confirmDeletePaths[0]! })}」？`
-                    : `删除选中的 ${confirmDeletePaths.length} 个文件？`}
-                </h3>
-                <p>删除后会从当前项目目录永久移除，无法撤销。</p>
-                <div className="loom-assets-modal-actions">
-                  <button type="button" onClick={() => setConfirmDeletePaths(null)}>
-                    取消
-                  </button>
-                  <button type="button" className="is-danger" onClick={() => void handleConfirmDelete()}>
-                    确认删除
-                  </button>
-                </div>
-              </div>
-            </div>,
+            (() => {
+              const expandedCount = expandDedupedDeletePaths(
+                confirmDeletePaths,
+                dedupedEntries,
+              ).length;
+              const extraDuplicates = Math.max(0, expandedCount - confirmDeletePaths.length);
+              const singleFile =
+                confirmDeletePaths.length === 1
+                  ? (dedupedByPath.get(confirmDeletePaths[0]!)?.file ??
+                    files.find((f) => f.path === confirmDeletePaths[0]) ?? {
+                      path: confirmDeletePaths[0]!,
+                    })
+                  : null;
+              return (
+                <ConfirmDialog
+                  open
+                  locale={locale}
+                  title={
+                    singleFile
+                      ? zh
+                        ? `删除「${formatWorkspaceFileTitle(singleFile, locale)}」？`
+                        : `Delete "${formatWorkspaceFileTitle(singleFile, locale)}"?`
+                      : zh
+                        ? `删除选中的 ${confirmDeletePaths.length} 个文件？`
+                        : `Delete ${confirmDeletePaths.length} selected files?`
+                  }
+                  description={
+                    extraDuplicates > 0
+                      ? zh
+                        ? `删除后会从当前项目目录永久移除（含 ${extraDuplicates} 个重复副本），无法撤销。`
+                        : `This will permanently delete from the project directory (including ${extraDuplicates} duplicate copies) and cannot be undone.`
+                      : t(
+                          "删除后会从当前项目目录永久移除，无法撤销。",
+                          "This will permanently delete from the project directory and cannot be undone.",
+                        )
+                  }
+                  confirmLabel={t("确认删除", "Delete")}
+                  busy={deleting}
+                  onCancel={() => setConfirmDeletePaths(null)}
+                  onConfirm={() => void handleConfirmDelete()}
+                />
+              );
+            })(),
             document.body,
           )
         : null}
 
       {renameTarget && typeof document !== "undefined"
         ? createPortal(
-            <div className="loom-assets-modal-backdrop" onClick={() => !renaming && setRenameTarget(null)}>
+            <div
+              className="loom-assets-modal-backdrop"
+              onClick={() => !renaming && setRenameTarget(null)}
+            >
               <div
                 className="loom-assets-modal"
                 role="dialog"
                 aria-modal="true"
                 onClick={(event) => event.stopPropagation()}
               >
-                <h3>重命名文件</h3>
+                <h3>{t("重命名文件", "Rename file")}</h3>
                 <form
                   onSubmit={(event) => {
                     event.preventDefault();
@@ -1698,10 +2177,14 @@ export function ProjectFilesDrawer({
                   />
                   <div className="loom-assets-modal-actions">
                     <button type="button" disabled={renaming} onClick={() => setRenameTarget(null)}>
-                      取消
+                      {t("取消", "Cancel")}
                     </button>
-                    <button type="submit" className="is-primary" disabled={renaming || !renameDraft.trim()}>
-                      {renaming ? "保存中…" : "确认"}
+                    <button
+                      type="submit"
+                      className="is-primary"
+                      disabled={renaming || !renameDraft.trim()}
+                    >
+                      {renaming ? t("保存中…", "Saving…") : t("确认", "Confirm")}
                     </button>
                   </div>
                 </form>

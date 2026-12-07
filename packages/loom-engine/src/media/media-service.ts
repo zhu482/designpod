@@ -1,7 +1,12 @@
-import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { chmod, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import path, { dirname, join } from "node:path";
+import {
+  computeCreationZonePlacement,
+  estimateCanvasImageDisplaySize,
+  extractCanvasViewportHint,
+} from "@loom/contracts/canvas-layout";
 import type {
   LoomCanvasJsonValue,
   LoomCanvasRecord,
@@ -18,16 +23,27 @@ import type {
   LoomMediaTestInput,
   LoomMediaTestResult,
 } from "@loom/contracts/ipc";
-import { type LoomCanvasStore, sanitizeWorkspaceRelativePath } from "../canvas-store.js";
+import { isProcessAlive, withAdvisoryFileLock } from "../atomic-fs.js";
+import type { LoomCanvasStore } from "../canvas-store.js";
+import { sanitizeWorkspaceRelativePath } from "../canvas-store.js";
 import { isDynamicRecord, isMissingFileError, writeFileAtomically } from "../fs-utils.js";
 import type { LoomEngineHost } from "../host.js";
 import { imageSizeOfBytes } from "../image-size.js";
+import { pickLoomText, resolveRequestLocale } from "../locale-utils.js";
+import type { LoomWorkspaceMediaOverridesView } from "../workspace-settings-reader.js";
+
+const STARTUP_INTERRUPTED_ERROR_ZH = "应用重启，生图任务已中断";
+const STARTUP_INTERRUPTED_ERROR_EN = "Image generation was interrupted because the app restarted";
+import type {
+  ApiImageRenderRequest,
+  ApiImageRenderResult,
+  ApiMusicRenderRequest,
+  ApiVideoRenderRequest,
+  ReferenceImageInput,
+} from "./api-providers.js";
 import {
-  type ApiImageRenderRequest,
-  type ApiImageRenderResult,
-  type ApiVideoRenderRequest,
-  type ReferenceImageInput,
   renderApiImage,
+  renderApiMusic,
   renderApiVideo,
   testApiProviderConnection,
 } from "./api-providers.js";
@@ -37,17 +53,32 @@ import type {
   LoomMediaCliRenderResult,
   LoomMediaCliVideoRenderInput,
 } from "./cli-adapter.js";
-import { LoomMediaConfigStore, type LoomMediaSecretCipher, type ResolvedProviderCredentials } from "./config-store.js";
-import { loomMediaRuntimeDefaults } from "./runtime.js";
+import type {
+  ExternalMediaProviderCredential,
+  LoomMediaSecretCipher,
+  ResolvedProviderCredentials,
+} from "./config-store.js";
+import { LoomMediaConfigStore } from "./config-store.js";
 import {
   canonicalizeLoomMediaModelId,
   cutoutCapabilityError,
   findLoomImageModel,
   findLoomMediaProvider,
+  findLoomMusicModel,
   findLoomVideoModel,
   getLoomMediaModelsCatalog,
+  localizeMediaModel,
+  localizeMediaProvider,
+  LOOM_MEDIA_PROVIDERS,
+  LOOM_MUSIC_LENGTHS_SEC,
+  LOOM_MUSIC_MODELS,
   LOOM_VIDEO_MODELS,
 } from "./models.js";
+import {
+  LoomMediaProviderHealthTracker,
+  shouldFallbackOnMediaError,
+} from "./provider-health.js";
+import { loomMediaRuntimeDefaults } from "./runtime.js";
 
 const MAX_PERSISTED_TASKS = 200;
 const BRIDGE_GENERATE_TIMEOUT_MS = 300_000;
@@ -61,13 +92,13 @@ const unavailableCliAdapter: LoomMediaCliAdapter = {
     grok: { available: false, message: "CLI adapter is not configured." },
   }),
   renderCodexImage: async () => {
-    throw new Error("Loom media CLI adapter is not configured (codex image).");
+    throw new Error("ODB media CLI adapter is not configured (codex image).");
   },
   renderGrokImage: async () => {
-    throw new Error("Loom media CLI adapter is not configured (grok image).");
+    throw new Error("ODB media CLI adapter is not configured (grok image).");
   },
   renderGrokVideo: async () => {
-    throw new Error("Loom media CLI adapter is not configured (grok video).");
+    throw new Error("ODB media CLI adapter is not configured (grok video).");
   },
 };
 
@@ -80,6 +111,10 @@ const MIME_BY_EXT: Readonly<Record<string, string>> = {
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".mov": "video/quicktime",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".flac": "audio/flac",
+  ".ogg": "audio/ogg",
 };
 
 const MEDIA_TOOL_SCRIPT = `#!/usr/bin/env node
@@ -116,7 +151,7 @@ async function readBridge() {
   try {
     raw = await readFile(BRIDGE_PATH, "utf8");
   } catch {
-    throw new Error("Loom desktop image bridge is not running. Launch Loom desktop first.");
+    throw new Error("Open DesignBot desktop image bridge is not running. Launch Open DesignBot desktop first.");
   }
   const info = JSON.parse(raw);
   if (!info || typeof info.port !== "number" || typeof info.token !== "string" || typeof info.agentId !== "string") {
@@ -188,21 +223,36 @@ export interface LoomMediaServiceDependencies {
   readonly host?: Pick<LoomEngineHost, "registerSecretValue">;
   /** OpenBot (or another host) supplies Codex and Grok CLI calls through this plug. */
   readonly cliAdapter?: LoomMediaCliAdapter;
-  readonly probeCli?: (force?: boolean) => Promise<{ codex: LoomMediaCliStatus; grok: LoomMediaCliStatus }>;
+  readonly probeCli?: (
+    force?: boolean,
+  ) => Promise<{ codex: LoomMediaCliStatus; grok: LoomMediaCliStatus }>;
   readonly renderCodexCli?: (input: LoomMediaCliRenderInput) => Promise<LoomMediaCliRenderResult>;
   readonly renderGrokCli?: (input: LoomMediaCliRenderInput) => Promise<LoomMediaCliRenderResult>;
-  readonly renderGrokCliVideo?: (input: LoomMediaCliVideoRenderInput) => Promise<LoomMediaCliRenderResult>;
+  readonly renderGrokCliVideo?: (
+    input: LoomMediaCliVideoRenderInput,
+  ) => Promise<LoomMediaCliRenderResult>;
   readonly renderApi?: (req: ApiImageRenderRequest) => Promise<ApiImageRenderResult>;
   readonly renderApiVideo?: (req: ApiVideoRenderRequest) => Promise<ApiImageRenderResult>;
+  readonly renderApiMusic?: (req: ApiMusicRenderRequest) => Promise<ApiImageRenderResult>;
   readonly testApi?: (
     provider: LoomMediaProviderId,
     credentials: ResolvedProviderCredentials,
+    fetchImpl?: typeof fetch,
+    locale?: string | null,
   ) => Promise<LoomMediaTestResult>;
+  /** Optional per-space default/fallback media model overrides (shared across API & Worker). */
+  readonly resolveSpaceMediaOverrides?: (
+    spaceId: string,
+  ) => LoomWorkspaceMediaOverridesView | null | undefined;
+  /** Optional inherited API credentials (e.g. from Chat Providers DB) used as fallback when no media-specific key is saved. */
+  readonly resolveExternalCredentials?: () => Promise<
+    Partial<Record<LoomMediaProviderId, ExternalMediaProviderCredential>>
+  >;
 }
 
 interface PersistedTasksFile {
   version: 1;
-  tasks: LoomMediaTaskRecord[];
+  tasks: Array<LoomMediaTaskRecord & { ownerPid?: number }>;
 }
 
 function slugPrompt(prompt: string | undefined, fallback = "image"): string {
@@ -220,7 +270,14 @@ function buildLoomFileUrl(agentId: string, relativePath: string): string {
   return `loom-file://agent/${encodeURIComponent(agentId)}/${encodedPath}`;
 }
 
-const CANVAS_IMAGE_HISTORY_KEYS = ["path", "src", "name", "naturalWidth", "naturalHeight", "sourceAsset"] as const;
+const CANVAS_IMAGE_HISTORY_KEYS = [
+  "path",
+  "src",
+  "name",
+  "naturalWidth",
+  "naturalHeight",
+  "sourceAsset",
+] as const;
 
 function isLoomCanvasRecord(value: LoomCanvasJsonValue): value is LoomCanvasRecord {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -265,21 +322,8 @@ function buildUpdatedCanvasTarget(
 }
 
 function parseMediaProviderIdOrUndefined(raw: unknown): LoomMediaProviderId | undefined {
-  switch (raw) {
-    case "codex":
-    case "grok-cli":
-    case "openai":
-    case "volcengine":
-    case "nanobanana":
-    case "openrouter":
-    case "grok":
-    case "minimax":
-    case "custom-image":
-    case "midjourney":
-      return raw;
-    default:
-      return undefined;
-  }
+  if (typeof raw !== "string") return undefined;
+  return findLoomMediaProvider(raw)?.id;
 }
 
 function parseTaskStatus(raw: unknown): LoomMediaTaskRecord["status"] | undefined {
@@ -297,34 +341,84 @@ function parseTaskStatus(raw: unknown): LoomMediaTaskRecord["status"] | undefine
 
 function parsePersistedTaskRecord(value: unknown): LoomMediaTaskRecord | null {
   if (!isDynamicRecord(value)) return null;
-  if (typeof value.taskId !== "string" || typeof value.agentId !== "string" || typeof value.model !== "string") {
+  if (
+    typeof value.taskId !== "string" ||
+    typeof value.agentId !== "string" ||
+    typeof value.model !== "string"
+  ) {
     return null;
   }
   const provider = parseMediaProviderIdOrUndefined(value.provider);
   const status = parseTaskStatus(value.status);
   if (!provider || !status) return null;
   if (typeof value.createdAt !== "string" || typeof value.updatedAt !== "string") return null;
-  const surface = value.surface === "video" || value.surface === "image" ? value.surface : undefined;
+  const surface =
+    value.surface === "video" || value.surface === "image" || value.surface === "music"
+      ? value.surface
+      : undefined;
   const progress = Array.isArray(value.progress)
     ? value.progress.filter((item): item is string => typeof item === "string")
     : undefined;
+  const file = (() => {
+    if (!isDynamicRecord(value.file)) return undefined;
+    if (typeof value.file.name !== "string" || typeof value.file.mime !== "string") {
+      return undefined;
+    }
+    return {
+      name: value.file.name,
+      ...(typeof value.file.path === "string" ? { path: value.file.path } : {}),
+      mime: value.file.mime,
+      ...(typeof value.file.width === "number" ? { width: value.file.width } : {}),
+      ...(typeof value.file.height === "number" ? { height: value.file.height } : {}),
+      ...(typeof value.file.bytes === "number" ? { bytes: value.file.bytes } : {}),
+    };
+  })();
+  const canvasDelivery = (() => {
+    if (!isDynamicRecord(value.canvasDelivery)) return undefined;
+    const rawDeliveryStatus = value.canvasDelivery.status;
+    if (
+      typeof value.canvasDelivery.nodeId !== "string" ||
+      (rawDeliveryStatus !== "pending" &&
+        rawDeliveryStatus !== "done" &&
+        rawDeliveryStatus !== "failed")
+    ) {
+      return undefined;
+    }
+    const deliveryStatus: "pending" | "done" | "failed" = rawDeliveryStatus;
+    return {
+      nodeId: value.canvasDelivery.nodeId,
+      status: deliveryStatus,
+      ...(typeof value.canvasDelivery.error === "string"
+        ? { error: value.canvasDelivery.error }
+        : {}),
+    };
+  })();
   return {
     taskId: value.taskId,
     agentId: value.agentId,
     ...(typeof value.projectId === "string" ? { projectId: value.projectId } : {}),
-    ...(typeof value.clientRequestId === "string" ? { clientRequestId: value.clientRequestId } : {}),
+    ...(typeof value.clientRequestId === "string"
+      ? { clientRequestId: value.clientRequestId }
+      : {}),
     ...(surface ? { surface } : {}),
     status,
     model: value.model,
     provider,
+    ...(typeof value.prompt === "string" ? { prompt: value.prompt } : {}),
     ...(typeof value.aspect === "string" ? { aspect: value.aspect } : {}),
     ...(typeof value.resolution === "string" ? { resolution: value.resolution } : {}),
     ...(typeof value.length === "number" ? { length: value.length } : {}),
-    ...(value.operation === "generate" || value.operation === "cutout" ? { operation: value.operation } : {}),
+    ...(value.operation === "generate" || value.operation === "cutout"
+      ? { operation: value.operation }
+      : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
     ...(progress ? { progress } : {}),
+    ...(file ? { file } : {}),
+    ...(typeof value.providerNote === "string" ? { providerNote: value.providerNote } : {}),
     ...(typeof value.error === "string" ? { error: value.error } : {}),
+    ...(value.canvasDeliveryOwned === true ? { canvasDeliveryOwned: true } : {}),
+    ...(canvasDelivery ? { canvasDelivery } : {}),
   };
 }
 
@@ -347,7 +441,14 @@ export class LoomMediaService {
   readonly #configStore: LoomMediaConfigStore;
   readonly #tasksPath: string;
   #tasksLockQueue: Promise<void> = Promise.resolve();
-  readonly #deps: Required<Omit<LoomMediaServiceDependencies, "host" | "cliAdapter">>;
+  readonly #deps: Required<
+    Omit<
+      LoomMediaServiceDependencies,
+      "host" | "cliAdapter" | "resolveSpaceMediaOverrides" | "resolveExternalCredentials"
+    >
+  >;
+  readonly #resolveSpaceMediaOverrides?: LoomMediaServiceDependencies["resolveSpaceMediaOverrides"];
+  readonly #resolveExternalCredentials?: LoomMediaServiceDependencies["resolveExternalCredentials"];
   readonly #bridgeToken = randomBytes(32).toString("hex");
 
   #withTasksLock<T>(fn: () => Promise<T>): Promise<T> {
@@ -360,8 +461,11 @@ export class LoomMediaService {
   }
 
   #tasks = new Map<string, LoomMediaTaskRecord>();
+  #taskOwnerPids = new Map<string, number>();
+  #tasksFileMtimeMs: number | null = null;
   #tasksLoaded = false;
   #inflightJobs = new Map<string, Promise<LoomMediaTaskRecord>>();
+  #health = new LoomMediaProviderHealthTracker();
   #bridgeServer: http.Server | null = null;
   #bridgePort: number | null = null;
 
@@ -374,7 +478,11 @@ export class LoomMediaService {
     this.#canvas = canvas;
     const runtime = loomMediaRuntimeDefaults();
     const host = deps.host ?? runtime.host;
-    this.#configStore = new LoomMediaConfigStore(join(userDataDir, "loom-media-config.json"), cipher, host);
+    this.#configStore = new LoomMediaConfigStore(
+      join(userDataDir, "loom-media-config.json"),
+      cipher,
+      host,
+    );
     this.#tasksPath = join(userDataDir, "loom-media-tasks.json");
     const cli = deps.cliAdapter ?? runtime.cliAdapter ?? unavailableCliAdapter;
     this.#deps = {
@@ -384,65 +492,177 @@ export class LoomMediaService {
       renderGrokCliVideo: deps.renderGrokCliVideo ?? ((input) => cli.renderGrokVideo(input)),
       renderApi: deps.renderApi ?? renderApiImage,
       renderApiVideo: deps.renderApiVideo ?? renderApiVideo,
+      renderApiMusic: deps.renderApiMusic ?? renderApiMusic,
       testApi: deps.testApi ?? testApiProviderConnection,
     };
+    this.#resolveSpaceMediaOverrides = deps.resolveSpaceMediaOverrides;
+    this.#resolveExternalCredentials = deps.resolveExternalCredentials;
+  }
+
+  async #resolveExternalCredSnapshot(): Promise<
+    Partial<Record<LoomMediaProviderId, ExternalMediaProviderCredential>> | undefined
+  > {
+    if (!this.#resolveExternalCredentials) return undefined;
+    try {
+      return (await this.#resolveExternalCredentials()) ?? {};
+    } catch {
+      return undefined;
+    }
+  }
+
+  async #withExternalCredentials<T>(fn: () => Promise<T>): Promise<T> {
+    const inherited = await this.#resolveExternalCredSnapshot();
+    if (inherited === undefined) return fn();
+    return this.#configStore.runWithExternalCredentials(inherited, fn);
   }
 
   async init(): Promise<void> {
     await Promise.all([this.#configStore.load(), this.#loadTasks()]);
   }
 
-  getModels(): LoomMediaModelsResult {
-    return getLoomMediaModelsCatalog();
+  getModels(locale?: string | null): LoomMediaModelsResult {
+    return getLoomMediaModelsCatalog(locale);
   }
 
   async getConfig(forceCliRefresh = false): Promise<LoomMediaConfigSnapshot> {
-    await this.#configStore.ensureLoaded();
-    const cliStatus = await this.#deps.probeCli(forceCliRefresh);
-    return this.#configStore.getSnapshot(cliStatus);
+    await Promise.all([
+      this.#configStore.ensureLoaded(),
+      this.#tasksLoaded ? Promise.resolve() : this.#loadTasks(),
+    ]);
+    return this.#withExternalCredentials(async () => {
+      const cliStatus = await this.#deps.probeCli(forceCliRefresh);
+      return this.#configStore.getSnapshot(cliStatus, process.env, (provider) =>
+        this.#health.getHealth(provider),
+      );
+    });
   }
 
   async saveConfig(input: LoomMediaConfigSaveInput): Promise<LoomMediaConfigSnapshot> {
-    const cliStatus = await this.#deps.probeCli(false);
-    return this.#configStore.save(input, cliStatus);
+    if (input.providers) {
+      for (const providerId of Object.keys(input.providers)) {
+        this.#health.clear(providerId);
+      }
+    }
+    return this.#withExternalCredentials(async () => {
+      const cliStatus = await this.#deps.probeCli(false);
+      return this.#configStore.save(input, cliStatus, (provider) =>
+        this.#health.getHealth(provider),
+      );
+    });
   }
 
-  async testProvider(input: LoomMediaTestInput): Promise<LoomMediaTestResult> {
+  async testProvider(
+    input: LoomMediaTestInput & { readonly locale?: string | null },
+    locale?: string | null,
+  ): Promise<LoomMediaTestResult> {
+    const resolvedLocale = locale ?? input.locale;
     await this.#configStore.ensureLoaded();
-    if (input.provider === "codex" || input.provider === "grok-cli") {
-      const cliStatus = await this.#deps.probeCli(true);
-      const status = input.provider === "codex" ? cliStatus.codex : cliStatus.grok;
-      if (status.available) {
+    return this.#withExternalCredentials(async () => {
+      if (input.provider === "codex" || input.provider === "grok-cli") {
+        const cliStatus = await this.#deps.probeCli(true);
+        const status = input.provider === "codex" ? cliStatus.codex : cliStatus.grok;
+        const cliLabel = input.provider === "codex" ? "Codex" : "Grok";
+        if (status.available) {
+          this.#health.recordSuccess(input.provider);
+          return {
+            ok: true,
+            message: pickLoomText(
+              resolvedLocale,
+              `${cliLabel} CLI 已就绪 (${status.version ?? "installed"})`,
+              `${cliLabel} CLI is ready (${status.version ?? "installed"})`,
+            ),
+          };
+        }
         return {
-          ok: true,
-          message: `${input.provider === "codex" ? "Codex" : "Grok"} CLI 已就绪 (${status.version ?? "installed"})`,
+          ok: false,
+          message:
+            status.message ||
+            pickLoomText(
+              resolvedLocale,
+              `未检测到可用的 ${cliLabel} CLI`,
+              `No usable ${cliLabel} CLI detected`,
+            ),
         };
       }
-      return {
-        ok: false,
-        message: status.message || `未检测到可用的 ${input.provider === "codex" ? "Codex" : "Grok"} CLI`,
-      };
-    }
 
-    const saved = this.#configStore.resolveCredentials(input.provider);
-    const merged: ResolvedProviderCredentials = {
-      provider: input.provider,
-      apiKey: input.apiKey?.trim() || saved.apiKey,
-      baseUrl: input.baseUrl?.trim() || saved.baseUrl,
-      model: input.model?.trim() || saved.model,
-      source: input.apiKey?.trim() ? "vault" : saved.source,
-    };
-    return this.#deps.testApi(input.provider, merged);
+      const saved = this.#configStore.resolveCredentials(input.provider);
+      const spec = findLoomMediaProvider(input.provider);
+      const normalizeUrl = (raw?: string): string => (raw ?? "").trim().replace(/\/+$/, "");
+      const requestedBaseUrl = normalizeUrl(input.baseUrl);
+      const allowedSavedUrls = new Set(
+        [normalizeUrl(saved.baseUrl), normalizeUrl(spec?.defaultBaseUrl)].filter(Boolean),
+      );
+      const explicitKey = input.apiKey?.trim();
+      const explicitSecret = input.secretKey?.trim();
+      const isCustomUntrustedBaseUrl =
+        Boolean(requestedBaseUrl) && !allowedSavedUrls.has(requestedBaseUrl);
+      if (isCustomUntrustedBaseUrl && !explicitKey) {
+        return {
+          ok: false,
+          message: pickLoomText(
+            resolvedLocale,
+            "自定义接口地址需要显式填写对应 API Key 后再测试",
+            "Custom endpoint URL requires an explicit API Key before testing",
+          ),
+        };
+      }
+      const merged: ResolvedProviderCredentials = {
+        provider: input.provider,
+        apiKey: explicitKey || (isCustomUntrustedBaseUrl ? undefined : saved.apiKey),
+        ...(explicitSecret || (!isCustomUntrustedBaseUrl && saved.secretKey)
+          ? { secretKey: explicitSecret || saved.secretKey }
+          : {}),
+        baseUrl: input.baseUrl?.trim() || saved.baseUrl,
+        model: input.model?.trim() || saved.model,
+        source: explicitKey || explicitSecret ? "vault" : saved.source,
+      };
+      const result = await (resolvedLocale != null
+        ? this.#deps.testApi(input.provider, merged, undefined, resolvedLocale)
+        : this.#deps.testApi(input.provider, merged));
+      if (result.ok) {
+        this.#health.recordSuccess(input.provider);
+      } else {
+        this.#health.recordFailure(input.provider, result.message, Date.now(), resolvedLocale);
+      }
+      return result;
+    });
+  }
+
+  #taskIdForClientRequest(agentId: string, clientRequestId: string): string {
+    return `canvas-${createHash("sha1").update(agentId).digest("hex").slice(0, 10)}-${clientRequestId}`;
+  }
+
+  #resolveTaskForAgent(agentId: string, rawTaskId: string): LoomMediaTaskRecord | undefined {
+    if (!rawTaskId) return undefined;
+    const direct = this.#tasks.get(rawTaskId);
+    if (direct && direct.agentId === agentId) return direct;
+    if (rawTaskId.startsWith("canvas-")) {
+      const scopedId = this.#taskIdForClientRequest(agentId, rawTaskId.slice("canvas-".length));
+      const scoped = this.#tasks.get(scopedId);
+      if (scoped && scoped.agentId === agentId) return scoped;
+    }
+    return undefined;
   }
 
   async listTasks(query: LoomMediaTasksQueryInput): Promise<LoomMediaTasksResult> {
     await this.#loadTasks();
-    const filterIds = query.taskIds?.length ? new Set(query.taskIds) : null;
+    const filterIds = query.taskIds?.length ? new Set<string>() : null;
+    if (filterIds && query.taskIds) {
+      for (const id of query.taskIds) {
+        filterIds.add(id);
+        if (id.startsWith("canvas-")) {
+          filterIds.add(this.#taskIdForClientRequest(query.agentId, id.slice("canvas-".length)));
+        }
+      }
+    }
     const includeDone = query.includeDone !== false;
     const tasks = [...this.#tasks.values()].filter((task) => {
       if (task.agentId !== query.agentId) return false;
       if (filterIds && !filterIds.has(task.taskId)) return false;
-      if (!includeDone && (task.status === "done" || task.status === "failed" || task.status === "interrupted")) {
+      if (
+        !includeDone &&
+        (task.status === "done" || task.status === "failed" || task.status === "interrupted")
+      ) {
         return false;
       }
       return true;
@@ -450,93 +670,173 @@ export class LoomMediaService {
     return { tasks };
   }
 
-  async generate(input: LoomMediaGenerateInput): Promise<LoomMediaTaskRecord> {
+  async generate(
+    input: LoomMediaGenerateInput & { readonly locale?: string | null },
+    locale?: string | null,
+  ): Promise<LoomMediaTaskRecord> {
+    const resolvedLocale = locale ?? input.locale;
     await this.#configStore.ensureLoaded();
-    await this.#loadTasks();
+    const inheritedCreds = await this.#resolveExternalCredSnapshot();
+    const runWithCreds = <T>(fn: () => Promise<T>): Promise<T> =>
+      inheritedCreds !== undefined
+        ? this.#configStore.runWithExternalCredentials(inheritedCreds, fn)
+        : fn();
 
-    const taskId = input.clientRequestId ? `canvas-${input.clientRequestId}` : randomUUID();
-    const existing = this.#tasks.get(taskId);
-    if (existing) {
-      return existing;
-    }
+    return runWithCreds(async () => {
+      await this.#loadTasks();
 
-    const canonicalRequested = canonicalizeLoomMediaModelId(input.model);
-    const surface: "image" | "video" =
-      input.surface === "video" ||
-      input.canvasDelivery?.kind === "video" ||
-      (canonicalRequested ? Boolean(findLoomVideoModel(canonicalRequested)) : false)
-        ? "video"
-        : "image";
-
-    const modelSpec = await this.#resolveModelForRequest(input.model, surface);
-    if (surface === "image" && input.operation === "cutout") {
-      const denial = cutoutCapabilityError(modelSpec);
-      if (denial) {
-        throw new Error(denial);
+      const taskId = input.clientRequestId
+        ? this.#taskIdForClientRequest(input.agentId, input.clientRequestId)
+        : randomUUID();
+      const existing = this.#tasks.get(taskId);
+      if (existing && existing.agentId === input.agentId) {
+        return existing;
       }
-    }
 
-    await this.#assertProviderReady(modelSpec);
+      const canonicalRequested = canonicalizeLoomMediaModelId(input.model);
+      const surface: "image" | "video" | "music" =
+        input.surface === "music" ||
+        (canonicalRequested ? Boolean(findLoomMusicModel(canonicalRequested)) : false)
+          ? "music"
+          : input.surface === "video" ||
+              input.canvasDelivery?.kind === "video" ||
+              (canonicalRequested ? Boolean(findLoomVideoModel(canonicalRequested)) : false)
+            ? "video"
+            : "image";
 
-    const requestedOutput = input.output
-      ? sanitizeWorkspaceRelativePath(input.output)
-      : surface === "video"
-        ? `outputs/videos/${Date.now()}-${slugPrompt(input.prompt, "video")}.mp4`
-        : `outputs/images/${Date.now()}-${slugPrompt(input.prompt, "image")}.png`;
-    if (!requestedOutput) {
-      throw new Error("无效的输出文件路径，必须位于当前助手工作区内。");
-    }
-    // Validate workspace containment upfront.
-    await this.#canvas.resolveSafeFilePath(input.agentId, requestedOutput);
-
-    const now = new Date().toISOString();
-    const initialProgress = surface === "video" ? ["已提交视频生成任务"] : [];
-    const record: LoomMediaTaskRecord = {
-      taskId,
-      agentId: input.agentId,
-      ...(input.projectId ? { projectId: input.projectId } : {}),
-      surface,
-      status: "running",
-      model: modelSpec.id,
-      provider: modelSpec.provider,
-      ...(input.prompt ? { prompt: input.prompt } : {}),
-      ...(input.aspect ? { aspect: input.aspect } : {}),
-      ...(input.resolution ? { resolution: input.resolution } : {}),
-      ...(typeof input.length === "number" && input.length > 0 ? { length: input.length } : {}),
-      ...(input.operation ? { operation: input.operation } : {}),
-      createdAt: now,
-      updatedAt: now,
-      ...(surface === "video" ? { progress: initialProgress } : {}),
-      ...(input.canvasDelivery
-        ? {
-            canvasDeliveryOwned: true,
-            canvasDelivery: { nodeId: input.canvasDelivery.nodeId, status: "pending" as const },
+      let effectiveModel = input.model;
+      let effectiveFallbacks = input.fallbackModels;
+      let isSpaceOverrideDefault = false;
+      if (!effectiveModel && this.#resolveSpaceMediaOverrides) {
+        const sepIdx = input.agentId.indexOf("::");
+        const spaceId = sepIdx > 0 ? input.agentId.slice(0, sepIdx) : undefined;
+        if (spaceId) {
+          const spaceOverrides = this.#resolveSpaceMediaOverrides(spaceId);
+          if (spaceOverrides?.enabled) {
+            const overrideDefault =
+              surface === "music"
+                ? spaceOverrides.defaultMusicModel
+                : surface === "video"
+                  ? spaceOverrides.defaultVideoModel
+                  : spaceOverrides.defaultImageModel;
+            const overrideFallbacks =
+              surface === "music"
+                ? spaceOverrides.fallbackMusicModels
+                : surface === "video"
+                  ? spaceOverrides.fallbackVideoModels
+                  : spaceOverrides.fallbackImageModels;
+            if (overrideDefault) {
+              effectiveModel = overrideDefault;
+              isSpaceOverrideDefault = true;
+            }
+            if (!effectiveFallbacks?.length && overrideFallbacks?.length) {
+              effectiveFallbacks = [...overrideFallbacks];
+            }
           }
-        : {}),
-    };
+        }
+      }
 
-    await this.#putTask(record);
+      const hasReferenceImages = Boolean(
+        input.image?.trim() || (Array.isArray(input.images) && input.images.some((item) => item?.trim())),
+      );
+      const candidateChain = await this.#resolveModelChainForRequest(
+        effectiveModel,
+        surface,
+        input.operation,
+        effectiveFallbacks,
+        isSpaceOverrideDefault,
+        resolvedLocale,
+        hasReferenceImages,
+      );
+      const modelSpec = candidateChain[0]!;
 
-    if (surface === "video" && input.canvasDelivery?.kind === "video") {
-      await this.#markCanvasVideoNodeRunning(input.agentId, input.projectId, taskId, input.canvasDelivery.nodeId, {
+      const requestedOutput = input.output
+        ? sanitizeWorkspaceRelativePath(input.output)
+        : surface === "music"
+          ? `outputs/music/${Date.now()}-${slugPrompt(input.prompt, "music")}.mp3`
+          : surface === "video"
+            ? `outputs/videos/${Date.now()}-${slugPrompt(input.prompt, "video")}.mp4`
+            : `outputs/images/${Date.now()}-${slugPrompt(input.prompt, "image")}.png`;
+      if (!requestedOutput) {
+        throw new Error(
+          pickLoomText(
+            resolvedLocale,
+            "无效的输出文件路径，必须位于当前助手工作区内。",
+            "Invalid output file path; it must stay inside the current assistant workspace.",
+          ),
+        );
+      }
+      // Validate workspace containment upfront.
+      await this.#canvas.resolveSafeFilePath(input.agentId, requestedOutput);
+
+      const now = new Date().toISOString();
+      const initialProgress =
+        surface === "video"
+          ? [pickLoomText(resolvedLocale, "已提交视频生成任务", "Video generation task submitted")]
+          : [];
+      const record: LoomMediaTaskRecord = {
+        taskId,
+        agentId: input.agentId,
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+        ...(input.clientRequestId ? { clientRequestId: input.clientRequestId } : {}),
+        surface,
+        status: "running",
         model: modelSpec.id,
-        aspect: input.aspect ?? "16:9",
-        length: input.length ?? 5,
-        resolution: input.resolution ?? "720p",
-        progress: initialProgress,
+        provider: modelSpec.provider,
+        ...(input.prompt ? { prompt: input.prompt } : {}),
+        ...(input.aspect ? { aspect: input.aspect } : {}),
+        ...(input.resolution ? { resolution: input.resolution } : {}),
+        ...(typeof input.length === "number" && input.length > 0 ? { length: input.length } : {}),
+        ...(input.operation ? { operation: input.operation } : {}),
+        createdAt: now,
+        updatedAt: now,
+        ...(surface === "video" ? { progress: initialProgress } : {}),
+        ...(input.canvasDelivery
+          ? {
+              canvasDeliveryOwned: true,
+              canvasDelivery: { nodeId: input.canvasDelivery.nodeId, status: "pending" as const },
+            }
+          : {}),
+      };
+
+      await this.#putTask(record);
+
+      if (surface === "video" && input.canvasDelivery?.kind === "video") {
+        await this.#markCanvasVideoNodeRunning(
+          input.agentId,
+          input.projectId,
+          taskId,
+          input.canvasDelivery.nodeId,
+          {
+            model: modelSpec.id,
+            aspect: input.aspect ?? "16:9",
+            length: input.length ?? 5,
+            resolution: input.resolution ?? "720p",
+            progress: initialProgress,
+          },
+        );
+      }
+
+      const jobPromise = runWithCreds(() =>
+        this.#executeGenerationJob(
+          record,
+          candidateChain,
+          requestedOutput,
+          input,
+          surface,
+          resolvedLocale,
+        ),
+      ).catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        return this.#finishTaskFailed(record.taskId, input, message);
       });
-    }
+      this.#inflightJobs.set(taskId, jobPromise);
+      void jobPromise.finally(() => {
+        this.#inflightJobs.delete(taskId);
+      });
 
-    const jobPromise = this.#executeGenerationJob(record, modelSpec, requestedOutput, input, surface).catch((err) => {
-      const message = err instanceof Error ? err.message : String(err);
-      return this.#finishTaskFailed(record.taskId, input, message);
+      return record;
     });
-    this.#inflightJobs.set(taskId, jobPromise);
-    void jobPromise.finally(() => {
-      this.#inflightJobs.delete(taskId);
-    });
-
-    return record;
   }
 
   getTaskSnapshot(taskId: string): LoomMediaTaskRecord | undefined {
@@ -555,6 +855,7 @@ export class LoomMediaService {
       activeCardIds?: ReadonlySet<string>;
       isStartupRecovery?: boolean;
       staleAfterMs?: number;
+      locale?: string | null;
     },
   ): Promise<boolean> {
     await this.#loadTasks();
@@ -569,24 +870,37 @@ export class LoomMediaService {
     const now = Date.now();
 
     let imagesChanged = false;
-    const nextImages = images.map((img) => {
+    const settledCutoutTaskIds = new Set<string>();
+    const firstPassImages = images.map((img) => {
       const id = typeof img.id === "string" ? img.id : "";
       if (img.status !== "generating" || (id && activeCardIds?.has(id))) {
         return img;
       }
 
       const taskId = typeof img.taskId === "string" ? img.taskId : "";
-      if (taskId && this.#inflightJobs.has(taskId)) {
+      const imgCutoutTaskId = typeof img.cutoutTaskId === "string" ? img.cutoutTaskId : "";
+      const task = taskId ? this.#resolveTaskForAgent(agentId, taskId) : undefined;
+      if ((taskId && this.#inflightJobs.has(taskId)) || (task && this.#inflightJobs.has(task.taskId))) {
         return img;
       }
-
-      const task = taskId ? this.#tasks.get(taskId) : undefined;
+      const recordSettledTask = () => {
+        if (taskId) settledCutoutTaskIds.add(taskId);
+        if (imgCutoutTaskId) settledCutoutTaskIds.add(imgCutoutTaskId);
+        if (task?.taskId) settledCutoutTaskIds.add(task.taskId);
+        if (task?.clientRequestId) settledCutoutTaskIds.add(`canvas-${task.clientRequestId}`);
+      };
       if (task) {
         if (task.status === "queued" || task.status === "running") {
-          if (this.#inflightJobs.has(task.taskId)) return img;
+          if (
+            this.#inflightJobs.has(task.taskId) ||
+            isProcessAlive(this.#taskOwnerPids.get(task.taskId))
+          ) {
+            return img;
+          }
         }
         if (task.status === "done" && task.file?.name) {
           imagesChanged = true;
+          recordSettledTask();
           const nextImg: LoomCanvasRecord = {
             ...img,
             path: task.file.name,
@@ -595,16 +909,30 @@ export class LoomMediaService {
           };
           delete nextImg.error;
           delete nextImg.generatingStartedAt;
+          delete nextImg.cutoutTaskId;
           return nextImg;
         }
         if (task.status === "failed" || task.status === "interrupted") {
           imagesChanged = true;
+          recordSettledTask();
           const nextImg: LoomCanvasRecord = {
             ...img,
             status: "failed",
-            error: task.error || "上次生图任务已中断，请重新生成",
+            error:
+              task.error && task.error !== STARTUP_INTERRUPTED_ERROR_ZH
+                ? task.error
+                : pickLoomText(
+                    options?.locale,
+                    task.error === STARTUP_INTERRUPTED_ERROR_ZH
+                      ? STARTUP_INTERRUPTED_ERROR_ZH
+                      : "上次生图任务已中断，请重新生成",
+                    task.error === STARTUP_INTERRUPTED_ERROR_ZH
+                      ? STARTUP_INTERRUPTED_ERROR_EN
+                      : "Previous image generation task was interrupted; please regenerate",
+                  ),
           };
           delete nextImg.generatingStartedAt;
+          delete nextImg.cutoutTaskId;
           return nextImg;
         }
       }
@@ -612,16 +940,84 @@ export class LoomMediaService {
       const startedAt = typeof img.generatingStartedAt === "number" ? img.generatingStartedAt : 0;
       if (options?.isStartupRecovery || !startedAt || now - startedAt >= imageStaleAfterMs) {
         imagesChanged = true;
+        recordSettledTask();
         const nextImg: LoomCanvasRecord = {
           ...img,
           status: "failed",
-          error: "上次生图任务已中断，请重新生成",
+          error: pickLoomText(
+            options?.locale,
+            "上次生图任务已中断，请重新生成",
+            "Previous image generation task was interrupted; please regenerate",
+          ),
         };
         delete nextImg.generatingStartedAt;
+        delete nextImg.cutoutTaskId;
         return nextImg;
       }
 
       return img;
+    });
+
+    // Pass 2: heal stale or orphaned `cutoutTaskId` markers on source images and settled derivatives.
+    // A `status: "ready"` source image is skipped by Pass 1 above; without this sweep, any server
+    // restart, interrupted task, or deleted cutout derivative permanently locks the source's Cutout button.
+    const activeCutoutSourceIds = new Set<string>();
+    const activeCutoutTaskIds = new Set<string>();
+    for (const img of firstPassImages) {
+      if (img.status !== "generating") continue;
+      if (img.assetKind === "cutout" && typeof img.cutoutSourceImageId === "string" && img.cutoutSourceImageId) {
+        activeCutoutSourceIds.add(img.cutoutSourceImageId);
+      }
+      if (typeof img.taskId === "string" && img.taskId) activeCutoutTaskIds.add(img.taskId);
+      if (typeof img.cutoutTaskId === "string" && img.cutoutTaskId) {
+        activeCutoutTaskIds.add(img.cutoutTaskId);
+      }
+    }
+
+    const nextImages = firstPassImages.map((img) => {
+      const cutoutTaskId =
+        typeof img.cutoutTaskId === "string" ? img.cutoutTaskId.trim() : "";
+      if (!cutoutTaskId || img.status === "generating") {
+        return img;
+      }
+      const id = typeof img.id === "string" ? img.id : "";
+      if (img.assetKind === "cutout") {
+        imagesChanged = true;
+        const nextImg = { ...img };
+        delete nextImg.cutoutTaskId;
+        return nextImg;
+      }
+      const cutoutTask = this.#resolveTaskForAgent(agentId, cutoutTaskId);
+      const isTaskLive = Boolean(
+        this.#inflightJobs.has(cutoutTaskId) ||
+          (cutoutTask && this.#inflightJobs.has(cutoutTask.taskId)) ||
+          (cutoutTask &&
+            (cutoutTask.status === "queued" || cutoutTask.status === "running") &&
+            isProcessAlive(this.#taskOwnerPids.get(cutoutTask.taskId))),
+      );
+      const isTaskTerminal = Boolean(
+        cutoutTask &&
+          (cutoutTask.status === "done" ||
+            cutoutTask.status === "failed" ||
+            cutoutTask.status === "interrupted"),
+      );
+      const hasActiveDerivative = Boolean(
+        (id && activeCutoutSourceIds.has(id)) ||
+          activeCutoutTaskIds.has(cutoutTaskId) ||
+          (cutoutTask && activeCutoutTaskIds.has(cutoutTask.taskId)),
+      );
+      const shouldClear =
+        isTaskTerminal ||
+        settledCutoutTaskIds.has(cutoutTaskId) ||
+        (!isTaskLive && !hasActiveDerivative) ||
+        Boolean(options?.isStartupRecovery && !isTaskLive);
+      if (!shouldClear) {
+        return img;
+      }
+      imagesChanged = true;
+      const nextImg = { ...img };
+      delete nextImg.cutoutTaskId;
+      return nextImg;
     });
 
     let basicChanged = false;
@@ -630,18 +1026,26 @@ export class LoomMediaService {
       const id = typeof node.id === "string" ? node.id : "";
       if (id && activeCardIds?.has(id)) return node;
 
-      const prevVideoTask = isDynamicRecord(node.videoTask) ? (node.videoTask as LoomCanvasRecord) : null;
+      const prevVideoTask = isDynamicRecord(node.videoTask)
+        ? (node.videoTask as LoomCanvasRecord)
+        : null;
       const isGenerating = node.status === "generating" || prevVideoTask?.status === "running";
       if (!isGenerating) return node;
 
       const vidTaskId = typeof prevVideoTask?.id === "string" ? prevVideoTask.id : "";
-      if (vidTaskId && this.#inflightJobs.has(vidTaskId)) {
+      const task = vidTaskId ? this.#resolveTaskForAgent(agentId, vidTaskId) : undefined;
+      if (
+        (vidTaskId && this.#inflightJobs.has(vidTaskId)) ||
+        (task && this.#inflightJobs.has(task.taskId))
+      ) {
         return node;
       }
-
-      const task = vidTaskId ? this.#tasks.get(vidTaskId) : undefined;
       if (task) {
-        if ((task.status === "queued" || task.status === "running") && this.#inflightJobs.has(task.taskId)) {
+        if (
+          (task.status === "queued" || task.status === "running") &&
+          (this.#inflightJobs.has(task.taskId) ||
+            isProcessAlive(this.#taskOwnerPids.get(task.taskId)))
+        ) {
           return node;
         }
         if (task.status === "done" && task.file?.name) {
@@ -688,7 +1092,13 @@ export class LoomMediaService {
                   videoTask: {
                     ...prevVideoTask,
                     status: "failed",
-                    error: task.error || "上次视频生成任务已中断，请重新生成",
+                    error:
+                      task.error ||
+                      pickLoomText(
+                        options?.locale,
+                        "上次视频生成任务已中断，请重新生成",
+                        "Previous video generation task was interrupted; please regenerate",
+                      ),
                   },
                 }
               : {}),
@@ -705,7 +1115,11 @@ export class LoomMediaService {
           videoTask: {
             ...(prevVideoTask ?? { id: vidTaskId || `ai-vid-${id}`, createdAt: now }),
             status: "failed",
-            error: "上次视频生成任务已中断，请重新生成",
+            error: pickLoomText(
+              options?.locale,
+              "上次视频生成任务已中断，请重新生成",
+              "Previous video generation task was interrupted; please regenerate",
+            ),
           },
         };
       }
@@ -742,10 +1156,15 @@ export class LoomMediaService {
     }
   }
 
-  async waitForTask(taskId: string, timeoutMs?: number): Promise<LoomMediaTaskRecord> {
+  async waitForTask(
+    taskId: string,
+    timeoutMs?: number,
+    locale?: string | null,
+  ): Promise<LoomMediaTaskRecord> {
     const existing = this.#tasks.get(taskId);
     const resolvedTimeout =
-      timeoutMs ?? (existing?.surface === "video" ? BRIDGE_VIDEO_TIMEOUT_MS : BRIDGE_GENERATE_TIMEOUT_MS);
+      timeoutMs ??
+      (existing?.surface === "video" ? BRIDGE_VIDEO_TIMEOUT_MS : BRIDGE_GENERATE_TIMEOUT_MS);
     const inflight = this.#inflightJobs.get(taskId);
     if (inflight) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -754,7 +1173,16 @@ export class LoomMediaService {
           inflight,
           new Promise<never>((_, reject) => {
             timer = setTimeout(
-              () => reject(new Error(existing?.surface === "video" ? "视频生成等待超时" : "图像生成等待超时")),
+              () =>
+                reject(
+                  new Error(
+                    existing?.surface === "video"
+                      ? pickLoomText(locale, "视频生成等待超时", "Video generation timed out")
+                      : existing?.surface === "music"
+                        ? pickLoomText(locale, "音乐生成等待超时", "Music generation timed out")
+                        : pickLoomText(locale, "图像生成等待超时", "Image generation timed out"),
+                  ),
+                ),
               resolvedTimeout,
             );
           }),
@@ -763,102 +1191,294 @@ export class LoomMediaService {
         if (timer) clearTimeout(timer);
       }
     }
-    if (!existing) throw new Error(`找不到任务 ${taskId}`);
+    if (!existing) {
+      throw new Error(pickLoomText(locale, `找不到任务 ${taskId}`, `Task not found: ${taskId}`));
+    }
     return existing;
+  }
+
+  #defaultModelIdForSurface(surface: "image" | "video" | "music"): string | undefined {
+    if (surface === "music") return this.#configStore.getDefaultMusicModel();
+    if (surface === "video") return this.#configStore.getDefaultVideoModel();
+    return this.#configStore.getDefaultImageModel();
+  }
+
+  #fallbackModelIdsForSurface(surface: "image" | "video" | "music"): readonly string[] {
+    if (surface === "music") return this.#configStore.getFallbackMusicModels();
+    if (surface === "video") return this.#configStore.getFallbackVideoModels();
+    return this.#configStore.getFallbackImageModels();
+  }
+
+  #lookupModelSpec(
+    explicitId: string,
+    surface: "image" | "video" | "music",
+  ): LoomMediaModelSpec | null {
+    const canonical = canonicalizeLoomMediaModelId(explicitId);
+    if (!canonical) return null;
+    const found =
+      surface === "music"
+        ? findLoomMusicModel(canonical)
+        : surface === "video"
+          ? findLoomVideoModel(canonical)
+          : findLoomImageModel(canonical);
+    if (found) return found;
+
+    const defaultCaps =
+      surface === "music"
+        ? ["t2m", "vocal", "instrumental"]
+        : surface === "video"
+          ? ["t2v", "i2v"]
+          : ["t2i", "i2i"];
+    for (const spec of LOOM_MEDIA_PROVIDERS) {
+      if (spec.transport !== "api" || !spec.capabilities.includes(surface)) continue;
+      const creds = this.#configStore.resolveCredentials(spec.id);
+      if (creds.model === canonical) {
+        return {
+          id: canonical,
+          label: canonical,
+          hint: canonical,
+          provider: spec.id,
+          transport: "api",
+          caps: defaultCaps,
+        };
+      }
+    }
+    return null;
+  }
+
+  #modelSupportsRequest(
+    spec: LoomMediaModelSpec,
+    surface: "image" | "video" | "music",
+    operation: "generate" | "edit" | "cutout" | undefined,
+    hasReferenceImages: boolean,
+    locale?: string | null,
+  ): boolean {
+    if (surface !== "image") return true;
+    if (operation === "cutout") {
+      return !cutoutCapabilityError(spec, locale);
+    }
+    if (hasReferenceImages) {
+      return spec.imageCapabilities?.imageEdit === true || spec.caps.includes("i2i");
+    }
+    return true;
+  }
+
+  async #resolveModelChainForRequest(
+    requestedModel?: string,
+    surface: "image" | "video" | "music" = "image",
+    operation?: "generate" | "edit" | "cutout",
+    overrideFallbacks?: readonly string[],
+    isSpaceOverrideDefault = false,
+    locale?: string | null,
+    hasReferenceImages = false,
+  ): Promise<LoomMediaModelSpec[]> {
+    const fallbackPool = [
+      ...(overrideFallbacks ?? []),
+      ...(isSpaceOverrideDefault || overrideFallbacks === undefined
+        ? this.#fallbackModelIdsForSurface(surface)
+        : []),
+    ];
+
+    let primary: LoomMediaModelSpec;
+    if (isSpaceOverrideDefault && requestedModel) {
+      const overrideSpec = this.#lookupModelSpec(
+        canonicalizeLoomMediaModelId(requestedModel) ?? requestedModel,
+        surface,
+      );
+      if (
+        overrideSpec &&
+        (await this.#isModelReady(overrideSpec)) &&
+        !this.#health.isDegraded(overrideSpec.provider)
+      ) {
+        primary = overrideSpec;
+      } else {
+        let readyFallback: LoomMediaModelSpec | null = null;
+        for (const fbId of fallbackPool) {
+          const spec = this.#lookupModelSpec(fbId, surface);
+          if (!spec) continue;
+          if (!this.#modelSupportsRequest(spec, surface, operation, hasReferenceImages, locale)) {
+            continue;
+          }
+          if (this.#health.isDegraded(spec.provider)) continue;
+          if (await this.#isModelReady(spec)) {
+            readyFallback = spec;
+            break;
+          }
+        }
+        primary =
+          readyFallback ??
+          (await this.#resolveModelForRequest(undefined, surface, locale, operation, hasReferenceImages));
+      }
+    } else {
+      primary = await this.#resolveModelForRequest(
+        requestedModel,
+        surface,
+        locale,
+        operation,
+        hasReferenceImages,
+      );
+    }
+
+    if (surface === "image" && operation === "cutout") {
+      const denial = cutoutCapabilityError(primary, locale);
+      if (denial) {
+        throw new Error(denial);
+      }
+    }
+    await this.#assertProviderReady(primary, locale);
+
+    const canonicalRequested = canonicalizeLoomMediaModelId(requestedModel);
+    const defaultCanonical = canonicalizeLoomMediaModelId(this.#defaultModelIdForSurface(surface));
+    const allowConfiguredFallbacks = !(
+      !isSpaceOverrideDefault &&
+      overrideFallbacks === undefined &&
+      canonicalRequested &&
+      canonicalRequested !== defaultCanonical
+    );
+
+    const chain: LoomMediaModelSpec[] = [primary];
+    const seen = new Set<string>([primary.id]);
+
+    if (allowConfiguredFallbacks) {
+      for (const fbId of fallbackPool) {
+        const spec = this.#lookupModelSpec(fbId, surface);
+        if (!spec || seen.has(spec.id)) continue;
+        if (!this.#modelSupportsRequest(spec, surface, operation, hasReferenceImages, locale)) {
+          continue;
+        }
+        if (this.#health.isDegraded(spec.provider)) continue;
+        if (!(await this.#isModelReady(spec))) continue;
+        seen.add(spec.id);
+        chain.push(spec);
+      }
+    }
+
+    // Zero-extra-cost same-capability CLI safety net: when an image model fails due to a
+    // transient CLI/API error (auth, timeout, network, rate limit), automatically fall back to
+    // any other healthy & ready local subscription CLI that supports the exact same capability.
+    // Never silently incur paid API billing from a free CLI unless explicitly configured above.
+    if (surface === "image") {
+      const cliCatalog = getLoomMediaModelsCatalog().image.filter((spec) => spec.transport === "cli");
+      for (const spec of cliCatalog) {
+        if (seen.has(spec.id)) continue;
+        if (!this.#modelSupportsRequest(spec, surface, operation, hasReferenceImages, locale)) {
+          continue;
+        }
+        if (this.#health.isDegraded(spec.provider)) continue;
+        if (!(await this.#isModelReady(spec))) continue;
+        seen.add(spec.id);
+        chain.push(spec);
+      }
+    }
+
+    return chain;
   }
 
   async #resolveModelForRequest(
     requestedModel?: string,
-    surface: "image" | "video" = "image",
+    surface: "image" | "video" | "music" = "image",
+    locale?: string | null,
+    operation?: "generate" | "edit" | "cutout",
+    hasReferenceImages = false,
   ): Promise<LoomMediaModelSpec> {
     const explicitId = canonicalizeLoomMediaModelId(requestedModel);
     if (explicitId) {
-      const found = surface === "video" ? findLoomVideoModel(explicitId) : findLoomImageModel(explicitId);
+      const found = this.#lookupModelSpec(explicitId, surface);
       if (found) return found;
-      if (surface === "video") {
-        for (const provider of ["volcengine", "openrouter", "grok"] as const) {
-          const creds = this.#configStore.resolveCredentials(provider);
-          if (creds.model === explicitId) {
-            return {
-              id: explicitId,
-              label: explicitId,
-              hint: explicitId,
-              provider,
-              transport: "api",
-              caps: ["t2v", "i2v"],
-            };
-          }
-        }
-        throw new Error(`未知视频模型：${requestedModel}`);
-      }
-      // Allow custom configured model ID if it matches a provider's configured model.
-      for (const provider of [
-        "volcengine",
-        "nanobanana",
-        "openrouter",
-        "openai",
-        "custom-image",
-        "midjourney",
-      ] as const) {
-        const creds = this.#configStore.resolveCredentials(provider);
-        if (creds.model === explicitId) {
-          return {
-            id: explicitId,
-            label: explicitId,
-            hint: explicitId,
-            provider,
-            transport: "api",
-            caps: ["t2i", "i2i"],
-          };
-        }
-      }
-      throw new Error(`未知生图模型：${requestedModel}`);
-    }
-
-    if (surface === "video") {
-      const defaultVideoId = canonicalizeLoomMediaModelId(this.#configStore.getDefaultVideoModel());
-      if (defaultVideoId) {
-        const foundDefault = findLoomVideoModel(defaultVideoId);
-        if (foundDefault && (await this.#isModelReady(foundDefault))) {
-          return foundDefault;
-        }
-      }
-
-      const cliStatus = await this.#deps.probeCli(false);
-      for (const candidate of LOOM_VIDEO_MODELS) {
-        if (candidate.provider === "grok-cli" && cliStatus.grok.available) return candidate;
-        if (candidate.transport === "api") {
-          const creds = this.#configStore.resolveCredentials(candidate.provider);
-          if (creds.apiKey) return candidate;
-        }
-      }
       throw new Error(
-        "当前没有可用的视频生成渠道。请先在「服务商 → 图像与视频创作」配置 API Key，或登录本机 Grok CLI。",
+        surface === "music"
+          ? pickLoomText(locale, `未知音乐模型：${requestedModel}`, `Unknown music model: ${requestedModel}`)
+          : surface === "video"
+            ? pickLoomText(locale, `未知视频模型：${requestedModel}`, `Unknown video model: ${requestedModel}`)
+            : pickLoomText(locale, `未知生图模型：${requestedModel}`, `Unknown image model: ${requestedModel}`),
       );
     }
 
-    const defaultId = canonicalizeLoomMediaModelId(this.#configStore.getDefaultImageModel());
+    const defaultId = canonicalizeLoomMediaModelId(this.#defaultModelIdForSurface(surface));
     if (defaultId) {
-      const foundDefault = findLoomImageModel(defaultId);
-      if (foundDefault && (await this.#isModelReady(foundDefault))) {
+      const foundDefault = this.#lookupModelSpec(defaultId, surface);
+      if (
+        foundDefault &&
+        this.#modelSupportsRequest(foundDefault, surface, operation, hasReferenceImages, locale) &&
+        !this.#health.isDegraded(foundDefault.provider) &&
+        (await this.#isModelReady(foundDefault))
+      ) {
         return foundDefault;
       }
     }
 
-    const cliStatus = await this.#deps.probeCli(false);
-    const catalog = getLoomMediaModelsCatalog().image;
-    for (const candidate of catalog) {
-      if (candidate.provider === "codex" && cliStatus.codex.available) return candidate;
-      if (candidate.provider === "grok-cli" && cliStatus.grok.available) return candidate;
-      if (candidate.transport === "api") {
-        const creds = this.#configStore.resolveCredentials(candidate.provider);
-        const ready =
-          candidate.provider === "custom-image" ? Boolean(creds.baseUrl && creds.model) : Boolean(creds.apiKey);
-        if (ready) return candidate;
+    for (const fallbackId of this.#fallbackModelIdsForSurface(surface)) {
+      const foundFallback = this.#lookupModelSpec(fallbackId, surface);
+      if (
+        foundFallback &&
+        this.#modelSupportsRequest(foundFallback, surface, operation, hasReferenceImages, locale) &&
+        !this.#health.isDegraded(foundFallback.provider) &&
+        (await this.#isModelReady(foundFallback))
+      ) {
+        return foundFallback;
       }
     }
+
+    if (surface === "music") {
+      let degradedCandidate: LoomMediaModelSpec | null = null;
+      for (const candidate of LOOM_MUSIC_MODELS) {
+        if (!(await this.#isModelReady(candidate))) continue;
+        if (!this.#health.isDegraded(candidate.provider)) return candidate;
+        degradedCandidate ??= candidate;
+      }
+      if (degradedCandidate) return degradedCandidate;
+      throw new Error(
+        pickLoomText(
+          locale,
+          "当前没有可用的音乐生成渠道。请先在「服务商 → 音乐」配置 API Key。",
+          "No music generation provider is available. Configure an API Key under Providers -> Music first.",
+        ),
+      );
+    }
+
+    if (surface === "video") {
+      const cliStatus = await this.#deps.probeCli(false);
+      let degradedCandidate: LoomMediaModelSpec | null = null;
+      for (const candidate of LOOM_VIDEO_MODELS) {
+        const ready =
+          (candidate.provider === "grok-cli" && cliStatus.grok.available) ||
+          (candidate.transport === "api" && (await this.#isModelReady(candidate)));
+        if (!ready) continue;
+        if (!this.#health.isDegraded(candidate.provider)) return candidate;
+        degradedCandidate ??= candidate;
+      }
+      if (degradedCandidate) return degradedCandidate;
+      throw new Error(
+        pickLoomText(
+          locale,
+          "当前没有可用的视频生成渠道。请先在「服务商 → 视频」配置 API Key，或登录本机 Grok CLI。",
+          "No video generation provider is available. Configure an API Key under Providers -> Video or sign in to Grok CLI first.",
+        ),
+      );
+    }
+
+    const cliStatus = await this.#deps.probeCli(false);
+    const catalog = getLoomMediaModelsCatalog().image;
+    let degradedCandidate: LoomMediaModelSpec | null = null;
+    for (const candidate of catalog) {
+      if (!this.#modelSupportsRequest(candidate, surface, operation, hasReferenceImages, locale)) {
+        continue;
+      }
+      const ready =
+        (candidate.provider === "codex" && cliStatus.codex.available) ||
+        (candidate.provider === "grok-cli" && cliStatus.grok.available) ||
+        (candidate.transport === "api" && (await this.#isModelReady(candidate)));
+      if (!ready) continue;
+      if (!this.#health.isDegraded(candidate.provider)) return candidate;
+      degradedCandidate ??= candidate;
+    }
+    if (degradedCandidate) return degradedCandidate;
     throw new Error(
-      "当前没有可用的生图渠道。请先在「服务商 → 图像与视频创作」配置 API Key，或登录本机 Codex / Grok CLI。",
+      pickLoomText(
+        locale,
+        "当前没有可用的生图渠道。请先在「服务商 → 生图」配置 API Key，或登录本机 Codex / Grok CLI。",
+        "No image generation provider is available. Configure an API Key under Providers -> Image or sign in to Codex / Grok CLI first.",
+      ),
     );
   }
 
@@ -866,59 +1486,130 @@ export class LoomMediaService {
     if (model.provider === "codex") return (await this.#deps.probeCli(false)).codex.available;
     if (model.provider === "grok-cli") return (await this.#deps.probeCli(false)).grok.available;
     const creds = this.#configStore.resolveCredentials(model.provider);
-    if (model.provider === "custom-image") return Boolean(creds.baseUrl && creds.model);
+    const providerSpec = findLoomMediaProvider(model.provider);
+    if (providerSpec?.authMode === "ak_sk") {
+      return Boolean(creds.apiKey && creds.secretKey);
+    }
+    if (
+      model.provider === "custom-image" ||
+      model.provider === "custom-video" ||
+      model.provider === "custom-music"
+    ) {
+      return Boolean(creds.baseUrl && creds.model);
+    }
     return Boolean(creds.apiKey);
   }
 
-  async #assertProviderReady(model: LoomMediaModelSpec): Promise<void> {
+  async #assertProviderReady(model: LoomMediaModelSpec, locale?: string | null): Promise<void> {
     if (model.provider === "codex") {
       const status = (await this.#deps.probeCli(false)).codex;
       if (!status.available) {
-        throw new Error(status.message || "未检测到已就绪的 Codex CLI。");
+        throw new Error(
+          status.message ||
+            pickLoomText(locale, "未检测到已就绪的 Codex CLI。", "Codex CLI is not ready."),
+        );
       }
       return;
     }
     if (model.provider === "grok-cli") {
       const status = (await this.#deps.probeCli(false)).grok;
       if (!status.available) {
-        throw new Error(status.message || "未检测到已就绪的 Grok CLI。");
+        throw new Error(
+          status.message ||
+            pickLoomText(locale, "未检测到已就绪的 Grok CLI。", "Grok CLI is not ready."),
+        );
       }
       return;
     }
     const creds = this.#configStore.resolveCredentials(model.provider);
-    if (model.provider === "custom-image") {
+    const providerSpec = findLoomMediaProvider(model.provider);
+    if (
+      model.provider === "custom-image" ||
+      model.provider === "custom-video" ||
+      model.provider === "custom-music"
+    ) {
       if (!creds.baseUrl || !creds.model) {
-        throw new Error("请先在「服务商 → 图像创作」填写自定义图像 API 地址与模型名。");
+        throw new Error(
+          pickLoomText(
+            locale,
+            "请先在对应服务商设置页填写自定义 API 地址与模型名。",
+            "Please enter a custom API Base URL and model name in provider settings first.",
+          ),
+        );
       }
       return;
     }
-    const providerSpec = findLoomMediaProvider(model.provider);
+    const providerLabel = providerSpec
+      ? localizeMediaProvider(providerSpec, locale).label
+      : model.provider;
+    if (providerSpec?.authMode === "ak_sk") {
+      if (!creds.apiKey || !creds.secretKey) {
+        throw new Error(
+          pickLoomText(
+            locale,
+            `未完整配置 ${providerLabel} Access Key 与 Secret Key，请先在设置中补全后重试。`,
+            `${providerLabel} Access Key and Secret Key are incomplete. Please complete them in settings and retry.`,
+          ),
+        );
+      }
+      return;
+    }
     if (providerSpec?.credentialsRequired && !creds.apiKey) {
-      throw new Error(`未配置 ${providerSpec.label} API Key，请先在「服务商 → 图像创作」中填写后重试。`);
+      throw new Error(
+        pickLoomText(
+          locale,
+          `未配置 ${providerLabel} API Key，请先在对应服务商设置中填写后重试。`,
+          `${providerLabel} API Key is not configured. Please enter it in provider settings and retry.`,
+        ),
+      );
     }
   }
 
   async #resolveReferenceImages(
     agentId: string,
     input: LoomMediaGenerateInput,
+    locale?: string | null,
   ): Promise<{ files: ReferenceImageInput[]; paths: string[] }> {
     const rawPaths = [
       ...(input.image ? [input.image] : []),
       ...(Array.isArray(input.images) ? input.images : []),
-    ].filter((value, index, list) => typeof value === "string" && value.trim() && list.indexOf(value) === index);
+    ].filter(
+      (value, index, list) =>
+        typeof value === "string" && value.trim() && list.indexOf(value) === index,
+    );
 
     const files: ReferenceImageInput[] = [];
     const paths: string[] = [];
     for (const rawPath of rawPaths) {
       const cleanRel = sanitizeWorkspaceRelativePath(rawPath);
-      if (!cleanRel) throw new Error(`参考图路径越界或无效：${rawPath}`);
+      if (!cleanRel) {
+        throw new Error(
+          pickLoomText(
+            locale,
+            `参考图路径越界或无效：${rawPath}`,
+            `Reference image path is out of bounds or invalid: ${rawPath}`,
+          ),
+        );
+      }
       const absPath = await this.#canvas.resolveSafeFilePath(agentId, cleanRel);
       const info = await stat(absPath).catch(() => null);
       if (!info?.isFile()) {
-        throw new Error(`参考图文件不存在：${cleanRel}`);
+        throw new Error(
+          pickLoomText(
+            locale,
+            `参考图文件不存在：${cleanRel}`,
+            `Reference image file not found: ${cleanRel}`,
+          ),
+        );
       }
       if (info.size > 16 * 1024 * 1024) {
-        throw new Error(`参考图超过 16 MB 限制：${cleanRel}`);
+        throw new Error(
+          pickLoomText(
+            locale,
+            `参考图超过 16 MB 限制：${cleanRel}`,
+            `Reference image exceeds the 16 MB limit: ${cleanRel}`,
+          ),
+        );
       }
       const bytes = await readFile(absPath);
       const ext = path.extname(cleanRel).toLowerCase();
@@ -934,7 +1625,11 @@ export class LoomMediaService {
     return { files, paths };
   }
 
-  async #appendTaskProgress(taskId: string, input: LoomMediaGenerateInput, message: string): Promise<void> {
+  async #appendTaskProgress(
+    taskId: string,
+    input: LoomMediaGenerateInput,
+    message: string,
+  ): Promise<void> {
     const clean = message.trim();
     if (!clean) return;
     const current = this.#tasks.get(taskId);
@@ -960,44 +1655,67 @@ export class LoomMediaService {
 
   async #executeGenerationJob(
     initial: LoomMediaTaskRecord,
-    modelSpec: LoomMediaModelSpec,
+    candidateChain: readonly LoomMediaModelSpec[],
     requestedOutput: string,
     input: LoomMediaGenerateInput,
-    surface: "image" | "video",
+    surface: "image" | "video" | "music",
+    locale?: string | null,
   ): Promise<LoomMediaTaskRecord> {
-    const { files: referenceImages, paths: referencePaths } = await this.#resolveReferenceImages(input.agentId, input);
+    const { files: referenceImages, paths: referencePaths } = await this.#resolveReferenceImages(
+      input.agentId,
+      input,
+      locale,
+    );
     const imageUrls = [
       ...(input.imageUrl ? [input.imageUrl] : []),
       ...(Array.isArray(input.imageUrls) ? input.imageUrls : []),
-    ].filter((value, index, list) => typeof value === "string" && value.trim() && list.indexOf(value) === index);
+    ].filter(
+      (value, index, list) =>
+        typeof value === "string" && value.trim() && list.indexOf(value) === index,
+    );
     const prompt =
       input.prompt?.trim() ||
-      (surface === "video"
-        ? "A short cinematic clip."
-        : input.operation === "cutout"
-          ? "Remove background cleanly"
-          : "A high-quality visual design image.");
+      (surface === "music"
+        ? "A clean modern instrumental studio track."
+        : surface === "video"
+          ? "A short cinematic clip."
+          : input.operation === "cutout"
+            ? "Remove background cleanly"
+            : "A high-quality visual design image.");
 
     const onProgress = (msg: string) => {
       void this.#appendTaskProgress(initial.taskId, input, msg);
     };
 
-    let rendered: { bytes: Buffer; suggestedExt: string; providerNote: string };
-    if (surface === "video") {
-      if (modelSpec.provider === "grok-cli") {
-        rendered = await this.#deps.renderGrokCliVideo({
+    const renderWithModel = async (
+      spec: LoomMediaModelSpec,
+    ): Promise<{ bytes: Buffer; suggestedExt: string; providerNote: string }> => {
+      if (surface === "music") {
+        const credentials = this.#configStore.resolveCredentials(spec.provider);
+        return await this.#deps.renderApiMusic({
+          model: spec,
+          credentials,
           prompt,
-          videoMode: input.videoMode,
-          aspect: input.aspect,
-          resolution: input.resolution,
           length: input.length,
-          referencePaths,
           onProgress,
+          ...(locale != null ? { locale } : {}),
         });
-      } else {
-        const credentials = this.#configStore.resolveCredentials(modelSpec.provider);
-        rendered = await this.#deps.renderApiVideo({
-          model: modelSpec,
+      }
+      if (surface === "video") {
+        if (spec.provider === "grok-cli") {
+          return await this.#deps.renderGrokCliVideo({
+            prompt,
+            videoMode: input.videoMode,
+            aspect: input.aspect,
+            resolution: input.resolution,
+            length: input.length,
+            referencePaths,
+            onProgress,
+          });
+        }
+        const credentials = this.#configStore.resolveCredentials(spec.provider);
+        return await this.#deps.renderApiVideo({
+          model: spec,
           credentials,
           prompt,
           videoMode: input.videoMode,
@@ -1008,28 +1726,30 @@ export class LoomMediaService {
           imageUrls,
           referenceMedia: input.referenceMedia,
           onProgress,
+          ...(locale != null ? { locale } : {}),
         });
       }
-    } else if (modelSpec.provider === "codex") {
-      rendered = await this.#deps.renderCodexCli({
-        prompt,
-        aspect: input.aspect,
-        resolution: input.resolution,
-        operation: input.operation,
-        referencePaths,
-      });
-    } else if (modelSpec.provider === "grok-cli") {
-      rendered = await this.#deps.renderGrokCli({
-        prompt,
-        aspect: input.aspect,
-        resolution: input.resolution,
-        operation: input.operation,
-        referencePaths,
-      });
-    } else {
-      const credentials = this.#configStore.resolveCredentials(modelSpec.provider);
-      rendered = await this.#deps.renderApi({
-        model: modelSpec,
+      if (spec.provider === "codex") {
+        return await this.#deps.renderCodexCli({
+          prompt,
+          aspect: input.aspect,
+          resolution: input.resolution,
+          operation: input.operation,
+          referencePaths,
+        });
+      }
+      if (spec.provider === "grok-cli") {
+        return await this.#deps.renderGrokCli({
+          prompt,
+          aspect: input.aspect,
+          resolution: input.resolution,
+          operation: input.operation,
+          referencePaths,
+        });
+      }
+      const credentials = this.#configStore.resolveCredentials(spec.provider);
+      return await this.#deps.renderApi({
+        model: spec,
         credentials,
         prompt,
         aspect: input.aspect,
@@ -1037,8 +1757,77 @@ export class LoomMediaService {
         quality: input.quality,
         operation: input.operation,
         referenceImages,
+        ...(locale != null ? { locale } : {}),
       });
+    };
+
+    let activeModelSpec = candidateChain[0]!;
+    let rendered: { bytes: Buffer; suggestedExt: string; providerNote: string } | null = null;
+    let lastError: unknown;
+    const primarySpec = candidateChain[0]!;
+
+    for (let idx = 0; idx < candidateChain.length; idx += 1) {
+      activeModelSpec = candidateChain[idx]!;
+      if (idx > 0) {
+        const current = this.#tasks.get(initial.taskId) ?? initial;
+        await this.#putTask({
+          ...current,
+          model: activeModelSpec.id,
+          provider: activeModelSpec.provider,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      try {
+        rendered = await renderWithModel(activeModelSpec);
+        this.#health.recordSuccess(activeModelSpec.provider);
+        break;
+      } catch (err) {
+        lastError = err;
+        const errMsg = err instanceof Error ? err.message : String(err);
+        this.#health.recordFailure(activeModelSpec.provider, errMsg, Date.now(), locale);
+        if (!shouldFallbackOnMediaError(errMsg)) {
+          break;
+        }
+        if (idx + 1 < candidateChain.length) {
+          const nextSpec = candidateChain[idx + 1]!;
+          const activeLabel = localizeMediaModel(activeModelSpec, locale).label;
+          const nextLabel = localizeMediaModel(nextSpec, locale).label;
+          await this.#appendTaskProgress(
+            initial.taskId,
+            input,
+            pickLoomText(
+              locale,
+              `${activeModelSpec.label} 执行失败，已切换至备选模型 ${nextSpec.label}（${errMsg}）`,
+              `${activeLabel} failed, falling back to ${nextLabel} (${errMsg})`,
+            ),
+          );
+        }
+      }
     }
+
+    if (!rendered) {
+      if (candidateChain.length > 1) {
+        const tailMsg = lastError instanceof Error ? lastError.message : String(lastError);
+        throw new Error(
+          pickLoomText(
+            locale,
+            `${tailMsg}（已依次尝试 ${candidateChain.length} 个模型均失败）`,
+            `${tailMsg} (tried ${candidateChain.length} models and all failed)`,
+          ),
+        );
+      }
+      throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    }
+
+    const primaryLabel = localizeMediaModel(primarySpec, locale).label;
+    const resolvedProviderNote =
+      activeModelSpec.id !== primarySpec.id
+        ? pickLoomText(
+            locale,
+            `${rendered.providerNote} · 自动回退自 ${primarySpec.label}`,
+            `${rendered.providerNote} · auto-fallback from ${primaryLabel}`,
+          )
+        : rendered.providerNote;
 
     const finalPath = this.#applySuggestedExtension(requestedOutput, rendered.suggestedExt);
     const saved = await this.#canvas.writeFile({
@@ -1047,7 +1836,8 @@ export class LoomMediaService {
       base64: rendered.bytes.toString("base64"),
     });
     const size = surface === "image" ? imageSizeOfBytes(rendered.bytes) : null;
-    const defaultMime = surface === "video" ? "video/mp4" : "image/png";
+    const defaultMime =
+      surface === "music" ? "audio/mpeg" : surface === "video" ? "video/mp4" : "image/png";
     const mime = MIME_BY_EXT[path.extname(saved.path).toLowerCase()] ?? defaultMime;
 
     let deliveryError: string | undefined;
@@ -1061,12 +1851,13 @@ export class LoomMediaService {
         saved.path,
         mime,
         {
-          model: modelSpec.id,
+          model: activeModelSpec.id,
           aspect: input.aspect ?? "16:9",
           length: input.length ?? 5,
           resolution: input.resolution ?? "720p",
           progress: latestProgress,
         },
+        locale,
       );
     } else if (input.canvasDelivery) {
       deliveryError = await this.#deliverToCanvasImageNode(
@@ -1077,12 +1868,16 @@ export class LoomMediaService {
         saved.path,
         size?.width,
         size?.height,
+        input.clientRequestId,
+        locale,
       );
     }
 
     const latest = this.#tasks.get(initial.taskId) ?? initial;
     const completed: LoomMediaTaskRecord = {
       ...latest,
+      model: activeModelSpec.id,
+      provider: activeModelSpec.provider,
       status: deliveryError ? "failed" : "done",
       updatedAt: new Date().toISOString(),
       file: {
@@ -1092,7 +1887,7 @@ export class LoomMediaService {
         ...(size ? { width: size.width, height: size.height } : {}),
         bytes: rendered.bytes.length,
       },
-      providerNote: rendered.providerNote,
+      providerNote: resolvedProviderNote,
       ...(deliveryError ? { error: deliveryError } : {}),
       ...(input.canvasDelivery
         ? {
@@ -1125,13 +1920,39 @@ export class LoomMediaService {
     outputPath: string,
     naturalWidth?: number,
     naturalHeight?: number,
+    clientRequestId?: string,
+    locale?: string | null,
   ): Promise<string | undefined> {
     try {
       const current = await this.#canvas.getCanvasState(agentId, projectId);
       const baseImages = asLoomList(current.state.workbenchImages);
+      const legacyTaskId = clientRequestId ? `canvas-${clientRequestId}` : null;
+      const matchesTaskId = (value: unknown): boolean =>
+        value === taskId || (legacyTaskId !== null && value === legacyTaskId);
       const target = baseImages.find((item) => item.id === nodeId);
       if (!target) {
-        return "画布目标卡片已被删除，生成图片已保存在项目文件中";
+        if (baseImages.some((item) => matchesTaskId(item.cutoutTaskId))) {
+          const cleanedImages = baseImages.map((item) => {
+            if (!matchesTaskId(item.cutoutTaskId)) return item;
+            const rest = { ...item };
+            delete rest.cutoutTaskId;
+            return rest;
+          });
+          await this.#canvas
+            .patchCanvasState({
+              agentId,
+              projectId,
+              changes: { workbenchImages: cleanedImages },
+              base: { workbenchImages: baseImages },
+              expectedRevision: current.revision,
+            })
+            .catch(() => undefined);
+        }
+        return pickLoomText(
+          locale,
+          "画布目标卡片已被删除，生成图片已保存在项目文件中",
+          "Target canvas card was deleted; the generated image was saved in project files",
+        );
       }
       const fileUrl = buildLoomFileUrl(agentId, outputPath);
       const nextPatch: LoomCanvasRecord = {
@@ -1139,6 +1960,7 @@ export class LoomMediaService {
         src: fileUrl,
         name: outputPath.split("/").at(-1) ?? outputPath,
         status: "ready",
+        taskId,
         ...(naturalWidth ? { naturalWidth } : {}),
         ...(naturalHeight ? { naturalHeight } : {}),
       };
@@ -1147,11 +1969,11 @@ export class LoomMediaService {
         "sourceAsset",
         "cutoutTaskId",
         "replacementRequestId",
+        "generatingStartedAt",
       ]);
-      const cutoutSourceId = typeof target.cutoutSourceImageId === "string" ? target.cutoutSourceImageId : null;
       const nextImages = baseImages.map((item) => {
         if (item.id === nodeId) return cleanTarget;
-        if (cutoutSourceId && item.id === cutoutSourceId && item.cutoutTaskId === taskId) {
+        if (matchesTaskId(item.cutoutTaskId)) {
           const rest = { ...item };
           delete rest.cutoutTaskId;
           return rest;
@@ -1167,7 +1989,9 @@ export class LoomMediaService {
       });
       return undefined;
     } catch (error) {
-      return error instanceof Error ? error.message : "写入画布卡片失败";
+      return error instanceof Error
+        ? error.message
+        : pickLoomText(locale, "写入画布卡片失败", "Failed to write canvas card");
     }
   }
 
@@ -1176,7 +2000,13 @@ export class LoomMediaService {
     projectId: string | undefined,
     taskId: string,
     nodeId: string,
-    meta: { model: string; aspect: string; length: number; resolution: string; progress: readonly string[] },
+    meta: {
+      model: string;
+      aspect: string;
+      length: number;
+      resolution: string;
+      progress: readonly string[];
+    },
   ): Promise<void> {
     try {
       const current = await this.#canvas.getCanvasState(agentId, projectId);
@@ -1255,19 +2085,33 @@ export class LoomMediaService {
     nodeId: string,
     outputPath: string,
     mime: string,
-    meta: { model: string; aspect: string; length: number; resolution: string; progress: readonly string[] },
+    meta: {
+      model: string;
+      aspect: string;
+      length: number;
+      resolution: string;
+      progress: readonly string[];
+    },
+    locale?: string | null,
   ): Promise<string | undefined> {
     try {
       const current = await this.#canvas.getCanvasState(agentId, projectId);
       const basicNodes = asLoomList(current.state.workbenchBasicNodes);
       const target = basicNodes.find((item) => item.id === nodeId);
       if (!target) {
-        return "画布视频卡片已被删除，生成视频已保存在项目文件中";
+        return pickLoomText(
+          locale,
+          "画布视频卡片已被删除，生成视频已保存在项目文件中",
+          "Target canvas video card was deleted; the generated video was saved in project files",
+        );
       }
       const rawExistingTask = target.videoTask ?? null;
       const existingTask = isLoomCanvasRecord(rawExistingTask) ? rawExistingTask : undefined;
-      const createdAt = typeof existingTask?.createdAt === "number" ? existingTask.createdAt : Date.now();
-      const existingResults = asLoomList(target.videoResults).filter((entry) => entry.id !== taskId);
+      const createdAt =
+        typeof existingTask?.createdAt === "number" ? existingTask.createdAt : Date.now();
+      const existingResults = asLoomList(target.videoResults).filter(
+        (entry) => entry.id !== taskId,
+      );
       const newResult: LoomCanvasRecord = {
         id: taskId,
         path: outputPath,
@@ -1308,7 +2152,9 @@ export class LoomMediaService {
       });
       return undefined;
     } catch (error) {
-      return error instanceof Error ? error.message : "写入视频画布卡片失败";
+      return error instanceof Error
+        ? error.message
+        : pickLoomText(locale, "写入视频画布卡片失败", "Failed to write video canvas card");
     }
   }
 
@@ -1365,7 +2211,14 @@ export class LoomMediaService {
         message,
       );
     } else if (input.canvasDelivery) {
-      await this.#markCanvasNodeFailed(input.agentId, input.projectId, taskId, input.canvasDelivery.nodeId, message);
+      await this.#markCanvasNodeFailed(
+        input.agentId,
+        input.projectId,
+        taskId,
+        input.canvasDelivery.nodeId,
+        message,
+        input.clientRequestId,
+      );
     }
     const failed: LoomMediaTaskRecord = {
       ...(existing ?? {
@@ -1398,22 +2251,30 @@ export class LoomMediaService {
     taskId: string,
     nodeId: string,
     message: string,
+    clientRequestId?: string,
   ): Promise<void> {
     try {
       const current = await this.#canvas.getCanvasState(agentId, projectId);
       const baseImages = asLoomList(current.state.workbenchImages);
-      if (!baseImages.some((item) => item.id === nodeId)) return;
+      const legacyTaskId = clientRequestId ? `canvas-${clientRequestId}` : null;
+      const matchesTaskId = (value: unknown): boolean =>
+        value === taskId || (legacyTaskId !== null && value === legacyTaskId);
+      const hasTarget = baseImages.some((item) => item.id === nodeId);
+      const hasMatchingCutoutSource = baseImages.some((item) => matchesTaskId(item.cutoutTaskId));
+      if (!hasTarget && !hasMatchingCutoutSource) return;
       const nextImages = baseImages.map((item) => {
         if (item.id === nodeId) {
           const next: LoomCanvasRecord = {
             ...item,
+            taskId,
             status: item.path ? (item.status ?? "ready") : "failed",
             error: message,
           };
           delete next.cutoutTaskId;
+          delete next.generatingStartedAt;
           return next;
         }
-        if (item.cutoutTaskId === taskId) {
+        if (matchesTaskId(item.cutoutTaskId)) {
           const next = { ...item };
           delete next.cutoutTaskId;
           return next;
@@ -1443,15 +2304,22 @@ export class LoomMediaService {
     const current = await this.#canvas.getCanvasState(agentId, projectId);
     const basicNodes = asLoomList(current.state.workbenchBasicNodes);
     const baseImages = asLoomList(current.state.workbenchImages);
-    const count = basicNodes.length + baseImages.length;
-    const x = 120 + (count % 3) * 480;
-    const y = 120 + Math.floor(count / 3) * 400;
+    const instances = asLoomList(current.state.workbenchInstances);
+    const organizationGroups = asLoomList(current.state.workbenchOrganizationGroups);
+    const imageGroups = asLoomList(current.state.workbenchImageGroups);
+    const edges = asLoomList(current.state.workbenchEdges);
+    const displaySize = estimateCanvasImageDisplaySize(naturalWidth, naturalHeight);
+    const { x, y } = computeCreationZonePlacement(
+      { basicNodes, images: baseImages, instances, organizationGroups, imageGroups, edges },
+      displaySize,
+      {
+        artifactGroup: "image",
+        viewport: extractCanvasViewportHint(current.state.workbenchViewport),
+      },
+    );
     const cardId = `image-${randomUUID().slice(0, 8)}`;
-    const width = 320;
-    const height =
-      naturalWidth && naturalHeight
-        ? Math.max(180, Math.min(480, Math.round((width * naturalHeight) / naturalWidth)))
-        : 240;
+    const width = displaySize.width;
+    const height = displaySize.height;
 
     const imageNode: LoomCanvasRecord = {
       id: cardId,
@@ -1488,12 +2356,21 @@ export class LoomMediaService {
     const current = await this.#canvas.getCanvasState(agentId, projectId);
     const basicNodes = asLoomList(current.state.workbenchBasicNodes);
     const baseImages = asLoomList(current.state.workbenchImages);
-    const count = basicNodes.length + baseImages.length;
-    const x = 120 + (count % 3) * 500;
-    const y = 120 + Math.floor(count / 3) * 420;
+    const instances = asLoomList(current.state.workbenchInstances);
+    const organizationGroups = asLoomList(current.state.workbenchOrganizationGroups);
+    const imageGroups = asLoomList(current.state.workbenchImageGroups);
+    const edges = asLoomList(current.state.workbenchEdges);
     const aspect = task.aspect ?? "16:9";
     const width = aspect === "9:16" ? 270 : aspect === "1:1" ? 360 : 480;
     const height = aspect === "9:16" ? 480 : aspect === "1:1" ? 360 : 270;
+    const { x, y } = computeCreationZonePlacement(
+      { basicNodes, images: baseImages, instances, organizationGroups, imageGroups, edges },
+      { width, height },
+      {
+        artifactGroup: "video",
+        viewport: extractCanvasViewportHint(current.state.workbenchViewport),
+      },
+    );
     const cardId = `video-${randomUUID().slice(0, 8)}`;
     const createdAt = Date.now();
     const length = task.length ?? 5;
@@ -1549,46 +2426,94 @@ export class LoomMediaService {
     return cardId;
   }
 
-  async #loadTasks(): Promise<void> {
-    if (this.#tasksLoaded) return;
+  async #mergeTasksFromDiskLocked(recoverOrphans: boolean): Promise<{
+    dirty: boolean;
+    affectedTargets: Map<string, { agentId: string; projectId?: string }>;
+  }> {
     const affectedTargets = new Map<string, { agentId: string; projectId?: string }>();
-    await this.#withTasksLock(async () => {
-      if (this.#tasksLoaded) return;
-      try {
-        const raw = await readFile(this.#tasksPath, "utf8");
-        const parsed = JSON.parse(raw);
-        if (isDynamicRecord(parsed) && parsed.version === 1 && Array.isArray(parsed.tasks)) {
-          let dirty = false;
-          for (const rawTask of parsed.tasks) {
-            const task = parsePersistedTaskRecord(rawTask);
-            if (!task) continue;
-            if (task.status === "queued" || task.status === "running") {
-              dirty = true;
-              this.#tasks.set(task.taskId, {
-                ...task,
-                status: "interrupted",
-                updatedAt: new Date().toISOString(),
-                error: task.error ?? "应用重启，生图任务已中断",
-              });
-              const targetKey = `${task.agentId}::${task.projectId ?? ""}`;
-              if (!affectedTargets.has(targetKey)) {
-                affectedTargets.set(targetKey, {
-                  agentId: task.agentId,
-                  ...(task.projectId ? { projectId: task.projectId } : {}),
-                });
-              }
-            } else {
-              this.#tasks.set(task.taskId, task);
-            }
+    let dirty = false;
+    try {
+      const fileStat = await stat(this.#tasksPath).catch(() => null);
+      if (!fileStat) {
+        this.#tasksFileMtimeMs = null;
+        return { dirty: false, affectedTargets };
+      }
+      if (this.#tasksLoaded && !recoverOrphans && fileStat.mtimeMs === this.#tasksFileMtimeMs) {
+        return { dirty: false, affectedTargets };
+      }
+      const raw = await readFile(this.#tasksPath, "utf8");
+      const parsed = JSON.parse(raw);
+      if (isDynamicRecord(parsed) && parsed.version === 1 && Array.isArray(parsed.tasks)) {
+        for (const rawTask of parsed.tasks) {
+          const task = parsePersistedTaskRecord(rawTask);
+          if (!task) continue;
+          const ownerPid =
+            isDynamicRecord(rawTask) && typeof rawTask.ownerPid === "number"
+              ? rawTask.ownerPid
+              : undefined;
+          // Never overwrite an active task currently running inside THIS process with stale disk state.
+          if (this.#inflightJobs.has(task.taskId)) continue;
+          const existing = this.#tasks.get(task.taskId);
+          if (existing && Date.parse(existing.updatedAt) > Date.parse(task.updatedAt)) {
+            continue;
           }
-          if (dirty) await this.#persistTasksUnlocked();
-        }
-      } catch (error) {
-        if (!isMissingFileError(error)) {
-          this.#tasks.clear();
+          if (ownerPid) this.#taskOwnerPids.set(task.taskId, ownerPid);
+          if (
+            recoverOrphans &&
+            (task.status === "queued" || task.status === "running") &&
+            (!ownerPid || !isProcessAlive(ownerPid))
+          ) {
+            dirty = true;
+            const interruptedError = task.error ?? STARTUP_INTERRUPTED_ERROR_ZH;
+            this.#tasks.set(task.taskId, {
+              ...task,
+              status: "interrupted",
+              updatedAt: new Date().toISOString(),
+              error: interruptedError,
+              ...(task.canvasDelivery
+                ? {
+                    canvasDelivery: {
+                      ...task.canvasDelivery,
+                      status: "failed" as const,
+                      error: interruptedError,
+                    },
+                  }
+                : {}),
+            });
+            const targetKey = `${task.agentId}::${task.projectId ?? ""}`;
+            if (!affectedTargets.has(targetKey)) {
+              affectedTargets.set(targetKey, {
+                agentId: task.agentId,
+                ...(task.projectId ? { projectId: task.projectId } : {}),
+              });
+            }
+          } else {
+            this.#tasks.set(task.taskId, task);
+          }
         }
       }
-      this.#tasksLoaded = true;
+      this.#tasksFileMtimeMs = fileStat.mtimeMs;
+    } catch (error) {
+      if (!isMissingFileError(error) && !this.#tasksLoaded) {
+        this.#tasks.clear();
+      }
+    }
+    return { dirty, affectedTargets };
+  }
+
+  async #loadTasks(): Promise<void> {
+    const initialLoad = !this.#tasksLoaded;
+    let affectedTargets = new Map<string, { agentId: string; projectId?: string }>();
+    await this.#withTasksLock(async () => {
+      await withAdvisoryFileLock(`${this.#tasksPath}.lock`, async () => {
+        const res = await this.#mergeTasksFromDiskLocked(initialLoad);
+        affectedTargets = res.affectedTargets;
+        if (res.dirty) await this.#persistTasksUnlocked();
+        if (initialLoad) {
+          this.#health.seedFromTasks(this.#tasks.values());
+        }
+        this.#tasksLoaded = true;
+      });
     });
     if (affectedTargets.size > 0) {
       void Promise.allSettled(
@@ -1603,13 +2528,18 @@ export class LoomMediaService {
 
   async #putTask(task: LoomMediaTaskRecord): Promise<void> {
     await this.#withTasksLock(async () => {
-      this.#tasks.set(task.taskId, task);
-      while (this.#tasks.size > MAX_PERSISTED_TASKS) {
-        const oldestKey = this.#tasks.keys().next().value;
-        if (!oldestKey) break;
-        this.#tasks.delete(oldestKey);
-      }
-      await this.#persistTasksUnlocked();
+      await withAdvisoryFileLock(`${this.#tasksPath}.lock`, async () => {
+        await this.#mergeTasksFromDiskLocked(false);
+        this.#tasks.set(task.taskId, task);
+        this.#taskOwnerPids.set(task.taskId, process.pid);
+        while (this.#tasks.size > MAX_PERSISTED_TASKS) {
+          const oldestKey = this.#tasks.keys().next().value;
+          if (!oldestKey) break;
+          this.#tasks.delete(oldestKey);
+          this.#taskOwnerPids.delete(oldestKey);
+        }
+        await this.#persistTasksUnlocked();
+      });
     });
   }
 
@@ -1617,9 +2547,16 @@ export class LoomMediaService {
     await mkdir(dirname(this.#tasksPath), { recursive: true });
     const payload: PersistedTasksFile = {
       version: 1,
-      tasks: [...this.#tasks.values()],
+      tasks: [...this.#tasks.values()].map((t) => {
+        const pid = this.#taskOwnerPids.get(t.taskId);
+        return pid ? { ...t, ownerPid: pid } : t;
+      }),
     };
-    await writeFileAtomically(this.#tasksPath, `${JSON.stringify(payload, null, 2)}\n`, { createDirectory: true });
+    await writeFileAtomically(this.#tasksPath, `${JSON.stringify(payload, null, 2)}\n`, {
+      createDirectory: true,
+    });
+    const st = await stat(this.#tasksPath).catch(() => null);
+    this.#tasksFileMtimeMs = st?.mtimeMs ?? null;
   }
 
   async startBridge(): Promise<number> {
@@ -1636,7 +2573,7 @@ export class LoomMediaService {
     });
     const address = server.address();
     if (!address || typeof address === "string") {
-      throw new Error("Could not bind Loom media loopback bridge");
+      throw new Error("Could not bind ODB media loopback bridge");
     }
     this.#bridgeServer = server;
     this.#bridgePort = address.port;
@@ -1653,7 +2590,9 @@ export class LoomMediaService {
     });
   }
 
-  async ensureAgentTools(agents: ReadonlyArray<{ id: string; workspacePath: string }>): Promise<void> {
+  async ensureAgentTools(
+    agents: ReadonlyArray<{ id: string; workspacePath: string }>,
+  ): Promise<void> {
     const port = this.#bridgePort ?? (await this.startBridge());
     await Promise.all(
       agents.map(async (agent) => {
@@ -1696,21 +2635,33 @@ export class LoomMediaService {
 
       const method = (req.method ?? "GET").toUpperCase();
       const urlPath = (req.url ?? "/").split("?")[0] ?? "/";
+      const locale = resolveRequestLocale(req.headers);
 
       if (method === "GET" && urlPath === "/models") {
-        const catalog = this.getModels();
+        const catalog = this.getModels(locale);
         const config = await this.getConfig(false);
-        const availableModels = catalog.image.filter((model) => config.providers[model.provider]?.configured === true);
+        const availableModels = catalog.image.filter(
+          (model) => config.providers[model.provider]?.configured === true,
+        );
         const availableVideoModels = catalog.video.filter(
+          (model) => config.providers[model.provider]?.configured === true,
+        );
+        const availableMusicModels = (catalog.music ?? []).filter(
           (model) => config.providers[model.provider]?.configured === true,
         );
         sendJson(200, {
           ok: true,
           defaultImageModel: config.defaultImageModel ?? availableModels[0]?.id ?? null,
+          fallbackImageModels: config.fallbackImageModels ?? [],
           availableModels,
           defaultVideoModel: config.defaultVideoModel ?? availableVideoModels[0]?.id ?? null,
+          fallbackVideoModels: config.fallbackVideoModels ?? [],
           availableVideoModels,
+          defaultMusicModel: config.defaultMusicModel ?? availableMusicModels[0]?.id ?? null,
+          fallbackMusicModels: config.fallbackMusicModels ?? [],
+          availableMusicModels,
           videoLengthsSec: catalog.videoLengthsSec ?? [3, 5, 8, 10, 15],
+          musicLengthsSec: catalog.musicLengthsSec ?? [...LOOM_MUSIC_LENGTHS_SEC],
           cliStatus: config.cliStatus,
           aspects: catalog.aspects,
           resolutions: catalog.resolutions,
@@ -1736,7 +2687,8 @@ export class LoomMediaService {
           return;
         }
         const agentId = typeof parsed.agentId === "string" ? parsed.agentId : "";
-        const projectId = typeof parsed.projectId === "string" ? parsed.projectId.trim() : undefined;
+        const projectId =
+          typeof parsed.projectId === "string" ? parsed.projectId.trim() : undefined;
         const action = typeof parsed.action === "string" ? parsed.action : "get";
         if (!agentId) {
           sendJson(400, { ok: false, error: "agentId is required" });
@@ -1783,7 +2735,10 @@ export class LoomMediaService {
           return;
         }
 
-        const resolveProjectIdByIdOrTitle = async (idHint: string, titleHint: string): Promise<string> => {
+        const resolveProjectIdByIdOrTitle = async (
+          idHint: string,
+          titleHint: string,
+        ): Promise<string> => {
           if (idHint) return idHint;
           if (titleHint) {
             const listed = await this.#canvas.listProjects(agentId);
@@ -1794,46 +2749,67 @@ export class LoomMediaService {
         };
 
         if (action === "list") {
-          const listed = await this.#canvas.listProjects(agentId);
+          const listed = await this.#canvas.listProjects(agentId, locale);
           sendJson(200, { ok: true, ...listed });
           return;
         }
         if (action === "create") {
-          const project = await this.#canvas.createProject(agentId, rawTitle || undefined);
+          const project = await this.#canvas.createProject(agentId, rawTitle || undefined, locale);
           sendJson(200, { ok: true, project, activeProjectId: project.id });
           return;
         }
         if (action === "select") {
           const targetId = await resolveProjectIdByIdOrTitle(rawProjectId, rawTitle);
           if (!targetId) {
-            sendJson(400, { ok: false, error: "找不到要切换的项目，请提供有效的 --project 或 --title" });
+            sendJson(400, {
+              ok: false,
+              error: pickLoomText(
+                locale,
+                "找不到要切换的项目，请提供有效的 --project 或 --title",
+                "Project to select was not found; provide a valid --project or --title",
+              ),
+            });
             return;
           }
-          const listed = await this.#canvas.selectProject(agentId, targetId);
+          const listed = await this.#canvas.selectProject(agentId, targetId, locale);
           sendJson(200, { ok: true, ...listed });
           return;
         }
         if (action === "rename") {
           let targetId = rawProjectId;
           if (!targetId) {
-            const listed = await this.#canvas.listProjects(agentId);
+            const listed = await this.#canvas.listProjects(agentId, locale);
             targetId = listed.activeProjectId;
           }
           if (!targetId || !rawTitle) {
-            sendJson(400, { ok: false, error: "重命名项目需要提供 --title" });
+            sendJson(400, {
+              ok: false,
+              error: pickLoomText(
+                locale,
+                "重命名项目需要提供 --title",
+                "Renaming a project requires --title",
+              ),
+            });
             return;
           }
-          const project = await this.#canvas.renameProject(agentId, targetId, rawTitle);
+          const project = await this.#canvas.renameProject(agentId, targetId, rawTitle, locale);
           sendJson(200, { ok: true, project });
           return;
         }
         if (action === "delete") {
           const targetId = await resolveProjectIdByIdOrTitle(rawProjectId, rawTitle);
           if (!targetId) {
-            sendJson(400, { ok: false, error: "找不到要删除的项目，请提供有效的 --project 或 --title" });
+            sendJson(400, {
+              ok: false,
+              error: pickLoomText(
+                locale,
+                "找不到要删除的项目，请提供有效的 --project 或 --title",
+                "Project to delete was not found; provide a valid --project or --title",
+              ),
+            });
             return;
           }
-          const listed = await this.#canvas.deleteProject(agentId, targetId);
+          const listed = await this.#canvas.deleteProject(agentId, targetId, locale);
           sendJson(200, { ok: true, ...listed });
           return;
         }
@@ -1864,7 +2840,14 @@ export class LoomMediaService {
           sendJson(400, { ok: false, error: "agentId is required" });
           return;
         }
-        const surface = parsed.surface === "video" ? "video" : parsed.surface === "image" ? "image" : undefined;
+        const surface =
+          parsed.surface === "video"
+            ? "video"
+            : parsed.surface === "music"
+              ? "music"
+              : parsed.surface === "image"
+                ? "image"
+                : undefined;
         const videoMode =
           parsed.videoMode === "t2v" ||
           parsed.videoMode === "i2v" ||
@@ -1891,7 +2874,9 @@ export class LoomMediaService {
               .map((item) => ({
                 kind: item.kind,
                 url: item.url.trim(),
-                ...(typeof item.label === "string" && item.label.trim() ? { label: item.label.trim() } : {}),
+                ...(typeof item.label === "string" && item.label.trim()
+                  ? { label: item.label.trim() }
+                  : {}),
               }))
           : undefined;
         const genInput: LoomMediaGenerateInput = {
@@ -1915,14 +2900,16 @@ export class LoomMediaService {
           ...(typeof parsed.output === "string" ? { output: parsed.output } : {}),
         };
 
-        const accepted = await this.generate(genInput);
-        const finalTask = await this.waitForTask(accepted.taskId);
+        const accepted = await this.generate(genInput, locale);
+        const finalTask = await this.waitForTask(accepted.taskId, undefined, locale);
         if (finalTask.status !== "done" || !finalTask.file) {
           sendJson(500, {
             ok: false,
             error:
               finalTask.error ||
-              (finalTask.surface === "video" ? "Video generation failed" : "Image generation failed"),
+              (finalTask.surface === "video"
+                ? "Video generation failed"
+                : "Image generation failed"),
             task: finalTask,
           });
           return;
@@ -1934,7 +2921,7 @@ export class LoomMediaService {
             const title =
               typeof parsed.title === "string" && parsed.title.trim()
                 ? parsed.title.trim()
-                : (genInput.prompt ?? "生成视频");
+                : (genInput.prompt ?? pickLoomText(locale, "生成视频", "Generated Video"));
             cardId = await this.#placeNewVideoOnCanvas(
               agentId,
               genInput.projectId,
@@ -1947,7 +2934,7 @@ export class LoomMediaService {
             const title =
               typeof parsed.title === "string" && parsed.title.trim()
                 ? parsed.title.trim()
-                : (genInput.prompt ?? "生成图片");
+                : (genInput.prompt ?? pickLoomText(locale, "生成图片", "Generated Image"));
             cardId = await this.#placeNewImageOnCanvas(
               agentId,
               genInput.projectId,

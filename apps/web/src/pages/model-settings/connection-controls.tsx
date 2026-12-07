@@ -22,9 +22,11 @@ export function ConnectionControls({
   gatewayId,
   projectId,
   region,
+  resourceName,
   needsRouting,
   needsGateway,
   needsProject,
+  needsResourceName,
   modelId,
   modelsForProvider,
   setModelId,
@@ -40,12 +42,14 @@ export function ConnectionControls({
   setGatewayId,
   setProjectId,
   setRegion,
+  setResourceName,
   setPasteCode,
   setZeroDataRetention,
   submitOAuthCode,
   subscriptionSignIn,
   updateApiKey,
   zeroDataRetention,
+  preferredAuthMode,
 }: Pick<
   ModelSettingsState,
   | "acceptsKey"
@@ -63,9 +67,11 @@ export function ConnectionControls({
   | "gatewayId"
   | "projectId"
   | "region"
+  | "resourceName"
   | "needsRouting"
   | "needsGateway"
   | "needsProject"
+  | "needsResourceName"
   | "modelId"
   | "modelsForProvider"
   | "setModelId"
@@ -81,18 +87,25 @@ export function ConnectionControls({
   | "setGatewayId"
   | "setProjectId"
   | "setRegion"
+  | "setResourceName"
   | "setPasteCode"
   | "setZeroDataRetention"
   | "submitOAuthCode"
   | "subscriptionSignIn"
   | "updateApiKey"
   | "zeroDataRetention"
->) {
+> & { preferredAuthMode?: "subscription" | "api" }) {
   const { t } = useLingui();
+  const showSubscription =
+    subscriptionSignIn &&
+    (credential?.authKind !== "oauth" || credential.reconnectRequired) &&
+    preferredAuthMode !== "api";
+  const showApiKeyControls = acceptsKey && preferredAuthMode !== "subscription";
   // Signed in with a subscription, a key is an alternative, so it stays folded until asked for.
   const [keyShownFor, setKeyShownFor] = useState<string | null>(null);
   const keyFolded =
     subscriptionSignIn &&
+    preferredAuthMode !== "api" &&
     credential?.authKind === "oauth" &&
     keyShownFor !== (selected?.provider ?? null);
   // Opening the fold swaps the summary for the form, so focus moves to the key field.
@@ -101,7 +114,7 @@ export function ConnectionControls({
   }, [keyShownFor]);
   return !isOpenAiCompatible ? (
     <>
-      {subscriptionSignIn && (credential?.authKind !== "oauth" || credential.reconnectRequired) ? (
+      {showSubscription ? (
         <div className="mt-5 first:mt-0">
           <SubscriptionSignInSteps
             oauth={oauth}
@@ -130,7 +143,7 @@ export function ConnectionControls({
         </div>
       ) : null}
 
-      {acceptsKey && keyFolded ? (
+      {showApiKeyControls && keyFolded ? (
         // Only the summary shows here; opening it swaps in the key form below.
         <Disclosure
           className="mt-5 text-body-sm leading-[1.5] text-muted-foreground"
@@ -140,17 +153,32 @@ export function ConnectionControls({
         >
           {null}
         </Disclosure>
-      ) : acceptsKey ? (
+      ) : showApiKeyControls ? (
         <div className="mt-5 first:mt-0">
           {needsRouting ? (
             <>
               <label className="block text-body text-muted-foreground" htmlFor="model-account-id">
-                {needsProject ? <Trans>Project ID</Trans> : <Trans>Account ID</Trans>}
+                {needsResourceName ? (
+                  <Trans>Azure resource or URL</Trans>
+                ) : needsProject ? (
+                  <Trans>Project ID</Trans>
+                ) : (
+                  <Trans>Account ID</Trans>
+                )}
                 <Input
                   id="model-account-id"
-                  value={needsProject ? projectId : accountId}
+                  value={needsResourceName ? resourceName : needsProject ? projectId : accountId}
+                  placeholder={
+                    needsResourceName
+                      ? t`my-resource or https://my-resource.openai.azure.com`
+                      : undefined
+                  }
                   onChange={(event) =>
-                    (needsProject ? setProjectId : setAccountId)(event.target.value)
+                    (needsResourceName
+                      ? setResourceName
+                      : needsProject
+                        ? setProjectId
+                        : setAccountId)(event.target.value)
                   }
                   autoComplete="off"
                   spellCheck={false}
@@ -179,14 +207,14 @@ export function ConnectionControls({
               ) : null}
             </>
           ) : null}
-          {acceptsKey ? (
+          {showApiKeyControls ? (
             <label
               className={`block text-body text-muted-foreground ${needsRouting ? "mt-4" : ""}`}
               htmlFor="model-api-key"
             >
               {credential?.hasKey ? (
                 <Trans>Replace API key</Trans>
-              ) : subscriptionSignIn ? (
+              ) : showSubscription ? (
                 <Trans>Or paste an API key</Trans>
               ) : (
                 <Trans>API key</Trans>
@@ -203,7 +231,7 @@ export function ConnectionControls({
               />
             </label>
           ) : null}
-          {!credential && acceptsKey && modelsForProvider.length ? (
+          {!credential && showApiKeyControls && modelsForProvider.length ? (
             <label
               className="mt-4 block text-body text-muted-foreground"
               htmlFor="connection-model"
@@ -241,11 +269,12 @@ export function ConnectionControls({
               />
             </div>
           ) : null}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border/50 pt-4">
             <Button
               type="button"
-              variant="secondary"
+              variant="default"
               size="sm"
+              className="h-9 rounded-full px-5 font-semibold"
               disabled={busy || !routingReady || apiKey.trim().length < 8}
               onClick={() => void connectKey()}
             >
@@ -264,8 +293,8 @@ export function ConnectionControls({
       {selected?.auth === "oauth" && !subscriptionSignIn ? (
         <p className="mt-5 text-body-sm leading-[1.5] text-muted-foreground first:mt-0">
           <Trans>
-            This subscription sign-in is not available in Open DesignBot yet. Use a deployment credential or
-            choose another provider.
+            This subscription sign-in is not available in Open DesignBot yet. Use a deployment
+            credential or choose another provider.
           </Trans>
         </p>
       ) : null}
@@ -281,10 +310,14 @@ export function CompatibleKeyInput({
 }: Pick<ModelSettingsState, "apiKey" | "credential" | "compatibleKeyRequired" | "updateApiKey">) {
   const { t } = useLingui();
   return (
-    <div className="mt-5">
+    <div className="block">
       <CompatibleKeyField
         keyRequired={compatibleKeyRequired}
-        className="block text-body text-muted-foreground"
+        className={
+          compatibleKeyRequired
+            ? "block text-body-sm font-medium text-foreground"
+            : "rounded-2xl border border-border/60 bg-muted/25 px-3.5 py-2.5 text-body-sm text-muted-foreground"
+        }
       >
         <Input
           aria-label={t`API key`}
@@ -301,7 +334,7 @@ export function CompatibleKeyInput({
           type="password"
           autoComplete="new-password"
           size="lg"
-          className="mt-2 text-foreground"
+          className="mt-1.5 text-foreground"
         />
       </CompatibleKeyField>
     </div>

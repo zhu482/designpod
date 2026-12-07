@@ -1,4 +1,4 @@
-import { ORPCError } from "@orpc/server";
+import { cleanupLoomGroupData } from "@loom/engine/lifecycle-cleanup";
 import {
   archiveBot,
   carriedBotModelPin,
@@ -60,6 +60,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@opendesignbot/db";
 import { getLogger } from "@opendesignbot/logging";
+import { ORPCError } from "@orpc/server";
 import { managedAppCatalog } from "../account/onboarding.js";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { AgentImportServices } from "../bots/agent-import.js";
@@ -74,15 +75,15 @@ import { loadBotForRemoval } from "../bots/bot-removal.js";
 import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
 import { botIntroPrompt } from "../bots/hidden-turns.prompt.js";
 import {
-  formatWorkspacePersonalityPrompt,
-  LoomWorkspaceSettingsStore,
-  mergePersonalityIntoInstructions,
-} from "../loom/loom-workspace-settings.js";
-import {
   botEmailAddress,
   botEmailAddresses,
   claimBotEmailAddress,
 } from "../email/bot-email-address.js";
+import {
+  formatWorkspacePersonalityPrompt,
+  LoomWorkspaceSettingsStore,
+  mergePersonalityIntoInstructions,
+} from "../loom/loom-workspace-settings.js";
 import type { RouterDeps } from "../router.js";
 import { resumeRoutinesAfterRestore } from "../routines/routine-resume.js";
 import { changedBotSettings } from "../telemetry/bot-setting-analytics.js";
@@ -839,6 +840,7 @@ export function botsRoutes(ctx: RouterContext) {
               getLogger().error("group artifact cleanup", result.reason);
           }
           await forgetPageShareSecrets(deps.secrets, removed.pageShareSecrets);
+          cleanupLoomGroupData(deps.dataDir, context.actor.spaceId, input.groupId);
         }
         return { ok: true as const };
       }),

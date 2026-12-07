@@ -82,11 +82,11 @@ export function CompatibleModelFields({
   });
   const hasSearchQuery = query.trim().length > 0;
   return (
-    <div className="block text-body text-muted-foreground">
+    <div className="space-y-4 text-body text-muted-foreground">
       {endpointPreset?.description || endpointPreset?.consoleUrl ? (
         <div
           data-testid="compatible-preset-info"
-          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-2 text-body-sm"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-muted/40 px-3.5 py-2.5 text-body-sm"
         >
           {endpointPreset.description ? (
             <span className="text-foreground/90">{endpointPreset.description}</span>
@@ -100,13 +100,42 @@ export function CompatibleModelFields({
               rel="noreferrer"
               className="shrink-0 font-medium text-foreground underline underline-offset-2 hover:opacity-80"
             >
-              获取 API Key
+              {t`Get API Key`}
             </a>
           ) : null}
         </div>
       ) : null}
+      {!endpointPreset || credential ? (
+        <div className="block">
+          <label
+            className="block text-body-sm font-medium text-foreground"
+            htmlFor="model-protocol"
+          >
+            <Trans>Protocol</Trans>
+            <OptionSelect<ModelSettingsState["apiProtocol"]>
+              id="model-protocol"
+              size="lg"
+              className="mt-1.5 text-foreground"
+              value={apiProtocol}
+              disabled={busy}
+              onValueChange={(value) => {
+                selectionRevisionRef.current += 1;
+                updateApiProtocol(value);
+                setError(null);
+                setNotice(null);
+              }}
+              aria-label={t`Protocol`}
+              options={[
+                { value: "chat-completions", label: t`Chat Completions` },
+                { value: "responses", label: t`Responses` },
+                { value: "anthropic-messages", label: t`Anthropic Messages` },
+              ]}
+            />
+          </label>
+        </div>
+      ) : null}
       {!endpointPreset || endpointPreset.category === "local" ? (
-        <label className="block" htmlFor="model-base-url">
+        <label className="block text-body-sm font-medium text-foreground" htmlFor="model-base-url">
           <Trans>Server URL</Trans>
           <Input
             id="model-base-url"
@@ -116,19 +145,19 @@ export function CompatibleModelFields({
             placeholder="http://127.0.0.1:8000/v1"
             autoComplete="off"
             size="lg"
-            className="mt-2 text-foreground"
+            className="mt-1.5 text-foreground"
           />
         </label>
       ) : null}
       {keyField}
-      <div className="mt-4 block">
-        <span>
+      <div className="block">
+        <span className="text-body-sm font-medium text-foreground">
           <Trans>Model</Trans>
         </span>
         {compatibleRows.includes(modelId) ? (
           <OptionSelect
             size="lg"
-            className="mt-2 text-foreground"
+            className="mt-1.5 text-foreground"
             value={modelId}
             onValueChange={(value) => {
               cancelOAuthAttempt("replaced");
@@ -156,7 +185,7 @@ export function CompatibleModelFields({
             aria-label={t`Model id`}
             placeholder="exact-model-id"
             size="lg"
-            className="mt-2 text-foreground"
+            className="mt-1.5 text-foreground"
           />
         )}
         {endpointPreset?.recommendedModels?.length && probeModels.length === 0 ? (
@@ -164,7 +193,7 @@ export function CompatibleModelFields({
             className="mt-2 flex flex-wrap items-center gap-1.5"
             data-testid="preset-recommended-models"
           >
-            <span className="text-label text-muted-foreground">推荐模型：</span>
+            <span className="text-label text-muted-foreground">{t`Recommended models:`}</span>
             {endpointPreset.recommendedModels.map((candidate) => {
               const selected = modelId.trim() === candidate;
               return (
@@ -180,8 +209,8 @@ export function CompatibleModelFields({
                   }}
                   className={
                     selected
-                      ? "rounded-full bg-primary px-2.5 py-0.5 text-[12px] font-medium text-primary-foreground"
-                      : "rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 text-[12px] text-foreground hover:bg-muted"
+                      ? "rounded-full bg-primary px-2.5 py-0.5 text-label font-medium text-primary-foreground"
+                      : "rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 text-label text-foreground hover:bg-muted"
                   }
                 >
                   {candidate}
@@ -266,42 +295,22 @@ export function CompatibleModelFields({
         </div>
       ) : null}
       {!endpointPreset || credential ? (
-        <Disclosure className="mt-4 text-body text-muted-foreground" summary={t`Advanced`}>
-          <div className="mt-4 block">
-            <label className="block" htmlFor="model-protocol">
-              <Trans>Protocol</Trans>
-              <OptionSelect<ModelSettingsState["apiProtocol"]>
-                id="model-protocol"
-                size="lg"
-                className="mt-2 text-foreground"
-                value={apiProtocol}
-                disabled={busy}
-                onValueChange={(value) => {
-                  selectionRevisionRef.current += 1;
-                  updateApiProtocol(value);
-                  setError(null);
-                  setNotice(null);
-                }}
-                aria-label={t`Protocol`}
-                options={[
-                  { value: "chat-completions", label: t`Chat Completions` },
-                  { value: "responses", label: t`Responses` },
-                  { value: "anthropic-messages", label: t`Anthropic Messages` },
-                ]}
-              />
-            </label>
+        <Disclosure
+          className="rounded-2xl border border-border/60 bg-muted/25 px-3.5 py-2.5 text-body-sm text-muted-foreground"
+          summary={t`Advanced`}
+        >
+          <div className="pt-2">
+            <ModelHeadersEditor
+              rows={headerRows}
+              savedNames={savedHeaderEndpointMatches ? credential?.headerNames : []}
+              disabled={busy}
+              onChange={(rows) => {
+                setHeaderRows(rows);
+                resetOpenAiCompatibleProbe();
+                setNotice(null);
+              }}
+            />
           </div>
-
-          <ModelHeadersEditor
-            rows={headerRows}
-            savedNames={savedHeaderEndpointMatches ? credential?.headerNames : []}
-            disabled={busy}
-            onChange={(rows) => {
-              setHeaderRows(rows);
-              resetOpenAiCompatibleProbe();
-              setNotice(null);
-            }}
-          />
         </Disclosure>
       ) : null}
     </div>

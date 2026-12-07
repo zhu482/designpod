@@ -1,6 +1,7 @@
 export * from "./font-catalog.js";
 export * from "./icon-catalog.js";
 export * from "./image-hydrator.js";
+export * from "./inspiration-retriever.js";
 export * from "./motion-recipes.js";
 export * from "./video-hydrator.js";
 export * from "./visual-audit.js";
@@ -12,6 +13,7 @@ import {
   type HydrateImagesResult,
   type LoomImageGeneratorCallback,
 } from "./image-hydrator.js";
+import type { WebpageTrack } from "./inspiration-retriever.js";
 
 export interface PostProcessWebpageResult {
   readonly html: string;
@@ -33,6 +35,7 @@ export async function postProcessGeneratedWebpageHtml(
     fontPairing?: FontPairingPreset;
     fontFamilyHint?: string;
     designSystemText?: string;
+    track?: WebpageTrack;
     allowOnlineIcons?: boolean;
     allowOnlineFonts?: boolean;
     generateImage?: LoomImageGeneratorCallback;
@@ -51,6 +54,7 @@ export async function postProcessGeneratedWebpageHtml(
     pairing: options?.fontPairing,
     fontFamilyHint: options?.fontFamilyHint,
     designSystemText: options?.designSystemText,
+    track: options?.track,
     enableOnlineLinks: options?.allowOnlineFonts !== false,
   });
   return {

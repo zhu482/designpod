@@ -219,10 +219,15 @@
   background: rgba(255, 255, 255, 0.92);
   box-shadow: var(--shadow-xs);}
 
+:global([data-theme="dark"]) .cornerTrigger::after,
+:global(.dark) .cornerTrigger::after {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(26, 27, 31, 0.92);}
+
 /* Portaled companion panel aligned beside the image via useCropPanelPosition */
 .panel.panel {
   position: fixed;
-  z-index: 9980;
+  z-index: var(--z-modal, 60);
   display: flex;
   flex-direction: column;
   width: min(288px, calc(100vw - 24px));

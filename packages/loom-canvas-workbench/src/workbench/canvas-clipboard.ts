@@ -1,4 +1,4 @@
-import type { Node } from "@xyflow/react";
+import type { Edge, Node } from "@xyflow/react";
 import type { BasicCanvasNodeData, CanvasBasicNode } from "./BasicCanvasNode";
 import type { ImageAssetData, WorkbenchImage } from "./ImageAssetNode";
 import type { ImageGroup, ImageGroupData } from "./ImageGroupNode";
@@ -33,10 +33,20 @@ export type CanvasClipboardEntry =
       members: WorkbenchImage[];
     };
 
+export interface CanvasClipboardEdge {
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
+  type?: string;
+  data?: Record<string, unknown>;
+}
+
 export interface CanvasClipboardSnapshot {
   mode: CanvasClipboardMode;
   sourceIds: string[];
   entries: CanvasClipboardEntry[];
+  edges?: CanvasClipboardEdge[];
   pasteCount: number;
 }
 
@@ -46,6 +56,7 @@ export interface MaterializedCanvasPaste {
   instances: CanvasInstance[];
   taskDrafts: TaskDrafts;
   imageGroups: ImageGroup[];
+  edges: Edge[];
   createdIds: string[];
   nextSnapshot: CanvasClipboardSnapshot;
 }
@@ -108,6 +119,7 @@ export function captureCanvasClipboardSnapshot(
   mode: CanvasClipboardMode,
   options?: {
     allNodes?: readonly Node[];
+    edges?: readonly Edge[];
     getTaskDraft?: (instanceId: string) => TaskDraft | undefined;
   },
 ): CanvasClipboardSnapshot | null {
@@ -215,10 +227,54 @@ export function captureCanvasClipboardSnapshot(
   }
 
   if (entries.length === 0) return null;
+
+  const capturedNodeIds = new Set<string>(sourceIds);
+  for (const entry of entries) {
+    capturedNodeIds.add(entry.sourceId);
+    if (entry.kind === "imageGroup") {
+      for (const member of entry.members) capturedNodeIds.add(member.id);
+    }
+  }
+
+  const capturedEdges: CanvasClipboardEdge[] = [];
+  if (options?.edges && options.edges.length > 0 && capturedNodeIds.size >= 2) {
+    const seenEdgeKeys = new Set<string>();
+    for (const edge of options.edges) {
+      if (
+        edge.id.startsWith("pending-") ||
+        edge.id.startsWith("workflow-") ||
+        !capturedNodeIds.has(edge.source) ||
+        !capturedNodeIds.has(edge.target)
+      ) {
+        continue;
+      }
+      const dedupeKey = `${edge.source}:${edge.sourceHandle ?? ""}->${edge.target}:${edge.targetHandle ?? ""}`;
+      if (seenEdgeKeys.has(dedupeKey)) continue;
+      seenEdgeKeys.add(dedupeKey);
+      const rawData =
+        edge.data && typeof edge.data === "object"
+          ? (clonePlain(edge.data) as Record<string, unknown>)
+          : undefined;
+      if (rawData) {
+        delete rawData.connectedAt;
+        delete rawData.hovered;
+      }
+      capturedEdges.push({
+        source: edge.source,
+        target: edge.target,
+        ...(edge.sourceHandle !== undefined ? { sourceHandle: edge.sourceHandle } : {}),
+        ...(edge.targetHandle !== undefined ? { targetHandle: edge.targetHandle } : {}),
+        ...(edge.type ? { type: edge.type } : {}),
+        ...(rawData && Object.keys(rawData).length > 0 ? { data: rawData } : {}),
+      });
+    }
+  }
+
   return {
     mode,
     sourceIds,
     entries,
+    ...(capturedEdges.length > 0 ? { edges: capturedEdges } : {}),
     pasteCount: 0,
   };
 }
@@ -278,6 +334,7 @@ export function materializeCanvasClipboardPaste(
   const taskDrafts: TaskDrafts = {};
   const imageGroups: ImageGroup[] = [];
   const createdIds: string[] = [];
+  const sourceToNewId = new Map<string, string>();
 
   snapshot.entries.forEach((entry, index) => {
     if (entry.kind === "basic") {
@@ -294,6 +351,7 @@ export function materializeCanvasClipboardPaste(
       };
       basicNodes.push(materialized);
       createdIds.push(nextId);
+      sourceToNewId.set(entry.sourceId, nextId);
       return;
     }
 
@@ -309,6 +367,7 @@ export function materializeCanvasClipboardPaste(
       };
       images.push(materialized);
       createdIds.push(nextId);
+      sourceToNewId.set(entry.sourceId, nextId);
       return;
     }
 
@@ -327,6 +386,7 @@ export function materializeCanvasClipboardPaste(
         if (cleanDraft) taskDrafts[nextId] = cleanDraft;
       }
       createdIds.push(nextId);
+      sourceToNewId.set(entry.sourceId, nextId);
       return;
     }
 
@@ -334,9 +394,11 @@ export function materializeCanvasClipboardPaste(
       const nextGroupId = makeId("group", index);
       const memberCopies = entry.members.map((member, memberIndex) => {
         const cleanMember = sanitizeImageSnapshot(member, { preserveGroupId: true });
+        const nextMemberId = makeId(`image-g${index}`, memberIndex);
+        sourceToNewId.set(member.id, nextMemberId);
         return {
           ...cleanMember,
-          id: makeId(`image-g${index}`, memberIndex),
+          id: nextMemberId,
           groupId: nextGroupId,
           parentImageId: member.id,
         };
@@ -351,8 +413,27 @@ export function materializeCanvasClipboardPaste(
       images.push(...memberCopies);
       imageGroups.push(materializedGroup);
       createdIds.push(nextGroupId);
+      sourceToNewId.set(entry.sourceId, nextGroupId);
     }
   });
+
+  const remappedEdges: Edge[] = [];
+  if (snapshot.edges && snapshot.edges.length > 0) {
+    snapshot.edges.forEach((edge, edgeIndex) => {
+      const nextSource = sourceToNewId.get(edge.source);
+      const nextTarget = sourceToNewId.get(edge.target);
+      if (!nextSource || !nextTarget || nextSource === nextTarget) return;
+      remappedEdges.push({
+        id: makeId("ref-copy", edgeIndex),
+        source: nextSource,
+        target: nextTarget,
+        ...(edge.sourceHandle !== undefined ? { sourceHandle: edge.sourceHandle } : {}),
+        ...(edge.targetHandle !== undefined ? { targetHandle: edge.targetHandle } : {}),
+        type: edge.type ?? "reference",
+        ...(edge.data ? { data: clonePlain(edge.data) } : {}),
+      });
+    });
+  }
 
   return {
     basicNodes,
@@ -360,6 +441,7 @@ export function materializeCanvasClipboardPaste(
     instances,
     taskDrafts,
     imageGroups,
+    edges: remappedEdges,
     createdIds,
     nextSnapshot: {
       ...snapshot,

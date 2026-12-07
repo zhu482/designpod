@@ -6,7 +6,7 @@ export const SETTINGS_PILL_BUTTON =
   "rounded-full border border-border/70 bg-muted/60 px-3.5 text-foreground hover:bg-muted";
 
 export const SETTINGS_SELECT_PILL =
-  "rounded-full border-border/70 bg-secondary/80 px-3.5 text-[12px] font-medium text-foreground shadow-none hover:bg-muted dark:bg-muted/60";
+  "rounded-full border-border/70 bg-secondary/80 px-3.5 text-label font-medium text-foreground shadow-none hover:bg-muted dark:bg-muted/60";
 
 /** A titled list of settings rows sharing one frosted Mist & Obsidian surface. */
 export function SettingsGroup({
@@ -32,7 +32,7 @@ export function SettingsGroup({
       {title || meta || action ? (
         <div className="flex items-center justify-between gap-3 border-b border-border/50 px-6 py-3">
           {title ? (
-            <h3 className="min-w-0 text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+            <h3 className="min-w-0 text-body font-semibold tracking-[-0.01em] text-foreground">
               {title}
             </h3>
           ) : (
@@ -40,7 +40,7 @@ export function SettingsGroup({
           )}
           <div className="flex shrink-0 items-center gap-2.5">
             {meta ? (
-              <span className="font-mono text-[12px] font-normal text-muted-foreground tabular-nums">
+              <span className="font-mono text-label font-normal text-muted-foreground tabular-nums">
                 {meta}
               </span>
             ) : null}
@@ -93,7 +93,7 @@ export function SettingsEmptyState({
       data-testid={testId}
       className="flex flex-col items-center justify-center gap-1.5 rounded-3xl border border-dashed border-border/70 bg-card/60 px-4 py-8 text-center"
     >
-      <span className="text-[13px] font-medium text-muted-foreground">{title}</span>
+      <span className="text-body-sm font-medium text-muted-foreground">{title}</span>
       {description ? (
         <span className="max-w-md text-body-sm text-muted-foreground/85">{description}</span>
       ) : null}

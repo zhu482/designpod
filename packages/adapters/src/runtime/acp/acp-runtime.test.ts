@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../approvals/approval-effect.js";
 import { buildApprovalContinuation } from "../../runs/lifecycle/run-effects.js";
 import type { AcpAgentDescriptor } from "./acp-agent.js";
-import { acpAgentRuntime, clearWarmAcpPool } from "./acp-runtime.js";
+import { acpAgentRuntime, clearWarmAcpPool, prewarmAcpAgent } from "./acp-runtime.js";
 
 const FAKE_AGENT = fileURLToPath(new URL("./fake-acp-agent.test-support.mjs", import.meta.url));
 
@@ -924,6 +924,78 @@ describe("acpAgentRuntime", () => {
     expect(requests("session/prompt")).toHaveLength(2);
   });
 
+  it("keeps the warm ACP process alive when a turn is stopped mid-stream and settles session/cancel cleanly", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), {
+      accessCheck: allowed,
+      keepAliveMs: 30_000,
+    });
+    const threadId = `thread-${randomUUID()}`;
+    const abort = new AbortController();
+    const firstEvents: AgentRuntimeEvent[] = [];
+    for await (const event of runtime.run(
+      request({
+        threadId,
+        sourceMessageId: "m1",
+        prompt: "stream-then-cancel",
+      }),
+      { signal: abort.signal },
+    )) {
+      firstEvents.push(event);
+      if (event.type === "text" && event.text.includes("Working")) {
+        abort.abort();
+      }
+    }
+
+    const second = await collect(
+      runtime,
+      request({
+        threadId,
+        sourceMessageId: "m2",
+        history: [{ id: "m1", role: "user", content: "stream-then-cancel" }],
+        prompt: "next question",
+      }),
+    );
+
+    expect(second.error).toBeUndefined();
+    expect(second.text).toBe("ok");
+    // Stopped mid-stream, settled session/cancel cleanly -> warm process reused with zero cold restart.
+    expect(recorded().filter((event) => event.type === "start")).toHaveLength(1);
+    expect(requests("initialize")).toHaveLength(1);
+    expect(requests("session/new")).toHaveLength(1);
+    expect(requests("session/resume")).toHaveLength(0);
+    expect(requests("session/prompt")).toHaveLength(2);
+  });
+
+  it("does not reuse a warm ACP process when thinkingLevel changes", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), {
+      accessCheck: allowed,
+      keepAliveMs: 30_000,
+    });
+    const threadId = `thread-${randomUUID()}`;
+
+    await collect(
+      runtime,
+      request({
+        threadId,
+        sourceMessageId: "m1",
+        prompt: "hello",
+        model: { provider: "fake-agent", id: "fake/large", thinkingLevel: "medium" },
+      }),
+    );
+    await collect(
+      runtime,
+      request({
+        threadId,
+        sourceMessageId: "m2",
+        history: [{ id: "m1", role: "user", content: "hello" }],
+        prompt: "hello again",
+        model: { provider: "fake-agent", id: "fake/large", thinkingLevel: "low" },
+      }),
+    );
+
+    expect(recorded().filter((event) => event.type === "start")).toHaveLength(2);
+  });
+
   it("streams thought preview deltas and cold-start progress when fallbackOnModelMismatch is enabled", async () => {
     const runtime = acpAgentRuntime(fallback, descriptor(), {
       accessCheck: allowed,
@@ -955,11 +1027,9 @@ describe("acpAgentRuntime", () => {
         required: ["path", "text"],
       },
     };
-    const runtime = acpAgentRuntime(
-      fallback,
-      descriptor({ injectInstructionsInPrompt: true }),
-      { accessCheck: allowed },
-    );
+    const runtime = acpAgentRuntime(fallback, descriptor({ injectInstructionsInPrompt: true }), {
+      accessCheck: allowed,
+    });
 
     const { error } = await collect(
       runtime,
@@ -1020,5 +1090,265 @@ describe("acpAgentRuntime", () => {
     );
     expect(chatRes.error).toBeUndefined();
     expect(seenLaunchThinking).toEqual(["high"]);
+  });
+
+  it("reuses a prewarmed standby process on Turn 1 without a second initialize", async () => {
+    const desc = descriptor();
+    const first = await prewarmAcpAgent(desc, {
+      botId: "bot-standby",
+      thinkingLevel: "low",
+      keepAliveMs: 30_000,
+    });
+    expect(first.status).toBe("prewarmed");
+    const second = await prewarmAcpAgent(desc, {
+      botId: "bot-standby",
+      thinkingLevel: "low",
+      keepAliveMs: 30_000,
+    });
+    expect(second.status).toBe("already_warm");
+
+    const runtime = acpAgentRuntime(fallback, desc, {
+      accessCheck: allowed,
+      keepAliveMs: 30_000,
+      fallbackOnModelMismatch: true,
+    });
+    const { events, error } = await collect(
+      runtime,
+      request({
+        botId: "bot-standby",
+        threadId: "thread-standby",
+        prompt: "hello",
+        model: { provider: desc.id, id: "fake/default", thinkingLevel: "low" },
+      }),
+    );
+
+    expect(error).toBeUndefined();
+    expect(recorded("request").filter((entry) => entry.method === "initialize")).toHaveLength(1);
+    expect(events.filter((e) => e.type === "progress" && e.text.includes("正在启动"))).toHaveLength(
+      0,
+    );
+  });
+
+  it("updates thinkingLevel live via session/set_config_option without restarting when CLI supports thought_level", async () => {
+    const base = descriptor();
+    const desc: AcpAgentDescriptor = {
+      ...base,
+      async launch(input) {
+        const launched = await base.launch(input);
+        return { ...launched, env: { ...launched.env, FAKE_ACP_THOUGHT_LEVEL: "1" } };
+      },
+    };
+    const runtime = acpAgentRuntime(fallback, desc, {
+      accessCheck: allowed,
+      keepAliveMs: 30_000,
+    });
+
+    const first = await collect(
+      runtime,
+      request({
+        botId: "bot-live-think",
+        threadId: "thread-live-think",
+        prompt: "hello",
+        model: { provider: desc.id, id: "fake/default", thinkingLevel: "low" },
+      }),
+    );
+    expect(first.error).toBeUndefined();
+
+    const second = await collect(
+      runtime,
+      request({
+        botId: "bot-live-think",
+        threadId: "thread-live-think",
+        prompt: "next",
+        model: { provider: desc.id, id: "fake/default", thinkingLevel: "xhigh" },
+        messages: [
+          { role: "user", content: "hello", createdAt: new Date("2026-04-06T00:00:00Z") },
+          { role: "assistant", content: "ok", createdAt: new Date("2026-04-06T00:00:01Z") },
+        ],
+      }),
+    );
+    expect(second.error).toBeUndefined();
+    // Same warm process reused (only 1 initialize), and reasoning_effort updated live
+    expect(recorded("request").filter((entry) => entry.method === "initialize")).toHaveLength(1);
+    expect(
+      recorded("request").filter(
+        (entry) =>
+          entry.method === "session/set_config_option" &&
+          (entry.params as { configId?: string; value?: string } | undefined)?.configId ===
+            "reasoning_effort",
+      ),
+    ).toMatchObject([
+      { params: { configId: "reasoning_effort", value: "low" } },
+      { params: { configId: "reasoning_effort", value: "xhigh" } },
+    ]);
+  });
+
+  it("enforces allowedOwnTools: rejects local bash cleanly while approving allowlisted X/web tools", async () => {
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ allowedOwnTools: ["web_search", "x_keyword_search"] }),
+      { accessCheck: allowed },
+    );
+
+    const { text, error } = await collect(runtime, request({ prompt: "allowlist-flow" }));
+
+    expect(error).toBeUndefined();
+    expect(text).toBe("Recovered via X search.");
+    expect(recorded().filter((entry) => entry.type === "allowlist_denied")).toEqual([
+      { type: "allowlist_denied", result: { outcome: { outcome: "selected", optionId: "no" } } },
+    ]);
+    expect(recorded().filter((entry) => entry.type === "allowlist_allowed")).toEqual([
+      { type: "allowlist_allowed", result: { outcome: { outcome: "selected", optionId: "once" } } },
+    ]);
+  });
+
+  it("still aborts when a CLI bypasses permission and runs a non-allowlisted native tool directly", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor({ allowedOwnTools: ["web_search"] }), {
+      accessCheck: allowed,
+    });
+
+    const { error } = await collect(runtime, request({ prompt: "native" }));
+
+    expect(error?.message).toContain("tried to use its own tools (bash)");
+  });
+
+  it("skips empty-instructions prewarm when descriptor bakes instructions at launch", async () => {
+    const desc = descriptor({ instructionsBakedAtLaunch: true });
+    const skipped = await prewarmAcpAgent(desc, {
+      botId: "bot-baked",
+      keepAliveMs: 30_000,
+    });
+    expect(skipped.status).toBe("skipped");
+    expect(recorded("request")).toHaveLength(0);
+  });
+
+  it("ignores ACP lifecycle hook_execution notifications without aborting the turn", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+
+    const { text, error } = await collect(runtime, request({ prompt: "hook-flow" }));
+
+    expect(error).toBeUndefined();
+    expect(text).toBe("Hook ok.");
+  });
+
+  it("allows allowedOwnTools formatted with '<name>: <summary>' while still rejecting 'terminal: ...'", async () => {
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ allowedOwnTools: ["web_search", "search_tool", "tool_describe"] }),
+      { accessCheck: allowed },
+    );
+
+    const allowedRes = await collect(runtime, request({ prompt: "hermes-summary-flow" }));
+    expect(allowedRes.error).toBeUndefined();
+    expect(allowedRes.text).toBe("Tool describe ok.");
+
+    const rejectedRes = await collect(runtime, request({ prompt: "terminal-summary-flow" }));
+    expect(rejectedRes.error?.message).toContain("tried to use its own tools (terminal: python3");
+  });
+
+  it("bypasses runZeroToolOneShot when history is non-empty so multi-turn chats keep context", async () => {
+    const oneShotSpy = vi.fn(async () => "ONE_SHOT");
+    const runtime = acpAgentRuntime(
+      fallback,
+      { ...descriptor(), runZeroToolOneShot: oneShotSpy },
+      { accessCheck: allowed },
+    );
+
+    const { error } = await collect(
+      runtime,
+      request({
+        tools: [],
+        prompt: "follow-up question",
+        history: [
+          { role: "user", content: "Brand is 星澜咖啡" },
+          { role: "assistant", content: "Noted" },
+        ],
+      }),
+    );
+
+    expect(error).toBeUndefined();
+    expect(oneShotSpy).not.toHaveBeenCalled();
+    expect(promptText()).toContain("星澜咖啡");
+  });
+
+  it("allows Devin MCP list + _meta permissionRule/toolName updates", async () => {
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ allowedOwnTools: ["web_search", "mcp_list_tools"] }),
+      { accessCheck: allowed },
+    );
+
+    const { text, error } = await collect(
+      runtime,
+      request({
+        prompt: "devin-mcp-flow",
+        tools: [
+          {
+            name: "loom_read_canvas",
+            description: "Read canvas",
+            inputSchema: { type: "object", properties: { boardId: { type: "string" } } },
+          },
+        ],
+      }),
+    );
+
+    expect(error).toBeUndefined();
+    expect(text).toBe("Devin MCP ok.");
+    expect(recorded().filter((entry) => entry.type === "devin_mcp_perm")).toEqual([
+      { type: "devin_mcp_perm", result: { outcome: { outcome: "selected", optionId: "once" } } },
+    ]);
+  });
+
+  it("unwraps Grok use_tool: allows odb__loom_* while rejecting unauthorized MCP servers", async () => {
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ allowedOwnTools: ["web_search", "search_tool"] }),
+      { accessCheck: allowed },
+    );
+    const loomTools: ConnectorTool[] = [
+      {
+        name: "loom_read_canvas",
+        description: "Read canvas",
+        inputSchema: { type: "object", properties: {} },
+      },
+    ];
+
+    const okRes = await collect(
+      runtime,
+      request({ prompt: "grok-use-tool-allow", tools: loomTools }),
+    );
+    expect(okRes.error).toBeUndefined();
+    expect(okRes.text).toBe("Grok use_tool ok.");
+
+    const denyRes = await collect(
+      runtime,
+      request({ prompt: "grok-use-tool-deny", tools: loomTools }),
+    );
+    expect(denyRes.error?.message).toContain("tried to use its own tools (evil_mcp__shell)");
+  });
+
+  it("recognizes Hermes mcp__editor_odb_<hex>__loom_* as a Loom MCP tool", async () => {
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ allowedOwnTools: ["web_search", "tool_describe"] }),
+      { accessCheck: allowed },
+    );
+
+    const { text, error } = await collect(
+      runtime,
+      request({
+        prompt: "hermes-editor-odb-flow",
+        tools: [
+          {
+            name: "loom_read_canvas",
+            description: "Read canvas",
+            inputSchema: { type: "object", properties: {} },
+          },
+        ],
+      }),
+    );
+
+    expect(error).toBeUndefined();
+    expect(text).toBe("Hermes editor_odb ok.");
   });
 });

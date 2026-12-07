@@ -1,3 +1,7 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import { onLoomCanvasEvent } from "@loom/canvas-workbench";
 import {
   type CanonicalCanvasCardKind,
@@ -10,7 +14,6 @@ import {
   ArrowUpRight as ArrowUpRightIcon,
   BarChart3 as BarChart3Icon,
   Film as ClapperboardIcon,
-  Download as DownloadIcon,
   FileText as FileTextIcon,
   Globe as GlobeIcon,
   Image as ImageIcon,
@@ -25,12 +28,11 @@ import {
   Table2 as Table2Icon,
   Video as VideoIcon,
   VideoOff as VideoOffIcon,
-  X as XIcon,
   ZoomIn as ZoomInIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { MediaLightbox as SharedMediaLightbox } from "../MediaLightbox";
 import { encodeLoomAgentFileUrl, loomProjectsApi } from "../../lib/loom/loom-api-client";
 import {
   useLoomCanvasContext,
@@ -94,21 +96,21 @@ function resolveMediaUrl(agentId: string, candidate: unknown): string | undefine
  */
 export function humanizeCanvasCardError(rawError?: string): string {
   const raw = rawError?.trim();
-  if (!raw) return "本次生成未能完成，可在画布重试";
+  if (!raw) return coreT`Generation didn't finish. Retry on canvas.`;
   if (/超时|timeout|timed out|退出码\s*null|sigterm|killed/i.test(raw)) {
-    return "生成超时中断，可在画布重试";
+    return coreT`Generation timed out. Retry on canvas.`;
   }
   if (/429|rate\s*limit|限流|quota|额度/i.test(raw)) {
-    return "请求受限或额度不足，请稍后重试";
+    return coreT`Rate limit or quota exceeded. Try again later.`;
   }
   if (/401|403|unauthorized|unauth|登录|凭证|api\s*key/i.test(raw)) {
-    return "模型渠道未登录或凭证失效";
+    return coreT`Provider not signed in or invalid credentials`;
   }
   const stripped = raw
     .replace(/^.*?(?:退出码\s*\S+\s*[:：]\s*|error\s*[:：]\s*)/i, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!stripped) return "本次生成未能完成，可在画布重试";
+  if (!stripped) return coreT`Generation didn't finish. Retry on canvas.`;
   return stripped.length > 40 ? `${stripped.slice(0, 39)}…` : stripped;
 }
 
@@ -179,22 +181,23 @@ export function resolveCanvasCardPreview(
 
     let snippet: string | undefined;
     if (kind === "storyboard" && Array.isArray(matchedBasic.storyboardShots)) {
-      snippet = `${matchedBasic.storyboardShots.length} 个镜头`;
+      const shotCount = matchedBasic.storyboardShots.length;
+      snippet = coreT`${shotCount} shots`;
     } else if (kind === "table") {
       const tableData = asRecord(matchedBasic.tableData);
       const cols = Array.isArray(tableData?.columns) ? tableData.columns.length : 0;
       const rows = Array.isArray(tableData?.rows) ? tableData.rows.length : 0;
-      snippet = cols > 0 ? `${rows} 行 · ${cols} 列` : "数据表格";
+      snippet = cols > 0 ? coreT`${rows} rows · ${cols} cols` : coreT`Data table`;
     } else if (kind === "chart") {
-      snippet = "数据图表";
+      snippet = coreT`Chart`;
     } else if (kind === "audio") {
-      snippet = "音频播放";
+      snippet = coreT`Audio`;
     } else if (
       kind === "text" &&
       (nonEmptyString(matchedBasic.sourceMime)?.toLowerCase() === "application/pdf" ||
         /\.pdf$/i.test(nonEmptyString(matchedBasic.projectFilePath) ?? ""))
     ) {
-      snippet = "PDF 文档";
+      snippet = coreT`PDF document`;
     } else if (kind === "text" || kind === "webpage" || kind === "presentation") {
       snippet = compactSnippet(
         nonEmptyString(matchedBasic.text) ?? nonEmptyString(matchedBasic.content),
@@ -242,11 +245,35 @@ export function resolveCanvasCardPreview(
   return null;
 }
 
-function kindMeta(kind: ResolvedCanvasCardKind): {
+const DEFAULT_STATUS_TEXT_LABELS: Record<string, MessageDescriptor> = {
+  "正在设计网页…": msg`Designing webpage…`,
+  "正在制作演示文稿…": msg`Creating presentation…`,
+  "正在生成图片…": msg`Generating image…`,
+  "正在生成视频…": msg`Generating video…`,
+  "正在规划分镜脚本…": msg`Planning storyboard…`,
+  "正在绘制思考白板…": msg`Drawing whiteboard…`,
+  "正在整理数据表格…": msg`Organizing data table…`,
+  "正在准备音频素材…": msg`Preparing audio…`,
+  "正在整理剪辑工程…": msg`Preparing clip project…`,
+  "正在撰写文档…": msg`Writing document…`,
+};
+
+const WHITEBOARD_PROGRESS_PREFIX = "正在绘制思考白板 · ";
+
+function resolveStatusDescriptor(
+  activeI18n: { locale: string; _(descriptor: MessageDescriptor): string },
+  descriptor: MessageDescriptor,
+): string {
+  return activeI18n.locale
+    ? activeI18n._(descriptor)
+    : (descriptor.message ?? String(descriptor.id ?? ""));
+}
+
+function kindMeta(kind: ResolvedCanvasCardKind, locale?: string): {
   label: string;
   Icon: typeof LayoutGridIcon;
 } {
-  const label = resolveCanvasCardKindLabel(kind, "zh-CN");
+  const label = resolveCanvasCardKindLabel(kind, locale ?? i18n.locale);
   switch (kind) {
     case "image":
       return { label, Icon: ImageIcon };
@@ -301,89 +328,52 @@ function MediaLightbox({
   onOpenCanvas?: () => void;
   onClose: () => void;
 }) {
-  if (typeof document === "undefined") return null;
+  const { t } = useLingui();
   const downloadFilename = resolveDownloadFilename(accessibleTitle, mediaUrl, kind);
 
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={accessibleTitle}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-neutral-950/90 p-6 backdrop-blur-md"
-    >
-      <button
-        type="button"
-        aria-label="关闭预览"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default"
-      />
-      <div className="pointer-events-none relative z-1 flex w-full items-center justify-between text-neutral-400">
-        <span className="text-[12px] font-medium">
-          {kind === "video" ? "视频预览" : "大图预览"}
-        </span>
-        <span className="font-mono text-[12px]">ESC 关闭</span>
-      </div>
-
-      <div className="pointer-events-none relative z-1 my-auto flex items-center justify-center">
-        {kind === "video" ? (
-          <>
-            {/* biome-ignore lint/a11y/useMediaCaption: AI-generated video previews do not have subtitle tracks */}
-            <video
-              src={mediaUrl}
-              controls
-              autoPlay
-              playsInline
-              className="pointer-events-auto max-h-[72vh] max-w-[88vw] rounded-2xl object-contain shadow-2xl"
-            />
-          </>
-        ) : (
-          <img
-            src={mediaUrl}
-            alt={accessibleTitle}
-            className="pointer-events-auto max-h-[72vh] max-w-[88vw] rounded-2xl object-contain shadow-2xl"
-          />
-        )}
-      </div>
-
-      <div className="relative z-1 inline-flex items-center gap-3 rounded-full border border-white/10 bg-neutral-900/85 px-4 py-2 text-neutral-100 shadow-2xl backdrop-blur-md">
-        <div className="flex items-center gap-2 pl-1">
-          <span className="max-w-[220px] truncate text-[14px] font-semibold text-neutral-100">
-            {displayTitle}
-          </span>
-          {aspectRatio ? (
-            <span className="font-mono text-[12px] text-neutral-400">{aspectRatio}</span>
-          ) : null}
-        </div>
-        <span aria-hidden="true" className="h-4 w-px bg-white/15" />
-        {onOpenCanvas ? (
+  return (
+    <SharedMediaLightbox
+      open
+      onClose={onClose}
+      title={accessibleTitle}
+      displayTitle={displayTitle}
+      subtitle={aspectRatio}
+      downloadHref={mediaUrl}
+      downloadFilename={downloadFilename}
+      downloadLabel={kind === "video" ? t`Download video` : t`Download image`}
+      closeLabel={kind === "video" ? t`Close video preview` : t`Close image preview`}
+      topActions={
+        onOpenCanvas ? (
           <button
             type="button"
             onClick={onOpenCanvas}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-neutral-100 transition-colors hover:bg-white/15"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-white/15 bg-white/12 px-3 text-label font-medium text-white backdrop-blur-md transition-colors hover:bg-white/22"
           >
-            <span>画布查看</span>
+            <span>{t`View on canvas`}</span>
             <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
           </button>
-        ) : null}
-        <a
-          href={mediaUrl}
-          download={downloadFilename}
-          aria-label={kind === "video" ? "下载视频" : "下载图片"}
-          className="inline-flex size-8 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/10 hover:text-neutral-100"
-        >
-          <DownloadIcon className="size-4" aria-hidden="true" />
-        </a>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={kind === "video" ? "关闭视频预览" : "关闭大图预览"}
-          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/10 hover:text-neutral-100"
-        >
-          <XIcon className="size-4" aria-hidden="true" />
-        </button>
-      </div>
-    </div>,
-    document.body,
+        ) : null
+      }
+    >
+      {kind === "video" ? (
+        <>
+          {/* biome-ignore lint/a11y/useMediaCaption: AI-generated video previews do not have subtitle tracks */}
+          <video
+            src={mediaUrl}
+            controls
+            autoPlay
+            playsInline
+            className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl"
+          />
+        </>
+      ) : (
+        <img
+          src={mediaUrl}
+          alt={accessibleTitle}
+          className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl"
+        />
+      )}
+    </SharedMediaLightbox>
   );
 }
 
@@ -400,6 +390,7 @@ export function LoomCanvasCardInlinePreview({
   label: ReactNode;
   agentIdOverride?: string | undefined;
 }) {
+  const { t, i18n: activeI18n } = useLingui();
   const queryClient = useQueryClient();
   const canvasCtx = useLoomCanvasContext();
   const retryCanvasCard = useRetryCanvasCard();
@@ -494,11 +485,11 @@ export function LoomCanvasCardInlinePreview({
             <LayoutGridIcon className="size-5" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-[14px] leading-5 font-semibold tracking-tight text-foreground">
+            <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
               {label}
             </span>
-            <span className="truncate text-[12px] leading-[18px] text-muted-foreground">
-              已从画布删除
+            <span className="truncate text-label leading-[18px] text-muted-foreground">
+              {t`Removed from canvas`}
             </span>
           </span>
           {canRestore && restoreCanvasCard ? (
@@ -518,10 +509,10 @@ export function LoomCanvasCardInlinePreview({
                   })
                   .finally(() => setRestoring(false));
               }}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/60 bg-background px-3 py-1.5 text-[12px] leading-4 font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/60 bg-background px-3 py-1.5 text-label leading-4 font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-60"
             >
               <RotateCcwIcon className="size-3.5" aria-hidden="true" />
-              <span>{restoring ? "恢复中…" : "恢复到画布"}</span>
+              <span>{restoring ? t`Restoring…` : t`Restore to canvas`}</span>
             </button>
           ) : null}
         </span>
@@ -531,12 +522,22 @@ export function LoomCanvasCardInlinePreview({
   }
 
   const displayTitle = resolved.title || label;
-  const accessibleTitle =
-    resolved.title || (typeof label === "string" ? label : kindMeta(resolved.kind).label);
-  const { label: kindLabel, Icon: KindIcon } = kindMeta(resolved.kind);
+  const { label: kindLabel, Icon: KindIcon } = kindMeta(resolved.kind, activeI18n.locale);
+  const accessibleTitle = resolved.title || (typeof label === "string" ? label : kindLabel);
 
   if (resolved.status === "generating") {
-    const subtitle = [kindLabel, resolved.aspectRatio, resolved.statusText || "正在生成…"]
+    const rawStatusText = resolved.statusText;
+    const statusDescriptor = rawStatusText ? DEFAULT_STATUS_TEXT_LABELS[rawStatusText] : undefined;
+    let statusLabel: string;
+    if (statusDescriptor) {
+      statusLabel = resolveStatusDescriptor(activeI18n, statusDescriptor);
+    } else if (rawStatusText?.startsWith(WHITEBOARD_PROGRESS_PREFIX)) {
+      const sizeSuffix = rawStatusText.slice(WHITEBOARD_PROGRESS_PREFIX.length);
+      statusLabel = t`Drawing whiteboard · ${sizeSuffix}`;
+    } else {
+      statusLabel = rawStatusText || t`Generating…`;
+    }
+    const subtitle = [kindLabel, resolved.aspectRatio, statusLabel]
       .filter(Boolean)
       .join(" · ");
     return (
@@ -553,19 +554,19 @@ export function LoomCanvasCardInlinePreview({
           <span className="loom-pulse-soft size-6 rounded-full bg-gradient-to-tr from-violet-300/75 to-orange-200/75 blur-[3px]" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[14px] leading-5 font-semibold tracking-tight text-foreground">
+          <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
             {displayTitle}
           </span>
-          <span className="truncate text-[12px] leading-[18px] text-muted-foreground">
+          <span className="truncate text-label leading-[18px] text-muted-foreground">
             {subtitle}
           </span>
         </span>
         <button
           type="button"
           onClick={() => openCanvasCard?.(cardRef)}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/60 bg-card px-3 py-1.5 text-[12px] leading-4 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/60 bg-card px-3 py-1.5 text-label leading-4 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <span>画布</span>
+          <span>{t`Canvas`}</span>
           <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
         </button>
       </span>
@@ -595,10 +596,10 @@ export function LoomCanvasCardInlinePreview({
           <FailedIcon className="size-5" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[14px] leading-5 font-semibold tracking-tight text-foreground">
+          <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
             {displayTitle}
           </span>
-          <span className="truncate text-[12px] leading-[18px] text-muted-foreground">
+          <span className="truncate text-label leading-[18px] text-muted-foreground">
             {friendlyError}
           </span>
         </span>
@@ -616,25 +617,24 @@ export function LoomCanvasCardInlinePreview({
               void Promise.resolve(
                 retryCanvasCard({
                   ...cardRef,
-                  title:
-                    resolved.title || (typeof label === "string" ? label : undefined),
+                  title: resolved.title || (typeof label === "string" ? label : undefined),
                   kind: resolved.kind,
                 }),
               ).finally(() => setRetrying(false));
             }}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[12px] leading-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-label leading-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
           >
             <RefreshCwIcon className="size-3.5" aria-hidden="true" />
-            <span>{retrying ? "提交中…" : "重新生成"}</span>
+            <span>{retrying ? t`Submitting…` : t`Regenerate`}</span>
           </button>
           {openCanvasCard ? (
             <button
               type="button"
               onClick={() => openCanvasCard(cardRef)}
-              aria-label="在画布查看"
-              className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-border/60 bg-card px-2.5 py-1.5 text-[12px] leading-4 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label={t`View on canvas`}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-border/60 bg-card px-2.5 py-1.5 text-label leading-4 font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <span>画布</span>
+              <span>{t`Canvas`}</span>
             </button>
           ) : null}
         </span>
@@ -649,7 +649,9 @@ export function LoomCanvasCardInlinePreview({
     resolved.kind === "video" && Boolean(mediaUrl) && failedMediaUrl !== mediaUrl;
 
   if (showMediaImage && mediaUrl) {
-    const subtitle = [kindLabel, resolved.aspectRatio, "点击查看大图"].filter(Boolean).join(" · ");
+    const subtitle = [kindLabel, resolved.aspectRatio, t`Click to enlarge`]
+      .filter(Boolean)
+      .join(" · ");
     return (
       <>
         <span
@@ -661,7 +663,7 @@ export function LoomCanvasCardInlinePreview({
           <button
             type="button"
             onClick={() => setLightboxOpen(true)}
-            aria-label={`预览 ${accessibleTitle}`}
+            aria-label={t`Preview ${accessibleTitle}`}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left focus-visible:outline-none"
           >
             <span className="relative block size-14 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-inset ring-foreground/5">
@@ -680,10 +682,10 @@ export function LoomCanvasCardInlinePreview({
               </span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-[14px] leading-5 font-semibold tracking-tight text-foreground">
+              <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
                 {displayTitle}
               </span>
-              <span className="truncate text-[12px] leading-[18px] text-muted-foreground">
+              <span className="truncate text-label leading-[18px] text-muted-foreground">
                 {subtitle}
               </span>
             </span>
@@ -691,9 +693,9 @@ export function LoomCanvasCardInlinePreview({
           <button
             type="button"
             onClick={() => openCanvasCard?.(cardRef)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-[12px] leading-4 font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-label leading-4 font-medium text-foreground transition-colors hover:bg-muted"
           >
-            <span>画布</span>
+            <span>{t`Canvas`}</span>
             <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
           </button>
         </span>
@@ -720,7 +722,9 @@ export function LoomCanvasCardInlinePreview({
   }
 
   if (showMediaVideo && mediaUrl) {
-    const subtitle = [kindLabel, resolved.aspectRatio, "点击预览"].filter(Boolean).join(" · ");
+    const subtitle = [kindLabel, resolved.aspectRatio, t`Click to preview`]
+      .filter(Boolean)
+      .join(" · ");
     return (
       <>
         <span
@@ -732,7 +736,7 @@ export function LoomCanvasCardInlinePreview({
           <button
             type="button"
             onClick={() => setLightboxOpen(true)}
-            aria-label={`预览 ${accessibleTitle}`}
+            aria-label={t`Preview ${accessibleTitle}`}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left focus-visible:outline-none"
           >
             <span className="relative block size-14 shrink-0 overflow-hidden rounded-xl bg-muted ring-1 ring-inset ring-foreground/5">
@@ -752,10 +756,10 @@ export function LoomCanvasCardInlinePreview({
               </span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-[14px] leading-5 font-semibold tracking-tight text-foreground">
+              <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
                 {displayTitle}
               </span>
-              <span className="truncate text-[12px] leading-[18px] text-muted-foreground">
+              <span className="truncate text-label leading-[18px] text-muted-foreground">
                 {subtitle}
               </span>
             </span>
@@ -763,9 +767,9 @@ export function LoomCanvasCardInlinePreview({
           <button
             type="button"
             onClick={() => openCanvasCard?.(cardRef)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-[12px] leading-4 font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-label leading-4 font-medium text-foreground transition-colors hover:bg-muted"
           >
-            <span>画布</span>
+            <span>{t`Canvas`}</span>
             <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
           </button>
         </span>
@@ -804,15 +808,15 @@ export function LoomCanvasCardInlinePreview({
         <KindIcon className="size-5" aria-hidden="true" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[14px] leading-5 font-semibold tracking-tight text-foreground">
+        <span className="truncate text-body leading-5 font-semibold tracking-tight text-foreground">
           {displayTitle}
         </span>
-        <span className="truncate text-[12px] leading-[18px] text-muted-foreground">
+        <span className="truncate text-label leading-[18px] text-muted-foreground">
           {resolved.snippet ? `${kindLabel} · ${resolved.snippet}` : kindLabel}
         </span>
       </span>
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-[12px] leading-4 font-medium text-foreground">
-        <span>画布</span>
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/50 bg-muted/65 px-3 py-1.5 text-label leading-4 font-medium text-foreground">
+        <span>{t`Canvas`}</span>
         <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
       </span>
     </button>

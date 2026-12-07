@@ -1,4 +1,13 @@
+import { i18n, type MessageDescriptor } from "@lingui/core";
+import { msg, t } from "@lingui/core/macro";
+
 export type UserMessageContextTagKind =
+  | "skill"
+  | "command"
+  | "mcp"
+  | "design-system"
+  | "workflow"
+  | "web"
   | "focus"
   | "side"
   | "scope"
@@ -23,6 +32,12 @@ export const LOOM_HIDDEN_CONTEXT_START = "<<<LOOM_HIDDEN_CONTEXT>>>";
 export const LOOM_HIDDEN_CONTEXT_END = "<<<END_LOOM_HIDDEN_CONTEXT>>>";
 
 const VALID_TAG_KINDS = new Set<UserMessageContextTagKind>([
+  "skill",
+  "command",
+  "mcp",
+  "design-system",
+  "workflow",
+  "web",
   "focus",
   "side",
   "scope",
@@ -32,6 +47,85 @@ const VALID_TAG_KINDS = new Set<UserMessageContextTagKind>([
   "figma",
   "attachment",
 ]);
+
+const KNOWN_SLASH_COMMANDS: ReadonlyArray<{ prefix: string; label: MessageDescriptor }> = [
+  { prefix: "/演示文稿", label: msg`Generate presentation` },
+  { prefix: "/存到资料库", label: msg`Save to library` },
+  { prefix: "/生图", label: msg`Canvas image` },
+  { prefix: "/视频", label: msg`Canvas video` },
+  { prefix: "/网页", label: msg`Generate interactive webpage` },
+  { prefix: "/分镜", label: msg`Generate storyboard` },
+];
+
+function friendlyBracketCommandLabel(inner: string): string {
+  const s = inner.trim();
+  if (s.includes("图片卡片")) return t`Canvas image`;
+  if (s.includes("视频卡片")) return t`Canvas video`;
+  if (s.includes("网页") || s.includes("原型卡片")) return t`Generate interactive webpage`;
+  if (s.includes("演示文稿")) return t`Generate presentation`;
+  if (s.includes("分镜")) return t`Generate storyboard`;
+  if (s.includes("个人资料库")) return t`Save to library`;
+  return s.length > 24 ? `${s.slice(0, 24)}…` : s;
+}
+
+const UNIX_PATH_ROOTS = new Set([
+  "users",
+  "home",
+  "tmp",
+  "var",
+  "etc",
+  "usr",
+  "opt",
+  "bin",
+  "dev",
+  "api",
+  "http",
+  "https",
+  "applications",
+]);
+
+function looksLikeSkillName(candidate: string): boolean {
+  const clean = candidate.trim();
+  if (!clean || clean.length > 80) return false;
+  if (clean.includes("/") || clean.includes("\\") || clean.includes("://")) return false;
+  if (UNIX_PATH_ROOTS.has(clean.toLowerCase())) return false;
+  return true;
+}
+
+export interface InlineUserMentionSegment {
+  type: "text" | "mention";
+  text: string;
+}
+
+/**
+ * Splits a user message body into plain text and inline `@mention` tokens, ignoring email
+ * addresses (`foo@bar.com`) and URLs so only real `@对象` references become subtle glass pills.
+ */
+export function parseInlineUserMentions(text: string): InlineUserMentionSegment[] {
+  if (!text.includes("@")) return [{ type: "text", text }];
+  const re = /(^|[\s，。、：；！？(（【「])(@[^\s@，。、：；！？)）】」]{1,48})/g;
+  const out: InlineUserMentionSegment[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(re)) {
+    const fullIndex = match.index ?? 0;
+    const lead = match[1] ?? "";
+    const token = match[2] ?? "";
+    const mentionStart = fullIndex + lead.length;
+    const mentionEnd = mentionStart + token.length;
+    // Skip email-like or domain-like tokens (e.g. `@gmail.com`)
+    if (/\.[a-z]{2,}$/i.test(token)) continue;
+    if (mentionStart > lastIndex) {
+      out.push({ type: "text", text: text.slice(lastIndex, mentionStart) });
+    }
+    out.push({ type: "mention", text: token });
+    lastIndex = mentionEnd;
+  }
+  if (lastIndex === 0) return [{ type: "text", text }];
+  if (lastIndex < text.length) {
+    out.push({ type: "text", text: text.slice(lastIndex) });
+  }
+  return out;
+}
 
 function sanitizeTagField(value: string): string {
   return value
@@ -79,11 +173,18 @@ export function encodeHiddenContextPrompt(input: {
   return `${visible}\n\n${LOOM_HIDDEN_CONTEXT_START}\n${inner}\n${LOOM_HIDDEN_CONTEXT_END}`;
 }
 
+export interface ParseUserMessageOptions {
+  knownSkillNames?: readonly string[];
+}
+
 /**
  * Extracts visible text and compact context pills from either the hidden-context envelope
  * or legacy inline prompt prefixes/suffixes, leaving plain messages untouched.
  */
-export function parseUserMessageDisplay(rawText: string): ParsedUserMessageDisplay {
+export function parseUserMessageDisplay(
+  rawText: string,
+  options?: ParseUserMessageOptions,
+): ParsedUserMessageDisplay {
   const tags: UserMessageContextTag[] = [];
   let text = rawText;
   let hasHiddenContext = false;
@@ -127,8 +228,93 @@ export function parseUserMessageDisplay(rawText: string): ParsedUserMessageDispl
 
     const sideMatch = /^\[旁问 · [^\]]+\]\s*(?:\n|$)/.exec(text);
     if (sideMatch) {
-      tags.push({ kind: "side", label: "旁问" });
+      tags.push({ kind: "side", label: t`Side question` });
       text = text.slice(sideMatch[0].length);
+      hasHiddenContext = true;
+      progressed = true;
+      continue;
+    }
+
+    const commandBracketMatch = /^\[(?:创作指令|生态指令)：([^\]]+)\]\s*(?:\n|$)/.exec(text);
+    if (commandBracketMatch) {
+      tags.push({
+        kind: "command",
+        label: friendlyBracketCommandLabel(commandBracketMatch[1] ?? ""),
+      });
+      text = text.slice(commandBracketMatch[0].length);
+      hasHiddenContext = true;
+      progressed = true;
+      continue;
+    }
+
+    const designSystemMatch = /^\[(?:使用)?设计规范：([^\]]+)\]\s*(?:\n|$)/.exec(text);
+    if (designSystemMatch) {
+      tags.push({ kind: "design-system", label: designSystemMatch[1]!.trim() });
+      text = text.slice(designSystemMatch[0].length);
+      hasHiddenContext = true;
+      progressed = true;
+      continue;
+    }
+
+    // Known Loom slash commands (`/生图`, `/网页`, etc.)
+    const matchedSlashCommand = KNOWN_SLASH_COMMANDS.find(
+      (cmd) =>
+        text.startsWith(cmd.prefix) &&
+        (text.length === cmd.prefix.length || /\s/.test(text.charAt(cmd.prefix.length))),
+    );
+    if (matchedSlashCommand) {
+      tags.push({ kind: "command", label: i18n._(matchedSlashCommand.label) });
+      text = text.slice(matchedSlashCommand.prefix.length).replace(/^[ \t]*\r?\n?/, "");
+      hasHiddenContext = true;
+      progressed = true;
+      continue;
+    }
+
+    // Known skill names passed from catalog (longest match first, case-insensitive)
+    if (text.startsWith("/") && options?.knownSkillNames?.length) {
+      const sortedSkills = [...options.knownSkillNames]
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+      const lowerText = text.toLowerCase();
+      const matchedSkill = sortedSkills.find((name) => {
+        const needle = `/${name.toLowerCase()}`;
+        return (
+          lowerText.startsWith(needle) &&
+          (text.length === needle.length || /\s/.test(text.charAt(needle.length)))
+        );
+      });
+      if (matchedSkill) {
+        tags.push({ kind: "skill", label: matchedSkill });
+        text = text.slice(matchedSkill.length + 1).replace(/^[ \t]*\r?\n?/, "");
+        hasHiddenContext = true;
+        progressed = true;
+        continue;
+      }
+    }
+
+    // Serialized forced skill prefix: `/<Skill Name>\n<body>`
+    const multilineSkillMatch = /^\/([^\r\n/]{1,80})\r?\n([\s\S]+)$/.exec(text);
+    if (
+      multilineSkillMatch &&
+      looksLikeSkillName(multilineSkillMatch[1]!) &&
+      multilineSkillMatch[2]!.trim().length > 0
+    ) {
+      tags.push({ kind: "skill", label: multilineSkillMatch[1]!.trim() });
+      text = multilineSkillMatch[2]!.trimStart();
+      hasHiddenContext = true;
+      progressed = true;
+      continue;
+    }
+
+    // Single-line English/kebab skill prefix directly before CJK prompt (e.g. `/Loom Workflow Creator 帮我搭建...`)
+    const inlineSkillMatch =
+      /^\/([A-Za-z][A-Za-z0-9_-]*(?:[ \t]+[A-Za-z][A-Za-z0-9_-]*){0,5})[ \t]+([\u4e00-\u9fff「《（【][\s\S]*)$/.exec(
+        text,
+      );
+    if (inlineSkillMatch && looksLikeSkillName(inlineSkillMatch[1]!)) {
+      tags.push({ kind: "skill", label: inlineSkillMatch[1]!.trim() });
+      text = inlineSkillMatch[2]!.trimStart();
       hasHiddenContext = true;
       progressed = true;
     }
@@ -139,7 +325,8 @@ export function parseUserMessageDisplay(rawText: string): ParsedUserMessageDispl
     const headerMatch = /^\[当前网页编辑指令 · 仅修改当前页面：(.+?) \(([^)\n]+)\)\]/.exec(text);
     const reqIdx = text.lastIndexOf("修改要求：\n");
     if (headerMatch && reqIdx >= 0) {
-      tags.push({ kind: "scope", label: `当前页面 · ${headerMatch[1]!.trim()}` });
+      const pageName = headerMatch[1]!.trim();
+      tags.push({ kind: "scope", label: t`Current page · ${pageName}` });
       for (const selMatch of text.slice(0, reqIdx).matchAll(/选中区块 \d+：([^（\n]+)/g)) {
         if (selMatch[1]?.trim()) {
           tags.push({ kind: "selection", label: selMatch[1].trim() });
@@ -156,9 +343,11 @@ export function parseUserMessageDisplay(rawText: string): ParsedUserMessageDispl
       /^\[当前演示文稿编辑指令 · (第 \d+\/\d+ 页[^·\]]*) · (.+?) \(([^)\n]+)\)\]/.exec(text);
     const reqIdx = text.lastIndexOf("修改要求：\n");
     if (headerMatch && reqIdx >= 0) {
+      const deckName = headerMatch[2]!.trim();
+      const slideRange = headerMatch[1]!.trim();
       tags.push({
         kind: "scope",
-        label: `当前演示 · ${headerMatch[2]!.trim()} · ${headerMatch[1]!.trim()}`,
+        label: t`Current deck · ${deckName} · ${slideRange}`,
       });
       for (const selMatch of text.slice(0, reqIdx).matchAll(/选中元素 \d+：([^（\n]+)/g)) {
         if (selMatch[1]?.trim()) {
@@ -199,7 +388,7 @@ export function parseUserMessageDisplay(rawText: string): ParsedUserMessageDispl
   if (upstreamIdx >= 0) {
     const beforeUpstream = text.slice(0, upstreamIdx).trimEnd();
     if (beforeUpstream) {
-      tags.push({ kind: "attachment", label: "含上游素材" });
+      tags.push({ kind: "attachment", label: t`Includes upstream assets` });
       text = beforeUpstream;
       hasHiddenContext = true;
     }

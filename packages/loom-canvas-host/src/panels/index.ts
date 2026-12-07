@@ -1,7 +1,6 @@
 export * from "./DocumentDetailWorkspace";
 export * from "./FigmaImportModal";
 export * from "./PresentationDetailWorkspace";
-export * from "./ProjectArchiveDrawer";
 export * from "./ReasoningDetailWorkspace";
 export * from "./StoryboardDetailWorkspace";
 export * from "./shared";

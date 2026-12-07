@@ -289,16 +289,21 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
       "codex",
       "cursor-agent",
       "grok",
-      "gemini-cli",
       "opencode",
-      "antigravity",
       "kimi",
       "hermes",
       "deepseek-cli",
       "devin",
-      "pi",
       "trae-cli",
     ]);
+
+    const prewarmRes = await app.request("/api/loom/cli-providers/prewarm", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "anthropic", botId: "bot-1" }),
+    });
+    expect(prewarmRes.status).toBe(200);
+    expect(await prewarmRes.json()).toEqual({ ok: true, status: "not_acp" });
 
     const cliConfigRes = await app.request("/api/loom/cli-providers/claude-code/config", {
       method: "POST",
@@ -428,5 +433,93 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     } finally {
       mounted.close();
     }
+  });
+
+  it("localizes error responses and storage labels based on x-odb-locale / accept-language", async () => {
+    // Default (omitted) -> zh-CN
+    const genTextZh = await app.request("/api/loom/agents/bot-1/canvas/generate-text", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt: "hello" }),
+    });
+    expect(genTextZh.status).toBe(503);
+    expect(await genTextZh.json()).toEqual({ error: "AI 后台生成能力暂不可用" });
+
+    // Explicit x-odb-locale: en -> English
+    const genTextEn = await app.request("/api/loom/agents/bot-1/canvas/generate-text", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-odb-locale": "en" },
+      body: JSON.stringify({ prompt: "hello" }),
+    });
+    expect(genTextEn.status).toBe(503);
+    expect(await genTextEn.json()).toEqual({
+      error: "Background AI generation is unavailable",
+    });
+
+    const analyzeEn = await app.request("/api/loom/personal-assets/analyze-pending", {
+      method: "POST",
+      headers: { "x-odb-locale": "en" },
+    });
+    expect(analyzeEn.status).toBe(503);
+    expect(await analyzeEn.json()).toEqual({
+      ok: false,
+      error: "AI analysis service is not enabled",
+    });
+
+    const inspEn = await app.request("/api/loom/inspiration/gallery/item/missing-item-id", {
+      headers: { "x-odb-locale": "en" },
+    });
+    expect(inspEn.status).toBe(404);
+    expect(await inspEn.json()).toEqual({
+      ok: false,
+      error: "Inspiration item not found",
+    });
+
+    const channelEn = await app.request("/api/loom/notification-channels/missing-chan/test", {
+      method: "POST",
+      headers: { "x-odb-locale": "en" },
+    });
+    expect(channelEn.status).toBe(404);
+    expect(await channelEn.json()).toEqual({
+      ok: false,
+      error: "Notification channel not found",
+    });
+
+    const storageEn = await app.request("/api/loom/settings/storage", {
+      headers: { "accept-language": "en-US,en;q=0.9" },
+    });
+    expect(storageEn.status).toBe(200);
+    const storageBody = (await storageEn.json()) as {
+      ok: boolean;
+      snapshot: { categories: Array<{ key: string; label: string }> };
+    };
+    expect(storageBody.ok).toBe(true);
+    expect(storageBody.snapshot.categories.find((c) => c.key === "workspaces")?.label).toBe(
+      "Assistant workspaces & assets",
+    );
+
+    const modelsEn = await app.request("/api/loom/media/models", {
+      headers: { "x-odb-locale": "en" },
+    });
+    expect(modelsEn.status).toBe(200);
+    const modelsBody = (await modelsEn.json()) as {
+      image: Array<{ hint?: string }>;
+      providers: Array<{ hint?: string }>;
+    };
+    expect(modelsBody.image.length).toBeGreaterThan(0);
+    expect(modelsBody.image.some((m) => m.hint && /[\u4e00-\u9fff]/.test(m.hint))).toBe(false);
+    expect(modelsBody.providers.some((p) => p.hint && /[\u4e00-\u9fff]/.test(p.hint))).toBe(false);
+
+    const cliEn = await app.request("/api/loom/cli-providers", {
+      headers: { "x-odb-locale": "en" },
+    });
+    expect(cliEn.status).toBe(200);
+    const cliBody = (await cliEn.json()) as {
+      providers: Array<{ description?: string; authSummary?: string }>;
+    };
+    expect(cliBody.providers.length).toBeGreaterThan(0);
+    expect(
+      cliBody.providers.some((p) => p.description && /[\u4e00-\u9fff]/.test(p.description)),
+    ).toBe(false);
   });
 });

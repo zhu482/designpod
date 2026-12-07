@@ -92,9 +92,9 @@ describe("ComposerQueueTray", () => {
     );
 
     const tray = host.querySelector('[data-testid="composer-queue-tray"]')!;
-    expect(tray.textContent).toContain("待发送队列");
+    expect(tray.textContent).toContain("Queue");
     expect(host.querySelector('[data-testid="queue-count"]')?.textContent).toBe("4");
-    expect(tray.textContent).toContain("已暂停");
+    expect(tray.textContent).toContain("Paused");
     expect(host.querySelector('[data-testid="queue-scroll-fade"]')).not.toBeNull();
 
     const rows = host.querySelectorAll('[data-testid="composer-queue-item"]');
@@ -144,7 +144,7 @@ describe("ComposerQueueTray", () => {
     const previewBtn = host.querySelector<HTMLButtonElement>(
       '[data-testid="queue-collapsed-preview"]',
     )!;
-    expect(previewBtn.textContent).toContain("下一条");
+    expect(previewBtn.textContent).toContain("Next");
     expect(previewBtn.textContent).toContain("打开百度搜索建筑图");
 
     act(() => {

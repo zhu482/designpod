@@ -284,7 +284,7 @@ export function PageCard({
             }}
             className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border/60 bg-background/80 px-3 py-1 text-caption font-medium text-foreground transition-colors hover:bg-muted"
           >
-            送上画布
+            {t`Send to canvas`}
           </button>
         ) : null}
         {onOpen ? (

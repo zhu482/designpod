@@ -91,10 +91,15 @@ export function resolveCanvasNodeSummary(
       browserUrl?: string;
       browserTitle?: string;
       projectFilePath?: string;
+      imageUrl?: string;
+      previewUrl?: string;
+      src?: string;
       text?: string;
     };
-    image?: { name?: string; path?: string; prompt?: string };
+    image?: { name?: string; path?: string; url?: string; src?: string; prompt?: string };
     artifact?: { title?: string; format?: string; path?: string };
+    previewUrl?: string;
+    imageUrl?: string;
     title?: string;
     label?: string;
     caption?: string;
@@ -125,6 +130,17 @@ export function resolveCanvasNodeSummary(
       : undefined;
   const filePath =
     data.node?.projectFilePath || data.image?.path || data.artifact?.path || undefined;
+  const rawPreviewUrl =
+    data.image?.url ||
+    data.image?.src ||
+    data.node?.imageUrl ||
+    data.node?.previewUrl ||
+    data.node?.src ||
+    data.previewUrl ||
+    data.imageUrl ||
+    undefined;
+  const previewUrl =
+    typeof rawPreviewUrl === "string" && rawPreviewUrl.trim() ? rawPreviewUrl.trim() : undefined;
   const rawExcerpt = data.node?.text || data.image?.prompt || "";
   const textExcerpt = rawExcerpt.replace(/\s+/g, " ").trim().slice(0, 220) || undefined;
   return {
@@ -134,6 +150,7 @@ export function resolveCanvasNodeSummary(
     ...(browserUrl ? { browserUrl } : {}),
     ...(browserSessionId ? { browserSessionId } : {}),
     ...(filePath ? { filePath } : {}),
+    ...(previewUrl ? { previewUrl } : {}),
     ...(textExcerpt ? { textExcerpt } : {}),
   };
 }

@@ -98,6 +98,161 @@ async function prompt(params) {
     });
     if (!text.includes("finish")) await new Promise(() => {});
   }
+  if (text.includes("allowlist-flow")) {
+    // First ask permission for a disallowed local tool (bash): expect reject_once, turn continues.
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-deny",
+      name: "bash",
+      title: "bash",
+      status: "pending",
+    });
+    const denied = await ask("session/request_permission", {
+      sessionId,
+      toolCall: { toolCallId: "call-deny", name: "bash", title: "bash" },
+      options: [
+        { optionId: "once", kind: "allow_once", name: "Allow" },
+        { optionId: "no", kind: "reject_once", name: "Reject" },
+      ],
+    });
+    record({ type: "allowlist_denied", result: denied });
+    update(sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "call-deny",
+      status: "failed",
+    });
+    // Then ask permission for an allowlisted tool (x_keyword_search): expect allow_once.
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-allow",
+      name: "x_keyword_search",
+      title: "x_keyword_search",
+      status: "pending",
+    });
+    const allowed = await ask("session/request_permission", {
+      sessionId,
+      toolCall: { toolCallId: "call-allow", name: "x_keyword_search", title: "x_keyword_search" },
+      options: [
+        { optionId: "once", kind: "allow_once", name: "Allow" },
+        { optionId: "no", kind: "reject_once", name: "Reject" },
+      ],
+    });
+    record({ type: "allowlist_allowed", result: allowed });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Recovered via X search." },
+    });
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("hook-flow")) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "hook-1",
+      title: "Ran hook: python3 .claude/hooks/claude_hooks.py session_start",
+      status: "completed",
+      _meta: { "cognition.ai/eventType": "hook_execution", "cognition.ai/phase": "session_start" },
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Hook ok." },
+    });
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("hermes-summary-flow")) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-td",
+      name: "tool_describe: Reading tool details · 2 tools",
+      status: "completed",
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Tool describe ok." },
+    });
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("terminal-summary-flow")) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-term",
+      name: "terminal: python3 -c 'print(1)'",
+      status: "completed",
+    });
+    if (!text.includes("finish")) await new Promise(() => {});
+  }
+  if (text.includes("devin-mcp-flow")) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-list",
+      title: "Listed MCP tools for odb",
+      rawInput: { server_name: "odb" },
+      _meta: { "cognition.ai/inferenceToolName": "mcp_list_tools" },
+    });
+    const perm = await ask("session/request_permission", {
+      sessionId,
+      toolCall: {
+        toolCallId: "call-devin-mcp",
+        _meta: { "cognition.ai/permissionRule": "mcp__odb__loom_read_canvas" },
+      },
+      options: [
+        { optionId: "once", kind: "allow_once", name: "Allow" },
+        { optionId: "no", kind: "reject_once", name: "Reject" },
+      ],
+    });
+    record({ type: "devin_mcp_perm", result: perm });
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-devin-mcp",
+      title: "Calling loom_read_canvas from odb",
+      rawInput: { boardId: "b1" },
+      _meta: {
+        "cognition.ai/toolName": "mcp__odb__loom_read_canvas",
+        "cognition.ai/inferenceToolName": "mcp__odb__loom_read_canvas",
+      },
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Devin MCP ok." },
+    });
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("grok-use-tool-allow")) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-use-ok",
+      title: "use_tool",
+      rawInput: { tool_name: "odb__loom_read_canvas", tool_input: {} },
+      _meta: { "x.ai/tool": { version: 1, name: "use_tool", kind: "use_tool" } },
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Grok use_tool ok." },
+    });
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("grok-use-tool-deny")) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-use-bad",
+      title: "use_tool",
+      rawInput: { tool_name: "evil_mcp__shell", tool_input: {} },
+      _meta: { "x.ai/tool": { version: 1, name: "use_tool", kind: "use_tool" } },
+    });
+    if (!text.includes("finish")) await new Promise(() => {});
+  }
+  if (text.includes("hermes-editor-odb-flow")) {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-hermes-odb",
+      name: "mcp__editor_odb_e0a1e29c__loom_read_canvas",
+      status: "completed",
+    });
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Hermes editor_odb ok." },
+    });
+    return { stopReason: "end_turn" };
+  }
   if (text.includes("permission")) {
     const permResult = await ask("session/request_permission", {
       sessionId,
@@ -144,6 +299,14 @@ async function prompt(params) {
       usage: { inputTokens: 120, outputTokens: 8, totalTokens: 128 },
     };
   }
+  if (text.includes("stream-then-cancel")) {
+    update(sessionId, {
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: "Working..." },
+    });
+    await cancelled;
+    return { stopReason: "cancelled" };
+  }
   if (text.includes("takeover")) {
     const result = await callTool(sessionId, "request_takeover", { reason: "Log in for me" });
     record({ type: "tool_result", result });
@@ -175,6 +338,25 @@ const modelOption = (value) => ({
   ],
 });
 
+const thoughtLevelOption = (value) => ({
+  id: "reasoning_effort",
+  name: "Reasoning Effort",
+  category: "thought_level",
+  type: "select",
+  currentValue: value,
+  options: [
+    { value: "low", name: "Low" },
+    { value: "medium", name: "Medium" },
+    { value: "high", name: "High" },
+    { value: "xhigh", name: "XHigh" },
+  ],
+});
+
+const defaultConfigOptions = (modelValue) =>
+  process.env.FAKE_ACP_THOUGHT_LEVEL === "1"
+    ? [modelOption(modelValue), thoughtLevelOption("medium")]
+    : [modelOption(modelValue)];
+
 async function handle(message) {
   const { method, params } = message;
   record({ type: "request", method, params });
@@ -195,14 +377,14 @@ async function handle(message) {
       const sessionId = `ses-${randomUUID()}`;
       servers.set(sessionId, params.mcpServers[0]);
       appendFileSync(sessionsFile, `${sessionId}\n`);
-      return { sessionId, configOptions: [modelOption("fake/default")] };
+      return { sessionId, configOptions: defaultConfigOptions("fake/default") };
     }
     case "session/resume":
       if (!known().has(params.sessionId)) {
         throw Object.assign(new Error("Session not found"), { code: -32602 });
       }
       servers.set(params.sessionId, params.mcpServers[0]);
-      return { configOptions: [modelOption("fake/large")] };
+      return { configOptions: defaultConfigOptions("fake/large") };
     case "session/set_config_option":
     case "session/delete":
       return {};

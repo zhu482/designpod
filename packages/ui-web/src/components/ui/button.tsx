@@ -17,7 +17,7 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-destructive-fill text-destructive-foreground hover:bg-destructive-fill/90 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
         // Neutral until hovered or pressed, so a page of rows isn't lined with red.
         "destructive-secondary":
           "bg-secondary text-secondary-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:border-destructive/40 focus-visible:ring-destructive/20 active:bg-destructive/20 aria-expanded:bg-destructive/10 aria-expanded:text-destructive dark:hover:bg-destructive/20 dark:focus-visible:ring-destructive/40 dark:active:bg-destructive/30",
@@ -30,12 +30,16 @@ const buttonVariants = cva(
         default: `${controlHeight.default} gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2`,
         xs: `${controlHeight.xs} gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-label in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3`,
         sm: `${controlHeight.sm} gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-body-sm in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5`,
-        lg: `${controlHeight.lg} gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2`,
+        lg: `${controlHeight.lg} gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5`,
         xl: `${controlHeight.xl} gap-2 rounded-xl px-4 text-body-lg`,
         icon: controlSquare.default,
         "icon-xs": `${controlSquare.xs} rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3`,
         "icon-sm": `${controlSquare.sm} rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg`,
         "icon-lg": controlSquare.lg,
+      },
+      shape: {
+        default: "",
+        pill: "",
       },
     },
     // A text button reads as text, so it sits flush with what is around it.
@@ -46,10 +50,19 @@ const buttonVariants = cva(
       },
       // Compound classes come after size classes, so the pill survives sizes that set a radius.
       { variant: "floating", className: "rounded-full" },
+      { shape: "pill", className: "rounded-full px-3.5" },
+      { shape: "pill", size: "xs", className: "px-2.5" },
+      { shape: "pill", size: "sm", className: "px-3" },
+      { shape: "pill", size: "lg", className: "px-4" },
+      { shape: "pill", size: "icon", className: "px-0" },
+      { shape: "pill", size: "icon-xs", className: "px-0" },
+      { shape: "pill", size: "icon-sm", className: "px-0" },
+      { shape: "pill", size: "icon-lg", className: "px-0" },
     ],
     defaultVariants: {
       variant: "default",
       size: "default",
+      shape: "default",
     },
   },
 );
@@ -58,12 +71,13 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  shape = "default",
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   return (
     <ButtonPrimitive
       data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, shape, className }))}
       {...props}
     />
   );

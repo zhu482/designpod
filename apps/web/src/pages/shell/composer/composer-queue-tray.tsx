@@ -8,6 +8,7 @@ import {
   Pencil as SquarePen,
   Trash2,
 } from "lucide-react";
+import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { QueuedComposerMessage } from "../../../lib/composer/composer-queue";
 
@@ -34,6 +35,7 @@ export function ComposerQueueTray({
   onResume: () => void;
   onClear: () => void;
 }) {
+  const { t } = useLingui();
   const [collapsed, setCollapsed] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
@@ -43,7 +45,7 @@ export function ComposerQueueTray({
   if (items.length === 0) return null;
 
   const firstItem = items[0]!;
-  const firstPreview = firstItem.displayText.trim() || firstItem.fileNames[0] || "附件消息";
+  const firstPreview = firstItem.displayText.trim() || firstItem.fileNames[0] || t`Attachment message`;
 
   const commitEdit = (id: string) => {
     const trimmed = editValue.trim();
@@ -56,7 +58,7 @@ export function ComposerQueueTray({
   return (
     <section
       data-testid="composer-queue-tray"
-      aria-label="待发送消息队列"
+      aria-label={t`Queued messages`}
       className="mx-3 overflow-hidden rounded-t-[16px] border border-b-0 border-[#E6E7EB]/85 bg-[#F5F5F7]/95 shadow-[0_-4px_16px_rgba(20,21,24,0.06)] backdrop-blur-md transition-colors duration-150 dark:border-border/80 dark:bg-muted/95"
     >
       <div className="flex items-center justify-between gap-2 px-3 py-2">
@@ -65,18 +67,18 @@ export function ComposerQueueTray({
             aria-hidden="true"
             className={`size-1.5 shrink-0 rounded-full bg-[#C47000] ${running && !paused ? "animate-pulse" : ""}`}
           />
-          <span className="whitespace-nowrap text-[12px] font-medium leading-4 tracking-[0.1px] text-foreground">
-            待发送队列
+          <span className="whitespace-nowrap text-label font-medium leading-4 tracking-[0.1px] text-foreground">
+            {t`Queue`}
           </span>
           <span
             data-testid="queue-count"
-            className="rounded-full border border-[#E6E7EB]/70 bg-white px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums text-foreground dark:border-border/70 dark:bg-card"
+            className="rounded-full border border-[#E6E7EB]/70 bg-white px-1.5 py-0.5 font-mono text-caption leading-none tabular-nums text-foreground dark:border-border/70 dark:bg-card"
           >
             {items.length}
           </span>
           {paused ? (
-            <span className="shrink-0 rounded-full bg-[#C47000]/12 px-1.5 py-0.5 text-[10px] font-medium leading-none text-[#C47000] dark:text-amber-300">
-              已暂停
+            <span className="shrink-0 rounded-full bg-[#C47000]/12 px-1.5 py-0.5 text-caption font-medium leading-none text-[#C47000] dark:text-amber-300">
+              {t`Paused`}
             </span>
           ) : null}
           {collapsed ? (
@@ -87,8 +89,8 @@ export function ComposerQueueTray({
               onClick={() => setCollapsed(false)}
               className="flex min-w-0 items-center gap-1.5 rounded-full border border-[#E6E7EB]/70 bg-white px-2 py-0.5 transition-colors hover:border-foreground/25 focus:outline-none dark:border-border/70 dark:bg-card"
             >
-              <span className="shrink-0 font-mono text-[11px] text-muted-foreground">下一条</span>
-              <span className="truncate text-[12px] text-foreground">{firstPreview}</span>
+              <span className="shrink-0 font-mono text-caption text-muted-foreground">{t`Next`}</span>
+              <span className="truncate text-label text-foreground">{firstPreview}</span>
             </button>
           ) : null}
         </div>
@@ -100,26 +102,22 @@ export function ComposerQueueTray({
               data-testid="queue-resume-btn"
               onMouseDown={(event) => event.preventDefault()}
               onClick={onResume}
-              className="h-6 rounded-full bg-[#141518] px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-[#26282E] focus:outline-none dark:bg-primary dark:text-primary-foreground"
+              className="h-6 rounded-full bg-[#141518] px-2.5 text-caption font-medium text-white transition-colors hover:bg-[#26282E] focus:outline-none dark:bg-primary dark:text-primary-foreground"
             >
-              继续发送
+              {t`Resume`}
             </button>
           ) : null}
           <button
             type="button"
             data-testid="queue-collapse-toggle"
-            aria-label={collapsed ? "展开待发送队列" : "收起待发送队列"}
+            aria-label={collapsed ? t`Expand queue` : t`Collapse queue`}
             aria-expanded={!collapsed}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => setCollapsed((prev) => !prev)}
-            className="flex h-6 items-center gap-0.5 rounded-full px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-white hover:text-foreground focus:outline-none dark:hover:bg-card"
+            className="flex h-6 items-center gap-0.5 rounded-full px-2 text-label font-medium text-muted-foreground transition-colors hover:bg-white hover:text-foreground focus:outline-none dark:hover:bg-card"
           >
-            <span>{collapsed ? "展开" : "收起"}</span>
-            {collapsed ? (
-              <ChevronUp className="size-3.5" />
-            ) : (
-              <ChevronDown className="size-3.5" />
-            )}
+            <span>{collapsed ? t`Expand` : t`Collapse`}</span>
+            {collapsed ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
           </button>
           <button
             type="button"
@@ -129,22 +127,22 @@ export function ComposerQueueTray({
               setEditingId(null);
               onClear();
             }}
-            className="h-6 rounded-full px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-[#FFDAD6]/60 hover:text-[#BA1A1A] focus:outline-none dark:hover:bg-destructive/15 dark:hover:text-destructive"
+            className="h-6 rounded-full px-2 text-label font-medium text-muted-foreground transition-colors hover:bg-[#FFDAD6]/60 hover:text-[#BA1A1A] focus:outline-none dark:hover:bg-destructive/15 dark:hover:text-destructive"
           >
-            清空
+            {t`Clear`}
           </button>
         </div>
       </div>
 
       {!collapsed ? (
         <div className="relative">
-          <div className="rk-scroll flex max-h-[144px] flex-col gap-1.5 overflow-y-auto px-2 pb-2">
+          <div className="loom-no-scrollbar flex max-h-[144px] flex-col gap-1.5 overflow-y-auto px-2 pb-2">
             {items.map((item, index) => {
               const isNext = index === 0;
               const isEditing = editingId === item.id;
               const isDragged = draggedId === item.id;
               const isDragTarget = dragOverId === item.id && draggedId !== null && !isDragged;
-              const preview = item.displayText.trim() || item.fileNames[0] || "附件消息";
+              const preview = item.displayText.trim() || item.fileNames[0] || t`Attachment message`;
 
               return (
                 <div
@@ -194,14 +192,14 @@ export function ComposerQueueTray({
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span
-                      title="拖拽调整顺序"
+                      title={t`Drag to reorder`}
                       aria-hidden="true"
                       className="shrink-0 select-none text-[#8E929B] opacity-40 transition-opacity duration-150 group-hover/qitem:opacity-85 group-hover/qitem:text-[#5B5E66] dark:text-muted-foreground/60 dark:group-hover/qitem:text-muted-foreground"
                     >
                       <GripVertical className="size-3.5" />
                     </span>
                     <span
-                      className={`flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] tabular-nums ${
+                      className={`flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-caption tabular-nums ${
                         isNext
                           ? "bg-[#141518] text-white dark:bg-primary dark:text-primary-foreground"
                           : "bg-[#EFEFF2] text-[#5B5E66] dark:bg-muted dark:text-muted-foreground"
@@ -225,21 +223,21 @@ export function ComposerQueueTray({
                             setEditingId(null);
                           }
                         }}
-                        className="w-full rounded-[6px] border border-[#E6E7EB] bg-[#F5F5F7] px-2 py-0.5 text-[12px] text-foreground focus:outline-none focus:ring-1 focus:ring-[#141518] dark:border-border dark:bg-muted dark:focus:ring-primary"
+                        className="w-full rounded-[6px] border border-[#E6E7EB] bg-[#F5F5F7] px-2 py-0.5 text-label text-foreground focus:outline-none focus:ring-1 focus:ring-[#141518] dark:border-input dark:bg-muted dark:focus:ring-primary"
                       />
                     ) : (
                       <>
-                        <span className="min-w-0 flex-1 truncate pl-0.5 text-[12px] leading-[18px] text-foreground">
+                        <span className="min-w-0 flex-1 truncate pl-0.5 text-label leading-[18px] text-foreground">
                           {preview}
                         </span>
                         {item.fileNames.length > 0 ? (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#F5F5F7] px-1.5 py-0.5 text-[10px] text-muted-foreground dark:bg-muted">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#F5F5F7] px-1.5 py-0.5 text-caption text-muted-foreground dark:bg-muted">
                             <Paperclip className="size-2.5" />
                             <span>{item.fileNames.length}</span>
                           </span>
                         ) : null}
                         {item.contextLabels[0] ? (
-                          <span className="hidden max-w-[110px] shrink-0 truncate rounded-full bg-[#F5F5F7] px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline-block dark:bg-muted">
+                          <span className="hidden max-w-[110px] shrink-0 truncate rounded-full bg-[#F5F5F7] px-1.5 py-0.5 text-caption text-muted-foreground sm:inline-block dark:bg-muted">
                             {item.contextLabels[0]}
                           </span>
                         ) : null}
@@ -258,8 +256,8 @@ export function ComposerQueueTray({
                       <button
                         type="button"
                         data-testid="queue-item-save"
-                        aria-label="保存修改"
-                        title="保存"
+                        aria-label={t`Save changes`}
+                        title={t`Save`}
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => commitEdit(item.id)}
                         className="flex size-6 items-center justify-center rounded-full bg-[#141518] text-white focus:outline-none dark:bg-primary dark:text-primary-foreground"
@@ -271,8 +269,8 @@ export function ComposerQueueTray({
                         <button
                           type="button"
                           data-testid="queue-item-send-now"
-                          aria-label="直接发送"
-                          title="停止当前任务并直接发送"
+                          aria-label={t`Send now`}
+                          title={t`Stop current run and send now`}
                           disabled={busy}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => onSendNow(item.id)}
@@ -283,8 +281,8 @@ export function ComposerQueueTray({
                         <button
                           type="button"
                           data-testid="queue-item-edit"
-                          aria-label="编辑排队消息"
-                          title="编辑"
+                          aria-label={t`Edit queued message`}
+                          title={t`Edit`}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setEditingId(item.id);
@@ -297,8 +295,8 @@ export function ComposerQueueTray({
                         <button
                           type="button"
                           data-testid="queue-item-remove"
-                          aria-label="移除排队消息"
-                          title="移除"
+                          aria-label={t`Remove queued message`}
+                          title={t`Remove`}
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             if (editingId === item.id) setEditingId(null);

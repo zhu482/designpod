@@ -4,18 +4,26 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_LOOM_GALLERY_MIRROR_URL,
+  isLoomVisualGalleryEnabled,
   resolveDesignSystemsMirrorBase,
+  resolveLoomAssetsMirrorUrl,
   resolveLoomGalleryMirrorUrl,
+  resolvePrivateVisualGalleryMirror,
   resolveWebInspirationMirrorBase,
 } from "../cloud-mirror.js";
 import { WebInspirationService } from "./web-inspiration-service.js";
 
 describe("cloud-mirror resolution", () => {
-  it("defaults to Tencent Cloud mirror outside test runtime and supports overrides/disabling", () => {
-    expect(resolveLoomGalleryMirrorUrl({ NODE_ENV: "production" })).toBe(
-      DEFAULT_LOOM_GALLERY_MIRROR_URL,
-    );
+  it("contains zero hardcoded IPs, resolves env overrides cleanly, and gates private visual gallery by default", () => {
+    expect(DEFAULT_LOOM_GALLERY_MIRROR_URL).toBe("");
+    expect(resolveLoomAssetsMirrorUrl({ NODE_ENV: "production" })).toBeNull();
     expect(resolveLoomGalleryMirrorUrl({ VITEST: "true" })).toBeNull();
+    expect(
+      resolveLoomAssetsMirrorUrl({
+        NODE_ENV: "production",
+        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design/v2/",
+      }),
+    ).toBe("https://assets.loom.design/v2");
     expect(
       resolveLoomGalleryMirrorUrl({
         NODE_ENV: "production",
@@ -31,15 +39,35 @@ describe("cloud-mirror resolution", () => {
     expect(
       resolveWebInspirationMirrorBase({
         NODE_ENV: "production",
-        LOOM_GALLERY_MIRROR_URL: "https://assets.loom.design",
+        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design",
       }),
     ).toBe("https://assets.loom.design/web-inspiration");
     expect(
       resolveDesignSystemsMirrorBase({
         NODE_ENV: "production",
-        LOOM_GALLERY_MIRROR_URL: "https://assets.loom.design",
+        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design",
       }),
     ).toBe("https://assets.loom.design/design-systems");
+
+    // Private visual gallery is strictly opt-in and supports token header
+    expect(isLoomVisualGalleryEnabled({ NODE_ENV: "production" })).toBe(false);
+    expect(
+      resolvePrivateVisualGalleryMirror({
+        NODE_ENV: "production",
+        LOOM_ASSETS_MIRROR_URL: "https://assets.loom.design",
+      }),
+    ).toBeNull();
+    expect(
+      resolvePrivateVisualGalleryMirror({
+        NODE_ENV: "production",
+        LOOM_VISUAL_GALLERY_ENABLED: "1",
+        LOOM_PRIVATE_GALLERY_URL: "https://private.example.test/gallery/",
+        LOOM_PRIVATE_GALLERY_TOKEN: "secret-token-123",
+      }),
+    ).toEqual({
+      baseUrl: "https://private.example.test/gallery",
+      headers: { "X-Loom-Mirror-Token": "secret-token-123" },
+    });
   });
 });
 
@@ -131,5 +159,86 @@ describe("WebInspirationService cloud-first + on-demand local cache", () => {
     const img2 = await service2.getImage("abcdef0123456789abcd.png");
     expect(img2?.body.equals(fakePng)).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("filters by platform, webScope, tone, and industry while linking categories", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-web-insp-tax-"));
+    tmpDirs.push(dir);
+    fs.writeFileSync(
+      path.join(dir, "web-inspiration.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        updatedAt: "2026-12-06T00:00:00.000Z",
+        sourceStatus: {},
+        items: [
+          {
+            id: "web:siteinspire:1",
+            title: "Alpha Studio",
+            thumbnailUrl: "https://example.com/1.jpg",
+            scope: "full-site",
+            platform: "web",
+            webScope: "full-site",
+            tone: "light",
+            industry: "创意设计",
+            carrier: "live-page",
+            category: "创意机构",
+            styles: ["编辑杂志"],
+            tags: ["Studio"],
+            sourceId: "siteinspire",
+            sourceName: "Siteinspire",
+            fetchedAt: 1,
+          },
+          {
+            id: "web:saasui:2",
+            title: "Beta Table",
+            thumbnailUrl: "https://example.com/2.webp",
+            scope: "module",
+            platform: "web",
+            webScope: "b-end",
+            tone: "dark",
+            industry: "SaaS",
+            carrier: "screenshot",
+            category: "数据表格",
+            styles: ["科技未来"],
+            tags: ["Table"],
+            sourceId: "saasui",
+            sourceName: "SaaSUI",
+            fetchedAt: 2,
+          },
+          {
+            id: "web:60fps:3",
+            title: "Gamma Motion",
+            thumbnailUrl: "https://example.com/3.webp",
+            scope: "module",
+            platform: "mobile",
+            tone: "dark",
+            industry: "金融",
+            carrier: "screenshot",
+            category: "交互微动效",
+            styles: ["3D 立体"],
+            tags: ["Onboarding"],
+            sourceId: "60fps",
+            sourceName: "60fps",
+            fetchedAt: 3,
+          },
+        ],
+      }),
+    );
+
+    const svc = new WebInspirationService(dir);
+    const webRes = svc.search({ platform: "web" });
+    expect(webRes.total).toBe(2);
+    expect(webRes.platformCounts).toEqual({ web: 2, mobile: 1 });
+    expect(webRes.webScopeCounts).toEqual({ all: 2, fullSite: 1, section: 0, bEnd: 1 });
+
+    const bendRes = svc.search({ platform: "web", webScope: "b-end" });
+    expect(bendRes.total).toBe(1);
+    expect(bendRes.categories).toEqual([{ value: "数据表格", count: 1 }]);
+    expect(bendRes.toneCounts).toEqual({ all: 1, light: 0, dark: 1 });
+
+    const mobRes = svc.search({ platform: "mobile", tone: "dark", industry: "金融" });
+    expect(mobRes.total).toBe(1);
+    expect(mobRes.items[0]?.id).toBe("web:60fps:3");
+    expect(mobRes.categories).toEqual([{ value: "交互微动效", count: 1 }]);
   });
 });

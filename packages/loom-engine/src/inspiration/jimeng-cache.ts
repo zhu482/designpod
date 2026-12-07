@@ -9,7 +9,7 @@ import { fetchPublicResource, type PublicResource } from "./public-fetch.js";
 import { ensureGallerySchema } from "./seed-import.js";
 import { classifyTaxonomy, TAXONOMY_VERSION } from "./taxonomy.js";
 import { runSqliteTx } from "./taxonomy-persist.js";
-import { resolveLoomGalleryMirrorUrl } from "../cloud-mirror.js";
+import { resolvePrivateVisualGalleryMirror } from "../cloud-mirror.js";
 
 export const JIMENG_ID_PREFIX = "jimeng:";
 const EXPIRY_SKEW_MS = 10 * 60_000;
@@ -43,26 +43,37 @@ function expiryOf(url: string | null | undefined): number | null {
 
 export class JimengGalleryDb {
   private db: DatabaseSync | null = null;
+  private openedKey: string | null = null;
   constructor(private readonly dbPath: string) {}
 
   private conn(): DatabaseSync | null {
     if (this.db) {
       try {
-        if (fs.existsSync(this.dbPath)) return this.db;
+        const st = fs.statSync(this.dbPath);
+        if (`${st.dev}:${st.ino}` === this.openedKey) return this.db;
       } catch {
         // reopen
       }
       this.close();
     }
+    let db: DatabaseSync | null = null;
     try {
       fs.mkdirSync(path.dirname(this.dbPath), { recursive: true });
-      const db = new DatabaseSync(this.dbPath);
+      db = new DatabaseSync(this.dbPath);
       db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
       ensureGallerySchema(db);
+      const st = fs.statSync(this.dbPath);
       this.db = db;
+      this.openedKey = `${st.dev}:${st.ino}`;
       return db;
     } catch {
+      try {
+        db?.close();
+      } catch {
+        /* ignore */
+      }
       this.db = null;
+      this.openedKey = null;
       return null;
     }
   }
@@ -76,10 +87,15 @@ export class JimengGalleryDb {
     this.db = null;
   }
 
-  upsert(items: readonly InspirationItem[], jimengCategory: string | null = null, at = new Date()): number {
+  upsert(
+    items: readonly InspirationItem[],
+    jimengCategory: string | null = null,
+    at = new Date(),
+  ): number {
     const db = this.conn();
     if (!db || !items.length) return 0;
-    const stmt = db.prepare(`INSERT INTO items(id,source,url,title,prompt,model,params,tags,thumbnail_url,image_urls,author,published_at,extra,fetched_at,purpose,style,taxonomy_version)
+    const stmt =
+      db.prepare(`INSERT INTO items(id,source,url,title,prompt,model,params,tags,thumbnail_url,image_urls,author,published_at,extra,fetched_at,purpose,style,taxonomy_version)
       VALUES(?,'jimeng',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET url=excluded.url,title=excluded.title,prompt=excluded.prompt,model=excluded.model,
         params=json_patch(COALESCE(items.params,'{}'),excluded.params),tags=CASE WHEN excluded.tags='[]' THEN items.tags ELSE excluded.tags END,thumbnail_url=excluded.thumbnail_url,image_urls=excluded.image_urls,author=excluded.author,
@@ -90,12 +106,19 @@ export class JimengGalleryDb {
         for (const it of items) {
           const img = it.images[0];
           const urls = it.images.map((x) => x.url);
-          const exps = [it.thumbnailUrl, ...urls].map(expiryOf).filter((x): x is number => x !== null);
+          const exps = [it.thumbnailUrl, ...urls]
+            .map(expiryOf)
+            .filter((x): x is number => x !== null);
           const params: Record<string, unknown> = { itemType: it.itemType };
           if (img?.width && img.height) params.aspect = `${img.width}:${img.height}`;
           if (jimengCategory) params.jimengCategory = jimengCategory;
           const sceneTags = jimengCategory ? jimengCategory.split("/").filter(Boolean) : [];
-          const tax = classifyTaxonomy({ title: it.title, prompt: it.prompt, tags: sceneTags, jimengCategory });
+          const tax = classifyTaxonomy({
+            title: it.title,
+            prompt: it.prompt,
+            tags: sceneTags,
+            jimengCategory,
+          });
           stmt.run(
             `${JIMENG_ID_PREFIX}${it.id}`,
             it.sourceUrl,
@@ -137,7 +160,10 @@ export class JimengGalleryDb {
         | undefined;
       if (!r) return null;
       const p = JSON.parse(r.params || "{}") as { itemType?: number };
-      const e = JSON.parse(r.extra || "{}") as { coverUrl?: string | null; expiresAt?: string | null };
+      const e = JSON.parse(r.extra || "{}") as {
+        coverUrl?: string | null;
+        expiresAt?: string | null;
+      };
       const imgs = JSON.parse(r.image_urls || "[]") as unknown[];
       return {
         id,
@@ -188,7 +214,9 @@ export class JimengThumbService {
   }
 
   private diskDir(): string | null {
-    return this.deps.inspirationDir ? path.join(this.deps.inspirationDir, "thumbs", "jimeng") : null;
+    return this.deps.inspirationDir
+      ? path.join(this.deps.inspirationDir, "thumbs", "jimeng")
+      : null;
   }
 
   private ensureDiskDir(dir: string): Promise<void> {
@@ -216,7 +244,12 @@ export class JimengThumbService {
 
   get(id: string): Promise<JimengThumbResult> {
     if (!/^\d{1,25}$/.test(id)) {
-      return Promise.resolve({ ok: false, status: 400, code: "BAD_REQUEST", message: "invalid id" });
+      return Promise.resolve({
+        ok: false,
+        status: 400,
+        code: "BAD_REQUEST",
+        message: "invalid id",
+      });
     }
     const hit = this.mem.get(id);
     if (hit) {
@@ -233,12 +266,17 @@ export class JimengThumbService {
   }
 
   private async readMirror(id: string): Promise<{ contentType: string; body: Buffer } | null> {
-    const base = resolveLoomGalleryMirrorUrl();
-    if (!base) return null;
+    const mirror = resolvePrivateVisualGalleryMirror();
+    if (!mirror) return null;
+    const { baseUrl: base, headers } = mirror;
+    const reqInit = (timeoutMs: number): RequestInit => ({
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     try {
       const [typeRes, imgRes] = await Promise.all([
-        fetch(`${base}/jimeng/${id}.type`, { signal: AbortSignal.timeout(4_000) }),
-        fetch(`${base}/jimeng/${id}.img`, { signal: AbortSignal.timeout(8_000) }),
+        fetch(`${base}/jimeng/${id}.type`, reqInit(4_000)),
+        fetch(`${base}/jimeng/${id}.img`, reqInit(8_000)),
       ]);
       if (!imgRes.ok) return null;
       const body = Buffer.from(await imgRes.arrayBuffer());
@@ -272,13 +310,15 @@ export class JimengThumbService {
       asset = await this.refresh(id, asset?.itemType ?? 9);
       refreshed = true;
     }
-    if (!asset?.coverUrl) return { ok: false, status: 404, code: "NOT_FOUND", message: "no jimeng cover" };
+    if (!asset?.coverUrl)
+      return { ok: false, status: 404, code: "NOT_FOUND", message: "no jimeng cover" };
     let got = await this.fetchLimited(asset.coverUrl);
     if (!got && !refreshed) {
       asset = await this.refresh(id, asset.itemType);
       if (asset?.coverUrl) got = await this.fetchLimited(asset.coverUrl);
     }
-    if (!got) return { ok: false, status: 502, code: "UPSTREAM", message: "jimeng cover unavailable" };
+    if (!got)
+      return { ok: false, status: 502, code: "UPSTREAM", message: "jimeng cover unavailable" };
     const v = { contentType: got.contentType, body: got.body };
     this.remember(id, v);
     void this.writeDisk(id, v);

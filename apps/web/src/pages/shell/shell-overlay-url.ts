@@ -26,11 +26,11 @@ const SETTINGS_SECTIONS = [
   "voice",
   "confirmations",
   "vault",
+  "api-mcp",
   "messaging",
   "wallet",
   "usage",
   "computer",
-  "labs",
   "billing",
   "updates",
 ] as const;

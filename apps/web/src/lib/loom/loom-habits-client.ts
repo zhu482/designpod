@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import type {
   LoomBotHabitsOverview,
   LoomHabitCertifiedImage,
@@ -37,15 +38,16 @@ async function habitsFetch<T>(url: string, init?: RequestInit): Promise<T> {
       parsed = null;
     }
     if (!response.ok) {
+      const status = response.status;
       const msg =
         parsed && typeof parsed.error === "string"
           ? parsed.error
-          : `创作习惯接口失败（${response.status}）`;
+          : t`Creative habits request failed (${status})`;
       throw new Error(msg);
     }
     return parsed as T;
   }
-  throw new Error("创作习惯接口鉴权失败");
+  throw new Error(t`Creative habits authentication failed`);
 }
 
 const enc = encodeURIComponent;

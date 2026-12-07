@@ -1,4 +1,9 @@
-import { humanizeToolName, isBackgroundRunTrigger } from "@opendesignbot/core";
+import {
+  classifyToolStep,
+  formatLoomToolStepLabel,
+  humanizeToolName,
+  isBackgroundRunTrigger,
+} from "@opendesignbot/core";
 import { getLogger } from "@opendesignbot/logging";
 import { isToolPauseResult } from "../../approvals/approval-effect.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
@@ -46,11 +51,28 @@ import {
 function showToolStep(ctx: RunContext, event: RuntimeEvent<"tool">) {
   const { reply } = ctx.state;
   // Queued first so the text written before this call becomes its note.
-  const stepNames = connectorStepNames(ctx.tools.connector.get(event.name), event.args);
+  const connectorTool = ctx.tools.connector.get(event.name);
+  const stepNames = connectorStepNames(connectorTool, event.args);
   const callSteps = stepNames.length > 0 ? stepNames : [event.name];
-  reply.pendingToolNames.push(...callSteps);
+  const connectorLabel =
+    connectorTool && typeof connectorTool === "object"
+      ? ("appName" in connectorTool && typeof connectorTool.appName === "string"
+          ? connectorTool.appName
+          : "connectorName" in connectorTool && typeof connectorTool.connectorName === "string"
+            ? connectorTool.connectorName
+            : "appSlug" in connectorTool && typeof connectorTool.appSlug === "string"
+              ? connectorTool.appSlug
+              : undefined)
+      : undefined;
+  const stepMeta = classifyToolStep(event.name, event.args, connectorLabel);
   // A call that shows as its own step keeps what it was called with, for later turns to replay.
   const ownStep = callSteps.length === 1 && callSteps[0] === event.name;
+  const stepLabels = ownStep
+    ? [formatLoomToolStepLabel(event.name, event.args) ?? humanizeToolName(event.name)]
+    : callSteps.map((name) => formatLoomToolStepLabel(name) ?? humanizeToolName(name));
+  // Push localized display labels when applicable so `flushPendingTools` -> `appendToolStep`
+  // produces identical labels to `reply.toolCalls` for `withToolStepOutcomes` matching.
+  reply.pendingToolNames.push(...(ownStep ? stepLabels : callSteps));
   const early = reply.earlyCompletions?.get(event.executionId);
   reply.earlyCompletions?.delete(event.executionId);
   if (ownStep) {
@@ -60,10 +82,12 @@ function showToolStep(ctx: RunContext, event: RuntimeEvent<"tool">) {
     if (early) keepToolStepResult(reply, early, ctx.secrets);
   }
   reply.toolCalls.push(
-    ...callSteps.map((name) => ({
-      label: humanizeToolName(name),
+    ...stepLabels.map((label) => ({
+      label,
       executionId: event.executionId,
       ...(ownStep ? { tool: event.name } : {}),
+      category: stepMeta.category,
+      ...(stepMeta.source ? { source: stepMeta.source } : {}),
     })),
   );
 }

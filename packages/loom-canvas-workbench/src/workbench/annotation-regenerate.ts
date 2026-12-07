@@ -1,3 +1,4 @@
+import { canvasImageModelId } from '@loom/contracts';
 import { cr } from '../locales/canvas-remainder';
 export type AnnotationRegenerateModel = string;
 export type AnnotationRegenerateRatio = '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '4:5' | '5:4' | '9:16' | '16:9' | '21:9';
@@ -40,8 +41,10 @@ export function buildAnnotationRegeneratePatch(
   source: SourceImage,
   annotated: UploadedAnnotation,
   instruction: string,
+  modelOverride?: string,
 ) {
-  const model = source.model?.trim() || undefined;
+  const rawModel = modelOverride?.trim() || source.model?.trim() || undefined;
+  const model = rawModel ? canvasImageModelId(rawModel) : undefined;
   const ratio = RATIOS.has(source.ratio as AnnotationRegenerateRatio)
     ? source.ratio as AnnotationRegenerateRatio
     : undefined;
@@ -74,6 +77,7 @@ export function buildAnnotationRegenerateTarget(input: {
   owner?: AnnotationRegenerateOwner | null;
   annotated: UploadedAnnotation;
   instruction: string;
+  model?: string;
   targetId: string;
   targetX: number;
   targetY: number;
@@ -93,7 +97,8 @@ export function buildAnnotationRegenerateTarget(input: {
       id: input.edgeId,
       source: visibleSourceId,
       target: input.targetId,
+      data: { edgeKind: 'provenance', skipSourceContext: true },
     },
-    draft: buildAnnotationRegeneratePatch(input.source, input.annotated, input.instruction),
+    draft: buildAnnotationRegeneratePatch(input.source, input.annotated, input.instruction, input.model),
   };
 }

@@ -14,6 +14,7 @@ import type {
   DesignSystemSpecIR,
 } from "@loom/contracts/design-system";
 import { contrastHex, hexToRgb, mixHex, rgbToHex } from "./compiler.js";
+import { resolveFfmpegBinary } from "../web-design/video-hydrator.js";
 
 export interface RawColorCluster {
   readonly hex: string;
@@ -40,6 +41,16 @@ export interface ExtractedDesignEvidence {
   readonly displayFont: string;
   readonly bodyFont: string;
   readonly monoFont: string;
+  readonly measuredTypography?: {
+    readonly h1Size?: string;
+    readonly h1Weight?: number;
+    readonly h1LineHeight?: string;
+    readonly h1Tracking?: string;
+    readonly h2Size?: string;
+    readonly h2Weight?: number;
+    readonly bodySize?: string;
+    readonly bodyLineHeight?: string;
+  };
   readonly radii: {
     readonly card: string;
     readonly button: string;
@@ -47,9 +58,17 @@ export interface ExtractedDesignEvidence {
     readonly image: string;
   };
   readonly shadows: readonly string[];
+  readonly heroGradients?: readonly string[];
   readonly hasBackdropBlur: boolean;
   readonly motionMs: number;
   readonly motionCurve: string;
+  readonly motionSignals?: {
+    readonly keyframesCount: number;
+    readonly hasVideo: boolean;
+    readonly hasCanvas: boolean;
+    readonly hasStickyHeader: boolean;
+  };
+  readonly heroMediaRole?: "full-bleed" | "behind-text" | "split-right" | "below-hero" | "none";
   readonly hasPresentationMockupFrame?: boolean;
   readonly composition?: DesignSystemCompositionSpec;
   readonly screenshotPath?: string;
@@ -136,9 +155,18 @@ export const WEB_EXTRACTION_DOM_SCRIPT = `(() => {
   const inputRadii = new Map();
   const imgRadii = new Map();
   const shadows = new Map();
+  const heroGradients = new Set();
   const durations = new Map();
   const curves = new Map();
   let blurHits = 0;
+  let hasVideo = false;
+  let hasCanvas = false;
+  let hasStickyHeader = false;
+  let keyframesCount = 0;
+  let measuredH1 = null;
+  let measuredH2 = null;
+  let measuredBody = null;
+  let heroMediaRole = "none";
 
   const bump = (map, key, w) => {
     if (!key) return;
@@ -185,6 +213,21 @@ export const WEB_EXTRACTION_DOM_SCRIPT = `(() => {
 
     if (cs.boxShadow && cs.boxShadow !== "none") bump(shadows, cs.boxShadow, 1);
     if (cs.backdropFilter && cs.backdropFilter.includes("blur")) blurHits++;
+    if (cs.backgroundImage && /gradient\\(/i.test(cs.backgroundImage) && rect.top < 1100 && rect.width >= 200 && rect.height >= 120 && heroGradients.size < 4) {
+      heroGradients.add(cs.backgroundImage.slice(0, 260));
+    }
+    if (tag === "video" && rect.width > 120 && rect.height > 80) hasVideo = true;
+    if (tag === "canvas" && rect.width > 120 && rect.height > 80) hasCanvas = true;
+    if ((tag === "header" || tag === "nav") && (cs.position === "fixed" || cs.position === "sticky")) hasStickyHeader = true;
+    if (!measuredH1 && tag === "h1" && rect.top < 1100 && fs >= 28) {
+      measuredH1 = { size: Math.round(fs) + "px", weight: Number.parseInt(cs.fontWeight, 10) || 600, lineHeight: cs.lineHeight, tracking: cs.letterSpacing };
+    }
+    if (!measuredH2 && tag === "h2" && fs >= 22) {
+      measuredH2 = { size: Math.round(fs) + "px", weight: Number.parseInt(cs.fontWeight, 10) || 600 };
+    }
+    if (!measuredBody && tag === "p" && (el.textContent || "").trim().length >= 30 && fs >= 13 && fs <= 22) {
+      measuredBody = { size: Math.round(fs) + "px", lineHeight: cs.lineHeight };
+    }
 
     if (cs.transitionDuration && cs.transitionDuration !== "0s") {
       for (const d of splitCssList(cs.transitionDuration)) {
@@ -239,11 +282,20 @@ export const WEB_EXTRACTION_DOM_SCRIPT = `(() => {
         const r = n.getBoundingClientRect();
         return r.top >= hr.bottom + 20 && r.top < vh && r.width > vw * 0.62 && r.height > 220;
       });
-      if (hasRightMedia && heroAlignment === "left") heroArchetype = "split-media";
-      else if (hasBelowShowcase && heroAlignment === "left") heroArchetype = "workbench-preview";
-      else if (heroAlignment === "center") heroArchetype = "centered-focus";
-      else heroArchetype = "editorial-left";
+      if (hasRightMedia && heroAlignment === "left") { heroArchetype = "split-media"; heroMediaRole = "split-right"; }
+      else if (hasBelowShowcase && heroAlignment === "left") { heroArchetype = "workbench-preview"; heroMediaRole = "below-hero"; }
+      else if (heroAlignment === "center") { heroArchetype = "centered-focus"; heroMediaRole = hasBelowShowcase ? "below-hero" : (hasVideo || hasCanvas || heroGradients.size > 0 ? "behind-text" : "none"); }
+      else { heroArchetype = "editorial-left"; heroMediaRole = hasVideo || hasCanvas ? "full-bleed" : "none"; }
     }
+    try {
+      for (const sheet of Array.from(document.styleSheets || [])) {
+        try {
+          for (const rule of Array.from(sheet.cssRules || [])) {
+            if (rule.type === 7) keyframesCount++;
+          }
+        } catch {}
+      }
+    } catch {}
     const hasSidebar = Array.from(document.querySelectorAll("aside, nav")).some((n) => {
       const r = n.getBoundingClientRect();
       return r.left < 40 && r.width >= 180 && r.width <= 320 && r.height > vh * 0.65;
@@ -294,9 +346,17 @@ export const WEB_EXTRACTION_DOM_SCRIPT = `(() => {
       image: topKeys(imgRadii, 1)[0]?.key || "12px",
     },
     shadows: topKeys(shadows, 4).map((x) => x.key),
+    heroGradients: Array.from(heroGradients),
     hasBackdropBlur: blurHits > 0,
     motionMs: topKeys(durations, 1)[0]?.key || 150,
     motionCurve: topKeys(curves, 1)[0]?.key || "ease-out",
+    motionSignals: { keyframesCount, hasVideo, hasCanvas, hasStickyHeader },
+    heroMediaRole,
+    measuredTypography: {
+      ...(measuredH1 ? { h1Size: measuredH1.size, h1Weight: measuredH1.weight, h1LineHeight: measuredH1.lineHeight, h1Tracking: measuredH1.tracking } : {}),
+      ...(measuredH2 ? { h2Size: measuredH2.size, h2Weight: measuredH2.weight } : {}),
+      ...(measuredBody ? { bodySize: measuredBody.size, bodyLineHeight: measuredBody.lineHeight } : {}),
+    },
     composition: {
       gridSystem,
       heroArchetype,
@@ -400,8 +460,9 @@ function analyzeRawRgbBuffer(
 
 async function decodeImageRgb(filePath: string, width = 320, height = 240): Promise<Buffer | null> {
   try {
+    const ffmpegBin = (await resolveFfmpegBinary()) ?? "ffmpeg";
     const { stdout } = await execFileAsync(
-      "ffmpeg",
+      ffmpegBin,
       [
         "-v",
         "error",
@@ -468,9 +529,16 @@ export async function extractImageEvidence(
   const outerDominant = outer[0]?.hex || "#F5F5F7";
   const innerDominant = inner[0]?.hex || "#F5F5F7";
   const hasPresentationMockupFrame = colorDist(outerDominant, innerDominant) > 26;
-  const activePalette = hasPresentationMockupFrame ? inner : analyzeRawRgbBuffer(buf, width, height, "all");
+  const activePalette = hasPresentationMockupFrame
+    ? inner
+    : analyzeRawRgbBuffer(buf, width, height, "all");
 
-  const canvasCluster = activePalette[0] || { hex: "#F5F5F7", ratio: 0.5, saturation: 0, luminance: 0.96 };
+  const canvasCluster = activePalette[0] || {
+    hex: "#F5F5F7",
+    ratio: 0.5,
+    saturation: 0,
+    luminance: 0.96,
+  };
   const isDark = canvasCluster.luminance < 0.42;
   const canvasColor = canvasCluster.hex;
 
@@ -478,15 +546,20 @@ export async function extractImageEvidence(
     (c) =>
       c.hex !== canvasColor &&
       c.saturation < 0.25 &&
-      (isDark ? c.luminance > canvasCluster.luminance + 0.03 && c.luminance < 0.35 : c.luminance >= 0.94),
+      (isDark
+        ? c.luminance > canvasCluster.luminance + 0.03 && c.luminance < 0.35
+        : c.luminance >= 0.94),
   );
-  const surfaceColor = surfaceCandidate?.hex || (isDark ? mixHex(canvasColor, "#FFFFFF", 0.08) : "#FFFFFF");
+  const surfaceColor =
+    surfaceCandidate?.hex || (isDark ? mixHex(canvasColor, "#FFFFFF", 0.08) : "#FFFFFF");
 
   const inkCandidate = activePalette.find((c) =>
     isDark ? c.luminance > 0.78 && c.saturation < 0.2 : c.luminance < 0.32 && c.saturation < 0.28,
   );
   const inkColor = inkCandidate?.hex || (isDark ? "#F5F5F7" : "#141518");
-  const secondaryInkColor = isDark ? mixHex(inkColor, canvasColor, 0.35) : mixHex(inkColor, surfaceColor, 0.38);
+  const secondaryInkColor = isDark
+    ? mixHex(inkColor, canvasColor, 0.35)
+    : mixHex(inkColor, surfaceColor, 0.38);
 
   const saturatedAccents = activePalette
     .filter((c) => c.saturation >= 0.24 && c.luminance >= 0.18 && c.luminance <= 0.86)
@@ -501,7 +574,9 @@ export async function extractImageEvidence(
       c.ratio <= 0.22,
   );
   const primaryColor = highContrastAction?.hex || (isDark ? "#F5F5F7" : inkColor);
-  const borderColor = isDark ? mixHex(surfaceColor, "#FFFFFF", 0.12) : mixHex(canvasColor, "#000000", 0.08);
+  const borderColor = isDark
+    ? mixHex(surfaceColor, "#FFFFFF", 0.12)
+    : mixHex(canvasColor, "#000000", 0.08);
 
   return {
     modality: "image",
@@ -520,9 +595,7 @@ export async function extractImageEvidence(
     bodyFont: "Inter",
     monoFont: "JetBrains Mono",
     radii: { card: "18px", button: "9999px", input: "14px", image: "14px" },
-    shadows: [
-      isDark ? "0 16px 40px rgba(0, 0, 0, 0.48)" : "0 8px 24px rgba(12, 18, 24, 0.05)",
-    ],
+    shadows: [isDark ? "0 16px 40px rgba(0, 0, 0, 0.48)" : "0 8px 24px rgba(12, 18, 24, 0.05)"],
     hasBackdropBlur:
       !isDark &&
       canvasCluster.luminance >= 0.8 &&
@@ -546,8 +619,9 @@ export async function extractVideoEvidence(
   const source = options?.sourceLabel || basename(videoPath);
   try {
     try {
+      const ffmpegBin = (await resolveFfmpegBinary()) ?? "ffmpeg";
       await execFileAsync(
-        "ffmpeg",
+        ffmpegBin,
         [
           "-v",
           "error",
@@ -609,9 +683,27 @@ export interface WebEvalPayload {
   readonly monoFonts?: ReadonlyArray<{ key: string; weight: number }>;
   readonly radii?: { card?: string; button?: string; input?: string; image?: string };
   readonly shadows?: readonly string[];
+  readonly heroGradients?: readonly string[];
   readonly hasBackdropBlur?: boolean;
   readonly motionMs?: number;
   readonly motionCurve?: string;
+  readonly motionSignals?: {
+    readonly keyframesCount: number;
+    readonly hasVideo: boolean;
+    readonly hasCanvas: boolean;
+    readonly hasStickyHeader: boolean;
+  };
+  readonly heroMediaRole?: "full-bleed" | "behind-text" | "split-right" | "below-hero" | "none";
+  readonly measuredTypography?: {
+    readonly h1Size?: string;
+    readonly h1Weight?: number;
+    readonly h1LineHeight?: string;
+    readonly h1Tracking?: string;
+    readonly h2Size?: string;
+    readonly h2Weight?: number;
+    readonly bodySize?: string;
+    readonly bodyLineHeight?: string;
+  };
   readonly composition?: Partial<DesignSystemCompositionSpec>;
 }
 
@@ -664,15 +756,15 @@ export function evidenceFromWebPayload(
     const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
     return hsl.s < 0.25 && (isDark ? hsl.l > canvasHsl.l && hsl.l < 0.32 : hsl.l >= 0.92);
   });
-  const surfaceColor = surfaceCandidate?.key || (isDark ? mixHex(canvasColor, "#FFFFFF", 0.08) : "#FFFFFF");
+  const surfaceColor =
+    surfaceCandidate?.key || (isDark ? mixHex(canvasColor, "#FFFFFF", 0.08) : "#FFFFFF");
 
   const inkCandidate = cleanTexts.find((t) => contrastHex(t.key, canvasColor) >= 4.5);
   const inkColor = inkCandidate?.key || (isDark ? "#F5F5F7" : "#141518");
   const secondaryCandidate = cleanTexts.find(
     (t) => t.key !== inkColor && contrastHex(t.key, surfaceColor) >= 4.5,
   );
-  const secondaryInkColor =
-    secondaryCandidate?.key || (isDark ? "#A1A5AE" : "#5B5E66");
+  const secondaryInkColor = secondaryCandidate?.key || (isDark ? "#A1A5AE" : "#5B5E66");
 
   const ctaPrimary = cleanCtas.find((c) => {
     const rgb = hexToRgb(c.key);
@@ -685,7 +777,8 @@ export function evidenceFromWebPayload(
   const accentSet = new Set<string>();
   for (const list of [cleanCtas, cleanBgs, cleanTexts]) {
     for (const item of list) {
-      if (item.key === primaryColor || item.key === canvasColor || item.key === surfaceColor) continue;
+      if (item.key === primaryColor || item.key === canvasColor || item.key === surfaceColor)
+        continue;
       const rgb = hexToRgb(item.key);
       if (!rgb) continue;
       const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
@@ -755,6 +848,7 @@ export function evidenceFromWebPayload(
     displayFont,
     bodyFont,
     monoFont,
+    ...(payload.measuredTypography ? { measuredTypography: payload.measuredTypography } : {}),
     radii: {
       card: payload.radii?.card || "16px",
       button: payload.radii?.button || "10px",
@@ -762,9 +856,30 @@ export function evidenceFromWebPayload(
       image: payload.radii?.image || "12px",
     },
     shadows: payload.shadows || [],
+    ...(payload.heroGradients && payload.heroGradients.length > 0
+      ? { heroGradients: payload.heroGradients }
+      : {}),
     hasBackdropBlur: Boolean(payload.hasBackdropBlur),
     motionMs: payload.motionMs || 150,
     motionCurve: payload.motionCurve || "ease-out",
+    ...(payload.motionSignals ? { motionSignals: payload.motionSignals } : {}),
+    ...(payload.heroMediaRole ? { heroMediaRole: payload.heroMediaRole } : {}),
+    ...(payload.composition
+      ? {
+          composition: {
+            gridSystem: payload.composition.gridSystem || "12-column",
+            heroArchetype: payload.composition.heroArchetype || "editorial-left",
+            heroAlignment: payload.composition.heroAlignment || "left",
+            heroRestraint: payload.composition.heroRestraint || "balanced",
+            whitespaceRatio: payload.composition.whitespaceRatio || "balanced-editorial",
+            sectionRhythm:
+              payload.composition.sectionRhythm ||
+              "3x-4x card padding between major bands; alternate focal showcase and asymmetric grids",
+            maxContentWidth: payload.composition.maxContentWidth || "1200px",
+            navPattern: payload.composition.navPattern || "standard-links",
+          },
+        }
+      : {}),
     screenshotPath: options?.screenshotPath,
     palette,
     provenanceNote: `Live webpage DOM computed-style capture (${payload.url || "session"}, CSS Color 4 resolved, ${elapsedMs}ms).`,
@@ -803,7 +918,9 @@ export async function extractWebViaAgentBrowser(
     }
     const rawStdout = evalRes.stdout.trim();
     const parsedOuter = rawStdout.startsWith('"') ? JSON.parse(rawStdout) : rawStdout;
-    const payload = (typeof parsedOuter === "string" ? JSON.parse(parsedOuter) : parsedOuter) as WebEvalPayload;
+    const payload = (
+      typeof parsedOuter === "string" ? JSON.parse(parsedOuter) : parsedOuter
+    ) as WebEvalPayload;
     return evidenceFromWebPayload(payload, Date.now() - start, options);
   } finally {
     await run(["close"]).catch(() => undefined);
@@ -817,7 +934,10 @@ function cleanSystemName(raw: string | undefined, source: string): string {
     const host = u.hostname.replace(/^www\./, "").split(".")[0] || "Web";
     return `${host.charAt(0).toUpperCase()}${host.slice(1)} Design System`;
   } catch {
-    const base = source.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+    const base = source
+      .replace(/\.[^.]+$/, "")
+      .replace(/[_-]+/g, " ")
+      .trim();
     return base ? `${base} Design System` : "Extracted Design System";
   }
 }
@@ -828,7 +948,8 @@ export function buildSpecIrFromEvidence(
 ): DesignSystemSpecIR {
   const name = cleanSystemName(options?.name || evidence.title, evidence.source);
   const isDark = evidence.polarity === "dark";
-  const density: DesignSystemDensity = options?.density ?? (evidence.hasBackdropBlur ? "airy" : "comfortable");
+  const density: DesignSystemDensity =
+    options?.density ?? (evidence.hasBackdropBlur ? "airy" : "comfortable");
 
   const accentMap: Record<string, string> = {};
   evidence.accentColors.forEach((hex, idx) => {
@@ -893,7 +1014,10 @@ export function buildSpecIrFromEvidence(
         "outline-variant": borderHex,
       }
     : {
-        primary: primaryHex === "#141518" || primaryHex === "#0C1218" || primaryHex === "#0A0A0A" ? "#F5F5F7" : primaryHex,
+        primary:
+          primaryHex === "#141518" || primaryHex === "#0C1218" || primaryHex === "#0A0A0A"
+            ? "#F5F5F7"
+            : primaryHex,
         background: "#101216",
         "on-background": "#F5F5F7",
         surface: "#181B21",
@@ -944,13 +1068,62 @@ export function buildSpecIrFromEvidence(
     },
     typographySummary: `Display headlines in **${evidence.displayFont}**, UI/body copy in **${evidence.bodyFont}**, and technical metrics in **${evidence.monoFont}** with complete CJK fallback chains.`,
     typography: {
-      "display-md": { fontFamily: evidence.displayFont, substitute: "Plus Jakarta Sans", fontSize: "34px", fontWeight: 600, lineHeight: "40px", letterSpacing: "-0.7px" },
-      "headline-lg": { fontFamily: evidence.displayFont, substitute: "Plus Jakarta Sans", fontSize: "22px", fontWeight: 600, lineHeight: "28px", letterSpacing: "-0.4px" },
-      "headline-md": { fontFamily: evidence.displayFont, substitute: "Plus Jakarta Sans", fontSize: "18px", fontWeight: 600, lineHeight: "24px", letterSpacing: "-0.25px" },
-      "title-md": { fontFamily: evidence.bodyFont, substitute: "Inter", fontSize: "14px", fontWeight: 600, lineHeight: "20px", letterSpacing: "-0.1px" },
-      "body-md": { fontFamily: evidence.bodyFont, substitute: "Inter", fontSize: "14px", fontWeight: 400, lineHeight: "21px", letterSpacing: "0px" },
-      "label-lg": { fontFamily: evidence.bodyFont, substitute: "Inter", fontSize: "13px", fontWeight: 500, lineHeight: "18px", letterSpacing: "0px" },
-      "mono-sm": { fontFamily: evidence.monoFont, substitute: "JetBrains Mono", fontSize: "12px", fontWeight: 400, lineHeight: "18px", letterSpacing: "0px" },
+      "display-md": {
+        fontFamily: evidence.displayFont,
+        substitute: "Plus Jakarta Sans",
+        fontSize: evidence.measuredTypography?.h1Size || "48px",
+        fontWeight: evidence.measuredTypography?.h1Weight || 600,
+        lineHeight: evidence.measuredTypography?.h1LineHeight || "1.1",
+        letterSpacing: evidence.measuredTypography?.h1Tracking || "-0.03em",
+      },
+      "headline-lg": {
+        fontFamily: evidence.displayFont,
+        substitute: "Plus Jakarta Sans",
+        fontSize: evidence.measuredTypography?.h2Size || "32px",
+        fontWeight: evidence.measuredTypography?.h2Weight || 600,
+        lineHeight: "1.18",
+        letterSpacing: "-0.02em",
+      },
+      "headline-md": {
+        fontFamily: evidence.displayFont,
+        substitute: "Plus Jakarta Sans",
+        fontSize: "20px",
+        fontWeight: 600,
+        lineHeight: "1.3",
+        letterSpacing: "-0.015em",
+      },
+      "title-md": {
+        fontFamily: evidence.bodyFont,
+        substitute: "Inter",
+        fontSize: "15px",
+        fontWeight: 600,
+        lineHeight: "1.4",
+        letterSpacing: "-0.01em",
+      },
+      "body-md": {
+        fontFamily: evidence.bodyFont,
+        substitute: "Inter",
+        fontSize: evidence.measuredTypography?.bodySize || "15px",
+        fontWeight: 400,
+        lineHeight: evidence.measuredTypography?.bodyLineHeight || "1.6",
+        letterSpacing: "0px",
+      },
+      "label-lg": {
+        fontFamily: evidence.bodyFont,
+        substitute: "Inter",
+        fontSize: "13px",
+        fontWeight: 500,
+        lineHeight: "1.45",
+        letterSpacing: "0px",
+      },
+      "mono-sm": {
+        fontFamily: evidence.monoFont,
+        substitute: "JetBrains Mono",
+        fontSize: "12px",
+        fontWeight: 400,
+        lineHeight: "1.5",
+        letterSpacing: "0px",
+      },
     },
     layoutSummary: `4px spatial rhythm tuned for ${density} density (${evidence.composition?.gridSystem ?? "12-column"} grid, ${evidence.composition?.heroArchetype ?? "editorial-left"} hero, ${evidence.composition?.heroRestraint ?? "balanced"} restraint).`,
     spacing: {
@@ -967,17 +1140,38 @@ export function buildSpecIrFromEvidence(
       heroArchetype: isDark ? "workbench-preview" : "editorial-left",
       heroAlignment: "left",
       heroRestraint: isDark ? "minimal-quiet" : "balanced",
-      whitespaceRatio: density === "airy" ? "generous-gallery" : density === "compact" ? "compact-dense" : "balanced-editorial",
-      sectionRhythm: "3x-4x card padding between major bands; alternate focal showcase and asymmetric grids",
+      whitespaceRatio:
+        density === "airy"
+          ? "generous-gallery"
+          : density === "compact"
+            ? "compact-dense"
+            : "balanced-editorial",
+      sectionRhythm:
+        "3x-4x card padding between major bands; alternate focal showcase and asymmetric grids",
       maxContentWidth: "1200px",
       navPattern: "minimal-pill-cta",
     },
     elevationSummary: `Multi-plane elevation pairing ${borderHex} structural hairlines with ${evidence.hasBackdropBlur ? "translucent frosted blur and" : ""} layered diffused ambient shadows.`,
     surfaceLevels: [
       { level: 0, name: "Canvas Ground", value: canvasHex, purpose: "Main viewport background" },
-      { level: 1, name: "Primary Surface", value: surfaceHex, purpose: "Cards, panels, and structured containers" },
-      { level: 2, name: "Elevated / Interactive", value: evidence.hasBackdropBlur ? "translucent + blur(20px)" : borderHex, purpose: "Floating toolbars, hover surfaces, and modals" },
-      { level: 3, name: "Primary Action", value: primaryHex, purpose: "Primary buttons and active selection anchors" },
+      {
+        level: 1,
+        name: "Primary Surface",
+        value: surfaceHex,
+        purpose: "Cards, panels, and structured containers",
+      },
+      {
+        level: 2,
+        name: "Elevated / Interactive",
+        value: evidence.hasBackdropBlur ? "translucent + blur(20px)" : borderHex,
+        purpose: "Floating toolbars, hover surfaces, and modals",
+      },
+      {
+        level: 3,
+        name: "Primary Action",
+        value: primaryHex,
+        purpose: "Primary buttons and active selection anchors",
+      },
     ],
     elevation: {
       "flat-border": `0 0 0 1px ${borderHex}`,
@@ -1004,9 +1198,14 @@ export function buildSpecIrFromEvidence(
           : "inset 0 1px 0 rgba(255, 255, 255, 0.92)",
       },
       "shadow-craft": {
-        "contact-layer": isDark ? "0 2px 6px rgba(0, 0, 0, 0.45)" : "0 1px 2px rgba(12, 18, 24, 0.04)",
-        "ambient-layer": isDark ? "0 18px 48px rgba(0, 0, 0, 0.58)" : "0 14px 36px rgba(12, 18, 24, 0.06)",
-        "tint-rule": "tint shadows subtly with canvas hue; avoid muddy flat single-layer black shadows",
+        "contact-layer": isDark
+          ? "0 2px 6px rgba(0, 0, 0, 0.45)"
+          : "0 1px 2px rgba(12, 18, 24, 0.04)",
+        "ambient-layer": isDark
+          ? "0 18px 48px rgba(0, 0, 0, 0.58)"
+          : "0 14px 36px rgba(12, 18, 24, 0.06)",
+        "tint-rule":
+          "tint shadows subtly with canvas hue; avoid muddy flat single-layer black shadows",
       },
       "asset-icon-finish": {
         "nav-icons": "16px crisp unified vector icon family (zero system color emojis)",
@@ -1025,7 +1224,10 @@ export function buildSpecIrFromEvidence(
     craftSummary:
       "Numerical craft discipline ensuring single focal display weight per viewport, cohesive proximity clustering, real micro-affordances, and seamless cross-PRD adaptability.",
     craft: {
-      "focal-hierarchy": { "max-display-anchors-per-viewport": 1, "secondary-metric-size": "18px–24px" },
+      "focal-hierarchy": {
+        "max-display-anchors-per-viewport": 1,
+        "secondary-metric-size": "18px–24px",
+      },
       "proximity-rhythm": {
         "intra-group-gap": "8px–12px",
         "card-grid-gap": "12px–16px",
@@ -1043,10 +1245,12 @@ export function buildSpecIrFromEvidence(
       },
       "icon-craft": {
         "nav-icon-style": "16px unified monochrome/duotone vector set",
-        "required-micro-affordances": "high-contrast count badges, fold chevrons, aligned column headers, subtle status dots",
+        "required-micro-affordances":
+          "high-contrast count badges, fold chevrons, aligned column headers, subtle status dots",
       },
       "asset-generation-boundary": {
-        "use-studio-images-for": "hero emblems, 3D micro-icons, portraits, and editorial photography",
+        "use-studio-images-for":
+          "hero emblems, 3D micro-icons, portraits, and editorial photography",
         "never-fake-with-stick-svg": true,
       },
     },
@@ -1069,12 +1273,25 @@ export function buildSpecIrFromEvidence(
     ],
     motionSummary: `Measured ${evidence.motionMs}ms \`${evidence.motionCurve}\` state feedback; animate only \`transform\`, \`opacity\`, and \`box-shadow\`.`,
     motion: {
-      "state-change": { duration: `${evidence.motionMs}ms`, delay: "0ms", timingFunction: evidence.motionCurve },
-      "surface-enter": { duration: "240ms", delay: "0ms", timingFunction: "cubic-bezier(0.2, 0, 0, 1)" },
-      "surface-exit": { duration: "150ms", delay: "0ms", timingFunction: "cubic-bezier(0.3, 0, 1, 1)" },
+      "state-change": {
+        duration: `${evidence.motionMs}ms`,
+        delay: "0ms",
+        timingFunction: evidence.motionCurve,
+      },
+      "surface-enter": {
+        duration: "240ms",
+        delay: "0ms",
+        timingFunction: "cubic-bezier(0.2, 0, 0, 1)",
+      },
+      "surface-exit": {
+        duration: "150ms",
+        delay: "0ms",
+        timingFunction: "cubic-bezier(0.3, 0, 1, 1)",
+      },
     },
     imagerySummary: `Clean borderless ${evidence.radii.image} rounded visual framing paired with unified vector iconography and zero system emojis.`,
-    voiceSummary: "Clear, concise UI copy with short 1–3 word action labels and tabular numeric alignment.",
+    voiceSummary:
+      "Clear, concise UI copy with short 1–3 word action labels and tabular numeric alignment.",
     dos: [
       `Keep ${canvasHex} canvas and ${surfaceHex} cards clearly separated with consistent ${evidence.radii.card} card radii.`,
       "Maintain a single `display-md` focal headline per viewport and keep all pill controls single-line (`nowrap`).",
@@ -1090,6 +1307,379 @@ export function buildSpecIrFromEvidence(
     colorFidelityScore: 25,
   };
 }
+
+/**
+ * Renders a unified Loom DESIGN.md v3.0 specification directly from real extracted DOM/image evidence.
+ * Used identically across URL extraction, Image extraction, and curated market rebuilds.
+ */
+export function renderDesignSystemV3Markdown(
+  evidence: ExtractedDesignEvidence,
+  options?: {
+    readonly name?: string;
+    readonly liveUrl?: string;
+    readonly tags?: readonly string[];
+  },
+): string {
+  const name = cleanSystemName(options?.name || evidence.title, evidence.source);
+  const isDark = evidence.polarity === "dark";
+  const polarity: "dark" | "light" = isDark ? "dark" : "light";
+  const liveUrl =
+    options?.liveUrl || (/^https?:\/\//i.test(evidence.source) ? evidence.source : undefined);
+  const canvasHex = evidence.canvasColor.toUpperCase();
+  const surfaceHex = evidence.surfaceColor.toUpperCase();
+  const surfaceElevated = isDark
+    ? mixHex(surfaceHex, "#FFFFFF", 0.08)
+    : mixHex(surfaceHex, "#000000", 0.04);
+  const inkHex = evidence.inkColor.toUpperCase();
+  const inkMuted = evidence.secondaryInkColor.toUpperCase();
+  const primaryHex = evidence.primaryColor.toUpperCase();
+  const onPrimary =
+    contrastHex("#FFFFFF", primaryHex) >= contrastHex("#0A0B0E", primaryHex)
+      ? "#FFFFFF"
+      : "#0A0B0E";
+  const borderHex = evidence.borderColor.toUpperCase();
+  const accent1 = (evidence.accentColors[0] || primaryHex).toUpperCase();
+  const accent2 = evidence.accentColors[1]?.toUpperCase();
+  const heroGradient = evidence.heroGradients?.[0];
+
+  const h1Size = evidence.measuredTypography?.h1Size || "56px";
+  const h1Weight = evidence.measuredTypography?.h1Weight || 600;
+  const h1LineHeight = evidence.measuredTypography?.h1LineHeight || "1.08";
+  const h1Tracking = evidence.measuredTypography?.h1Tracking || "-0.03em";
+  const h2Size = evidence.measuredTypography?.h2Size || "36px";
+  const h2Weight = evidence.measuredTypography?.h2Weight || 600;
+  const bodySize = evidence.measuredTypography?.bodySize || "16px";
+  const bodyLineHeight = evidence.measuredTypography?.bodyLineHeight || "1.6";
+
+  const comp = evidence.composition;
+  const motionSig = evidence.motionSignals;
+  const motionTier: 0 | 1 | 2 | 3 = (
+    motionSig?.hasCanvas && motionSig?.hasVideo
+      ? 3
+      : motionSig?.hasCanvas || motionSig?.hasVideo
+        ? 2
+        : (motionSig?.keyframesCount ?? 0) >= 6
+          ? 2
+          : evidence.motionMs <= 220
+            ? 1
+            : 0
+  ) as 0 | 1 | 2 | 3;
+  const motionTierLabel =
+    motionTier === 3
+      ? "Tier 3 — 电影感视差（Cinematic Scroll）"
+      : motionTier === 2
+        ? "Tier 2 — 流畅滚动叙事（Fluid Narrative）"
+        : motionTier === 1
+          ? "Tier 1 — 精密微交互（Precision Native）"
+          : "Tier 0 — 克制静止（Editorial Calm）";
+
+  const styleTag = evidence.hasBackdropBlur
+    ? isDark
+      ? "暗黑光影"
+      : "液态玻璃"
+    : isDark
+      ? "暗黑光影"
+      : "极简留白";
+  const layoutTag =
+    comp?.gridSystem === "bento-modular"
+      ? "Bento 网格"
+      : comp?.heroAlignment === "center"
+        ? "居中聚焦"
+        : "左右分栏";
+  const moodTag = isDark ? "暗黑" : "浅色";
+  const mergedTags = Array.from(
+    new Set([...(options?.tags ?? []), moodTag, styleTag, layoutTag]),
+  ).slice(0, 8);
+
+  const mediaRoleMap: Record<string, string> = {
+    "full-bleed": "全屏沉浸式底图/视频铺底，主标题与 CTA 叠于高对比安全区之上",
+    "behind-text": "居中标题背后铺设柔和氛围光效/视觉层，主体画面自然融入底色",
+    "split-right": "首屏采用左右不对称分栏，左侧精炼排版，右侧承载主视觉画面",
+    "below-hero": "首屏上半区极简标题与单主 CTA，下半区居中悬浮 16:10 产品演示视窗",
+    none: "以大字排印与留白为主角，少量克制图形作为视觉锚点",
+  };
+  const heroMediaDesc = mediaRoleMap[evidence.heroMediaRole || "none"] || mediaRoleMap.none;
+
+  const materialMetaphor = evidence.hasBackdropBlur
+    ? isDark
+      ? "暗黑磨砂玻璃 + 精细 1px 顶边高光"
+      : "柔和毛玻璃浮层 + 浅雾画布"
+    : isDark
+      ? "深邃哑光暗面 + 细线结构边框"
+      : "干爽编辑纸面 + 克制微投影";
+
+  const mainShadow =
+    evidence.shadows[0] ||
+    (isDark ? "0 16px 40px rgba(0, 0, 0, 0.48)" : "0 8px 24px rgba(12, 18, 24, 0.06)");
+
+  const isImageOnly = evidence.modality === "image";
+  const fontEvidence = isImageOnly ? "visual-estimate" : "live-surface-use";
+  const surfaceLow = isDark ? mixHex(canvasHex, surfaceHex, 0.4) : mixHex(canvasHex, "#FFFFFF", 0.5);
+  const surfaceHigh = surfaceElevated;
+  const primaryHover = isDark ? mixHex(primaryHex, "#FFFFFF", 0.14) : mixHex(primaryHex, "#000000", 0.14);
+
+  return [
+    "---",
+    'version: "alpha"',
+    'schema: "loom.design-system/v4"',
+    `name: ${JSON.stringify(name)}`,
+    `description: ${JSON.stringify(`${isDark ? "Dark" : "Light"} ${styleTag} design system anchored on ${canvasHex} canvas, ${surfaceHex} surfaces, ${inkHex} primary ink, and ${evidence.displayFont} display typography.`)}`,
+    `modality: ${JSON.stringify(evidence.modality)}`,
+    ...(liveUrl ? [`liveUrl: ${JSON.stringify(liveUrl)}`] : []),
+    `polarity: ${JSON.stringify(polarity)}`,
+    `motionTier: ${motionTier}`,
+    "facets:",
+    `  domain: [${JSON.stringify(evidence.modality === "web" ? "品牌官网" : "产品落地页")}]`,
+    `  style: [${JSON.stringify(styleTag)}]`,
+    `  layout: [${JSON.stringify(layoutTag)}]`,
+    `  mood: [${JSON.stringify(moodTag)}, ${JSON.stringify(isDark ? "科技精密" : "克制精密")}]`,
+    '  pageType: ["产品落地页"]',
+    `tags: [${mergedTags.map((t) => JSON.stringify(t)).join(", ")}]`,
+    "",
+    "colors:",
+    `  background: ${JSON.stringify(canvasHex)}`,
+    `  on-background: ${JSON.stringify(inkHex)}`,
+    `  surface: ${JSON.stringify(surfaceHex)}`,
+    `  surface-container-lowest: ${JSON.stringify(canvasHex)}`,
+    `  surface-container-low: ${JSON.stringify(surfaceLow)}`,
+    `  surface-container: ${JSON.stringify(surfaceHex)}`,
+    `  surface-container-high: ${JSON.stringify(surfaceHigh)}`,
+    `  on-surface: ${JSON.stringify(inkHex)}`,
+    `  on-surface-variant: ${JSON.stringify(inkMuted)}`,
+    `  primary: ${JSON.stringify(primaryHex)}`,
+    `  on-primary: ${JSON.stringify(onPrimary)}`,
+    `  primary-hover: ${JSON.stringify(primaryHover)}`,
+    `  secondary: ${JSON.stringify(inkMuted)}`,
+    `  accent-1: ${JSON.stringify(accent1)}`,
+    ...(accent2 ? [`  accent-2: ${JSON.stringify(accent2)}`] : []),
+    `  outline: ${JSON.stringify(borderHex)}`,
+    `  outline-variant: ${JSON.stringify(borderHex)}`,
+    `  hairline: ${JSON.stringify(borderHex)}`,
+    ...(heroGradient ? [`  hero-gradient: ${JSON.stringify(heroGradient)}`] : []),
+    "",
+    "typography:",
+    "  display-xl:",
+    `    fontFamily: ${JSON.stringify(`${evidence.displayFont}, Noto Sans SC, sans-serif`)}`,
+    `    fontSize: ${JSON.stringify(h1Size)}`,
+    `    fontWeight: ${h1Weight}`,
+    `    lineHeight: ${h1LineHeight}`,
+    `    letterSpacing: ${JSON.stringify(h1Tracking)}`,
+    "  headline-lg:",
+    `    fontFamily: ${JSON.stringify(`${evidence.displayFont}, Noto Sans SC, sans-serif`)}`,
+    `    fontSize: ${JSON.stringify(h2Size)}`,
+    `    fontWeight: ${h2Weight}`,
+    "    lineHeight: 1.18",
+    '    letterSpacing: "-0.02em"',
+    "  body-md:",
+    `    fontFamily: ${JSON.stringify(`${evidence.bodyFont}, PingFang SC, sans-serif`)}`,
+    `    fontSize: ${JSON.stringify(bodySize)}`,
+    "    fontWeight: 400",
+    `    lineHeight: ${bodyLineHeight}`,
+    '    letterSpacing: "0em"',
+    "  label-sm:",
+    `    fontFamily: ${JSON.stringify(`${evidence.bodyFont}, Inter, sans-serif`)}`,
+    '    fontSize: "13px"',
+    "    fontWeight: 500",
+    "    lineHeight: 1.40",
+    '    letterSpacing: "0.02em"',
+    "  mono-xs:",
+    `    fontFamily: ${JSON.stringify(`${evidence.monoFont}, JetBrains Mono, monospace`)}`,
+    '    fontSize: "12px"',
+    "    fontWeight: 400",
+    "    lineHeight: 1.50",
+    '    letterSpacing: "0.02em"',
+    "",
+    "fonts:",
+    "  roles:",
+    `    display: ${JSON.stringify(evidence.displayFont)}`,
+    `    body: ${JSON.stringify(evidence.bodyFont)}`,
+    `    mono: ${JSON.stringify(evidence.monoFont)}`,
+    "  faces:",
+    `    ${JSON.stringify(evidence.displayFont)}:`,
+    '      scripts: ["latin"]',
+    `      evidence: [${JSON.stringify(fontEvidence)}]`,
+    '      distribution: "unresolved"',
+    '      note: "Primary display typeface captured from source surface."',
+    "      substitutes:",
+    '        han-hans: { family: "Noto Sans SC", provider: "google", label: "substitute — not the brand face" }',
+    "  safeDefaults:",
+    '    latin: ["Inter", "Helvetica Neue"]',
+    '    han-hans: ["PingFang SC", "Noto Sans SC"]',
+    "",
+    "typesetting:",
+    "  han-hans:",
+    '    wordBreak: "normal"',
+    '    lineBreak: "strict"',
+    '    punctuation: { compression: "none", hanging: "allow-end" }',
+    '    interScriptSpacing: "autospace"',
+    "    tracking: { display: { emMin: -0.025, emMax: -0.015 }, body: { em: 0.005 } }",
+    "    leading: { displayMin: 1.06, displayMax: 1.14, bodyMin: 1.60, bodyMax: 1.72 }",
+    '    numerals: "tabular"',
+    '    writingMode: "horizontal-tb"',
+    "",
+    "rounded:",
+    '  none: "0px"',
+    '  sm: "6px"',
+    `  md: ${JSON.stringify(evidence.radii.button)}`,
+    `  lg: ${JSON.stringify(evidence.radii.card)}`,
+    `  image: ${JSON.stringify(evidence.radii.image)}`,
+    '  full: "9999px"',
+    "",
+    "spacing:",
+    '  unit: "8px"',
+    `  container-max: ${JSON.stringify(comp?.maxContentWidth || "1200px")}`,
+    '  margin-desktop: "32px"',
+    '  margin-tablet: "24px"',
+    '  margin-mobile: "16px"',
+    '  gutter: "20px"',
+    '  section-gap: "112px"',
+    '  touch-min: "44px"',
+    "",
+    "motion:",
+    `  micro: { duration: ${JSON.stringify(`${evidence.motionMs}ms`)}, delay: "0ms", timingFunction: ${JSON.stringify(evidence.motionCurve)} }`,
+    '  reveal: { duration: "480ms", delay: "0ms", timingFunction: "cubic-bezier(0.22, 1, 0.36, 1)" }',
+    "",
+    "components:",
+    "  button-primary:",
+    '    backgroundColor: "{colors.primary}"',
+    '    textColor: "{colors.on-primary}"',
+    '    typography: "{typography.body-md}"',
+    '    rounded: "{rounded.md}"',
+    '    height: "42px"',
+    '    padding: "0 18px"',
+    "  button-primary-hover:",
+    '    backgroundColor: "{colors.primary-hover}"',
+    "  button-secondary:",
+    '    backgroundColor: "{colors.surface-container-high}"',
+    '    textColor: "{colors.on-surface}"',
+    '    borderColor: "{colors.outline-variant}"',
+    '    typography: "{typography.body-md}"',
+    '    rounded: "{rounded.md}"',
+    '    height: "42px"',
+    "  card-surface:",
+    '    backgroundColor: "{colors.surface}"',
+    '    textColor: "{colors.on-surface}"',
+    '    borderColor: "{colors.outline-variant}"',
+    '    rounded: "{rounded.lg}"',
+    '    padding: "24px"',
+    "  input-field:",
+    '    backgroundColor: "{colors.surface}"',
+    '    textColor: "{colors.on-surface}"',
+    '    borderColor: "{colors.outline-variant}"',
+    '    typography: "{typography.body-md}"',
+    `    rounded: ${JSON.stringify(evidence.radii.input)}`,
+    '    height: "42px"',
+    "---",
+    "",
+    "## 1. Brand, Style & Voice",
+    "",
+    `该体系以 ${canvasHex} 为主画布、${surfaceHex} 为承载表面、${inkHex} 为核心字阶，通过 ${materialMetaphor} 与 ${primaryHex} 高对比主操作锚点建立清晰的视觉秩序。`,
+    "",
+    `- **Voice & Tone**: ${isDark ? "克制、精密、偏技术与效率导向的现代界面口吻" : "清晰、克制、现代编辑部风格的陈述口吻"}。`,
+    "- **Content Rules**: 主标题控制在 1–2 行短句，副标题不超过 2 行，按钮动作词保持 2–4 字单行不折行。",
+    "",
+    "## 2. Colors & Surfaces",
+    "",
+    `色彩遵循 “78% ${canvasHex} 主画布 + 14% ${surfaceHex} 承载层 + 5% ${inkHex} 主字阶 + 3% ${accent1} 视觉点缀” 的面积配比。`,
+    "",
+    `- **Canvas & Surface Ladder**: 底色 ${canvasHex} → 低层表面 ${surfaceLow} → 主卡片 ${surfaceHex} → 高阶容器 ${surfaceHigh}。`,
+    `- **Ink & Primary**: 核心文字 ${inkHex}，次级文字 ${inkMuted}，主交互填充 ${primaryHex} 配前景色 ${onPrimary}。`,
+    `- **Hairlines**: 统一使用 ${borderHex} 极细结构线界定分区。`,
+    "",
+    "## 3. Typography & CJK Typesetting",
+    "",
+    "### Font Family, Substitutes & Safe Defaults",
+    "",
+    `- **1. Brand Face**: 展示与标题采用 \`${evidence.displayFont}\`，正文采用 \`${evidence.bodyFont}\`，元数据采用 \`${evidence.monoFont}\`（证据级别：\`${fontEvidence}\`）。`,
+    "- **2. Substitute (CJK)**: 中文推荐 `Noto Sans SC` 400 / 500 / 600（`substitute — not the brand face`）。",
+    "- **3. Safe Default**: 欧文优先回退栈 `Inter, Helvetica Neue, PingFang SC, Noto Sans SC, sans-serif`。",
+    "",
+    "### Hierarchy",
+    "",
+    "| Token | Size | Weight | Line Height | Letter Spacing | Use |",
+    "| :--- | :---: | :---: | :---: | :---: | :--- |",
+    `| \`{typography.display-xl}\` | \`${h1Size}\` | \`${h1Weight}\` | \`${h1LineHeight}\` | \`${h1Tracking}\` | 首屏核心大标题 |`,
+    `| \`{typography.headline-lg}\` | \`${h2Size}\` | \`${h2Weight}\` | \`1.18\` | \`-0.02em\` | 中段章节主标 |`,
+    `| \`{typography.body-md}\` | \`${bodySize}\` | \`400\` | \`${bodyLineHeight}\` | \`0em\` | 正文与主操作按钮 |`,
+    "| `{typography.label-sm}` | `13px` | `500` | `1.40` | `0.02em` | 导航项与元信息标签 |",
+    "| `{typography.mono-xs}` | `12px` | `400` | `1.50` | `0.02em` | 技术参数、年份与编号 |",
+    "",
+    "### CJK Typesetting & OpenType",
+    "",
+    "- **光学字号与行高补偿**: 中文展示标题按英文标称值的 `0.85×–0.90×` 取值，正文行高保持 `1.60–1.72`；标题启用 `text-wrap: balance` 与 `line-break: strict` 防孤字与标点禁则，数字列开启 `tabular-nums`。",
+    "",
+    "## 4. Layout & Full-Site Cadence",
+    "",
+    `- **留白哲学**: 采用 \`8px\` 基础间距与 \`${comp?.maxContentWidth || "1200px"}\` 最大版心，保持 ${comp?.whitespaceRatio === "generous-gallery" ? ">= 50% 画廊级负空间" : ">= 40% 平衡编辑留白"}。`,
+    `- **Header（顶栏）**: ${motionSig?.hasStickyHeader ? "顶部吸顶半透明单行导航栏" : "顶部轻盈单行导航栏"}，${comp?.navPattern === "minimal-pill-cta" ? "右侧配单颗高对比主按钮" : "精简链接配清晰主操作"}。`,
+    `- **Section 1 · Hero**: ${comp?.heroAlignment === "center" ? "居中聚焦构图" : "左对齐非对称分栏构图"}，${heroMediaDesc}。`,
+    `- **Section 2 · Core Capabilities**: ${comp?.gridSystem === "bento-modular" ? "多栏不对称 Bento 卡片网格展开核心模块" : "清晰分栏或 3 列结构化卡片呈现核心能力"}。`,
+    "- **Section 3 · Proof & Footer**: 精选细节特写或证明带收束，底栏采用清晰分列目录与极简版权行。",
+    "",
+    "## 5. Elevation, Textures & Micro-Craft",
+    "",
+    "| Level | Treatment | Use |",
+    "| :--- | :--- | :--- |",
+    `| \`0 (Base)\` | \`${canvasHex}\`，无投影 | 全站基底画布 |`,
+    `| \`1 (Surface)\` | \`${surfaceHex}\` + \`1px solid ${borderHex}\` | 常规内容卡片与输入容器 |`,
+    `| \`2 (Elevated)\` | \`${surfaceHigh}\` + \`${mainShadow}\` | 浮层、悬停态与强调模块 |`,
+    "",
+    "**单站偏细节工艺指纹（Micro-Craft Fingerprints）**:",
+    `1. **材质工艺**: ${materialMetaphor}，以精确 \`${borderHex}\` 细边维系清晰边界。`,
+    `2. **几何反差**: 卡片圆角 \`${evidence.radii.card}\`、按钮圆角 \`${evidence.radii.button}\`、图片圆角 \`${evidence.radii.image}\` 严格各司其职。`,
+    `3. **视觉锚点**: ${heroMediaDesc}，避免单卡堆叠冗余视觉元素。`,
+    "",
+    "## 6. Shapes & Media Geometry",
+    "",
+    `- **圆角体系**: 卡片 \`${evidence.radii.card}\`、按钮 \`${evidence.radii.button}\`、输入框 \`${evidence.radii.input}\`、配图 \`${evidence.radii.image}\`、胶囊 \`9999px\`。`,
+    "- **图标与图形**: 统一 `1.5px` 细线单色线性矢量图标，视觉高度 `16px–20px`。",
+    "",
+    "## 7. Components & States",
+    "",
+    "### Primary & Secondary Buttons (`button-primary` / `button-secondary`)",
+    `主按钮采用 \`{colors.primary}\` 实底配 \`{colors.on-primary}\` 前景与 \`{rounded.md}\` 圆角，Hover 在 \`${evidence.motionMs}ms\` 内平滑切换至 \`{colors.primary-hover}\`；次按钮采用 \`{colors.surface-container-high}\` 与 \`1px\` 细边。`,
+    "",
+    "### Cards & Inputs (`card-surface` / `input-field`)",
+    `卡片承载于 \`{colors.surface}\` 并以 \`1px solid {colors.outline-variant}\` 界定轮廓；输入框保持 \`42px\` 高度与清晰的键盘焦点边框反馈。`,
+    "",
+    "## 8. Imagery, Edge Framing & Prompt DNA",
+    "",
+    `- **视觉介质**: ${isDark ? "暗调高定产品界面切片或精密光影工业静物" : "明亮干净的编辑静物摄影或工作室质感产品视觉"}。`,
+    `- **边界与出血规则（Edge & Bleed）**: 主视觉统一按 \`${evidence.radii.image}\` 圆角或无框融底方式自然融入 \`${canvasHex}\` 画布，边缘平滑无生硬白边。`,
+    "- **AI 生图风格锚点（去品牌化 Prompt DNA）**:",
+    `  > \`${isDark ? `Refined dark studio editorial visual on seamless matte ${canvasHex} ground, crisp directional rim lighting, subtle ${accent1} optical accent, architectural restraint, ultra-clean composition, no text` : `Clean editorial studio visual on seamless soft ${canvasHex} backdrop, diffused natural daylight, tactile minimal composition with subtle ${accent1} accent, generous negative space, no text`}\``,
+    "",
+    "## 9. Motion",
+    "",
+    `- **动效档位**: ${motionTierLabel}`,
+    `- **Durations & Easings**: 微交互 \`${evidence.motionMs}ms ${evidence.motionCurve}\`，区块滚入显现 \`480ms cubic-bezier(0.22, 1, 0.36, 1)\`（实测信号：\`keyframes:${motionSig?.keyframesCount ?? 0}, video:${Boolean(motionSig?.hasVideo)}, canvas:${Boolean(motionSig?.hasCanvas)}\`）。`,
+    "- **Choreography**: 首屏核心内容首帧直接可见，滚动显现与按钮悬停保持克制顺滑。",
+    "",
+    "## 10. Responsive & Accessibility",
+    "",
+    "| Breakpoint | Width | Key Layout & Type Changes |",
+    "| :--- | :---: | :--- |",
+    `| Desktop | \`>= 1280px\` | 默认 \`${comp?.maxContentWidth || "1200px"}\` 版心与多栏布局 |`,
+    "| Tablet | `1024px` | 外边距收至 `24px`，多列网格折为 2 列 |",
+    "| Mobile | `<= 768px` | 顶栏折叠为抽屉菜单，所有多栏区收为单列，展示大标平滑缩放，触控按钮保持 `>= 44px` |",
+    "",
+    "- **Accessibility**: 原生极性主文字与主按钮满足 WCAG AA（`>= 4.5:1`），所有交互控件支持清晰 `:focus-visible` 焦点环并响应 `prefers-reduced-motion: reduce`。",
+    "",
+    "## 11. Known Gaps",
+    "",
+    `- **原生单极性**: 本规范仅记录实测的 \`${polarity}\` 模式色板，未虚构对侧主题。`,
+    ...(isImageOnly
+      ? [
+          "- **静态图片提取边界**: 基于静态图片采样，未实测运行时悬停态、真实 CSS 动效曲线与页脚结构。",
+        ]
+      : [
+          "- **未观测扩展态**: 复杂多字段表单错误校验态与数据图表色板若未在采样页面出现，均保持留空不臆造。",
+        ]),
+    "",
+  ].join("\n");
+}
+
+export const renderDesignSystemV4Markdown = renderDesignSystemV3Markdown;
 
 export function writeTempMediaFile(
   base64: string,

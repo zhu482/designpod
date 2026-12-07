@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type {
   LoomBotHabitsOverview,
   LoomHabitAnchorAsset,
@@ -11,17 +11,16 @@ import type {
   LoomHabitStyleRuleUpsertInput,
   LoomHabitSynthesizeInput,
   LoomHabitSynthesizeResult,
-  LoomHabitToolItem,
   LoomHabitToolboxActionInput,
+  LoomHabitToolItem,
   LoomHabitVisualBoard,
   LoomHabitVisualBoardUpsertInput,
 } from "@loom/contracts/habits";
-import {
-  isLoomHabitRuleType,
-  LOOM_HABIT_LIMITS,
-  LOOM_HABIT_TYPES,
-} from "@loom/contracts/habits";
+import { isLoomHabitRuleType, LOOM_HABIT_LIMITS, LOOM_HABIT_TYPES } from "@loom/contracts/habits";
 import type { LoomPersonalAsset } from "@loom/contracts/ipc";
+import { writeFileAtomicSync } from "./atomic-fs.js";
+import { readLoomBotDisabledSkillsSync } from "./lifecycle-cleanup.js";
+import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 
 export class LoomBotHabitsError extends Error {
   constructor(
@@ -125,8 +124,26 @@ const INSPIRATION_REF_RE = /参考灵感「([^」]{4,100})」/;
 const SOFT_STYLE_ADJUST_RE =
   /(?:要|更|偏向|换成|做成|希望)(?:精致|精品|极简|高级|复古|手绘|漫画|电影感|日系|国风|留白|清爽|简洁|简单一点)/;
 
+const DEFAULT_HABIT_SCENE_EN: Readonly<Record<string, string>> = {
+  "灵感参考偏好": "Visual Inspiration",
+  "常用视觉参考": "General Visual References",
+  "图像创作": "Image Creation",
+  "演示汇报": "Presentations",
+  "网页与界面": "Web & UI",
+  "文案与表达": "Copy & Writing",
+  "网页视觉品质": "Web Visual Quality",
+  "网页结构": "Web Structure",
+  "风格尝试偏好": "Style Exploration",
+};
+
+export function localizeHabitScene(scene: string, locale?: string | null): string {
+  if (isLoomZhLocale(locale)) return scene;
+  return DEFAULT_HABIT_SCENE_EN[scene] ?? scene;
+}
+
 function extractImplicitPreferenceRule(
   msg: LoomBotHabitUserMessage,
+  locale?: string | null,
 ): LoomHabitRuleProposal | null {
   const text = msg.content.trim();
   // 1. Explicit "参考灵感「...」做同款" signal
@@ -139,8 +156,12 @@ function extractImplicitPreferenceRule(
     if (rawStyle.length >= 4) {
       return {
         type: "image",
-        scene: "灵感参考偏好",
-        text: `生图时偏爱「${rawStyle.slice(0, 60)}」这类视觉质感与氛围`,
+        scene: pickLoomText(locale, "灵感参考偏好", "Visual Inspiration"),
+        text: pickLoomText(
+          locale,
+          `生图时偏爱「${rawStyle.slice(0, 60)}」这类视觉质感与氛围`,
+          `Prefers "${rawStyle.slice(0, 60)}" visual texture and atmosphere for image generation`,
+        ),
         messageId: msg.id,
         quote: text.slice(0, 180),
         at: msg.createdAt,
@@ -154,8 +175,12 @@ function extractImplicitPreferenceRule(
     if (/精致|精品/.test(text) && type === "webpage") {
       return {
         type: "webpage",
-        scene: "网页视觉品质",
-        text: "网页设计偏精致精品路线，注重版式细节与高完成度呈现",
+        scene: pickLoomText(locale, "网页视觉品质", "Web Visual Quality"),
+        text: pickLoomText(
+          locale,
+          "网页设计偏精致精品路线，注重版式细节与高完成度呈现",
+          "Web design favors refined craftsmanship, layout detail, and polished execution",
+        ),
         messageId: msg.id,
         quote: text.slice(0, 180),
         at: msg.createdAt,
@@ -164,8 +189,12 @@ function extractImplicitPreferenceRule(
     if (/简单一点/.test(text) && type === "webpage") {
       return {
         type: "webpage",
-        scene: "网页结构",
-        text: "网页整体保持轻量简洁，图文清晰不堆砌复杂装饰",
+        scene: pickLoomText(locale, "网页结构", "Web Structure"),
+        text: pickLoomText(
+          locale,
+          "网页整体保持轻量简洁，图文清晰不堆砌复杂装饰",
+          "Keep webpages lightweight and clean with clear typography and imagery without clutter",
+        ),
         messageId: msg.id,
         quote: text.slice(0, 180),
         at: msg.createdAt,
@@ -175,8 +204,12 @@ function extractImplicitPreferenceRule(
     if (styleSwap?.[1]) {
       return {
         type,
-        scene: "风格尝试偏好",
-        text: `创作时偏好尝试${styleSwap[1]}的视觉表现`,
+        scene: pickLoomText(locale, "风格尝试偏好", "Style Exploration"),
+        text: pickLoomText(
+          locale,
+          `创作时偏好尝试${styleSwap[1]}的视觉表现`,
+          `Prefers exploring ${styleSwap[1]} visual expression during creation`,
+        ),
         messageId: msg.id,
         quote: text.slice(0, 180),
         at: msg.createdAt,
@@ -236,7 +269,7 @@ function isMeaningfulAssetName(raw: string): boolean {
 function normalizeForSimilarity(raw: string): string {
   return raw
     .toLowerCase()
-    .replace(/[\s，。！？、；：""''（）()【】\[\].,!?;:'"_-]+/g, "")
+    .replace(/[\s，。！？、；：""''（）()【】[\].,!?;:'"_-]+/g, "")
     .trim();
 }
 
@@ -309,7 +342,7 @@ export function buildVisualHabitsAiPrompt(input: {
   });
 
   return [
-    "你是 Loom 创意工作室的资深视觉总监。请结合随附的参考图（若当前模型支持看图）以及下方每张图的元数据（name/style/usage/tags/description/aspect），归纳用户在特定创作场景下真正一致的视觉画风，生成 1~3 组「偏好的画风」建议。",
+    "你是 Open DesignBot 创意工作室的资深视觉总监。请结合随附的参考图（若当前模型支持看图）以及下方每张图的元数据（name/style/usage/tags/description/aspect），归纳用户在特定创作场景下真正一致的视觉画风，生成 1~3 组「偏好的画风」建议。",
     "注意：即使当前模型无法直接查看图片像素，也请充分依据下方元数据中的风格、用途、标签与英文/中文描述做专业中文归纳，绝不要因为无法看图而拒答或返回空数组。",
     "",
     "严格要求：",
@@ -339,7 +372,9 @@ export function parseVisualHabitsAiJson(raw: string): LoomHabitVisualProposal[] 
     const summary = typeof rec.summary === "string" ? rec.summary.trim() : "";
     const avoid = typeof rec.avoid === "string" ? rec.avoid.trim() : "";
     const anchorAssetIds = Array.isArray(rec.anchorAssetIds)
-      ? rec.anchorAssetIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+      ? rec.anchorAssetIds.filter(
+          (id): id is string => typeof id === "string" && id.trim().length > 0,
+        )
       : [];
     if (!scene || !summary) continue;
     out.push({ scene, summary, avoid, anchorAssetIds });
@@ -358,7 +393,7 @@ export function buildRulesHabitsAiPrompt(input: {
   }));
 
   return [
-    "你是 Loom 创意助手的偏好整理专家。请阅读用户最近的对话发言，提炼出**长期可复用的创作规矩与忌口**（用户明确表达的风格偏好、纠偏要求、排版/文案/出图禁区）。",
+    "你是 Open DesignBot 创意助手的偏好整理专家。请阅读用户最近的对话发言，提炼出**长期可复用的创作规矩与忌口**（用户明确表达的风格偏好、纠偏要求、排版/文案/出图禁区）。",
     "",
     "严格要求：",
     "1. 重点提炼两类有价值的偏好：① 明确的跨任务规矩与忌口（如「以后做 PPT 每页不超过 3 个要点」「海报别堆砌大段文字」「文案先说结论」）；② 对话中清晰流露的审美/形态倾向（如多次参考某类灵感风格做同款、明确要求「网页要精致精品」「偏简洁带图」「换成漫画风格」）。",
@@ -396,7 +431,10 @@ export function parseRulesHabitsAiJson(raw: string): LoomHabitRuleProposal[] {
 }
 
 function sanitizeSegment(raw: string): string {
-  const clean = raw.trim().replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 128);
+  const clean = raw
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .slice(0, 128);
   return clean && clean !== "." && clean !== ".." ? clean : "default";
 }
 
@@ -420,10 +458,21 @@ function emptyStoredFile(): StoredBotHabitsFile {
   };
 }
 
-function cleanText(value: unknown, max: number, label: string, required = false): string {
+function cleanText(
+  value: unknown,
+  max: number,
+  labelZh: string,
+  labelEn: string,
+  required = false,
+  locale?: string | null,
+): string {
   const text = typeof value === "string" ? value.trim() : "";
   if (required && !text) {
-    throw new LoomBotHabitsError(400, "INVALID_FIELD", `${label}不能为空`);
+    throw new LoomBotHabitsError(
+      400,
+      "INVALID_FIELD",
+      pickLoomText(locale, `${labelZh}不能为空`, `${labelEn} cannot be empty`),
+    );
   }
   return text.slice(0, max);
 }
@@ -438,7 +487,7 @@ function fingerprint(kind: string, key: string): string {
 function decayWeight(timestamp: number | null, currentNow: number): number {
   if (!timestamp || timestamp <= 0) return 0.5;
   const age = Math.max(0, currentNow - timestamp);
-  return Math.pow(0.5, age / DECAY_HALF_LIFE_MS);
+  return 0.5 ** (age / DECAY_HALF_LIFE_MS);
 }
 
 function inferAspectRatio(width?: number, height?: number): string | null {
@@ -474,21 +523,27 @@ function personalAssetContentUrl(asset: Pick<LoomPersonalAsset, "id" | "thumbnai
 function classifyRuleType(text: string): LoomHabitRuleType {
   const lower = text.toLowerCase();
   if (/(ppt|幻灯片|演示|slide|deck|每页|汇报|大纲|图表)/i.test(lower)) return "slides";
-  if (/(网页|页面|前端|按钮|组件|交互|弹窗|动效|卡片|响应式|布局|webpage|ui|layout|button)/i.test(lower)) return "webpage";
-  if (/(文案|标题|语气|口吻|字数|段落|文章|大白话|黑话|copywriting|tone|writing)/i.test(lower)) return "text";
+  if (
+    /(网页|页面|前端|按钮|组件|交互|弹窗|动效|卡片|响应式|布局|webpage|ui|layout|button)/i.test(
+      lower,
+    )
+  )
+    return "webpage";
+  if (/(文案|标题|语气|口吻|字数|段落|文章|大白话|黑话|copywriting|tone|writing)/i.test(lower))
+    return "text";
   return "image";
 }
 
-function defaultSceneForType(type: LoomHabitRuleType): string {
+function defaultSceneForType(type: LoomHabitRuleType, locale?: string | null): string {
   switch (type) {
     case "image":
-      return "图像创作";
+      return pickLoomText(locale, "图像创作", "Image Creation");
     case "slides":
-      return "演示汇报";
+      return pickLoomText(locale, "演示汇报", "Presentations");
     case "webpage":
-      return "网页与界面";
+      return pickLoomText(locale, "网页与界面", "Web & UI");
     case "text":
-      return "文案与表达";
+      return pickLoomText(locale, "文案与表达", "Copy & Writing");
   }
 }
 
@@ -502,7 +557,11 @@ function extractCompactRuleClause(raw: string): string {
   return hit.slice(0, LOOM_HABIT_LIMITS.maxStyleRuleLength);
 }
 
-export function habitsFilePathForBot(engineDataRoot: string, spaceId: string, botId: string): string {
+export function habitsFilePathForBot(
+  engineDataRoot: string,
+  spaceId: string,
+  botId: string,
+): string {
   return join(
     resolve(engineDataRoot),
     "bot-habits",
@@ -530,27 +589,46 @@ export class LoomBotHabitsStore {
         revision: Number(parsed.revision) || 1,
         updatedAt: Number(parsed.updatedAt) || 0,
         toolbox: {
-          pinnedSkills: Array.isArray(parsed.toolbox?.pinnedSkills) ? parsed.toolbox!.pinnedSkills : [],
-          mutedSkills: Array.isArray(parsed.toolbox?.mutedSkills) ? parsed.toolbox!.mutedSkills : [],
-          pinnedTemplates: Array.isArray(parsed.toolbox?.pinnedTemplates) ? parsed.toolbox!.pinnedTemplates : [],
-          mutedTemplates: Array.isArray(parsed.toolbox?.mutedTemplates) ? parsed.toolbox!.mutedTemplates : [],
-          skillLabels: parsed.toolbox?.skillLabels && typeof parsed.toolbox.skillLabels === "object" ? { ...parsed.toolbox.skillLabels } : {},
-          templateLabels: parsed.toolbox?.templateLabels && typeof parsed.toolbox.templateLabels === "object" ? { ...parsed.toolbox.templateLabels } : {},
+          pinnedSkills: Array.isArray(parsed.toolbox?.pinnedSkills)
+            ? parsed.toolbox!.pinnedSkills
+            : [],
+          mutedSkills: Array.isArray(parsed.toolbox?.mutedSkills)
+            ? parsed.toolbox!.mutedSkills
+            : [],
+          pinnedTemplates: Array.isArray(parsed.toolbox?.pinnedTemplates)
+            ? parsed.toolbox!.pinnedTemplates
+            : [],
+          mutedTemplates: Array.isArray(parsed.toolbox?.mutedTemplates)
+            ? parsed.toolbox!.mutedTemplates
+            : [],
+          skillLabels:
+            parsed.toolbox?.skillLabels && typeof parsed.toolbox.skillLabels === "object"
+              ? { ...parsed.toolbox.skillLabels }
+              : {},
+          templateLabels:
+            parsed.toolbox?.templateLabels && typeof parsed.toolbox.templateLabels === "object"
+              ? { ...parsed.toolbox.templateLabels }
+              : {},
           defaults: {
-            imageRatio: typeof parsed.toolbox?.defaults?.imageRatio === "string" ? parsed.toolbox.defaults.imageRatio : null,
-            exportFormat: typeof parsed.toolbox?.defaults?.exportFormat === "string" ? parsed.toolbox.defaults.exportFormat : null,
+            imageRatio:
+              typeof parsed.toolbox?.defaults?.imageRatio === "string"
+                ? parsed.toolbox.defaults.imageRatio
+                : null,
+            exportFormat:
+              typeof parsed.toolbox?.defaults?.exportFormat === "string"
+                ? parsed.toolbox.defaults.exportFormat
+                : null,
           },
           observedFrequentSkills: Array.isArray(parsed.toolbox?.observedFrequentSkills)
-            ? parsed.toolbox!.observedFrequentSkills
-                .filter(
-                  (item): item is StoredObservedSkill =>
-                    Boolean(
-                      item &&
-                        typeof item === "object" &&
-                        typeof item.id === "string" &&
-                        typeof item.label === "string" &&
-                        typeof item.useCount === "number",
-                    ),
+            ? parsed
+                .toolbox!.observedFrequentSkills.filter((item): item is StoredObservedSkill =>
+                  Boolean(
+                    item &&
+                      typeof item === "object" &&
+                      typeof item.id === "string" &&
+                      typeof item.label === "string" &&
+                      typeof item.useCount === "number",
+                  ),
                 )
                 .slice(0, LOOM_HABIT_LIMITS.maxToolboxSkills)
             : [],
@@ -567,23 +645,29 @@ export class LoomBotHabitsStore {
         },
         visualBoards: Array.isArray(parsed.visualBoards) ? [...parsed.visualBoards] : [],
         styleRules: Array.isArray(parsed.styleRules) ? [...parsed.styleRules] : [],
-        deprecatedFingerprints: Array.isArray(parsed.deprecatedFingerprints) ? [...parsed.deprecatedFingerprints] : [],
-        lastSynthesizedAt: typeof parsed.lastSynthesizedAt === "number" ? parsed.lastSynthesizedAt : null,
+        deprecatedFingerprints: Array.isArray(parsed.deprecatedFingerprints)
+          ? [...parsed.deprecatedFingerprints]
+          : [],
+        lastSynthesizedAt:
+          typeof parsed.lastSynthesizedAt === "number" ? parsed.lastSynthesizedAt : null,
       };
     } catch {
       return emptyStoredFile();
     }
   }
 
-  private writeFile(spaceId: string, botId: string, state: StoredBotHabitsFile): StoredBotHabitsFile {
+  private writeFile(
+    spaceId: string,
+    botId: string,
+    state: StoredBotHabitsFile,
+  ): StoredBotHabitsFile {
     const next: StoredBotHabitsFile = {
       ...state,
       revision: (state.revision || 1) + 1,
       updatedAt: this.now(),
     };
     const filePath = habitsFilePathForBot(this.engineDataRoot, spaceId, botId);
-    mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, JSON.stringify(next, null, 2), "utf8");
+    writeFileAtomicSync(filePath, JSON.stringify(next, null, 2));
     return next;
   }
 
@@ -613,7 +697,12 @@ export class LoomBotHabitsStore {
     }));
   }
 
-  overview(spaceId: string, botId: string, ctx: LoomBotHabitsContext): LoomBotHabitsOverview {
+  overview(
+    spaceId: string,
+    botId: string,
+    ctx: LoomBotHabitsContext,
+    locale?: string | null,
+  ): LoomBotHabitsOverview {
     const stored = this.readFile(spaceId, botId);
     const currentNow = this.now();
     const activeAssets = ctx.assets.filter((a) => !a.deletedAt);
@@ -636,7 +725,10 @@ export class LoomBotHabitsStore {
         score: nextScore,
         useCount: nextUse,
         savedCount: existing?.savedCount ?? 0,
-        lastUsedAt: lastUsedAt && (!existing?.lastUsedAt || lastUsedAt > existing.lastUsedAt) ? lastUsedAt : (existing?.lastUsedAt ?? null),
+        lastUsedAt:
+          lastUsedAt && (!existing?.lastUsedAt || lastUsedAt > existing.lastUsedAt)
+            ? lastUsedAt
+            : (existing?.lastUsedAt ?? null),
         pinned: stored.toolbox.pinnedSkills.includes(cleanId),
         muted: stored.toolbox.mutedSkills.includes(cleanId),
       });
@@ -670,10 +762,15 @@ export class LoomBotHabitsStore {
         label: stored.toolbox.templateLabels[cleanId] || label || cleanId,
         kind: "template",
         assetKind: existing?.assetKind ?? assetKind,
-        score: Number(((existing?.score ?? 0) + (useCount * 1 + savedCount * 3) * weight).toFixed(2)),
+        score: Number(
+          ((existing?.score ?? 0) + (useCount * 1 + savedCount * 3) * weight).toFixed(2),
+        ),
         useCount: (existing?.useCount ?? 0) + useCount,
         savedCount: (existing?.savedCount ?? 0) + savedCount,
-        lastUsedAt: lastUsedAt && (!existing?.lastUsedAt || lastUsedAt > existing.lastUsedAt) ? lastUsedAt : (existing?.lastUsedAt ?? null),
+        lastUsedAt:
+          lastUsedAt && (!existing?.lastUsedAt || lastUsedAt > existing.lastUsedAt)
+            ? lastUsedAt
+            : (existing?.lastUsedAt ?? null),
         pinned: stored.toolbox.pinnedTemplates.includes(cleanId),
         muted: stored.toolbox.mutedTemplates.includes(cleanId),
       });
@@ -681,7 +778,10 @@ export class LoomBotHabitsStore {
 
     for (const asset of activeAssets) {
       const useInfo = ctx.assetUseCounts?.get(asset.id);
-      const isTemplateLike = asset.kind === "slides" || asset.kind === "webpage" || asset.tags.some((t) => /模板|template/i.test(t));
+      const isTemplateLike =
+        asset.kind === "slides" ||
+        asset.kind === "webpage" ||
+        asset.tags.some((t) => /模板|template/i.test(t));
       if (!isTemplateLike) continue;
       if ((useInfo?.count ?? 0) > 0 || asset.favorite || (asset.rating ?? 0) >= 4) {
         touchTemplate(
@@ -695,10 +795,12 @@ export class LoomBotHabitsStore {
       }
     }
     for (const id of stored.toolbox.pinnedTemplates) {
-      if (!templateMap.has(id)) touchTemplate(id, stored.toolbox.templateLabels[id] || id, null, 0, 0, currentNow);
+      if (!templateMap.has(id))
+        touchTemplate(id, stored.toolbox.templateLabels[id] || id, null, 0, 0, currentNow);
     }
     for (const id of stored.toolbox.mutedTemplates) {
-      if (!templateMap.has(id)) touchTemplate(id, stored.toolbox.templateLabels[id] || id, null, 0, 0, null);
+      if (!templateMap.has(id))
+        touchTemplate(id, stored.toolbox.templateLabels[id] || id, null, 0, 0, null);
     }
 
     const sortTools = (items: LoomHabitToolItem[]) =>
@@ -710,17 +812,27 @@ export class LoomBotHabitsStore {
 
     const allSkills = [...skillMap.values()];
     const allTemplates = [...templateMap.values()];
-    const skills = sortTools(allSkills.filter((i) => !i.muted)).slice(0, LOOM_HABIT_LIMITS.maxToolboxSkills);
+    const skills = sortTools(allSkills.filter((i) => !i.muted)).slice(
+      0,
+      LOOM_HABIT_LIMITS.maxToolboxSkills,
+    );
     const mutedSkills = sortTools(allSkills.filter((i) => i.muted));
-    const templates = sortTools(allTemplates.filter((i) => !i.muted)).slice(0, LOOM_HABIT_LIMITS.maxToolboxTemplates);
+    const templates = sortTools(allTemplates.filter((i) => !i.muted)).slice(
+      0,
+      LOOM_HABIT_LIMITS.maxToolboxTemplates,
+    );
     const mutedTemplates = sortTools(allTemplates.filter((i) => i.muted));
 
     // Infer aspect ratio from certified images
     const ratioCounts = new Map<string, number>();
     for (const img of certifiedImages) {
       const latest = img.versions.at(-1);
-      const inferred = inferAspectRatio(latest?.imageMetadata?.width, latest?.imageMetadata?.height);
-      if (inferred) ratioCounts.set(inferred, (ratioCounts.get(inferred) ?? 0) + (img.favorite ? 2 : 1));
+      const inferred = inferAspectRatio(
+        latest?.imageMetadata?.width,
+        latest?.imageMetadata?.height,
+      );
+      if (inferred)
+        ratioCounts.set(inferred, (ratioCounts.get(inferred) ?? 0) + (img.favorite ? 2 : 1));
     }
     const inferredRatio = [...ratioCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     const inferredExportFormat =
@@ -730,6 +842,7 @@ export class LoomBotHabitsStore {
     const certById = new Map(certifiedImages.map((img) => [img.id, img]));
     const visualBoards: LoomHabitVisualBoard[] = stored.visualBoards.map((board) => ({
       ...board,
+      scene: localizeHabitScene(board.scene, locale),
       anchorAssets: board.anchorAssets
         .map((anchor) => {
           const live = certById.get(anchor.assetId);
@@ -744,6 +857,13 @@ export class LoomBotHabitsStore {
         })
         .slice(0, LOOM_HABIT_LIMITS.maxAnchorsPerBoard),
     }));
+
+    const localizedRules: LoomHabitStyleRule[] = isLoomZhLocale(locale)
+      ? stored.styleRules
+      : stored.styleRules.map((rule) => ({
+          ...rule,
+          scene: localizeHabitScene(rule.scene, locale),
+        }));
 
     const pendingBoards = visualBoards.filter((b) => b.status === "pending");
     const confirmedBoards = visualBoards.filter((b) => b.status === "confirmed");
@@ -764,7 +884,8 @@ export class LoomBotHabitsStore {
     const previewThumbnails: string[] = [];
     for (const board of confirmedBoards) {
       for (const anchor of board.anchorAssets) {
-        if (!previewThumbnails.includes(anchor.contentUrl)) previewThumbnails.push(anchor.contentUrl);
+        if (!previewThumbnails.includes(anchor.contentUrl))
+          previewThumbnails.push(anchor.contentUrl);
         if (previewThumbnails.length >= LOOM_HABIT_LIMITS.maxPreviewThumbnails) break;
       }
       if (previewThumbnails.length >= LOOM_HABIT_LIMITS.maxPreviewThumbnails) break;
@@ -797,7 +918,7 @@ export class LoomBotHabitsStore {
         },
       },
       visualBoards,
-      styleRules: stored.styleRules,
+      styleRules: localizedRules,
       summary: {
         pendingCount: pendingBoards.length + pendingRules.length,
         pendingBoardsCount: pendingBoards.length,
@@ -832,7 +953,9 @@ export class LoomBotHabitsStore {
 
     const prevFrequentJson = JSON.stringify(state.toolbox.observedFrequentSkills ?? []);
     const nextFrequentJson = JSON.stringify(nextFrequent);
-    const prevDefJson = JSON.stringify(state.toolbox.observedDefaults ?? { imageRatio: null, exportFormat: null });
+    const prevDefJson = JSON.stringify(
+      state.toolbox.observedDefaults ?? { imageRatio: null, exportFormat: null },
+    );
     const nextDefJson = JSON.stringify(nextObservedDefaults);
 
     if (prevFrequentJson === nextFrequentJson && prevDefJson === nextDefJson) {
@@ -842,32 +965,46 @@ export class LoomBotHabitsStore {
     state.toolbox.observedFrequentSkills = nextFrequent;
     state.toolbox.observedDefaults = nextObservedDefaults;
     const filePath = habitsFilePathForBot(this.engineDataRoot, spaceId, botId);
-    mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, JSON.stringify(state, null, 2), "utf8");
+    writeFileAtomicSync(filePath, JSON.stringify(state, null, 2));
   }
 
-  updateToolbox(spaceId: string, botId: string, input: LoomHabitToolboxActionInput, ctx: LoomBotHabitsContext): LoomBotHabitsOverview {
+  updateToolbox(
+    spaceId: string,
+    botId: string,
+    input: LoomHabitToolboxActionInput,
+    ctx: LoomBotHabitsContext,
+    locale?: string | null,
+  ): LoomBotHabitsOverview {
     const state = this.readFile(spaceId, botId);
 
     if (input.defaults) {
       if ("imageRatio" in input.defaults) {
         const val = input.defaults.imageRatio;
-        state.toolbox.defaults.imageRatio = typeof val === "string" && val.trim() ? val.trim().slice(0, 20) : null;
+        state.toolbox.defaults.imageRatio =
+          typeof val === "string" && val.trim() ? val.trim().slice(0, 20) : null;
       }
       if ("exportFormat" in input.defaults) {
         const val = input.defaults.exportFormat;
-        state.toolbox.defaults.exportFormat = typeof val === "string" && val.trim() ? val.trim().toUpperCase().slice(0, 20) : null;
+        state.toolbox.defaults.exportFormat =
+          typeof val === "string" && val.trim() ? val.trim().toUpperCase().slice(0, 20) : null;
       }
     }
 
     if (input.action) {
       if (input.kind !== "skill" && input.kind !== "template") {
-        throw new LoomBotHabitsError(400, "INVALID_TOOL_KIND", "工具类型必须为 skill 或 template");
+        throw new LoomBotHabitsError(
+          400,
+          "INVALID_TOOL_KIND",
+          pickLoomText(locale, "工具类型必须为 skill 或 template", "Tool kind must be skill or template"),
+        );
       }
-      const id = cleanText(input.id, 128, "工具 ID", true);
-      const pinnedList = input.kind === "skill" ? state.toolbox.pinnedSkills : state.toolbox.pinnedTemplates;
-      const mutedList = input.kind === "skill" ? state.toolbox.mutedSkills : state.toolbox.mutedTemplates;
-      const labels = input.kind === "skill" ? state.toolbox.skillLabels : state.toolbox.templateLabels;
+      const id = cleanText(input.id, 128, "工具 ID", "Tool ID", true, locale);
+      const pinnedList =
+        input.kind === "skill" ? state.toolbox.pinnedSkills : state.toolbox.pinnedTemplates;
+      const mutedList =
+        input.kind === "skill" ? state.toolbox.mutedSkills : state.toolbox.mutedTemplates;
+      const labels =
+        input.kind === "skill" ? state.toolbox.skillLabels : state.toolbox.templateLabels;
       if (typeof input.label === "string" && input.label.trim()) {
         labels[id] = input.label.trim().slice(0, 80);
       }
@@ -886,15 +1023,23 @@ export class LoomBotHabitsStore {
       } else if (input.action === "unmute") {
         removeFrom(mutedList);
       } else {
-        throw new LoomBotHabitsError(400, "INVALID_ACTION", "不支持的工具箱操作");
+        throw new LoomBotHabitsError(
+          400,
+          "INVALID_ACTION",
+          pickLoomText(locale, "不支持的工具箱操作", "Unsupported toolbox action"),
+        );
       }
     }
 
     this.writeFile(spaceId, botId, state);
-    return this.overview(spaceId, botId, ctx);
+    return this.overview(spaceId, botId, ctx, locale);
   }
 
-  private resolveAnchors(assets: readonly LoomPersonalAsset[], ids: readonly string[]): LoomHabitAnchorAsset[] {
+  private resolveAnchors(
+    assets: readonly LoomPersonalAsset[],
+    ids: readonly string[],
+    locale?: string | null,
+  ): LoomHabitAnchorAsset[] {
     const byId = new Map(this.certifiedImagesOf(assets).map((img) => [img.id, img]));
     const unique = [...new Set(ids.map((id) => String(id).trim()).filter(Boolean))].slice(
       0,
@@ -904,7 +1049,15 @@ export class LoomBotHabitsStore {
     for (const id of unique) {
       const asset = byId.get(id);
       if (!asset) {
-        throw new LoomBotHabitsError(400, "INVALID_ANCHOR_ASSET", `找不到资料库中已认证的图片：${id}`);
+        throw new LoomBotHabitsError(
+          400,
+          "INVALID_ANCHOR_ASSET",
+          pickLoomText(
+            locale,
+            `找不到资料库中已认证的图片：${id}`,
+            `Certified image not found in library: ${id}`,
+          ),
+        );
       }
       out.push({
         assetId: asset.id,
@@ -922,12 +1075,38 @@ export class LoomBotHabitsStore {
     botId: string,
     input: LoomHabitVisualBoardUpsertInput,
     ctx: LoomBotHabitsContext,
+    locale?: string | null,
   ): LoomBotHabitsOverview {
     const state = this.readFile(spaceId, botId);
-    const scene = cleanText(input.scene, LOOM_HABIT_LIMITS.maxSceneLength, "场景名称", true);
-    const summary = cleanText(input.summary, LOOM_HABIT_LIMITS.maxSummaryLength, "风格特点", true);
-    const avoid = cleanText(input.avoid ?? "", LOOM_HABIT_LIMITS.maxAvoidLength, "明确忌口", false);
-    const anchors = this.resolveAnchors(ctx.assets, Array.isArray(input.anchorAssetIds) ? input.anchorAssetIds : []);
+    const scene = cleanText(
+      input.scene,
+      LOOM_HABIT_LIMITS.maxSceneLength,
+      "场景名称",
+      "Scene name",
+      true,
+      locale,
+    );
+    const summary = cleanText(
+      input.summary,
+      LOOM_HABIT_LIMITS.maxSummaryLength,
+      "风格特点",
+      "Style summary",
+      true,
+      locale,
+    );
+    const avoid = cleanText(
+      input.avoid ?? "",
+      LOOM_HABIT_LIMITS.maxAvoidLength,
+      "明确忌口",
+      "Avoid notes",
+      false,
+      locale,
+    );
+    const anchors = this.resolveAnchors(
+      ctx.assets,
+      Array.isArray(input.anchorAssetIds) ? input.anchorAssetIds : [],
+      locale,
+    );
     const t = this.now();
 
     const sceneFp = fingerprint("board-scene", scene.toLowerCase());
@@ -950,7 +1129,15 @@ export class LoomBotHabitsStore {
     } else {
       const confirmedCount = state.visualBoards.filter((b) => b.status === "confirmed").length;
       if (confirmedCount >= LOOM_HABIT_LIMITS.maxVisualBoards) {
-        throw new LoomBotHabitsError(400, "VISUAL_BOARD_LIMIT", `最多保留 ${LOOM_HABIT_LIMITS.maxVisualBoards} 组视觉样板`);
+        throw new LoomBotHabitsError(
+          400,
+          "VISUAL_BOARD_LIMIT",
+          pickLoomText(
+            locale,
+            `最多保留 ${LOOM_HABIT_LIMITS.maxVisualBoards} 组视觉样板`,
+            `At most ${LOOM_HABIT_LIMITS.maxVisualBoards} visual boards can be saved`,
+          ),
+        );
       }
       state.visualBoards.unshift({
         id: `vb_${randomUUID().slice(0, 12)}`,
@@ -966,7 +1153,7 @@ export class LoomBotHabitsStore {
     }
 
     this.writeFile(spaceId, botId, state);
-    return this.overview(spaceId, botId, ctx);
+    return this.overview(spaceId, botId, ctx, locale);
   }
 
   decideVisualBoard(
@@ -975,19 +1162,62 @@ export class LoomBotHabitsStore {
     boardId: string,
     input: LoomHabitDecisionInput,
     ctx: LoomBotHabitsContext,
+    locale?: string | null,
   ): LoomBotHabitsOverview {
     const state = this.readFile(spaceId, botId);
     const idx = state.visualBoards.findIndex((b) => b.id === boardId);
-    if (idx < 0) throw new LoomBotHabitsError(404, "VISUAL_BOARD_NOT_FOUND", "找不到这组视觉样板");
+    if (idx < 0) {
+      throw new LoomBotHabitsError(
+        404,
+        "VISUAL_BOARD_NOT_FOUND",
+        pickLoomText(locale, "找不到这组视觉样板", "Visual board not found"),
+      );
+    }
     const board = state.visualBoards[idx]!;
     const t = this.now();
 
     if (input.action === "approve") {
-      const nextScene = input.scene !== undefined ? cleanText(input.scene, LOOM_HABIT_LIMITS.maxSceneLength, "场景名称", true) : board.scene;
-      const nextSummary = input.summary !== undefined ? cleanText(input.summary, LOOM_HABIT_LIMITS.maxSummaryLength, "风格特点", true) : board.summary;
-      const nextAvoid = input.avoid !== undefined ? cleanText(input.avoid, LOOM_HABIT_LIMITS.maxAvoidLength, "明确忌口", false) : board.avoid;
-      const nextAnchors = input.anchorAssetIds ? this.resolveAnchors(ctx.assets, input.anchorAssetIds) : board.anchorAssets;
-      const edited = input.scene !== undefined || input.summary !== undefined || input.avoid !== undefined || input.anchorAssetIds !== undefined;
+      const nextScene =
+        input.scene !== undefined
+          ? cleanText(
+              input.scene,
+              LOOM_HABIT_LIMITS.maxSceneLength,
+              "场景名称",
+              "Scene name",
+              true,
+              locale,
+            )
+          : board.scene;
+      const nextSummary =
+        input.summary !== undefined
+          ? cleanText(
+              input.summary,
+              LOOM_HABIT_LIMITS.maxSummaryLength,
+              "风格特点",
+              "Style summary",
+              true,
+              locale,
+            )
+          : board.summary;
+      const nextAvoid =
+        input.avoid !== undefined
+          ? cleanText(
+              input.avoid,
+              LOOM_HABIT_LIMITS.maxAvoidLength,
+              "明确忌口",
+              "Avoid notes",
+              false,
+              locale,
+            )
+          : board.avoid;
+      const nextAnchors = input.anchorAssetIds
+        ? this.resolveAnchors(ctx.assets, input.anchorAssetIds, locale)
+        : board.anchorAssets;
+      const edited =
+        input.scene !== undefined ||
+        input.summary !== undefined ||
+        input.avoid !== undefined ||
+        input.anchorAssetIds !== undefined;
       state.visualBoards[idx] = {
         ...board,
         scene: nextScene,
@@ -999,31 +1229,72 @@ export class LoomBotHabitsStore {
         updatedAt: t,
       };
     } else if (input.action === "ignore" || input.action === "deprecate") {
-      const fp = fingerprint("board", `${board.scene}:${board.anchorAssets.map((a) => a.assetId).sort().join(",")}`);
+      const fp = fingerprint(
+        "board",
+        `${board.scene}:${board.anchorAssets
+          .map((a) => a.assetId)
+          .sort()
+          .join(",")}`,
+      );
       const sceneFp = fingerprint("board-scene", board.scene.toLowerCase());
       if (!state.deprecatedFingerprints.includes(fp)) state.deprecatedFingerprints.push(fp);
-      if (!state.deprecatedFingerprints.includes(sceneFp)) state.deprecatedFingerprints.push(sceneFp);
+      if (!state.deprecatedFingerprints.includes(sceneFp))
+        state.deprecatedFingerprints.push(sceneFp);
       state.visualBoards.splice(idx, 1);
     } else {
-      throw new LoomBotHabitsError(400, "INVALID_ACTION", "不支持的审核动作");
+      throw new LoomBotHabitsError(
+        400,
+        "INVALID_ACTION",
+        pickLoomText(locale, "不支持的审核动作", "Unsupported review action"),
+      );
     }
 
     this.writeFile(spaceId, botId, state);
-    return this.overview(spaceId, botId, ctx);
+    return this.overview(spaceId, botId, ctx, locale);
   }
 
-  deleteVisualBoard(spaceId: string, botId: string, boardId: string, ctx: LoomBotHabitsContext): LoomBotHabitsOverview {
-    return this.decideVisualBoard(spaceId, botId, boardId, { action: "deprecate" }, ctx);
+  deleteVisualBoard(
+    spaceId: string,
+    botId: string,
+    boardId: string,
+    ctx: LoomBotHabitsContext,
+    locale?: string | null,
+  ): LoomBotHabitsOverview {
+    return this.decideVisualBoard(spaceId, botId, boardId, { action: "deprecate" }, ctx, locale);
   }
 
-  private checkRuleBudget(rules: readonly LoomHabitStyleRule[], type: LoomHabitRuleType, textLen: number, excludeId?: string) {
-    const confirmed = rules.filter((r) => r.type === type && r.status === "confirmed" && r.id !== excludeId);
+  private checkRuleBudget(
+    rules: readonly LoomHabitStyleRule[],
+    type: LoomHabitRuleType,
+    textLen: number,
+    excludeId?: string,
+    locale?: string | null,
+  ) {
+    const confirmed = rules.filter(
+      (r) => r.type === type && r.status === "confirmed" && r.id !== excludeId,
+    );
     if (confirmed.length >= LOOM_HABIT_LIMITS.maxStyleRulesPerType) {
-      throw new LoomBotHabitsError(400, "STYLE_RULE_LIMIT", `每个品类最多保留 ${LOOM_HABIT_LIMITS.maxStyleRulesPerType} 条创作规则`);
+      throw new LoomBotHabitsError(
+        400,
+        "STYLE_RULE_LIMIT",
+        pickLoomText(
+          locale,
+          `每个品类最多保留 ${LOOM_HABIT_LIMITS.maxStyleRulesPerType} 条创作规则`,
+          `At most ${LOOM_HABIT_LIMITS.maxStyleRulesPerType} style rules per category`,
+        ),
+      );
     }
     const chars = confirmed.reduce((sum, r) => sum + r.text.length, 0);
     if (chars + textLen > LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars) {
-      throw new LoomBotHabitsError(400, "STYLE_RULE_BUDGET", `单品类规则总字数不能超过 ${LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars} 字`);
+      throw new LoomBotHabitsError(
+        400,
+        "STYLE_RULE_BUDGET",
+        pickLoomText(
+          locale,
+          `单品类规则总字数不能超过 ${LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars} 字`,
+          `Total characters for rules in a category cannot exceed ${LOOM_HABIT_LIMITS.maxStyleRuleBudgetChars}`,
+        ),
+      );
     }
   }
 
@@ -1032,19 +1303,47 @@ export class LoomBotHabitsStore {
     botId: string,
     input: LoomHabitStyleRuleUpsertInput,
     ctx: LoomBotHabitsContext,
+    locale?: string | null,
   ): LoomBotHabitsOverview {
     if (!isLoomHabitRuleType(input.type)) {
-      throw new LoomBotHabitsError(400, "INVALID_TYPE", "创作类型必须是 image、slides、webpage 或 text");
+      throw new LoomBotHabitsError(
+        400,
+        "INVALID_TYPE",
+        pickLoomText(
+          locale,
+          "创作类型必须是 image、slides、webpage 或 text",
+          "Rule type must be image, slides, webpage, or text",
+        ),
+      );
     }
     const state = this.readFile(spaceId, botId);
-    const text = cleanText(input.text, LOOM_HABIT_LIMITS.maxStyleRuleLength, "规则内容", true);
+    const text = cleanText(
+      input.text,
+      LOOM_HABIT_LIMITS.maxStyleRuleLength,
+      "规则内容",
+      "Rule text",
+      true,
+      locale,
+    );
     const scene =
-      cleanText(input.scene ?? defaultSceneForType(input.type), LOOM_HABIT_LIMITS.maxSceneLength, "适用场景", false) ||
-      defaultSceneForType(input.type);
+      cleanText(
+        input.scene ?? defaultSceneForType(input.type, locale),
+        LOOM_HABIT_LIMITS.maxSceneLength,
+        "适用场景",
+        "Scene",
+        false,
+        locale,
+      ) || defaultSceneForType(input.type, locale);
     const t = this.now();
 
     const idx = input.id ? state.styleRules.findIndex((r) => r.id === input.id) : -1;
-    this.checkRuleBudget(state.styleRules, input.type, text.length, idx >= 0 ? state.styleRules[idx]!.id : undefined);
+    this.checkRuleBudget(
+      state.styleRules,
+      input.type,
+      text.length,
+      idx >= 0 ? state.styleRules[idx]!.id : undefined,
+      locale,
+    );
 
     if (idx >= 0) {
       const prev = state.styleRules[idx]!;
@@ -1055,7 +1354,7 @@ export class LoomBotHabitsStore {
         text,
         status: "confirmed",
         source: "manual",
-        evidence: input.evidence !== undefined ? input.evidence : prev.evidence ?? null,
+        evidence: input.evidence !== undefined ? input.evidence : (prev.evidence ?? null),
         updatedAt: t,
       };
     } else {
@@ -1073,7 +1372,7 @@ export class LoomBotHabitsStore {
     }
 
     this.writeFile(spaceId, botId, state);
-    return this.overview(spaceId, botId, ctx);
+    return this.overview(spaceId, botId, ctx, locale);
   }
 
   decideStyleRule(
@@ -1082,17 +1381,44 @@ export class LoomBotHabitsStore {
     ruleId: string,
     input: LoomHabitDecisionInput,
     ctx: LoomBotHabitsContext,
+    locale?: string | null,
   ): LoomBotHabitsOverview {
     const state = this.readFile(spaceId, botId);
     const idx = state.styleRules.findIndex((r) => r.id === ruleId);
-    if (idx < 0) throw new LoomBotHabitsError(404, "STYLE_RULE_NOT_FOUND", "找不到这条创作规则");
+    if (idx < 0) {
+      throw new LoomBotHabitsError(
+        404,
+        "STYLE_RULE_NOT_FOUND",
+        pickLoomText(locale, "找不到这条创作规则", "Style rule not found"),
+      );
+    }
     const rule = state.styleRules[idx]!;
     const t = this.now();
 
     if (input.action === "approve") {
-      const nextText = input.text !== undefined ? cleanText(input.text, LOOM_HABIT_LIMITS.maxStyleRuleLength, "规则内容", true) : rule.text;
-      const nextScene = input.scene !== undefined ? cleanText(input.scene, LOOM_HABIT_LIMITS.maxSceneLength, "适用场景", false) || rule.scene : rule.scene;
-      this.checkRuleBudget(state.styleRules, rule.type, nextText.length, rule.id);
+      const nextText =
+        input.text !== undefined
+          ? cleanText(
+              input.text,
+              LOOM_HABIT_LIMITS.maxStyleRuleLength,
+              "规则内容",
+              "Rule text",
+              true,
+              locale,
+            )
+          : rule.text;
+      const nextScene =
+        input.scene !== undefined
+          ? cleanText(
+              input.scene,
+              LOOM_HABIT_LIMITS.maxSceneLength,
+              "适用场景",
+              "Scene",
+              false,
+              locale,
+            ) || rule.scene
+          : rule.scene;
+      this.checkRuleBudget(state.styleRules, rule.type, nextText.length, rule.id, locale);
       state.styleRules[idx] = {
         ...rule,
         scene: nextScene,
@@ -1110,15 +1436,25 @@ export class LoomBotHabitsStore {
       }
       state.styleRules.splice(idx, 1);
     } else {
-      throw new LoomBotHabitsError(400, "INVALID_ACTION", "不支持的审核动作");
+      throw new LoomBotHabitsError(
+        400,
+        "INVALID_ACTION",
+        pickLoomText(locale, "不支持的审核动作", "Unsupported review action"),
+      );
     }
 
     this.writeFile(spaceId, botId, state);
-    return this.overview(spaceId, botId, ctx);
+    return this.overview(spaceId, botId, ctx, locale);
   }
 
-  deleteStyleRule(spaceId: string, botId: string, ruleId: string, ctx: LoomBotHabitsContext): LoomBotHabitsOverview {
-    return this.decideStyleRule(spaceId, botId, ruleId, { action: "deprecate" }, ctx);
+  deleteStyleRule(
+    spaceId: string,
+    botId: string,
+    ruleId: string,
+    ctx: LoomBotHabitsContext,
+    locale?: string | null,
+  ): LoomBotHabitsOverview {
+    return this.decideStyleRule(spaceId, botId, ruleId, { action: "deprecate" }, ctx, locale);
   }
 
   getKnownScenesAndRules(
@@ -1141,6 +1477,7 @@ export class LoomBotHabitsStore {
     input: LoomHabitSynthesizeInput,
     ctx: LoomBotHabitsContext,
     aiProposals?: LoomHabitSynthesisProposals,
+    locale?: string | null,
   ): LoomHabitSynthesizeResult {
     const state = this.readFile(spaceId, botId);
     const includeVisual = input.includeVisual !== false;
@@ -1155,18 +1492,27 @@ export class LoomBotHabitsStore {
 
     if (includeVisual && certifiedImages.length > 0) {
       const byId = new Map(certifiedImages.map((img) => [img.id, img]));
-      const protectedScenes = new Set(
-        state.visualBoards.map((b) => b.scene.toLowerCase()),
-      );
+      const protectedScenes = new Set(state.visualBoards.map((b) => b.scene.toLowerCase()));
       const existingKeys = new Set(
         state.visualBoards.map((b) =>
-          fingerprint("board", `${b.scene}:${b.anchorAssets.map((a) => a.assetId).sort().join(",")}`),
+          fingerprint(
+            "board",
+            `${b.scene}:${b.anchorAssets
+              .map((a) => a.assetId)
+              .sort()
+              .join(",")}`,
+          ),
         ),
       );
       const existingAnchorSets = new Set(
         state.visualBoards
           .filter((b) => b.anchorAssets.length > 0)
-          .map((b) => b.anchorAssets.map((a) => a.assetId).sort().join(",")),
+          .map((b) =>
+            b.anchorAssets
+              .map((a) => a.assetId)
+              .sort()
+              .join(","),
+          ),
       );
 
       const candidates: Array<{
@@ -1198,6 +1544,7 @@ export class LoomBotHabitsStore {
         }
       } else {
         const clusters = new Map<string, LoomPersonalAsset[]>();
+        const genericBucket = pickLoomText(locale, "常用视觉参考", "General Visual References");
         for (const img of certifiedImages.slice(0, 30)) {
           const mergedTags = [...new Set([...img.tags, ...(img.aiTags ?? [])])];
           const usage = img.usage?.trim() ?? "";
@@ -1211,7 +1558,7 @@ export class LoomBotHabitsStore {
                 (isMeaningfulAssetName(img.name)
                   ? img.name.replace(/\.[a-z0-9]{2,5}$/i, "").slice(0, 18)
                   : "") ||
-                "常用视觉参考";
+                genericBucket;
           const list = clusters.get(key) ?? [];
           list.push(img);
           clusters.set(key, list);
@@ -1220,8 +1567,8 @@ export class LoomBotHabitsStore {
         const rankedClusters = [...clusters.entries()]
           .sort((a, b) => {
             // Prefer clusters with real metadata over the generic untagged bucket
-            const aGeneric = a[0] === "常用视觉参考" ? 1 : 0;
-            const bGeneric = b[0] === "常用视觉参考" ? 1 : 0;
+            const aGeneric = a[0] === genericBucket ? 1 : 0;
+            const bGeneric = b[0] === genericBucket ? 1 : 0;
             if (aGeneric !== bGeneric) return aGeneric - bGeneric;
             return b[1].length - a[1].length;
           })
@@ -1240,16 +1587,38 @@ export class LoomBotHabitsStore {
             ),
           ].slice(0, 5);
           const summaryParts: string[] = [];
-          if (styles.length) summaryParts.push(`偏${styles.join("、")}风格`);
-          if (topTags.length) summaryParts.push(`核心视觉特征：${topTags.join("、")}`);
+          if (styles.length) {
+            summaryParts.push(
+              pickLoomText(
+                locale,
+                `偏${styles.join("、")}风格`,
+                `Favors ${styles.join(", ")} style`,
+              ),
+            );
+          }
+          if (topTags.length) {
+            summaryParts.push(
+              pickLoomText(
+                locale,
+                `核心视觉特征：${topTags.join("、")}`,
+                `Core visual traits: ${topTags.join(", ")}`,
+              ),
+            );
+          }
           if (!summaryParts.length) {
             summaryParts.push(
-              `整理自资料库 ${imgs.length} 张参考图，出图时优先贴近这组色调与构图`,
+              pickLoomText(
+                locale,
+                `整理自资料库 ${imgs.length} 张参考图，出图时优先贴近这组色调与构图`,
+                `Synthesized from ${imgs.length} library reference images; prioritize matching this palette and composition`,
+              ),
             );
           }
           candidates.push({
             scene: sceneKey.slice(0, LOOM_HABIT_LIMITS.maxSceneLength),
-            summary: summaryParts.join("；").slice(0, LOOM_HABIT_LIMITS.maxSummaryLength),
+            summary: summaryParts
+              .join(pickLoomText(locale, "；", "; "))
+              .slice(0, LOOM_HABIT_LIMITS.maxSummaryLength),
             avoid: "",
             anchors: imgs.slice(0, 3).map((img) => ({
               assetId: img.id,
@@ -1268,7 +1637,10 @@ export class LoomBotHabitsStore {
         if (!scene || !candidate.summary.trim()) continue;
         if (protectedScenes.has(scene.toLowerCase())) continue;
 
-        const anchorKey = candidate.anchors.map((a) => a.assetId).sort().join(",");
+        const anchorKey = candidate.anchors
+          .map((a) => a.assetId)
+          .sort()
+          .join(",");
         const baseScene = scene.split(" · ")[0]?.trim().toLowerCase() ?? scene.toLowerCase();
         const fp = fingerprint("board", `${scene}:${anchorKey}`);
         const sceneFp = fingerprint("board-scene", scene.toLowerCase());
@@ -1316,7 +1688,9 @@ export class LoomBotHabitsStore {
 
     if (includeRules && sanitizedMessages.length > 0) {
       const msgById = new Map(sanitizedMessages.map((m) => [m.id, m]));
-      const existingFps = new Set(state.styleRules.map((r) => fingerprint(`rule:${r.type}`, r.text)));
+      const existingFps = new Set(
+        state.styleRules.map((r) => fingerprint(`rule:${r.type}`, r.text)),
+      );
       const existingMsgKeys = new Set(
         state.styleRules
           .filter((r) => r.evidence?.messageId)
@@ -1336,10 +1710,12 @@ export class LoomBotHabitsStore {
         for (const proposal of aiProposals.styleRules) {
           if (INTERNAL_SYSTEM_NOISE_RE.test(proposal.text)) continue;
           const matchedMsg = proposal.messageId ? msgById.get(proposal.messageId) : undefined;
-          const cleanQuote = sanitizeUserMessageForHabits(proposal.quote || matchedMsg?.content || "");
+          const cleanQuote = sanitizeUserMessageForHabits(
+            proposal.quote || matchedMsg?.content || "",
+          );
           ruleCandidates.push({
             type: proposal.type,
-            scene: proposal.scene || defaultSceneForType(proposal.type),
+            scene: proposal.scene || defaultSceneForType(proposal.type, locale),
             text: proposal.text.slice(0, LOOM_HABIT_LIMITS.maxStyleRuleLength),
             messageId: matchedMsg?.id ?? proposal.messageId ?? null,
             quote: cleanQuote.slice(0, 180) || null,
@@ -1357,7 +1733,7 @@ export class LoomBotHabitsStore {
             if (clause.length >= 6 && !INTERNAL_SYSTEM_NOISE_RE.test(clause)) {
               ruleCandidates.push({
                 type,
-                scene: defaultSceneForType(type),
+                scene: defaultSceneForType(type, locale),
                 text: clause,
                 messageId: msg.id,
                 quote: msg.content.slice(0, 180),
@@ -1366,7 +1742,7 @@ export class LoomBotHabitsStore {
               continue;
             }
           }
-          const implicit = extractImplicitPreferenceRule(msg);
+          const implicit = extractImplicitPreferenceRule(msg, locale);
           if (implicit) {
             ruleCandidates.push(implicit);
           }
@@ -1401,7 +1777,7 @@ export class LoomBotHabitsStore {
         state.styleRules.unshift({
           id: `sr_${randomUUID().slice(0, 12)}`,
           type: candidate.type,
-          scene: (candidate.scene?.trim() || defaultSceneForType(candidate.type)).slice(
+          scene: (candidate.scene?.trim() || defaultSceneForType(candidate.type, locale)).slice(
             0,
             LOOM_HABIT_LIMITS.maxSceneLength,
           ),
@@ -1436,12 +1812,20 @@ export class LoomBotHabitsStore {
     const skippedReason =
       createdBoards === 0 && createdRules === 0
         ? certifiedImages.length === 0 && recentMessages.length === 0
-          ? "资料库暂无已认证图片，且暂无创作纠偏对话记录"
-          : "暂无新的候选习惯需要补充"
+          ? pickLoomText(
+              locale,
+              "资料库暂无已认证图片，且暂无创作纠偏对话记录",
+              "No certified library images and no creative feedback messages found yet",
+            )
+          : pickLoomText(
+              locale,
+              "暂无新的候选习惯需要补充",
+              "No new habit proposals to add",
+            )
         : null;
 
     return {
-      overview: this.overview(spaceId, botId, ctx),
+      overview: this.overview(spaceId, botId, ctx, locale),
       createdBoards,
       createdRules,
       skippedReason,
@@ -1463,7 +1847,8 @@ export function readConfirmedLoomBotHabitDefaults(
   try {
     const parsed = JSON.parse(readFileSync(filePath, "utf8")) as Partial<StoredBotHabitsFile>;
     const explicitRatio =
-      typeof parsed.toolbox?.defaults?.imageRatio === "string" && parsed.toolbox.defaults.imageRatio.trim()
+      typeof parsed.toolbox?.defaults?.imageRatio === "string" &&
+      parsed.toolbox.defaults.imageRatio.trim()
         ? parsed.toolbox.defaults.imageRatio.trim()
         : null;
     const observedRatio =
@@ -1472,7 +1857,8 @@ export function readConfirmedLoomBotHabitDefaults(
         ? parsed.toolbox.observedDefaults.imageRatio.trim()
         : null;
     const explicitFormat =
-      typeof parsed.toolbox?.defaults?.exportFormat === "string" && parsed.toolbox.defaults.exportFormat.trim()
+      typeof parsed.toolbox?.defaults?.exportFormat === "string" &&
+      parsed.toolbox.defaults.exportFormat.trim()
         ? parsed.toolbox.defaults.exportFormat.trim()
         : null;
     const observedFormat =
@@ -1528,8 +1914,11 @@ export function readConfirmedLoomBotHabitsPrompt(
   const confirmedRules = (Array.isArray(parsed.styleRules) ? parsed.styleRules : []).filter(
     (r) => r.status === "confirmed" && (!allowedTypes || allowedTypes.has(r.type)),
   );
+  const disabledSkillSet = readLoomBotDisabledSkillsSync(dataDir, spaceId, botId);
   const pinnedSkills =
-    allowToolbox && Array.isArray(parsed.toolbox?.pinnedSkills) ? parsed.toolbox!.pinnedSkills : [];
+    allowToolbox && Array.isArray(parsed.toolbox?.pinnedSkills)
+      ? parsed.toolbox!.pinnedSkills.filter((id) => !disabledSkillSet.has(id))
+      : [];
   const mutedSkillSet = new Set(
     Array.isArray(parsed.toolbox?.mutedSkills) ? parsed.toolbox!.mutedSkills : [],
   );
@@ -1540,6 +1929,7 @@ export function readConfirmedLoomBotHabitsPrompt(
           (s) =>
             s &&
             typeof s.id === "string" &&
+            !disabledSkillSet.has(s.id) &&
             !mutedSkillSet.has(s.id) &&
             !pinnedSkillSet.has(s.id) &&
             s.useCount >= 2,
@@ -1553,7 +1943,9 @@ export function readConfirmedLoomBotHabitsPrompt(
     ? parsed.toolbox?.defaults?.imageRatio || parsed.toolbox?.observedDefaults?.imageRatio || null
     : null;
   const effectiveExportFormat = allowToolbox
-    ? parsed.toolbox?.defaults?.exportFormat || parsed.toolbox?.observedDefaults?.exportFormat || null
+    ? parsed.toolbox?.defaults?.exportFormat ||
+      parsed.toolbox?.observedDefaults?.exportFormat ||
+      null
     : null;
   const hasDefaults = Boolean(effectiveImageRatio || effectiveExportFormat);
 

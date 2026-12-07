@@ -282,8 +282,6 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
       ? Math.min(100, Math.round((cachedTokensTotal / totals.totalTokens) * 100))
       : null;
 
-  const isZh = i18n.locale.startsWith("zh");
-
   const chartTitle =
     metric === "cost"
       ? monthly
@@ -322,7 +320,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
             value={botId}
             onValueChange={(id) => setSelectedBot(bots.find((bot) => bot.id === id) ?? null)}
             aria-label={t`Bot`}
-            className="w-fit rounded-full border-border/60 bg-card px-3.5 text-[12px] font-medium shadow-none dark:bg-card"
+            className="w-fit rounded-full border-border/60 bg-card px-3.5 text-label font-medium shadow-none dark:bg-card"
             options={[
               { value: "all", label: t`All bots` },
               ...bots.map((bot) => ({
@@ -337,7 +335,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
               setSelectedModel(modelOptions.find((model) => model.key === key) ?? null)
             }
             aria-label={t`Model`}
-            className="w-fit rounded-full border-border/60 bg-card px-3.5 text-[12px] font-medium shadow-none dark:bg-card"
+            className="w-fit rounded-full border-border/60 bg-card px-3.5 text-label font-medium shadow-none dark:bg-card"
             options={[
               { value: "all", label: t`All models` },
               ...modelOptions.map((m) => ({ value: m.key, label: m.label })),
@@ -380,7 +378,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                   type="button"
                   aria-pressed={active}
                   onClick={() => setMetric(item.id)}
-                  className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors duration-120 ${
+                  className={`rounded-full px-3 py-1 text-label font-medium transition-colors duration-120 ${
                     active
                       ? "bg-primary text-primary-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
@@ -405,7 +403,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
 
       {/* Quiet Inline Partial-Data Note */}
       {totals?.tokensPartial ? (
-        <div className="flex items-center gap-2 rounded-2xl border border-border/60 bg-card px-4 py-2.5 text-[12px] text-muted-foreground">
+        <div className="flex items-center gap-2 rounded-2xl border border-border/60 bg-card px-4 py-2.5 text-label text-muted-foreground">
           <Info className="size-4 shrink-0" />
           <span>
             <Trans>Partial data · some calls in this period did not report token counts.</Trans>
@@ -424,12 +422,12 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
             <p className="text-[34px] leading-[40px] font-semibold tracking-[-0.02em] tabular-nums text-foreground">
               {heroValue}
             </p>
-            <p className="font-mono text-[12px] text-muted-foreground tabular-nums">
+            <p className="font-mono text-label text-muted-foreground tabular-nums">
               {t`${number(totals?.runs)} runs · ${number(totals?.modelCalls)} calls · USD`}
             </p>
             {cacheHitRate !== null ? (
-              <span className="text-[12px] font-medium text-success">
-                {isZh ? `缓存命中率 ${cacheHitRate}%` : `Cache hit rate ${cacheHitRate}%`}
+              <span className="text-label font-medium text-success">
+                {t`Cache hit rate ${cacheHitRate}%`}
               </span>
             ) : null}
           </div>
@@ -445,11 +443,11 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className={`size-1.5 shrink-0 rounded-full ${dotClass}`} />
-                        <span className="truncate text-[12px] font-medium text-foreground">
+                        <span className="truncate text-label font-medium text-foreground">
                           {item.label}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[12px] tabular-nums text-foreground">
+                      <span className="shrink-0 font-mono text-label tabular-nums text-foreground">
                         {metric === "cost" ? cost(item.value) : number(item.value)}
                       </span>
                     </div>
@@ -471,7 +469,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
         {/* Right 7 Cols: Daily Cost / Token Bars */}
         <div className="flex flex-col justify-between gap-2 md:col-span-7">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+            <h3 className="text-body font-semibold tracking-[-0.01em] text-foreground">
               {chartTitle}
             </h3>
             {overTime.length > 0 ? (
@@ -481,7 +479,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                   setActiveTab("daily");
                   breakdownRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-secondary/80 px-2.5 py-0.5 font-mono text-[12px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="inline-flex items-center gap-1 rounded-full bg-secondary/80 px-2.5 py-0.5 font-mono text-label text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               >
                 <span>{monthly ? <Trans>View monthly</Trans> : <Trans>View daily</Trans>}</span>
                 <ArrowUpRight className="size-3.5" />
@@ -531,7 +529,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
               <div
                 data-testid="usage-axis"
                 aria-hidden="true"
-                className={`flex px-1 font-mono text-[11px] tabular-nums text-muted-foreground ${
+                className={`flex px-1 font-mono text-caption tabular-nums text-muted-foreground ${
                   every ? "gap-1" : "justify-between"
                 }`}
               >
@@ -550,7 +548,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
               </div>
             </div>
           ) : (
-            <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-border/60 py-8 text-body-sm text-muted-foreground">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center text-body-sm text-muted-foreground">
               {statusMessage}
             </div>
           )}
@@ -575,8 +573,8 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
               key={stat.label}
               className="flex flex-col justify-between gap-1 rounded-2xl border border-border/60 bg-card p-3"
             >
-              <dt className="text-[12px] font-medium text-muted-foreground">{stat.label}</dt>
-              <dd className="text-[14px] leading-[20px] font-semibold tracking-[-0.01em] tabular-nums text-foreground">
+              <dt className="text-label font-medium text-muted-foreground">{stat.label}</dt>
+              <dd className="text-body leading-[20px] font-semibold tracking-[-0.01em] tabular-nums text-foreground">
                 {stat.value}
               </dd>
             </div>
@@ -591,7 +589,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
         className="flex flex-col gap-4 rounded-3xl border border-border/60 bg-card p-6 shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+          <h3 className="text-body font-semibold tracking-[-0.01em] text-foreground">
             <Trans>Breakdown</Trans>
           </h3>
           <div
@@ -608,7 +606,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-full px-3 py-1 text-[12px] font-medium transition-colors duration-120 ${
+                  className={`rounded-full px-3 py-1 text-label font-medium transition-colors duration-120 ${
                     selected
                       ? "bg-primary text-primary-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"

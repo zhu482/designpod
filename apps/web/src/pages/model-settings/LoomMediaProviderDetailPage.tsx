@@ -1,3 +1,6 @@
+import { msg, t as coreT } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
+import { formatCleanModelLabel } from "@loom/components";
 import type {
   LoomCliProviderId,
   LoomMediaConfigSaveInput,
@@ -9,17 +12,9 @@ import type {
   LoomMediaTestResult,
 } from "@loom/contracts/ipc";
 import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@opendesignbot/ui-web";
-import {
-  Check,
-  ExternalLink,
-  Image as ImageIcon,
-  RefreshCw,
-  Terminal,
-  Trash2,
-  Video,
-  Zap,
-} from "lucide-react";
+import { Check, ExternalLink, RefreshCw, Terminal, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import { SettingsPageHeader } from "../../components/settings/SettingsPageHeader";
 import { loomMediaApi } from "../../lib/loom/loom-api-client";
@@ -47,38 +42,54 @@ export function resolveMediaProviderStatus(
     const message = cli?.message ?? view?.cliMessage;
     return {
       ready,
-      statusLabel: ready ? (version ? `已就绪 · ${version}` : "已就绪") : "未就绪",
+      statusLabel: ready
+        ? version
+          ? coreT`Ready · ${version}`
+          : coreT`Ready`
+        : coreT`Not ready`,
       ...(message ? { detailText: message } : {}),
     };
   }
   const ready = Boolean(view?.configured);
   return {
     ready,
-    statusLabel: ready ? (view?.maskedKey ? `已配置 · ${view.maskedKey}` : "已配置") : "未配置",
+    statusLabel: ready
+      ? view?.maskedKey
+        ? coreT`Configured · ${view.maskedKey}`
+        : coreT`Configured`
+      : coreT`Not configured`,
   };
 }
 
-const CAPABILITY_LABELS: Record<string, string> = {
-  t2i: "文生图",
-  i2i: "图生图",
-  cutout: "透明抠图",
-  t2v: "文生视频",
-  i2v: "图生视频",
-  firstlast: "首尾帧",
-  omni: "全能参考",
-  audio: "含音效",
+const CAPABILITY_LABELS: Record<string, ReturnType<typeof msg>> = {
+  t2i: msg`Text to Image`,
+  i2i: msg`Image to Image`,
+  cutout: msg`Transparent Cutout`,
+  t2v: msg`Text to Video`,
+  i2v: msg`Image to Video`,
+  firstlast: msg`Start & End Frame`,
+  omni: msg`Omni Reference`,
+  audio: msg`With Audio`,
+  t2m: msg`Text to Music`,
+  vocal: msg`Vocals`,
+  instrumental: msg`Instrumental`,
+  sfx: msg`Sound Effects`,
 };
 
-function formatModelCapabilityBadges(model: LoomMediaModelSpec): string[] {
+function formatModelCapabilityBadges(
+  model: LoomMediaModelSpec,
+  translate: (descriptor: ReturnType<typeof msg>) => string,
+): string[] {
   const out: string[] = [];
   const push = (label: string) => {
     if (label && !out.includes(label)) out.push(label);
   };
   for (const cap of model.caps) {
-    push(CAPABILITY_LABELS[cap] ?? cap);
+    const msgDesc = CAPABILITY_LABELS[cap];
+    push(msgDesc ? translate(msgDesc) : cap);
   }
-  if (model.imageCapabilities?.imageEdit) push("图生图");
-  if (model.imageCapabilities?.transparentBackground) push("透明抠图");
+  if (model.imageCapabilities?.imageEdit) push(translate(CAPABILITY_LABELS.i2i!));
+  if (model.imageCapabilities?.transparentBackground) push(translate(CAPABILITY_LABELS.cutout!));
   return out;
 }
 
@@ -93,15 +104,18 @@ export function LoomMediaProviderDetailPage({
   onOpenCliProvider?: (providerId: LoomCliProviderId) => void;
   onBack: () => void;
 }) {
+  const { t, i18n } = useLingui();
   const [models, setModels] = useState<LoomMediaModelsResult | null>(null);
   const [config, setConfig] = useState<LoomMediaConfigSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<LoomMediaTestResult | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState("");
+  const [secretKeyDraft, setSecretKeyDraft] = useState("");
   const [baseUrlDraft, setBaseUrlDraft] = useState("");
   const [customModelDraft, setCustomModelDraft] = useState("");
 
@@ -125,13 +139,13 @@ export function LoomMediaProviderDetailPage({
         setBaseUrlDraft(view?.baseUrl ?? spec?.defaultBaseUrl ?? "");
         setCustomModelDraft(view?.model ?? "");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "加载媒体服务商详情失败");
+        setError(err instanceof Error ? err.message : t`Failed to load media provider details`);
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [providerId],
+    [providerId, t],
   );
 
   useEffect(() => {
@@ -153,6 +167,11 @@ export function LoomMediaProviderDetailPage({
     [models, providerId],
   );
 
+  const musicModels = useMemo(
+    () => (models?.music ?? []).filter((m) => m.provider === providerId),
+    [models, providerId],
+  );
+
   const savePatch = async (patch: LoomMediaConfigSaveInput, message: string) => {
     setSaving(true);
     setError(null);
@@ -161,7 +180,7 @@ export function LoomMediaProviderDetailPage({
       setConfig(updated);
       toast.success(message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "保存配置失败");
+      setError(err instanceof Error ? err.message : t`Failed to save configuration`);
     } finally {
       setSaving(false);
     }
@@ -176,6 +195,9 @@ export function LoomMediaProviderDetailPage({
       const result = await loomMediaApi.testProvider({
         provider: spec.id,
         ...(spec.transport === "api" && apiKeyDraft.trim() ? { apiKey: apiKeyDraft.trim() } : {}),
+        ...(spec.transport === "api" && spec.authMode === "ak_sk" && secretKeyDraft.trim()
+          ? { secretKey: secretKeyDraft.trim() }
+          : {}),
         ...(spec.transport === "api" && baseUrlDraft.trim()
           ? { baseUrl: baseUrlDraft.trim() }
           : {}),
@@ -187,7 +209,7 @@ export function LoomMediaProviderDetailPage({
     } catch (err) {
       setTestResult({
         ok: false,
-        message: err instanceof Error ? err.message : "连通性测试失败",
+        message: err instanceof Error ? err.message : t`Connection test failed`,
       });
     } finally {
       setTesting(false);
@@ -199,12 +221,12 @@ export function LoomMediaProviderDetailPage({
       <div data-testid="loom-media-provider-detail">
         {!hideHeader ? (
           <div className="mb-6">
-            <SettingsPageHeader title="创作引擎" onBack={onBack} />
+            <SettingsPageHeader title={t`Creative Engine`} onBack={onBack} />
           </div>
         ) : null}
         <div className="flex items-center gap-2 py-8 text-body-sm text-muted-foreground">
           <Spinner className="size-4" />
-          <span>正在加载引擎状态与模型能力…</span>
+          <span>{t`Loading engine status and model capabilities…`}</span>
         </div>
       </div>
     );
@@ -215,11 +237,11 @@ export function LoomMediaProviderDetailPage({
       <div data-testid="loom-media-provider-detail">
         {!hideHeader ? (
           <div className="mb-6">
-            <SettingsPageHeader title="创作引擎" onBack={onBack} />
+            <SettingsPageHeader title={t`Creative Engine`} onBack={onBack} />
           </div>
         ) : null}
         <p role="alert" className="text-body-sm text-destructive">
-          {error || `未找到创作引擎：${providerId}`}
+          {error || t`Creative engine not found: ${providerId}`}
         </p>
       </div>
     );
@@ -230,10 +252,14 @@ export function LoomMediaProviderDetailPage({
   const aspects = models?.aspects ?? [];
   const resolutions = models?.resolutions ?? [];
   const videoLengthsSec = models?.videoLengthsSec ?? [];
-  const allProviderModels: Array<{ kind: "image" | "video"; model: LoomMediaModelSpec }> = [
-    ...imageModels.map((model) => ({ kind: "image" as const, model })),
-    ...videoModels.map((model) => ({ kind: "video" as const, model })),
-  ];
+  const musicLengthsSec = models?.musicLengthsSec ?? [];
+  const isAkSk = spec.authMode === "ak_sk";
+  const allProviderModels: Array<{ kind: "image" | "video" | "music"; model: LoomMediaModelSpec }> =
+    [
+      ...imageModels.map((model) => ({ kind: "image" as const, model })),
+      ...videoModels.map((model) => ({ kind: "video" as const, model })),
+      ...musicModels.map((model) => ({ kind: "music" as const, model })),
+    ];
 
   return (
     <div data-testid="loom-media-provider-detail">
@@ -241,7 +267,11 @@ export function LoomMediaProviderDetailPage({
         <div className="mb-6">
           <SettingsPageHeader
             title={spec.label}
-            subtitle={spec.transport === "cli" ? "本机 CLI 引擎 · 免 API Key" : "云端 API 引擎"}
+            subtitle={
+              spec.transport === "cli"
+                ? t`Local CLI engine · No API key needed`
+                : t`Cloud API engine`
+            }
             onBack={onBack}
           />
         </div>
@@ -267,14 +297,16 @@ export function LoomMediaProviderDetailPage({
                 name={spec.label}
                 kind={spec.transport === "cli" ? "cli" : "media"}
               />
-              <span className="text-body-sm font-semibold text-foreground">连接与检测</span>
+              <span className="text-body-sm font-semibold text-foreground">
+                {t`Connection & Diagnostics`}
+              </span>
               {status.ready ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-[12px] text-foreground">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-label text-foreground">
                   <span className="size-1.5 rounded-full bg-emerald-500" />
                   {status.statusLabel}
                 </span>
               ) : (
-                <span className="rounded-full bg-muted px-2.5 py-0.5 text-[12px] text-muted-foreground">
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-label text-muted-foreground">
                   {status.statusLabel}
                 </span>
               )}
@@ -294,7 +326,7 @@ export function LoomMediaProviderDetailPage({
                 className="rounded-full"
               >
                 <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-                <span>重新检测</span>
+                <span>{t`Recheck`}</span>
               </Button>
             ) : null}
             <Button
@@ -307,7 +339,7 @@ export function LoomMediaProviderDetailPage({
               className="rounded-full"
             >
               {testing ? <Spinner className="size-3.5" /> : <Zap className="size-3.5" />}
-              <span>{testing ? "测试中…" : "测试连接"}</span>
+              <span>{testing ? t`Testing…` : t`Test connection`}</span>
             </Button>
           </div>
         </div>
@@ -341,7 +373,9 @@ export function LoomMediaProviderDetailPage({
       {spec.transport === "api" ? (
         <section className="mt-5 rounded-2xl border border-border/60 bg-card/95 p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h4 className="text-body-sm font-semibold text-foreground">API 凭证与接入点</h4>
+            <h4 className="text-body-sm font-semibold text-foreground">
+              {t`API Credentials & Endpoint`}
+            </h4>
             {spec.docsUrl ? (
               <a
                 href={spec.docsUrl}
@@ -349,68 +383,103 @@ export function LoomMediaProviderDetailPage({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-label text-muted-foreground hover:text-foreground"
               >
-                <span>获取密钥</span>
+                <span>{t`Get key`}</span>
                 <ExternalLink className="size-3" />
               </a>
             ) : null}
           </div>
           <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-label text-muted-foreground">API Key</span>
+              <span className="text-label text-muted-foreground">
+                {isAkSk ? "Access Key" : "API Key"}
+              </span>
               <input
                 type="password"
                 value={apiKeyDraft}
                 onChange={(e) => setApiKeyDraft(e.target.value)}
                 placeholder={
-                  view?.configured
-                    ? `已保存 (${view.maskedKey ?? "***"})，输入新密钥可覆盖`
-                    : `输入 ${spec.label} API Key`
+                  view?.maskedKey
+                    ? t`Saved (${view.maskedKey}) — enter a new key to replace`
+                    : isAkSk
+                      ? t`Enter ${spec.label} Access Key`
+                      : t`Enter ${spec.label} API Key`
                 }
-                className="h-9 rounded-xl border border-border bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring"
+                className="h-9 rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
               />
             </label>
 
+            {isAkSk ? (
+              <label className="flex flex-col gap-1">
+                <span className="text-label text-muted-foreground">Secret Key</span>
+                <input
+                  type="password"
+                  data-testid="loom-media-secret-key-input"
+                  value={secretKeyDraft}
+                  onChange={(e) => setSecretKeyDraft(e.target.value)}
+                  placeholder={
+                    view?.maskedSecretKey
+                      ? t`Saved (${view.maskedSecretKey}) — enter a new key to replace`
+                      : t`Enter ${spec.label} Secret Key`
+                  }
+                  className="h-9 rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
+                />
+              </label>
+            ) : null}
+
             <label className="flex flex-col gap-1">
-              <span className="text-label text-muted-foreground">Base URL（可选）</span>
+              <span className="text-label text-muted-foreground">{t`Base URL (optional)`}</span>
               <input
                 type="text"
                 value={baseUrlDraft}
                 onChange={(e) => setBaseUrlDraft(e.target.value)}
                 placeholder={spec.defaultBaseUrl ?? "https://..."}
-                className="h-9 rounded-xl border border-border bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring"
+                className="h-9 rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
               />
             </label>
 
             {spec.supportsCustomModel ? (
               <label className="flex flex-col gap-1">
-                <span className="text-label text-muted-foreground">自定义模型 ID</span>
+                <span className="text-label text-muted-foreground">{t`Custom model ID`}</span>
                 <input
                   type="text"
                   value={customModelDraft}
                   onChange={(e) => setCustomModelDraft(e.target.value)}
-                  placeholder={spec.customModelPlaceholder ?? "例如：gpt-image-1"}
-                  className="h-9 rounded-xl border border-border bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring"
+                  placeholder={spec.customModelPlaceholder ?? t`e.g. gpt-image-1`}
+                  className="h-9 rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
                 />
               </label>
             ) : null}
 
             <div className="mt-1 flex items-center justify-between gap-2">
-              {view?.configured ? (
+              {view?.configured || view?.maskedKey || view?.maskedSecretKey ? (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   disabled={saving}
-                  onClick={() =>
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: t`Clear ${spec.label} key?`,
+                      description: t`Once cleared, image, video, and music capabilities for this provider will stop working until you enter a new key.`,
+                      confirmLabel: t`Clear key`,
+                    });
+                    if (!ok) return;
                     void savePatch(
-                      { providers: { [spec.id]: { clearKey: true } } },
-                      `已清除 ${spec.label} 密钥`,
-                    )
-                  }
+                      {
+                        providers: {
+                          [spec.id]: {
+                            clearKey: true,
+                            ...(isAkSk ? { clearSecretKey: true } : {}),
+                          },
+                        },
+                      },
+                      t`Cleared ${spec.label} key`,
+                    );
+                  }}
                   className="gap-1.5 text-destructive hover:text-destructive"
                 >
                   <Trash2 className="size-3.5" />
-                  <span>清除密钥</span>
+                  <span>{t`Clear key`}</span>
                 </Button>
               ) : (
                 <span />
@@ -424,6 +493,9 @@ export function LoomMediaProviderDetailPage({
                     providers: {
                       [spec.id]: {
                         ...(apiKeyDraft.trim() ? { apiKey: apiKeyDraft.trim() } : {}),
+                        ...(isAkSk && secretKeyDraft.trim()
+                          ? { secretKey: secretKeyDraft.trim() }
+                          : {}),
                         baseUrl: baseUrlDraft.trim() || null,
                         ...(spec.supportsCustomModel
                           ? { model: customModelDraft.trim() || null }
@@ -431,13 +503,14 @@ export function LoomMediaProviderDetailPage({
                       },
                     },
                   };
-                  void savePatch(patch, `已保存 ${spec.label} 媒体配置`).then(() => {
+                  void savePatch(patch, t`Saved ${spec.label} media configuration`).then(() => {
                     setApiKeyDraft("");
+                    setSecretKeyDraft("");
                   });
                 }}
                 className="rounded-full px-4"
               >
-                {saving ? "保存中…" : "保存配置"}
+                {saving ? t`Saving…` : t`Save configuration`}
               </Button>
             </div>
           </div>
@@ -446,14 +519,14 @@ export function LoomMediaProviderDetailPage({
         <section className="mt-5 rounded-2xl border border-border/60 bg-card/95 p-4 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
           <div className="flex items-center gap-2 text-body-sm font-semibold text-foreground">
             <Terminal className="size-4 text-muted-foreground" />
-            <span>本机 CLI 接入说明</span>
+            <span>{t`Local CLI Setup Guide`}</span>
           </div>
           {spec.id === "codex" ? (
             <>
               <ol className="mt-2.5 list-decimal space-y-1.5 ps-4 text-body-sm text-muted-foreground">
-                <li>确认本机已安装 Codex CLI，且终端运行 `codex --version` 正常。</li>
+                <li>{t`Ensure Codex CLI is installed locally and \`codex --version\` works in your terminal.`}</li>
                 <li>
-                  若显示未登录，在终端执行 `codex login` 完成订阅账号授权即可免 Key 生图与抠图。
+                  {t`If not signed in, run \`codex login\` in your terminal to authorize your subscription for keyless image generation and cutouts.`}
                 </li>
               </ol>
               {onOpenCliProvider ? (
@@ -465,7 +538,7 @@ export function LoomMediaProviderDetailPage({
                     onClick={() => onOpenCliProvider("codex")}
                     className="rounded-full"
                   >
-                    管理 Codex CLI 安装与登录
+                    {t`Manage Codex CLI install & sign-in`}
                   </Button>
                 </div>
               ) : null}
@@ -473,13 +546,12 @@ export function LoomMediaProviderDetailPage({
           ) : (
             <>
               <ol className="mt-2.5 list-decimal space-y-1.5 ps-4 text-body-sm text-muted-foreground">
-                <li>确认本机已安装 Grok CLI，且终端运行 `grok --version` 正常。</li>
+                <li>{t`Ensure Grok CLI is installed locally and \`grok --version\` works in your terminal.`}</li>
                 <li>
-                  在终端完成登录或配置 `XAI_API_KEY`，即可免网关使用文生图、文生视频与图生视频。
+                  {t`Sign in via terminal or set \`XAI_API_KEY\` to use text-to-image, text-to-video, and image-to-video directly.`}
                 </li>
                 <li>
-                  若本机未安装 Grok CLI，可返回并在「xAI Grok / 火山方舟 / OpenRouter」API
-                  引擎中配置密钥。
+                  {t`If Grok CLI is not installed locally, go back and configure an API key under xAI Grok, Volcengine Ark, or OpenRouter.`}
                 </li>
               </ol>
               {onOpenCliProvider ? (
@@ -491,7 +563,7 @@ export function LoomMediaProviderDetailPage({
                     onClick={() => onOpenCliProvider("grok")}
                     className="rounded-full"
                   >
-                    管理 Grok CLI 安装与登录
+                    {t`Manage Grok CLI install & sign-in`}
                   </Button>
                 </div>
               ) : null}
@@ -504,21 +576,24 @@ export function LoomMediaProviderDetailPage({
       {allProviderModels.length > 0 ? (
         <section className="mt-6">
           <h4 className="mb-2.5 px-0.5 text-label font-semibold text-muted-foreground">
-            可用模型与能力
+            {t`Supported Models & Capabilities`}
           </h4>
           {(imageModels.length > 0 && (aspects.length > 0 || resolutions.length > 0)) ||
-          (videoModels.length > 0 && videoLengthsSec.length > 0) ? (
+          (videoModels.length > 0 && videoLengthsSec.length > 0) ||
+          (musicModels.length > 0 && musicLengthsSec.length > 0) ? (
             <div
               data-testid="loom-media-specs-strip"
               className="mb-3 flex flex-col gap-2 rounded-2xl border border-border/60 bg-card/95 px-4 py-3 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none"
             >
               {imageModels.length > 0 && aspects.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-label">
-                  <span className="shrink-0 font-medium text-muted-foreground">画幅比例</span>
+                  <span className="shrink-0 font-medium text-muted-foreground">
+                    {t`Aspect ratios`}
+                  </span>
                   {aspects.map((aspect) => (
                     <span
                       key={aspect}
-                      className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-foreground"
+                      className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-caption text-foreground"
                     >
                       {aspect}
                     </span>
@@ -527,11 +602,13 @@ export function LoomMediaProviderDetailPage({
               ) : null}
               {imageModels.length > 0 && resolutions.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-label">
-                  <span className="shrink-0 font-medium text-muted-foreground">图像分辨率</span>
+                  <span className="shrink-0 font-medium text-muted-foreground">
+                    {t`Image resolutions`}
+                  </span>
                   {resolutions.map((res) => (
                     <span
                       key={res}
-                      className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-foreground"
+                      className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-caption text-foreground"
                     >
                       {res}
                     </span>
@@ -540,11 +617,28 @@ export function LoomMediaProviderDetailPage({
               ) : null}
               {videoModels.length > 0 && videoLengthsSec.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-label">
-                  <span className="shrink-0 font-medium text-muted-foreground">视频时长</span>
+                  <span className="shrink-0 font-medium text-muted-foreground">
+                    {t`Video durations`}
+                  </span>
                   {videoLengthsSec.map((sec) => (
                     <span
                       key={sec}
-                      className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-foreground"
+                      className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-caption text-foreground"
+                    >
+                      {`${sec}s`}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {musicModels.length > 0 && musicLengthsSec.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-label">
+                  <span className="shrink-0 font-medium text-muted-foreground">
+                    {t`Music durations`}
+                  </span>
+                  {musicLengthsSec.map((sec) => (
+                    <span
+                      key={sec}
+                      className="rounded-full bg-muted/60 px-2 py-0.5 font-mono text-caption text-foreground"
                     >
                       {`${sec}s`}
                     </span>
@@ -555,29 +649,61 @@ export function LoomMediaProviderDetailPage({
           ) : null}
           <ul className="overflow-hidden divide-y divide-border/50 rounded-2xl border border-border/60 bg-card/95 shadow-[0_2px_12px_rgba(20,21,24,0.03)] dark:bg-card dark:shadow-none">
             {allProviderModels.map(({ kind, model }) => {
+              const defaultField =
+                kind === "image"
+                  ? "defaultImageModel"
+                  : kind === "video"
+                    ? "defaultVideoModel"
+                    : "defaultMusicModel";
+              const fallbackField =
+                kind === "image"
+                  ? "fallbackImageModels"
+                  : kind === "video"
+                    ? "fallbackVideoModels"
+                    : "fallbackMusicModels";
+              const kindLabel =
+                kind === "image" ? t`image` : kind === "video" ? t`video` : t`music`;
               const isDefault =
                 kind === "image"
                   ? config.defaultImageModel === model.id
-                  : config.defaultVideoModel === model.id;
-              const caps = formatModelCapabilityBadges(model);
+                  : kind === "video"
+                    ? config.defaultVideoModel === model.id
+                    : config.defaultMusicModel === model.id;
+              const currentFallbacks =
+                kind === "image"
+                  ? (config.fallbackImageModels ?? [])
+                  : kind === "video"
+                    ? (config.fallbackVideoModels ?? [])
+                    : (config.fallbackMusicModels ?? []);
+              const fallbackIndex = currentFallbacks.indexOf(model.id);
+              const isFallback = fallbackIndex >= 0;
+              const caps = formatModelCapabilityBadges(model, (d) => i18n._(d));
+              const cleanModelLabel = formatCleanModelLabel(model.label);
               return (
                 <li
-                  key={model.id}
+                  key={`${kind}:${model.id}`}
                   className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      {kind === "image" ? (
-                        <ImageIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                      ) : (
-                        <Video className="size-3.5 shrink-0 text-muted-foreground" />
-                      )}
+                      <ProviderBrandIcon
+                        size="sm"
+                        providerId={model.provider}
+                        modelId={model.id}
+                        name={model.label}
+                        kind={kind === "image" ? "media" : kind}
+                      />
                       <span className="text-body-sm font-semibold text-foreground">
-                        {model.label}
+                        {cleanModelLabel}
                       </span>
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                        {kind === "image" ? "生图" : "视频"}
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">
+                        {kind === "image" ? t`Image` : kind === "video" ? t`Video` : t`Music`}
                       </span>
+                      {isFallback ? (
+                        <span className="rounded-full border border-border/60 bg-muted/70 px-2 py-0.5 font-mono text-caption text-foreground">
+                          {t`Fallback #${fallbackIndex + 1}`}
+                        </span>
+                      ) : null}
                     </div>
                     {model.hint ? (
                       <p className="mt-0.5 text-label text-muted-foreground">{model.hint}</p>
@@ -587,7 +713,7 @@ export function LoomMediaProviderDetailPage({
                         {caps.map((cap) => (
                           <span
                             key={cap}
-                            className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground"
+                            className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-caption text-muted-foreground"
                           >
                             {cap}
                           </span>
@@ -595,29 +721,80 @@ export function LoomMediaProviderDetailPage({
                       </div>
                     ) : null}
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={isDefault ? "default" : "secondary"}
-                    disabled={saving || isDefault}
-                    onClick={() =>
-                      void savePatch(
-                        kind === "image"
-                          ? { defaultImageModel: model.id }
-                          : { defaultVideoModel: model.id },
-                        `已将 ${model.label} 设为默认${kind === "image" ? "生图" : "生视频"}模型`,
-                      )
-                    }
-                    className="shrink-0 rounded-full"
-                  >
-                    {isDefault ? "当前默认" : "设为默认"}
-                  </Button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {!isDefault ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        data-testid={`loom-media-detail-fallback-${model.id}`}
+                        disabled={saving || (!isFallback && !status.ready)}
+                        title={
+                          !isFallback && !status.ready
+                            ? t`Configure an API key or sign in to the local CLI before adding as fallback`
+                            : undefined
+                        }
+                        onClick={() =>
+                          void savePatch(
+                            {
+                              [fallbackField]: isFallback
+                                ? currentFallbacks.filter((id) => id !== model.id)
+                                : [...currentFallbacks, model.id],
+                            },
+                            isFallback
+                              ? t`Removed ${model.label} from ${kindLabel} fallbacks`
+                              : t`Added ${model.label} to ${kindLabel} fallbacks`,
+                          )
+                        }
+                        className="rounded-full"
+                      >
+                        {isFallback
+                          ? t`Remove fallback`
+                          : status.ready
+                            ? t`Add fallback`
+                            : t`Setup required`}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={isDefault ? "default" : "secondary"}
+                      data-testid={`loom-media-detail-default-${model.id}`}
+                      disabled={saving || isDefault || !status.ready}
+                      title={
+                        !isDefault && !status.ready
+                          ? t`Configure an API key or sign in to the local CLI before setting as default`
+                          : undefined
+                      }
+                      onClick={() =>
+                        void savePatch(
+                          {
+                            [defaultField]: model.id,
+                            ...(isFallback
+                              ? {
+                                  [fallbackField]: currentFallbacks.filter((id) => id !== model.id),
+                                }
+                              : {}),
+                          },
+                          t`Set ${model.label} as default ${kindLabel} model`,
+                        )
+                      }
+                      className="shrink-0 rounded-full"
+                    >
+                      {isDefault
+                        ? t`Current default`
+                        : status.ready
+                          ? t`Set as default`
+                          : t`Setup required`}
+                    </Button>
+                  </div>
                 </li>
               );
             })}
           </ul>
         </section>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }

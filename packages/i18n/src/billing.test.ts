@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import type { BillingStatus } from "@opendesignbot/contracts";
 import { beforeAll, expect, it } from "vitest";
-import { messages as french } from "../locales/fr/messages.po";
+import { messages as zhCN } from "../locales/zh-CN/messages.po";
 import {
   billingDateLabel,
   formatBillingAmount,
@@ -43,19 +43,19 @@ it("labels the next billing date", () => {
 });
 
 it("finds the existing translations in the shared catalog", () => {
-  i18n.load("fr", french);
-  i18n.activate("fr");
+  i18n.load("zh-CN", zhCN);
+  i18n.activate("zh-CN");
   try {
     const price = { amount: 1200, currency: "usd", interval: "month", intervalCount: 1 } as const;
-    expect(formatBillingPrice(price, "fr")).toMatch(/ \/ mois$/);
-    expect(formatMonthlyPrice(1200, "fr")).toMatch(/ \/ mois$/);
+    expect(formatBillingPrice(price, "zh-CN")).toMatch(/ \/ 月$/);
+    expect(formatMonthlyPrice(1200, "zh-CN")).toMatch(/ \/ 月$/);
     const status = {
       state: "active",
       trialEndsAt: null,
       currentPeriodEndsAt: "2026-12-02T12:00:00Z",
       cancelAtPeriodEnd: false,
     } as BillingStatus;
-    expect(billingDateLabel(status, "fr")).toMatch(/^Renouvellement le /);
+    expect(billingDateLabel(status, "zh-CN")).toMatch(/续订$/);
   } finally {
     i18n.activate("en");
   }

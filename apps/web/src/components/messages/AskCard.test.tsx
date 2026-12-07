@@ -18,6 +18,11 @@ vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
   useLingui: () => ({
     t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
+    i18n: {
+      locale: "en",
+      _: (d: { message?: string; id?: string } | string) =>
+        typeof d === "string" ? d : (d.message ?? d.id ?? ""),
+    },
   }),
 }));
 const favicon = vi.hoisted(() => ({ icon: null as string | null, asked: [] as string[] }));
@@ -1258,7 +1263,7 @@ it("supports multi-select options, asset picker from canvas, and custom note sub
   )!;
   await act(async () => canvasCardBtn.click());
 
-  const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="补充说明"]')!;
+  const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Additional notes"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
       textarea,
@@ -1267,14 +1272,14 @@ it("supports multi-select options, asset picker from canvas, and custom note sub
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
-  await act(async () => button("确认提交")!.click());
+  await act(async () => button("Submit")!.click());
 
   expect(onAnswer).toHaveBeenCalledTimes(1);
   const firstCall = onAnswer.mock.calls[0] as unknown[] | undefined;
   const submitted = typeof firstCall?.[0] === "string" ? firstCall[0] : "";
-  expect(submitted).toContain("已选选项：圆角极简 (choice-1)、黑金质感 (choice-2)");
-  expect(submitted).toContain("- [画布 · 图片] 首图草稿 (canvas:proj-1/img-card-1, path: images/draft-1.png)");
-  expect(submitted).toContain("补充说明：主色调偏暖一点");
+  expect(submitted).toContain("Selected options: 圆角极简 (choice-1), 黑金质感 (choice-2)");
+  expect(submitted).toContain("- [Canvas · Image] 首图草稿 (canvas:proj-1/img-card-1, path: images/draft-1.png)");
+  expect(submitted).toContain("Additional notes: 主色调偏暖一点");
   canvasSpy.mockRestore();
 });
 
@@ -1296,5 +1301,5 @@ it("highlights multiple selections and displays answered assets summary", async 
   expect(button("B黑金质感")!.getAttribute("aria-pressed")).toBe("true");
   const summary = container.querySelector('[data-testid="ask-answered-multimodal"]');
   expect(summary?.textContent).toContain("[画布 · 图片] 首图草稿");
-  expect(summary?.textContent).toContain("补充说明：主色调偏暖一点");
+  expect(summary?.textContent).toContain("Additional notes: 主色调偏暖一点");
 });

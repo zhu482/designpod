@@ -54,3 +54,7 @@
   z-index: 30;
   white-space: nowrap;
 }
+
+.canvas-workbench[data-locale="en"] .react-flow__node.is-loom-deliverable::after {
+  content: "★ Deliverable";
+}

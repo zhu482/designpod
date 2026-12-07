@@ -309,4 +309,18 @@ describe("space-bound clients", () => {
     expect(rpcForSpace("space-a")).toBe(rpcForSpace("space-a"));
     expect(rpcForSpace("space-a")).not.toBe(rpcForSpace("space-b"));
   });
+
+  it("attaches x-odb-locale header on RPC requests", async () => {
+    const sentLocales: Array<string | null> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request, init?: RequestInit) => {
+        sentLocales.push(new Headers(init?.headers ?? request.headers).get("x-odb-locale"));
+        return Response.json({ json: {} });
+      }),
+    );
+
+    await rpc.me();
+    expect(sentLocales[0]).toBeTruthy();
+  });
 });

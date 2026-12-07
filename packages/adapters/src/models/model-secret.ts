@@ -84,6 +84,7 @@ export type StoredModelSecret =
       gatewayId?: string;
       projectId?: string;
       region?: string;
+      resourceName?: string;
       zeroDataRetention?: true;
     } & StoredModelLimits &
       StoredModelSettings)
@@ -224,6 +225,7 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
     const gatewayId = parsedRoutingId(parsed.gatewayId);
     const projectId = parsedRoutingId(parsed.projectId);
     const region = parsedRoutingId(parsed.region);
+    const resourceName = parsedRoutingId(parsed.resourceName);
     return {
       kind: "api_key",
       key: parsed.key,
@@ -234,6 +236,7 @@ export function parseModelSecret(plaintext: string): StoredModelSecret {
       ...(gatewayId ? { gatewayId } : {}),
       ...(projectId ? { projectId } : {}),
       ...(region ? { region } : {}),
+      ...(resourceName ? { resourceName } : {}),
       ...modelLimits(parsed),
       ...parsedModelSettings(parsed.models),
     };
@@ -330,6 +333,7 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
     secret.gatewayId === undefined &&
     secret.projectId === undefined &&
     secret.region === undefined &&
+    secret.resourceName === undefined &&
     secret.zeroDataRetention === undefined &&
     secret.contextWindow === undefined &&
     secret.cacheCapabilities === undefined &&
@@ -346,6 +350,7 @@ export function serializeModelSecret(secret: StoredModelSecret): string {
     ...(secret.gatewayId ? { gatewayId: secret.gatewayId } : {}),
     ...(secret.projectId ? { projectId: secret.projectId } : {}),
     ...(secret.region ? { region: secret.region } : {}),
+    ...(secret.resourceName ? { resourceName: secret.resourceName } : {}),
     ...(secret.zeroDataRetention === true ? { zeroDataRetention: true } : {}),
     ...enabled,
     ...modelLimits(secret as unknown as Record<string, unknown>),

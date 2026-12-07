@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { buildLoomFileUrl, type LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
 import { mutateCanvasStateWithRetry } from "./canvas-state-mutator";
 import {
@@ -172,7 +173,7 @@ export async function appendImageToCanvas(input: {
         ...existingImages,
         {
           id: cardId,
-          name: input.title.slice(0, 64) || "灵感参考图",
+          name: input.title.slice(0, 64) || t`Inspiration Reference`,
           path: relPath,
           src: buildLoomFileUrl(input.agentId, relPath),
           x: pos.x,
@@ -209,7 +210,10 @@ export async function appendImageToCanvas(input: {
               y: pos.y,
               width: promptCardWidth,
               height: Math.max(240, Math.min(360, displaySize.height)),
-              title: `提示词 · ${input.title.slice(0, 24) || "灵感"}`,
+              title: (() => {
+                const label = input.title.slice(0, 24) || t`Inspiration`;
+                return t`Prompt · ${label}`;
+              })(),
               text: promptText,
               chatSyncZone: targetZone,
             },
@@ -497,8 +501,12 @@ export async function appendLibraryItemsToCanvas(input: {
         });
       } else if (isTable) {
         const resolvedTable: CanvasTableData = tableData ?? {
-          columns: ["提示"],
-          rows: [["未能从该表格中提取可展示的数据（可能已加密或为空），原文件已保存，可点击下载或发给 AI 分析。"]],
+          columns: [t`Notice`],
+          rows: [
+            [
+              t`No displayable data could be extracted from this spreadsheet (it may be encrypted or empty). The original file is saved and can be downloaded or sent to AI for analysis.`,
+            ],
+          ],
         };
         const wideTable =
           resolvedTable.columns.length >= 4 || (resolvedTable.sheets?.length ?? 0) > 1;
@@ -577,10 +585,17 @@ export async function appendNewsNotesToCanvas(input: {
   for (const item of input.items) {
     const cardId = `news-note-${crypto.randomUUID().slice(0, 8)}`;
     const relPath = `research/news-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.md`;
+    const source = item.source;
+    const href = item.href;
+    const timeLabel = item.timeLabel;
     const metaLine = [
-      item.source ? `来源：${item.source}` : "",
-      item.category === "ai" ? "分类：AI 与模型" : item.category === "design" ? "分类：设计与创意" : "",
-      item.timeLabel ? `时间：${item.timeLabel}` : "",
+      source ? t`Source: ${source}` : "",
+      item.category === "ai"
+        ? t`Category: AI & Models`
+        : item.category === "design"
+          ? t`Category: Design & Creative`
+          : "",
+      timeLabel ? t`Time: ${timeLabel}` : "",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -588,7 +603,7 @@ export async function appendNewsNotesToCanvas(input: {
       `# ${item.title}`,
       metaLine ? `> ${metaLine}` : "",
       item.summary ? item.summary : "",
-      item.href ? `原文链接：${item.href}` : "",
+      href ? t`Original link: ${href}` : "",
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -605,7 +620,7 @@ export async function appendNewsNotesToCanvas(input: {
 
     prepared.push({
       cardId,
-      title: item.title.slice(0, 64) || "资讯笔记",
+      title: item.title.slice(0, 64) || t`News Note`,
       relPath,
       markdown,
     });

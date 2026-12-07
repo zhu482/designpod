@@ -10,17 +10,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ListSearchInput,
   SectionHeading,
   Spinner,
 } from "@opendesignbot/ui-web";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  ChevronRight,
-  Globe,
-  Ellipsis as MoreHorizontal,
-  Search,
-  Users,
-} from "lucide-react";
+import { ChevronRight, Globe, Ellipsis as MoreHorizontal, Search, Users } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { pageMutationOptions } from "../../lib/pages/page-actions";
@@ -308,17 +303,15 @@ function OwnerPages({
   return (
     <div data-testid="bot-pages" className="flex flex-col gap-3">
       {searchable ? (
-        <label className="flex h-9 items-center gap-2 rounded-md bg-muted px-2.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
-          <Search aria-hidden="true" className="size-4 shrink-0" />
-          <input
-            type="search"
-            aria-label={t`Find a page`}
-            placeholder={t`Find a page`}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground"
-          />
-        </label>
+        <ListSearchInput
+          query={search}
+          setQuery={setSearch}
+          label={t`Find a page`}
+          placeholder={t`Find a page`}
+          shape="default"
+          size="default"
+          surface="muted"
+        />
       ) : null}
       {actionError}
       {pages.isPending ? (

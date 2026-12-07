@@ -126,7 +126,7 @@
   padding: 0 12px;
   border: 1px solid var(--border-default);
   border-radius: var(--r-pill);
-  background: rgba(255,255,255,0.78);
+  background: color-mix(in srgb, var(--bg-surface, #ffffff) 85%, transparent);
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
@@ -225,25 +225,49 @@
   color: var(--danger);
   background: var(--danger-soft);
 }
-.canvas-workbench .image-action-capsule button[data-tip]::after {
+.canvas-workbench .image-action-capsule button[data-tip],
+.canvas-workbench .loom-group-toolbar button[data-tip],
+.canvas-workbench .loom-group-color-chip[data-tip],
+.canvas-workbench .loom-group-label-pill[data-tip],
+.canvas-workbench .loom-group-collapsed-card button[data-tip],
+.canvas-workbench .selection-group-capsule button[data-tip],
+.canvas-workbench .canvas-node-actions button[data-tip] {
+  position: relative;
+}
+.canvas-workbench .image-action-capsule button[data-tip]::after,
+.canvas-workbench .loom-group-toolbar button[data-tip]::after,
+.canvas-workbench .loom-group-color-chip[data-tip]::after,
+.canvas-workbench .loom-group-label-pill[data-tip]::after,
+.canvas-workbench .loom-group-collapsed-card button[data-tip]::after,
+.canvas-workbench .selection-group-capsule button[data-tip]::after,
+.canvas-workbench .canvas-node-actions button[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   left: 50%;
   bottom: calc(100% + 8px);
-  transform: translateX(-50%) translateY(2px);
+  transform: translateX(-50%) translateY(3px);
+  z-index: 999;
   padding: 5px 9px;
-  border-radius: var(--openbot-radius-sm);
-  background: rgba(23, 23, 23, 0.88);
-  color: var(--openbot-text-on-accent);
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.2;
+  border-radius: 7px;
+  background: rgba(20, 21, 24, 0.92);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
   white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(20, 21, 24, 0.18);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition: opacity 110ms ease, transform 110ms ease;
 }
-.canvas-workbench .image-action-capsule button[data-tip]:hover::after {
+.canvas-workbench .image-action-capsule button[data-tip]:hover:not([aria-expanded="true"]):not(:disabled)::after,
+.canvas-workbench .loom-group-toolbar button[data-tip]:hover:not([aria-expanded="true"]):not(:disabled)::after,
+.canvas-workbench .loom-group-color-chip[data-tip]:hover::after,
+.canvas-workbench .loom-group-label-pill[data-tip]:hover::after,
+.canvas-workbench .loom-group-collapsed-card button[data-tip]:hover::after,
+.canvas-workbench .selection-group-capsule button[data-tip]:hover:not([aria-expanded="true"]):not(:disabled)::after,
+.canvas-workbench .canvas-node-actions button[data-tip]:hover:not([aria-expanded="true"]):not(:disabled)::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
@@ -386,8 +410,9 @@
   cursor: default;
 }
 .canvas-workbench .image-group-continue-panel {
-  top: -48px;
-  left: calc(100% + 16px);
+  position: static;
+  top: auto;
+  left: auto;
 }
 .canvas-workbench .icp-ref-group {
   max-width: 100%;
@@ -472,18 +497,303 @@
 }
 .canvas-workbench .image-group-node.is-selected,
 .canvas-workbench .image-group-node.is-hot {
-  border-color: rgba(15, 23, 42, 0.22);
-  background: rgba(15, 23, 42, 0.03);
+  border-color: rgba(20, 21, 24, 0.24);
+  background: rgba(20, 21, 24, 0.03);
+}
+/* Ethereal Mist & Obsidian restrained group color tints (light + dark safe) */
+.canvas-workbench .image-group-node[data-group-color="lavender"] {
+  border-color: color-mix(in srgb, #a896cf 56%, transparent);
+  background: color-mix(in srgb, #b6a8d6 10%, transparent);
+}
+.canvas-workbench .image-group-node[data-group-color="apricot"] {
+  border-color: color-mix(in srgb, #df9a75 56%, transparent);
+  background: color-mix(in srgb, #e7a989 10%, transparent);
+}
+.canvas-workbench .image-group-node[data-group-color="mist"] {
+  border-color: color-mix(in srgb, #7ba0bf 56%, transparent);
+  background: color-mix(in srgb, #86a9c6 10%, transparent);
+}
+.canvas-workbench .image-group-node[data-group-color="sage"] {
+  border-color: color-mix(in srgb, #7fa68f 56%, transparent);
+  background: color-mix(in srgb, #8ab09a 10%, transparent);
+}
+.canvas-workbench .image-group-node[data-group-color="obsidian"] {
+  border-color: color-mix(in srgb, var(--text-primary, #141518) 32%, transparent);
+  background: color-mix(in srgb, var(--text-primary, #141518) 5.5%, transparent);
+}
+.canvas-workbench .image-group-node.is-collapsed {
+  border-style: solid;
+  border-color: var(--canvas-glass-border, rgba(20, 21, 24, 0.09));
+  background: var(--canvas-glass-bg, rgba(255, 255, 255, 0.94));
+  box-shadow: var(--canvas-glass-shadow, 0 8px 24px rgba(20, 21, 24, 0.07));
+  backdrop-filter: var(--canvas-glass-blur, blur(16px));
+  -webkit-backdrop-filter: var(--canvas-glass-blur, blur(16px));
+}
+.canvas-workbench .loom-group-collapsed-card,
+.canvas-workbench .loom-group-collapsed-card.node-drag-surface {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 10px 0 14px;
+  color: var(--text-primary, #141518);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-sizing: border-box;
+  cursor: grab;
+}
+.canvas-workbench .loom-group-collapsed-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canvas-workbench .loom-group-collapsed-count {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: var(--r-pill, 9999px);
+  background: rgba(20, 21, 24, 0.055);
+  color: var(--text-secondary, #6b7280);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.canvas-workbench .loom-group-expand-btn {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: var(--r-pill, 9999px);
+  color: var(--text-secondary, #4b5563);
+}
+.canvas-workbench .loom-group-expand-btn:hover {
+  background: var(--bg-hover, rgba(20, 21, 24, 0.06));
+  color: var(--text-primary, #141518);
+}
+
+/* Quiet top-left label pill on expanded group frame (matches 36px toolbar baseline) */
+.canvas-workbench .loom-group-label-pill,
+.canvas-workbench .loom-group-label-pill.node-drag-surface {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  margin: 0;
+  padding: 0 9px 0 12px;
+  border-radius: var(--r-pill, 9999px);
+  border: 1px solid var(--canvas-glass-border, rgba(20, 21, 24, 0.09));
+  background: var(--canvas-glass-bg, rgba(255, 255, 255, 0.94));
+  box-shadow: var(--canvas-glass-shadow, 0 4px 14px rgba(20, 21, 24, 0.06));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-primary, #141518);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: grab;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.canvas-workbench .loom-group-label-pill:hover {
+  border-color: rgba(20, 21, 24, 0.18);
+  box-shadow: 0 4px 12px rgba(20, 21, 24, 0.08);
+}
+.canvas-workbench .loom-group-label-pill.is-editing {
+  cursor: text;
+  border-color: rgba(20, 21, 24, 0.34);
+  box-shadow: 0 0 0 2px rgba(20, 21, 24, 0.06);
+}
+.canvas-workbench .loom-group-label-title {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas-workbench .loom-group-label-input {
+  width: 120px;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(20, 21, 24, 0.045);
+  color: var(--text-primary, #141518);
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+.canvas-workbench .loom-group-label-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill, 9999px);
+  background: rgba(20, 21, 24, 0.055);
+  color: var(--text-secondary, #6b7280);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Top-right NodeToolbar floating group action capsule (portaled above all nodes) */
+.canvas-workbench .loom-group-toolbar {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 4px;
+  border-radius: var(--r-pill, 9999px);
+  pointer-events: auto;
+  overflow: visible !important;
+}
+.canvas-workbench .loom-group-toolbar-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.canvas-workbench .loom-group-toolbar-inner > button,
+.canvas-workbench .loom-group-toolbar-inner > .selection-align-anchor > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill, 9999px);
+  background: transparent;
+  color: var(--text-secondary, #4b5563);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.canvas-workbench .loom-group-toolbar-inner > button:hover:not(:disabled),
+.canvas-workbench .loom-group-toolbar-inner > .selection-align-anchor > button:hover:not(:disabled) {
+  background: var(--bg-hover, rgba(20, 21, 24, 0.06));
+  color: var(--text-primary, #141518);
+}
+.canvas-workbench .loom-group-toolbar-inner > button.is-active,
+.canvas-workbench .loom-group-toolbar-inner > .selection-align-anchor > button.is-active {
+  background: rgba(20, 21, 24, 0.09);
+  color: var(--text-primary, #141518);
+}
+.canvas-workbench .loom-group-toolbar-inner > button:disabled,
+.canvas-workbench .loom-group-toolbar-inner > .selection-align-anchor > button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.canvas-workbench .loom-group-color-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(20, 21, 24, 0.14);
+}
+.canvas-workbench .loom-group-color-dot.is-swatch-btn {
+  width: 12px;
+  height: 12px;
+}
+.canvas-workbench .selection-align-popover.loom-group-color-popover {
+  min-width: auto;
+  width: max-content;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--r-pill, 9999px);
+  overflow: visible !important;
+  max-height: none;
+}
+.canvas-workbench .selection-align-popover.is-portaled {
+  position: static;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  transform: none;
+}
+.canvas-workbench.loom-group-portal-layer {
+  width: auto;
+  height: auto;
+  overflow: visible;
+  background: transparent;
+  pointer-events: auto;
+}
+.canvas-workbench .selection-align-popover.loom-group-menu-popover {
+  min-width: 152px;
+}
+.canvas-workbench .loom-group-color-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+.canvas-workbench .loom-group-color-chip:hover {
+  transform: scale(1.1);
+}
+.canvas-workbench .loom-group-color-chip.is-active {
+  border-color: var(--text-primary, #141518);
+}
+.canvas-workbench .loom-group-color-chip > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(20, 21, 24, 0.12);
+}
+.canvas-workbench .loom-group-resizer-line {
+  border-color: transparent !important;
+}
+.canvas-workbench .loom-group-resizer-handle {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 9999px !important;
+  border: 1.5px solid rgba(20, 21, 24, 0.36) !important;
+  background: var(--bg-panel, #ffffff) !important;
+  box-shadow: 0 1px 4px rgba(20, 21, 24, 0.14) !important;
+  transition: border-color 120ms ease, transform 120ms ease !important;
+}
+.canvas-workbench .loom-group-resizer-handle:hover {
+  border-color: var(--text-primary, #141518) !important;
+  transform: scale(1.18);
 }
 /* Group operation errors route through global dispatchLoomToast. */
-/* 标签：与框左对齐，底边距框 12px；padding-bottom 同时作为 hover 热区桥 */
+/* Group header row: spans the top edge inside the viewport so pan/zoom/drag stay 100% locked */
 .canvas-workbench .image-group-chrome {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: 100%;
   z-index: 6;
-  padding: 0 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 0 10px;
+  pointer-events: none;
+}
+.canvas-workbench .image-group-chrome > * {
   pointer-events: auto;
+  flex: none;
 }
 .canvas-workbench .storyboard-gallery-chrome {
   display: inline-flex;
@@ -526,7 +836,7 @@
   height: 36px;
   padding: 0 12px;
   border-radius: var(--r-pill);
-  background: rgba(255,255,255,0.96);
+  background: color-mix(in srgb, var(--bg-surface, #ffffff) 96%, transparent);
   border: 1px solid var(--border-default);
   box-shadow: var(--shadow-sm);
   color: var(--text-secondary);
@@ -573,57 +883,84 @@
 .canvas-workbench .selection-group-capsule {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 32px;
-  padding: 3px;
+  height: 36px;
+  padding: 4px 5px 4px 6px;
+  border-radius: var(--r-pill, 9999px);
   white-space: nowrap;
   pointer-events: auto;
+  overflow: visible !important;
 }
-.canvas-workbench .selection-group-capsule button {
+.canvas-workbench .selection-group-capsule-inner {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 26px;
-  min-height: 26px;
-  padding: 0 9px;
+  gap: 2px;
+}
+.canvas-workbench .selection-group-capsule button.selection-group-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--r-pill);
-  color: inherit;
+  border-radius: var(--r-pill, 9999px);
+  color: var(--text-primary, #141518);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 550;
   line-height: 1;
   background: transparent;
-  transition: color 120ms, background 120ms;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+.canvas-workbench .selection-group-capsule button.selection-group-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill, 9999px);
+  color: var(--text-secondary, #4b5563);
+  background: transparent;
+  transition: color 120ms ease, background-color 120ms ease;
 }
 .canvas-workbench .selection-group-capsule button:hover:not(:disabled) {
-  color: var(--text-strong, #202020);
-  background: var(--bg-hover, rgb(0 0 0 / 6%));
+  color: var(--text-primary, #141518);
+  background: var(--bg-hover, rgba(20, 21, 24, 0.06));
+}
+.canvas-workbench .selection-group-capsule button.is-active {
+  color: var(--text-primary, #141518);
+  background: rgba(20, 21, 24, 0.09);
 }
 .canvas-workbench .selection-group-capsule button:focus-visible {
   outline: 1px solid color-mix(in srgb, var(--text-muted, #888) 55%, transparent);
   outline-offset: -1px;
 }
-.canvas-workbench .selection-group-capsule .selection-group-dismiss {
-  width: 26px;
-  min-width: 26px;
-  padding: 0;
-  justify-content: center;
-}
 .canvas-workbench .selection-group-divider {
   width: 1px;
   height: 14px;
-  margin: 0 2px;
-  background: var(--border-default, #ddd);
+  margin: 0 3px;
+  background: var(--border-default, rgba(20, 21, 24, 0.1));
 }
 .canvas-workbench .selection-group-capsule button svg {
   width: 14px;
   height: 14px;
+  flex: none;
 }
 .canvas-workbench .selection-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
   padding: 0 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 400;
+  margin-right: 3px;
+  border-radius: var(--r-pill, 9999px);
+  background: rgba(20, 21, 24, 0.055);
+  color: var(--text-primary, #141518);
+  font-size: 11.5px;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }

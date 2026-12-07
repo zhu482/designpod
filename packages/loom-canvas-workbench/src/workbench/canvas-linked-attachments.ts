@@ -1,8 +1,10 @@
 import { canvasTextPath, PROJECT_LAYOUT, projectLayoutPath, type CanvasTableData } from '@loom/contracts';
+import { resolveCanvasEdgeKind } from './canvas-edge-rules';
 import { storyboardPlanToText, type StoryboardPlan } from './storyboard-card';
 import { clipCompositionKey } from './clip-editor-session';
 import type { CanvasClipTimeline } from './clip-timeline';
 import { cr } from '../locales/canvas-remainder';
+import { getCanvasActiveLocale } from '../platform/canvas-locale';
 
 export type CanvasLinkedAttachment = {
   validationError?: string;
@@ -50,7 +52,42 @@ type ImageArtifactSource = {
   naturalHeight?: number;
 };
 
-type CanvasEdgeLike = { source: string; target: string; data?: { skipSourceContext?: boolean; paused?: boolean } };
+export type CanvasAttachmentMediaKind = 'image' | 'video' | 'audio' | 'text' | 'file';
+
+const IMAGE_PATH_RE = /\.(png|jpe?g|webp|gif|bmp|svg|avif)$/i;
+const VIDEO_PATH_RE = /\.(mp4|mov|webm|mkv|m4v|avi)$/i;
+const AUDIO_PATH_RE = /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i;
+const TEXT_PATH_RE = /\.(md|markdown|txt|html?|json|csv|xml|ya?ml|css|js|ts|tsx|jsx)$/i;
+
+/** Canonical MIME + extension classifier so binary audio/video are never misread as text. */
+export function classifyCanvasAttachmentMedia(
+  attachment: Pick<CanvasLinkedAttachment, 'mimeType' | 'path'>,
+): CanvasAttachmentMediaKind {
+  const mime = (attachment.mimeType || '').toLowerCase().trim();
+  const path = (attachment.path || '').trim();
+  if (mime.startsWith('image/') || (!mime && IMAGE_PATH_RE.test(path))) return 'image';
+  if (mime.startsWith('video/') || VIDEO_PATH_RE.test(path)) return 'video';
+  if (mime.startsWith('audio/') || AUDIO_PATH_RE.test(path)) return 'audio';
+  if (
+    mime.startsWith('text/')
+    || mime.includes('json')
+    || mime.includes('xml')
+    || TEXT_PATH_RE.test(path)
+  ) return 'text';
+  return 'file';
+}
+
+type CanvasEdgeLike = {
+  id?: string;
+  source: string;
+  target: string;
+  data?: {
+    edgeKind?: 'data' | 'provenance' | 'structural' | string;
+    skipSourceContext?: boolean;
+    paused?: boolean;
+    generated?: boolean;
+  };
+};
 
 function baseName(path: string): string {
   return path.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) || path;
@@ -75,11 +112,12 @@ function defaultBasicPath(source: BasicArtifactSource): string | undefined {
 function basicInlineContent(source: BasicArtifactSource): string | undefined {
   if (source.kind === 'text' || source.kind === 'design-system') return source.text;
   if (source.kind === 'browser') {
+    const isZh = getCanvasActiveLocale() === 'zh-CN';
     const url = (source as { browserUrl?: string }).browserUrl;
     const title = (source as { browserTitle?: string; title?: string }).browserTitle || source.title;
     const parts = [
       title ? `# ${title}` : '',
-      url ? `网址：${url}` : '',
+      url ? (isZh ? `网址：${url}` : `URL: ${url}`) : '',
       source.text?.trim() || '',
     ].filter(Boolean);
     return parts.length > 0 ? parts.join('\n\n') : undefined;
@@ -213,14 +251,18 @@ export function extractReadableCanvasAttachmentText(
       const parsed: unknown = JSON.parse(input);
       const lines: string[] = [];
       collectReadableJsonStrings(parsed, lines);
-      extracted = lines.length > 0 ? lines.join('\n') : '（白板暂无可提取的文字节点）';
+      const isZh = getCanvasActiveLocale() === 'zh-CN';
+      extracted = lines.length > 0
+        ? lines.join('\n')
+        : (isZh ? '（白板暂无可提取的文字节点）' : '(No text nodes in whiteboard)');
     } catch {
       extracted = input;
     }
   }
 
   if (extracted.length <= maxChars) return extracted;
-  return `${extracted.slice(0, maxChars).trimEnd()}\n…（内容较长，已截断保留核心部分）`;
+  const isZh = getCanvasActiveLocale() === 'zh-CN';
+  return `${extracted.slice(0, maxChars).trimEnd()}\n${isZh ? '…（内容较长，已截断保留核心部分）' : '…(truncated to keep core content)'}`;
 }
 
 /**
@@ -255,13 +297,14 @@ export function resolveCanvasSourceAttachments(args: {
       basic.clipTimeline &&
       basic.clipExportKey !== clipCompositionKey(basic.clipTimeline)
     ) {
+      const isZh = getCanvasActiveLocale() === 'zh-CN';
       return [{
-        name: basic.title?.trim() || '剪辑时间线',
+        name: basic.title?.trim() || (isZh ? '剪辑时间线' : 'Timeline'),
         path: '',
         size: 0,
         mimeType: 'application/x-canvas-reference-error',
         sourceNodeId,
-        validationError: '剪辑时间线已修改，请先重新导出视频',
+        validationError: isZh ? '剪辑时间线已修改，请先重新导出视频' : 'Timeline changed — please re-export the video first',
       }];
     }
     const path = defaultBasicPath(basic);
@@ -387,7 +430,8 @@ export function linkedAttachmentsByTarget(args: {
 }): Map<string, CanvasLinkedAttachment[]> {
   const result = new Map<string, CanvasLinkedAttachment[]>();
   for (const edge of args.edges) {
-    if (edge.data?.skipSourceContext || edge.data?.paused) continue;
+    const edgeKind = resolveCanvasEdgeKind({ id: edge.id ?? '', data: edge.data });
+    if (edgeKind !== 'data' || edge.data?.paused) continue;
     const resolved = resolveCanvasSourceAttachments({
       sourceNodeId: edge.source,
       basicNodes: args.basicNodes,
@@ -410,6 +454,24 @@ export function linkedAttachmentsByTarget(args: {
     }
   }
   return result;
+}
+
+export function mergeCanvasAttachments(
+  linked: readonly CanvasLinkedAttachment[] | undefined,
+  local: readonly CanvasLinkedAttachment[] | undefined,
+  order?: readonly string[],
+): CanvasLinkedAttachment[] {
+  const byKey = new Map<string, CanvasLinkedAttachment>();
+  for (const attachment of linked ?? []) {
+    const key = attachmentDedupeKey(attachment);
+    if (!byKey.has(key)) byKey.set(key, attachment);
+  }
+  for (const attachment of local ?? []) {
+    const key = attachmentDedupeKey(attachment);
+    if (!byKey.has(key)) byKey.set(key, attachment);
+  }
+  const merged = [...byKey.values()];
+  return order?.length ? applyAttachmentOrder(merged, order) : merged;
 }
 
 export function sameLinkedAttachments(

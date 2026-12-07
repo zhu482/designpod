@@ -16,7 +16,6 @@ const STATIC_FILES = [
   "setup-renderer/setup.html",
   "setup-renderer/setup.css",
   "setup-renderer/setup.js",
-  "setup-renderer/art-studio.jpg",
   "screenshot-renderer/screenshot.html",
   "screenshot-renderer/screenshot.css",
   "screenshot-renderer/screenshot.js",
@@ -24,6 +23,10 @@ const STATIC_FILES = [
 const TOKENS_FILE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../packages/ui-tokens/src/tokens.css",
+);
+const BRAND_ICON_FILE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../assets/app-icons/default.png",
 );
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -35,4 +38,5 @@ await Promise.all([
     copyFile(path.join(root, "src", file), path.join(dist, path.basename(file))),
   ),
   copyFile(TOKENS_FILE, path.join(dist, "tokens.css")),
+  copyFile(BRAND_ICON_FILE, path.join(dist, "brand-icon.png")),
 ]);

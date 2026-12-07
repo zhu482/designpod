@@ -345,6 +345,7 @@ function storedModelRunFields(
     gatewayId: apiKeySecret?.gatewayId,
     projectId: apiKeySecret?.projectId,
     region: apiKeySecret?.region,
+    resourceName: apiKeySecret?.resourceName,
     zeroDataRetention: apiKeySecret?.zeroDataRetention,
     cacheCapabilities: secret.kind !== "oauth" ? secret.cacheCapabilities : undefined,
     acceptsImages: settings.images,
@@ -389,6 +390,7 @@ async function resolveModelKeyMaterial(
   gatewayId?: string;
   projectId?: string;
   region?: string;
+  resourceName?: string;
   zeroDataRetention?: boolean;
   baseUrl?: string;
   apiProtocol?: AgentRunRequest["model"]["apiProtocol"];
@@ -566,6 +568,7 @@ export function resolvedModelRunFields(
     ...(resolved.gatewayId ? { gatewayId: resolved.gatewayId } : {}),
     ...(resolved.projectId ? { projectId: resolved.projectId } : {}),
     ...(resolved.region ? { region: resolved.region } : {}),
+    ...(resolved.resourceName ? { resourceName: resolved.resourceName } : {}),
     ...(resolved.zeroDataRetention ? { zeroDataRetention: true } : {}),
     baseUrl: resolved.baseUrl,
     apiProtocol: resolved.apiProtocol,

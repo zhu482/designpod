@@ -420,8 +420,8 @@ async function runWithModel(
 }
 
 describe("computer settings reach the shared API/worker executor", () => {
-  it("hands screen work to the chosen model without changing main effort", async () => {
-    const { prisma, request } = await runWithModel(TEXT_ONLY_MODEL, undefined, false, false, true, {
+  it("keeps screen work on the user's chosen main model without switching to legacy role='computer'", async () => {
+    const { request } = await runWithModel(TEXT_ONLY_MODEL, undefined, false, false, true, {
       computer: { defaultModelId: VISION_MODEL },
     });
     expect(request.model).toMatchObject({
@@ -429,30 +429,19 @@ describe("computer settings reach the shared API/worker executor", () => {
       connectionId: "main-conn",
       thinkingLevel: "high",
     });
-    expect(request.computerModel).toMatchObject({ id: VISION_MODEL, connectionId: "main-conn" });
-    expect(request.tools?.some((tool) => tool.name === "computer_observe")).toBe(true);
-    expect(request.currentTurnImages).toBeUndefined();
-    prisma.run.updateMany.mockClear();
-    await expect(
-      request.onModelChange?.(request.computerModel!.provider, request.computerModel!.id, true),
-    ).resolves.toBeUndefined();
-    // Retries and pins rerun the run's model, so computer mode never becomes it.
-    expect(prisma.run.updateMany).not.toHaveBeenCalled();
-    // The same model reached as a backup outside computer mode does become the run's model.
-    await request.onModelChange?.(request.computerModel!.provider, request.computerModel!.id);
-    expect(prisma.run.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { modelProvider: "openrouter", modelId: VISION_MODEL } }),
-    );
-    prisma.run.updateMany.mockClear();
-    await expect(
-      request.onModelChange?.(request.model.provider, request.model.id),
-    ).resolves.toBeUndefined();
-    expect(prisma.run.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { modelProvider: request.model.provider, modelId: TEXT_ONLY_MODEL },
-      }),
-    );
-    await expect(request.onModelChange?.("unselected", "model")).rejects.toThrow(/not selected/);
+    expect(request.computerModel).toBeUndefined();
+    expect(request.tools?.some((tool) => tool.name === "computer_observe")).toBe(false);
+
+    const visionRun = await runWithModel(VISION_MODEL, undefined, false, false, true, {
+      computer: { defaultModelId: TEXT_ONLY_MODEL },
+    });
+    expect(visionRun.request.model).toMatchObject({
+      id: VISION_MODEL,
+      connectionId: "main-conn",
+      thinkingLevel: "high",
+    });
+    expect(visionRun.request.computerModel).toBeUndefined();
+    expect(visionRun.request.tools?.some((tool) => tool.name === "computer_observe")).toBe(true);
   });
   it("resumes a turn paused before a computer-use model was set without one", async () => {
     const checkpoint = JSON.stringify({

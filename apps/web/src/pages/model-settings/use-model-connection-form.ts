@@ -19,6 +19,7 @@ import {
   sanitizeModelConnectionError,
   savedCompatibleModelIds,
 } from "@opendesignbot/core";
+import { localizeEndpointPreset } from "@opendesignbot/i18n/model-provider";
 import { useMemo, useRef, useState } from "react";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import type { RpcClient } from "../../lib/query/rpc";
@@ -40,7 +41,7 @@ export function useModelConnectionForm({
   /** Runs after a current probe lists the endpoint's models, with the id typed before it. */
   onModelsFound?: (models: string[], typedModelId: string) => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const [provider, setProvider] = useState("");
   const [modelId, setModelId] = useState("");
   const modelIdRef = useRef(modelId);
@@ -51,6 +52,7 @@ export function useModelConnectionForm({
   const [gatewayId, setGatewayId] = useState("");
   const [projectId, setProjectId] = useState("");
   const [region, setRegion] = useState("global");
+  const [resourceName, setResourceName] = useState("");
   const [zeroDataRetention, setZeroDataRetention] = useState(false);
   const [baseUrl, setBaseUrl] = useState("");
   const [presetBaseUrl, setPresetBaseUrl] = useState<string>();
@@ -66,16 +68,18 @@ export function useModelConnectionForm({
   const selected = modelsForProvider.find((entry) => entry.id === modelId) ?? modelsForProvider[0];
   const isOpenAiCompatible = provider === OPENAI_COMPATIBLE_PROVIDER_ID;
   // The catalog names the IDs a provider needs besides its key.
-  const { needsRouting, needsGateway, needsProject, routingReady } = modelRoutingForm(
-    selected?.routingFields,
-    {
-      accountId,
-      gatewayId,
-      projectId,
-      region,
-    },
-    credential,
-  );
+  const { needsRouting, needsGateway, needsProject, needsResourceName, routingReady } =
+    modelRoutingForm(
+      selected?.routingFields,
+      {
+        accountId,
+        gatewayId,
+        projectId,
+        region,
+        resourceName,
+      },
+      credential,
+    );
 
   function applyFields(fields: ConnectionFormFields) {
     setEnabledModelIds(fields.enabledModelIds);
@@ -86,6 +90,7 @@ export function useModelConnectionForm({
     setGatewayId(fields.gatewayId);
     setProjectId(fields.projectId ?? "");
     setRegion(fields.region ?? "global");
+    setResourceName(fields.resourceName ?? "");
     setZeroDataRetention(fields.zeroDataRetention ?? false);
   }
 
@@ -140,7 +145,13 @@ export function useModelConnectionForm({
     );
   }
 
-  const endpointPresets = useMemo(() => compatibleEndpointPresets(catalog), [catalog]);
+  const endpointPresets = useMemo(
+    () =>
+      compatibleEndpointPresets(catalog).map((preset) =>
+        localizeEndpointPreset(preset, i18n.locale),
+      ),
+    [catalog, i18n.locale],
+  );
   const endpointPreset = isOpenAiCompatible
     ? matchCompatibleEndpointPreset(endpointPresets, presetBaseUrl ?? credential?.baseUrl)
     : undefined;
@@ -181,10 +192,12 @@ export function useModelConnectionForm({
     gatewayId,
     projectId,
     region,
+    resourceName,
     headerRows,
     needsRouting,
     needsGateway,
     needsProject,
+    needsResourceName,
     isOpenAiCompatible,
     modelId,
     modelsForProvider,
@@ -199,6 +212,7 @@ export function useModelConnectionForm({
     setGatewayId,
     setProjectId,
     setRegion,
+    setResourceName,
     setZeroDataRetention,
     setHeaderRows,
     setModelId,

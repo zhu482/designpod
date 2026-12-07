@@ -24,7 +24,7 @@ export function MessageHoverMetadata({
       >
         {children}
         {timestamp ? (
-          <span className="text-[11px] text-muted-foreground/80 tabular-nums">{timestamp}</span>
+          <span className="text-caption text-muted-foreground/80 tabular-nums">{timestamp}</span>
         ) : null}
       </div>
     );

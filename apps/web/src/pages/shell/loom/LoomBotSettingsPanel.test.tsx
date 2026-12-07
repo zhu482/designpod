@@ -230,10 +230,10 @@ describe("LoomBotSettingsPanel", () => {
   it("renders grouped sections with live counts and navigates into sub-views", async () => {
     const view = await renderPanel();
     try {
-      expect(view.container.textContent).toContain("已保存 1 条");
-      expect(view.container.textContent).toContain("已启用 2 个");
-      expect(view.container.textContent).toContain("已配置 2 个");
-      expect(view.container.textContent).toContain("1 个 · 2 KB");
+      expect(view.container.textContent).toContain("1 saved");
+      expect(view.container.textContent).toContain("2 enabled");
+      expect(view.container.textContent).toContain("2 configured");
+      expect(view.container.textContent).toContain("1 · 2 KB");
 
       await act(async () => {
         view.container.querySelector<HTMLButtonElement>('[data-testid="bot-nav-instructions"]')?.click();
@@ -241,7 +241,7 @@ describe("LoomBotSettingsPanel", () => {
       expect(view.container.textContent).toContain("InstructionSettingsMock");
 
       await act(async () => {
-        view.container.querySelector<HTMLButtonElement>('button[aria-label="返回"]')?.click();
+        view.container.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click();
       });
 
       await act(async () => {
@@ -250,10 +250,10 @@ describe("LoomBotSettingsPanel", () => {
       expect(view.container.textContent).toContain("KnowledgeSectionMock");
 
       await act(async () => {
-        view.container.querySelector<HTMLButtonElement>('button[aria-label="返回"]')?.click();
+        view.container.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click();
       });
 
-      expect(view.container.textContent).toContain("2 条待确认");
+      expect(view.container.textContent).toContain("2 pending");
       await act(async () => {
         view.container.querySelector<HTMLButtonElement>('[data-testid="bot-nav-habits"]')?.click();
       });
@@ -301,12 +301,12 @@ describe("LoomBotSettingsPanel", () => {
       });
       await act(flush);
 
-      expect(view.container.textContent).toContain("系统内置");
-      expect(view.container.textContent).toContain("自定义");
+      expect(view.container.textContent).toContain("Built-in");
+      expect(view.container.textContent).toContain("Custom");
       expect(view.container.textContent).not.toContain("builtin");
 
       const addBtn = [...view.container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-        btn.textContent?.includes("添加技能"),
+        btn.textContent?.includes("Add Skill"),
       );
       expect(addBtn).toBeDefined();
       await act(async () => {
@@ -316,7 +316,7 @@ describe("LoomBotSettingsPanel", () => {
       expect(view.container.textContent).not.toContain("管理与新建自定义技能");
 
       const removeBtn = view.container.querySelector<HTMLButtonElement>(
-        'button[aria-label="移除 competitor-audit"]',
+        'button[aria-label="Remove competitor-audit"]',
       );
       expect(removeBtn).toBeDefined();
       getLoomBotSkillsMock.mockResolvedValue({ "bot-1": ["competitor-audit"] });
@@ -326,10 +326,10 @@ describe("LoomBotSettingsPanel", () => {
       await act(flush);
       await act(flush);
       expect(saveLoomBotDisabledSkillsMock).toHaveBeenCalledWith("bot-1", ["competitor-audit"]);
-      expect(view.container.textContent).toContain("工作区其他可用技能 · 1");
+      expect(view.container.textContent).toContain("Other workspace skills · 1");
 
       const enableBtn = [...view.container.querySelectorAll<HTMLButtonElement>("button")].find(
-        (btn) => btn.textContent?.trim() === "启用",
+        (btn) => btn.textContent?.trim() === "Enable",
       );
       expect(enableBtn).toBeDefined();
       getLoomBotSkillsMock.mockResolvedValue({});

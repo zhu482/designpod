@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import {
   isSignInRetryRequest,
   isTransientModelError,
@@ -58,6 +57,8 @@ import {
 } from "@opendesignbot/db";
 import { getLogger } from "@opendesignbot/logging";
 import { markExpectedFailure } from "@opendesignbot/logging/hono";
+import { ORPCError } from "@orpc/server";
+import { pickLoomText } from "@loom/engine";
 import {
   assertCompatibleDefaultChange,
   disconnectedModelChoices,
@@ -172,7 +173,10 @@ export function modelsRoutes(ctx: RouterContext) {
     models: {
       organizationConnections: organizationModelConnectionRoutes(ctx),
       list: authed.models.list.handler(async ({ context }) =>
-        withServingConnections(context.actor, await chatCatalog(context.actor)),
+        withServingConnections(
+          context.actor,
+          await chatCatalog(context.actor, "main", undefined, context.locale),
+        ),
       ),
       credentials: authed.models.credentials.handler(async ({ context }) => {
         try {
@@ -212,7 +216,7 @@ export function modelsRoutes(ctx: RouterContext) {
         }
       }),
       forRole: authed.models.forRole.handler(async ({ context, input }) =>
-        modelRoleCatalog(context.actor, input.role),
+        modelRoleCatalog(context.actor, input.role, undefined, context.locale),
       ),
       role: authed.models.role.handler(async ({ context, input }) => {
         if (input.expectedUserId && input.expectedUserId !== context.actor.userId)
@@ -237,6 +241,7 @@ export function modelsRoutes(ctx: RouterContext) {
           role,
           [...(primary ? [primary] : []), ...(backups ?? [])],
           reads,
+          context.locale,
         );
         const sanitizeChoice = (choice: (typeof input)["primary"]) =>
           choice?.credentialId?.startsWith("cli:")
@@ -304,7 +309,7 @@ export function modelsRoutes(ctx: RouterContext) {
             ...(saved?.creditOfferingId ? { creditOfferingId: saved.creditOfferingId } : {}),
           };
         });
-        await validateRoleChoices(context.actor, "main", backups);
+        await validateRoleChoices(context.actor, "main", backups, undefined, context.locale);
         await updateModelRole(
           deps.prisma,
           { userId: context.actor.userId, spaceId: context.actor.spaceId },
@@ -447,7 +452,11 @@ export function modelsRoutes(ctx: RouterContext) {
             return {
               ok: false,
               latencyMs: latency(),
-              message: "请先填写 Base URL 后再检测连通性。",
+              message: pickLoomText(
+                context.locale,
+                "请先填写 Base URL 后再检测连通性。",
+                "Please enter a Base URL before testing the connection.",
+              ),
             };
           }
           const preset = compatibleEndpointPreset(baseUrl);
@@ -473,16 +482,28 @@ export function modelsRoutes(ctx: RouterContext) {
               ok: true,
               latencyMs: latency(),
               modelCount: models.length,
-              message: `连接正常，检测到 ${models.length} 个可用模型`,
+              message: pickLoomText(
+                context.locale,
+                `连接正常，检测到 ${models.length} 个可用模型`,
+                `Connected — detected ${models.length} available model(s)`,
+              ),
             };
           } catch (error) {
             return {
               ok: false,
               latencyMs: latency(),
-              message: modelConnectionErrorMessage(error, "无法连接到模型服务", {
-                apiKey,
-                headers,
-              }),
+              message: modelConnectionErrorMessage(
+                error,
+                pickLoomText(
+                  context.locale,
+                  "无法连接到模型服务",
+                  "Could not connect to model service",
+                ),
+                {
+                  apiKey,
+                  headers,
+                },
+              ),
             };
           }
         }
@@ -493,20 +514,32 @@ export function modelsRoutes(ctx: RouterContext) {
             return {
               ok: false,
               latencyMs: latency(),
-              message: "订阅授权已失效，请重新登录。",
+              message: pickLoomText(
+                context.locale,
+                "订阅授权已失效，请重新登录。",
+                "Subscription authorization expired; please sign in again.",
+              ),
             };
           }
           if (savedSecret.credential.expires > 0 && savedSecret.credential.expires < Date.now()) {
             return {
               ok: false,
               latencyMs: latency(),
-              message: "订阅令牌已过期，建议重新授权或稍后自动刷新。",
+              message: pickLoomText(
+                context.locale,
+                "订阅令牌已过期，建议重新授权或稍后自动刷新。",
+                "Subscription token expired; please re-authorize or wait for automatic refresh.",
+              ),
             };
           }
           return {
             ok: true,
             latencyMs: latency(),
-            message: "订阅账号授权有效",
+            message: pickLoomText(
+              context.locale,
+              "订阅账号授权有效",
+              "Subscription authorization is valid",
+            ),
           };
         }
 
@@ -515,7 +548,11 @@ export function modelsRoutes(ctx: RouterContext) {
           return {
             ok: false,
             latencyMs: latency(),
-            message: "请先输入或保存 API Key 后再检测连通性。",
+            message: pickLoomText(
+              context.locale,
+              "请先输入或保存 API Key 后再检测连通性。",
+              "Please enter or save an API Key before testing the connection.",
+            ),
           };
         }
 
@@ -535,7 +572,11 @@ export function modelsRoutes(ctx: RouterContext) {
               ok: true,
               latencyMs: latency(),
               modelCount: models.length,
-              message: `连接正常，检测到 ${models.length} 个可用模型`,
+              message: pickLoomText(
+                context.locale,
+                `连接正常，检测到 ${models.length} 个可用模型`,
+                `Connected — detected ${models.length} available model(s)`,
+              ),
             };
           }
           if (deps.modelConnectionCheck) {
@@ -552,6 +593,7 @@ export function modelsRoutes(ctx: RouterContext) {
                         gatewayId: savedSecret.gatewayId,
                         projectId: savedSecret.projectId,
                         region: savedSecret.region,
+                        resourceName: savedSecret.resourceName,
                       }
                     : {}),
                 },
@@ -560,20 +602,32 @@ export function modelsRoutes(ctx: RouterContext) {
               return {
                 ok: true,
                 latencyMs: latency(),
-                message: "连接验证通过，API Key 有效",
+                message: pickLoomText(
+                  context.locale,
+                  "连接验证通过，API Key 有效",
+                  "Connection verified; API Key is valid",
+                ),
               };
             }
           }
           return {
             ok: true,
             latencyMs: latency(),
-            message: "API Key 格式与鉴权校验通过",
+            message: pickLoomText(
+              context.locale,
+              "API Key 格式与鉴权校验通过",
+              "API Key format and authentication verified",
+            ),
           };
         } catch (error) {
           return {
             ok: false,
             latencyMs: latency(),
-            message: modelConnectionErrorMessage(error, "连接检测失败", { apiKey }),
+            message: modelConnectionErrorMessage(
+              error,
+              pickLoomText(context.locale, "连接检测失败", "Connection test failed"),
+              { apiKey },
+            ),
           };
         }
       }),
@@ -705,13 +759,17 @@ export function modelsRoutes(ctx: RouterContext) {
               },
             }),
           ]);
+          const disabledIds =
+            (await deps.cliManager?.getDisabledCredentialIds()) ?? new Set<string>();
+          const activeCredentials = credentials.filter((c) => !disabledIds.has(c.id));
+          const activePreferences = preferences.filter((p) => !disabledIds.has(p.credentialId));
           return {
-            preferences,
+            preferences: activePreferences,
             candidates: defaultModelCredentialCandidates({
               provider: input.provider,
               modelId: input.modelId,
-              preferences,
-              credentials,
+              preferences: activePreferences,
+              credentials: activeCredentials,
             }),
           };
         };

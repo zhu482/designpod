@@ -16,7 +16,7 @@ import {
   Filter,
   Image,
   Info,
-  Loader2,
+  LoaderCircle,
   type LucideIcon,
   type LucideProps,
   Pencil,
@@ -67,7 +67,7 @@ export const LOOM_SEMANTIC_ICONS = {
   sendChannel: Send,
   externalLink: ExternalLink,
   jumpLink: ArrowUpRight,
-  loading: Loader2,
+  loading: LoaderCircle,
 
   // AI & Roles (strictly separated)
   aiGenerate: Sparkles,

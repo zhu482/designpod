@@ -20,6 +20,7 @@ import {
   openAiCompatibleVisionModelIds,
   prepareOpenAiCompatibleConnect,
 } from "../runtime/pi/models/pi-openai-compatible-provider.js";
+import { azureRoutingForConnect } from "./endpoints/azure-openai-routing.js";
 import {
   cloudflareModelConfigMessage,
   cloudflareModelRouting,
@@ -199,7 +200,9 @@ export function buildModelConnectPlaintext(
     throw new Error("Maximum output tokens must leave room for input");
   }
   const routing =
-    vertexRoutingForConnect(input, inherited) ?? cloudflareRoutingForConnect(input, previous);
+    azureRoutingForConnect(input, inherited) ??
+    vertexRoutingForConnect(input, inherited) ??
+    cloudflareRoutingForConnect(input, previous);
   const models = previous?.models ? { models: previous.models } : {};
   const enabledModelIds = normalizeCatalogEnabledModelIds(
     input.enabledModelIds,
@@ -431,6 +434,9 @@ export function modelCredentialDto(
       ...(parsed.kind === "api_key" && parsed.gatewayId ? { gatewayId: parsed.gatewayId } : {}),
       ...(parsed.kind === "api_key" && parsed.projectId ? { projectId: parsed.projectId } : {}),
       ...(parsed.kind === "api_key" && parsed.region ? { region: parsed.region } : {}),
+      ...(parsed.kind === "api_key" && parsed.resourceName
+        ? { resourceName: parsed.resourceName }
+        : {}),
       ...(parsed.kind === "api_key" && parsed.zeroDataRetention ? { zeroDataRetention: true } : {}),
       ...(parsed.enabledModelIds !== undefined ? { enabledModelIds: parsed.enabledModelIds } : {}),
       ...(parsed.models ? { modelSettings: parsed.models } : {}),
