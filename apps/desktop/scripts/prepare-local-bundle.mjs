@@ -274,15 +274,18 @@ async function prepareEmbeddedPostgres() {
 
 async function prepareServerBundle() {
   const version = JSON.parse(await readFile(path.join(desktopRoot, "package.json"), "utf8")).version;
-  const archiveName = `odb-server-${process.platform}-${process.arch}-${version}.tar.xz`;
-  const archivePath = path.join(serverBundleDir, archiveName);
+  const unpackedDir = path.join(buildRoot, "odb-server");
   const topDescriptorPath = path.join(buildRoot, "server-bundle.json");
 
-  if (!force && existsSync(archivePath) && existsSync(topDescriptorPath)) {
+  if (
+    !force &&
+    existsSync(path.join(unpackedDir, "manifest.json")) &&
+    existsSync(topDescriptorPath)
+  ) {
     try {
       const existing = JSON.parse(await readFile(topDescriptorPath, "utf8"));
-      if (existing.version === version && existing.bundledFile === `server-bundle/${archiveName}`) {
-        process.stdout.write(`Server bundle ${version} already staged (${archiveName}).\n`);
+      if (existing.version === version && existing.bundledDir === "odb-server") {
+        process.stdout.write(`Server bundle ${version} already staged (odb-server/).\n`);
         return;
       }
     } catch {
@@ -290,7 +293,7 @@ async function prepareServerBundle() {
     }
   }
 
-  // Ensure web build exists before bundling the server archive.
+  // Ensure web build exists before bundling the server directory.
   if (!existsSync(path.join(repoRoot, "apps", "web", "dist", "index.html"))) {
     process.stdout.write("Building @opendesignbot/web before server bundle...\n");
     execFileSync("pnpm", ["--filter", "@opendesignbot/web", "build"], {
@@ -299,34 +302,19 @@ async function prepareServerBundle() {
     });
   }
 
-  await mkdir(serverBundleDir, { recursive: true });
-  // Remove stale or renamed archives (e.g. legacy pre-rename tarballs) so build/server-bundle stays clean.
-  for (const name of await readdir(serverBundleDir)) {
-    if (name.endsWith(".tar.xz") && name !== archiveName) {
-      await rm(path.join(serverBundleDir, name), { force: true });
-    }
-  }
-  const downloadBase = process.env.ODB_SERVER_BUNDLE_BASE_URL?.trim();
-  const buildArgs = [
-    path.join(repoRoot, "scripts", "build-server-bundle.mjs"),
-    serverBundleDir,
-    ...(downloadBase ? [downloadBase] : []),
-  ];
-  execFileSync(process.execPath, buildArgs, { cwd: repoRoot, stdio: "inherit" });
-
-  if (!existsSync(archivePath)) {
-    throw new Error(`Expected server bundle archive was not produced: ${archiveName}`);
-  }
-
-  const innerDescriptor = JSON.parse(
-    await readFile(path.join(serverBundleDir, "server-bundle.json"), "utf8"),
+  // Remove any legacy archived bundles so packaged builds do not carry duplicate 200+ MB files.
+  await rm(serverBundleDir, { recursive: true, force: true });
+  await mkdir(buildRoot, { recursive: true });
+  execFileSync(
+    process.execPath,
+    [path.join(repoRoot, "scripts", "build-server-bundle.mjs"), buildRoot, "--unpacked"],
+    { cwd: repoRoot, stdio: "inherit" },
   );
-  const descriptor = {
-    ...innerDescriptor,
-    bundledFile: `server-bundle/${archiveName}`,
-  };
-  await writeFile(topDescriptorPath, `${JSON.stringify(descriptor, null, 2)}\n`);
-  process.stdout.write(`Staged bundled server descriptor -> ${topDescriptorPath}\n`);
+
+  if (!existsSync(path.join(unpackedDir, "manifest.json")) || !existsSync(topDescriptorPath)) {
+    throw new Error("Expected unpacked odb-server/ and server-bundle.json were not produced.");
+  }
+  process.stdout.write(`Staged pre-unpacked server bundle -> ${unpackedDir}\n`);
 }
 
 if (!serverOnly) {

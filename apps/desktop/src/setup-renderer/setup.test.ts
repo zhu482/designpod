@@ -183,6 +183,29 @@ describe("Loom local boot splash", () => {
     expect(ui.links).toEqual(["docker-download"]);
   });
 
+  it("keeps indeterminate animation while pulling offline with no byte progress and switches to % when bytes arrive", async () => {
+    const ui = mount();
+    await flush();
+
+    ui.resolveStackState(stackState("pulling"));
+    await flush();
+    expect(element("stack-progress-fill").classList.contains("is-indeterminate")).toBe(true);
+    expect(element("stack-progress-fill").style.width).toBe("");
+    expect(element("stack-progress").getAttribute("aria-valuenow")).toBe("0");
+
+    // Loop in followStack polls state() again after renderStack; resolve the next state directly:
+    ui.resolveStackState(
+      stackState("pulling", {
+        layerBytes: { server: 50 },
+        layerTotals: { server: 100 },
+      }),
+    );
+    await flush();
+    expect(element("stack-progress-fill").classList.contains("is-indeterminate")).toBe(false);
+    expect(element("stack-progress-fill").style.width).toBe("55%");
+    expect(element("stack-progress").getAttribute("aria-valuenow")).toBe("55.0");
+  });
+
   it("renders English UI strings when the desktop locale is English", async () => {
     const ui = mount(null, "darwin", EN_LOCALE);
     await flush();

@@ -130,9 +130,16 @@
     }
     stackProgress.hidden = false;
     if (stack.phase === "pulling") {
+      const { done, total, unsized } = downloadProgress(stack);
+      const hasTransferProgress = total > 0 || unsized > 0 || done > 0;
+      if (!hasTransferProgress) {
+        stackProgressFill.style.width = "";
+        stackProgressFill.classList.add("is-indeterminate");
+        stackProgress.setAttribute("aria-valuenow", "0");
+        return;
+      }
       stackProgressFill.classList.remove("is-indeterminate");
-      const exact = downloadProgress(stack).total > 0;
-      lastProgress = exact ? progressFor(stack) : Math.max(lastProgress, progressFor(stack));
+      lastProgress = total > 0 ? progressFor(stack) : Math.max(lastProgress, progressFor(stack));
       const percent = (lastProgress * 100).toFixed(1);
       stackProgressFill.style.width = `${percent}%`;
       stackProgress.setAttribute("aria-valuenow", percent);

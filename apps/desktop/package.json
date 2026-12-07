@@ -41,6 +41,7 @@
   },
   "build": {
     "appId": "dev.opendesignbot.desktop",
+    "afterPack": "scripts/after-pack.mjs",
     "protocols": [
       {
         "name": "Open DesignBot",
@@ -101,13 +102,6 @@
         {
           "from": "build/server-bundle.json",
           "to": "server-bundle.json"
-        },
-        {
-          "from": "build/server-bundle",
-          "to": "server-bundle",
-          "filter": [
-            "*.tar.xz"
-          ]
         },
         {
           "from": "build/postgres",

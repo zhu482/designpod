@@ -51,6 +51,8 @@ export interface ServerBundle {
   /** Release builds download and verify this; a development override names a local file. */
   download?: PinnedDownload;
   file?: string;
+  /** Pre-unpacked `odb-server/` directory bundled inside app resources (zero first-run extraction). */
+  dir?: string;
 }
 
 export const SERVER_BUNDLE_FILE = "server-bundle.json";
@@ -89,7 +91,10 @@ export async function readServerBundle(input: {
 
 async function parseServerBundle(raw: string, baseDir?: string): Promise<ServerBundle | null> {
   try {
-    const { url, sha256, size, version, bundledFile } = JSON.parse(raw) as Record<string, unknown>;
+    const { url, sha256, size, version, bundledFile, bundledDir } = JSON.parse(raw) as Record<
+      string,
+      unknown
+    >;
     if (typeof version !== "string" || !/^[\w.-]+$/.test(version)) {
       return null;
     }
@@ -101,6 +106,17 @@ async function parseServerBundle(raw: string, baseDir?: string): Promise<ServerB
       Number.isSafeInteger(size)
         ? { url, sha256, size: size as number }
         : undefined;
+
+    if (typeof bundledDir === "string" && bundledDir.trim() && baseDir) {
+      const resolved = path.resolve(baseDir, bundledDir.trim());
+      const resolvedBase = path.resolve(baseDir);
+      if (resolved.startsWith(`${resolvedBase}${path.sep}`)) {
+        const info = await stat(path.join(resolved, "manifest.json")).catch(() => null);
+        if (info?.isFile()) {
+          return { version, dir: resolved, ...(download ? { download } : {}) };
+        }
+      }
+    }
 
     if (typeof bundledFile === "string" && bundledFile.trim() && baseDir) {
       const resolved = path.resolve(baseDir, bundledFile.trim());
@@ -282,22 +298,7 @@ export interface ServerManifest {
   entrypoints: Record<"api" | "worker" | "web" | "migrate", string>;
 }
 
-/** Returns the unpacked `odb-server/` directory and its manifest. */
-export async function installServerBundle(
-  deps: RuntimeDeps,
-  bundle: ServerBundle,
-): Promise<{ dir: string; manifest: ServerManifest }> {
-  const source = bundle.file ? { file: bundle.file } : (bundle.download ?? null);
-  if (source === null) throw new Error("No server bundle is configured");
-  const root = await installVersion(deps, `server-${bundle.version}`, source, (archive, into) =>
-    runChecked(deps, "/usr/bin/tar", ["-xJf", archive, "-C", into], RUNTIME_TIMEOUT_MS).then(
-      () => undefined,
-    ),
-  );
-  const dir = path.join(root, "odb-server");
-  const manifest = JSON.parse(
-    await readFile(path.join(dir, "manifest.json"), "utf8"),
-  ) as ServerManifest;
+function readValidatedManifest(dir: string, manifest: ServerManifest): { dir: string; manifest: ServerManifest } {
   for (const entry of ["api", "worker", "web", "migrate"] as const) {
     const file = manifest.entrypoints?.[entry];
     const resolved = typeof file === "string" ? path.resolve(dir, file) : "";
@@ -306,6 +307,37 @@ export async function installServerBundle(
     }
   }
   return { dir, manifest };
+}
+
+/** Returns the pre-unpacked or unpacked `odb-server/` directory and its manifest. */
+export async function installServerBundle(
+  deps: RuntimeDeps,
+  bundle: ServerBundle,
+): Promise<{ dir: string; manifest: ServerManifest }> {
+  if (bundle.dir) {
+    const manifest = JSON.parse(
+      await readFile(path.join(bundle.dir, "manifest.json"), "utf8"),
+    ) as ServerManifest;
+    return readValidatedManifest(bundle.dir, manifest);
+  }
+  const source = bundle.file ? { file: bundle.file } : (bundle.download ?? null);
+  if (source === null) throw new Error("No server bundle is configured");
+  const root = await installVersion(deps, `server-${bundle.version}`, source, (archive, into) => {
+    const tarFlag =
+      archive.endsWith(".tar.gz") || archive.endsWith(".tgz")
+        ? "-xzf"
+        : archive.endsWith(".tar")
+          ? "-xf"
+          : "-xJf";
+    return runChecked(deps, "/usr/bin/tar", [tarFlag, archive, "-C", into], RUNTIME_TIMEOUT_MS).then(
+      () => undefined,
+    );
+  });
+  const dir = path.join(root, "odb-server");
+  const manifest = JSON.parse(
+    await readFile(path.join(dir, "manifest.json"), "utf8"),
+  ) as ServerManifest;
+  return readValidatedManifest(dir, manifest);
 }
 
 /** Checks the installer's Developer ID signature and notarization before anything is unpacked. */

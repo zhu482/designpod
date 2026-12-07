@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Packs the API, worker, web server and migrations into one archive that runs on plain Node, or
 // on Electron's binary with ELECTRON_RUN_AS_NODE=1, for hosts that run Open DesignBot without containers.
-// Usage: build-server-bundle.mjs <out-dir> [download-base-url]
+// Usage: build-server-bundle.mjs <out-dir> [download-base-url] [--unpacked]
 // Needs `pnpm db:generate` and `pnpm --filter @opendesignbot/web build` first. Writes
-// odb-server-<platform>-<arch>-<version>.tar.xz and server-bundle.json { url, sha256, size,
+// odb-server-<platform>-<arch>-<version>.tar.gz and server-bundle.json { url, sha256, size,
 // version } to <out-dir>; the url is the base joined with the archive's name.
 //
 // The archive holds one folder, odb-server/, laid out like the repository so the paths
@@ -28,8 +28,12 @@ import { serverBuildOptions } from "./build-server.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..");
 const store = path.join(repo, "node_modules", ".pnpm");
-const [outArg, downloadBase] = process.argv.slice(2);
-if (!outArg) throw new Error("Usage: build-server-bundle.mjs <out-dir> [download-base-url]");
+const rawArgs = process.argv.slice(2);
+const unpacked = rawArgs.includes("--unpacked");
+const [outArg, downloadBase] = rawArgs.filter((arg) => arg !== "--unpacked");
+if (!outArg) {
+  throw new Error("Usage: build-server-bundle.mjs <out-dir> [download-base-url] [--unpacked]");
+}
 const outDir = path.resolve(outArg);
 
 const ENTRYPOINTS = {
@@ -200,30 +204,49 @@ fs.writeFileSync(
 );
 
 fs.mkdirSync(outDir, { recursive: true });
-const archive = path.join(outDir, `${name}.tar.xz`);
-fs.rmSync(archive, { force: true });
-const tarArgs =
-  process.platform === "darwin"
-    ? ["-C", work, "--options", "xz:threads=0,xz:compression-level=3", "-cJf", archive, "odb-server"]
-    : ["-C", work, "-cJf", archive, "odb-server"];
-execFileSync("tar", tarArgs, {
-  stdio: "inherit",
-  env: { ...process.env, XZ_OPT: process.env.XZ_OPT ?? "-T0 -3" },
-});
-fs.rmSync(work, { recursive: true, force: true });
+if (unpacked) {
+  const destDir = path.join(outDir, "odb-server");
+  fs.rmSync(destDir, { recursive: true, force: true });
+  if (process.platform === "win32") {
+    fs.cpSync(stage, destDir, { recursive: true, verbatimSymlinks: true });
+  } else {
+    execFileSync("cp", ["-a", stage, destDir], { stdio: "inherit" });
+  }
+  fs.rmSync(work, { recursive: true, force: true });
+  const descriptor = {
+    url: null,
+    version,
+    bundledDir: "odb-server",
+  };
+  fs.writeFileSync(
+    path.join(outDir, "server-bundle.json"),
+    `${JSON.stringify(descriptor, null, 2)}\n`,
+  );
+  process.stdout.write(
+    `odb-server/ (unpacked): ${packages.size} packages, ${((Date.now() - started) / 1000).toFixed(0)}s\n`,
+  );
+} else {
+  const archive = path.join(outDir, `${name}.tar.gz`);
+  fs.rmSync(archive, { force: true });
+  execFileSync("tar", ["-C", work, "-czf", archive, "odb-server"], {
+    stdio: "inherit",
+    env: { ...process.env, GZIP: process.env.GZIP ?? "-6" },
+  });
+  fs.rmSync(work, { recursive: true, force: true });
 
-const sha256 = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
-const size = fs.statSync(archive).size;
-const descriptor = {
-  url: downloadBase ? `${downloadBase.replace(/\/$/, "")}/${path.basename(archive)}` : null,
-  sha256,
-  size,
-  version,
-};
-fs.writeFileSync(
-  path.join(outDir, "server-bundle.json"),
-  `${JSON.stringify(descriptor, null, 2)}\n`,
-);
-process.stdout.write(
-  `${path.basename(archive)}: ${(size / 1e6).toFixed(1)} MB, ${packages.size} packages, ${((Date.now() - started) / 1000).toFixed(0)}s\n`,
-);
+  const sha256 = createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+  const size = fs.statSync(archive).size;
+  const descriptor = {
+    url: downloadBase ? `${downloadBase.replace(/\/$/, "")}/${path.basename(archive)}` : null,
+    sha256,
+    size,
+    version,
+  };
+  fs.writeFileSync(
+    path.join(outDir, "server-bundle.json"),
+    `${JSON.stringify(descriptor, null, 2)}\n`,
+  );
+  process.stdout.write(
+    `${path.basename(archive)}: ${(size / 1e6).toFixed(1)} MB, ${packages.size} packages, ${((Date.now() - started) / 1000).toFixed(0)}s\n`,
+  );
+}

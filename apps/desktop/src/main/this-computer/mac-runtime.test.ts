@@ -237,6 +237,37 @@ describe("installers", () => {
     expect(calls.map((call) => call.slice(0, 2))).toEqual([["/usr/bin/tar", "-xJf"]]);
   });
 
+  it("uses a pre-unpacked server directory directly without extracting or downloading", async () => {
+    const serverDir = path.join(dir, "odb-server");
+    await mkdir(serverDir, { recursive: true });
+    const entrypoints = { api: "a.js", worker: "w.js", web: "web.js", migrate: "m.js" };
+    await writeFile(
+      path.join(serverDir, "manifest.json"),
+      JSON.stringify({ version: "0.16.0", entrypoints }),
+    );
+    const { deps } = runtimeDeps(async () => fail(), {
+      fetch: async () => {
+        throw new Error("must not download");
+      },
+    });
+    await expect(
+      installServerBundle(deps, { version: "0.16.0", dir: serverDir }),
+    ).resolves.toEqual({ dir: serverDir, manifest: { version: "0.16.0", entrypoints } });
+  });
+
+  it("unpacks local .tar.gz server bundles with gzip flags", async () => {
+    const calls: string[][] = [];
+    const run: RunDocker = async (binary, args) => {
+      calls.push([binary, ...args]);
+      return fail();
+    };
+    const { deps } = runtimeDeps(run);
+    await expect(
+      installServerBundle(deps, { version: "1.2.0", file: path.join(dir, "odb-server.tar.gz") }),
+    ).rejects.toThrow();
+    expect(calls.map((call) => call.slice(0, 2))).toEqual([["/usr/bin/tar", "-xzf"]]);
+  });
+
   it("accepts only the publisher's notarized signature", () => {
     expect(verifyRuntimeSignature(SIGNED)).toBe(true);
     expect(
@@ -510,6 +541,26 @@ describe("readServerBundle", () => {
     await writeFile(
       path.join(dir, "server-bundle.json"),
       JSON.stringify({ ...descriptor, ...change }),
+    );
+    await expect(readServerBundle({ resourcesPath: dir, packaged: true })).resolves.toBeNull();
+  });
+
+  it("resolves a pre-unpacked bundledDir beside server-bundle.json and rejects traversal", async () => {
+    const bundledDir = path.join(dir, "odb-server");
+    await mkdir(bundledDir, { recursive: true });
+    await writeFile(path.join(bundledDir, "manifest.json"), "{}");
+    await writeFile(
+      path.join(dir, "server-bundle.json"),
+      JSON.stringify({ url: null, version: "0.16.0", bundledDir: "odb-server" }),
+    );
+    await expect(readServerBundle({ resourcesPath: dir, packaged: true })).resolves.toEqual({
+      version: "0.16.0",
+      dir: bundledDir,
+    });
+
+    await writeFile(
+      path.join(dir, "server-bundle.json"),
+      JSON.stringify({ url: null, version: "0.16.0", bundledDir: "../outside" }),
     );
     await expect(readServerBundle({ resourcesPath: dir, packaged: true })).resolves.toBeNull();
   });
