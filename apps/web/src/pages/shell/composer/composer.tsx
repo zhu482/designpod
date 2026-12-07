@@ -100,6 +100,31 @@ export const LARGE_PASTE_THRESHOLD = 4_000;
 
 const ATTACHMENT_ACCEPT = attachmentPickerAccept(navigator.userAgent);
 const COMPOSER_TEXT = "loom-no-scrollbar whitespace-pre-wrap break-words pt-[7px] pb-[3px] pl-[3px] pr-[7px] text-[14px] leading-[22px]";
+function FocusChipThumbnail({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  if (failed) {
+    return (
+      <ImageIcon
+        size={14}
+        strokeWidth={1.6}
+        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className="size-[18px] shrink-0 rounded-[4px] bg-muted object-cover ring-1 ring-black/10 dark:ring-white/15"
+    />
+  );
+}
+
 const ComposerBody = memo(function Composer({
   artifactTarget,
   activeName,
@@ -1608,11 +1633,7 @@ const ComposerBody = memo(function Composer({
                   prefix={isCardFocus ? t`Focused card` : undefined}
                   icon={
                     chip.previewUrl ? (
-                      <img
-                        src={chip.previewUrl}
-                        alt={chip.label}
-                        className="size-[18px] shrink-0 rounded-[4px] bg-muted object-cover ring-1 ring-black/10 dark:ring-white/15"
-                      />
+                      <FocusChipThumbnail src={chip.previewUrl} alt={chip.label} />
                     ) : chip.icon ? (
                       chip.icon
                     ) : isCardFocus ? (

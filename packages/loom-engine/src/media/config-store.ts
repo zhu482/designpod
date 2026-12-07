@@ -1,12 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile, stat } from "node:fs/promises";
-import type {
-  LoomMediaCliStatus,
-  LoomMediaConfigSaveInput,
-  LoomMediaConfigSnapshot,
-  LoomMediaProviderConfigView,
-  LoomMediaProviderHealth,
-  LoomMediaProviderId,
+import {
+  isCustomMediaProviderId,
+  isDynamicCustomMediaProviderId,
+  type LoomDynamicCustomMediaProviderId,
+  type LoomMediaCliStatus,
+  type LoomMediaConfigSaveInput,
+  type LoomMediaConfigSnapshot,
+  type LoomMediaProviderConfigView,
+  type LoomMediaProviderHealth,
+  type LoomMediaProviderId,
 } from "@loom/contracts/ipc";
 import { isDynamicRecord, isMissingFileError, writeFileAtomically } from "../fs-utils.js";
 import type { LoomEngineHost } from "../host.js";
@@ -20,10 +23,18 @@ export interface LoomMediaSecretCipher {
 }
 
 interface StoredProviderRecord {
+  label?: string;
   encryptedApiKey?: string;
   encryptedSecretKey?: string;
   baseUrl?: string;
   model?: string;
+}
+
+export interface StoredCustomMediaProviderEntry {
+  readonly id: LoomMediaProviderId;
+  readonly label?: string | undefined;
+  readonly baseUrl?: string | undefined;
+  readonly model?: string | undefined;
 }
 
 interface StoredMediaConfigFile {
@@ -192,6 +203,9 @@ export class LoomMediaConfigStore {
         for (const [providerId, entry] of Object.entries(parsed.providers)) {
           if (!isDynamicRecord(entry)) continue;
           const cleanEntry: StoredProviderRecord = {};
+          if (typeof entry.label === "string" && entry.label.trim()) {
+            cleanEntry.label = entry.label.trim();
+          }
           if (typeof entry.encryptedApiKey === "string")
             cleanEntry.encryptedApiKey = entry.encryptedApiKey;
           if (typeof entry.encryptedSecretKey === "string")
@@ -361,6 +375,25 @@ export class LoomMediaConfigStore {
     };
   }
 
+  getProviderLabel(provider: LoomMediaProviderId): string | undefined {
+    const label = this.#data.providers[provider]?.label?.trim();
+    return label || undefined;
+  }
+
+  listDynamicCustomProviders(): readonly StoredCustomMediaProviderEntry[] {
+    const out: StoredCustomMediaProviderEntry[] = [];
+    for (const [providerId, entry] of Object.entries(this.#data.providers)) {
+      if (!isDynamicCustomMediaProviderId(providerId)) continue;
+      out.push({
+        id: providerId as LoomDynamicCustomMediaProviderId,
+        ...(entry.label?.trim() ? { label: entry.label.trim() } : {}),
+        ...(entry.baseUrl?.trim() ? { baseUrl: entry.baseUrl.trim() } : {}),
+        ...(entry.model?.trim() ? { model: entry.model.trim() } : {}),
+      });
+    }
+    return out;
+  }
+
   getDefaultImageModel(): string | undefined {
     return this.#data.defaultImageModel;
   }
@@ -391,6 +424,31 @@ export class LoomMediaConfigStore {
     getProviderHealth?: (provider: LoomMediaProviderId) => LoomMediaProviderHealth | undefined,
   ): LoomMediaConfigSnapshot {
     const providers: Record<string, LoomMediaProviderConfigView> = {};
+    const buildApiProviderView = (
+      providerId: LoomMediaProviderId,
+      authMode?: "cli" | "api_key" | "ak_sk",
+    ): LoomMediaProviderConfigView => {
+      const health = getProviderHealth?.(providerId);
+      const resolved = this.resolveCredentials(providerId, env);
+      const label = this.getProviderLabel(providerId);
+      const isCustom = isCustomMediaProviderId(providerId);
+      const hasCustomEndpoint = isCustom && Boolean(resolved.baseUrl && resolved.model);
+      const configured =
+        authMode === "ak_sk"
+          ? Boolean(resolved.apiKey && resolved.secretKey)
+          : Boolean(resolved.apiKey) || hasCustomEndpoint;
+      return {
+        configured,
+        source: resolved.source,
+        ...(label ? { label } : {}),
+        ...(resolved.apiKey ? { maskedKey: maskApiKey(resolved.apiKey) } : {}),
+        ...(resolved.secretKey ? { maskedSecretKey: maskApiKey(resolved.secretKey) } : {}),
+        ...(resolved.baseUrl ? { baseUrl: resolved.baseUrl } : {}),
+        ...(resolved.model ? { model: resolved.model } : {}),
+        ...(configured && health ? { health } : {}),
+      };
+    };
+
     for (const spec of LOOM_MEDIA_PROVIDERS) {
       const health = getProviderHealth?.(spec.id);
       if (spec.id === "codex") {
@@ -413,23 +471,11 @@ export class LoomMediaConfigStore {
         };
         continue;
       }
-      const resolved = this.resolveCredentials(spec.id, env);
-      const isCustom =
-        spec.id === "custom-image" || spec.id === "custom-video" || spec.id === "custom-music";
-      const hasCustomEndpoint = isCustom && Boolean(resolved.baseUrl && resolved.model);
-      const configured =
-        spec.authMode === "ak_sk"
-          ? Boolean(resolved.apiKey && resolved.secretKey)
-          : Boolean(resolved.apiKey) || hasCustomEndpoint;
-      providers[spec.id] = {
-        configured,
-        source: resolved.source,
-        ...(resolved.apiKey ? { maskedKey: maskApiKey(resolved.apiKey) } : {}),
-        ...(resolved.secretKey ? { maskedSecretKey: maskApiKey(resolved.secretKey) } : {}),
-        ...(resolved.baseUrl ? { baseUrl: resolved.baseUrl } : {}),
-        ...(resolved.model ? { model: resolved.model } : {}),
-        ...(configured && health ? { health } : {}),
-      };
+      providers[spec.id] = buildApiProviderView(spec.id, spec.authMode);
+    }
+
+    for (const custom of this.listDynamicCustomProviders()) {
+      providers[custom.id] = buildApiProviderView(custom.id, "api_key");
     }
 
     return {
@@ -541,7 +587,38 @@ export class LoomMediaConfigStore {
     if (patch.providers) {
       for (const [providerId, entryPatch] of Object.entries(patch.providers)) {
         if (!entryPatch) continue;
+        if (entryPatch.delete) {
+          delete next.providers[providerId];
+          this.#decryptedKeys.delete(providerId);
+          this.#decryptedSecretKeys.delete(providerId);
+          if (next.defaultImageModel === providerId) delete next.defaultImageModel;
+          if (next.defaultVideoModel === providerId) delete next.defaultVideoModel;
+          if (next.defaultMusicModel === providerId) delete next.defaultMusicModel;
+          if (next.fallbackImageModels?.length) {
+            const filtered = next.fallbackImageModels.filter((id) => id !== providerId);
+            if (filtered.length > 0) next.fallbackImageModels = filtered;
+            else delete next.fallbackImageModels;
+          }
+          if (next.fallbackVideoModels?.length) {
+            const filtered = next.fallbackVideoModels.filter((id) => id !== providerId);
+            if (filtered.length > 0) next.fallbackVideoModels = filtered;
+            else delete next.fallbackVideoModels;
+          }
+          if (next.fallbackMusicModels?.length) {
+            const filtered = next.fallbackMusicModels.filter((id) => id !== providerId);
+            if (filtered.length > 0) next.fallbackMusicModels = filtered;
+            else delete next.fallbackMusicModels;
+          }
+          continue;
+        }
         const current = { ...(next.providers[providerId] ?? {}) };
+        if (entryPatch.label === null) {
+          delete current.label;
+        } else if (typeof entryPatch.label === "string") {
+          const trimmedLabel = entryPatch.label.trim();
+          if (trimmedLabel) current.label = trimmedLabel;
+          else delete current.label;
+        }
         if (entryPatch.clearKey) {
           delete current.encryptedApiKey;
           this.#decryptedKeys.delete(providerId);

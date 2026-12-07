@@ -424,11 +424,12 @@ export function extractCanvasCardMentions(
     const status = nonEmpty(item.status);
     const ratio = nonEmpty(item.ratio) ?? nonEmpty(item.aspectRatio);
     const rawPath = nonEmpty(item.path);
+    const rawUrl = nonEmpty(item.url);
     const previewUrl =
       status !== "failed"
         ? (nonEmpty(item.dataUrl) ??
-          nonEmpty(item.url) ??
-          (rawPath ? encodeLoomAgentFileUrl(agentId, rawPath) : undefined))
+          (rawPath ? encodeLoomAgentFileUrl(agentId, rawPath) : undefined) ??
+          (rawUrl ? encodeLoomAgentFileUrl(agentId, rawUrl) : undefined))
         : undefined;
     mentions.push({
       kind: "canvas_card",

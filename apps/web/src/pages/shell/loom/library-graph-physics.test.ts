@@ -19,6 +19,8 @@ function makeNode(id: string, x: number, y: number): LoomKnowledgeGraphNode {
     y,
     radius: 32,
     degree: 1,
+    clusterId: "cluster-1",
+    clusterIndex: 0,
     tags: [],
   };
 }
@@ -35,7 +37,7 @@ describe("library-graph-physics", () => {
   it("elastically pulls connected neighbors when dragging a node and keeps dragged node locked 1:1", () => {
     const nodes = [makeNode("a", 0, 0), makeNode("b", 140, 0), makeNode("c", 600, 600)];
     const edges: KnowledgeGraphEdge[] = [
-      { id: "e1", source: "a", target: "b", kind: "lineage", label: "derived" },
+      { id: "e1", source: "a", target: "b", kind: "lineage", label: "derived", strength: 1 },
     ];
     const state = syncGraphPhysicsState(null, nodes, edges, {});
 
@@ -64,7 +66,7 @@ describe("library-graph-physics", () => {
   it("persists and restores pinned positions cleanly and settles after drag release", () => {
     const nodes = [makeNode("a", 0, 0), makeNode("b", 120, 0)];
     const edges: KnowledgeGraphEdge[] = [
-      { id: "e1", source: "a", target: "b", kind: "concept", label: "tag" },
+      { id: "e1", source: "a", target: "b", kind: "concept", label: "tag", strength: 0.7 },
     ];
     const state = syncGraphPhysicsState(null, nodes, edges, {});
 

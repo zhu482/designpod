@@ -282,7 +282,20 @@ export interface LoomCanvasChangedEvent {
   readonly projectId?: string | undefined;
 }
 
-export type LoomMediaProviderId =
+export type LoomCustomMediaModality = "image" | "video" | "music";
+
+export type LoomBaseCustomMediaProviderId = "custom-image" | "custom-video" | "custom-music";
+
+export type LoomDynamicCustomMediaProviderId =
+  | `custom-image:${string}`
+  | `custom-video:${string}`
+  | `custom-music:${string}`;
+
+export type LoomCustomMediaProviderId =
+  | LoomBaseCustomMediaProviderId
+  | LoomDynamicCustomMediaProviderId;
+
+export type LoomBuiltInMediaProviderId =
   | "codex"
   | "grok-cli"
   | "fal"
@@ -305,9 +318,60 @@ export type LoomMediaProviderId =
   | "elevenlabs"
   | "midjourney"
   | "suno"
-  | "custom-image"
-  | "custom-video"
-  | "custom-music";
+  | LoomBaseCustomMediaProviderId;
+
+export type LoomMediaProviderId = LoomBuiltInMediaProviderId | LoomDynamicCustomMediaProviderId;
+
+const DYNAMIC_CUSTOM_MEDIA_PROVIDER_RE = /^custom-(image|video|music):[a-zA-Z0-9_-]{1,64}$/;
+
+export function isDynamicCustomMediaProviderId(
+  id: string,
+): id is LoomDynamicCustomMediaProviderId {
+  return DYNAMIC_CUSTOM_MEDIA_PROVIDER_RE.test(id);
+}
+
+export function isCustomMediaProviderId(id: string): id is LoomCustomMediaProviderId {
+  return (
+    id === "custom-image" ||
+    id === "custom-video" ||
+    id === "custom-music" ||
+    isDynamicCustomMediaProviderId(id)
+  );
+}
+
+export function getBaseCustomMediaProviderId(
+  id: string,
+): LoomBaseCustomMediaProviderId | null {
+  if (id === "custom-image" || id.startsWith("custom-image:")) {
+    return isCustomMediaProviderId(id) ? "custom-image" : null;
+  }
+  if (id === "custom-video" || id.startsWith("custom-video:")) {
+    return isCustomMediaProviderId(id) ? "custom-video" : null;
+  }
+  if (id === "custom-music" || id.startsWith("custom-music:")) {
+    return isCustomMediaProviderId(id) ? "custom-music" : null;
+  }
+  return null;
+}
+
+export function getCustomMediaProviderModality(id: string): LoomCustomMediaModality | null {
+  const base = getBaseCustomMediaProviderId(id);
+  if (base === "custom-image") return "image";
+  if (base === "custom-video") return "video";
+  if (base === "custom-music") return "music";
+  return null;
+}
+
+export function createCustomMediaProviderId(
+  modality: LoomCustomMediaModality,
+  suffix?: string,
+): LoomDynamicCustomMediaProviderId {
+  const cleanSuffix = (
+    suffix?.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) ||
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  );
+  return `custom-${modality}:${cleanSuffix}`;
+}
 
 export interface LoomMediaProviderSpec {
   readonly id: LoomMediaProviderId;
@@ -350,6 +414,7 @@ export interface LoomMediaProviderHealth {
 export interface LoomMediaProviderConfigView {
   readonly configured: boolean;
   readonly source?: "vault" | "env" | "cli" | "none" | undefined;
+  readonly label?: string | undefined;
   readonly maskedKey?: string | undefined;
   readonly maskedSecretKey?: string | undefined;
   readonly baseUrl?: string | undefined;
@@ -391,12 +456,14 @@ export interface LoomMediaModelsResult {
 }
 
 export interface LoomMediaProviderConfigPatch {
+  readonly label?: string | null | undefined;
   readonly apiKey?: string | null | undefined;
   readonly secretKey?: string | null | undefined;
   readonly baseUrl?: string | null | undefined;
   readonly model?: string | null | undefined;
   readonly clearKey?: boolean | undefined;
   readonly clearSecretKey?: boolean | undefined;
+  readonly delete?: boolean | undefined;
 }
 
 export interface LoomMediaConfigSaveInput {

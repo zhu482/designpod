@@ -1946,6 +1946,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
     await mediaReady;
+    await mediaService.ensureConfigLoaded();
     return c.json(mediaService.getModels(resolveRequestLocale(c.req.raw.headers)));
   });
 

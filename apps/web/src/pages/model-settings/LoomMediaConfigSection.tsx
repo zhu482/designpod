@@ -1,11 +1,13 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type {
-  LoomMediaConfigSaveInput,
-  LoomMediaConfigSnapshot,
-  LoomMediaModelsResult,
-  LoomMediaProviderId,
-  LoomMediaProviderSpec,
+import {
+  createCustomMediaProviderId,
+  isCustomMediaProviderId,
+  type LoomMediaConfigSaveInput,
+  type LoomMediaConfigSnapshot,
+  type LoomMediaModelsResult,
+  type LoomMediaProviderId,
+  type LoomMediaProviderSpec,
 } from "@loom/contracts/ipc";
 import {
   Button,
@@ -15,7 +17,8 @@ import {
   Spinner,
   toast,
 } from "@opendesignbot/ui-web";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight, Plus, RefreshCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { ProviderBrandIcon } from "../../components/models/ProviderBrandIcon";
 import { SettingsGroup } from "../../components/settings/SettingsRows";
@@ -44,12 +47,31 @@ const MEDIA_CAPABILITY_LABELS: Readonly<Record<string, ReturnType<typeof msg>>> 
 
 function isCustomOrGatewayMediaProvider(provider: LoomMediaProviderSpec): boolean {
   return (
-    provider.id === "custom-image" ||
-    provider.id === "custom-video" ||
-    provider.id === "custom-music" ||
+    isCustomMediaProviderId(provider.id) ||
     provider.id === "midjourney" ||
     provider.id === "suno"
   );
+}
+
+function formatCustomProviderSubtitle(
+  spec: LoomMediaProviderSpec,
+  config: LoomMediaConfigSnapshot,
+  fallbackDetail?: string,
+): string {
+  const view = config.providers[spec.id];
+  if (isCustomMediaProviderId(spec.id) && (view?.model || view?.baseUrl)) {
+    const parts: string[] = [];
+    if (view.model) parts.push(view.model);
+    if (view.baseUrl) {
+      try {
+        parts.push(new URL(view.baseUrl).host);
+      } catch {
+        parts.push(view.baseUrl);
+      }
+    }
+    return parts.join(" · ");
+  }
+  return fallbackDetail || spec.hint;
 }
 
 function MediaProviderListGroup({
@@ -58,6 +80,7 @@ function MediaProviderListGroup({
   providers,
   config,
   modality,
+  headerAction,
   onOpen,
 }: {
   title: string;
@@ -65,73 +88,82 @@ function MediaProviderListGroup({
   providers: readonly LoomMediaProviderSpec[];
   config: LoomMediaConfigSnapshot;
   modality?: LoomMediaModalityTab | undefined;
+  headerAction?: ReactNode;
   onOpen: (providerId: LoomMediaProviderId) => void;
 }) {
   const { i18n } = useLingui();
-  if (providers.length === 0) return null;
+  if (providers.length === 0 && !headerAction) return null;
   const fallbackKind = modality === "video" ? "video" : modality === "music" ? "music" : "media";
   return (
     <div className="mt-6" data-testid={testId}>
-      <SectionHeading className="mb-2 px-0.5">{title}</SectionHeading>
-      <ul className="overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
-        {providers.map((spec) => {
-          const status = resolveMediaProviderStatus(spec, config);
-          return (
-            <li key={spec.id} data-testid={`loom-media-provider-${spec.id}`}>
-              <button
-                type="button"
-                onClick={() => onOpen(spec.id)}
-                className="group flex w-full items-center justify-between gap-3 px-5 py-3.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <ProviderBrandIcon
-                    providerId={spec.id}
-                    name={spec.label}
-                    kind={spec.transport === "cli" ? "cli" : fallbackKind}
-                    className="mt-0.5"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-body-sm font-semibold text-foreground">
-                        {spec.label}
-                      </span>
-                      {(spec.capabilities ?? []).map((cap) => (
-                        <span
-                          key={cap}
-                          className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-caption font-medium text-muted-foreground"
-                        >
-                          {MEDIA_CAPABILITY_LABELS[cap]
-                            ? i18n._(MEDIA_CAPABILITY_LABELS[cap])
-                            : cap}
+      <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+        <SectionHeading>{title}</SectionHeading>
+        {headerAction}
+      </div>
+      {providers.length > 0 ? (
+        <ul className="overflow-hidden divide-y divide-border/45 rounded-3xl border border-border/60 bg-card shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
+          {providers.map((spec) => {
+            const status = resolveMediaProviderStatus(spec, config);
+            const view = config.providers[spec.id];
+            const displayLabel = view?.label?.trim() || spec.label;
+            return (
+              <li key={spec.id} data-testid={`loom-media-provider-${spec.id}`}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(spec.id)}
+                  className="group flex w-full items-center justify-between gap-3 px-5 py-3.5 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <ProviderBrandIcon
+                      providerId={spec.id}
+                      name={displayLabel}
+                      baseUrl={view?.baseUrl}
+                      kind={spec.transport === "cli" ? "cli" : fallbackKind}
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-body-sm font-semibold text-foreground">
+                          {displayLabel}
                         </span>
-                      ))}
+                        {(spec.capabilities ?? []).map((cap) => (
+                          <span
+                            key={cap}
+                            className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 text-caption font-medium text-muted-foreground"
+                          >
+                            {MEDIA_CAPABILITY_LABELS[cap]
+                              ? i18n._(MEDIA_CAPABILITY_LABELS[cap])
+                              : cap}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mt-0.5 truncate text-label text-muted-foreground">
+                        {formatCustomProviderSubtitle(spec, config, status.detailText)}
+                      </p>
                     </div>
-                    <p className="mt-0.5 truncate text-label text-muted-foreground">
-                      {status.detailText || spec.hint}
-                    </p>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2.5">
-                  {status.ready ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-label text-foreground">
-                      <span className="size-1.5 rounded-full bg-emerald-500" />
-                      {status.statusLabel}
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-muted px-2.5 py-0.5 text-label text-muted-foreground">
-                      {status.statusLabel}
-                    </span>
-                  )}
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180"
-                    aria-hidden
-                  />
-                </div>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {status.ready ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 px-2.5 py-0.5 font-mono text-label text-foreground">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        {status.statusLabel}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-label text-muted-foreground">
+                        {status.statusLabel}
+                      </span>
+                    )}
+                    <ChevronRight
+                      className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:rotate-180"
+                      aria-hidden
+                    />
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -454,6 +486,21 @@ export function LoomMediaConfigSection({
         providers={customProviders}
         config={config}
         modality={modality}
+        headerAction={
+          !needle ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-testid="loom-media-add-custom-button"
+              onClick={() => handleOpen(createCustomMediaProviderId(modality ?? "image"))}
+              className="h-7 shrink-0 gap-1 rounded-full px-2.5 text-label"
+            >
+              <Plus className="size-3.5" />
+              <span>{t`Add custom API`}</span>
+            </Button>
+          ) : undefined
+        }
         onOpen={handleOpen}
       />
     </section>

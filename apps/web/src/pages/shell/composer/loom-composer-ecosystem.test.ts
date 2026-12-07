@@ -5,6 +5,7 @@ import type { LoomPersonalAsset } from "@loom/contracts";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { LoomWorkflowSummary } from "@loom/contracts/workflow-graph";
 import { describe, expect, it } from "vitest";
+import { encodeLoomAgentFileUrl } from "../../../lib/loom/loom-api-client";
 
 i18n.load("en", {});
 i18n.activate("en");
@@ -69,6 +70,33 @@ describe("loom-composer-ecosystem", () => {
       cardKind: "presentation",
       subtitle: "Current canvas · Slides",
     });
+  });
+
+  it("normalizes loom-file:// and legacy /api/files URLs into browser-loadable /api/loom/files paths", () => {
+    expect(
+      encodeLoomAgentFileUrl(
+        "bot-chief",
+        "loom-file://agent/bot-chief/outputs/images/visual-mxd6ccim-f5up.png?v=1",
+      ),
+    ).toBe("/api/loom/files/agent/bot-chief/outputs/images/visual-mxd6ccim-f5up.png?v=1");
+    expect(
+      encodeLoomAgentFileUrl(
+        "bot-chief",
+        "loom-file://remote/srv-1/agent/bot-chief/outputs/images/dog.png",
+      ),
+    ).toBe("/api/loom/files/agent/bot-chief/outputs/images/dog.png");
+    expect(
+      encodeLoomAgentFileUrl("bot-chief", "loom-file://personal-asset/asset-1/v1"),
+    ).toBe("/api/loom/files/personal-asset/asset-1/v1");
+    expect(
+      encodeLoomAgentFileUrl("bot-chief", "/api/files?path=outputs%2Fimages%2Fdog%201.png"),
+    ).toBe("/api/loom/files/agent/bot-chief/outputs/images/dog%201.png");
+    expect(
+      encodeLoomAgentFileUrl(
+        "bot-chief",
+        "/api/projects/proj-1/files?path=outputs%2Fimages%2Fdog.png",
+      ),
+    ).toBe("/api/loom/files/agent/bot-chief/outputs/images/dog.png");
   });
 
   it("builds library asset & workflow mentions and skips deleted assets", () => {

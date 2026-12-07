@@ -244,7 +244,43 @@ async function loomJsonFetch<T>(
 
 export function encodeLoomAgentFileUrl(agentId: string, relPath: string): string {
   const trimmed = relPath.trim();
-  if (/^(?:https?:|data:|\/api\/)/i.test(trimmed)) {
+  if (/^(?:https?:|data:|blob:|\/api\/loom\/files\/)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("loom-file://")) {
+    const qIdx = trimmed.indexOf("?");
+    const bare = qIdx >= 0 ? trimmed.slice(0, qIdx) : trimmed;
+    const query = qIdx >= 0 ? trimmed.slice(qIdx) : "";
+    const agentMatch = bare.match(/^loom-file:\/\/(?:remote\/[^/]+\/)?agent\/([^/]+)\/(.+)$/);
+    if (agentMatch?.[1] && agentMatch[2]) {
+      return `/api/loom/files/agent/${agentMatch[1]}/${agentMatch[2]}${query}`;
+    }
+    const personalMatch = bare.match(/^loom-file:\/\/personal-asset\/(.+)$/);
+    if (personalMatch?.[1]) {
+      return `/api/loom/files/personal-asset/${personalMatch[1]}${query}`;
+    }
+  }
+  if (trimmed.startsWith("/api/")) {
+    const legacyMatch = trimmed.match(
+      /^\/api(?:\/projects\/[^/]+)?\/files(?:\?path=([^&]+)|\/([^?]+))/,
+    );
+    if (legacyMatch) {
+      try {
+        const extracted = decodeURIComponent(legacyMatch[1] || legacyMatch[2] || "")
+          .replace(/\\/g, "/")
+          .replace(/^\/+/, "");
+        if (extracted) {
+          const encodedLegacyPath = extracted
+            .split("/")
+            .filter(Boolean)
+            .map((segment) => encodeURIComponent(segment))
+            .join("/");
+          return `/api/loom/files/agent/${encodeURIComponent(agentId)}/${encodedLegacyPath}`;
+        }
+      } catch {
+        // Fall through to raw URL if decoding fails.
+      }
+    }
     return trimmed;
   }
   const encodedPath = trimmed

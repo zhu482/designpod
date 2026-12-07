@@ -40,7 +40,7 @@ type Config = {
   fallbackMusicModels?: string[] | null;
   providers?: Record<
     string,
-    { configured?: boolean; model?: string; health?: CanvasMediaProviderHealth }
+    { configured?: boolean; label?: string; model?: string; health?: CanvasMediaProviderHealth }
   >;
 };
 export type CanvasMediaSnapshot = {
@@ -55,6 +55,17 @@ export type CanvasMediaSnapshot = {
 };
 
 const legacyImages: CanvasMediaModel[] = [];
+
+function isCustomMediaProvider(providerId: string): boolean {
+  return (
+    providerId === "custom-image" ||
+    providerId === "custom-video" ||
+    providerId === "custom-music" ||
+    providerId.startsWith("custom-image:") ||
+    providerId.startsWith("custom-video:") ||
+    providerId.startsWith("custom-music:")
+  );
+}
 
 /** Configuration is discovery, not proof that an upstream request will succeed. */
 export function configuredCanvasModels(
@@ -92,19 +103,23 @@ export function configuredCanvasModels(
       .map((model) => {
         const mappedId = model.id === "codex-gpt-image-2" ? "codex-gpt2" : model.id;
         const isCustomPlaceholder =
-          model.provider === "custom-image" ||
-          model.provider === "custom-video" ||
-          model.provider === "custom-music" ||
+          isCustomMediaProvider(model.provider) ||
           model.provider === "midjourney" ||
           model.provider === "suno";
-        const providerHealth = config.providers?.[model.provider]?.health;
+        const providerCfg = config.providers?.[model.provider];
+        const providerHealth = providerCfg?.health;
+        const customModelName = providerCfg?.model?.trim();
+        const customProviderLabel = providerCfg?.label?.trim();
+        const resolvedLabel =
+          isCustomPlaceholder && customModelName
+            ? customProviderLabel
+              ? `${customProviderLabel} · ${customModelName}`
+              : cr().modelCustom(customModelName)
+            : model.label;
         return {
           ...model,
           id: mappedId,
-          label:
-            isCustomPlaceholder && config.providers?.[model.provider]?.model
-              ? cr().modelCustom(config.providers[model.provider]!.model!)
-              : model.label,
+          label: resolvedLabel,
           ...(providerHealth ? { health: providerHealth } : {}),
         };
       });
@@ -122,9 +137,7 @@ export function configuredCanvasModels(
         continue;
       }
       const isPlaceholderOnly =
-        provider.id === "custom-image" ||
-        provider.id === "custom-video" ||
-        provider.id === "custom-music" ||
+        isCustomMediaProvider(provider.id) ||
         provider.id === "midjourney" ||
         provider.id === "suno";
       if (isPlaceholderOnly) continue;

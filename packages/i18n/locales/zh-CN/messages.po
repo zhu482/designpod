@@ -22951,3 +22951,88 @@ msgstr "第 {turnIndex} / {totalTurns} 轮"
 #: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 msgid "{rangeText} · {turnCount} turns"
 msgstr "{rangeText} · {turnCount} 轮"
+
+
+#: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
+msgid "Add custom API"
+msgstr "添加自定义 API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Image API"
+msgstr "自定义图像 API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Video API"
+msgstr "自定义视频 API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Music API"
+msgstr "自定义音乐 API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "OpenAI-compatible /v1/images/generations & /edits API"
+msgstr "OpenAI 兼容 /v1/images/generations 与 /edits 接口"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "OpenAI /v1/videos or compatible video relay API"
+msgstr "OpenAI /v1/videos 或兼容中转视频接口"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Compatible /v1/audio/generations or custom music relay API"
+msgstr "兼容 /v1/audio/generations 或自建音乐中转接口"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom name"
+msgstr "自定义名称"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "e.g. Company Gateway / Local ComfyUI"
+msgstr "例如：公司中转 / 本地 ComfyUI"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "API Key (optional)"
+msgstr "API Key（可选）"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "This custom API and its saved credentials will be removed from settings, canvas cards, and workflows."
+msgstr "该自定义 API 及其保存的凭证将从设置、画布卡片和工作流中移除。"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Delete custom API"
+msgstr "删除自定义 API"
+
+#. placeholder {0}: spec.label
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Deleted {0}"
+msgstr "已删除 {0}"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Please enter both Base URL and custom model ID before saving."
+msgstr "保存前请填写接口地址（Base URL）和自定义模型 ID。"
+
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Image group"
+msgstr "图片组"
+
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "canvas.card.kind.group"
+msgstr "分组"
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Form"
+msgstr "表单"
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Design system"
+msgstr "设计系统"
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Visual"
+msgstr "视觉"
+
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "canvas.card.kind.generic"
+msgstr "卡片"

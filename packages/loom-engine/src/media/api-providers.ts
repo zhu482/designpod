@@ -1,5 +1,10 @@
 import path from "node:path";
-import type { LoomMediaProviderId, LoomMediaTestResult } from "@loom/contracts/ipc";
+import {
+  getBaseCustomMediaProviderId,
+  isCustomMediaProviderId,
+  type LoomMediaProviderId,
+  type LoomMediaTestResult,
+} from "@loom/contracts/ipc";
 import type { DynamicRecord } from "../fs-utils.js";
 import { pickLoomText } from "../locale-utils.js";
 import type { ResolvedProviderCredentials } from "./config-store.js";
@@ -103,7 +108,11 @@ function buildOpenAIUrl(baseUrl: string, mode: "generations" | "edits", isAzure:
 }
 
 function openAISizeFor(modelId: string, aspect?: string) {
-  if (modelId.startsWith("gpt-image-") || modelId === "custom-image" || modelId === "midjourney") {
+  if (
+    modelId.startsWith("gpt-image-") ||
+    isCustomMediaProviderId(modelId) ||
+    modelId === "midjourney"
+  ) {
     if (aspect === "16:9" || aspect === "3:2" || aspect === "21:9") return "1536x1024";
     if (aspect === "9:16" || aspect === "2:3") return "1024x1536";
     if (aspect === "4:3" || aspect === "5:4") return "1408x1056";
@@ -307,7 +316,14 @@ async function renderCustomOpenAIImage(
   }
   const hasRef = req.referenceImages.length > 0;
   const url = buildOpenAIUrl(baseUrl, hasRef ? "edits" : "generations", false);
-  const size = openAISizeFor(req.model.id, req.aspect);
+  const useOpenAIPresets =
+    isMidjourney || wireModel.startsWith("gpt-image-") || wireModel.startsWith("dall-e-");
+  const size = useOpenAIPresets
+    ? openAISizeFor(wireModel.startsWith("dall-e-") ? wireModel : req.model.id, req.aspect)
+    : (() => {
+        const dims = resolveImageDimensions(req.aspect, req.resolution ?? "1K");
+        return `${dims.width}x${dims.height}`;
+      })();
   const body: OpenAIImageBody = {
     model: wireModel,
     prompt: req.prompt || "A high-quality visual design image.",
@@ -750,7 +766,8 @@ async function renderMiniMaxImage(req: ApiImageRenderRequest): Promise<ApiImageR
 }
 
 export async function renderApiImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
-  switch (req.model.provider) {
+  const dispatchProvider = getBaseCustomMediaProviderId(req.model.provider) ?? req.model.provider;
+  switch (dispatchProvider) {
     case "fal":
       return renderFalImage(req);
     case "replicate":
@@ -1420,7 +1437,8 @@ async function renderGrokApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageR
 }
 
 export async function renderApiVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
-  switch (req.model.provider) {
+  const dispatchProvider = getBaseCustomMediaProviderId(req.model.provider) ?? req.model.provider;
+  switch (dispatchProvider) {
     case "fal":
       return renderFalVideo(req);
     case "replicate":
@@ -1474,8 +1492,7 @@ export async function testApiProviderConnection(
   const secretKey = credentials.secretKey?.trim();
   const baseUrl = (credentials.baseUrl || spec?.defaultBaseUrl || "").trim().replace(/\/+$/, "");
 
-  const isOptionalKeyGateway =
-    provider === "custom-image" || provider === "custom-video" || provider === "custom-music";
+  const isOptionalKeyGateway = isCustomMediaProviderId(provider);
 
   if (spec?.authMode === "ak_sk") {
     if (!apiKey || !secretKey) {

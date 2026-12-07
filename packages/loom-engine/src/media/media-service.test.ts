@@ -485,3 +485,207 @@ describe("LoomMediaService clientRequestId & canvas taskId alignment", () => {
     }
   });
 });
+
+describe("LoomMediaService multi-instance custom media APIs", () => {
+  it("supports multiple named custom image, video, and music APIs, dispatches each independently, and cleans up defaults on delete", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "loom-media-multi-custom-")));
+    const workspacesRoot = join(root, "workspaces");
+    mkdirSync(workspacesRoot, { recursive: true });
+    try {
+      const store = new LoomCanvasStore(() => workspacesRoot);
+      const renderedCalls: Array<{
+        kind: "image" | "video" | "music";
+        provider: string;
+        baseUrl?: string;
+        model?: string;
+        apiKey?: string;
+      }> = [];
+      const testedCalls: Array<{ provider: string; baseUrl?: string; apiKey?: string }> = [];
+
+      const service = new LoomMediaService(join(root, "data"), noopCipher, store, {
+        host: { registerSecretValue: () => undefined },
+        probeCli: async () => ({
+          codex: { available: false, message: "off" },
+          grok: { available: false, message: "off" },
+        }),
+        testApi: async (provider, credentials) => {
+          testedCalls.push({
+            provider,
+            baseUrl: credentials.baseUrl,
+            apiKey: credentials.apiKey,
+          });
+          return { ok: true, message: "reachable", latencyMs: 18 };
+        },
+        renderApi: async (req) => {
+          renderedCalls.push({
+            kind: "image",
+            provider: req.model.provider,
+            baseUrl: req.credentials.baseUrl,
+            model: req.credentials.model,
+            apiKey: req.credentials.apiKey,
+          });
+          return { bytes: TINY_PNG, suggestedExt: ".png", providerNote: "custom-img" };
+        },
+        renderApiVideo: async (req) => {
+          renderedCalls.push({
+            kind: "video",
+            provider: req.model.provider,
+            baseUrl: req.credentials.baseUrl,
+            model: req.credentials.model,
+            apiKey: req.credentials.apiKey,
+          });
+          return { bytes: Buffer.from("mp4-bytes"), suggestedExt: ".mp4", providerNote: "custom-vid" };
+        },
+        renderApiMusic: async (req) => {
+          renderedCalls.push({
+            kind: "music",
+            provider: req.model.provider,
+            baseUrl: req.credentials.baseUrl,
+            model: req.credentials.model,
+            apiKey: req.credentials.apiKey,
+          });
+          return { bytes: Buffer.from("mp3-bytes"), suggestedExt: ".mp3", providerNote: "custom-mus" };
+        },
+      });
+      await service.init();
+
+      // 1. Keyless test works for an unsaved dynamic custom API URL.
+      const preSaveTest = await service.testProvider({
+        provider: "custom-image:local-comfy",
+        baseUrl: "http://127.0.0.1:8188/v1",
+        model: "flux-pro",
+      });
+      expect(preSaveTest.ok).toBe(true);
+      expect(testedCalls[0]).toEqual({
+        provider: "custom-image:local-comfy",
+        baseUrl: "http://127.0.0.1:8188/v1",
+        apiKey: undefined,
+      });
+
+      // 2. Save two custom image APIs (even with the SAME wire model name!), plus custom video and music APIs.
+      const saved = await service.saveConfig({
+        defaultImageModel: "custom-image:gateway-b",
+        fallbackImageModels: ["custom-image:gateway-a"],
+        providers: {
+          "custom-image:gateway-a": {
+            label: "Company Gateway A",
+            baseUrl: "https://gw-a.example/v1",
+            apiKey: "key-a-secret-1234",
+            model: "flux-pro",
+          },
+          "custom-image:gateway-b": {
+            label: "Local ComfyUI",
+            baseUrl: "http://127.0.0.1:8188/v1",
+            model: "flux-pro",
+          },
+          "custom-video:vid-relay": {
+            label: "Video Relay",
+            baseUrl: "https://vid.example/v1",
+            apiKey: "vid-key-9999",
+            model: "sora-2",
+          },
+          "custom-music:mus-relay": {
+            label: "Music Relay",
+            baseUrl: "https://mus.example/v1",
+            model: "music-2.0",
+          },
+        },
+      });
+
+      expect(saved.providers["custom-image:gateway-a"]).toMatchObject({
+        configured: true,
+        label: "Company Gateway A",
+        baseUrl: "https://gw-a.example/v1",
+        model: "flux-pro",
+      });
+      expect(saved.providers["custom-image:gateway-b"]).toMatchObject({
+        configured: true,
+        label: "Local ComfyUI",
+        baseUrl: "http://127.0.0.1:8188/v1",
+        model: "flux-pro",
+      });
+
+      // 3. getModels() surfaces all dynamic providers & non-colliding model IDs.
+      const catalog = service.getModels("zh-CN");
+      expect(catalog.providers.find((p) => p.id === "custom-image:gateway-a")?.label).toBe(
+        "Company Gateway A",
+      );
+      expect(catalog.providers.find((p) => p.id === "custom-image:gateway-b")?.label).toBe(
+        "Local ComfyUI",
+      );
+      expect(catalog.image.find((m) => m.id === "custom-image:gateway-a")?.label).toBe("flux-pro");
+      expect(catalog.image.find((m) => m.id === "custom-image:gateway-b")?.label).toBe("flux-pro");
+      expect(catalog.video.find((m) => m.id === "custom-video:vid-relay")?.label).toBe("sora-2");
+      expect(catalog.music?.find((m) => m.id === "custom-music:mus-relay")?.label).toBe("music-2.0");
+
+      // 4. Generate routes to each distinct dynamic custom API with its own credentials & baseUrl.
+      const imgTaskA = await service.generate({
+        agentId: "spaceA::bot-custom",
+        projectId: "p1",
+        model: "custom-image:gateway-a",
+        prompt: "cat",
+        output: "outputs/images/a.png",
+      });
+      await service.waitForTask(imgTaskA.taskId, 5_000);
+
+      const vidTask = await service.generate({
+        agentId: "spaceA::bot-custom",
+        projectId: "p1",
+        model: "custom-video:vid-relay",
+        prompt: "ocean waves",
+        output: "outputs/videos/v.mp4",
+      });
+      await service.waitForTask(vidTask.taskId, 5_000);
+
+      const musTask = await service.generate({
+        agentId: "spaceA::bot-custom",
+        projectId: "p1",
+        model: "custom-music:mus-relay",
+        prompt: "ambient piano",
+        output: "outputs/audio/m.mp3",
+      });
+      await service.waitForTask(musTask.taskId, 5_000);
+
+      expect(renderedCalls).toEqual([
+        {
+          kind: "image",
+          provider: "custom-image:gateway-a",
+          baseUrl: "https://gw-a.example/v1",
+          model: "flux-pro",
+          apiKey: "key-a-secret-1234",
+        },
+        {
+          kind: "video",
+          provider: "custom-video:vid-relay",
+          baseUrl: "https://vid.example/v1",
+          model: "sora-2",
+          apiKey: "vid-key-9999",
+        },
+        {
+          kind: "music",
+          provider: "custom-music:mus-relay",
+          baseUrl: "https://mus.example/v1",
+          model: "music-2.0",
+          apiKey: undefined,
+        },
+      ]);
+
+      // 5. Deleting a dynamic custom API removes it from config, catalog, default, and fallbacks.
+      const afterDelete = await service.saveConfig({
+        providers: {
+          "custom-image:gateway-b": { delete: true },
+          "custom-image:gateway-a": { delete: true },
+        },
+      });
+      expect(afterDelete.providers["custom-image:gateway-a"]).toBeUndefined();
+      expect(afterDelete.providers["custom-image:gateway-b"]).toBeUndefined();
+      expect(afterDelete.defaultImageModel).toBeUndefined();
+      expect(afterDelete.fallbackImageModels).toBeUndefined();
+      const catalogAfter = service.getModels("zh-CN");
+      expect(catalogAfter.providers.some((p) => p.id === "custom-image:gateway-a")).toBe(false);
+      expect(catalogAfter.image.some((m) => m.id === "custom-image:gateway-b")).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

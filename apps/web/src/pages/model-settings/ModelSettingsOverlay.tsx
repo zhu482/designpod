@@ -1,10 +1,11 @@
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
-import type {
-  LoomCliCatalogSnapshot,
-  LoomCliProviderId,
-  LoomMediaProviderId,
+import {
+  getBaseCustomMediaProviderId,
+  type LoomCliCatalogSnapshot,
+  type LoomCliProviderId,
+  type LoomMediaProviderId,
 } from "@loom/contracts/ipc";
 import type { ModelSignInCancelReason, SettingsScope } from "@opendesignbot/contracts";
 import {
@@ -241,6 +242,7 @@ export function ModelSettingsOverlay({
   }, [connectionAt]);
   // A connection's or a model's own page, opened in place of the lists.
   const [page, setPage] = useState<SettingsPage | null>(null);
+  const [mediaDetailLabel, setMediaDetailLabel] = useState<string | null>(null);
   const [hubTab, setHubTab] = useState<"chat" | LoomMediaModalityTab>("chat");
   const [hubQuery, setHubQuery] = useState("");
   const [addModal, setAddModal] = useState<{
@@ -1065,6 +1067,7 @@ export function ModelSettingsOverlay({
                 onReadyCountsChange={handleMediaReadyCountsChange}
                 onOpenProvider={(providerId) => {
                   closeConnection("replaced");
+                  setMediaDetailLabel(null);
                   setPage({ kind: "media-provider", providerId });
                 }}
               />
@@ -1250,13 +1253,18 @@ export function ModelSettingsOverlay({
       ? (CLI_PROVIDER_TABS.find((item) => item.id === page.providerId)?.label ?? page.providerId)
       : page?.kind === "media-provider"
         ? (() => {
-            const tab = MEDIA_PROVIDER_TABS.find((item) => item.id === page.providerId);
+            if (mediaDetailLabel) return mediaDetailLabel;
+            const tab = MEDIA_PROVIDER_TABS.find(
+              (item) =>
+                item.id === page.providerId ||
+                item.id === getBaseCustomMediaProviderId(page.providerId),
+            );
             return tab ? i18n._(tab.label) : page.providerId;
           })()
         : page && pageCredential
           ? page.kind === "provider" || modelRemoved
             ? resolvedProviderTitle
-            : `${connectionName(pageCredential)} › ${resolvedModelTitle}`
+            : `${connectionName(pageCredential)} / ${resolvedModelTitle}`
           : undefined;
   const detailBackRef = useRef<() => void>(() => setPage(null));
   detailBackRef.current = () => {
@@ -1363,29 +1371,49 @@ export function ModelSettingsOverlay({
     ) : page?.kind === "media-provider" ? (
       <div ref={pageRef}>
         {renderQuickSwitcher(
-          MEDIA_PROVIDER_TABS.filter(
-            (item) =>
-              hubTab === "chat" ||
-              item.capabilities.includes(hubTab) ||
-              item.id === page.providerId,
-          ).map((item) => ({
-            id: item.id,
-            label: i18n._(item.label),
-            kind:
-              hubTab === "video"
-                ? ("video" as const)
-                : hubTab === "music"
-                  ? ("music" as const)
-                  : ("media" as const),
-          })),
+          (() => {
+            const baseItems = MEDIA_PROVIDER_TABS.filter(
+              (item) =>
+                hubTab === "chat" ||
+                item.capabilities.includes(hubTab) ||
+                item.id === page.providerId,
+            ).map((item) => ({
+              id: item.id,
+              label: i18n._(item.label),
+              kind:
+                hubTab === "video"
+                  ? ("video" as const)
+                  : hubTab === "music"
+                    ? ("music" as const)
+                    : ("media" as const),
+            }));
+            if (!baseItems.some((item) => item.id === page.providerId)) {
+              baseItems.push({
+                id: page.providerId,
+                label: detailTitle ?? page.providerId,
+                kind:
+                  hubTab === "video"
+                    ? ("video" as const)
+                    : hubTab === "music"
+                      ? ("music" as const)
+                      : ("media" as const),
+              });
+            }
+            return baseItems;
+          })(),
           page.providerId,
-          (nextId) => setPage({ kind: "media-provider", providerId: nextId }),
+          (nextId) => {
+            setMediaDetailLabel(null);
+            setPage({ kind: "media-provider", providerId: nextId });
+          },
         )}
         <LoomMediaProviderDetailPage
           providerId={page.providerId}
           hideHeader={hideDetailHeader}
+          onLabelChange={setMediaDetailLabel}
           onOpenCliProvider={(cliId) => setPage({ kind: "cli-provider", providerId: cliId })}
           onBack={() => {
+            setMediaDetailLabel(null);
             setPage(null);
             void refreshHubCli(false);
             void refreshHubMediaCount();

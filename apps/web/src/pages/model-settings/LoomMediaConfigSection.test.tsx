@@ -5,7 +5,7 @@ import { flush } from "@opendesignbot/core/test-async";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LoomMediaConfigSection } from "./LoomMediaConfigSection";
+import { collectReadyModelsForSurface, LoomMediaConfigSection } from "./LoomMediaConfigSection";
 import { LoomMediaProviderDetailPage } from "./LoomMediaProviderDetailPage";
 
 i18n.load("en", {});
@@ -761,5 +761,185 @@ describe("LoomMediaConfigSection and LoomMediaProviderDetailPage", () => {
     } finally {
       await view.unmount();
     }
+  });
+
+  it("allows adding multiple custom media APIs, saving with custom name, and deleting a dynamic custom API", async () => {
+    const onOpenProvider = vi.fn();
+    const listView = mountView(
+      <LoomMediaConfigSection modality="image" onOpenProvider={onOpenProvider} />,
+    );
+    await listView.render();
+    try {
+      const addButton = listView.container.querySelector<HTMLButtonElement>(
+        '[data-testid="loom-media-add-custom-button"]',
+      );
+      expect(addButton).not.toBeNull();
+      await act(async () => {
+        addButton?.click();
+      });
+      expect(onOpenProvider).toHaveBeenCalledTimes(1);
+      const createdId = onOpenProvider.mock.calls[0]?.[0] as string;
+      expect(createdId).toMatch(/^custom-image:[a-zA-Z0-9_-]+$/);
+    } finally {
+      await listView.unmount();
+    }
+
+    // Opening a brand-new unsaved dynamic custom API renders the form immediately with Name, Base URL, and Model ID.
+    const onBack = vi.fn();
+    const dynamicId = "custom-image:gw-team" as const;
+    const savedDynamicConfig: LoomMediaConfigSnapshot = {
+      ...sampleConfig,
+      providers: {
+        ...sampleConfig.providers,
+        [dynamicId]: {
+          configured: true,
+          source: "vault",
+          label: "Team Flux Relay",
+          baseUrl: "https://team-flux.example/v1",
+          model: "flux-pro",
+        },
+      },
+    };
+    mediaApiMocks.saveConfig.mockResolvedValueOnce(savedDynamicConfig);
+
+    const detailView = mountView(
+      <LoomMediaProviderDetailPage providerId={dynamicId} onBack={onBack} />,
+    );
+    await detailView.render();
+    try {
+      const nameInput = detailView.container.querySelector<HTMLInputElement>(
+        '[data-testid="loom-media-label-input"]',
+      );
+      const textInputs = [...detailView.container.querySelectorAll<HTMLInputElement>('input[type="text"]')];
+      const baseUrlInput = textInputs[1];
+      const modelInput = textInputs[2];
+      expect(nameInput).not.toBeNull();
+      expect(baseUrlInput).toBeDefined();
+      expect(modelInput).toBeDefined();
+
+      const setInputValue = (el: HTMLInputElement | null | undefined, val: string) => {
+        if (!el) return;
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(el, val);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+
+      await act(async () => {
+        setInputValue(nameInput, "Team Flux Relay");
+        setInputValue(baseUrlInput, "https://team-flux.example/v1");
+        setInputValue(modelInput, "flux-pro");
+      });
+
+      const saveBtn = [...detailView.container.querySelectorAll("button")].find((btn) =>
+        btn.textContent?.includes("Save configuration"),
+      );
+      await act(async () => {
+        saveBtn?.click();
+      });
+      await flush();
+
+      expect(mediaApiMocks.saveConfig).toHaveBeenCalledWith({
+        providers: {
+          [dynamicId]: {
+            label: "Team Flux Relay",
+            baseUrl: "https://team-flux.example/v1",
+            model: "flux-pro",
+          },
+        },
+      });
+
+      // Now delete button is visible and sends { delete: true } + navigates back.
+      const deleteBtn = detailView.container.querySelector<HTMLButtonElement>(
+        '[data-testid="loom-media-delete-button"]',
+      );
+      expect(deleteBtn).not.toBeNull();
+      mediaApiMocks.saveConfig.mockResolvedValueOnce(sampleConfig);
+      await act(async () => {
+        deleteBtn?.click();
+      });
+      await flush();
+
+      expect(mediaApiMocks.saveConfig).toHaveBeenLastCalledWith({
+        providers: {
+          [dynamicId]: { delete: true },
+        },
+      });
+      expect(onBack).toHaveBeenCalledTimes(1);
+    } finally {
+      await detailView.unmount();
+    }
+
+    // Verify collectReadyModelsForSurface surfaces multiple dynamic custom image APIs with distinct IDs & zero duplicates.
+    const multiModels: LoomMediaModelsResult = {
+      ...sampleModels,
+      providers: [
+        ...sampleModels.providers,
+        {
+          id: "custom-image:gw-1",
+          label: "Gateway One",
+          hint: "OpenAI-compatible",
+          transport: "api",
+          integrated: true,
+          capabilities: ["image"],
+          credentialsRequired: false,
+          supportsCustomModel: true,
+        },
+        {
+          id: "custom-image:gw-2",
+          label: "Gateway Two",
+          hint: "OpenAI-compatible",
+          transport: "api",
+          integrated: true,
+          capabilities: ["image"],
+          credentialsRequired: false,
+          supportsCustomModel: true,
+        },
+      ],
+      image: [
+        ...sampleModels.image,
+        {
+          id: "custom-image:gw-1",
+          label: "flux-pro",
+          hint: "Gateway One",
+          provider: "custom-image:gw-1",
+          transport: "api",
+          caps: ["t2i", "i2i"],
+        },
+        {
+          id: "custom-image:gw-2",
+          label: "flux-pro",
+          hint: "Gateway Two",
+          provider: "custom-image:gw-2",
+          transport: "api",
+          caps: ["t2i", "i2i"],
+        },
+      ],
+    };
+    const multiConfig: LoomMediaConfigSnapshot = {
+      ...sampleConfig,
+      providers: {
+        ...sampleConfig.providers,
+        "custom-image:gw-1": {
+          configured: true,
+          label: "Gateway One",
+          baseUrl: "https://one.example/v1",
+          model: "flux-pro",
+        },
+        "custom-image:gw-2": {
+          configured: true,
+          label: "Gateway Two",
+          baseUrl: "https://two.example/v1",
+          model: "flux-pro",
+        },
+      },
+    };
+    const readyOptions = collectReadyModelsForSurface("image", multiModels, multiConfig);
+    const customOptions = readyOptions.filter((opt) => opt.model.id.startsWith("custom-image:"));
+    expect(customOptions).toHaveLength(2);
+    expect(customOptions.map((o) => ({ id: o.model.id, providerLabel: o.providerLabel }))).toEqual([
+      { id: "custom-image:gw-1", providerLabel: "Gateway One" },
+      { id: "custom-image:gw-2", providerLabel: "Gateway Two" },
+    ]);
   });
 });

@@ -1,9 +1,12 @@
-import type {
-  LoomMediaImageCapabilities,
-  LoomMediaModelSpec,
-  LoomMediaModelsResult,
-  LoomMediaProviderId,
-  LoomMediaProviderSpec,
+import {
+  getBaseCustomMediaProviderId,
+  isDynamicCustomMediaProviderId,
+  type LoomBuiltInMediaProviderId,
+  type LoomMediaImageCapabilities,
+  type LoomMediaModelSpec,
+  type LoomMediaModelsResult,
+  type LoomMediaProviderId,
+  type LoomMediaProviderSpec,
 } from "@loom/contracts/ipc";
 import { isLoomZhLocale, pickLoomText } from "../locale-utils.js";
 
@@ -1213,10 +1216,62 @@ export function findLoomMusicModel(rawId: string | undefined): LoomMediaModelSpe
   return LOOM_MUSIC_MODELS.find((model) => model.id === canonical);
 }
 
+export function buildCustomMediaProviderSpec(
+  id: LoomMediaProviderId,
+  customLabel?: string,
+  locale?: string | null,
+): LoomMediaProviderSpec | undefined {
+  const baseId = getBaseCustomMediaProviderId(id);
+  if (!baseId) return undefined;
+  const base = LOOM_MEDIA_PROVIDERS.find((provider) => provider.id === baseId);
+  if (!base) return undefined;
+  const localized = localizeMediaProvider(base, locale);
+  const cleanLabel = customLabel?.trim();
+  return {
+    ...localized,
+    id,
+    ...(cleanLabel ? { label: cleanLabel } : {}),
+  };
+}
+
+export function buildCustomMediaModelSpec(
+  providerId: LoomMediaProviderId,
+  options?: {
+    readonly modelName?: string;
+    readonly providerLabel?: string;
+    readonly locale?: string | null;
+  },
+): LoomMediaModelSpec | undefined {
+  const baseId = getBaseCustomMediaProviderId(providerId);
+  if (!baseId) return undefined;
+  const baseModel =
+    baseId === "custom-image"
+      ? LOOM_IMAGE_MODELS.find((m) => m.id === "custom-image")
+      : baseId === "custom-video"
+        ? LOOM_VIDEO_MODELS.find((m) => m.id === "custom-video")
+        : LOOM_MUSIC_MODELS.find((m) => m.id === "custom-music");
+  if (!baseModel) return undefined;
+  const localized = localizeMediaModel(baseModel, options?.locale);
+  const cleanModel = options?.modelName?.trim();
+  const cleanProviderLabel = options?.providerLabel?.trim();
+  return {
+    ...localized,
+    id: providerId,
+    provider: providerId,
+    ...(cleanModel ? { label: cleanModel } : cleanProviderLabel ? { label: cleanProviderLabel } : {}),
+    ...(cleanProviderLabel ? { hint: `${cleanProviderLabel} · ${localized.hint}` } : {}),
+  };
+}
+
 export function findLoomMediaProvider(
   id: LoomMediaProviderId | string,
 ): LoomMediaProviderSpec | undefined {
-  return LOOM_MEDIA_PROVIDERS.find((provider) => provider.id === id);
+  const direct = LOOM_MEDIA_PROVIDERS.find((provider) => provider.id === id);
+  if (direct) return direct;
+  if (isDynamicCustomMediaProviderId(id)) {
+    return buildCustomMediaProviderSpec(id);
+  }
+  return undefined;
 }
 
 interface LocalizedCopy {
@@ -1224,7 +1279,7 @@ interface LocalizedCopy {
   readonly hint: string;
 }
 
-export const LOOM_MEDIA_PROVIDER_EN: Readonly<Record<LoomMediaProviderId, LocalizedCopy>> = {
+export const LOOM_MEDIA_PROVIDER_EN: Readonly<Record<LoomBuiltInMediaProviderId, LocalizedCopy>> = {
   codex: {
     hint: "Generate images via locally signed-in Codex CLI (no extra API key required)",
   },
@@ -1648,11 +1703,18 @@ export function localizeMediaProvider(
   locale?: string | null,
 ): LoomMediaProviderSpec {
   if (isLoomZhLocale(locale)) return provider;
-  const en = LOOM_MEDIA_PROVIDER_EN[provider.id];
+  const baseCustom = getBaseCustomMediaProviderId(provider.id);
+  const lookupId = (baseCustom ?? provider.id) as LoomBuiltInMediaProviderId;
+  const en = LOOM_MEDIA_PROVIDER_EN[lookupId];
   if (!en) return provider;
+  const builtInDefaultLabel = baseCustom
+    ? LOOM_MEDIA_PROVIDERS.find((item) => item.id === baseCustom)?.label
+    : undefined;
+  const hasCustomLabel =
+    Boolean(baseCustom) && Boolean(builtInDefaultLabel) && provider.label !== builtInDefaultLabel;
   return {
     ...provider,
-    ...(en.label ? { label: en.label } : {}),
+    ...(!hasCustomLabel && en.label ? { label: en.label } : {}),
     hint: en.hint,
   };
 }

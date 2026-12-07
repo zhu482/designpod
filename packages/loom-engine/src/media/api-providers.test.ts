@@ -321,6 +321,94 @@ describe("loom media catalog & providers", () => {
     expect(resolveProviderWireModel("suno", undefined, "chirp-v3-5")).toBe("chirp-v3-5");
   });
 
+  it("forwards exact aspect and resolution dimensions for custom-image and custom-video models", async () => {
+    const customImage = findLoomImageModel("custom-image")!;
+    const customVideo = findLoomVideoModel("custom-video")!;
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const b64Png = pngBytes.toString("base64");
+    const sentBodies: Array<{ url: string; body: Record<string, unknown> }> = [];
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      sentBodies.push({ url, body });
+      if (url.endsWith("/videos")) {
+        return makeJsonResponse({ url: "https://example.com/out.mp4" });
+      }
+      if (url === "https://example.com/out.mp4") {
+        return new Response(Buffer.from("fake-mp4"), { status: 200 });
+      }
+      return makeJsonResponse({ data: [{ b64_json: b64Png }] });
+    };
+
+    await renderApiImage({
+      model: customImage,
+      credentials: {
+        provider: "custom-image",
+        baseUrl: "https://gw.example.com/v1",
+        apiKey: "sk-test",
+        model: "qwen-image-2.1",
+        source: "vault",
+      },
+      prompt: "a dog",
+      aspect: "16:9",
+      resolution: "2K",
+      referenceImages: [],
+      fetchImpl: mockFetch,
+    });
+    await renderApiImage({
+      model: customImage,
+      credentials: {
+        provider: "custom-image",
+        baseUrl: "https://gw.example.com/v1",
+        apiKey: "sk-test",
+        model: "qwen-image-2.1",
+        source: "vault",
+      },
+      prompt: "a portrait dog",
+      aspect: "9:16",
+      resolution: "1K",
+      referenceImages: [],
+      fetchImpl: mockFetch,
+    });
+    await renderApiImage({
+      model: customImage,
+      credentials: {
+        provider: "custom-image",
+        baseUrl: "https://gw.example.com/v1",
+        apiKey: "sk-test",
+        model: "gpt-image-1",
+        source: "vault",
+      },
+      prompt: "gpt compatibility check",
+      aspect: "16:9",
+      resolution: "2K",
+      referenceImages: [],
+      fetchImpl: mockFetch,
+    });
+    await renderApiVideo({
+      model: customVideo,
+      credentials: {
+        provider: "custom-video",
+        baseUrl: "https://gw.example.com/v1",
+        apiKey: "sk-test",
+        model: "minimax-h3-video",
+        source: "vault",
+      },
+      prompt: "running dog",
+      aspect: "9:16",
+      resolution: "1080p",
+      length: 5,
+      fetchImpl: mockFetch,
+    });
+
+    expect(sentBodies[0]?.body.size).toBe("2752x1536");
+    expect(sentBodies[1]?.body.size).toBe("768x1376");
+    expect(sentBodies[2]?.body.size).toBe("1536x1024");
+    expect(sentBodies[3]?.body.aspect_ratio).toBe("9:16");
+    expect(sentBodies[3]?.body.resolution).toBe("1080p");
+  });
+
   it("persists deduplicated fallback chains per modality and strips active defaults", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loom-media-fb-cfg-"));
     tempDirs.push(dir);

@@ -1,8 +1,10 @@
 import { createHmac } from "node:crypto";
-import type {
-  LoomMediaModelSpec,
-  LoomMediaReferenceMediaItem,
-  LoomMediaVideoMode,
+import {
+  getBaseCustomMediaProviderId,
+  isCustomMediaProviderId,
+  type LoomMediaModelSpec,
+  type LoomMediaReferenceMediaItem,
+  type LoomMediaVideoMode,
 } from "@loom/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "../fs-utils.js";
 import { pickLoomText } from "../locale-utils.js";
@@ -326,7 +328,11 @@ export function resolveProviderWireModel(
 ): string {
   const catalogTrimmed = catalogModelId?.trim() ?? "";
   const customTrimmed = customModel?.trim() ?? "";
-  if (catalogTrimmed && !GENERIC_CUSTOM_MODEL_IDS.has(catalogTrimmed)) {
+  if (
+    catalogTrimmed &&
+    !GENERIC_CUSTOM_MODEL_IDS.has(catalogTrimmed) &&
+    !isCustomMediaProviderId(catalogTrimmed)
+  ) {
     return catalogTrimmed;
   }
   return customTrimmed || fallbackModel;
@@ -2655,6 +2661,7 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
         model: wireModel,
         prompt: req.prompt.trim() || "A short cinematic clip.",
         aspect_ratio: normalizeStandardAspect(req.aspect, "16:9"),
+        ...(req.resolution ? { resolution: req.resolution } : {}),
         duration: Math.max(1, Math.round(req.length || 5)),
         ...(frames[0] ? { image: frames[0] } : {}),
       }),
@@ -2823,7 +2830,8 @@ export async function renderCustomMusic(req: ApiMusicRenderRequest): Promise<Api
 }
 
 export async function renderApiMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {
-  switch (req.model.provider) {
+  const dispatchProvider = getBaseCustomMediaProviderId(req.model.provider) ?? req.model.provider;
+  switch (dispatchProvider) {
     case "fal":
       return renderFalMusic(req);
     case "replicate":

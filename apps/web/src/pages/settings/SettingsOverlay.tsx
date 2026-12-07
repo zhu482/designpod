@@ -393,10 +393,12 @@ export function SettingsOverlay({
               >
                 {sectionTitle}
               </button>
-              <CaretRight
-                className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
-                aria-hidden
-              />
+              <span
+                className="shrink-0 select-none font-normal text-muted-foreground/55"
+                aria-hidden="true"
+              >
+                /
+              </span>
               <span className="min-w-0 truncate text-foreground">{activeModelsDetail.title}</span>
             </h2>
           ) : (

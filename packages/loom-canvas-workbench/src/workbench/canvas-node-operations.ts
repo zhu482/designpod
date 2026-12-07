@@ -1,4 +1,5 @@
 import type { Node } from "@xyflow/react";
+import { projectFileUrl, projectScopedUrl } from "../platform/api-base";
 import type { LoomCanvasNodeSummary } from "../platform/canvas-event-bus";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import type { CanvasFormCardData } from "./CanvasFormCard";
@@ -98,6 +99,10 @@ export function resolveCanvasNodeSummary(
     };
     image?: { name?: string; path?: string; url?: string; src?: string; prompt?: string };
     artifact?: { title?: string; format?: string; path?: string };
+    group?: { name?: string; title?: string };
+    members?: ReadonlyArray<{ path?: string; url?: string; src?: string }>;
+    instance?: { title?: string; kind?: string };
+    meta?: { title?: string; label?: string };
     previewUrl?: string;
     imageUrl?: string;
     title?: string;
@@ -109,6 +114,11 @@ export function resolveCanvasNodeSummary(
     data.node?.title ||
     data.image?.name ||
     data.artifact?.title ||
+    data.group?.name ||
+    data.group?.title ||
+    data.instance?.title ||
+    data.meta?.title ||
+    data.meta?.label ||
     data.title ||
     data.label ||
     data.caption ||
@@ -119,7 +129,9 @@ export function resolveCanvasNodeSummary(
     data.node?.format === "presentation" ||
     data.artifact?.format === "presentation"
       ? "presentation"
-      : data.node?.kind || (node.type === "imageAsset" ? "image" : node.type || "card");
+      : data.node?.kind ||
+        data.instance?.kind ||
+        (node.type === "imageAsset" ? "image" : node.type || "card");
   const browserUrl =
     typeof data.node?.browserUrl === "string" && data.node.browserUrl.trim()
       ? data.node.browserUrl.trim()
@@ -128,8 +140,13 @@ export function resolveCanvasNodeSummary(
     kind === "browser"
       ? `node-${node.id.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 48)}`
       : undefined;
+  const firstMember = data.members?.[0];
   const filePath =
-    data.node?.projectFilePath || data.image?.path || data.artifact?.path || undefined;
+    data.node?.projectFilePath ||
+    data.image?.path ||
+    data.artifact?.path ||
+    firstMember?.path ||
+    undefined;
   const rawPreviewUrl =
     data.image?.url ||
     data.image?.src ||
@@ -138,9 +155,31 @@ export function resolveCanvasNodeSummary(
     data.node?.src ||
     data.previewUrl ||
     data.imageUrl ||
+    firstMember?.url ||
+    firstMember?.src ||
     undefined;
-  const previewUrl =
+  let previewUrl: string | undefined;
+  const trimmedRawPreview =
     typeof rawPreviewUrl === "string" && rawPreviewUrl.trim() ? rawPreviewUrl.trim() : undefined;
+  if ((kind === "image" || kind === "imageGroup") && filePath) {
+    try {
+      const resolvedFromPath = projectFileUrl(filePath);
+      if (resolvedFromPath) previewUrl = resolvedFromPath;
+    } catch {
+      // Fall through when canvas host context is not initialized (e.g. unit tests).
+    }
+  }
+  if (!previewUrl && trimmedRawPreview) {
+    if (/^(?:https?:|data:|blob:)/i.test(trimmedRawPreview)) {
+      previewUrl = trimmedRawPreview;
+    } else {
+      try {
+        previewUrl = projectScopedUrl(trimmedRawPreview) || trimmedRawPreview;
+      } catch {
+        previewUrl = trimmedRawPreview;
+      }
+    }
+  }
   const rawExcerpt = data.node?.text || data.image?.prompt || "";
   const textExcerpt = rawExcerpt.replace(/\s+/g, " ").trim().slice(0, 220) || undefined;
   return {

@@ -1,14 +1,18 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { formatCleanModelLabel } from "@loom/components";
-import type {
-  LoomCliProviderId,
-  LoomMediaConfigSaveInput,
-  LoomMediaConfigSnapshot,
-  LoomMediaModelSpec,
-  LoomMediaModelsResult,
-  LoomMediaProviderId,
-  LoomMediaTestResult,
+import {
+  getCustomMediaProviderModality,
+  isCustomMediaProviderId,
+  isDynamicCustomMediaProviderId,
+  type LoomCliProviderId,
+  type LoomMediaConfigSaveInput,
+  type LoomMediaConfigSnapshot,
+  type LoomMediaModelSpec,
+  type LoomMediaModelsResult,
+  type LoomMediaProviderId,
+  type LoomMediaProviderSpec,
+  type LoomMediaTestResult,
 } from "@loom/contracts/ipc";
 import { Button, FailureStateCard, humanizeUiError, Spinner, toast } from "@opendesignbot/ui-web";
 import { Check, ExternalLink, RefreshCw, Terminal, Trash2, Zap } from "lucide-react";
@@ -59,11 +63,13 @@ export function LoomMediaProviderDetailPage({
   providerId,
   hideHeader = false,
   onOpenCliProvider,
+  onLabelChange,
   onBack,
 }: {
   providerId: LoomMediaProviderId;
   hideHeader?: boolean;
   onOpenCliProvider?: (providerId: LoomCliProviderId) => void;
+  onLabelChange?: (label: string) => void;
   onBack: () => void;
 }) {
   const { t, i18n } = useLingui();
@@ -76,10 +82,14 @@ export function LoomMediaProviderDetailPage({
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<LoomMediaTestResult | null>(null);
+  const [labelDraft, setLabelDraft] = useState("");
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [secretKeyDraft, setSecretKeyDraft] = useState("");
   const [baseUrlDraft, setBaseUrlDraft] = useState("");
   const [customModelDraft, setCustomModelDraft] = useState("");
+
+  const isCustomProvider = isCustomMediaProviderId(providerId);
+  const isDynamicCustom = isDynamicCustomMediaProviderId(providerId);
 
   const load = useCallback(
     async (refreshCli = false) => {
@@ -98,6 +108,7 @@ export function LoomMediaProviderDetailPage({
         setConfig(c);
         const spec = m.providers.find((item) => item.id === providerId);
         const view = c.providers[providerId];
+        setLabelDraft(view?.label ?? "");
         setBaseUrlDraft(view?.baseUrl ?? spec?.defaultBaseUrl ?? "");
         setCustomModelDraft(view?.model ?? "");
       } catch (err) {
@@ -114,10 +125,54 @@ export function LoomMediaProviderDetailPage({
     void load(false);
   }, [load]);
 
-  const spec = useMemo(
-    () => models?.providers.find((item) => item.id === providerId) ?? null,
-    [models, providerId],
-  );
+  const spec = useMemo<LoomMediaProviderSpec | null>(() => {
+    const existing = models?.providers.find((item) => item.id === providerId);
+    if (existing) {
+      const savedLabel = config?.providers[providerId]?.label?.trim();
+      return savedLabel ? { ...existing, label: savedLabel } : existing;
+    }
+    const modality = getCustomMediaProviderModality(providerId);
+    if (!modality) return null;
+    const baseId = `custom-${modality}` as LoomMediaProviderId;
+    const baseSpec = models?.providers.find((item) => item.id === baseId);
+    const defaultLabel =
+      modality === "video"
+        ? t`Custom Video API`
+        : modality === "music"
+          ? t`Custom Music API`
+          : t`Custom Image API`;
+    const defaultHint =
+      modality === "video"
+        ? t`OpenAI /v1/videos or compatible video relay API`
+        : modality === "music"
+          ? t`Compatible /v1/audio/generations or custom music relay API`
+          : t`OpenAI-compatible /v1/images/generations & /edits API`;
+    return {
+      ...(baseSpec ?? {
+        transport: "api" as const,
+        integrated: true,
+        capabilities: [modality],
+        authMode: "api_key" as const,
+        credentialsRequired: false,
+        supportsCustomModel: true,
+        customModelPlaceholder:
+          modality === "video"
+            ? "sora-2"
+            : modality === "music"
+              ? "music-2.0"
+              : "my-image-model",
+      }),
+      id: providerId,
+      label: labelDraft.trim() || config?.providers[providerId]?.label?.trim() || defaultLabel,
+      hint: baseSpec?.hint ?? defaultHint,
+    };
+  }, [models, config, providerId, labelDraft, t]);
+
+  useEffect(() => {
+    if (spec?.label) {
+      onLabelChange?.(spec.label);
+    }
+  }, [spec?.label, onLabelChange]);
 
   const imageModels = useMemo(
     () => (models?.image ?? []).filter((m) => m.provider === providerId),
@@ -134,15 +189,30 @@ export function LoomMediaProviderDetailPage({
     [models, providerId],
   );
 
-  const savePatch = async (patch: LoomMediaConfigSaveInput, message: string) => {
+  const savePatch = async (
+    patch: LoomMediaConfigSaveInput,
+    message: string,
+    options?: { readonly navigateBack?: boolean },
+  ): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
       const updated = await loomMediaApi.saveConfig(patch);
       setConfig(updated);
+      try {
+        const freshModels = await loomMediaApi.getModels();
+        setModels(freshModels);
+      } catch {
+        // Non-fatal: keep existing catalog if refresh fails.
+      }
       toast.success(message);
+      if (options?.navigateBack) {
+        onBack();
+      }
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Failed to save configuration`);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -351,9 +421,23 @@ export function LoomMediaProviderDetailPage({
             ) : null}
           </div>
           <div className="flex flex-col gap-3">
+            {isCustomProvider ? (
+              <label className="flex flex-col gap-1">
+                <span className="text-label text-muted-foreground">{t`Custom name`}</span>
+                <input
+                  type="text"
+                  data-testid="loom-media-label-input"
+                  value={labelDraft}
+                  onChange={(e) => setLabelDraft(e.target.value)}
+                  placeholder={t`e.g. Company Gateway / Local ComfyUI`}
+                  className="h-9 rounded-lg border border-input bg-background px-3 text-body-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/30"
+                />
+              </label>
+            ) : null}
+
             <label className="flex flex-col gap-1">
               <span className="text-label text-muted-foreground">
-                {isAkSk ? "Access Key" : "API Key"}
+                {isAkSk ? "Access Key" : isCustomProvider ? t`API Key (optional)` : "API Key"}
               </span>
               <input
                 type="password"
@@ -389,7 +473,9 @@ export function LoomMediaProviderDetailPage({
             ) : null}
 
             <label className="flex flex-col gap-1">
-              <span className="text-label text-muted-foreground">{t`Base URL (optional)`}</span>
+              <span className="text-label text-muted-foreground">
+                {isCustomProvider ? t`Base URL` : t`Base URL (optional)`}
+              </span>
               <input
                 type="text"
                 value={baseUrlDraft}
@@ -413,47 +499,83 @@ export function LoomMediaProviderDetailPage({
             ) : null}
 
             <div className="mt-1 flex items-center justify-between gap-2">
-              {view?.configured || view?.maskedKey || view?.maskedSecretKey ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={saving}
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: t`Clear ${spec.label} key?`,
-                      description: t`Once cleared, image, video, and music capabilities for this provider will stop working until you enter a new key.`,
-                      confirmLabel: t`Clear key`,
-                    });
-                    if (!ok) return;
-                    void savePatch(
-                      {
-                        providers: {
-                          [spec.id]: {
-                            clearKey: true,
-                            ...(isAkSk ? { clearSecretKey: true } : {}),
+              <div className="flex items-center gap-2">
+                {isDynamicCustom && Boolean(view) ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="loom-media-delete-button"
+                    disabled={saving}
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: t`Delete ${spec.label}?`,
+                        description: t`This custom API and its saved credentials will be removed from settings, canvas cards, and workflows.`,
+                        confirmLabel: t`Delete custom API`,
+                      });
+                      if (!ok) return;
+                      void savePatch(
+                        {
+                          providers: {
+                            [spec.id]: { delete: true },
                           },
                         },
-                      },
-                      t`Cleared ${spec.label} key`,
-                    );
-                  }}
-                  className="gap-1.5 text-destructive hover:text-destructive"
-                >
-                  <Trash2 className="size-3.5" />
-                  <span>{t`Clear key`}</span>
-                </Button>
-              ) : (
-                <span />
-              )}
+                        t`Deleted ${spec.label}`,
+                        { navigateBack: true },
+                      );
+                    }}
+                    className="gap-1.5 text-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>{t`Delete custom API`}</span>
+                  </Button>
+                ) : null}
+                {!isDynamicCustom &&
+                (view?.configured || view?.maskedKey || view?.maskedSecretKey) ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: t`Clear ${spec.label} key?`,
+                        description: t`Once cleared, image, video, and music capabilities for this provider will stop working until you enter a new key.`,
+                        confirmLabel: t`Clear key`,
+                      });
+                      if (!ok) return;
+                      void savePatch(
+                        {
+                          providers: {
+                            [spec.id]: {
+                              clearKey: true,
+                              ...(isAkSk ? { clearSecretKey: true } : {}),
+                            },
+                          },
+                        },
+                        t`Cleared ${spec.label} key`,
+                      );
+                    }}
+                    className="gap-1.5 text-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>{t`Clear key`}</span>
+                  </Button>
+                ) : null}
+              </div>
               <Button
                 type="button"
                 size="sm"
                 disabled={saving}
                 onClick={() => {
+                  if (isDynamicCustom && (!baseUrlDraft.trim() || !customModelDraft.trim())) {
+                    setError(t`Please enter both Base URL and custom model ID before saving.`);
+                    return;
+                  }
                   const patch: LoomMediaConfigSaveInput = {
                     providers: {
                       [spec.id]: {
+                        ...(isCustomProvider ? { label: labelDraft.trim() || null } : {}),
                         ...(apiKeyDraft.trim() ? { apiKey: apiKeyDraft.trim() } : {}),
                         ...(isAkSk && secretKeyDraft.trim()
                           ? { secretKey: secretKeyDraft.trim() }
@@ -465,9 +587,14 @@ export function LoomMediaProviderDetailPage({
                       },
                     },
                   };
-                  void savePatch(patch, t`Saved ${spec.label} media configuration`).then(() => {
-                    setApiKeyDraft("");
-                    setSecretKeyDraft("");
+                  void savePatch(
+                    patch,
+                    t`Saved ${labelDraft.trim() || spec.label} media configuration`,
+                  ).then((ok) => {
+                    if (ok) {
+                      setApiKeyDraft("");
+                      setSecretKeyDraft("");
+                    }
                   });
                 }}
                 className="rounded-full px-4"

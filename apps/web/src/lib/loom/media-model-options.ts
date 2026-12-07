@@ -1,10 +1,11 @@
 import { t as coreT } from "@lingui/core/macro";
-import type {
-  LoomMediaConfigSnapshot,
-  LoomMediaModelSpec,
-  LoomMediaModelsResult,
-  LoomMediaProviderId,
-  LoomMediaProviderSpec,
+import {
+  isCustomMediaProviderId,
+  type LoomMediaConfigSnapshot,
+  type LoomMediaModelSpec,
+  type LoomMediaModelsResult,
+  type LoomMediaProviderId,
+  type LoomMediaProviderSpec,
 } from "@loom/contracts/ipc";
 
 export type LoomMediaModalityTab = "image" | "video" | "music";
@@ -93,34 +94,53 @@ export function collectReadyModelsForSurface(
     surface === "image" ? models.image : surface === "video" ? models.video : (models.music ?? []);
   const options: ReadyMediaModelOption[] = [];
   const seenIds = new Set<string>();
+  const providersWithCatalogModel = new Set<LoomMediaProviderId>();
 
   for (const model of catalogList) {
     if (!readyProviderIds.has(model.provider) || seenIds.has(model.id)) continue;
     seenIds.add(model.id);
+    providersWithCatalogModel.add(model.provider);
+    const providerCfg = config.providers[model.provider];
+    const isCustom = isCustomMediaProviderId(model.provider);
+    const configuredModelName = providerCfg?.model?.trim();
+    const resolvedModel =
+      isCustom && configuredModelName && model.label !== configuredModelName
+        ? { ...model, label: configuredModelName }
+        : model;
     options.push({
-      model,
+      model: resolvedModel,
       providerLabel:
-        providerById.get(model.provider)?.label ??
+        providerCfg?.label?.trim() ||
+        providerById.get(model.provider)?.label ||
         (model.transport === "cli" ? "CLI" : model.provider),
     });
   }
 
-  // Include user-specified custom models on ready custom/gateway providers when not yet in catalog.
+  // Include user-specified custom models on ready providers when not already represented in catalog.
   for (const spec of models.providers) {
     if (!readyProviderIds.has(spec.id) || !(spec.capabilities ?? []).includes(surface)) continue;
-    const customId = config.providers[spec.id]?.model?.trim();
-    if (!customId || seenIds.has(customId)) continue;
-    seenIds.add(customId);
+    const isPlaceholderProvider =
+      isCustomMediaProviderId(spec.id) || spec.id === "midjourney" || spec.id === "suno";
+    if (isPlaceholderProvider && providersWithCatalogModel.has(spec.id)) {
+      continue;
+    }
+    const providerCfg = config.providers[spec.id];
+    const customId = providerCfg?.model?.trim();
+    if (!customId) continue;
+    const optionModelId = isCustomMediaProviderId(spec.id) ? spec.id : customId;
+    if (seenIds.has(optionModelId)) continue;
+    seenIds.add(optionModelId);
+    const providerLabel = providerCfg?.label?.trim() || spec.label;
     options.push({
       model: {
-        id: customId,
+        id: optionModelId,
         label: customId,
-        hint: coreT`${spec.label} custom model`,
+        hint: coreT`${providerLabel} custom model`,
         provider: spec.id,
         transport: spec.transport,
         caps: surface === "music" ? ["t2m"] : surface === "video" ? ["t2v"] : ["t2i"],
       },
-      providerLabel: spec.label,
+      providerLabel,
     });
   }
 

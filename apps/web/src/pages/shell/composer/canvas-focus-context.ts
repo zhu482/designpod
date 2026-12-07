@@ -40,8 +40,28 @@ export function canvasCardKindLabel(kind: string): string {
       return t`Chart`;
     case "audio":
       return t`Audio`;
+    case "imageGroup":
+      return t`Image group`;
+    case "organizationGroup":
+    case "group":
+      return t({ id: "canvas.card.kind.group", message: "Group" });
+    case "workflowRunGroup":
+    case "workflowFlowFrame":
+      return t`Workflow`;
+    case "canvasForm":
+      return t`Form`;
+    case "design-system":
+      return t`Design system`;
+    case "document":
+    case "doc":
+    case "markdown":
+    case "pdf":
+      return t`Document`;
+    case "visual":
+    case "workbenchCard":
+      return t`Visual`;
     default:
-      return t`Card`;
+      return t({ id: "canvas.card.kind.generic", message: "Card" });
   }
 }
 

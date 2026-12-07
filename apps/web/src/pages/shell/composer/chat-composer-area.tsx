@@ -351,14 +351,19 @@ export function ChatComposerArea({
           previewByCardId.set(target.id, target.previewUrl);
         }
       }
+      const effectiveAgentId =
+        loomAgentId || active?.id || (groupId ? `group-${groupId}` : undefined);
       for (const card of visibleCards) {
         const isImageCard = card.kind === "image" || card.kind === "imageAsset";
+        const rawPreview = card.previewUrl ?? previewByCardId.get(card.id);
         const previewUrl =
-          card.previewUrl ??
-          previewByCardId.get(card.id) ??
-          (isImageCard && card.filePath && active?.id
-            ? encodeLoomAgentFileUrl(active.id, card.filePath)
-            : undefined);
+          rawPreview && effectiveAgentId
+            ? encodeLoomAgentFileUrl(effectiveAgentId, rawPreview)
+            : rawPreview && !rawPreview.startsWith("loom-file://")
+              ? rawPreview
+              : isImageCard && card.filePath && effectiveAgentId
+                ? encodeLoomAgentFileUrl(effectiveAgentId, card.filePath)
+                : undefined;
         chips.push({
           id: `focus-card:${card.id}`,
           label: formatFocusedCardChipLabel(card),
@@ -395,7 +400,9 @@ export function ChatComposerArea({
     canvasDetailScope,
     effectiveDismissFocusedCanvasCard,
     effectiveFocusedCanvasCards,
+    groupId,
     i18n,
+    loomAgentId,
     mentionTargets,
     t,
     workflowScope,

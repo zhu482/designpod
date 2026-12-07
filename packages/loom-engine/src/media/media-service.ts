@@ -7,21 +7,25 @@ import {
   estimateCanvasImageDisplaySize,
   extractCanvasViewportHint,
 } from "@loom/contracts/canvas-layout";
-import type {
-  LoomCanvasJsonValue,
-  LoomCanvasRecord,
-  LoomMediaCliStatus,
-  LoomMediaConfigSaveInput,
-  LoomMediaConfigSnapshot,
-  LoomMediaGenerateInput,
-  LoomMediaModelSpec,
-  LoomMediaModelsResult,
-  LoomMediaProviderId,
-  LoomMediaTaskRecord,
-  LoomMediaTasksQueryInput,
-  LoomMediaTasksResult,
-  LoomMediaTestInput,
-  LoomMediaTestResult,
+import {
+  getCustomMediaProviderModality,
+  isCustomMediaProviderId,
+  isDynamicCustomMediaProviderId,
+  type LoomCanvasJsonValue,
+  type LoomCanvasRecord,
+  type LoomMediaCliStatus,
+  type LoomMediaConfigSaveInput,
+  type LoomMediaConfigSnapshot,
+  type LoomMediaGenerateInput,
+  type LoomMediaModelSpec,
+  type LoomMediaModelsResult,
+  type LoomMediaProviderId,
+  type LoomMediaProviderSpec,
+  type LoomMediaTaskRecord,
+  type LoomMediaTasksQueryInput,
+  type LoomMediaTasksResult,
+  type LoomMediaTestInput,
+  type LoomMediaTestResult,
 } from "@loom/contracts/ipc";
 import { isProcessAlive, withAdvisoryFileLock } from "../atomic-fs.js";
 import type { LoomCanvasStore } from "../canvas-store.js";
@@ -60,6 +64,8 @@ import type {
 } from "./config-store.js";
 import { LoomMediaConfigStore } from "./config-store.js";
 import {
+  buildCustomMediaModelSpec,
+  buildCustomMediaProviderSpec,
   canonicalizeLoomMediaModelId,
   cutoutCapabilityError,
   findLoomImageModel,
@@ -520,8 +526,59 @@ export class LoomMediaService {
     await Promise.all([this.#configStore.load(), this.#loadTasks()]);
   }
 
+  async ensureConfigLoaded(): Promise<void> {
+    await this.#configStore.ensureLoaded();
+  }
+
   getModels(locale?: string | null): LoomMediaModelsResult {
-    return getLoomMediaModelsCatalog(locale);
+    const base = getLoomMediaModelsCatalog(locale);
+    const dynamicEntries = this.#configStore.listDynamicCustomProviders();
+
+    const providers: LoomMediaProviderSpec[] = base.providers.map((provider) => {
+      if (!isCustomMediaProviderId(provider.id)) return provider;
+      const customLabel = this.#configStore.getProviderLabel(provider.id);
+      return customLabel ? { ...provider, label: customLabel } : provider;
+    });
+
+    const patchBuiltInCustomModel = (model: LoomMediaModelSpec): LoomMediaModelSpec => {
+      if (!isCustomMediaProviderId(model.provider)) return model;
+      const creds = this.#configStore.resolveCredentials(model.provider);
+      const customLabel = this.#configStore.getProviderLabel(model.provider);
+      const built = buildCustomMediaModelSpec(model.provider, {
+        ...(creds.model ? { modelName: creds.model } : {}),
+        ...(customLabel ? { providerLabel: customLabel } : {}),
+        locale,
+      });
+      return built ?? model;
+    };
+
+    const image: LoomMediaModelSpec[] = base.image.map(patchBuiltInCustomModel);
+    const video: LoomMediaModelSpec[] = base.video.map(patchBuiltInCustomModel);
+    const music: LoomMediaModelSpec[] = (base.music ?? []).map(patchBuiltInCustomModel);
+
+    for (const entry of dynamicEntries) {
+      const providerSpec = buildCustomMediaProviderSpec(entry.id, entry.label, locale);
+      if (!providerSpec) continue;
+      providers.push(providerSpec);
+      const modelSpec = buildCustomMediaModelSpec(entry.id, {
+        ...(entry.model ? { modelName: entry.model } : {}),
+        providerLabel: providerSpec.label,
+        locale,
+      });
+      if (!modelSpec) continue;
+      const modality = getCustomMediaProviderModality(entry.id);
+      if (modality === "image") image.push(modelSpec);
+      else if (modality === "video") video.push(modelSpec);
+      else if (modality === "music") music.push(modelSpec);
+    }
+
+    return {
+      ...base,
+      image,
+      video,
+      music,
+      providers,
+    };
   }
 
   async getConfig(forceCliRefresh = false): Promise<LoomMediaConfigSnapshot> {
@@ -596,7 +653,8 @@ export class LoomMediaService {
       const explicitSecret = input.secretKey?.trim();
       const isCustomUntrustedBaseUrl =
         Boolean(requestedBaseUrl) && !allowedSavedUrls.has(requestedBaseUrl);
-      if (isCustomUntrustedBaseUrl && !explicitKey) {
+      const isOptionalKeyCustom = isCustomMediaProviderId(input.provider);
+      if (isCustomUntrustedBaseUrl && !explicitKey && (!isOptionalKeyCustom || Boolean(saved.apiKey))) {
         return {
           ok: false,
           message: pickLoomText(
@@ -694,12 +752,17 @@ export class LoomMediaService {
       }
 
       const canonicalRequested = canonicalizeLoomMediaModelId(input.model);
+      const requestedCustomModality = canonicalRequested
+        ? getCustomMediaProviderModality(canonicalRequested)
+        : null;
       const surface: "image" | "video" | "music" =
         input.surface === "music" ||
+        requestedCustomModality === "music" ||
         (canonicalRequested ? Boolean(findLoomMusicModel(canonicalRequested)) : false)
           ? "music"
           : input.surface === "video" ||
               input.canvasDelivery?.kind === "video" ||
+              requestedCustomModality === "video" ||
               (canonicalRequested ? Boolean(findLoomVideoModel(canonicalRequested)) : false)
             ? "video"
             : "image";
@@ -1223,13 +1286,33 @@ export class LoomMediaService {
           : findLoomImageModel(canonical);
     if (found) return found;
 
+    if (
+      isDynamicCustomMediaProviderId(canonical) &&
+      getCustomMediaProviderModality(canonical) === surface
+    ) {
+      const creds = this.#configStore.resolveCredentials(canonical);
+      const customLabel = this.#configStore.getProviderLabel(canonical);
+      const dynamicModel = buildCustomMediaModelSpec(canonical, {
+        ...(creds.model ? { modelName: creds.model } : {}),
+        ...(customLabel ? { providerLabel: customLabel } : {}),
+      });
+      if (dynamicModel) return dynamicModel;
+    }
+
     const defaultCaps =
       surface === "music"
         ? ["t2m", "vocal", "instrumental"]
         : surface === "video"
           ? ["t2v", "i2v"]
           : ["t2i", "i2i"];
-    for (const spec of LOOM_MEDIA_PROVIDERS) {
+    const allProviderSpecs: LoomMediaProviderSpec[] = [
+      ...LOOM_MEDIA_PROVIDERS,
+      ...this.#configStore
+        .listDynamicCustomProviders()
+        .map((entry) => buildCustomMediaProviderSpec(entry.id, entry.label))
+        .filter((spec): spec is LoomMediaProviderSpec => Boolean(spec)),
+    ];
+    for (const spec of allProviderSpecs) {
       if (spec.transport !== "api" || !spec.capabilities.includes(surface)) continue;
       const creds = this.#configStore.resolveCredentials(spec.id);
       if (creds.model === canonical) {
@@ -1421,7 +1504,8 @@ export class LoomMediaService {
 
     if (surface === "music") {
       let degradedCandidate: LoomMediaModelSpec | null = null;
-      for (const candidate of LOOM_MUSIC_MODELS) {
+      const musicCatalog = this.getModels(locale).music ?? LOOM_MUSIC_MODELS;
+      for (const candidate of musicCatalog) {
         if (!(await this.#isModelReady(candidate))) continue;
         if (!this.#health.isDegraded(candidate.provider)) return candidate;
         degradedCandidate ??= candidate;
@@ -1439,7 +1523,8 @@ export class LoomMediaService {
     if (surface === "video") {
       const cliStatus = await this.#deps.probeCli(false);
       let degradedCandidate: LoomMediaModelSpec | null = null;
-      for (const candidate of LOOM_VIDEO_MODELS) {
+      const videoCatalog = this.getModels(locale).video ?? LOOM_VIDEO_MODELS;
+      for (const candidate of videoCatalog) {
         const ready =
           (candidate.provider === "grok-cli" && cliStatus.grok.available) ||
           (candidate.transport === "api" && (await this.#isModelReady(candidate)));
@@ -1458,7 +1543,7 @@ export class LoomMediaService {
     }
 
     const cliStatus = await this.#deps.probeCli(false);
-    const catalog = getLoomMediaModelsCatalog().image;
+    const catalog = this.getModels(locale).image;
     let degradedCandidate: LoomMediaModelSpec | null = null;
     for (const candidate of catalog) {
       if (!this.#modelSupportsRequest(candidate, surface, operation, hasReferenceImages, locale)) {
@@ -1490,11 +1575,7 @@ export class LoomMediaService {
     if (providerSpec?.authMode === "ak_sk") {
       return Boolean(creds.apiKey && creds.secretKey);
     }
-    if (
-      model.provider === "custom-image" ||
-      model.provider === "custom-video" ||
-      model.provider === "custom-music"
-    ) {
+    if (isCustomMediaProviderId(model.provider)) {
       return Boolean(creds.baseUrl && creds.model);
     }
     return Boolean(creds.apiKey);
@@ -1523,11 +1604,7 @@ export class LoomMediaService {
     }
     const creds = this.#configStore.resolveCredentials(model.provider);
     const providerSpec = findLoomMediaProvider(model.provider);
-    if (
-      model.provider === "custom-image" ||
-      model.provider === "custom-video" ||
-      model.provider === "custom-music"
-    ) {
+    if (isCustomMediaProviderId(model.provider)) {
       if (!creds.baseUrl || !creds.model) {
         throw new Error(
           pickLoomText(

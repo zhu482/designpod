@@ -17,6 +17,9 @@ describe("canvas-focus-context", () => {
   it("maps card kinds to concise labels and chip text", () => {
     expect(canvasCardKindLabel("browser")).toBe("Browser");
     expect(canvasCardKindLabel("imageAsset")).toBe("Image");
+    expect(canvasCardKindLabel("imageGroup")).toBe("Image group");
+    expect(canvasCardKindLabel("organizationGroup")).toBe("Group");
+    expect(canvasCardKindLabel("workbenchCard")).toBe("Visual");
     expect(canvasCardKindLabel("presentation")).toBe("Slides");
     expect(canvasCardKindLabel("unknown")).toBe("Card");
 

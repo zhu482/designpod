@@ -1,3 +1,4 @@
+import { isDynamicCustomMediaProviderId } from "../ipc.js";
 import type {
   LoomBrowserCaptureBridgeStatusResult,
   LoomCanvasChangedEvent,
@@ -372,6 +373,9 @@ function parseMediaProviderId(raw: string): LoomMediaProviderId {
     case "custom-music":
       return raw;
     default:
+      if (isDynamicCustomMediaProviderId(raw)) {
+        return raw;
+      }
       throw new Error(`Invalid media provider: ${raw}`);
   }
 }
@@ -516,6 +520,7 @@ function decodeProviderConfigView(value: unknown): LoomMediaProviderConfigView {
   ) {
     throw new Error("Invalid source.");
   }
+  const label = optionalString(record, "label");
   const maskedKey = optionalString(record, "maskedKey");
   const maskedSecretKey = optionalString(record, "maskedSecretKey");
   const baseUrl = optionalString(record, "baseUrl");
@@ -549,6 +554,7 @@ function decodeProviderConfigView(value: unknown): LoomMediaProviderConfigView {
   return {
     configured: requiredBoolean(record, "configured"),
     ...(source !== undefined ? { source } : {}),
+    ...(label !== undefined ? { label } : {}),
     ...(maskedKey !== undefined ? { maskedKey } : {}),
     ...(maskedSecretKey !== undefined ? { maskedSecretKey } : {}),
     ...(baseUrl !== undefined ? { baseUrl } : {}),
