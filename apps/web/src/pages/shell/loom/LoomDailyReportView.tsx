@@ -377,9 +377,10 @@ export function LoomDailyReportView({
     if (!opts?.silent && cached) {
       setAiDigest(cached);
       setLoadingAiDigest(false);
-      return;
+      // Keep polling when cached snapshot was still refreshing so the spinner resolves once done.
+      if (!cached.refreshing) return;
     }
-    if (!opts?.silent) setLoadingAiDigest(true);
+    if (!opts?.silent && !cached) setLoadingAiDigest(true);
     try {
       const res = await loomInspirationApi.getNativeAiDigest();
       cachedNativeAiDigestByLocale.set(localeKey, res);
@@ -410,6 +411,12 @@ export function LoomDailyReportView({
       const res = await loomInspirationApi.refreshNativeAiDigest();
       cachedNativeAiDigestByLocale.set(i18n.locale || "en", res);
       setAiDigest(res);
+      if (res.refreshing) {
+        if (pollAiDigestTimerRef.current) window.clearTimeout(pollAiDigestTimerRef.current);
+        pollAiDigestTimerRef.current = window.setTimeout(() => {
+          void loadAiDigest({ silent: true });
+        }, 2200);
+      }
     } finally {
       setRefreshingAiDigest(false);
     }
@@ -424,9 +431,11 @@ export function LoomDailyReportView({
         if (hit) {
           setFeedData(hit);
           setLoadingFeed(false);
-          return;
+          // Do not freeze on a stale refreshing snapshot when switching tabs/filters back and forth.
+          if (!hit.refreshing) return;
+        } else {
+          setLoadingFeed(true);
         }
-        setLoadingFeed(true);
       }
       try {
         const res = await loomInspirationApi.getNewsFeed({
@@ -500,11 +509,19 @@ export function LoomDailyReportView({
         q: searchInput.trim() || undefined,
         limit: 240,
       });
+      const cacheKey = `${i18n.locale}|${currentKind}|${streamSourceId ?? ""}|${searchInput.trim()}`;
+      newsFeedCache.set(cacheKey, res);
       setFeedData(res);
+      if (res.refreshing) {
+        if (pollFeedTimerRef.current) window.clearTimeout(pollFeedTimerRef.current);
+        pollFeedTimerRef.current = window.setTimeout(() => {
+          void loadNewsFeed({ silent: true });
+        }, 2600);
+      }
     } finally {
       setRefreshingFeed(false);
     }
-  }, [currentKind, refreshingFeed, searchInput, streamSourceId]);
+  }, [currentKind, i18n.locale, refreshingFeed, searchInput, streamSourceId]);
 
   const handleSwitchChannel = useCallback(
     (nextKind: DailyReportKind) => {
@@ -575,7 +592,9 @@ export function LoomDailyReportView({
   const otherFeedItems = useMemo(() => {
     if (streamSourceId || searchInput.trim()) return rawFeedItems;
     if (topDigestUrlSet.size === 0) return rawFeedItems;
-    return rawFeedItems.filter((item) => !topDigestUrlSet.has(normalizeUrlForDedup(item.url)));
+    const deduped = rawFeedItems.filter((item) => !topDigestUrlSet.has(normalizeUrlForDedup(item.url)));
+    // Keep items visible instead of showing an empty "No matching news" waterfall when all items appear in top digest.
+    return deduped.length > 0 ? deduped : rawFeedItems;
   }, [rawFeedItems, searchInput, streamSourceId, topDigestUrlSet]);
 
   // Deterministic row-major fixed columns so cards never jump between columns when images load or pages append

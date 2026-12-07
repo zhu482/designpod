@@ -856,7 +856,7 @@ export class WebInspirationService {
     if (!mirrorBase) return null;
     try {
       const res = await fetch(`${mirrorBase}/index.json`, {
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(60_000),
         headers: { accept: "application/json" },
       });
       if (!res.ok) return null;
@@ -929,7 +929,7 @@ export class WebInspirationService {
     for (const url of candidates) {
       try {
         const res = await fetch(url, {
-          signal: AbortSignal.timeout(10_000),
+          signal: AbortSignal.timeout(20_000),
           referrerPolicy: "no-referrer",
           headers: {
             Accept: "image/avif,image/webp,image/*;q=0.8",

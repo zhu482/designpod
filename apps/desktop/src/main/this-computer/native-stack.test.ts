@@ -896,6 +896,30 @@ describe("NativeStackController", () => {
     await third.stop();
   });
 
+  it("backfills missing mirror defaults from template into an existing stack/.env without clobbering overrides", async () => {
+    await writeFile(
+      path.join(resourceDir, STACK_ENV_TEMPLATE),
+      `${TEMPLATE}LOOM_ASSETS_MIRROR_URL=https://assets.example.test/gallery\nLOOM_VISUAL_GALLERY_ENABLED=1\n`,
+    );
+    await mkdir(stackDir, { recursive: true });
+    await writeFile(
+      path.join(stackDir, ".env"),
+      "POSTGRES_USER=odb\nPOSTGRES_PASSWORD=abc\nPOSTGRES_APP_PASSWORD=def\nLOOM_VISUAL_GALLERY_ENABLED=0\n",
+    );
+    const built = harness();
+    const controller = new NativeStackController(built.deps);
+    expect((await controller.start()).phase).toBe("ready");
+
+    const envText = await readFile(path.join(stackDir, ".env"), "utf8");
+    expect(envText).toContain("LOOM_ASSETS_MIRROR_URL=https://assets.example.test/gallery");
+    // Explicit override stays untouched (never duplicated or overwritten).
+    expect(envText.match(/^LOOM_VISUAL_GALLERY_ENABLED=.*$/gm)).toEqual([
+      "LOOM_VISUAL_GALLERY_ENABLED=0",
+    ]);
+
+    await controller.stop();
+  });
+
   it("starts cleanly when the bundled .env.images.example template is absent", async () => {
     await rm(path.join(resourceDir, STACK_ENV_TEMPLATE));
     const built = harness();

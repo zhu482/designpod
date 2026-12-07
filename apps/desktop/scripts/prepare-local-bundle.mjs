@@ -317,6 +317,75 @@ async function prepareServerBundle() {
   process.stdout.write(`Staged pre-unpacked server bundle -> ${unpackedDir}\n`);
 }
 
+const MIRROR_ENV_KEYS = [
+  "LOOM_ASSETS_MIRROR_URL",
+  "LOOM_GALLERY_MIRROR_URL",
+  "LOOM_VISUAL_GALLERY_ENABLED",
+  "LOOM_PRIVATE_GALLERY_URL",
+  "LOOM_PRIVATE_GALLERY_TOKEN",
+  "LOOM_DESIGN_SYSTEMS_CDN_BASE",
+  "LOOM_WEB_INSPIRATION_CDN_BASE",
+  "LOOM_BRAND_INSPIRATION_CDN_BASE",
+  "LOOM_OFFICIAL_SKILLS_CDN_BASE",
+  "LOOM_PLUGIN_MARKETPLACE_CDN_BASE",
+];
+
+async function prepareStackEnvTemplate() {
+  const rootEnv = await readFile(path.join(repoRoot, ".env"), "utf8").catch(() => "");
+  const dotEnvMap = new Map();
+  for (const rawLine of rootEnv.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    dotEnvMap.set(key, val);
+  }
+
+  const lines = [
+    "POSTGRES_USER=odb",
+    "POSTGRES_PASSWORD=",
+    "POSTGRES_DB=odb",
+    "POSTGRES_APP_PASSWORD=",
+    "BETTER_AUTH_SECRET=",
+    "ENCRYPTION_KEY=",
+    "MASTER_KEY_PROVIDER=local",
+    "CONTENT_ENCRYPTION=off",
+    "SECRET_STORE=encrypted",
+    "SCREEN_PROXY_SECRET=",
+    "SANDBOX_SUPERVISOR_TOKEN=",
+    "SIGNUPS_ENABLED=true",
+    "MAX_UPLOAD_SIZE_MB=10",
+    "ODB_HOST=localhost",
+  ];
+  const added = [];
+  for (const key of MIRROR_ENV_KEYS) {
+    const val = process.env[key]?.trim() || dotEnvMap.get(key)?.trim() || "";
+    if (val) {
+      lines.push(`${key}=${val}`);
+      added.push(key);
+    }
+  }
+  const stackBuildDir = path.join(buildRoot, "stack");
+  await mkdir(stackBuildDir, { recursive: true });
+  await writeFile(path.join(stackBuildDir, ".env.images.example"), `${lines.join("\n")}\n`, {
+    mode: 0o600,
+  });
+  process.stdout.write(
+    `Staged desktop stack env template -> ${path.join(stackBuildDir, ".env.images.example")} (${added.length} mirror vars)\n`,
+  );
+}
+
+if (!postgresOnly) {
+  await prepareStackEnvTemplate();
+}
 if (!serverOnly) {
   await prepareEmbeddedPostgres();
 }

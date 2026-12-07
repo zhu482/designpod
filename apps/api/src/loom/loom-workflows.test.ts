@@ -6,6 +6,7 @@ import type {
   LoomWorkflowRun,
   LoomWorkflowSummary,
 } from "@loom/contracts/workflow-graph";
+import { createDefaultPresetWorkflows } from "@loom/engine/workflows/workflow-presets";
 import type { Actor } from "@opendesignbot/contracts";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -126,12 +127,11 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("seeds preset workflows and supports CRUD", async () => {
+  it("starts empty and supports workflow CRUD", async () => {
     const listRes = await app.request("/api/loom/workflows");
     expect(listRes.status).toBe(200);
     const listed = (await listRes.json()) as { workflows: LoomWorkflowSummary[] };
-    expect(listed.workflows.length).toBeGreaterThanOrEqual(2);
-    expect(listed.workflows.some((w) => w.workflow.name === "新品主视觉海报")).toBe(true);
+    expect(listed.workflows).toEqual([]);
 
     const createRes = await app.request("/api/loom/workflows", {
       method: "POST",
@@ -163,9 +163,14 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
   });
 
   it("runs a DAG to human-approval gate, pauses with AI questions, resumes on submit, and supports rerun", async () => {
-    const listRes = await app.request("/api/loom/workflows");
-    const { workflows } = (await listRes.json()) as { workflows: LoomWorkflowSummary[] };
-    const posterWf = workflows.find((w) => w.workflow.name === "新品主视觉海报")!.workflow;
+    const posterPreset = createDefaultPresetWorkflows().find((w) => w.name === "新品主视觉海报")!;
+    const wfCreateRes = await app.request("/api/loom/workflows", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(posterPreset),
+    });
+    expect(wfCreateRes.status).toBe(201);
+    const posterWf = ((await wfCreateRes.json()) as { workflow: LoomWorkflowDefinition }).workflow;
 
     // 1. Start run
     const startRes = await app.request(`/api/loom/workflows/${posterWf.id}/runs`, {
@@ -239,9 +244,14 @@ describe("Loom Workflows Engine & API (/api/loom/workflows/*)", () => {
   });
 
   it("evaluates conditional branch, skips non-matching branch, and saves artifact to canvas & library", async () => {
-    const listRes = await app.request("/api/loom/workflows");
-    const { workflows } = (await listRes.json()) as { workflows: LoomWorkflowSummary[] };
-    const scriptWf = workflows.find((w) => w.workflow.name === "短视频脚本策划")!.workflow;
+    const scriptPreset = createDefaultPresetWorkflows().find((w) => w.name === "短视频脚本策划")!;
+    const wfCreateRes = await app.request("/api/loom/workflows", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(scriptPreset),
+    });
+    expect(wfCreateRes.status).toBe(201);
+    const scriptWf = ((await wfCreateRes.json()) as { workflow: LoomWorkflowDefinition }).workflow;
 
     const startRes = await app.request(`/api/loom/workflows/${scriptWf.id}/runs`, {
       method: "POST",

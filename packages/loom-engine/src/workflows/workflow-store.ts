@@ -15,7 +15,7 @@ import type {
 } from "@loom/contracts/workflow-graph";
 import { isProcessAlive } from "../atomic-fs.js";
 import { pickLoomText } from "../locale-utils.js";
-import { createDefaultPresetWorkflows, localizePresetWorkflow } from "./workflow-presets.js";
+import { localizePresetWorkflow } from "./workflow-presets.js";
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -36,7 +36,6 @@ export class LoomWorkflowStore {
     this.#db.exec("PRAGMA busy_timeout = 5000;");
     this.#initSchema();
     this.markInterruptedRunsOnStartup();
-    this.#seedPresetsIfNeeded();
   }
 
   #initSchema(): void {
@@ -132,25 +131,6 @@ export class LoomWorkflowStore {
       recovered += 1;
     }
     return recovered;
-  }
-
-  #seedPresetsIfNeeded(): void {
-    const metaRow = this.#db
-      .prepare("SELECT value FROM workflow_meta WHERE key = 'presets_seeded'")
-      .get() as { value: string } | undefined;
-    if (metaRow?.value === "1") return;
-
-    const countRow = this.#db.prepare("SELECT COUNT(*) as cnt FROM workflows").get() as {
-      cnt: number;
-    };
-    if (countRow.cnt === 0) {
-      for (const preset of createDefaultPresetWorkflows()) {
-        this.create(preset);
-      }
-    }
-    this.#db
-      .prepare("INSERT OR REPLACE INTO workflow_meta (key, value) VALUES ('presets_seeded', '1')")
-      .run();
   }
 
   #rowToWorkflow(row: Record<string, unknown>): LoomWorkflowDefinition {

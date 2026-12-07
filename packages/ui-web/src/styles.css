@@ -113,6 +113,7 @@
     --z-modal: 60;
     --z-popover: 70;
     --z-confirm: 80;
+    --z-tooltip: 90;
     --z-toast: 100;
   }
   * {

@@ -102,7 +102,7 @@ export async function bootstrapUserSpace(
   const spaceId = await createOrganizationWithDefaultSpace(prisma, {
     userId: user.id,
     orgId: newId(),
-    name: "Personal",
+    name: "默认组织",
     slug: `user-${user.id.slice(0, 12)}`,
   });
   await prisma.deploymentSettings.upsert({

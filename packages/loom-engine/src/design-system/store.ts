@@ -562,7 +562,7 @@ export class LoomDesignSystemStore {
 
       const res = await fetch(`${mirrorBase}/index.json`, {
         ...(Object.keys(headers).length > 0 ? { headers } : {}),
-        signal: AbortSignal.timeout(8_000),
+        signal: AbortSignal.timeout(30_000),
       });
       const now = Date.now();
       if (res.status === 304) {

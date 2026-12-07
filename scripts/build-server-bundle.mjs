@@ -45,8 +45,8 @@ const ENTRYPOINTS = {
 // Their production dependencies are what the bundled code may load at runtime, for example
 // mermaid and the Prisma CLI that applies migrations.
 const SERVER_WORKSPACES = ["apps/api", "apps/worker"];
-// Read from disk at runtime, outside any package: the computer image's page-browser scripts.
-const EXTRA_PATHS = ["infra/sandboxes/computer"];
+// Read from disk at runtime, outside any package: computer page-browser scripts and inspiration seed/scripts.
+const EXTRA_PATHS = ["infra/sandboxes/computer", "resources"];
 
 for (const required of ["apps/web/dist/index.html", "packages/db/src/generated"]) {
   if (!fs.existsSync(path.join(repo, required))) {
@@ -58,7 +58,10 @@ const version = JSON.parse(
   fs.readFileSync(path.join(repo, "apps/desktop/package.json"), "utf8"),
 ).version;
 const name = `odb-server-${process.platform}-${process.arch}-${version}`;
-const work = fs.mkdtempSync(path.join(tmpdir(), "odb-server-bundle-"));
+if (unpacked) fs.mkdirSync(outDir, { recursive: true });
+const work = unpacked
+  ? fs.mkdtempSync(path.join(outDir, ".odb-server-stage-"))
+  : fs.mkdtempSync(path.join(tmpdir(), "odb-server-bundle-"));
 const stage = path.join(work, "odb-server");
 const staged = (file) => path.join(stage, path.relative(repo, file));
 
@@ -207,11 +210,7 @@ fs.mkdirSync(outDir, { recursive: true });
 if (unpacked) {
   const destDir = path.join(outDir, "odb-server");
   fs.rmSync(destDir, { recursive: true, force: true });
-  if (process.platform === "win32") {
-    fs.cpSync(stage, destDir, { recursive: true, verbatimSymlinks: true });
-  } else {
-    execFileSync("cp", ["-a", stage, destDir], { stdio: "inherit" });
-  }
+  fs.renameSync(stage, destDir);
   fs.rmSync(work, { recursive: true, force: true });
   const descriptor = {
     url: null,

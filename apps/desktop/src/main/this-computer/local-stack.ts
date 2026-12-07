@@ -164,6 +164,30 @@ export function missingStackSecrets(env: string, randomHex: (bytes: number) => s
     .join("");
 }
 
+const SYNCED_TEMPLATE_DEFAULTS = [
+  "LOOM_ASSETS_MIRROR_URL",
+  "LOOM_GALLERY_MIRROR_URL",
+  "LOOM_VISUAL_GALLERY_ENABLED",
+  "LOOM_PRIVATE_GALLERY_URL",
+  "LOOM_PRIVATE_GALLERY_TOKEN",
+  "LOOM_DESIGN_SYSTEMS_CDN_BASE",
+  "LOOM_WEB_INSPIRATION_CDN_BASE",
+  "LOOM_BRAND_INSPIRATION_CDN_BASE",
+  "LOOM_OFFICIAL_SKILLS_CDN_BASE",
+  "LOOM_PLUGIN_MARKETPLACE_CDN_BASE",
+];
+
+function missingTemplateDefaults(env: string, template: string): string {
+  const currentValues = parseStackEnv(env);
+  const templateValues = parseStackEnv(template);
+  return SYNCED_TEMPLATE_DEFAULTS.filter((name) => {
+    const templateValue = templateValues.get(name) ?? "";
+    return templateValue !== "" && !currentValues.has(name);
+  })
+    .map((name) => `${name}=${templateValues.get(name)!}\n`)
+    .join("");
+}
+
 export const DEFAULT_STACK_ENV_TEMPLATE = [
   "POSTGRES_USER=odb",
   "POSTGRES_PASSWORD=",
@@ -207,10 +231,11 @@ export async function ensureStackEnv(
   const info = await lstat(destination).catch(() => undefined);
   if (info && !info.isSymbolicLink()) {
     const current = await readFile(destination, "utf8");
-    const missing = missingStackSecrets(current, randomHex);
-    if (missing) {
+    const additions =
+      missingStackSecrets(current, randomHex) + missingTemplateDefaults(current, template);
+    if (additions) {
       const separator = current === "" || current.endsWith("\n") ? "" : "\n";
-      await writePrivateFile(destination, `${current}${separator}${missing}`);
+      await writePrivateFile(destination, `${current}${separator}${additions}`);
     }
     return "kept";
   }
