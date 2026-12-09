@@ -3815,20 +3815,82 @@ export function applyQueuedOp(
         : typeof snap.name === "string" && snap.name.trim()
           ? snap.name.trim()
           : pickLoomText(locale, "设计规范", "Design System");
+    const requestedId =
+      typeof rawOp.id === "string" && rawOp.id.trim() ? rawOp.id.trim() : undefined;
+    // Reuse an existing Design System card with the same designSystemId (even if placed manually with
+    // a custom node ID) so we never duplicate the same Design System on one canvas.
+    const existingNode =
+      basicNodes.find(
+        (item) =>
+          item.kind === "design-system" &&
+          typeof item.designSystemId === "string" &&
+          item.designSystemId.trim() === designSystemId,
+      ) ??
+      (requestedId ? basicNodes.find((item) => item.id === requestedId) : undefined) ??
+      basicNodes.find(
+        (item) => item.id === `ds-${designSystemId.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24)}`,
+      );
     const id =
-      typeof rawOp.id === "string" && rawOp.id
-        ? rawOp.id
-        : `ds-${designSystemId.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24)}`;
-    const width = finiteNumber(rawOp.width, 860);
-    const height = finiteNumber(rawOp.height, 980);
-    const fallback = computeNextGridPosition(
-      basicNodes,
-      images,
-      instances,
-      { width, height },
-      { edges, ...groupOpts, artifactGroup: "text", viewport },
-    );
-    const existingNode = basicNodes.find((item) => item.id === id);
+      (typeof existingNode?.id === "string" && existingNode.id.trim()) ||
+      requestedId ||
+      `ds-${designSystemId.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24)}`;
+    const width = finiteNumber(rawOp.width, finiteNumber(existingNode?.width, 860));
+    const height = finiteNumber(rawOp.height, finiteNumber(existingNode?.height, 980));
+    const targetCardIds = Array.isArray(rawOp.targetCardIds)
+      ? rawOp.targetCardIds.filter(
+          (tid): tid is string => typeof tid === "string" && tid.trim().length > 0,
+        )
+      : [];
+    // When spawning a brand-new Design System card for an existing target card, prefer placing it
+    // cleanly to the left of the target card so the edge flows naturally left-to-right.
+    let preferredLeftPos: { x: number; y: number } | null = null;
+    if (!existingNode && typeof rawOp.x !== "number" && typeof rawOp.y !== "number") {
+      const firstTarget =
+        targetCardIds.length > 0
+          ? basicNodes.find((item) => item.id === targetCardIds[0])
+          : undefined;
+      if (
+        firstTarget &&
+        typeof firstTarget.x === "number" &&
+        Number.isFinite(firstTarget.x) &&
+        typeof firstTarget.y === "number" &&
+        Number.isFinite(firstTarget.y)
+      ) {
+        const candX = Math.round(firstTarget.x - width - 96);
+        const candY = Math.round(firstTarget.y);
+        const pad = 24;
+        const overlapsExisting = (list: readonly LoomCanvasRecord[], defW: number, defH: number) =>
+          list.some((item) => {
+            const ix = typeof item.x === "number" && Number.isFinite(item.x) ? item.x : null;
+            const iy = typeof item.y === "number" && Number.isFinite(item.y) ? item.y : null;
+            if (ix === null || iy === null) return false;
+            const iw = finiteNumber(item.width, defW);
+            const ih = finiteNumber(item.height, defH);
+            return (
+              candX < ix + iw + pad &&
+              candX + width + pad > ix &&
+              candY < iy + ih + pad &&
+              candY + height + pad > iy
+            );
+          });
+        if (
+          !overlapsExisting(basicNodes, 480, 480) &&
+          !overlapsExisting(images, 360, 360) &&
+          !overlapsExisting(instances, 360, 360)
+        ) {
+          preferredLeftPos = { x: candX, y: candY };
+        }
+      }
+    }
+    const fallback =
+      preferredLeftPos ??
+      computeNextGridPosition(
+        basicNodes,
+        images,
+        instances,
+        { width, height },
+        { edges, ...groupOpts, artifactGroup: "text", viewport },
+      );
     const node: LoomCanvasRecord = {
       ...(existingNode ?? {}),
       id,
@@ -3844,23 +3906,38 @@ export function applyQueuedOp(
       height,
     };
     const filtered = basicNodes.filter((item) => item.id !== id);
-    const nextEdges = [...edges];
-    const targetCardIds = Array.isArray(rawOp.targetCardIds)
-      ? rawOp.targetCardIds.filter(
-          (tid): tid is string => typeof tid === "string" && tid.trim().length > 0,
-        )
-      : [];
+    const replaceDesignSystemEdges = rawOp.replaceDesignSystemEdges === true;
+    const designSystemNodeIds = new Set<string>(
+      basicNodes
+        .filter((item) => item.kind === "design-system" && typeof item.id === "string")
+        .map((item) => item.id as string),
+    );
+    designSystemNodeIds.add(id);
+    const targetIdSet = new Set(targetCardIds);
+    const nextEdges = replaceDesignSystemEdges
+      ? edges.filter((edge) => {
+          const src = typeof edge.source === "string" ? edge.source : "";
+          const tgt = typeof edge.target === "string" ? edge.target : "";
+          // When re-binding a card to a different Design System, cleanly disconnect stale DS edges.
+          if (targetIdSet.has(tgt) && designSystemNodeIds.has(src) && src !== id) {
+            return false;
+          }
+          return true;
+        })
+      : [...edges];
+    let edgesChanged = nextEdges.length !== edges.length;
     for (const targetId of targetCardIds) {
       if (targetId === id) continue;
       if (!nextEdges.some((edge) => edge.source === id && edge.target === targetId)) {
         nextEdges.push({ id: `edge-${randomUUID().slice(0, 8)}`, source: id, target: targetId });
+        edgesChanged = true;
       }
     }
     return stampAiTouched(
       {
         ...state,
         workbenchBasicNodes: [...filtered, node],
-        ...(nextEdges.length !== edges.length ? { workbenchEdges: nextEdges } : {}),
+        ...(edgesChanged ? { workbenchEdges: nextEdges } : {}),
       },
       [id],
       resolveAiPhase(rawOp, existingNode ? "updated" : "creating"),
@@ -4699,7 +4776,10 @@ export class LoomCanvasStore {
   getThumbnailFileName(relPath: string, mtimeMs: number, variant?: string): string {
     const clean = sanitizeWorkspaceRelativePath(relPath) ?? relPath.replaceAll("\\", "/");
     const cleanVariant = variant?.trim() ? `::${variant.trim()}` : "";
-    const hash = createHash("sha1").update(`v2::${clean}${cleanVariant}`).digest("hex").slice(0, 16);
+    const hash = createHash("sha1")
+      .update(`v2::${clean}${cleanVariant}`)
+      .digest("hex")
+      .slice(0, 16);
     const stamp = Math.max(0, Math.floor(Number.isFinite(mtimeMs) ? mtimeMs : 0));
     return `${hash}-${stamp}.jpg`;
   }

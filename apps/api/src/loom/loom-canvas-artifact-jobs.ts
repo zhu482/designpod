@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
+import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import type { LoomLocale } from "@loom/engine";
 import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
@@ -23,6 +24,7 @@ import {
   buildLoomArtifactPrompt,
   detectLoomMediaCapabilities,
   encodeWorkspaceFileUrl,
+  ensureDesignSystemCardLinkedOnCanvas,
   extractGeneratedArtifactHtml,
   runStreamingHtmlArtifactGeneration,
 } from "@opendesignbot/adapters/loom-artifact-engine";
@@ -30,7 +32,6 @@ import {
   auditAndPolishRenderedArtifact,
   formatProjectConstitutionPromptBlock,
   loadProjectConstitution,
-  persistProjectDesignSystemIfUnset,
 } from "@opendesignbot/adapters/loom-design-loop";
 import type { Actor } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
@@ -78,6 +79,8 @@ export interface LoomCanvasArtifactJobPublic {
   readonly polishPhase?: LoomCanvasArtifactPolishPhase;
   readonly polishDetail?: string;
   readonly polishRevised?: boolean;
+  /** Bumped when the backend placed/linked a Design System card onto the canvas so UI refreshes immediately. */
+  readonly canvasSyncRevision?: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -89,6 +92,7 @@ interface LiveArtifactStreamState {
   polishPhase?: LoomCanvasArtifactPolishPhase;
   polishDetail?: string;
   polishRevised?: boolean;
+  canvasSyncRevision?: number;
 }
 
 export interface MountLoomCanvasArtifactJobRoutesDeps {
@@ -265,6 +269,9 @@ function toPublicJob(
     ...(live?.polishPhase ? { polishPhase: live.polishPhase } : {}),
     ...(live?.polishDetail ? { polishDetail: live.polishDetail } : {}),
     ...(live?.polishRevised ? { polishRevised: true } : {}),
+    ...(live?.canvasSyncRevision !== undefined
+      ? { canvasSyncRevision: live.canvasSyncRevision }
+      : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
@@ -622,19 +629,12 @@ export function mountLoomCanvasArtifactJobRoutes(
             ? pickLoomText(locale, "演示文稿", "Presentation")
             : pickLoomText(locale, "网页", "Webpage"));
 
-        // Stitch-Loop IN: load shared Project Constitution (bound DESIGN.md, brief, decisions, anchor screenshot)
+        // Load ONLY non-visual project context (brief & active decisions).
+        // Design System binding & visual inheritance are strictly explicit via canvas edges or
+        // explicit selection — NEVER silently inherited from previous cards in the same project.
         const projectConstitution = loadProjectConstitution(workspacePath, resolvedProjectId);
         const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
-        const designSystemId = explicitDesignSystemId ?? projectConstitution?.designSystemId;
-        if (
-          projectConstitution?.anchorPreview &&
-          projectConstitution.anchorPreview.cardId !== effectiveCardId &&
-          existsSync(projectConstitution.anchorPreview.previewPath) &&
-          imagePaths.length < 6 &&
-          !imagePaths.includes(projectConstitution.anchorPreview.previewPath)
-        ) {
-          imagePaths.push(projectConstitution.anchorPreview.previewPath);
-        }
+        const designSystemId = explicitDesignSystemId;
 
         let designSystem:
           | {
@@ -645,6 +645,7 @@ export function mountLoomCanvasArtifactJobRoutes(
               readonly hasCoverReference?: boolean;
             }
           | undefined;
+        let designSystemAsset: DesignSystemAsset | undefined;
         let dsCoverPath: string | undefined;
         const dsStore = new LoomDesignSystemStore(
           join(engineDataRoot, "design-systems", cleanSpace),
@@ -670,6 +671,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           try {
             const asset = await dsStore.getWithMirror(designSystemId);
             if (asset?.markdown?.trim()) {
+              designSystemAsset = asset;
               dsCoverPath = await resolveDesignSystemCover(asset.coverImageUrl);
               designSystem = {
                 id: asset.id,
@@ -692,7 +694,7 @@ export function mountLoomCanvasArtifactJobRoutes(
             })
           : "";
 
-        // Auto-match DESIGN.md for BOTH webpage AND presentation when neither card nor project has locked one
+        // Auto-match DESIGN.md for webpage/presentation ONLY for this card (never locked project-wide)
         const preResolvedRef = retrieveWebDesignReference({
           prompt,
           dataDir: deps.dataDir,
@@ -702,6 +704,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           try {
             const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
             if (autoAsset?.markdown?.trim()) {
+              designSystemAsset = autoAsset;
               dsCoverPath = await resolveDesignSystemCover(autoAsset.coverImageUrl);
               designSystem = {
                 id: autoAsset.id,
@@ -715,11 +718,23 @@ export function mountLoomCanvasArtifactJobRoutes(
             // Non-fatal: proceed cleanly with preset tokens + L1 refs
           }
         }
-        if (designSystem?.id) {
-          persistProjectDesignSystemIfUnset(workspacePath, resolvedProjectId, {
-            id: designSystem.id,
-            name: designSystem.name,
+
+        // Materialize the applied Design System card onto the canvas FIRST (deduplicated by
+        // designSystemId) and link an explicit edge `DesignSystem -> TargetCard`, replacing any
+        // stale edge from another Design System card when the user switched systems.
+        if (designSystemAsset) {
+          const linkedDs = await ensureDesignSystemCardLinkedOnCanvas({
+            canvasStore,
+            agentKey: compositeKey,
+            projectId: resolvedProjectId,
+            asset: designSystemAsset,
+            targetCardId: effectiveCardId,
+            replaceExistingDesignSystemEdges: true,
           });
+          if (linkedDs) {
+            liveState.canvasSyncRevision = linkedDs.revision;
+            liveState.revision += 1;
+          }
         }
         // Match chat engine: never block generation startup with live URL scraping unless cache is empty.
         const hydratedRefs =

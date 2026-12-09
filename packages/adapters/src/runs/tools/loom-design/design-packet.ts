@@ -232,7 +232,8 @@ export async function resolveDesignPacketForArtifact(input: {
   readonly queryText?: string | undefined;
 }): Promise<ResolvedDesignPacket> {
   const explicitDesignSystemId = cleanStr(input.callArgs.design_system_id);
-  const designSystemId = explicitDesignSystemId ?? input.projectConstitution?.designSystemId;
+  // Strictly explicit: never silently inherit a previous card's Design System from project metadata.
+  const designSystemId = explicitDesignSystemId;
   const designBriefText = parseDesignBriefArg(input.callArgs.design_brief);
   let existingAssetInputs = parseExistingAssetsArg(input.callArgs.existing_assets);
   const explicitRefStrings = parseStringListArg(

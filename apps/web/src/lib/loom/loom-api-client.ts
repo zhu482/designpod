@@ -1027,6 +1027,7 @@ export interface LoomCanvasArtifactJob {
   readonly polishPhase?: "working" | "done" | "clear";
   readonly polishDetail?: string;
   readonly polishRevised?: boolean;
+  readonly canvasSyncRevision?: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

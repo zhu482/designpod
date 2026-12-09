@@ -300,4 +300,106 @@ describe("applyQueuedOp add-image layout", () => {
     expect(briefPos.y).toBe(p1Pos.y);
     expect(p1Pos.y).toBe(webPos.y);
   });
+
+  it("reuses existing design-system cards by designSystemId, places new ones to the left of target, and replaces stale design-system edges on re-bind", () => {
+    const initial: LoomCanvasRecord = {
+      workbenchBasicNodes: [
+        {
+          id: "manual-ds-a",
+          kind: "design-system",
+          designSystemId: "ds-alpha",
+          title: "Alpha System",
+          x: 100,
+          y: 120,
+          width: 860,
+          height: 980,
+        },
+        {
+          id: "page-1",
+          kind: "page",
+          title: "Landing A",
+          x: 1200,
+          y: 120,
+          width: 640,
+          height: 900,
+        },
+        {
+          id: "page-2",
+          kind: "page",
+          title: "Landing B",
+          x: 3200,
+          y: 120,
+          width: 640,
+          height: 900,
+        },
+      ],
+      workbenchImages: [],
+      workbenchInstances: [],
+      workbenchEdges: [],
+    };
+
+    // 1. Linking ds-alpha to page-1 MUST reuse the user's existing manual-ds-a node (no duplicate!)
+    const afterAlpha = applyQueuedOp(initial, {
+      type: "add-design-system",
+      designSystemId: "ds-alpha",
+      title: "Alpha System",
+      targetCardIds: ["page-1"],
+      replaceDesignSystemEdges: true,
+    });
+    const nodesAfterAlpha = (afterAlpha?.workbenchBasicNodes ?? []) as Array<{
+      id: string;
+      kind: string;
+      designSystemId?: string;
+    }>;
+    const edgesAfterAlpha = (afterAlpha?.workbenchEdges ?? []) as Array<{
+      source: string;
+      target: string;
+    }>;
+    expect(nodesAfterAlpha.filter((n) => n.kind === "design-system")).toHaveLength(1);
+    expect(edgesAfterAlpha).toContainEqual(
+      expect.objectContaining({ source: "manual-ds-a", target: "page-1" }),
+    );
+
+    // 2. Adding a brand-new ds-beta for page-2 places ds-beta cleanly to the left of page-2
+    const afterBeta = applyQueuedOp(afterAlpha!, {
+      type: "add-design-system",
+      designSystemId: "ds-beta",
+      title: "Beta System",
+      targetCardIds: ["page-2"],
+      replaceDesignSystemEdges: true,
+    });
+    const nodesAfterBeta = (afterBeta?.workbenchBasicNodes ?? []) as Array<{
+      id: string;
+      kind: string;
+      designSystemId?: string;
+      x: number;
+      y: number;
+    }>;
+    const dsBetaNode = nodesAfterBeta.find((n) => n.designSystemId === "ds-beta");
+    expect(dsBetaNode).toBeDefined();
+    expect(dsBetaNode!.x).toBe(3200 - 860 - 96);
+    expect(dsBetaNode!.y).toBe(120);
+
+    // 3. Re-binding page-1 to ds-beta cleanly removes manual-ds-a -> page-1 and links ds-beta -> page-1
+    const afterSwitch = applyQueuedOp(afterBeta!, {
+      type: "add-design-system",
+      designSystemId: "ds-beta",
+      title: "Beta System",
+      targetCardIds: ["page-1"],
+      replaceDesignSystemEdges: true,
+    });
+    const edgesAfterSwitch = (afterSwitch?.workbenchEdges ?? []) as Array<{
+      source: string;
+      target: string;
+    }>;
+    expect(edgesAfterSwitch).not.toContainEqual(
+      expect.objectContaining({ source: "manual-ds-a", target: "page-1" }),
+    );
+    expect(edgesAfterSwitch).toContainEqual(
+      expect.objectContaining({ source: dsBetaNode!.id, target: "page-1" }),
+    );
+    expect(edgesAfterSwitch).toContainEqual(
+      expect.objectContaining({ source: dsBetaNode!.id, target: "page-2" }),
+    );
+  });
 });

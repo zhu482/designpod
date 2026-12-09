@@ -377,7 +377,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     expect(prompt).not.toContain("surface-container-highest");
   });
 
-  it("inherits Project Constitution DESIGN.md and anchor screenshot on canvas card jobs and persists bound DESIGN.md back", async () => {
+  it("places applied Design System cards on canvas with explicit edges, never dark-binds unrelated cards, and supports multiple Design Systems on one canvas", async () => {
     const dataDir = makeDataDir();
     const workspaceRoot = join(dataDir, "loom-workspaces", ACTOR_A.spaceId, "chief");
     const anchorDir = join(workspaceRoot, ".loom", "artifact-previews");
@@ -385,15 +385,46 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     const anchorPath = join(anchorDir, "hero-desktop.png");
     writeFileSync(anchorPath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 
+    // Seed canvas state with two target cards in a real project
+    const { LoomCanvasStore } = await import("@loom/engine/canvas-store");
+    const canvasStore = new LoomCanvasStore(() => workspaceRoot);
+    const createdProj = await canvasStore.createProject(`${ACTOR_A.spaceId}::chief`, "品牌项目");
+    const projectId = createdProj.id;
+
+    // Seed a legacy stale anchorPreview in project-meta.json to verify it is NEVER silently injected!
     const { loadProjectConstitution, persistProjectAnchorPreview } = await import(
       "@opendesignbot/adapters/loom-design-loop"
     );
-    persistProjectAnchorPreview(workspaceRoot, "proj-brand", {
+    persistProjectAnchorPreview(workspaceRoot, projectId, {
       cardId: "card-hero",
       title: "旗舰官网首屏",
       kind: "webpage",
       previewPath: anchorPath,
     });
+
+    await canvasStore.patchCanvasState({
+      agentId: `${ACTOR_A.spaceId}::chief`,
+      projectId,
+      changes: {
+        workbenchBasicNodes: [
+          { id: "card-ppt-1", kind: "artifact", x: 1400, y: 120, width: 640, height: 360 },
+          { id: "card-web-2", kind: "page", x: 2400, y: 120, width: 640, height: 800 },
+        ],
+        workbenchEdges: [],
+      },
+      base: {},
+      expectedRevision: 0,
+    });
+
+    // Pick a second built-in Design System from the seeded store so we test 2 real Design Systems on one canvas
+    const { LoomDesignSystemStore } = await import("@loom/engine/design-system");
+    const dsStore = new LoomDesignSystemStore(
+      join(dataDir, "loom-engine", "design-systems", ACTOR_A.spaceId),
+    );
+    const secondDs = dsStore
+      .list()
+      .assets.find((item) => item.id !== "preset-ethereal-mist-obsidian")!;
+    expect(secondDs).toBeDefined();
 
     const runPersonalAssetPrompt = vi.fn(
       async (
@@ -409,7 +440,8 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       runPersonalAssetPrompt,
     });
 
-    // Card 1: explicitly binds DESIGN.md on proj-brand and receives the hero anchor screenshot
+    // Card 1: explicitly uses preset-ethereal-mist-obsidian -> MUST materialize DS card + edge on canvas,
+    // MUST NOT inherit stale anchorPreview screenshot, and MUST NOT lock the project!
     const startRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -417,7 +449,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
         prompt: "帮我生成一个述职汇报的 PPT",
         format: "presentation",
         outputPath: "outputs/presentations/canvas-ppt-series.html",
-        projectId: "proj-brand",
+        projectId,
         cardId: "card-ppt-1",
         title: "述职汇报 PPT",
         designSystemId: "preset-ethereal-mist-obsidian",
@@ -426,39 +458,41 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     expect(startRes.status).toBe(202);
     const { job } = (await startRes.json()) as { job: { id: string } };
 
+    let job1CanvasRev: number | undefined;
     await vi.waitFor(async () => {
       const poll = await app.request(
         `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
       );
-      const body = (await poll.json()) as { job: { status: string } };
+      const body = (await poll.json()) as {
+        job: { status: string; canvasSyncRevision?: number };
+      };
       expect(body.job.status).toBe("succeeded");
+      job1CanvasRev = body.job.canvasSyncRevision;
     });
+    expect(job1CanvasRev).toBeGreaterThan(0);
 
     const firstPrompt = String(runPersonalAssetPrompt.mock.calls[0]?.[1] ?? "");
     const firstImages = (runPersonalAssetPrompt.mock.calls[0]?.[2] ?? []) as readonly string[];
-    expect(firstPrompt).toContain("[项目视觉宪法 · Project Constitution (proj-brand)]");
-    expect(firstPrompt).toContain("旗舰官网首屏");
-    expect(firstImages).toContain(anchorPath);
+    expect(firstPrompt).not.toContain("旗舰视觉锚点卡片");
+    expect(firstImages).not.toContain(anchorPath);
+    // Project constitution MUST NOT have been secretly locked to preset-ethereal-mist-obsidian!
+    const savedConstitution = loadProjectConstitution(workspaceRoot, projectId);
+    expect(savedConstitution?.designSystemId).toBeUndefined();
 
-    // Persisted DESIGN.md is now saved on proj-brand for main chat & subsequent cards
-    const savedConstitution = loadProjectConstitution(workspaceRoot, "proj-brand");
-    expect(savedConstitution?.designSystemId).toBe("preset-ethereal-mist-obsidian");
-
-    // Card 2: omits designSystemId -> automatically inherits proj-brand's locked DESIGN.md
+    // Card 2 on the SAME project omits designSystemId -> MUST NOT silently inherit Card 1's DESIGN.md!
     const secondRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        prompt: "再做一张配套产品介绍页",
-        format: "html",
-        outputPath: "outputs/pages/canvas-web-series.html",
-        projectId: "proj-brand",
-        cardId: "card-web-2",
+        prompt: "做一个极简黑白摄影展介绍页",
+        format: "presentation",
+        outputPath: "outputs/presentations/canvas-ppt-free.html",
+        projectId,
+        cardId: "card-free-2",
       }),
     });
     expect(secondRes.status).toBe(202);
     const { job: job2 } = (await secondRes.json()) as { job: { id: string } };
-
     await vi.waitFor(async () => {
       const poll = await app.request(
         `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job2.id}`,
@@ -466,12 +500,107 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       const body = (await poll.json()) as { job: { status: string } };
       expect(body.job.status).toBe("succeeded");
     });
-
     const secondPrompt = String(runPersonalAssetPrompt.mock.calls[1]?.[1] ?? "");
-    expect(secondPrompt).toContain(
-      "[必须严格遵循的用户设计系统规范：Ethereal Mist & Sculpted Obsidian Studio]",
+    expect(secondPrompt).not.toContain("Ethereal Mist & Sculpted Obsidian Studio");
+
+    // Card 3 on the SAME project explicitly binds the SECOND Design System -> both DS cards coexist!
+    const thirdRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "做一个硬件暗房产品页",
+        format: "html",
+        outputPath: "outputs/pages/canvas-web-dark.html",
+        projectId,
+        cardId: "card-web-2",
+        designSystemId: secondDs.id,
+      }),
+    });
+    expect(thirdRes.status).toBe(202);
+    const { job: job3 } = (await thirdRes.json()) as { job: { id: string } };
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job3.id}`,
+      );
+      const body = (await poll.json()) as { job: { status: string } };
+      expect(body.job.status).toBe("succeeded");
+    });
+
+    const snapAfterTwo = await canvasStore.getCanvasState(
+      `${ACTOR_A.spaceId}::chief`,
+      projectId,
     );
-    expect(secondPrompt).toContain("锁定设计系统");
+    const basicNodes = (snapAfterTwo.state.workbenchBasicNodes ?? []) as Array<{
+      id: string;
+      kind: string;
+      designSystemId?: string;
+    }>;
+    const edges = (snapAfterTwo.state.workbenchEdges ?? []) as Array<{
+      source: string;
+      target: string;
+    }>;
+    const ds1Node = basicNodes.find(
+      (n) => n.kind === "design-system" && n.designSystemId === "preset-ethereal-mist-obsidian",
+    );
+    const ds2Node = basicNodes.find(
+      (n) => n.kind === "design-system" && n.designSystemId === secondDs.id,
+    );
+    expect(ds1Node).toBeDefined();
+    expect(ds2Node).toBeDefined();
+    expect(edges).toContainEqual(
+      expect.objectContaining({ source: ds1Node!.id, target: "card-ppt-1" }),
+    );
+    expect(edges).toContainEqual(
+      expect.objectContaining({ source: ds2Node!.id, target: "card-web-2" }),
+    );
+
+    // Switching card-ppt-1 from DS1 to DS2 MUST re-wire its edge cleanly (no stale DS1 -> card-ppt-1 edge)
+    const switchRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "把述职汇报 PPT 换成暗房硬件风",
+        format: "presentation",
+        outputPath: "outputs/presentations/canvas-ppt-series.html",
+        projectId,
+        cardId: "card-ppt-1",
+        designSystemId: secondDs.id,
+      }),
+    });
+    expect(switchRes.status).toBe(202);
+    const { job: jobSwitch } = (await switchRes.json()) as { job: { id: string } };
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${jobSwitch.id}`,
+      );
+      const body = (await poll.json()) as { job: { status: string } };
+      expect(body.job.status).toBe("succeeded");
+    });
+
+    const snapAfterSwitch = await canvasStore.getCanvasState(
+      `${ACTOR_A.spaceId}::chief`,
+      projectId,
+    );
+    const switchedDsNodes = (
+      (snapAfterSwitch.state.workbenchBasicNodes ?? []) as Array<{
+        id: string;
+        kind: string;
+        designSystemId?: string;
+      }>
+    ).filter((n) => n.kind === "design-system");
+    const switchedEdges = (snapAfterSwitch.state.workbenchEdges ?? []) as Array<{
+      source: string;
+      target: string;
+    }>;
+    // Still exactly 2 Design System cards (no duplicates!)
+    expect(switchedDsNodes).toHaveLength(2);
+    // card-ppt-1 is now wired ONLY to ds2Node, NOT ds1Node
+    expect(switchedEdges).toContainEqual(
+      expect.objectContaining({ source: ds2Node!.id, target: "card-ppt-1" }),
+    );
+    expect(switchedEdges).not.toContainEqual(
+      expect.objectContaining({ source: ds1Node!.id, target: "card-ppt-1" }),
+    );
   });
 
   it("runs through the shared streaming kernel with live streamHtml, concurrent image slots, immediate v1 completion, and non-blocking async polish", async () => {

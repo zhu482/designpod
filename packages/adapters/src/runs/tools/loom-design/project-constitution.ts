@@ -212,32 +212,21 @@ export function persistProjectAnchorPreview(
 }
 
 /**
- * Formats the Project Constitution into a compact prompt block for artifact and media generators.
+ * Formats ONLY non-visual project metadata (brief & active decisions) into a compact prompt block.
+ * Design systems and visual style inheritance are strictly explicit via canvas Design System cards,
+ * explicit canvas edges, or user-selected `design_system_id` — NEVER silently inherited across
+ * unrelated cards in the same project.
  */
 export function formatProjectConstitutionPromptBlock(
   constitution: ProjectConstitution | undefined,
 ): string | undefined {
   if (!constitution) return undefined;
-  const lines: string[] = [`[项目视觉宪法 · Project Constitution (${constitution.projectId})]`];
-  if (constitution.designSystemName || constitution.designSystemId) {
-    lines.push(
-      `- 锁定设计系统：${constitution.designSystemName ?? constitution.designSystemId}${constitution.designSystemId ? ` (${constitution.designSystemId})` : ""}`,
-    );
-  }
+  const lines: string[] = [`[项目背景简报 · Project Context (${constitution.projectId})]`];
   if (constitution.briefSummary) {
     lines.push(`- 项目简报：${constitution.briefSummary}`);
   }
   if (constitution.activeDecisions.length > 0) {
     lines.push(`- 已定决策：${constitution.activeDecisions.join("；")}`);
-  }
-  if (constitution.deliverables.length > 0) {
-    const items = constitution.deliverables.map((d) => `${d.title}(${d.kind})`).join("、");
-    lines.push(`- 已有锚点产出：${items}（请保持同一套视觉气质与品牌一致性）`);
-  }
-  if (constitution.anchorPreview) {
-    lines.push(
-      `- 旗舰视觉锚点卡片：「${constitution.anchorPreview.title}」(${constitution.anchorPreview.kind}) — 已附带其实机首屏截图，请保持同一套色彩层次、字体气质、留白节奏与表面工艺`,
-    );
   }
   return lines.length > 1 ? lines.join("\n") : undefined;
 }

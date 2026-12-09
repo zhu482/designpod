@@ -1679,6 +1679,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       const cardId = entry.binding.nodeId;
       const seenSlots = new Set<string>();
       let lastStreamedHtml = "";
+      let lastCanvasSyncRevision: number | undefined;
 
       const watchAsyncPolish = (outputPath: string, initialPolishDetail?: string) => {
         if (!cardId) return;
@@ -1776,6 +1777,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                 detail: job.detail || initialDetail,
               },
             ]);
+            if (
+              job.canvasSyncRevision !== undefined &&
+              job.canvasSyncRevision !== lastCanvasSyncRevision
+            ) {
+              lastCanvasSyncRevision = job.canvasSyncRevision;
+              emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                revision: job.canvasSyncRevision,
+              });
+            }
             if (cardId) {
               if (job.streamHtml && job.streamHtml !== lastStreamedHtml) {
                 lastStreamedHtml = job.streamHtml;
@@ -1820,6 +1830,15 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               outputPath,
             },
           ]);
+          if (
+            job.canvasSyncRevision !== undefined &&
+            job.canvasSyncRevision !== lastCanvasSyncRevision
+          ) {
+            lastCanvasSyncRevision = job.canvasSyncRevision;
+            emitLoomCanvasEvent("loom:canvas-refresh-now", {
+              revision: job.canvasSyncRevision,
+            });
+          }
           if (cardId) {
             emitLoomCanvasEvent("loom:canvas-refresh-now", {
               phase: "updated",

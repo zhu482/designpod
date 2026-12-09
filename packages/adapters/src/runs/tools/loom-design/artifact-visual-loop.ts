@@ -13,7 +13,6 @@ import {
   postProcessGeneratedWebpageHtml,
 } from "@loom/engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
-import { persistProjectAnchorPreview } from "./project-constitution.js";
 import {
   applySurgicalPatches,
   parseSurgicalPatchBlocks,
@@ -346,15 +345,8 @@ export async function auditAndPolishRenderedArtifact(
     }
   }
 
-  if (input.workspacePath && input.projectId && finalAnchorShot) {
-    persistProjectAnchorPreview(input.workspacePath, input.projectId, {
-      cardId: input.cardId,
-      title: input.title,
-      kind: input.format,
-      previewPath: finalAnchorShot,
-    });
-  }
-
+  // Visual style inheritance is strictly explicit (canvas edges / explicit Design System cards),
+  // so we never silently lock this card's screenshot as a hidden project-wide anchor.
   return {
     html: finalHtml,
     repaired,

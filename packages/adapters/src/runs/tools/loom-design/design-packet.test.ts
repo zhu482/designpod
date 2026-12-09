@@ -79,7 +79,9 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
     const loaded = loadProjectConstitution(ws, "proj-1");
     expect(loaded?.designSystemId).toBe("ds-obsidian");
     expect(loaded?.designSystemName).toBe("Obsidian Mist");
-    expect(formatProjectConstitutionPromptBlock(loaded)).toContain("Obsidian Mist (ds-obsidian)");
+    // Prompt formatting MUST NOT inject hidden project-wide Design System locks or anchor screenshots
+    // into unrelated cards — only explicit canvas Design System cards / edges bind style.
+    expect(formatProjectConstitutionPromptBlock(loaded)).toBeUndefined();
 
     // Anchor preview persists for the flagship card, refreshes for the same card,
     // and is not overwritten by subsequent secondary cards in the same project.
@@ -118,7 +120,7 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
     const reloaded = loadProjectConstitution(ws, "proj-1");
     expect(reloaded?.anchorPreview?.cardId).toBe("card-anchor");
     expect(reloaded?.anchorPreview?.previewPath).toBe(anchorV2);
-    expect(formatProjectConstitutionPromptBlock(reloaded)).toContain("旗舰视觉锚点卡片");
+    expect(formatProjectConstitutionPromptBlock(reloaded)).toBeUndefined();
   });
 
   it("allows passing more than 5 reference/turn images without artificial 4-image truncation", async () => {
@@ -159,7 +161,7 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
     personalStore.close();
   });
 
-  it("stages personal-asset existing_assets, inherits Project Constitution DESIGN.md, and inherits turnReferenceImages", async () => {
+  it("stages personal-asset existing_assets, does NOT implicitly inherit Project Constitution DESIGN.md, and honors explicit design_system_id", async () => {
     const dataDir = makeTempDir();
     const wsRoot = join(dataDir, "loom-workspaces", "space-1", "bot-1");
     mkdirSync(wsRoot, { recursive: true });
@@ -208,12 +210,26 @@ describe("Project Constitution, Design Packet & Design Director Protocol", () =>
       ],
     });
 
-    expect(packet.designSystemId).toBe("ds-warm-editorial");
+    // Omitting design_system_id MUST stay unbound (never silently inherited from project meta)
+    expect(packet.designSystemId).toBeUndefined();
     expect(packet.existingAssets).toHaveLength(1);
     expect(packet.existingAssets[0]?.url).toContain("/api/loom/files/agent/bot-1/");
     expect(packet.referenceImages).toHaveLength(2);
     expect(packet.promptBlock).toContain("[hero-product]");
     expect(packet.promptBlock).toContain("家居精品人群");
+
+    // Passing explicit design_system_id DOES bind that exact Design System
+    const explicitPacket = await resolveDesignPacketForArtifact({
+      callArgs: { design_system_id: "ds-explicit-choice" },
+      scopedKey: "space-1::bot-1",
+      agentId: "bot-1",
+      dataDir,
+      canvasStore,
+      personalAssetStore: personalStore,
+      inspirationService,
+      projectConstitution: constitution,
+    });
+    expect(explicitPacket.designSystemId).toBe("ds-explicit-choice");
 
     // When existing_assets is omitted, high-confidence personal assets are auto-recalled bilingually
     const autoAsset = personalStore.create(

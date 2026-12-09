@@ -48,6 +48,7 @@ import {
   DOCUMENT_GENERATOR_INSTRUCTIONS,
   detectLoomMediaCapabilities,
   encodeWorkspaceFileUrl,
+  ensureDesignSystemCardLinkedOnCanvas,
   extractGeneratedArtifactHtml,
   extractGeneratedDocumentMarkdown,
   injectResolvedImageSlotsIntoHtml,
@@ -63,7 +64,6 @@ import { resolveDesignPacketForArtifact } from "./loom-design/design-packet.js";
 import {
   formatProjectConstitutionPromptBlock,
   loadProjectConstitution,
-  persistProjectDesignSystemIfUnset,
 } from "./loom-design/project-constitution.js";
 import {
   composeMediaReferencePaths,
@@ -525,7 +525,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const modelSeesImages = Boolean(ctx.computer?.modelSeesImages);
   const rawCallArgs = { ...call.args };
   const cardIdForJob = activeCardId!;
-  const effectiveRequestedDsId = requestedDesignSystemId ?? projectConstitution?.designSystemId;
+  // Strictly explicit: never silently bind a new card to a previous card's Design System.
+  const effectiveRequestedDsId = requestedDesignSystemId;
   const hasExplicitInspirationIds =
     Array.isArray(rawCallArgs.inspiration_ids) &&
     rawCallArgs.inspiration_ids.some((v) => typeof v === "string" && v.trim().length > 0);
@@ -559,14 +560,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       queryText: `${initialTitle} ${prompt}`,
     });
     const effectiveDesignSystemId = designPacket.designSystemId ?? requestedDesignSystemId;
-    const explicitlySwitchedDesignSystem = Boolean(
-      requestedDesignSystemId &&
-        projectConstitution?.designSystemId &&
-        requestedDesignSystemId !== projectConstitution.designSystemId,
-    );
-    const projectConstitutionBlock = explicitlySwitchedDesignSystem
-      ? undefined
-      : formatProjectConstitutionPromptBlock(projectConstitution);
+    const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
 
     let designSystem: { readonly name: string; readonly markdown: string } | undefined;
     let designSystemAsset: DesignSystemAsset | undefined;
@@ -677,6 +671,27 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         }
       } catch {
         // Non-blocking: fallback cleanly to compact preset tokens + L1 refs
+      }
+    }
+
+    // Any Design System actually used to style this card MUST be materialized on the canvas first
+    // (reusing an existing card of the same system) and wired with an explicit edge to this card.
+    if (designSystemAsset && format !== "document") {
+      const linkedDs = await ensureDesignSystemCardLinkedOnCanvas({
+        canvasStore,
+        agentKey: scoped.key,
+        projectId,
+        asset: designSystemAsset,
+        targetCardId: cardIdForJob,
+        replaceExistingDesignSystemEdges: true,
+      });
+      if (linkedDs) {
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: linkedDs.projectId,
+          revision: linkedDs.revision,
+          nodeIds: [linkedDs.nodeId, cardIdForJob],
+          phase: "creating",
+        }).catch(() => undefined);
       }
     }
 
@@ -932,24 +947,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       }
     }
 
-    // Priority 2: Project Flagship Anchor Card screenshot (true Stitch-Loop visual baton across cards)
-    // Skip stale anchor from a different Design System when the caller explicitly switched systems.
-    if (
-      !explicitlySwitchedDesignSystem &&
-      projectConstitution?.anchorPreview &&
-      projectConstitution.anchorPreview.cardId !== cardIdForJob
-    ) {
-      const anchorBytes = loadLocalImageFileBytes(projectConstitution.anchorPreview.previewPath);
-      if (anchorBytes) {
-        appendUniqueTurnImage({
-          name: `project-anchor-${projectConstitution.anchorPreview.kind}.png`,
-          mimeType: "image/png",
-          data: anchorBytes,
-        });
-      }
-    }
-
-    // Priority 3: All user uploads, explicit reference_images, inspiration_ids & staged personal assets
+    // Priority 2: All user uploads, explicit reference_images, inspiration_ids & staged personal assets
+    // (Never silently inject an unrelated previous card's screenshot as a hidden project anchor.)
     for (const img of designPacket.referenceImages) {
       appendUniqueTurnImage(img);
     }
@@ -1437,20 +1436,6 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
                 }).catch(() => ({ html: withMediaBody }))
               ).html
             : withMediaBody;
-      }
-
-      // Persist locked or auto-matched DESIGN.md onto the Project Constitution (Stitch Loop baton).
-      // When the caller explicitly bound a new Design System, overwrite the project's old system
-      // and clear its stale anchor screenshot so new pages adopt the fresh visual identity.
-      if (format !== "document" && workspacePath) {
-        const lockedDs = designSystemAsset
-          ? { id: designSystemAsset.id, name: designSystemAsset.name }
-          : autoMatchedDesignSystem;
-        if (lockedDs) {
-          persistProjectDesignSystemIfUnset(workspacePath, projectId, lockedDs, {
-            overwrite: Boolean(requestedDesignSystemId),
-          });
-        }
       }
 
       // Step 4a: Immediately publish interactive draft & record immutable version snapshot

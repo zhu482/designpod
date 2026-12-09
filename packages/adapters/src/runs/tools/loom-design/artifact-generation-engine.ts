@@ -1,4 +1,9 @@
 import { randomUUID } from "node:crypto";
+import type { DesignSystemAsset } from "@loom/contracts/design-system";
+import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
+import type { LoomCanvasStore } from "@loom/engine/canvas-store";
+import { applyQueuedOp } from "@loom/engine/canvas-store";
+import { summarizeAsset } from "@loom/engine/design-system";
 import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
 import type {
   HydratedInspirationReference,
@@ -875,4 +880,94 @@ export async function runStreamingHtmlArtifactGeneration(
     refinedMediaDna,
     effectiveMediaImageRefs,
   };
+}
+
+/**
+ * Ensures the applied Design System card exists on the project's canvas (reusing an existing
+ * card with the same `designSystemId` if present) and creates a directed edge from that
+ * Design System card to `targetCardId` (cleanly replacing any stale edge from another Design System).
+ *
+ * Shared by BOTH chat-triggered (`loom_generate_artifact`) and canvas-card-triggered
+ * (`POST .../canvas/generate-artifact/jobs`) generation paths so every used Design System is
+ * transparently materialized on canvas with visible connections.
+ */
+export async function ensureDesignSystemCardLinkedOnCanvas(input: {
+  readonly canvasStore: LoomCanvasStore;
+  readonly agentKey: string;
+  readonly projectId: string;
+  readonly asset: DesignSystemAsset;
+  readonly targetCardId: string;
+  readonly replaceExistingDesignSystemEdges?: boolean;
+}): Promise<{
+  readonly nodeId: string;
+  readonly revision: number;
+  readonly projectId: string;
+} | null> {
+  const targetId = input.targetCardId.trim();
+  if (!targetId || !input.asset.id.trim()) return null;
+  const projectId = input.projectId.trim() || "default";
+  const summary = summarizeAsset(input.asset);
+  const op: LoomCanvasRecord = {
+    type: "add-design-system",
+    designSystemId: input.asset.id,
+    title: input.asset.name,
+    designSystemSnapshot: summary as unknown as LoomJsonValue,
+    text: input.asset.markdown,
+    targetCardIds: [targetId],
+    replaceDesignSystemEdges: input.replaceExistingDesignSystemEdges ?? true,
+  };
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const snapshot = await input.canvasStore.getCanvasState(input.agentKey, projectId);
+      const state = (snapshot.state ?? {}) as LoomCanvasRecord;
+      const nextState = applyQueuedOp(state, op);
+      if (!nextState) return null;
+
+      const changes: LoomCanvasRecord = {};
+      for (const [key, val] of Object.entries(nextState)) {
+        if (state[key] !== val) {
+          changes[key] = val;
+        }
+      }
+      if (Object.keys(changes).length === 0) {
+        const nodes = Array.isArray(nextState.workbenchBasicNodes)
+          ? (nextState.workbenchBasicNodes as LoomCanvasRecord[])
+          : [];
+        const existing = nodes.find(
+          (n) => n.kind === "design-system" && n.designSystemId === input.asset.id,
+        );
+        return {
+          nodeId: typeof existing?.id === "string" ? existing.id : `ds-${input.asset.id}`,
+          revision: snapshot.revision,
+          projectId,
+        };
+      }
+
+      const patched = await input.canvasStore.patchCanvasState({
+        agentId: input.agentKey,
+        projectId,
+        changes,
+        base: state,
+        expectedRevision: snapshot.revision,
+      });
+      const lastAiEdit = nextState.loomLastAiEdit as { nodeIds?: unknown } | undefined;
+      const dsNodeId =
+        Array.isArray(lastAiEdit?.nodeIds) && typeof lastAiEdit.nodeIds[0] === "string"
+          ? lastAiEdit.nodeIds[0]
+          : `ds-${input.asset.id}`;
+      return {
+        nodeId: dsNodeId,
+        revision: patched.revision,
+        projectId,
+      };
+    } catch (error) {
+      const isConflict =
+        error instanceof Error && /conflict|revision|mismatch/i.test(error.message);
+      if (!isConflict || attempt === 2) {
+        return null;
+      }
+    }
+  }
+  return null;
 }

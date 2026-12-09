@@ -29,7 +29,6 @@ import {
   extractDesignSystemMediaDna,
 } from "./loom-design/brand-media-director.js";
 import { stageReferenceImageToWorkspace } from "./loom-design/design-packet.js";
-import { loadProjectConstitution } from "./loom-design/project-constitution.js";
 import { loadPersonalAssetPreview } from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { loomArtifactToolHandlers } from "./run-tools-loom-artifact.js";
@@ -757,16 +756,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     let effectivePrompt = prompt;
     if (mediaKind === "image" && (forWebpage || explicitDesignSystemId)) {
       try {
-        let dsId = explicitDesignSystemId;
-        if (!dsId && resolvedProjectId) {
-          const workspacePath = resolveLoomWorkspacePathForRun(
-            ctx.deps.dataDir,
-            ctx.run.spaceId,
-            ctx.run.botId,
-            ctx.thread?.groupId ?? null,
-          );
-          dsId = loadProjectConstitution(workspacePath, resolvedProjectId)?.designSystemId;
-        }
+        // Strictly honor explicit design_system_id; never silently lock images to an unrelated card's system.
+        const dsId = explicitDesignSystemId;
         let dsMarkdown: string | undefined;
         if (dsId) {
           const dsStore = getDesignSystemStore(scoped.spaceKey);

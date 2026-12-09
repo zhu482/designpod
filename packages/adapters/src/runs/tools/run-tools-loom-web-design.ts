@@ -11,13 +11,11 @@ import {
 import type { MultiToolImageInput } from "../../media/tool-result-image.js";
 import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";
-import { loadProjectConstitution } from "./loom-design/project-constitution.js";
 import { loadLocalImageFileBytes } from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   getLoomServices,
   resolveLoomWorkspacePathForRun,
-  resolveTargetProjectId,
   scopedKeyForRun,
 } from "./run-tools-loom-shared.js";
 
@@ -135,21 +133,11 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
         ctx.thread?.groupId ?? null,
       );
 
-      // Resolve reference-fidelity target from explicit design_system_id or bound project constitution
+      // Resolve reference-fidelity target strictly from explicit design_system_id (never hidden project locks)
       let referenceTarget: ReferenceFidelityTarget | undefined;
       let checkedReference: { readonly id: string; readonly name: string } | undefined;
       try {
-        const explicitDsId = cleanStr(call.args.design_system_id);
-        let resolvedDsId = explicitDsId;
-        if (!resolvedDsId) {
-          const requestedProjectId = cleanStr(call.args.project_id);
-          const projectId = await resolveTargetProjectId(
-            canvasStore,
-            scoped.key,
-            requestedProjectId,
-          ).catch(() => requestedProjectId ?? "default");
-          resolvedDsId = loadProjectConstitution(workspacePath, projectId)?.designSystemId;
-        }
+        const resolvedDsId = cleanStr(call.args.design_system_id);
         if (resolvedDsId) {
           const dsStore = services.getDesignSystemStore(scoped.spaceKey);
           const ds = await dsStore.getWithMirror(resolvedDsId);
