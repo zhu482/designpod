@@ -35,6 +35,7 @@ import { authClient } from "../lib/auth/auth";
 import { toolActivityPreference } from "../lib/chat/tool-activity-preference";
 import { composerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-pref";
 import { useComposerQueue } from "../lib/composer/composer-queue";
+import { connectMcpOauth } from "../lib/integrations/mcp-connect";
 import {
   appendLibraryItemsToCanvas,
   appendNewsNotesToCanvas,
@@ -60,7 +61,6 @@ import {
 import { useChatCanvasSync } from "../lib/loom/use-chat-canvas-sync";
 import { PagesProvider, usePagesForChat } from "../lib/pages/pages";
 import { desktopBridge } from "../lib/platform/desktop";
-import { connectMcpOauth } from "../lib/integrations/mcp-connect";
 import { usePreloadRecoveryState } from "../lib/platform/preload-recovery";
 import { botsSidebarDensityPreference } from "../lib/preferences/bots-sidebar-density-pref";
 import { chatPreferencesQuery, useChatPreferences } from "../lib/preferences/chat-preferences";
@@ -72,12 +72,8 @@ import { SpaceRpcProvider } from "../lib/query/space-rpc";
 import { InboundOriginProvider } from "../lib/routines/inbound-url";
 import type { CreateBotDialogInput } from "./shell/bots/create-bot-dialog";
 import { useTeaching } from "./shell/bots/use-teaching";
-import {
-  ChatColumn,
-  type FloatingChatPlacement,
-  type FloatingDrawerController,
-  useFloatingChatPlacement,
-} from "./shell/chat/chat-column";
+import type { FloatingChatPlacement, FloatingDrawerController } from "./shell/chat/chat-column";
+import { ChatColumn, useFloatingChatPlacement } from "./shell/chat/chat-column";
 import { useChatMenu } from "./shell/chat/chat-context-menu";
 import type { WorkspaceMode } from "./shell/chat/chat-header";
 import { ChatHeader } from "./shell/chat/chat-header";
@@ -91,22 +87,22 @@ import { useThreadSync } from "./shell/chat/use-thread-sync";
 import { useTranscriptView } from "./shell/chat/use-transcript-view";
 import type { CanvasDetailComposerScope } from "./shell/composer/chat-composer-area";
 import { ChatComposerArea } from "./shell/composer/chat-composer-area";
-import type { WorkflowComposerScope } from "./shell/composer/workflow-focus-context";
 import { useComposerActions } from "./shell/composer/use-composer-actions";
 import { useComposerMentions } from "./shell/composer/use-composer-mentions";
 import { useComposerModelShortcuts } from "./shell/composer/use-composer-model-shortcuts";
+import type { WorkflowComposerScope } from "./shell/composer/workflow-focus-context";
 import { ComputerOverlay } from "./shell/computers/computer-overlay";
 import { ComputerPanel } from "./shell/computers/computer-panel";
 import { useComputerControls, useComputerState } from "./shell/computers/use-computer";
 import { HostComputerPrompt } from "./shell/host-computer-prompt";
 import { KeyboardShortcutsDialog } from "./shell/keyboard-shortcuts-dialog";
 import { LoomAgentDockOverlay } from "./shell/loom/LoomAgentDock";
-import { WorkflowFloatingChatDock } from "./shell/loom/WorkflowFloatingChatDock";
 import type { InspirationHubTab } from "./shell/loom/LoomInspirationView";
 import type { ScreenshotActionKind } from "./shell/loom/LoomScreenshotOverlay";
 import type { ScreenshotLibraryDraft } from "./shell/loom/LoomScreenshotSaveLibraryModal";
 import type { GalleryChannel } from "./shell/loom/LoomWebInspirationView";
 import { useLoomProjects } from "./shell/loom/use-loom-projects";
+import { WorkflowFloatingChatDock } from "./shell/loom/WorkflowFloatingChatDock";
 import { rightPanelStorageKey } from "./shell/right-panel-state";
 import { ShellDialogs, useShellDialogs } from "./shell/shell-dialogs";
 import {
@@ -995,18 +991,21 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const handleCanvasProjectsMutated = useCallback(() => {
     void loomRefreshProjectsRef.current();
   }, []);
-  const handleCanvasSendMessage = useCallback(async (text: string, attachments?: File[]) => {
-    const accepted = await composerRef.current.sendMessage(
-      text,
-      [],
-      crypto.randomUUID(),
-      undefined,
-      attachments,
-    );
-    if (!accepted) {
-      throw new Error(t`Chat is currently running or could not send command. Try again later.`);
-    }
-  }, [t]);
+  const handleCanvasSendMessage = useCallback(
+    async (text: string, attachments?: File[]) => {
+      const accepted = await composerRef.current.sendMessage(
+        text,
+        [],
+        crypto.randomUUID(),
+        undefined,
+        attachments,
+      );
+      if (!accepted) {
+        throw new Error(t`Chat is currently running or could not send command. Try again later.`);
+      }
+    },
+    [t],
+  );
   const handleCanvasStageAttachments = useCallback((files: readonly File[]) => {
     composerRef.current.onAttachmentPick(files);
   }, []);
@@ -1039,7 +1038,8 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const canvasTranscriptProp = stableCanvasTranscriptRef.current;
 
   const handleTranscriptCallBack = useMemo(
-    () => (bootstrapMe?.phoneCallsEnabled && !inGroup && active ? () => callBot(active) : undefined),
+    () =>
+      bootstrapMe?.phoneCallsEnabled && !inGroup && active ? () => callBot(active) : undefined,
     [active, bootstrapMe?.phoneCallsEnabled, callBot, inGroup],
   );
 
@@ -1090,7 +1090,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const isBottomOnlyDetail =
     workspaceMode === "canvas" &&
     !canvasDetailTabOpen &&
-    (canvasDetailScope?.kind === "webpage" || canvasDetailScope?.kind === "presentation");
+    (canvasDetailScope?.kind === "webpage" ||
+      canvasDetailScope?.kind === "presentation" ||
+      canvasDetailScope?.kind === "reasoning");
   const effectiveCanvasFloatingPlacement: FloatingChatPlacement = isBottomOnlyDetail
     ? "bottom"
     : floatingChatPlacement;
@@ -1945,8 +1947,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         await loomPersonalAssetsApi.create({
                           name: item.title.slice(0, 60) || t`Industry news note`,
                           kind: "text",
-                          description:
-                            item.summary.slice(0, 240) || t`News from ${item.source}`,
+                          description: item.summary.slice(0, 240) || t`News from ${item.source}`,
                           usage: item.category === "ai" ? t`AI news` : t`Design news`,
                           tags: [
                             item.category === "ai" ? t`AI news` : t`Design news`,
@@ -2150,9 +2151,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       });
                       focusComposer();
                     }, 60);
-                    toast.success(
-                      t`Switched to chat with "Open DesignBot Skill Creator" selected`,
-                    );
+                    toast.success(t`Switched to chat with "Open DesignBot Skill Creator" selected`);
                   }}
                   onEditSkillWithAi={(skill) => {
                     setMarketplaceOpen(false);
@@ -2536,6 +2535,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                             : "100%",
                         height: workspaceMode !== "canvas" ? "calc(100svh - 3rem)" : "100%",
                         contain: "layout paint style",
+                        contentVisibility: workspaceMode !== "canvas" ? "hidden" : "visible",
                       }}
                       className={`canvas-dot-grid top-0 start-0 absolute flex min-h-0 flex-col overflow-hidden ${
                         workspaceMode === "canvas"
@@ -2567,6 +2567,13 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           onListMcpServers={handleListFigmaMcpServers}
                           onConnectMcpServer={handleConnectFigmaMcpServer}
                           onOpenWorkflows={handleOpenWorkflowsFromCanvas}
+                          onOpenInspiration={() => {
+                            setLibraryOpen(false);
+                            setScheduleOpen(false);
+                            setMarketplaceOpen(false);
+                            setWorkflowsOpen(false);
+                            setInspirationOpen(true);
+                          }}
                           onActiveTabChange={setCanvasDetailTabOpen}
                           onDetailComposerScopeChange={setCanvasDetailScope}
                         />
@@ -2576,6 +2583,10 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                   <div
                     aria-hidden={workspaceMode === "canvas" || undefined}
                     inert={workspaceMode === "canvas"}
+                    style={{
+                      contain: "layout paint style",
+                      contentVisibility: workspaceMode === "canvas" ? "hidden" : "visible",
+                    }}
                     className={`absolute inset-0 flex min-h-0 flex-col ${
                       workspaceMode === "canvas"
                         ? "invisible pointer-events-none z-0 opacity-0"
@@ -2607,72 +2618,72 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
               <ShellSidePanel
                 rpc={rpc}
                 panel={workspaceMode === "canvas" ? null : panel}
-                  setPanel={setPanel}
-                  active={active}
-                  activeGroup={activeGroup}
-                  bots={bots}
-                  groups={groups}
-                  loomProjects={loom.projects}
-                  activeLoomProjectId={loom.activeProjectId}
-                  loadingLoomProjects={loom.loading}
-                  routinesCount={thread.routines.length}
-                  onOpenLoomProject={(projectId) => void handleSelectLoomProject(projectId)}
-                  onCreateLoomProject={() => void handleCreateLoomProject()}
-                  onRenameLoomProject={(projectId, title) =>
-                    void loom.renameProject(projectId, title)
-                  }
-                  onDeleteLoomProject={(projectId) => void loom.deleteProject(projectId)}
-                  onOpenLibrary={() => {
-                    setInspirationOpen(false);
-                    setScheduleOpen(false);
-                    setMarketplaceOpen(false);
-                    setLibraryOpen(true);
-                  }}
-                  onOpenSchedule={() => {
-                    setInspirationOpen(false);
-                    setLibraryOpen(false);
-                    setMarketplaceOpen(false);
-                    setScheduleOpen(true);
-                  }}
-                  onOpenUsage={() => openSettings("usage")}
-                  onOpenMarketplace={(tab) => {
-                    setLibraryOpen(false);
-                    setScheduleOpen(false);
-                    setMarketplaceOpen(false);
-                    setWorkflowsOpen(false);
-                    setInspirationTab(tab ?? "apps");
-                    setInspirationOpen(true);
-                  }}
-                  setBots={setBots}
-                  setGroups={setGroups}
-                  navigate={navigate}
-                  refreshBots={refreshBots}
-                  refreshGroupThread={refreshGroupThread}
-                  discardChatAttachments={composer.discardThreadAttachments}
-                  onCoversChat={setPanelCoversChat}
-                  onOverlays={setPanelOverlays}
-                  computerOpen={computerOpen}
-                  computerPanel={
-                    active ? (
-                      <ComputerPanel
-                        {...computerControls.panelProps(active)}
-                        sandboxProvider={bootstrapMe?.sandboxProvider}
-                        onRecovered={(sandboxProvider) => {
-                          setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev));
-                          computerControls.holdComputerRecovery();
-                        }}
-                        onOpenComputerSettings={
-                          bootstrapMe?.computerSettingsEnabled === true
-                            ? () => openSettings("computer")
-                            : undefined
-                        }
-                      />
-                    ) : null
-                  }
-                  openBot={openBot}
-                  modelFocusRequest={modelFocusRequest}
-                  onClearBot={(bot) => dialogs.setClearTarget({ kind: "bot", chat: bot })}
-                />
+                setPanel={setPanel}
+                active={active}
+                activeGroup={activeGroup}
+                bots={bots}
+                groups={groups}
+                loomProjects={loom.projects}
+                activeLoomProjectId={loom.activeProjectId}
+                loadingLoomProjects={loom.loading}
+                routinesCount={thread.routines.length}
+                onOpenLoomProject={(projectId) => void handleSelectLoomProject(projectId)}
+                onCreateLoomProject={() => void handleCreateLoomProject()}
+                onRenameLoomProject={(projectId, title) =>
+                  void loom.renameProject(projectId, title)
+                }
+                onDeleteLoomProject={(projectId) => void loom.deleteProject(projectId)}
+                onOpenLibrary={() => {
+                  setInspirationOpen(false);
+                  setScheduleOpen(false);
+                  setMarketplaceOpen(false);
+                  setLibraryOpen(true);
+                }}
+                onOpenSchedule={() => {
+                  setInspirationOpen(false);
+                  setLibraryOpen(false);
+                  setMarketplaceOpen(false);
+                  setScheduleOpen(true);
+                }}
+                onOpenUsage={() => openSettings("usage")}
+                onOpenMarketplace={(tab) => {
+                  setLibraryOpen(false);
+                  setScheduleOpen(false);
+                  setMarketplaceOpen(false);
+                  setWorkflowsOpen(false);
+                  setInspirationTab(tab ?? "apps");
+                  setInspirationOpen(true);
+                }}
+                setBots={setBots}
+                setGroups={setGroups}
+                navigate={navigate}
+                refreshBots={refreshBots}
+                refreshGroupThread={refreshGroupThread}
+                discardChatAttachments={composer.discardThreadAttachments}
+                onCoversChat={setPanelCoversChat}
+                onOverlays={setPanelOverlays}
+                computerOpen={computerOpen}
+                computerPanel={
+                  active ? (
+                    <ComputerPanel
+                      {...computerControls.panelProps(active)}
+                      sandboxProvider={bootstrapMe?.sandboxProvider}
+                      onRecovered={(sandboxProvider) => {
+                        setBootstrapMe((prev) => (prev ? { ...prev, sandboxProvider } : prev));
+                        computerControls.holdComputerRecovery();
+                      }}
+                      onOpenComputerSettings={
+                        bootstrapMe?.computerSettingsEnabled === true
+                          ? () => openSettings("computer")
+                          : undefined
+                      }
+                    />
+                  ) : null
+                }
+                openBot={openBot}
+                modelFocusRequest={modelFocusRequest}
+                onClearBot={(bot) => dialogs.setClearTarget({ kind: "bot", chat: bot })}
+              />
 
               <Suspense fallback={null}>
                 <ShellDialogs

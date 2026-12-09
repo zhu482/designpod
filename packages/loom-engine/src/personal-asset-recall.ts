@@ -5,6 +5,8 @@
  * computer. No model call. A search returns at most 20 compact YAML cards.
  */
 
+import type { PersonalAssetTaxonomy } from "@loom/contracts/asset-taxonomy";
+import { countMatchedTaxonomyAxes, taxonomyToSearchTerms } from "@loom/contracts/asset-taxonomy";
 import type { LoomPersonalAsset, LoomPersonalAssetKind } from "@loom/contracts/ipc";
 import { Effect } from "effect";
 import { matchesLoomBotId } from "./atomic-fs.js";
@@ -75,6 +77,7 @@ interface RecallCard extends AssetRecallHit {
   favorite: boolean;
   usage: string;
   promptHint: string;
+  taxonomy?: PersonalAssetTaxonomy;
   derivedFrom: RecallLineageEdge[];
   derivedTo: RecallLineageEdge[];
   related: RecallRelated[];
@@ -337,7 +340,8 @@ function scoreAsset(
 ): RankedAsset {
   const displayName = resolveAssetDisplayName(asset);
   const nameBlob = normalize(uniqueStrings([asset.name, displayName]).join("\n"));
-  const tagList = uniqueStrings([...(asset.tags ?? []), ...(asset.aiTags ?? [])]);
+  const taxTerms = taxonomyToSearchTerms(asset.taxonomy);
+  const tagList = uniqueStrings([...(asset.tags ?? []), ...(asset.aiTags ?? []), ...taxTerms]);
   const styleBlob = normalize(asset.style ?? "");
   const usageBlob = normalize(asset.usage ?? "");
   const descriptionBlob = normalize(asset.description);
@@ -358,6 +362,13 @@ function scoreAsset(
     hit("description", containsToken(descriptionBlob, token));
     hit("prompt", containsToken(prompt, token));
     hit("ocr", containsToken(ocr, token));
+  }
+  if (tokens.length > 0 && asset.taxonomy) {
+    const axisHits = countMatchedTaxonomyAxes(tokens.join(" "), asset.taxonomy);
+    if (axisHits > 0) {
+      score += axisHits * 6;
+      matched.add("taxonomy");
+    }
   }
   for (const tag of explicitTags) {
     if (!explicitTagHit(tagList, tag)) continue;
@@ -596,6 +607,14 @@ export function formatAssetRecallYaml(input: {
     appendLine(lines, 2, `summary: ${yamlScalar(hit.summary)}`);
     appendLine(lines, 2, `usage: ${yamlScalar(hit.usage)}`);
     appendLine(lines, 2, `prompt_hint: ${yamlScalar(hit.promptHint)}`);
+    if (hit.taxonomy) {
+      const t = hit.taxonomy;
+      appendLine(
+        lines,
+        2,
+        `taxonomy: { role: ${yamlScalar(t.assetRole)}, slot: ${yamlScalar(t.slotFit)}, cleanliness: ${yamlScalar(t.cleanliness)}${t.orientation ? `, orientation: ${yamlScalar(t.orientation)}` : ""}${t.tone ? `, tone: ${yamlScalar(t.tone)}` : ""}${t.subjectEntity ? `, subject: ${yamlScalar(t.subjectEntity)}` : ""} }`,
+      );
+    }
     const hasLineage =
       hit.workflows.length > 0 ||
       hit.derivedFrom.length > 0 ||
@@ -666,6 +685,7 @@ function toCard(
     summary: clip(asset.description, SUMMARY_CAP),
     usage: clip(asset.usage ?? "", USAGE_CAP),
     promptHint: clip(promptBlob(asset), PROMPT_HINT_CAP),
+    ...(asset.taxonomy ? { taxonomy: asset.taxonomy } : {}),
     workflows,
     derivedFrom,
     derivedTo,

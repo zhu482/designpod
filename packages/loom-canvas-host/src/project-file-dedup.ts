@@ -51,7 +51,7 @@ function dedupKindBucket(file: LoomCanvasFileInfo): string {
   if (file.isPresentation || /\.(pptx?|key|odp)$/i.test(lower)) return "presentation";
   if (/\.html?$/i.test(lower)) return "html";
   if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "sketch";
-  if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return "timeline";
+  if (/\.(?:timeline|video-edit)\.json$/i.test(lower)) return "timeline";
   if (/\.(?:md|markdown|txt)$/i.test(lower)) return "text";
   if (/\.pdf$/i.test(lower)) return "pdf";
   return "other";

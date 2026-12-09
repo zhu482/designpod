@@ -384,6 +384,61 @@ async function main() {
     ].join('\n\n'),
   );
 
+  // 5b. DOCX with embedded word/media image, bold Chinese section heading, and localized styles.xml
+  const fakePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02]);
+  const docxWithImgZip = buildStoredZip({
+    'word/document.xml': `<w:document><w:body>
+      <w:p><w:pPr><w:pStyle w:val="CustomTitle"/></w:pPr><w:r><w:t>主文档标题</w:t></w:r></w:p>
+      <w:p>
+        <w:r><w:rPr><w:b/></w:rPr><w:t>一、项目管理，</w:t></w:r>
+        <w:r><w:rPr><w:b/></w:rPr><w:t>本质是上下文的传递</w:t></w:r>
+      </w:p>
+      <w:p>
+        <w:r><w:t>配图说明文字</w:t></w:r>
+        <w:r><w:drawing><wp:docPr name="流程图" descr="架构流程图"/><a:blip r:embed="rIdImg1"/></w:drawing></w:r>
+      </w:p>
+    </w:body></w:document>`,
+    'word/styles.xml': `<w:styles>
+      <w:style w:type="paragraph" w:styleId="CustomTitle">
+        <w:name w:val="标题 1"/>
+        <w:pPr><w:outlineLvl w:val="0"/></w:pPr>
+      </w:style>
+    </w:styles>`,
+    'word/_rels/document.xml.rels': `<Relationships>
+      <Relationship Id="rIdImg1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>
+    </Relationships>`,
+    'word/media/image1.png': fakePng,
+  });
+  const capturedImgs: Array<{ fileName: string; mimeType: string; size: number; alt: string }> = [];
+  const docxWithImgMd = await extractMarkdownFromBytes(
+    docxWithImgZip,
+    'pm.docx',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    {
+      resolveImageUrl: async (img) => {
+        capturedImgs.push({
+          fileName: img.fileName,
+          mimeType: img.mimeType,
+          size: img.bytes.byteLength,
+          alt: img.alt,
+        });
+        return '/api/files/docx-img-1.png';
+      },
+    },
+  );
+  assert.deepEqual(capturedImgs, [
+    { fileName: 'image1.png', mimeType: 'image/png', size: fakePng.byteLength, alt: '架构流程图' },
+  ]);
+  assert.equal(
+    docxWithImgMd,
+    [
+      '# 主文档标题',
+      '## 一、项目管理，本质是上下文的传递',
+      '配图说明文字',
+      '![架构流程图](/api/files/docx-img-1.png)',
+    ].join('\n\n'),
+  );
+
   // 6. Legacy .doc (OLE2 FIB + PlcPcd with Chinese UTF-16LE & table, encrypted guard, HTML .doc, RTF)
   const docBodyText = '标题段落\r字段\x07状态\x07\x07完成\x07\x07';
   const wordDocStream = new Uint8Array(0x200 + docBodyText.length * 2);

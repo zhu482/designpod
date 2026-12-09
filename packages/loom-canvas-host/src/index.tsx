@@ -15,6 +15,7 @@ import {
 } from "@loom/contracts";
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { registerInspirationDropListener } from "./InspirationDrawerTab";
 import { createIpcCanvasTransport } from "./ipc-transport";
 import { createLoomCanvasUiHost, LoomDialog, LoomTabs } from "./LoomCanvasUiHost";
 import { LoomTextReferenceModal } from "./LoomUnifiedResourcePicker";
@@ -43,7 +44,7 @@ function readSavedAssetsDrawerWidth(): number {
   return ASSETS_DRAWER_DEFAULT_WIDTH;
 }
 
-export * from "./blocksuite";
+export * from "./document";
 export { PROJECT_FILE_ADD_TO_CANVAS_EVENT };
 export { buildLoomFileUrl } from "./ipc-transport";
 export * from "./panels";
@@ -51,28 +52,33 @@ export * from "./presentation";
 export * from "./types";
 export * from "./video";
 export * from "./webpage";
+export * from "./whiteboard";
 export * from "./workspace";
 
 const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
   agentId,
   serverId,
+  projectId,
   projectName,
   locale,
   backend,
   onOpenArtifact,
   onRevealFile,
   onFilesMutated,
+  onOpenInspiration,
   onDrawerClose,
 }: Pick<
   LoomCanvasHostProps,
   | "agentId"
   | "serverId"
+  | "projectId"
   | "projectName"
   | "locale"
   | "backend"
   | "onOpenArtifact"
   | "onRevealFile"
   | "onFilesMutated"
+  | "onOpenInspiration"
 > & {
   onDrawerClose?: () => void;
 }) {
@@ -134,6 +140,7 @@ const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
         open={drawerOpen}
         agentId={agentId}
         serverId={serverId}
+        projectId={projectId}
         projectName={projectName}
         locale={locale}
         backend={backend}
@@ -143,6 +150,7 @@ const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
         onOpenArtifact={onOpenArtifact}
         onRevealFile={onRevealFile}
         onFilesMutated={onFilesMutated}
+        onOpenInspiration={onOpenInspiration}
       />
     </div>
   );
@@ -215,6 +223,16 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
     window.addEventListener(PERSONAL_ASSET_DROP_EVENT, handlePersonalAssetDrop);
     return () => window.removeEventListener(PERSONAL_ASSET_DROP_EVENT, handlePersonalAssetDrop);
   }, [props.agentId, props.backend, props.onFilesMutated]);
+
+  React.useEffect(() => {
+    return registerInspirationDropListener({
+      agentId: props.agentId,
+      projectId: props.projectId,
+      locale: props.locale,
+      backend: props.backend,
+      onFilesMutated: props.onFilesMutated,
+    });
+  }, [props.agentId, props.backend, props.locale, props.onFilesMutated, props.projectId]);
 
   const selectTextReference = React.useCallback((nodeId: string) => {
     const seq = ++referenceSeqRef.current;
@@ -352,12 +370,14 @@ function CanvasIslandRoot({ props }: { props: LoomCanvasHostProps }) {
       <ProjectFilesDrawerSlot
         agentId={props.agentId}
         serverId={props.serverId}
+        projectId={props.projectId}
         projectName={props.projectName}
         locale={props.locale}
         backend={props.backend}
         onOpenArtifact={props.onOpenArtifact}
         onRevealFile={props.onRevealFile}
         onFilesMutated={props.onFilesMutated}
+        onOpenInspiration={props.onOpenInspiration}
         onDrawerClose={clearReferenceSelection}
       />
       <div className="loom-canvas-stage">

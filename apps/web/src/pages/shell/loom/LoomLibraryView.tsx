@@ -68,7 +68,7 @@ type CollectionFilter = "all" | "recent" | "starred" | "unarchived";
 function inferUploadKind(file: File): LoomPersonalAssetKind {
   const lower = file.name.toLowerCase();
   if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/") || /\.(timeline|opencut)\.json$/i.test(lower)) return "video";
+  if (file.type.startsWith("video/") || /\.(timeline|video-edit)\.json$/i.test(lower)) return "video";
   if (file.type.startsWith("audio/")) return "audio";
   if (/\.storyboard\.json$/i.test(lower)) return "script";
   if (

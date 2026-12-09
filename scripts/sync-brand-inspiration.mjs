@@ -14,13 +14,15 @@
  *                       fetches ONLY newly published posts not yet in catalog (~3 seconds!),
  *                       merges & deduplicates cleanly
  *  - `--sync-cloud`:    pushes portable schemaVersion=1 index.json to
- *                       `zz-tencent-lh:/srv/loom-gallery/brand-inspiration/`
+ *                       `odb-r2:odb-assets/brand-inspiration` (served at
+ *                       `https://assets.bezier.top/brand-inspiration/`).
  */
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { defaultMirrorTarget, syncDirectoryToCloud } from "./cloud/r2-mirror-sync.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const CATALOG_PATH = path.join(
@@ -31,7 +33,7 @@ const CATALOG_PATH = path.join(
   "brand-inspiration",
   "brand-inspiration.json",
 );
-const DEFAULT_CLOUD_TARGET = "zz-tencent-lh:/srv/loom-gallery/brand-inspiration/";
+const DEFAULT_CLOUD_TARGET = defaultMirrorTarget("brand-inspiration");
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -126,14 +128,44 @@ function getMeta(html, name) {
 function inferStyles(hay, fallback = ["极简留白"]) {
   const s = String(hay || "").toLowerCase();
   const out = new Set();
-  if (/(dark|night|black|noir|cyber|neon|glow|midnight|obsidian|void|shadow)/.test(s)) out.add("暗黑科技");
-  if (/(minimal|clean|simple|mono|monochrome|white|light|calm|flat|swiss|whitespace)/.test(s)) out.add("极简留白");
-  if (/(3d|webgl|spline|shader|orb|sphere|metal|metallic|chrome|render|spatial|isometric|hardware|device)/.test(s)) out.add("3D 立体");
-  if (/(motion|animat|kinetic|video|reel|teaser|trailer|launch film|demo|dynamic|interactive)/.test(s)) out.add("创意动效");
-  if (/(editorial|magazine|serif|type|typographic|typography|font|letter|grid|book|press|report|article|blog)/.test(s)) out.add("编辑杂志");
-  if (/(glass|blur|frosted|aurora|mesh|gradient|pastel|holographic|iridescent|dreamy|mist|soft|liquid)/.test(s)) out.add("毛玻璃");
-  if (/(color|colorful|vibrant|bright|bold|playful|fun|pop|vivid|illustration|illustrative|poster|campaign|wrapped)/.test(s)) out.add("色彩鲜明");
-  if (/(retro|vintage|brutal|brutalist|pixel|ascii|halftone|dither|grain|film|analog|collage|meme|stamp)/.test(s)) out.add("复古排版");
+  if (/(dark|night|black|noir|cyber|neon|glow|midnight|obsidian|void|shadow)/.test(s))
+    out.add("暗黑科技");
+  if (/(minimal|clean|simple|mono|monochrome|white|light|calm|flat|swiss|whitespace)/.test(s))
+    out.add("极简留白");
+  if (
+    /(3d|webgl|spline|shader|orb|sphere|metal|metallic|chrome|render|spatial|isometric|hardware|device)/.test(
+      s,
+    )
+  )
+    out.add("3D 立体");
+  if (
+    /(motion|animat|kinetic|video|reel|teaser|trailer|launch film|demo|dynamic|interactive)/.test(s)
+  )
+    out.add("创意动效");
+  if (
+    /(editorial|magazine|serif|type|typographic|typography|font|letter|grid|book|press|report|article|blog)/.test(
+      s,
+    )
+  )
+    out.add("编辑杂志");
+  if (
+    /(glass|blur|frosted|aurora|mesh|gradient|pastel|holographic|iridescent|dreamy|mist|soft|liquid)/.test(
+      s,
+    )
+  )
+    out.add("毛玻璃");
+  if (
+    /(color|colorful|vibrant|bright|bold|playful|fun|pop|vivid|illustration|illustrative|poster|campaign|wrapped)/.test(
+      s,
+    )
+  )
+    out.add("色彩鲜明");
+  if (
+    /(retro|vintage|brutal|brutalist|pixel|ascii|halftone|dither|grain|film|analog|collage|meme|stamp)/.test(
+      s,
+    )
+  )
+    out.add("复古排版");
   if (out.size === 0) for (const f of fallback) out.add(f);
   return [...out].slice(0, 4);
 }
@@ -248,7 +280,9 @@ async function crawlOgImageGallery(now, existingDetailSet = null) {
     const ogImg = getMeta(html, "og:image");
     if (!ogImg || !/^https?:\/\//i.test(ogImg)) return;
 
-    const h1 = decodeHtml(/<h1[^>]*class="[^"]*heading-1-show[^"]*"[^>]*>([^<]+)<\/h1>/i.exec(html)?.[1] || "");
+    const h1 = decodeHtml(
+      /<h1[^>]*class="[^"]*heading-1-show[^"]*"[^>]*>([^<]+)<\/h1>/i.exec(html)?.[1] || "",
+    );
     const rawTitle = decodeHtml(/<title[^>]*>([^<]+)<\/title>/i.exec(html)?.[1] || "")
       .replace(/^OGimage\.gallery\s*\|\s*/i, "")
       .replace(/\s+OG Image from .*$/i, "")
@@ -302,11 +336,15 @@ async function crawlPostsDesign(now, { limitPosts = 1000, existingDetailSet = nu
   if (!sm) return [];
   const allLocs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   // Dated brand posts are ordered newest-first in sitemap.xml
-  let postLocs = allLocs.filter((u) => /^https:\/\/posts\.design\/[^/?#]+-\d{4}-\d{2}-\d{2}$/.test(u));
+  let postLocs = allLocs.filter((u) =>
+    /^https:\/\/posts\.design\/[^/?#]+-\d{4}-\d{2}-\d{2}$/.test(u),
+  );
 
   if (existingDetailSet) {
     // Incremental mode: only scan the top window of newest posts not yet in catalog
-    postLocs = postLocs.slice(0, Math.max(limitPosts, 300)).filter((u) => !existingDetailSet.has(u));
+    postLocs = postLocs
+      .slice(0, Math.max(limitPosts, 300))
+      .filter((u) => !existingDetailSet.has(u));
   } else if (limitPosts > 0) {
     postLocs = postLocs.slice(0, limitPosts);
   }
@@ -327,15 +365,12 @@ async function crawlPostsDesign(now, { limitPosts = 1000, existingDetailSet = nu
     const unescaped = html.replace(/\\"/g, '"');
     const mediaVideos = [
       ...new Set(
-        unescaped.match(
-          /https:\/\/posts\.design\/media\/posts\/[^"'\s<>\\]+\.(?:mp4|webm)/gi,
-        ) || [],
+        unescaped.match(/https:\/\/posts\.design\/media\/posts\/[^"'\s<>\\]+\.(?:mp4|webm)/gi) ||
+          [],
       ),
     ];
     const videoUrl = mediaVideos.find((u) => /-detail\.mp4$/i.test(u)) || mediaVideos[0];
-    const previewVideoUrl = videoUrl
-      ? videoUrl.replace(/-detail\.mp4$/i, ".mp4")
-      : undefined;
+    const previewVideoUrl = videoUrl ? videoUrl.replace(/-detail\.mp4$/i, ".mp4") : undefined;
     const mediaImgs = [
       ...new Set(
         unescaped.match(
@@ -386,7 +421,9 @@ async function crawlPostsDesign(now, { limitPosts = 1000, existingDetailSet = nu
     ]
       .map((m) => cleanExternalUrl(m[1]))
       .filter(Boolean);
-    const brandLiveUrl = extLinks.find((u) => !/(?:^|\.)(?:x\.com|twitter\.com)$/i.test(extractRootHost(u)));
+    const brandLiveUrl = extLinks.find(
+      (u) => !/(?:^|\.)(?:x\.com|twitter\.com)$/i.test(extractRootHost(u)),
+    );
 
     // Preserve publish date as timestamp for chronological sorting
     const dateM = /-(\d{4}-\d{2}-\d{2})$/.exec(detailUrl);
@@ -440,9 +477,13 @@ function deduplicateBrandItems(items) {
 
 function interleaveFresh(items) {
   // Keep newest posts.design items fresh near top while interleaving ogimage-gallery smoothly (2:1)
-  const posts = items.filter((i) => i.sourceId === "posts-design").sort((a, b) => (b.fetchedAt || 0) - (a.fetchedAt || 0));
+  const posts = items
+    .filter((i) => i.sourceId === "posts-design")
+    .sort((a, b) => (b.fetchedAt || 0) - (a.fetchedAt || 0));
   const ogs = items.filter((i) => i.sourceId === "ogimage-gallery");
-  const others = items.filter((i) => i.sourceId !== "posts-design" && i.sourceId !== "ogimage-gallery");
+  const others = items.filter(
+    (i) => i.sourceId !== "posts-design" && i.sourceId !== "ogimage-gallery",
+  );
   const out = [];
   let pi = 0;
   let oi = 0;
@@ -456,35 +497,31 @@ function interleaveFresh(items) {
   return out;
 }
 
-function syncToCloud(manifest, target) {
+function syncToCloud(manifest, target, strictTaxonomy = false, dryRun = false) {
   const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-brand-insp-sync-"));
   fs.chmodSync(stageDir, 0o755);
   try {
-    fs.writeFileSync(path.join(stageDir, "index.json"), JSON.stringify(manifest, null, 2), "utf8");
-    const sshOpts = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15"];
-    const runWithRetry = (cmd, cmdArgs) => {
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          execFileSync(cmd, cmdArgs, { stdio: "inherit" });
-          return;
-        } catch (err) {
-          if (attempt === 3) throw err;
-          process.stderr.write(`[retry ${attempt}/2] ${cmd} failed, retrying...\n`);
-        }
-      }
-    };
-    const [host, remoteDir] = target.split(":");
-    if (host && remoteDir) {
-      runWithRetry("ssh", [...sshOpts, host, `mkdir -p ${remoteDir}`]);
+    const stagedManifestPath = path.join(stageDir, "index.json");
+    fs.writeFileSync(stagedManifestPath, JSON.stringify(manifest, null, 2), "utf8");
+    const gateArgs = [
+      "tsx",
+      path.join(REPO_ROOT, "scripts", "enrich-inspiration-taxonomy.ts"),
+      "--kind",
+      "brand",
+      "--input",
+      stagedManifestPath,
+      "--validate-only",
+      ...(strictTaxonomy ? ["--strict-taxonomy"] : []),
+    ];
+    const gate = spawnSync("npx", gateArgs, { cwd: REPO_ROOT, stdio: "inherit" });
+    if (gate.status !== 0) {
+      throw new Error(`Unified taxonomy validation gate failed (exit ${gate.status ?? 1})`);
     }
-    runWithRetry("rsync", [
-      "-az",
-      "--chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r",
-      "-e",
-      `ssh ${sshOpts.join(" ")}`,
-      `${stageDir}/`,
-      target,
-    ]);
+    if (dryRun) {
+      console.log(`Validation passed for ${manifest.items.length} items (dry-run; not uploaded)`);
+      return;
+    }
+    syncDirectoryToCloud(stageDir, target, { deleteExtraneous: false });
     console.log(`Synced brand-inspiration manifest to ${target}`);
   } finally {
     fs.rmSync(stageDir, { recursive: true, force: true });
@@ -494,7 +531,9 @@ function syncToCloud(manifest, target) {
 async function main() {
   const args = process.argv.slice(2);
   const incremental = args.includes("--incremental");
+  const manifestOnly = args.includes("--manifest-only");
   const syncCloud = args.includes("--sync-cloud");
+  const strictTaxonomy = args.includes("--strict-taxonomy");
   const limitArg = args.find((a) => a.startsWith("--limit-posts="))?.slice("--limit-posts=".length);
   const limitPosts = limitArg ? Number(limitArg) : 1000;
   const now = Date.now();
@@ -503,6 +542,19 @@ async function main() {
     ? JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"))
     : { items: [], sourceStatus: {} };
   const existingItems = Array.isArray(existing.items) ? existing.items : [];
+
+  if (manifestOnly) {
+    const targetIdx = args.indexOf("--target");
+    const cloudTarget =
+      targetIdx >= 0 && args[targetIdx + 1] ? args[targetIdx + 1] : DEFAULT_CLOUD_TARGET;
+    syncToCloud(
+      { ...existing, updatedAt: new Date(now).toISOString(), items: existingItems },
+      cloudTarget,
+      strictTaxonomy,
+      !syncCloud,
+    );
+    return;
+  }
   const existingDetailSet = incremental
     ? new Set(existingItems.map((i) => i.detailUrl).filter(Boolean))
     : null;
@@ -552,8 +604,11 @@ async function main() {
   console.log("By source:", JSON.stringify(bySource, null, 2));
   console.log("By category:", JSON.stringify(byCategory, null, 2));
 
+  const targetIdx = args.indexOf("--target");
+  const cloudTarget =
+    targetIdx >= 0 && args[targetIdx + 1] ? args[targetIdx + 1] : DEFAULT_CLOUD_TARGET;
   if (syncCloud) {
-    syncToCloud(manifest, DEFAULT_CLOUD_TARGET);
+    syncToCloud(manifest, cloudTarget, strictTaxonomy);
   }
 }
 

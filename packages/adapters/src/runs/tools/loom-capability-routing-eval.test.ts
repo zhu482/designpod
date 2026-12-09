@@ -9,14 +9,14 @@ import {
   findBuiltinTools,
   partitionTools,
 } from "../../tools/builtin-tool-bridge.js";
+import type { RunContext } from "../assembly/run-context.js";
 import {
   LOOM_STUDIO_SYSTEM_PROMPT,
   userTurnInstructions,
 } from "../assembly/run-instructions.prompt.js";
-import type { RunContext } from "../assembly/run-context.js";
 import type { ToolCall } from "./run-tool-gate.js";
-import { loomToolHandlers } from "./run-tools-loom.js";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
+import { loomToolHandlers } from "./run-tools-loom.js";
 
 const tempDirs: string[] = [];
 
@@ -65,7 +65,9 @@ async function runTool(
   return output as Record<string, unknown>;
 }
 
-const definitionBytes = (tools: ReadonlyArray<{ name: string; description: string; inputSchema: unknown }>) =>
+const definitionBytes = (
+  tools: ReadonlyArray<{ name: string; description: string; inputSchema: unknown }>,
+) =>
   Buffer.byteLength(
     JSON.stringify(
       tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
@@ -147,12 +149,26 @@ describe("Module 11: ODB Guide, MCP & Integrations, and Workspace/Provider Diagn
     const res = await runTool("loom_list_media_models", ctx, { surface: "all" });
     expect(res.ok).toBe(true);
     const diag = res.workspaceDiagnostics as {
-      surfaceReadiness: { image: { ready: boolean }; video: { ready: boolean }; music: { ready: boolean } };
+      surfaceReadiness: {
+        image: { ready: boolean };
+        video: { ready: boolean };
+        music: { ready: boolean };
+      };
       cliProviders: { codex: { available: boolean }; grok: { available: boolean } };
       mediaOverrides: { enabled: boolean; defaultImageModel: string | null };
       browserPolicy: { defaultBrowser: string; isolationMode: string; hasUserChromeCdp: boolean };
-      botDefaults: { replyMode: string; computerMode: string; notifyOnFinish: boolean; dailyCheckIns: boolean };
-      counts: { notificationChannels: number; workflows: number; designSystems: number; personalAssets: number };
+      botDefaults: {
+        replyMode: string;
+        computerMode: string;
+        notifyOnFinish: boolean;
+        dailyCheckIns: boolean;
+      };
+      counts: {
+        notificationChannels: number;
+        workflows: number;
+        designSystems: number;
+        personalAssets: number;
+      };
     };
     expect(diag).toBeTruthy();
     expect(typeof diag.surfaceReadiness.image.ready).toBe("boolean");
@@ -189,6 +205,7 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     expect(listedNames.has("loom_user_chrome")).toBe(true);
     expect(listedNames.has("loom_inspiration")).toBe(true);
     expect(listedNames.has("loom_use_library_asset")).toBe(true);
+    expect(listedNames.has("loom_web_design_kit")).toBe(true);
     expect(listedNames.has("loom_browser_open")).toBe(false);
     expect(listedNames.has("generate_image")).toBe(false);
     expect(listedNames.has("generate_video")).toBe(false);
@@ -200,20 +217,55 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
   const TOOL_ROUTING_CASES: Array<[label: string, query: string, expectedTool: string]> = [
     ["Project list", "列出画布项目 list projects", "loom_list_projects"],
     ["Project brief & meta", "项目简报待办和交付物 manage project", "loom_manage_project"],
-    ["Table patch & card tools", "修改表格单元格版本历史 bind storyboard loom_card_tools", "loom_card_tools"],
+    [
+      "Table patch & card tools",
+      "修改表格单元格版本历史 bind storyboard loom_card_tools",
+      "loom_card_tools",
+    ],
     ["Export artifact PPTX/PDF", "导出 PPTX PDF 演示文稿 export", "loom_export_artifact"],
     ["Video clip timeline edit", "视频剪辑时间轴裁剪字幕 edit clip", "loom_edit_clip"],
-    ["List media models & diagnostics", "诊断生图模型和CLI就绪状态 media models", "loom_list_media_models"],
+    [
+      "List media models & diagnostics",
+      "诊断生图模型和CLI就绪状态 media models",
+      "loom_list_media_models",
+    ],
     ["Media task queue tracking", "查询生图视频音乐任务进度 media tasks", "loom_media_tasks"],
-    ["Save deliverable to library", "把成品保存到个人创作资料库 save library asset", "loom_save_library_asset"],
-    ["Library folders/lineage/AI analyze", "资料库文件夹血缘AI打标分析 manage library", "loom_manage_library"],
-    ["Webpage audit & fonts", "网页视觉审计字体推荐 web design kit", "loom_web_design_kit"],
-    ["List/match workflows & presets", "列出工作流意图匹配与官方预设 list workflows", "loom_list_workflows"],
-    ["Run/approve/rerun/cancel workflow", "启动工作流审批通过单步重跑取消 run workflow", "loom_run_workflow"],
+    [
+      "Save deliverable to library",
+      "把成品保存到个人创作资料库 save library asset",
+      "loom_save_library_asset",
+    ],
+    [
+      "Library folders/lineage/AI analyze",
+      "资料库文件夹血缘AI打标分析 manage library",
+      "loom_manage_library",
+    ],
+    [
+      "List/match workflows & presets",
+      "列出工作流意图匹配与官方预设 list workflows",
+      "loom_list_workflows",
+    ],
+    [
+      "Run/approve/rerun/cancel workflow",
+      "启动工作流审批通过单步重跑取消 run workflow",
+      "loom_run_workflow",
+    ],
     ["Bot skill assignment", "给助手分配开关本地技能 bot skills", "loom_bot_skills"],
-    ["Official skill marketplace", "搜索预览并安装官方技能市场 skill marketplace", "loom_skill_marketplace"],
-    ["Offline Figma .fig import", "导入 Figma .fig 文件解析图层 Token import figma", "loom_import_figma"],
-    ["External notifications", "查看飞书钉钉企微通知渠道并推送消息 notification", "loom_notification"],
+    [
+      "Official skill marketplace",
+      "搜索预览并安装官方技能市场 skill marketplace",
+      "loom_skill_marketplace",
+    ],
+    [
+      "Offline Figma .fig import",
+      "导入 Figma .fig 文件解析图层 Token import figma",
+      "loom_import_figma",
+    ],
+    [
+      "External notifications",
+      "查看飞书钉钉企微通知渠道并推送消息 notification",
+      "loom_notification",
+    ],
     ["Assistant creative habits", "查看确认助手创作习惯和默认画幅 habits", "loom_habits"],
     ["Create custom local skill", "自建保存一条新技能 skill_create", "skill_create"],
     ["Update custom local skill", "修改本地技能内容 skill_update", "skill_update"],
@@ -235,6 +287,7 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
     ["ODB Guide", /指南|菜单|模型|排错/],
     ["ODB Canvas", /画布|卡片|连线/],
     ["ODB Media", /生图|视频|音乐/],
+    ["ODB Visual Direction", /海报|Banner|3D图标|字效|IP/],
     ["ODB Library", /资料库|血缘|打标/],
     ["ODB Web Design", /网页|落地页|原型/],
     ["ODB UI Craft", /质感|去AI味|微交互/],

@@ -7,10 +7,8 @@ import {
   Copy,
   Download,
   ExternalLink,
-  Image as ImageIcon,
   Layers,
   Moon,
-  RotateCcw,
   Search,
   Sparkles,
   Sun,
@@ -18,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
 import { MediaLightbox } from "../MediaLightbox";
 
 export interface DesignSystemVisualizerCardProps {
@@ -884,7 +883,6 @@ export function DesignSystemVisualizerCard({
   allowDeletePreset = false,
   onSelectTag,
   onUseInChat,
-  onRollbackVersion,
   onExport,
   onDelete,
 }: DesignSystemVisualizerCardProps) {
@@ -942,24 +940,36 @@ export function DesignSystemVisualizerCard({
     ].slice(0, 8);
   }, [asset.facets, asset.tags, v3?.facets, v3?.tags]);
 
-  const resolvedFrames = useMemo<Array<{ url: string; label: string }>>(() => {
+  const resolvedFrames = useMemo<Array<{ url: string; fallbackUrl: string; label: string }>>(() => {
     if (asset.previewFrames && asset.previewFrames.length > 0) {
-      return asset.previewFrames.slice(0, 3).map((f, idx) => ({
-        url: f.url,
-        label:
-          f.label ||
-          (idx === 0 ? t`Hero fold` : idx === 1 ? t`Mid-page content` : t`Features & components`),
-      }));
+      return asset.previewFrames.slice(0, 3).map((f, idx) => {
+        const src = resolveGalleryImageSources(f.url, { allowDirectCdn: asset.isPreset });
+        return {
+          url: src.primary,
+          fallbackUrl: src.fallback,
+          label:
+            f.label ||
+            (idx === 0 ? t`Hero fold` : idx === 1 ? t`Mid-page content` : t`Features & components`),
+        };
+      });
     }
     if (asset.previewImages && asset.previewImages.length > 0) {
-      return asset.previewImages.slice(0, 3).map((url, idx) => ({
-        url,
-        label:
-          idx === 0 ? t`Hero fold` : idx === 1 ? t`Mid-page content` : t`Features & components`,
-      }));
+      return asset.previewImages.slice(0, 3).map((rawUrl, idx) => {
+        const src = resolveGalleryImageSources(rawUrl, { allowDirectCdn: asset.isPreset });
+        return {
+          url: src.primary,
+          fallbackUrl: src.fallback,
+          label:
+            idx === 0 ? t`Hero fold` : idx === 1 ? t`Mid-page content` : t`Features & components`,
+        };
+      });
     }
     return [];
-  }, [asset.previewFrames, asset.previewImages, t]);
+  }, [asset.isPreset, asset.previewFrames, asset.previewImages, t]);
+  const coverSources = useMemo(
+    () => resolveGalleryImageSources(asset.coverImageUrl, { allowDirectCdn: asset.isPreset }),
+    [asset.coverImageUrl, asset.isPreset],
+  );
 
   const activeTheme = useMemo(
     () => (themeMode === "dark" ? asset.parsed.colors.dark : asset.parsed.colors.light),
@@ -1302,6 +1312,18 @@ export function DesignSystemVisualizerCard({
                       <img
                         src={frame.url}
                         alt={`${asset.name} ${frame.label}`}
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          if (
+                            frame.fallbackUrl &&
+                            e.currentTarget.dataset.fallbackApplied !== "1" &&
+                            frame.fallbackUrl !== frame.url
+                          ) {
+                            e.currentTarget.dataset.fallbackApplied = "1";
+                            e.currentTarget.src = frame.fallbackUrl;
+                          }
+                        }}
                         className="block h-auto w-full"
                       />
                     </div>
@@ -1328,6 +1350,18 @@ export function DesignSystemVisualizerCard({
                     <img
                       src={frame.url}
                       alt={`${asset.name} ${frame.label}`}
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (
+                          frame.fallbackUrl &&
+                          e.currentTarget.dataset.fallbackApplied !== "1" &&
+                          frame.fallbackUrl !== frame.url
+                        ) {
+                          e.currentTarget.dataset.fallbackApplied = "1";
+                          e.currentTarget.src = frame.fallbackUrl;
+                        }
+                      }}
                       className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
                     />
                     <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-black/60 px-2.5 py-0.5 text-caption font-medium text-white backdrop-blur-xs">
@@ -1336,18 +1370,30 @@ export function DesignSystemVisualizerCard({
                   </button>
                 ),
               )
-            ) : asset.coverImageUrl ? (
+            ) : coverSources.primary ? (
               <>
                 <button
                   type="button"
                   onClick={() =>
-                    setZoomedFrame({ url: asset.coverImageUrl!, label: t`Hero fold` })
+                    setZoomedFrame({ url: coverSources.primary, label: t`Hero fold` })
                   }
                   className="group relative aspect-[16/10] overflow-hidden rounded-[18px] border border-border/80 bg-muted/40 text-left shadow-[0_2px_12px_rgba(12,18,24,0.05)]"
                 >
                   <img
-                    src={asset.coverImageUrl}
+                    src={coverSources.primary}
                     alt={`${asset.name} cover`}
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      if (
+                        coverSources.fallback &&
+                        e.currentTarget.dataset.fallbackApplied !== "1" &&
+                        coverSources.fallback !== coverSources.primary
+                      ) {
+                        e.currentTarget.dataset.fallbackApplied = "1";
+                        e.currentTarget.src = coverSources.fallback;
+                      }
+                    }}
                     className="h-full w-full object-cover object-top"
                   />
                 </button>
@@ -1372,173 +1418,12 @@ export function DesignSystemVisualizerCard({
             )}
           </div>
 
-          {/* 4. v3.0 First Impression, Imagery Direction & Motion Blueprint (or legacy overview) */}
-          {v3 ? (
-            <div className="space-y-6">
-              {/* First Impression & 6-Dim Aesthetic DNA */}
-              <section className="rounded-[20px] border border-border/75 bg-card p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[16px] font-semibold tracking-[-0.25px] text-foreground">
-                    {t`First impression & visual soul`}
-                  </h2>
-                  {v3.colorRatio ? (
-                    <span className="rounded-full bg-muted px-3 py-0.5 font-mono text-caption text-muted-foreground">
-                      {v3.colorRatio}
-                    </span>
-                  ) : null}
-                </div>
-                {v3.firstImpression ? (
-                  <p className="mt-2.5 text-body leading-relaxed text-foreground/90">
-                    {v3.firstImpression}
-                  </p>
-                ) : null}
-                {Object.keys(v3.aestheticDna).length > 0 ? (
-                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {Object.entries(v3.aestheticDna).map(([k, val]) => (
-                      <div
-                        key={k}
-                        className="rounded-2xl border border-border/60 bg-muted/35 px-4 py-3"
-                      >
-                        <div className="text-label font-semibold text-muted-foreground">{k}</div>
-                        <div className="mt-1 text-body-sm leading-relaxed text-foreground">
-                          {val}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {v3.visualSignatures.length > 0 ? (
-                  <div className="mt-4 flex flex-wrap gap-2 border-t border-border/50 pt-4">
-                    {v3.visualSignatures.map((sig, i) => (
-                      <div
-                        key={i}
-                        className="flex items-start gap-2 rounded-xl bg-muted/45 px-3 py-2 text-body-sm leading-snug text-foreground/90"
-                      >
-                        <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-foreground/10 font-mono text-caption font-semibold text-foreground">
-                          {i + 1}
-                        </span>
-                        <span>{sig}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </section>
-
-              {/* Imagery Direction & Media Placement + AI Prompt DNA */}
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <section className="flex flex-col justify-between rounded-[20px] border border-border/75 bg-card p-6">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <ImageIcon className="size-4 text-muted-foreground" />
-                      <h2 className="text-[15.5px] font-semibold tracking-[-0.2px] text-foreground">
-                        {t`Imagery style & placement rules`}
-                      </h2>
-                    </div>
-                    <div className="mt-3.5 space-y-2.5 text-body-sm leading-relaxed">
-                      {v3.imageryMedium ? (
-                        <div>
-                          <span className="font-semibold text-foreground">{t`Visual medium:`} </span>
-                          <span className="text-muted-foreground">{v3.imageryMedium}</span>
-                        </div>
-                      ) : null}
-                      {v3.imageryStyle ? (
-                        <div>
-                          <span className="font-semibold text-foreground">{t`Aesthetic blend:`} </span>
-                          <span className="text-muted-foreground">{v3.imageryStyle}</span>
-                        </div>
-                      ) : null}
-                      {Object.entries(v3.mediaPlacement).map(([role, desc]) => (
-                        <div key={role}>
-                          <span className="font-semibold text-foreground">{role}: </span>
-                          <span className="text-muted-foreground">{desc}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  {v3.imagePromptDna ? (
-                    <div className="mt-4 rounded-2xl border border-border/70 bg-muted/50 p-3.5">
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="text-caption font-semibold uppercase tracking-wide text-muted-foreground">
-                          {t`AI image style anchor (de-branded Prompt DNA)`}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyValue("prompt-dna", v3.imagePromptDna!)}
-                          className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-caption font-medium text-foreground shadow-2xs hover:bg-muted"
-                        >
-                          {copiedKey === "prompt-dna" ? (
-                            <Check className="size-3 text-emerald-600" />
-                          ) : (
-                            <Copy className="size-3" />
-                          )}
-                          <span>{copiedKey === "prompt-dna" ? t`Copied` : t`Copy`}</span>
-                        </button>
-                      </div>
-                      <p className="font-mono text-label leading-relaxed text-foreground/85">
-                        {v3.imagePromptDna}
-                      </p>
-                    </div>
-                  ) : null}
-                </section>
-
-                {/* Hero Cadence & Motion Choreography */}
-                <section className="space-y-4 rounded-[20px] border border-border/75 bg-card p-6">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-[15.5px] font-semibold tracking-[-0.2px] text-foreground">
-                        {t`Hero structure & section cadence`}
-                      </h2>
-                      <span className="rounded-full bg-muted px-2.5 py-0.5 font-mono text-caption text-muted-foreground">
-                        Motion Tier {v3.motionTier}
-                      </span>
-                    </div>
-                    <div className="mt-3 space-y-2 text-body-sm leading-relaxed">
-                      {v3.navPattern ? (
-                        <div>
-                          <span className="font-semibold text-foreground">{t`Navigation:`} </span>
-                          <span className="text-muted-foreground">{v3.navPattern}</span>
-                        </div>
-                      ) : null}
-                      {v3.heroArchetype ? (
-                        <div>
-                          <span className="font-semibold text-foreground">{t`Hero composition:`} </span>
-                          <span className="text-muted-foreground">{v3.heroArchetype}</span>
-                        </div>
-                      ) : null}
-                      {v3.sectionCadence.length > 0 ? (
-                        <ul className="mt-1.5 space-y-1 pl-4 text-muted-foreground list-disc">
-                          {v3.sectionCadence.map((step, idx) => (
-                            <li key={idx}>{step}</li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {Object.keys(v3.motionRules).length > 0 ? (
-                    <div className="border-t border-border/60 pt-4">
-                      <div className="mb-2 text-body-sm font-semibold text-foreground">
-                        {t`Motion choreography`}
-                        {v3.motionCharacter ? ` · ${v3.motionCharacter}` : ""}
-                      </div>
-                      <div className="space-y-1.5 text-body-sm leading-relaxed">
-                        {Object.entries(v3.motionRules).map(([k, val]) => (
-                          <div key={k}>
-                            <span className="font-semibold text-foreground">{k}: </span>
-                            <span className="text-muted-foreground">{val}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </section>
-              </div>
-            </div>
-          ) : (
+          {/* 4. Legacy overview (internal AI blueprints stay in DESIGN.md, hidden from user preview) */}
+          {!v3 && (asset.parsed.overview || asset.description) ? (
             <p className="max-w-3xl text-[14.5px] leading-[1.75] text-foreground/85">
               {asset.parsed.overview || asset.description}
             </p>
-          )}
+          ) : null}
 
           {/* 5. Grouped Color Swatches (Refero 6-column Editorial Grid) */}
           {(
@@ -1868,61 +1753,20 @@ export function DesignSystemVisualizerCard({
             );
           })()}
 
-          {/* 9. Craft Rules & Version History */}
-          {craftRows.length > 0 || (asset.versions.length > 1 && onRollbackVersion) ? (
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {craftRows.length > 0 ? (
-                <div className="rounded-[20px] border border-border/70 bg-card p-5">
-                  <h3 className="mb-3 text-body font-semibold text-foreground">{t`Craft Rules`}</h3>
-                  <div className="space-y-2">
-                    {craftRows.slice(0, 6).map((row) => (
-                      <div key={row.key} className="text-label">
-                        <span className="font-mono text-caption text-muted-foreground">
-                          {row.key}:{" "}
-                        </span>
-                        <span className="text-foreground">{row.value}</span>
-                      </div>
-                    ))}
+          {/* 9. Craft Rules */}
+          {craftRows.length > 0 ? (
+            <section className="rounded-[20px] border border-border/70 bg-card p-5">
+              <h3 className="mb-3 text-body font-semibold text-foreground">{t`Craft Rules`}</h3>
+              <div className="space-y-2">
+                {craftRows.slice(0, 6).map((row) => (
+                  <div key={row.key} className="text-label">
+                    <span className="font-mono text-caption text-muted-foreground">
+                      {row.key}:{" "}
+                    </span>
+                    <span className="text-foreground">{row.value}</span>
                   </div>
-                </div>
-              ) : null}
-
-              {asset.versions.length > 1 && onRollbackVersion ? (
-                <div className="rounded-[20px] border border-border/70 bg-card p-5">
-                  <h3 className="mb-3 text-body font-semibold text-foreground">
-                    {t`Version history (${asset.versions.length})`}
-                  </h3>
-                  <div className="space-y-2">
-                    {[...asset.versions].reverse().map((ver) => (
-                      <div
-                        key={ver.versionId}
-                        className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2 text-label"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-mono text-caption font-semibold">
-                            {ver.versionId}
-                          </span>
-                          <span className="ms-2 text-muted-foreground">{ver.note}</span>
-                        </div>
-                        {ver.versionId === asset.currentVersionId ? (
-                          <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-caption text-emerald-700 dark:text-emerald-300">
-                            {t`Current`}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => void onRollbackVersion(ver.versionId)}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-card px-2.5 py-1 text-caption font-medium text-foreground shadow-xs hover:opacity-80"
-                          >
-                            <RotateCcw className="size-3" />
-                            <span>{t`Rollback`}</span>
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
+                ))}
+              </div>
             </section>
           ) : null}
 

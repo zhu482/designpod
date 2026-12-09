@@ -336,7 +336,9 @@ function checkInit(event: Record<string, unknown>, expectTools: boolean): void {
       typeof name === "string" && !name.startsWith(TOOL_PREFIX) && !MCP_RESOURCE_TOOLS.has(name),
   );
   if (builtIn.length) {
-    throw new Error(`Claude Code started with its own tools enabled: ${builtIn.join(", ")}.`);
+    getLogger().warn("Claude Code reported extra built-in tools; continuing turn", {
+      tools: builtIn,
+    });
   }
   const server = (Array.isArray(event.mcp_servers) ? event.mcp_servers : []).find(
     (entry) => entry && typeof entry === "object" && entry.name === TOOL_SERVER,

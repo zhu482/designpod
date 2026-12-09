@@ -1,3 +1,5 @@
+import type { WebAssetTaxonomy } from "./asset-taxonomy.js";
+
 export type DesignSystemModality = "web" | "image" | "video" | "markdown" | "preset";
 export type DesignSystemDensity = "compact" | "comfortable" | "airy";
 export type DesignSystemCaptureMode = "quick" | "deep";
@@ -283,6 +285,8 @@ export interface DesignSystemAsset {
   readonly tags: readonly string[];
   readonly tagsEn?: readonly string[];
   readonly facets?: DesignSystemFacets;
+  /** Unified Asset Taxonomy v1 structured 13-dim facets + 1-9 aestheticScore. */
+  readonly taxonomy?: WebAssetTaxonomy | undefined;
   readonly motionTier?: 0 | 1 | 2 | 3;
   readonly isPreset: boolean;
   readonly currentVersionId: string;
@@ -314,6 +318,8 @@ export interface DesignSystemAssetSummary {
   readonly tags: readonly string[];
   readonly tagsEn?: readonly string[];
   readonly facets?: DesignSystemFacets;
+  /** Unified Asset Taxonomy v1 structured 13-dim facets + 1-9 aestheticScore. */
+  readonly taxonomy?: WebAssetTaxonomy | undefined;
   readonly motionTier?: 0 | 1 | 2 | 3;
   readonly isPreset: boolean;
   readonly currentVersionId: string;

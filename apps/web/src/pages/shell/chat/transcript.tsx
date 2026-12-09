@@ -785,6 +785,7 @@ export const Transcript = memo(function Transcript({
                 <div
                   data-message-id={message.id}
                   className={peerReceipt ? "relative" : "group/message relative hover:z-[1]"}
+                  style={{ contentVisibility: "auto", containIntrinsicSize: "auto 120px", contain: "layout style" }}
                 >
                   <div
                     className={

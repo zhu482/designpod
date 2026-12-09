@@ -1,16 +1,36 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+import {
+  listArtifactVersions,
+  recordArtifactVersion,
+  toCanvasVersionSnapshot,
+} from "@loom/engine/artifact-versions";
+import {
+  buildWebReferenceCraftBrief,
+  deriveWebAntiPatternRedLines,
+} from "@loom/engine/inspiration/web-grounding-core";
 import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
+import type {
+  HydratedInspirationReference,
+  LoomMediaCapabilities,
+  LoomMediaCapabilityTier,
+  LoomMediaTierPreference,
+  LoomVideoSlotSpec,
+  ReferenceFidelityTarget,
+  ResolvedArtifactVideoAsset,
+  WebDesignReferenceResolution,
+} from "@loom/engine/web-design";
 import {
   auditAiSlopSignals,
+  auditReferenceFidelity,
+  auditRenderedPresentationHtml,
   auditRenderedWebpageHtml,
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
   buildEmergencyGoldenSkeletonHtml,
-  buildSurgicalAuditRepairPrompt,
   extractVideoPosterAndFrames,
   formatHydratedReferencePromptBlock,
   hydrateInspirationReferences,
@@ -19,21 +39,40 @@ import {
   resolveEffectiveMediaTier,
   resolveMotionRecipe,
   retrieveWebDesignReference,
-  type HydratedInspirationReference,
-  type LoomMediaCapabilities,
-  type LoomMediaCapabilityTier,
-  type LoomMediaTierPreference,
-  type LoomVideoSlotSpec,
-  type ResolvedArtifactVideoAsset,
-  type WebDesignReferenceResolution,
 } from "@loom/engine/web-design";
 import type { AgentInputImage } from "@opendesignbot/adapter-kit";
 import type { RunContext } from "../assembly/run-context.js";
+import { auditAndPolishRenderedArtifact } from "./loom-design/artifact-visual-loop.js";
+import {
+  collectBrandImageReferencePaths,
+  extractDesignSystemMediaDna,
+  planBrandCoherentImageSpecs,
+} from "./loom-design/brand-media-director.js";
+import { resolveDesignPacketForArtifact } from "./loom-design/design-packet.js";
+import {
+  formatProjectConstitutionPromptBlock,
+  loadProjectConstitution,
+  persistProjectDesignSystemIfUnset,
+} from "./loom-design/project-constitution.js";
+import {
+  applySurgicalPatches,
+  buildSurgicalPatchPrompt,
+  parseArtifactEditMode,
+  parseSurgicalPatchBlocks,
+  SURGICAL_PATCH_INSTRUCTIONS,
+  shouldUseSurgicalPatch,
+} from "./loom-design/surgical-patch.js";
+import type { VisualEvaluationResult } from "./loom-design/visual-evaluator.js";
+import {
+  loadLocalImageFileBytes,
+  prepareDesignSystemReferenceImages,
+} from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   claimPrecreatedCanvasCard,
   getLoomServices,
   notifyLoomCanvasUpdated,
+  resolveLoomWorkspacePathForRun,
   resolveSmartCardTitle,
   resolveTargetProjectId,
   scopedKeyForRun,
@@ -454,8 +493,13 @@ export function buildLoomArtifactPrompt(input: {
   slides?: number;
   dataDir?: string;
   fastMode?: boolean;
+  projectConstitutionBlock?: string;
+  designPacketBlock?: string;
   designSystem?: { readonly name: string; readonly markdown: string };
   designSystemHasCoverImage?: boolean;
+  designSystemHasFullPageSlices?: boolean;
+  designSystemReferenceLabels?: readonly string[];
+  designSystemCraftBrief?: string;
   preResolvedRef?: WebDesignReferenceResolution;
   hydratedRefs?: readonly HydratedInspirationReference[];
   existingContent?: string;
@@ -509,19 +553,46 @@ export function buildLoomArtifactPrompt(input: {
       ].join("\n"),
     );
   } else {
+    const hasVisualReferenceAuthority =
+      hasExplicitL0DesignSystem ||
+      isL1VisualRef ||
+      Boolean(
+        input.designSystemHasCoverImage ||
+          input.designSystemHasFullPageSlices ||
+          input.hydratedRefs?.length,
+      );
+    const hasImageCapability = Boolean(
+      input.mediaCapabilities?.hasImage ||
+        input.generatedImages?.length ||
+        input.pendingImageSlots?.length,
+    );
+    const svgMediaRule = hasImageCapability
+      ? "3. 真图优先、严禁手绘大段 SVG：当前具备真实生图/素材能力，主视觉、场景、人物、产品与插画一律使用个人库真图或配图槽位 `data-loom-img-slot`；普通图标一律用 `<i data-loom-icon>`，**严禁手绘复杂或装饰性 SVG 插画/场景图**（仅精准数据图表或极简品牌几何标允许轻量 SVG）。"
+      : "3. 纯代码无图纪律、禁丑陋手绘 SVG：当前无生图模型，严禁用粗糙简笔画/大段手绘 SVG 冒充人物、建筑、产品或风景摄影——改用强字阶排版海报、真实可交互界面演示或结构化规格档案撑场面。";
+    const aestheticRule = hasVisualReferenceAuthority
+      ? "1. 审美优先级（用户明确要求 ＞ 绑定设计系统与参考图风格 ＞ 通用兜底）：色彩极性、字重张力、按钮数量、圆角与表面工艺**完全以本次绑定的设计系统与参考图为准**；**参考图里没有的眉标、副文或装饰绝不强行补回**，但参考长图被压缩的纵向间距要在真实网页里主动舒展呼吸感（如区块 `padding-block: clamp(72px, 8vw, 128px)`）。仍须守住去 AI 味底线（禁无理由紫蓝渐变/渐变字/霓虹光晕/彩底圆壳小图标泛滥/装饰脉冲圆点/Emoji 控件/虚构整数 `99.9% · 10,000+` 指标，示范数据用不整齐的真实数值与具体动作按钮）。"
+      : "1. 去 AI 模板化与反左右分栏惯性（无参考时兜底审美）：先从「满版图像压字 / 居中单一物件 / 画面即界面 / 满版巨型排字 / 通栏上下堆叠 / 网格拼贴 / 非对称图文」中选定首屏骨架再写文案，避免千篇一律的左右分栏 + 圆角卡片墙 + 彩底图标圆圈；优先「用块不用框」（留白与微明度分层）；中文主标题优先 `400/500` 纯色主字，示范数据采用不整齐真实业务数值与具体动词按钮，禁紫蓝跨色相渐变、渐变字、霓虹阴影、脉冲圆点、Emoji 图标及虚构 `99.9% / 10,000+` 指标。";
+
     lines.push(
       "输出形态：具备真实审美判断、清晰版式节奏与克制交互的响应式单页 HTML5 网页。",
       [
-        "核心工艺底线：",
-        "1. 去 AI 模板化：严禁满屏雷同的 `rounded-2xl border` 圆角小卡片墙，严禁「带点胶囊 + 双按钮 + 3 个 KPI 条」僵尸首屏；善用非对称栅格、1px 细线、大留白与 `4.5×–8×` 标题正文反差，首屏只留 **1 个主行动按钮**。",
-        "2. 克制视觉纪律：中文主标题用 `400/500` **纯色主文字**（严禁渐变文字、紫蓝/粉紫跨色相渐变、霓虹发光阴影、全大写科幻眉标、脉冲圆点、Emoji 图标及虚构 `99.9% / 10,000+` 指标）；全页锁 **2 个字重 + 1 条缓动曲线**；高对比度（严禁浅底白字），首屏立即可见不留透明坑。",
-        "3. 真图优先、禁假简笔画：有配图槽位时自然融入版式；纯代码无图模式下严禁用幼稚简笔画 SVG 冒充建筑、人物或场景摄影——改用超大排版海报、精密真实可交互界面或结构化规格档案撑场面。",
-        '4. 字体与图标规范：使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)` 与 `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>`；390px 移动端真重排、0px 横向溢出。',
+        "核心工艺与工程底线：",
+        aestheticRule,
+        "2. 工程与可读性硬门槛：高对比度（严禁浅底白字/深底黑字），首屏立即可见不留透明 `opacity: 0` 坑，至少包含 1 处真实可操作交互，390px 移动端真重排、0px 横向溢出。",
+        svgMediaRule,
+        '4. 字体与图标规范：使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)` 与 `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>`。',
       ].join("\n"),
     );
   }
 
   lines.push(`创作与修改要求：\n${input.prompt.trim()}`);
+
+  if (input.projectConstitutionBlock?.trim()) {
+    lines.push(input.projectConstitutionBlock.trim());
+  }
+  if (input.designPacketBlock?.trim()) {
+    lines.push(input.designPacketBlock.trim());
+  }
 
   if (refResolution) {
     if (isL1VisualRef && input.hydratedRefs && input.hydratedRefs.length > 0) {
@@ -589,15 +660,36 @@ export function buildLoomArtifactPrompt(input: {
     );
   }
 
+  // Visual grounding for ANY bound Design System (both explicit L0 specs and official full-site
+  // presets): explicitly declare hero cover + mid-page/footer fullpage slices and 13-dim craft brief.
+  if (
+    input.format !== "document" &&
+    input.designSystem &&
+    (input.designSystemHasCoverImage ||
+      input.designSystemHasFullPageSlices ||
+      input.designSystemCraftBrief)
+  ) {
+    const visualLines: string[] = [];
+    if (input.designSystemReferenceLabels && input.designSystemReferenceLabels.length > 0) {
+      visualLines.push(
+        `本次已同步附上「${input.designSystem.name}」的真实整站视觉参考图（请直接看图吸收首屏版式比例、中段区块节奏、卡片材质与页脚收口，仅替换品牌文案与业务数据，严禁照抄原图品牌/文案）：`,
+        ...input.designSystemReferenceLabels.map((lbl, idx) => `${idx + 1}. ${lbl}`),
+      );
+    }
+    if (input.designSystemCraftBrief) {
+      visualLines.push(input.designSystemCraftBrief);
+    }
+    if (visualLines.length > 0) {
+      lines.push(`[整站视觉与工艺落地锚点]\n${visualLines.join("\n")}`);
+    }
+  }
+
   // Only dump full DESIGN.md markdown when the user explicitly attached their own custom L0 brand spec
   // (auto-selected L2 presets already emit their crisp compact token anchor above without 330 lines of YAML bloat!).
   if (input.format !== "document" && hasExplicitL0DesignSystem && input.designSystem?.markdown) {
     const clippedSpec = input.designSystem.markdown.trim().slice(0, 14_000);
-    const coverInstruction = input.designSystemHasCoverImage
-      ? "\n注意：本次对话已同步附上该设计系统的真实视觉封面参考图——请直接看图吸收其首屏版式比例、留白节奏、表面明暗层次与材质质感（仅替换品牌文案与业务数据，绝不照抄原图文字）。"
-      : "";
     lines.push(
-      `[必须严格遵循的用户设计系统规范：${input.designSystem.name}]${coverInstruction}\n严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：\n\`\`\`markdown\n${clippedSpec}\n\`\`\``,
+      `[必须严格遵循的用户设计系统规范：${input.designSystem.name}]\n严格使用该规范中的主色、背景、卡片表面、字体、圆角与阴影纪律：\n\`\`\`markdown\n${clippedSpec}\n\`\`\``,
     );
   }
 
@@ -615,17 +707,32 @@ export function buildLoomArtifactPrompt(input: {
   return lines.join("\n\n");
 }
 
-function findExistingCardPath(
+function findExistingCardLayout(
   state: LoomCanvasRecord,
   cardId: string | undefined,
-): string | undefined {
-  if (!cardId) return undefined;
+): {
+  readonly path?: string;
+  readonly x?: number;
+  readonly y?: number;
+  readonly width?: number;
+  readonly height?: number;
+} {
+  if (!cardId) return {};
   const nodes = Array.isArray(state.workbenchBasicNodes)
     ? (state.workbenchBasicNodes as LoomCanvasRecord[])
     : [];
   const hit = nodes.find((node) => node && typeof node === "object" && node.id === cardId);
-  const path = hit && typeof hit.projectFilePath === "string" ? hit.projectFilePath.trim() : "";
-  return path || undefined;
+  if (!hit) return {};
+  const filePath = typeof hit.projectFilePath === "string" ? hit.projectFilePath.trim() : "";
+  return {
+    ...(filePath ? { path: filePath } : {}),
+    ...(typeof hit.x === "number" && Number.isFinite(hit.x) ? { x: hit.x } : {}),
+    ...(typeof hit.y === "number" && Number.isFinite(hit.y) ? { y: hit.y } : {}),
+    ...(typeof hit.width === "number" && Number.isFinite(hit.width) ? { width: hit.width } : {}),
+    ...(typeof hit.height === "number" && Number.isFinite(hit.height)
+      ? { height: hit.height }
+      : {}),
+  };
 }
 
 interface CompletedArtifactPayload {
@@ -636,6 +743,14 @@ interface CompletedArtifactPayload {
   readonly title: string;
   readonly format: LoomArtifactFormat;
   readonly mediaTier?: LoomMediaCapabilityTier;
+  readonly existingAssetsCount?: number;
+  readonly editModeUsed?: "surgical-patch" | "full";
+  readonly activeVersionId?: string;
+  readonly visualReview?: {
+    readonly score: number;
+    readonly passed: boolean;
+    readonly summary: string;
+  };
   readonly bytes: number;
   readonly elapsedMs: number;
 }
@@ -696,6 +811,11 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       ? Math.round(call.args.slides)
       : undefined;
   const preferredTier = parseArtifactMediaTier(call.args.media_tier);
+  const editMode = parseArtifactEditMode(call.args.edit_mode);
+  const targetSelector =
+    typeof call.args.target_selector === "string" && call.args.target_selector.trim()
+      ? call.args.target_selector.trim()
+      : undefined;
   const rawImageSpecs = format === "document" ? [] : parseArtifactImageSpecs(call.args.images);
   const rawVideoSpecs = format === "document" ? [] : parseArtifactVideoSpecs(call.args.videos);
   const imageSpecs = preferredTier === "code-only" ? [] : rawImageSpecs;
@@ -734,7 +854,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   if (!sourcePath && requestedCardId) {
     const snap = await canvasStore.getCanvasState(scoped.key, projectId).catch(() => null);
     if (snap?.state) {
-      sourcePath = findExistingCardPath(snap.state as LoomCanvasRecord, requestedCardId);
+      sourcePath = findExistingCardLayout(snap.state as LoomCanvasRecord, requestedCardId).path;
     }
   }
 
@@ -747,9 +867,22 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const defaultExt = format === "document" ? "md" : "html";
   const outputPath =
     requestedOutputPath ??
-    sourcePath ??
+    (requestedCardId ? sourcePath : undefined) ??
     pre?.filePath ??
     `${defaultDir}/${slugifyFilePart(initialTitle, format)}-${randomUUID().slice(0, 6)}.${defaultExt}`;
+
+  const placementX =
+    typeof call.args._placementX === "number" && Number.isFinite(call.args._placementX)
+      ? call.args._placementX
+      : undefined;
+  const placementY =
+    typeof call.args._placementY === "number" && Number.isFinite(call.args._placementY)
+      ? call.args._placementY
+      : undefined;
+  const upstreamCardId =
+    typeof call.args._upstreamCardId === "string" && call.args._upstreamCardId.trim()
+      ? call.args._upstreamCardId.trim()
+      : undefined;
 
   // Step 1: Immediately spawn or reuse the pure light-wave generating card (<20ms + SSE delta).
   let activeCardId = requestedCardId;
@@ -760,7 +893,11 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       title: initialTitle,
       kind: format,
       filePath: activeCardId ? sourcePath : undefined,
+      ...(typeof placementX === "number" ? { x: placementX } : {}),
+      ...(typeof placementY === "number" ? { y: placementY } : {}),
+      ...(upstreamCardId ? { upstreamNodeId: upstreamCardId } : {}),
       status: "generating",
+      statusText: "正在设计生成…",
       phase: pre || activeCardId ? "updated" : "creating",
     });
     activeCardId = spawned.nodeId;
@@ -786,13 +923,28 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const traceId = ctx.context?.traceId;
   const shutdownSignal = ctx.deps.shutdownSignal;
   const turnSignal = ctx.context?.signal;
+  const dataDir = ctx.deps.dataDir;
+  const workspacePath = resolveLoomWorkspacePathForRun(
+    dataDir,
+    spaceId,
+    botId,
+    ctx.thread?.groupId ?? null,
+  );
+  const projectConstitution = loadProjectConstitution(workspacePath, projectId);
+  const turnReferenceImages = ctx.state?.turnReferenceImages;
+  const modelSeesImages = Boolean(ctx.computer?.modelSeesImages);
+  const rawCallArgs = { ...call.args };
   const cardIdForJob = activeCardId!;
+  const effectiveRequestedDsId = requestedDesignSystemId ?? projectConstitution?.designSystemId;
+  const hasExplicitInspirationIds =
+    Array.isArray(rawCallArgs.inspiration_ids) &&
+    rawCallArgs.inspiration_ids.some((v) => typeof v === "string" && v.trim().length > 0);
   const initialPreResolvedRef =
-    format === "webpage" && !requestedDesignSystemId
+    format === "webpage" && !effectiveRequestedDsId && !hasExplicitInspirationIds
       ? retrieveWebDesignReference({
           prompt,
           title: initialTitle,
-          dataDir: ctx.deps.dataDir,
+          dataDir,
         })
       : undefined;
   const initialAutoMatchedDs = initialPreResolvedRef?.matchedDesignSystem
@@ -803,14 +955,30 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     : undefined;
 
   const executeGeneration = async (): Promise<CompletedArtifactPayload> => {
-    // Step 2: Hydrate optional DESIGN.md + optional existing file content.
+    // Step 2: Resolve Project Constitution, full Design Packet (assets + refs + brief) & DESIGN.md.
+    const designPacket = await resolveDesignPacketForArtifact({
+      callArgs: rawCallArgs,
+      scopedKey: scoped.key,
+      agentId: scoped.agentId,
+      dataDir,
+      canvasStore,
+      personalAssetStore: services.getPersonalAssetStore(scoped.spaceKey),
+      inspirationService: services.getInspirationService(),
+      projectConstitution,
+      turnReferenceImages,
+      queryText: `${initialTitle} ${prompt}`,
+    });
+    const effectiveDesignSystemId = designPacket.designSystemId ?? requestedDesignSystemId;
+    const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
+
     let designSystem: { readonly name: string; readonly markdown: string } | undefined;
     let designSystemAsset: DesignSystemAsset | undefined;
     let autoMatchedDesignSystem: { readonly id: string; readonly name: string } | undefined;
-    const dsStore = format !== "document" ? services.getDesignSystemStore(scoped.spaceKey) : undefined;
-    if (dsStore && requestedDesignSystemId) {
+    const dsStore =
+      format !== "document" ? services.getDesignSystemStore(scoped.spaceKey) : undefined;
+    if (dsStore && effectiveDesignSystemId) {
       try {
-        const asset = await dsStore.getWithMirror(requestedDesignSystemId);
+        const asset = await dsStore.getWithMirror(effectiveDesignSystemId);
         if (asset?.markdown?.trim()) {
           designSystemAsset = asset;
           designSystem = { name: asset.name, markdown: asset.markdown };
@@ -832,19 +1000,140 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       }
     }
 
-    // Step 2b: Kick off optional bespoke images IN PARALLEL WITH HTML streaming (zero 40s wait
-    // before the webpage starts growing!). As each image finishes, it streams straight into its
-    // `[data-loom-img-slot]` placeholder live on the canvas AND gets spliced into the final HTML.
+    // Preserve a pre-edit baseline snapshot (v1) on the first revision of an existing card
+    // so users can always roll back to the original version.
+    if (existingContent && sourcePath) {
+      try {
+        const existingManifest = await listArtifactVersions(canvasStore, scoped.key, cardIdForJob);
+        if (existingManifest.versions.length === 0) {
+          const baseline = await recordArtifactVersion(canvasStore, scoped.key, {
+            cardId: cardIdForJob,
+            targetPath: sourcePath,
+            content: existingContent,
+            source: "initial",
+            label: "修改前快照",
+          });
+          await upsertNodeOnCanvas(canvasStore, scoped.key, {
+            projectId,
+            cardId: cardIdForJob,
+            title: initialTitle,
+            kind: format,
+            filePath: sourcePath,
+            status: "generating",
+            statusText: "正在准备局部精修…",
+            versionEntry: toCanvasVersionSnapshot(baseline) as unknown as LoomCanvasRecord,
+            activeVersionId: baseline.id,
+            phase: "updated",
+          }).catch(() => undefined);
+        }
+      } catch {
+        // Non-blocking: version snapshotting never blocks artifact editing.
+      }
+    }
+
+    // Step 2b: Probe real-time media capabilities & resolve DESIGN.md BEFORE launching
+    // parallel brand-coherent image/video generation so auto-planned and explicit images inherit
+    // the exact palette, lighting mood, and staged personal brand/product reference photos.
+    let mediaCapabilities: LoomMediaCapabilities = {
+      hasImage: imageSpecs.length > 0,
+      hasVideo: videoSpecs.length > 0,
+    };
+    if (format !== "document") {
+      try {
+        await services.mediaReady;
+        const [catalog, mediaCfg] = await Promise.all([
+          Promise.resolve(getLoomMediaModelsCatalog()),
+          services.mediaService.getConfig(),
+        ]);
+        const isReady = (providerId: string): boolean => {
+          if (providerId === "codex" || providerId === "codex-cli") {
+            return Boolean(mediaCfg.cliStatus?.codex?.available);
+          }
+          if (providerId === "grok-cli") {
+            return Boolean(mediaCfg.cliStatus?.grok?.available);
+          }
+          return Boolean(mediaCfg.providers?.[providerId]?.configured);
+        };
+        const readyImages = catalog.image.filter((m) => isReady(m.provider));
+        const readyVideos = catalog.video.filter((m) => isReady(m.provider));
+        mediaCapabilities = {
+          hasImage: readyImages.length > 0 || imageSpecs.length > 0,
+          hasCutout: readyImages.length > 0,
+          hasVideo: readyVideos.length > 0 || videoSpecs.length > 0,
+        };
+      } catch {
+        // Non-blocking: fall back cleanly to code-only or image-only tier.
+      }
+    }
+    const effectiveMediaTier =
+      format === "document"
+        ? undefined
+        : resolveEffectiveMediaTier(mediaCapabilities, preferredTier);
+
+    const preResolvedRef =
+      format === "webpage"
+        ? !designSystem && initialPreResolvedRef
+          ? initialPreResolvedRef
+          : retrieveWebDesignReference({
+              prompt,
+              title: initialTitle,
+              dataDir,
+              explicitDesignSystem: designSystem,
+            })
+        : undefined;
+    // Respect explicit inspiration choices: when the orchestrating AI explicitly chose a web
+    // inspiration reference and NO Design System was bound, do NOT silently override its visual
+    // direction with an auto-matched Design System behind its back.
+    if (
+      !designSystemAsset &&
+      !hasExplicitInspirationIds &&
+      dsStore &&
+      preResolvedRef?.matchedDesignSystem?.id
+    ) {
+      try {
+        const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
+        if (autoAsset?.markdown?.trim()) {
+          designSystemAsset = autoAsset;
+          designSystem = { name: autoAsset.name, markdown: autoAsset.markdown };
+          autoMatchedDesignSystem = { id: autoAsset.id, name: autoAsset.name };
+        }
+      } catch {
+        // Non-blocking: fallback cleanly to compact preset tokens + L1 refs
+      }
+    }
+
+    const mediaDna = extractDesignSystemMediaDna(
+      designSystem?.markdown,
+      designPacket.designBriefText,
+    );
+    const brandImageRefs = collectBrandImageReferencePaths(designPacket.existingAssets);
+    const effectiveImageSpecs: readonly ArtifactImageSpec[] = process.env.VITEST
+      ? imageSpecs
+      : planBrandCoherentImageSpecs({
+          format,
+          prompt,
+          title: initialTitle,
+          explicitSpecs: imageSpecs,
+          existingAssets: designPacket.existingAssets,
+          hasImageProvider: Boolean(mediaCapabilities.hasImage),
+          effectiveMediaTier,
+          isRevision: Boolean(existingContent) && editMode !== "rewrite",
+          dna: mediaDna,
+        });
+
+    // Step 2c: Kick off bespoke / auto-planned images IN PARALLEL WITH HTML streaming (zero 40s wait
+    // before the webpage starts growing!). Each image inherits DESIGN.md palette & product reference
+    // photos, streams live into `[data-loom-img-slot]`, and splices cleanly into final HTML.
     const resolvedImages = new Map<string, string>();
     const launchedImageTasks: Array<{ readonly spec: ArtifactImageSpec; readonly taskId: string }> =
       [];
     const imageJobsPromise =
-      imageSpecs.length > 0 && format !== "document"
+      effectiveImageSpecs.length > 0 && format !== "document"
         ? (async () => {
             try {
               await services.mediaReady;
               await Promise.allSettled(
-                imageSpecs.map(async (spec) => {
+                effectiveImageSpecs.map(async (spec) => {
                   const task = await services.mediaService.generate({
                     agentId: scoped.key,
                     surface: "image",
@@ -852,8 +1141,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
                       rawPrompt: spec.prompt,
                       role: spec.role,
                       designSystemText: designSystem?.markdown,
+                      styleAnchor: mediaDna.styleAnchor,
                     }),
                     aspect: spec.aspectRatio ?? "16:9",
+                    ...(brandImageRefs.length > 0 ? { images: brandImageRefs } : {}),
                     projectId,
                   });
                   launchedImageTasks.push({ spec, taskId: task.taskId });
@@ -977,121 +1268,135 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     if (shouldWait && turnSignal) signalSources.push(turnSignal);
     const linkedSignal =
       signalSources.length === 1 ? signalSources[0]! : AbortSignal.any(signalSources);
-
-    // Probe real-time media capability tier so the motion router picks the strongest
-    // zero-degradation signature engine for full-media, image-only, or pure code-only setups.
-    let mediaCapabilities: LoomMediaCapabilities = {
-      hasImage: imageSpecs.length > 0,
-      hasVideo: videoSpecs.length > 0,
-    };
-    if (format !== "document") {
-      try {
-        await services.mediaReady;
-        const [catalog, mediaCfg] = await Promise.all([
-          Promise.resolve(getLoomMediaModelsCatalog()),
-          services.mediaService.getConfig(),
-        ]);
-        const isReady = (providerId: string): boolean => {
-          if (providerId === "codex" || providerId === "codex-cli") {
-            return Boolean(mediaCfg.cliStatus?.codex?.available);
-          }
-          if (providerId === "grok-cli") {
-            return Boolean(mediaCfg.cliStatus?.grok?.available);
-          }
-          return Boolean(mediaCfg.providers?.[providerId]?.configured);
-        };
-        const readyImages = catalog.image.filter((m) => isReady(m.provider));
-        const readyVideos = catalog.video.filter((m) => isReady(m.provider));
-        mediaCapabilities = {
-          hasImage: readyImages.length > 0 || imageSpecs.length > 0,
-          hasCutout: readyImages.length > 0,
-          hasVideo: readyVideos.length > 0 || videoSpecs.length > 0,
-        };
-      } catch {
-        // Non-blocking: fall back cleanly to code-only or image-only tier.
-      }
-    }
-    const effectiveMediaTier =
-      format === "document"
-        ? undefined
-        : resolveEffectiveMediaTier(mediaCapabilities, preferredTier);
-
-    const preResolvedRef =
-      format === "webpage"
-        ? !designSystem && initialPreResolvedRef
-          ? initialPreResolvedRef
-          : retrieveWebDesignReference({
-              prompt,
-              title: initialTitle,
-              dataDir: ctx.deps.dataDir,
-              explicitDesignSystem: designSystem,
-            })
-        : undefined;
-    if (!designSystemAsset && dsStore && preResolvedRef?.matchedDesignSystem?.id) {
-      try {
-        const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
-        if (autoAsset?.markdown?.trim()) {
-          designSystemAsset = autoAsset;
-          designSystem = { name: autoAsset.name, markdown: autoAsset.markdown };
-          autoMatchedDesignSystem = { id: autoAsset.id, name: autoAsset.name };
-        }
-      } catch {
-        // Non-blocking: fallback cleanly to compact preset tokens + L1 refs
-      }
-    }
     const webpageTrack = preResolvedRef?.track;
+    // Only skip auto web-inspiration hydration when the caller explicitly passed layout inspiration refs
+    // (attaching a personal logo/product photo must NOT block layout inspiration grounding!).
+    const hasExplicitLayoutRefs = designPacket.hydratedInspirationRefs.length > 0;
     const hydratedRefs =
-      preResolvedRef && preResolvedRef.inspirationRefs.length > 0 && !process.env.VITEST
+      !hasExplicitLayoutRefs &&
+      preResolvedRef &&
+      preResolvedRef.inspirationRefs.length > 0 &&
+      !process.env.VITEST
         ? await hydrateInspirationReferences(preResolvedRef.inspirationRefs, {
-            dataDir: ctx.deps.dataDir,
+            dataDir,
             maxRefs: 1,
-            fetchLiveUrl: true,
+            fetchLiveUrl: false,
           }).catch(() => [])
         : [];
     const referenceTurnImages: AgentInputImage[] = [];
+    const appendUniqueTurnImage = (img: AgentInputImage): void => {
+      if (img.data.byteLength === 0) return;
+      if (
+        referenceTurnImages.some(
+          (existing) =>
+            existing.name === img.name && existing.data.byteLength === img.data.byteLength,
+        )
+      ) {
+        return;
+      }
+      referenceTurnImages.push(img);
+    };
+
+    // Priority 1: Bound Design System intact full-page screenshot (NEVER crowded out by other assets)
     let hasDesignSystemCoverImage = false;
-    if (designSystemAsset?.coverImageUrl && dsStore) {
-      try {
-        const coverPath = process.env.VITEST
-          ? dsStore.resolveLocalMediaPath(designSystemAsset.coverImageUrl)
-          : await dsStore.resolveOrFetchLocalMediaPath(designSystemAsset.coverImageUrl);
-        if (coverPath) {
-          const ext = path.extname(coverPath).toLowerCase();
-          const coverMime =
-            ext === ".webp"
-              ? "image/webp"
-              : ext === ".png"
-                ? "image/png"
-                : ext === ".jpg" || ext === ".jpeg"
-                  ? "image/jpeg"
-                  : ext === ".gif"
-                    ? "image/gif"
-                    : null;
-          if (coverMime) {
-            const bytes = readFileSync(coverPath);
-            if (bytes.length > 0) {
-              referenceTurnImages.push({
-                name: path.basename(coverPath),
-                mimeType: coverMime,
+    let hasDesignSystemFullPageSlices = false;
+    let designSystemReferenceLabels: readonly string[] = [];
+    const dsRefImages: AgentInputImage[] = [];
+    if (designSystemAsset && dsStore) {
+      const dsVisuals = await prepareDesignSystemReferenceImages(dsStore, designSystemAsset, {
+        maxImages: 1,
+      });
+      hasDesignSystemCoverImage = dsVisuals.hasHeroCover;
+      hasDesignSystemFullPageSlices = dsVisuals.hasFullPageSlices;
+      designSystemReferenceLabels = dsVisuals.sliceLabels;
+      for (const img of dsVisuals.images) {
+        appendUniqueTurnImage(img);
+        dsRefImages.push(img);
+      }
+      // Automatic live-site fallback: if BOTH cover and fullpage images failed to load for a
+      // bound Design System that has a liveUrl, fall back to live URL hydration automatically
+      // (normal runs with healthy cover/fullpage slices never pay live-fetch latency).
+      if (!process.env.VITEST && dsVisuals.images.length === 0 && designSystemAsset.liveUrl) {
+        const liveFallback = await hydrateInspirationReferences(
+          [
+            {
+              id: designSystemAsset.id,
+              title: designSystemAsset.name,
+              scope: "full-site",
+              category: designSystemAsset.taxonomy?.pageType ?? "官网品牌",
+              styles: [...(designSystemAsset.taxonomy?.style ?? [])],
+              description: designSystemAsset.description,
+              liveUrl: designSystemAsset.liveUrl,
+              ...(designSystemAsset.taxonomy ? { taxonomy: designSystemAsset.taxonomy } : {}),
+            },
+          ],
+          { dataDir, maxRefs: 1, fetchLiveUrl: true },
+        ).catch(() => []);
+        const fallbackShot = liveFallback[0];
+        if (fallbackShot?.screenshotPath && fallbackShot.screenshotMimeType) {
+          try {
+            const bytes = readFileSync(fallbackShot.screenshotPath);
+            if (bytes.byteLength > 0) {
+              const fallbackImg: AgentInputImage = {
+                name: "ds-ref-live-fallback.png",
+                mimeType: fallbackShot.screenshotMimeType,
                 data: new Uint8Array(bytes),
-              });
+              };
+              appendUniqueTurnImage(fallbackImg);
+              dsRefImages.push(fallbackImg);
               hasDesignSystemCoverImage = true;
+              designSystemReferenceLabels = [
+                "`ds-ref-live-fallback.png`：原站实时兜底截图（缓存图不可用时自动回源抓取）",
+              ];
             }
+          } catch {
+            // Non-blocking fallback
           }
         }
-      } catch {
-        // Non-blocking: proceed with markdown tokens alone if cover unreadable
+      }
+    }
+
+    // Priority 2: Project Flagship Anchor Card screenshot (true Stitch-Loop visual baton across cards)
+    if (
+      projectConstitution?.anchorPreview &&
+      projectConstitution.anchorPreview.cardId !== cardIdForJob
+    ) {
+      const anchorBytes = loadLocalImageFileBytes(projectConstitution.anchorPreview.previewPath);
+      if (anchorBytes) {
+        appendUniqueTurnImage({
+          name: `project-anchor-${projectConstitution.anchorPreview.kind}.png`,
+          mimeType: "image/png",
+          data: anchorBytes,
+        });
+      }
+    }
+
+    // Priority 3: All user uploads, explicit reference_images, inspiration_ids & staged personal assets
+    for (const img of designPacket.referenceImages) {
+      appendUniqueTurnImage(img);
+    }
+
+    // Priority 4: Auto-hydrated layout inspiration refs (with liveUrl fallback if thumbnail missing)
+    if (
+      !process.env.VITEST &&
+      hydratedRefs.length > 0 &&
+      hydratedRefs.every((item) => !item.screenshotPath && Boolean(item.ref.liveUrl))
+    ) {
+      const liveRefRetry = await hydrateInspirationReferences(
+        hydratedRefs.map((h) => h.ref),
+        { dataDir, maxRefs: 1, fetchLiveUrl: true },
+      ).catch(() => []);
+      if (liveRefRetry.length > 0) {
+        hydratedRefs.splice(0, hydratedRefs.length, ...liveRefRetry);
       }
     }
     for (const item of hydratedRefs) {
-      if (referenceTurnImages.length >= 2) break;
       if (!item.screenshotPath || !item.screenshotMimeType) continue;
       const base = path.basename(item.screenshotPath);
-      if (referenceTurnImages.some((existing) => existing.name === base)) continue;
       try {
         const bytes = readFileSync(item.screenshotPath);
         if (bytes.length > 0) {
-          referenceTurnImages.push({
+          appendUniqueTurnImage({
             name: base,
             mimeType: item.screenshotMimeType,
             data: new Uint8Array(bytes),
@@ -1101,38 +1406,103 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         // Non-blocking: proceed without image bytes if cache unreadable
       }
     }
+
+    const rawPrimaryTax =
+      designSystemAsset?.taxonomy ??
+      designPacket.hydratedInspirationRefs[0]?.ref.taxonomy ??
+      hydratedRefs[0]?.ref.taxonomy;
+    const primaryRefTaxonomy =
+      rawPrimaryTax && (rawPrimaryTax.kind === "web" || rawPrimaryTax.kind === "design-system")
+        ? rawPrimaryTax
+        : undefined;
+    const primaryRefTitle =
+      designSystemAsset?.name ??
+      designPacket.hydratedInspirationRefs[0]?.ref.title ??
+      hydratedRefs[0]?.ref.title ??
+      initialTitle;
+    const referenceCraftBrief = primaryRefTaxonomy
+      ? buildWebReferenceCraftBrief(
+          {
+            title: primaryRefTitle,
+            scope: primaryRefTaxonomy.surfaceScope === "section-module" ? "module" : "full-site",
+            category: primaryRefTaxonomy.pageType ?? "",
+            styles: [...primaryRefTaxonomy.style],
+            description: primaryRefTaxonomy.visualSummary ?? designSystemAsset?.description ?? "",
+            ...(designSystemAsset?.liveUrl ? { liveUrl: designSystemAsset.liveUrl } : {}),
+            taxonomy: primaryRefTaxonomy,
+          },
+          {
+            hasBoundDesignSystem: Boolean(designSystemAsset),
+          },
+        )
+      : undefined;
+    const referenceRedLines = primaryRefTaxonomy
+      ? deriveWebAntiPatternRedLines(primaryRefTaxonomy)
+      : [];
+    const referenceCraftChecklist =
+      [
+        referenceCraftBrief,
+        referenceRedLines.length > 0 ? `反模式红线：${referenceRedLines.join("；")}` : undefined,
+      ]
+        .filter(Boolean)
+        .join("\n")
+        .trim() || undefined;
+    const referenceFidelityTarget: ReferenceFidelityTarget | undefined = (() => {
+      const tone =
+        primaryRefTaxonomy?.tone === "light" || primaryRefTaxonomy?.tone === "dark"
+          ? primaryRefTaxonomy.tone
+          : undefined;
+      const fontStyle = primaryRefTaxonomy?.fontStyle;
+      const surfaceCraft = primaryRefTaxonomy?.surfaceCraft;
+      const surfaceScope = primaryRefTaxonomy?.surfaceScope;
+      if (!tone && !fontStyle && !surfaceCraft && !surfaceScope) return undefined;
+      return {
+        referenceName: primaryRefTitle,
+        ...(tone ? { tone } : {}),
+        ...(fontStyle ? { fontStyle } : {}),
+        ...(surfaceCraft ? { surfaceCraft } : {}),
+        ...(surfaceScope ? { surfaceScope } : {}),
+      };
+    })();
+    const referenceCompareImages: AgentInputImage[] =
+      dsRefImages.length > 0 ? dsRefImages.slice(0, 2) : referenceTurnImages.slice(0, 2);
+
     const builtPrompt = buildLoomArtifactPrompt({
       format,
       title: initialTitle,
       prompt,
       slides,
-      dataDir: ctx.deps.dataDir,
+      dataDir,
+      ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
+      ...(designPacket.promptBlock ? { designPacketBlock: designPacket.promptBlock } : {}),
       designSystem,
       ...(hasDesignSystemCoverImage ? { designSystemHasCoverImage: true } : {}),
+      ...(hasDesignSystemFullPageSlices ? { designSystemHasFullPageSlices: true } : {}),
+      ...(designSystemReferenceLabels.length > 0 ? { designSystemReferenceLabels } : {}),
+      ...(referenceCraftBrief ? { designSystemCraftBrief: referenceCraftBrief } : {}),
       preResolvedRef,
       hydratedRefs,
       existingContent,
       mediaCapabilities,
       preferredTier,
-      ...(imageSpecs.length > 0 ? { pendingImageSlots: imageSpecs } : {}),
+      ...(effectiveImageSpecs.length > 0 ? { pendingImageSlots: effectiveImageSpecs } : {}),
       ...(videoSpecs.length > 0 ? { pendingVideoSlots: videoSpecs } : {}),
     });
 
     try {
-      const chunks: string[] = [];
-      let accumulated = "";
-      let doneText: string | undefined;
-      let lastStreamPushAt = 0;
-      let lastPushedHtmlLen = 0;
+      let extractedBody: string | null = null;
+      let usedSurgicalPatch = false;
+      let surgicalPatchCount = 0;
 
-      const maybePushStreamingPreview = async (force = false) => {
-        if (format === "document") return;
-        const now = Date.now();
-        if (!force && now - lastStreamPushAt < STREAM_PREVIEW_THROTTLE_MS) return;
-        const previewHtml = buildStreamingPreviewHtml(accumulated, resolvedImages, imageSpecs);
-        if (!previewHtml || (!force && previewHtml.length === lastPushedHtmlLen)) return;
-        lastStreamPushAt = now;
-        lastPushedHtmlLen = previewHtml.length;
+      const trySurgicalPatch = shouldUseSurgicalPatch({
+        existingContent,
+        editMode,
+        prompt,
+        targetSelector,
+        format,
+      });
+
+      if (trySurgicalPatch && existingContent) {
         await notifyLoomCanvasUpdated(ctx, {
           projectId,
           revision: 0,
@@ -1142,54 +1512,208 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           title: initialTitle,
           streamPatch: {
             cardId: cardIdForJob,
-            html: previewHtml,
+            statusText: "正在局部精修…",
           },
         }).catch(() => undefined);
-      };
 
-      for await (const event of runtime.run(
-        {
-          botId,
-          threadId: genRunId,
-          runId: genRunId,
-          model: runModel,
-          instructions:
-            format === "document" ? DOCUMENT_GENERATOR_INSTRUCTIONS : HTML_GENERATOR_INSTRUCTIONS,
-          prompt: builtPrompt,
-          ...(referenceTurnImages.length > 0 ? { currentTurnImages: referenceTurnImages } : {}),
-          history: [],
-          tools: [],
-          allowSilentEmpty: true,
-          usageOperationKind: "answer",
-        },
-        {
-          operationId: genRunId,
-          traceId: traceId ?? genRunId,
-          spaceId,
-          userId,
-          botId,
-          runId: genRunId,
-          signal: linkedSignal,
-        },
-      )) {
-        if (event.type === "text" && event.text) {
-          chunks.push(event.text);
-          accumulated += event.text;
-          await maybePushStreamingPreview(false);
-        } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
-          doneText = event.text;
+        // Load or quickly capture the current card's rendered screenshot so surgical edits
+        // inspect real visual state instead of editing HTML/CSS blind.
+        const patchTurnImages: AgentInputImage[] = [];
+        let hasCurrentPreviewImage = false;
+        if (format !== "document" && modelSeesImages && workspacePath) {
+          const previewDir = path.join(workspacePath, ".loom", "previews");
+          const currentShotPath = path.join(
+            previewDir,
+            format === "presentation"
+              ? `${cardIdForJob}-slide1.png`
+              : `${cardIdForJob}-desktop.png`,
+          );
+          let currentBytes = loadLocalImageFileBytes(currentShotPath);
+          if (!currentBytes && !process.env.VITEST) {
+            try {
+              mkdirSync(previewDir, { recursive: true });
+              if (format === "presentation") {
+                await auditRenderedPresentationHtml(existingContent, {
+                  coverScreenshotPath: currentShotPath,
+                  baseDir: workspacePath,
+                });
+              } else {
+                await auditRenderedWebpageHtml(existingContent, {
+                  desktopScreenshotPath: currentShotPath,
+                  checkMobile: false,
+                  checkTablet: false,
+                  baseDir: workspacePath,
+                });
+              }
+              currentBytes = loadLocalImageFileBytes(currentShotPath);
+            } catch {
+              // Non-blocking: proceed with source + reference images if headless capture fails.
+            }
+          }
+          if (currentBytes) {
+            hasCurrentPreviewImage = true;
+            patchTurnImages.push({
+              name: "current-card-rendered.png",
+              mimeType: "image/png",
+              data: currentBytes,
+            });
+          }
+        }
+        for (const refImg of referenceTurnImages) {
+          patchTurnImages.push(refImg);
+        }
+
+        const patchPrompt = buildSurgicalPatchPrompt({
+          format,
+          existingContent,
+          prompt,
+          targetSelector,
+          designBriefText: designPacket.designBriefText,
+          projectConstitutionBlock,
+          designSystemMarkdown: designSystem?.markdown,
+          referenceCraftChecklist,
+          hasCurrentPreviewImage,
+          hasReferenceImages: referenceTurnImages.length > 0,
+          existingAssets: designPacket.existingAssets,
+        });
+        const patchRunId = `loom-artifact-patch-${randomUUID()}`;
+        const patchChunks: string[] = [];
+        let patchDone: string | undefined;
+        for await (const event of runtime.run(
+          {
+            botId,
+            threadId: patchRunId,
+            runId: patchRunId,
+            model: runModel,
+            instructions: SURGICAL_PATCH_INSTRUCTIONS,
+            prompt: patchPrompt,
+            ...(modelSeesImages && patchTurnImages.length > 0
+              ? { currentTurnImages: patchTurnImages }
+              : {}),
+            history: [],
+            tools: [],
+            allowSilentEmpty: true,
+            usageOperationKind: "answer",
+          },
+          {
+            operationId: patchRunId,
+            traceId: traceId ?? patchRunId,
+            spaceId,
+            userId,
+            botId,
+            runId: patchRunId,
+            signal: linkedSignal,
+          },
+        )) {
+          if (event.type === "text" && event.text) {
+            patchChunks.push(event.text);
+          } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+            patchDone = event.text;
+          }
+        }
+
+        const patchRaw = patchChunks.join("").trim() ? patchChunks.join("") : (patchDone ?? "");
+        const parsedBlocks = parseSurgicalPatchBlocks(patchRaw);
+        if (parsedBlocks.length > 0) {
+          const applied = applySurgicalPatches(existingContent, parsedBlocks, format);
+          if (applied.appliedCount > 0) {
+            extractedBody = applied.content;
+            usedSurgicalPatch = true;
+            surgicalPatchCount = applied.appliedCount;
+          }
+        }
+        if (!extractedBody && patchRaw) {
+          const fallbackFull =
+            format === "document"
+              ? extractGeneratedDocumentMarkdown(patchRaw)
+              : extractGeneratedArtifactHtml(patchRaw);
+          if (fallbackFull) {
+            extractedBody = fallbackFull;
+          }
         }
       }
 
-      // Flush final streamed snapshot immediately while any remaining background media wraps up.
-      await maybePushStreamingPreview(true);
+      if (!extractedBody) {
+        const chunks: string[] = [];
+        let accumulated = "";
+        let doneText: string | undefined;
+        let lastStreamPushAt = 0;
+        let lastPushedHtmlLen = 0;
+
+        const maybePushStreamingPreview = async (force = false) => {
+          if (format === "document") return;
+          const now = Date.now();
+          if (!force && now - lastStreamPushAt < STREAM_PREVIEW_THROTTLE_MS) return;
+          const previewHtml = buildStreamingPreviewHtml(
+            accumulated,
+            resolvedImages,
+            effectiveImageSpecs,
+          );
+          if (!previewHtml || (!force && previewHtml.length === lastPushedHtmlLen)) return;
+          lastStreamPushAt = now;
+          lastPushedHtmlLen = previewHtml.length;
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId,
+            revision: 0,
+            nodeIds: [cardIdForJob],
+            phase: "streaming",
+            kind: format,
+            title: initialTitle,
+            streamPatch: {
+              cardId: cardIdForJob,
+              html: previewHtml,
+              statusText: "正在设计生成…",
+            },
+          }).catch(() => undefined);
+        };
+
+        for await (const event of runtime.run(
+          {
+            botId,
+            threadId: genRunId,
+            runId: genRunId,
+            model: runModel,
+            instructions:
+              format === "document" ? DOCUMENT_GENERATOR_INSTRUCTIONS : HTML_GENERATOR_INSTRUCTIONS,
+            prompt: builtPrompt,
+            ...(modelSeesImages && referenceTurnImages.length > 0
+              ? { currentTurnImages: referenceTurnImages }
+              : {}),
+            history: [],
+            tools: [],
+            allowSilentEmpty: true,
+            usageOperationKind: "answer",
+          },
+          {
+            operationId: genRunId,
+            traceId: traceId ?? genRunId,
+            spaceId,
+            userId,
+            botId,
+            runId: genRunId,
+            signal: linkedSignal,
+          },
+        )) {
+          if (event.type === "text" && event.text) {
+            chunks.push(event.text);
+            accumulated += event.text;
+            await maybePushStreamingPreview(false);
+          } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+            doneText = event.text;
+          }
+        }
+
+        // Flush final streamed snapshot immediately while any remaining background media wraps up.
+        await maybePushStreamingPreview(true);
+        const rawOutput = chunks.join("").trim() ? chunks.join("") : (doneText ?? "");
+        extractedBody =
+          format === "document"
+            ? extractGeneratedDocumentMarkdown(rawOutput)
+            : extractGeneratedArtifactHtml(rawOutput);
+      }
+
       await Promise.allSettled([imageJobsPromise, videoJobsPromise]);
 
-      const rawOutput = chunks.join("").trim() ? chunks.join("") : (doneText ?? "");
-      const extractedBody =
-        format === "document"
-          ? extractGeneratedDocumentMarkdown(rawOutput)
-          : extractGeneratedArtifactHtml(rawOutput);
       const safeExtractedBody =
         extractedBody ||
         (format === "webpage"
@@ -1208,7 +1732,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       }
       const withImagesBody =
         format !== "document" && resolvedImages.size > 0
-          ? injectResolvedImageSlotsIntoHtml(safeExtractedBody, resolvedImages, imageSpecs)
+          ? injectResolvedImageSlotsIntoHtml(safeExtractedBody, resolvedImages, effectiveImageSpecs)
           : safeExtractedBody;
       const withMediaBody =
         format !== "document" && resolvedVideos.size > 0
@@ -1224,74 +1748,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ).html
           : withMediaBody;
 
-      // Fast conditional visual audit + 1-pass surgical repair (only triggers when real error-level defects exist!)
-      if (format === "webpage" && extractedBody && !linkedSignal.aborted && !process.env.VITEST) {
-        try {
-          const audit = await auditRenderedWebpageHtml(generatedBody, { checkMobile: true });
-          const blockingErrors = audit.issues.filter((i) => i.severity === "error");
-          if (blockingErrors.length > 0 && !audit.skippedReason) {
-            const repairPrompt = buildSurgicalAuditRepairPrompt({
-              html: generatedBody,
-              issues: blockingErrors,
-              track: webpageTrack ?? "c-side-showcase",
-            });
-            const repairChunks: string[] = [];
-            let repairDone: string | undefined;
-            const repairAbort = new AbortController();
-            const repairTimer = setTimeout(() => repairAbort.abort(), 45_000);
-            try {
-              const repairRunId = `loom-artifact-repair-${randomUUID()}`;
-              for await (const event of runtime.run(
-                {
-                  botId,
-                  threadId: repairRunId,
-                  runId: repairRunId,
-                  model: runModel,
-                  instructions: HTML_GENERATOR_INSTRUCTIONS,
-                  prompt: repairPrompt,
-                  history: [],
-                  tools: [],
-                  allowSilentEmpty: true,
-                  usageOperationKind: "answer",
-                },
-                {
-                  operationId: repairRunId,
-                  traceId: traceId ?? repairRunId,
-                  spaceId,
-                  userId,
-                  botId,
-                  runId: repairRunId,
-                  signal: AbortSignal.any([linkedSignal, repairAbort.signal]),
-                },
-              )) {
-                if (event.type === "text" && event.text) repairChunks.push(event.text);
-                else if (
-                  event.type === "done" &&
-                  typeof event.text === "string" &&
-                  event.text.trim()
-                ) {
-                  repairDone = event.text;
-                }
-              }
-              const repairedRaw = repairChunks.join("").trim() || repairDone || "";
-              const repairedHtml = extractGeneratedArtifactHtml(repairedRaw);
-              if (repairedHtml) {
-                const postRepaired = await postProcessGeneratedWebpageHtml(repairedHtml, {
-                  designSystemText: designSystem?.markdown,
-                  track: webpageTrack,
-                }).catch(() => ({ html: repairedHtml }));
-                generatedBody = postRepaired.html;
-              }
-            } finally {
-              clearTimeout(repairTimer);
-            }
-          }
-        } catch {
-          // Non-blocking: never break artifact delivery if headless Chromium is unavailable.
+      // Persist locked or auto-matched DESIGN.md onto the Project Constitution (Stitch Loop baton)
+      if (format !== "document" && workspacePath) {
+        const lockedDs = designSystemAsset
+          ? { id: designSystemAsset.id, name: designSystemAsset.name }
+          : autoMatchedDesignSystem;
+        if (lockedDs) {
+          persistProjectDesignSystemIfUnset(workspacePath, projectId, lockedDs);
         }
       }
 
-      // Step 4: Save file + resolve final smart title + upgrade exact card in-place with SSE delta.
+      // Step 4a: Immediately publish interactive draft & record immutable version snapshot
+      // so the user can scroll/click/inspect right away while visual QA & polish run non-blockingly.
       const finalTitle = resolveSmartCardTitle({
         explicitTitle,
         filePath: outputPath,
@@ -1299,12 +1767,31 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         prompt,
         kind: format,
       });
-      const saved = await canvasStore.writeFile({
+      let saved = await canvasStore.writeFile({
         agentId: scoped.key,
         path: outputPath,
         text: generatedBody,
       });
-      const finished = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+      let activeVersionId: string | undefined;
+      let initialVersionEntry: LoomCanvasRecord | undefined;
+      try {
+        const initialRecord = await recordArtifactVersion(canvasStore, scoped.key, {
+          cardId: cardIdForJob,
+          targetPath: saved.path,
+          content: generatedBody,
+          source: usedSurgicalPatch ? "surgical-patch" : existingContent ? "rewrite" : "initial",
+          label: usedSurgicalPatch
+            ? `局部精修 (${surgicalPatchCount} 处)`
+            : existingContent
+              ? "重新生成"
+              : "初始生成",
+        });
+        activeVersionId = initialRecord.id;
+        initialVersionEntry = toCanvasVersionSnapshot(initialRecord) as unknown as LoomCanvasRecord;
+      } catch {
+        // Non-blocking: proceed even if version snapshot write fails.
+      }
+      let finished = await upsertNodeOnCanvas(canvasStore, scoped.key, {
         projectId,
         cardId: cardIdForJob,
         title: finalTitle,
@@ -1312,6 +1799,8 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         ...(format === "document" ? { content: generatedBody } : {}),
         filePath: saved.path,
         status: "done",
+        ...(initialVersionEntry ? { versionEntry: initialVersionEntry } : {}),
+        ...(activeVersionId ? { activeVersionId } : {}),
         phase: "updated",
       });
       await notifyLoomCanvasUpdated(ctx, {
@@ -1323,6 +1812,165 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         title: finalTitle,
         ...(finished.delta ? { delta: finished.delta } : {}),
       });
+
+      // Step 4b: Non-Blocking Progressive Visual QA & 1-Pass Surgical Polish.
+      // The card is already unlocked & interactive; a subtle bottom pill shows live polish progress
+      // and seamlessly hot-swaps v2 (keeping v1 in version history for 1-click before/after toggle).
+      let visualReview: VisualEvaluationResult | undefined;
+      if (
+        (format === "webpage" || format === "presentation") &&
+        extractedBody &&
+        !linkedSignal.aborted &&
+        !process.env.VITEST
+      ) {
+        try {
+          const loopResult = await auditAndPolishRenderedArtifact({
+            runtime,
+            runModel,
+            botId,
+            spaceId,
+            userId,
+            traceId,
+            signal: linkedSignal,
+            format,
+            html: generatedBody,
+            title: finalTitle,
+            userPrompt: prompt,
+            cardId: cardIdForJob,
+            projectId,
+            workspacePath: workspacePath ?? undefined,
+            designBrief: designPacket.designBriefText,
+            designSystemName: designSystem?.name,
+            designSystemMarkdown: designSystem?.markdown,
+            webpageTrack,
+            ...(referenceFidelityTarget ? { referenceFidelityTarget } : {}),
+            ...(referenceCraftChecklist ? { referenceCraftChecklist } : {}),
+            ...(referenceCompareImages.length > 0
+              ? { referenceImages: referenceCompareImages }
+              : {}),
+            embeddedAssetUrls: designPacket.existingAssets.map((a) => a.url),
+            onPhase: async (phase) => {
+              await notifyLoomCanvasUpdated(ctx, {
+                projectId,
+                revision: 0,
+                nodeIds: [cardIdForJob],
+                phase: "streaming",
+                kind: format,
+                title: finalTitle,
+                streamPatch: {
+                  cardId: cardIdForJob,
+                  statusText: phase === "polishing" ? "正在自动精修细节…" : "正在视觉体检…",
+                  polishPhase: "working",
+                },
+              }).catch(() => undefined);
+            },
+          });
+
+          visualReview = loopResult.visualReview;
+          if (loopResult.repaired) {
+            generatedBody = loopResult.html;
+            saved = await canvasStore.writeFile({
+              agentId: scoped.key,
+              path: outputPath,
+              text: generatedBody,
+            });
+            let polishedVersionEntry: LoomCanvasRecord | undefined;
+            let polishedVersionNum: number | undefined;
+            try {
+              const fixCount = Math.max(1, loopResult.defectCount);
+              const polishedRecord = await recordArtifactVersion(canvasStore, scoped.key, {
+                cardId: cardIdForJob,
+                targetPath: saved.path,
+                content: generatedBody,
+                source: "auto-polish",
+                label: "视觉自动精修",
+                summary: `自动优化 ${fixCount} 处视觉细节`,
+                ...(visualReview && !visualReview.skipped
+                  ? { visualScore: visualReview.score }
+                  : {}),
+                fixedCount: fixCount,
+              });
+              activeVersionId = polishedRecord.id;
+              polishedVersionNum = polishedRecord.version;
+              polishedVersionEntry = toCanvasVersionSnapshot(
+                polishedRecord,
+              ) as unknown as LoomCanvasRecord;
+            } catch {
+              // Non-blocking snapshot recording.
+            }
+            finished = await upsertNodeOnCanvas(canvasStore, scoped.key, {
+              projectId,
+              cardId: cardIdForJob,
+              title: finalTitle,
+              kind: format,
+              filePath: saved.path,
+              status: "done",
+              ...(polishedVersionEntry ? { versionEntry: polishedVersionEntry } : {}),
+              ...(activeVersionId ? { activeVersionId } : {}),
+              phase: "updated",
+            });
+            await notifyLoomCanvasUpdated(ctx, {
+              projectId: finished.projectId,
+              revision: finished.revision,
+              nodeIds: [finished.nodeId],
+              phase: "updated",
+              kind: format,
+              title: finalTitle,
+              ...(finished.delta ? { delta: finished.delta } : {}),
+            });
+            await notifyLoomCanvasUpdated(ctx, {
+              projectId,
+              revision: 0,
+              nodeIds: [cardIdForJob],
+              phase: "streaming",
+              kind: format,
+              title: finalTitle,
+              streamPatch: {
+                cardId: cardIdForJob,
+                statusText: polishedVersionNum
+                  ? `已自动精修 ${Math.max(1, loopResult.defectCount)} 处细节 · v${polishedVersionNum}`
+                  : `已自动精修 ${Math.max(1, loopResult.defectCount)} 处细节`,
+                polishPhase: "done",
+              },
+            }).catch(() => undefined);
+          } else if (loopResult.passedWithoutRepair) {
+            await notifyLoomCanvasUpdated(ctx, {
+              projectId,
+              revision: 0,
+              nodeIds: [cardIdForJob],
+              phase: "streaming",
+              kind: format,
+              title: finalTitle,
+              streamPatch: {
+                cardId: cardIdForJob,
+                statusText: "视觉自检通过",
+                polishPhase: "done",
+              },
+            }).catch(() => undefined);
+          } else {
+            await notifyLoomCanvasUpdated(ctx, {
+              projectId,
+              revision: 0,
+              nodeIds: [cardIdForJob],
+              phase: "streaming",
+              kind: format,
+              title: finalTitle,
+              streamPatch: { cardId: cardIdForJob, polishPhase: "clear" },
+            }).catch(() => undefined);
+          }
+        } catch {
+          // Non-blocking: never break artifact delivery if headless Chromium is unavailable.
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId,
+            revision: 0,
+            nodeIds: [cardIdForJob],
+            phase: "streaming",
+            kind: format,
+            title: finalTitle,
+            streamPatch: { cardId: cardIdForJob, polishPhase: "clear" },
+          }).catch(() => undefined);
+        }
+      }
 
       // Step 5: If any slow image or video task still hasn't finished past initial wait budget,
       // attach a non-blocking late-backfill watcher that splices each completed asset (and extracted
@@ -1409,7 +2057,13 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         }
       }
 
-      const staticSlopWarnings = format === "webpage" ? auditAiSlopSignals(generatedBody) : [];
+      const staticSlopWarnings =
+        format === "webpage"
+          ? [
+              ...auditAiSlopSignals(generatedBody),
+              ...auditReferenceFidelity(generatedBody, referenceFidelityTarget),
+            ]
+          : [];
 
       return {
         ok: true,
@@ -1420,6 +2074,20 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         format,
         ...(autoMatchedDesignSystem ? { matchedDesignSystem: autoMatchedDesignSystem } : {}),
         ...(effectiveMediaTier ? { mediaTier: effectiveMediaTier } : {}),
+        ...(designPacket.existingAssets.length > 0
+          ? { existingAssetsCount: designPacket.existingAssets.length }
+          : {}),
+        editModeUsed: usedSurgicalPatch ? "surgical-patch" : "full",
+        ...(activeVersionId ? { activeVersionId } : {}),
+        ...(visualReview && !visualReview.skipped
+          ? {
+              visualReview: {
+                score: visualReview.score,
+                passed: visualReview.passed,
+                summary: visualReview.summary,
+              },
+            }
+          : {}),
         ...(staticSlopWarnings.length > 0
           ? {
               auditWarnings: staticSlopWarnings.map((issue) => ({

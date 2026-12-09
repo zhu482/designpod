@@ -46,6 +46,14 @@ export interface AcpAgentDescriptor {
    */
   allowedOwnTools?: readonly string[];
   /**
+   * When `allowedOwnTools` is set and a CLI still executes a non-allowlisted built-in tool without
+   * waiting for `session/request_permission` (e.g. due to inherited user settings or newly added
+   * CLI tools after an upgrade), whether to hard-abort the entire turn with `OwnToolUseError`.
+   * Defaults to `true` for strict callers; local personal CLIs set `false` so permission requests
+   * are still politely rejected while unexpected built-in tool notifications never kill the turn.
+   */
+  abortOnOwnTool?: boolean;
+  /**
    * Whether a cancelled/aborted turn may keep the CLI's ACP process parked warm for the next turn.
    * Defaults to true; CLIs whose ACP session state corrupts after `session/cancel` set this to false.
    */

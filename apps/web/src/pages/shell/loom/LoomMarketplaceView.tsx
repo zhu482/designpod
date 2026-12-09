@@ -64,6 +64,7 @@ import {
 import { connectMcpOauth } from "../../../lib/integrations/mcp-connect";
 import {
   assignLoomSkillToBots,
+  fetchAssistantsCatalog,
   fetchOfficialSkillsCatalog,
   getLoomBotSkills,
 } from "../../../lib/loom/loom-api-client";
@@ -283,7 +284,7 @@ export function LoomMarketplaceView({
   onOpenBot: (bot: Bot) => void;
   onUseSkill?: (payload: UseLoomSkillPayload) => void;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const shellTopBar = useShellTopBar();
   const rpc = useSpaceRpc();
   const queries = useSpaceQueries();
@@ -318,19 +319,12 @@ export function LoomMarketplaceView({
   const [creatingAssistantId, setCreatingAssistantId] = useState<string | null>(null);
   const [templateError, setTemplateError] = useState<string | null>(null);
 
-  // Assign randomized Croodles BotAvatar presets once per mount
-  // so every digital employee displays a distinct Loom Croodles avatar.
-  const randomAvatarSpec = useMemo(() => {
-    const shuffledColors = shuffleCopy([...CROODLES_TOP_COLORS, "#FF5EB1", "#1CC3B0"]);
-    const curatedColorById = new Map<string, string>();
-    LOOM_CURATED_ASSISTANTS.forEach((assistant, idx) => {
-      curatedColorById.set(
-        assistant.id,
-        buildRandomBotAvatarValue(shuffledColors, `curated-${assistant.id}`, idx),
-      );
-    });
-    return { shuffledColors, curatedColorById };
-  }, []);
+  // Assign randomized Croodles BotAvatar palette once per mount so every
+  // built-in or remotely added CDN assistant gets a distinct Loom Croodles avatar.
+  const shuffledAvatarColors = useMemo(
+    () => shuffleCopy([...CROODLES_TOP_COLORS, "#FF5EB1", "#1CC3B0"]),
+    [],
+  );
 
   const [skillScope, setSkillScope] = useState<SkillScopeTab>("official");
   const [mineSkillTab, setMineSkillTab] = useState<MineSkillSubTab>("created");
@@ -415,6 +409,29 @@ export function LoomMarketplaceView({
     officialSkillsQuery.data && officialSkillsQuery.data.items.length > 0
       ? officialSkillsQuery.data.items
       : LOOM_CURATED_SKILLS;
+
+  const assistantsQuery = useQuery({
+    queryKey: ["loom", "assistants", "catalog", i18n.locale],
+    queryFn: () => fetchAssistantsCatalog(),
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+  const curatedAssistants =
+    assistantsQuery.data && assistantsQuery.data.items.length > 0
+      ? assistantsQuery.data.items
+      : LOOM_CURATED_ASSISTANTS;
+
+  const curatedColorById = useMemo(() => {
+    const map = new Map<string, string>();
+    curatedAssistants.forEach((assistant, idx) => {
+      map.set(
+        assistant.id,
+        buildRandomBotAvatarValue(shuffledAvatarColors, `curated-${assistant.id}`, idx),
+      );
+    });
+    return map;
+  }, [curatedAssistants, shuffledAvatarColors]);
 
   const templatesQuery = useQuery({
     ...queries.bots.templates.queryOptions(),
@@ -643,7 +660,7 @@ export function LoomMarketplaceView({
 
   const filteredCuratedAssistants = useMemo(() => {
     const q = assistantQuery.trim().toLowerCase();
-    return LOOM_CURATED_ASSISTANTS.filter((assistant) => {
+    return curatedAssistants.filter((assistant) => {
       if (assistantFilter === "verified" && !assistant.verified) return false;
       if (assistantFilter === "public" && !assistant.public) return false;
       if (assistantRole !== "all" && assistant.role !== assistantRole) return false;
@@ -655,7 +672,7 @@ export function LoomMarketplaceView({
         assistant.tags.some((tag) => tag.toLowerCase().includes(q))
       );
     });
-  }, [assistantFilter, assistantRole, assistantQuery]);
+  }, [curatedAssistants, assistantFilter, assistantRole, assistantQuery]);
 
   const filteredTemplates = useMemo(() => {
     if (assistantFilter === "public") return [];
@@ -707,7 +724,7 @@ export function LoomMarketplaceView({
 
   const totalAppsCount =
     LOOM_CURATED_APPS.length + extraCatalogItems.length + connectorPlugins.length;
-  const totalAssistantsCount = LOOM_CURATED_ASSISTANTS.length + templates.length;
+  const totalAssistantsCount = curatedAssistants.length + templates.length;
   const totalSkillsCount = officialSkills.length;
 
   async function handleConnectCuratedApp(app: LoomCuratedApp) {
@@ -789,7 +806,7 @@ export function LoomMarketplaceView({
     }
     setCreatingAssistantId(assistant.id);
     setTemplateError(null);
-    const assignedColor = randomAvatarSpec.curatedColorById.get(assistant.id);
+    const assignedColor = curatedColorById.get(assistant.id);
     try {
       const bot = await rpc.bots.create({
         name: assistant.name,
@@ -1179,9 +1196,7 @@ export function LoomMarketplaceView({
         <aside className="flex w-56 shrink-0 flex-col justify-between border-e border-border/50 bg-card/65 p-3 backdrop-blur-md">
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between px-1.5 pt-1">
-              <h1 className="text-heading3 font-semibold text-foreground">
-                {t`Marketplace`}
-              </h1>
+              <h1 className="text-heading3 font-semibold text-foreground">{t`Marketplace`}</h1>
               <span className="rounded-full bg-card/85 px-2 py-0.5 font-mono text-caption tabular-nums text-muted-foreground">
                 3
               </span>
@@ -1518,7 +1533,10 @@ export function LoomMarketplaceView({
 
                 {/* Main 3-Column Connector Directory Grid */}
                 {filteredCuratedApps.length > 0 ? (
-                  <section aria-label={t`Available apps and MCP services`} className="flex flex-col gap-3">
+                  <section
+                    aria-label={t`Available apps and MCP services`}
+                    className="flex flex-col gap-3"
+                  >
                     <div className="flex items-center justify-between">
                       <h3 className="text-body font-semibold text-foreground">
                         {appScope === "connected" ? t`Connected Apps` : t`All Connectors`}
@@ -1595,7 +1613,11 @@ export function LoomMarketplaceView({
                                   <Plus className="size-3.5" />
                                 )}
                                 <span>
-                                  {connecting ? t`Connecting…` : connected ? t`Connected` : t`Connect`}
+                                  {connecting
+                                    ? t`Connecting…`
+                                    : connected
+                                      ? t`Connected`
+                                      : t`Connect`}
                                 </span>
                               </button>
                             </div>
@@ -1837,9 +1859,7 @@ export function LoomMarketplaceView({
                       const installed = Boolean(matchedBot);
                       const busy = creatingAssistantId === assistant.id;
                       const avatarColor =
-                        matchedBot?.color ||
-                        randomAvatarSpec.curatedColorById.get(assistant.id) ||
-                        "";
+                        matchedBot?.color || curatedColorById.get(assistant.id) || "";
                       const avatarIdentity = matchedBot?.id || `curated-${assistant.id}`;
                       return (
                         <article
@@ -1931,9 +1951,9 @@ export function LoomMarketplaceView({
                       const avatarColor =
                         matchedBot?.color ||
                         buildRandomBotAvatarValue(
-                          randomAvatarSpec.shuffledColors,
+                          shuffledAvatarColors,
                           `template-${template.id}`,
-                          LOOM_CURATED_ASSISTANTS.length + index,
+                          curatedAssistants.length + index,
                         );
                       const avatarIdentity = matchedBot?.id || `template-${template.id}`;
                       return (
@@ -2018,7 +2038,11 @@ export function LoomMarketplaceView({
 
             {/* TAB 3: SKILLS — Official & Mine Visual Skill Gallery */}
             {activeTab === "skills" ? (
-              <section role="tabpanel" aria-label={t`Design Skills`} className="flex flex-col gap-6">
+              <section
+                role="tabpanel"
+                aria-label={t`Design Skills`}
+                className="flex flex-col gap-6"
+              >
                 {/* Hero Header & Top 2-Tab Scope Switcher (Official / Mine) */}
                 <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
                   <div className="flex flex-col gap-1.5">
@@ -2332,7 +2356,9 @@ export function LoomMarketplaceView({
                                     ) : (
                                       <Plus className="size-3.5" />
                                     )}
-                                    <span>{busy ? t`Processing…` : enabled ? t`Installed` : t`Install`}</span>
+                                    <span>
+                                      {busy ? t`Processing…` : enabled ? t`Installed` : t`Install`}
+                                    </span>
                                   </button>
                                   {onUseSkill ? (
                                     <button

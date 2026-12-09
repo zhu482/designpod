@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
-import { emitLoomCanvasEvent } from '../platform/canvas-event-bus';
+import { describe, expect, it, vi } from "vitest";
+import { emitLoomCanvasEvent } from "../platform/canvas-event-bus";
 import {
-  PROGRESSIVE_IFRAME_SHELL_HTML,
   morphProgressiveDocument,
+  PROGRESSIVE_IFRAME_SHELL_HTML,
   progressiveHtmlStreamStore,
-} from './progressive-html-morph';
+} from "./progressive-html-morph";
 
 function createLiveIframeDoc(): Document {
   const parser = new DOMParser();
-  return parser.parseFromString(PROGRESSIVE_IFRAME_SHELL_HTML, 'text/html');
+  return parser.parseFromString(PROGRESSIVE_IFRAME_SHELL_HTML, "text/html");
 }
 
-describe('Idiomorph Progressive Webpage Preview', () => {
-  it('morphs streamed HTML sections incrementally while preserving existing DOM node identity (zero flicker)', () => {
+describe("Idiomorph Progressive Webpage Preview", () => {
+  it("morphs streamed HTML sections incrementally while preserving existing DOM node identity (zero flicker)", () => {
     const doc = createLiveIframeDoc();
 
     // Chunk 1: <style> + Hero header
@@ -23,37 +23,45 @@ describe('Idiomorph Progressive Webpage Preview', () => {
     const r1 = morphProgressiveDocument(doc, chunk1);
     expect(r1.addedElements).toBeGreaterThan(0);
 
-    const heroNode = doc.getElementById('hero');
+    const heroNode = doc.getElementById("hero");
     expect(heroNode).not.toBeNull();
-    expect(heroNode?.getAttribute('data-loom-grow')).toBe('1');
-    expect(doc.head.querySelector('style[data-loom-stream-style="1"]')?.textContent).toContain('#faf8f5');
+    expect(heroNode?.getAttribute("data-loom-grow")).toBe("1");
+    expect(doc.head.querySelector('style[data-loom-stream-style="1"]')?.textContent).toContain(
+      "#faf8f5",
+    );
 
     // Parallel image finishes while HTML is still streaming -> fades into hero slot
     const rImg = morphProgressiveDocument(doc, chunk1, {
-      hero: '/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png',
+      hero: "/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png",
     });
     expect(rImg.appliedImages).toBe(1);
     const slotEl = doc.querySelector('[data-loom-img-slot="hero"]');
-    expect(slotEl?.getAttribute('data-loom-img-loaded')).toBe('true');
-    const loadedImg = slotEl?.querySelector('img[data-loom-slot-img="1"]') as HTMLImageElement | null;
-    expect(loadedImg?.getAttribute('src')).toBe('/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png');
+    expect(slotEl?.getAttribute("data-loom-img-loaded")).toBe("true");
+    const loadedImg = slotEl?.querySelector(
+      'img[data-loom-slot-img="1"]',
+    ) as HTMLImageElement | null;
+    expect(loadedImg?.getAttribute("src")).toBe(
+      "/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png",
+    );
 
     // Chunk 2: Timeline section streams in + partial unclosed script at tail
     const chunk2 = `${chunk1}
       <section id="timeline"><h2>历史时间线</h2><p>1107 年弗拉芒织工将矮腿牧牛犬带入威尔士。</p></section>
       <script>console.log("partial unclosed`;
     morphProgressiveDocument(doc, chunk2, {
-      hero: '/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png',
+      hero: "/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png",
     });
 
     // CRITICAL: Original hero DOM node & loaded <img> are strictly the SAME live objects (zero reload/flicker!)
-    expect(doc.getElementById('hero')).toBe(heroNode);
-    expect(doc.querySelector('[data-loom-img-slot="hero"] img[data-loom-slot-img="1"]')).toBe(loadedImg);
+    expect(doc.getElementById("hero")).toBe(heroNode);
+    expect(doc.querySelector('[data-loom-img-slot="hero"] img[data-loom-slot-img="1"]')).toBe(
+      loadedImg,
+    );
     // New section grew in smoothly and scripts were stripped cleanly
-    const timelineNode = doc.getElementById('timeline');
+    const timelineNode = doc.getElementById("timeline");
     expect(timelineNode).not.toBeNull();
-    expect(timelineNode?.getAttribute('data-loom-grow')).toBe('1');
-    expect(doc.querySelectorAll('script')).toHaveLength(0);
+    expect(timelineNode?.getAttribute("data-loom-grow")).toBe("1");
+    expect(doc.querySelectorAll("script")).toHaveLength(0);
 
     // Chunk 3: Footer arrives -> both hero and timeline keep exact node identity
     const chunk3 = `${chunk1}
@@ -61,53 +69,112 @@ describe('Idiomorph Progressive Webpage Preview', () => {
       <footer id="foot">Canine Folio · 2026</footer>
     </body></html>`;
     morphProgressiveDocument(doc, chunk3, {
-      hero: '/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png',
+      hero: "/api/loom/files/agent/bot-1/outputs/images/corgi-hero.png",
     });
-    expect(doc.getElementById('hero')).toBe(heroNode);
-    expect(doc.getElementById('timeline')).toBe(timelineNode);
-    expect(doc.getElementById('foot')?.textContent).toContain('Canine Folio');
+    expect(doc.getElementById("hero")).toBe(heroNode);
+    expect(doc.getElementById("timeline")).toBe(timelineNode);
+    expect(doc.getElementById("foot")?.textContent).toContain("Canine Folio");
   });
 
-  it('routes loom:canvas-refresh-now streaming patches per cardId and auto-clears on terminal update', () => {
-    const cardA = 'basic-page-stream-a';
-    const cardB = 'basic-page-stream-b';
+  it("routes loom:canvas-refresh-now streaming patches per cardId and auto-clears on terminal update", () => {
+    const cardA = "basic-page-stream-a";
+    const cardB = "basic-page-stream-b";
     const listenerA = vi.fn();
     const listenerB = vi.fn();
     const unsubA = progressiveHtmlStreamStore.subscribe(cardA, listenerA);
     const unsubB = progressiveHtmlStreamStore.subscribe(cardB, listenerB);
 
     try {
-      emitLoomCanvasEvent('loom:canvas-refresh-now', {
-        phase: 'streaming',
+      emitLoomCanvasEvent("loom:canvas-refresh-now", {
+        phase: "streaming",
         nodeIds: [cardA],
         streamPatch: {
           cardId: cardA,
-          html: '<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><h1>Stream A</h1></body></html>',
+          html: "<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><h1>Stream A</h1></body></html>",
         },
       });
       expect(listenerA).toHaveBeenCalledTimes(1);
       expect(listenerB).toHaveBeenCalledTimes(0);
-      expect(progressiveHtmlStreamStore.get(cardA)?.html).toContain('Stream A');
+      expect(progressiveHtmlStreamStore.get(cardA)?.html).toContain("Stream A");
 
-      emitLoomCanvasEvent('loom:canvas-refresh-now', {
-        phase: 'streaming',
+      emitLoomCanvasEvent("loom:canvas-refresh-now", {
+        phase: "streaming",
         nodeIds: [cardA],
         streamPatch: {
           cardId: cardA,
-          imageSlot: { slot: 'hero', url: '/api/loom/files/agent/bot/hero.png' },
+          imageSlot: { slot: "hero", url: "/api/loom/files/agent/bot/hero.png" },
         },
       });
-      expect(progressiveHtmlStreamStore.get(cardA)?.imageSlots.hero).toBe('/api/loom/files/agent/bot/hero.png');
+      expect(progressiveHtmlStreamStore.get(cardA)?.imageSlots.hero).toBe(
+        "/api/loom/files/agent/bot/hero.png",
+      );
 
       // Terminal commit clears ephemeral streaming state automatically
-      emitLoomCanvasEvent('loom:canvas-refresh-now', {
-        phase: 'updated',
+      emitLoomCanvasEvent("loom:canvas-refresh-now", {
+        phase: "updated",
         nodeIds: [cardA],
       });
       expect(progressiveHtmlStreamStore.get(cardA)).toBeUndefined();
     } finally {
       unsubA();
       unsubB();
+    }
+  });
+
+  it("tracks non-blocking polish status across updated commits until done or cleared", () => {
+    const cardId = "basic-page-polish-1";
+    const listener = vi.fn();
+    const unsub = progressiveHtmlStreamStore.subscribePolishingStatus(cardId, listener);
+
+    try {
+      emitLoomCanvasEvent("loom:canvas-refresh-now", {
+        phase: "streaming",
+        nodeIds: [cardId],
+        streamPatch: {
+          cardId,
+          statusText: "正在视觉体检…",
+          polishPhase: "working",
+        },
+      });
+      expect(progressiveHtmlStreamStore.getPolishingStatus(cardId)).toMatchObject({
+        text: "正在视觉体检…",
+        phase: "working",
+      });
+
+      // Card draft commit (`updated`) must NOT prematurely wipe active polishing badge
+      emitLoomCanvasEvent("loom:canvas-refresh-now", {
+        phase: "updated",
+        nodeIds: [cardId],
+      });
+      expect(progressiveHtmlStreamStore.getPolishingStatus(cardId)?.phase).toBe("working");
+
+      emitLoomCanvasEvent("loom:canvas-refresh-now", {
+        phase: "streaming",
+        nodeIds: [cardId],
+        streamPatch: {
+          cardId,
+          statusText: "已自动精修 2 处细节 · v2",
+          polishPhase: "done",
+        },
+      });
+      expect(progressiveHtmlStreamStore.getPolishingStatus(cardId)).toMatchObject({
+        text: "已自动精修 2 处细节 · v2",
+        phase: "done",
+      });
+
+      emitLoomCanvasEvent("loom:canvas-refresh-now", {
+        phase: "streaming",
+        nodeIds: [cardId],
+        streamPatch: {
+          cardId,
+          polishPhase: "clear",
+        },
+      });
+      expect(progressiveHtmlStreamStore.getPolishingStatus(cardId)).toBeUndefined();
+      expect(listener).toHaveBeenCalledTimes(3);
+    } finally {
+      progressiveHtmlStreamStore.clearPolishingStatus(cardId);
+      unsub();
     }
   });
 });

@@ -12,7 +12,10 @@ export function isTimelineManifestPath(filePath: string): boolean {
 
 export function videoDisplayName(filePath: string, locale?: string | null): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
-  return leaf.replace(/(\.timeline\.json|\.[^.]+)$/i, "") || pickLocaleText(locale, "未命名视频", "Untitled Video");
+  return (
+    leaf.replace(/(\.timeline\.json|\.[^.]+)$/i, "") ||
+    pickLocaleText(locale, "未命名视频", "Untitled Video")
+  );
 }
 
 function stablePathHash(raw: string): string {
@@ -30,22 +33,24 @@ export function videoProjectIdForPath(agentId: string, filePath: string): string
 }
 
 export function timelineManifestPathForNode(nodeId: string): string {
-  const safeId = nodeId
-    .trim()
-    .replace(/[^A-Za-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64) || "timeline";
+  const safeId =
+    nodeId
+      .trim()
+      .replace(/[^A-Za-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "timeline";
   return `.loom/video-edits/timeline-${safeId}.timeline.json`;
 }
 
 export function videoProjectJsonPath(filePath: string): string {
   const normalized = filePath.replace(/\\/g, "/").trim();
-  const base = videoDisplayName(normalized)
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fff_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48) || "video";
-  return `.loom/video-edits/${base}-${stablePathHash(normalized)}.opencut.json`;
+  const base =
+    videoDisplayName(normalized)
+      .toLowerCase()
+      .replace(/[^a-z0-9\u4e00-\u9fff_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "video";
+  return `.loom/video-edits/${base}-${stablePathHash(normalized)}.video-edit.json`;
 }
 
 export interface LoomTimelineManifestClip {
@@ -109,5 +114,7 @@ export interface LoomVideoExportedDetail {
 
 export function dispatchVideoExportedToCanvas(detail: LoomVideoExportedDetail): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<LoomVideoExportedDetail>(LOOM_VIDEO_EXPORTED_EVENT, { detail }));
+  window.dispatchEvent(
+    new CustomEvent<LoomVideoExportedDetail>(LOOM_VIDEO_EXPORTED_EVENT, { detail }),
+  );
 }

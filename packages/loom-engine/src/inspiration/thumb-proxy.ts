@@ -4,6 +4,7 @@ import path from "node:path";
 import { resolvePrivateVisualGalleryMirror } from "../cloud-mirror.js";
 
 export const PROMPT_GALLERY_THUMB_HOSTS: ReadonlySet<string> = new Set([
+  "assets.bezier.top",
   "pbs.twimg.com",
   "img.designhint.com",
   "img.promptbox.art",

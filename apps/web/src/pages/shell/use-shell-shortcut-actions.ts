@@ -167,7 +167,14 @@ export function useShellShortcutActions({
         case "quote-selection":
           if (mobileSidebarOpen || (isMobileSidebar && panel)) return false;
           return quoteShortcutRef.current?.() ?? false;
-        case "find":
+        case "find": {
+          const activeDocEditor = document.querySelector<HTMLElement>(
+            '.rk-loom-detail-pane:not([hidden]) [data-testid="loom-doc-editor-root"]',
+          );
+          if (activeDocEditor) {
+            window.dispatchEvent(new CustomEvent("loom:doc-find-open"));
+            return true;
+          }
           if (!active && !activeGroup) return false;
           // The drawer makes the chat inert and a side panel can cover it, so either would hide
           // the bar. A panel holding a form keeps its input instead.
@@ -188,6 +195,7 @@ export function useShellShortcutActions({
             findInputRef.current?.select();
           });
           return true;
+        }
       }
       const nextBotId =
         shortcut.type === "bot"

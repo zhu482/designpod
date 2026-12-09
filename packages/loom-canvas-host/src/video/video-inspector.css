@@ -1,0 +1,474 @@
+/* ============================================================================
+ * Loom Native Video Studio — Windcraft-Aligned Inspector & Field Controls
+ * Mirrors apps/web/public/windcraft/editor/loom-theme.css (.nf, .seg2, .vchips,
+ * .itabs, .itabs-pill, .ebar, .etag, .fsec, .nfb)
+ * ============================================================================ */
+
+/* Borderless mist-gray .nf numeric scrub box */
+.loom-vs-nf {
+  height: 28px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--vs-sub);
+  color: var(--vs-ink);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  transition:
+    background-color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-vs-nf:hover {
+  background: var(--vs-paper-deep);
+}
+
+.loom-vs-nf:focus-within {
+  background: var(--vs-surface);
+  box-shadow: var(--vs-shadow-focus);
+}
+
+.loom-vs-nfl {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--vs-ink-faint);
+  font-size: 11px;
+  font-weight: 500;
+  flex-shrink: 0;
+  cursor: ew-resize;
+  white-space: nowrap;
+}
+
+.loom-vs-nf-val {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--vs-ink);
+  font-family: "Spline Sans Mono", ui-monospace, "SF Mono", monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  cursor: text;
+}
+
+.loom-vs-nfu {
+  color: var(--vs-ink-faint);
+  font-size: 10.5px;
+}
+
+.loom-vs-nfi {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--vs-ink);
+  font-family: "Spline Sans Mono", ui-monospace, "SF Mono", monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+/* Segmented track (.seg2) — borderless mist-gray box with white elevated active pill */
+.loom-vs-seg-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--vs-sub);
+  gap: 2px;
+}
+
+.loom-vs-seg-btn {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--vs-ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-vs-seg-btn:hover:not(.is-active) {
+  color: var(--vs-ink);
+}
+
+.loom-vs-seg-btn.is-active {
+  background: var(--vs-surface);
+  color: var(--vs-ink);
+  box-shadow: var(--vs-shadow-ring);
+}
+
+/* Windcraft .vchips multi-row selector grids */
+.loom-vs-vgrid-2,
+.loom-vs-vgrid-3,
+.loom-vs-vgrid-4 {
+  display: grid;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--vs-sub);
+  gap: 2px;
+}
+
+.loom-vs-vgrid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.loom-vs-vgrid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.loom-vs-vgrid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.loom-vs-vchip {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--vs-ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-vs-vchip:hover:not(.is-active) {
+  background: var(--vs-paper-deep);
+  color: var(--vs-ink);
+}
+
+.loom-vs-vchip.is-active {
+  background: var(--vs-surface);
+  color: var(--vs-ink);
+  font-weight: 600;
+  box-shadow: var(--vs-shadow-ring);
+}
+
+/* Windcraft .nfb soft action button */
+.loom-vs-soft-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--vs-line-soft);
+  background: var(--vs-sub);
+  color: var(--vs-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.loom-vs-soft-btn:hover:not(:disabled) {
+  background: var(--vs-paper-deep);
+  border-color: var(--vs-line);
+}
+
+.loom-vs-soft-btn.is-active {
+  background: var(--vs-brand-soft);
+  border-color: var(--vs-brand-ring);
+}
+
+.loom-vs-soft-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.loom-vs-pill-toggle {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--vs-sub);
+  color: var(--vs-ink-soft);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.loom-vs-pill-toggle:hover:not(.is-active) {
+  background: var(--vs-paper-deep);
+  color: var(--vs-ink);
+}
+
+.loom-vs-pill-toggle.is-active {
+  background: var(--vs-primary);
+  color: var(--vs-primary-fg);
+}
+
+/* ── Right Inspector (1:1 with Windcraft .itabs / .ebar / .fsec) ───────────── */
+.loom-vs-itabs {
+  flex: 0 0 36px;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--vs-surface);
+  border-bottom: 1px solid var(--vs-line-soft);
+}
+
+.loom-vs-itabs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: var(--vs-sub);
+  min-width: 0;
+}
+
+.loom-vs-ptab {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: var(--vs-ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-vs-ptab:hover:not(.is-active) {
+  color: var(--vs-ink);
+}
+
+.loom-vs-ptab.is-active {
+  background: var(--vs-surface);
+  color: var(--vs-ink);
+  font-weight: 600;
+  box-shadow: var(--vs-shadow-ring);
+}
+
+.loom-vs-fsec {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-bottom: 1px solid var(--vs-line-soft);
+}
+
+.loom-vs-fsec:last-child,
+.loom-vs-fsec-last {
+  border-bottom: 0;
+}
+
+.loom-vs-fsech {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--vs-ink);
+}
+
+.loom-vs-fsub {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--vs-ink-soft);
+}
+
+/* Continuous sliders (Color / Opacity / Volume / Font Size) */
+.loom-vs-field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.loom-vs-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--vs-ink-soft);
+}
+
+.loom-vs-field-label-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+.loom-vs-field-val-btn {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--vs-sub);
+  font-family: "Spline Sans Mono", ui-monospace, "SF Mono", monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vs-ink);
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.loom-vs-field-val-btn:hover {
+  background: var(--vs-paper-deep);
+}
+
+.loom-vs-field-num-input {
+  width: 58px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--vs-surface);
+  box-shadow: var(--vs-shadow-focus);
+  color: var(--vs-ink);
+  font-family: "Spline Sans Mono", ui-monospace, "SF Mono", monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+.loom-vs-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--vs-primary) 0%,
+    var(--vs-primary) var(--vs-range-pct, 0%),
+    var(--vs-line) var(--vs-range-pct, 0%),
+    var(--vs-line) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.loom-vs-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--vs-surface);
+  border: 1.5px solid var(--vs-primary);
+  box-shadow: 0 1px 3px rgba(20, 21, 24, 0.22);
+  cursor: pointer;
+  transition: transform 100ms ease-out;
+}
+
+.loom-vs-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.loom-vs-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.loom-vs-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.loom-vs-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.loom-vs-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.loom-vs-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 1px solid var(--vs-line);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 120ms ease-out;
+}
+
+.loom-vs-swatch.is-active {
+  box-shadow:
+    0 0 0 2px var(--vs-surface),
+    0 0 0 3.5px var(--vs-primary);
+}
+
+.loom-vs-color-picker {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--vs-line);
+  background: transparent;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.loom-vs-color-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.loom-vs-color-picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: 9999px;
+}

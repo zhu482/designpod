@@ -4,19 +4,34 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { promisify } from "node:util";
 import {
+  computeAestheticScoreBoost,
+  countMatchedTaxonomyAxes,
+  taxonomyToSearchTerms,
+} from "@loom/contracts/asset-taxonomy";
+import type {
+  DesignSystemColorHue,
+  DesignSystemFontStyle,
+  DesignSystemTone,
+} from "@loom/contracts/design-system-filters";
+import { applyWebFineFiltersWithSoftFallback } from "@loom/engine/inspiration/web-grounding-core";
+import {
   classifyDesignSystemFont,
   classifyDesignSystemHue,
-  type DesignSystemColorHue,
-  type DesignSystemFontStyle,
-  type DesignSystemTone,
   EMPTY_DESIGN_SYSTEM_FILTERS,
   isItemDarkTone,
   matchesDesignSystemFilters,
 } from "@loom/contracts/design-system-filters";
+import { pickLoomText } from "@loom/engine";
 import {
   getSharedLoomBrowserService,
   sanitizeBrowserSessionId,
 } from "@loom/engine/browser/agent-browser-service";
+import {
+  diversifyRankedCandidates,
+  scoreDesignCandidate,
+  tokenizeAndExpandDesignQuery,
+} from "@loom/engine/design-query-engine";
+import type { WebEvalPayload } from "@loom/engine/design-system";
 import {
   auditDesignSystemMarkdown,
   buildDesignTokensJson,
@@ -27,11 +42,15 @@ import {
   renderDesignSystemV3Markdown,
   renderDesignSystemV4Markdown,
   WEB_EXTRACTION_DOM_SCRIPT,
-  type WebEvalPayload,
 } from "@loom/engine/design-system";
-import { pickLoomText } from "@loom/engine";
 import { resolveFfmpegBinary } from "@loom/engine/web-design";
+import type { MultiToolImageInput } from "../../media/tool-result-image.js";
+import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";
+import {
+  loadDesignSystemCoverBytes,
+  prepareDesignSystemReferenceImages,
+} from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { getLoomServices, resolveRunLocale, scopedKeyForRun } from "./run-tools-loom-shared.js";
 
@@ -127,11 +146,18 @@ async function loomDesignSystem(ctx: RunContext, call: ToolCall) {
   try {
     if (action === "list") {
       const listed = await store.listWithMirror();
-      const query = cleanOptionalString(call.args.query) ?? "";
+      const extraQueries = Array.isArray(call.args.queries)
+        ? call.args.queries
+            .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+            .map((item) => item.trim())
+        : [];
+      const query = [cleanOptionalString(call.args.query), ...extraQueries]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
       const source = cleanOptionalString(call.args.source) ?? "all";
       const toneRaw = cleanOptionalString(call.args.tone);
-      const tone: DesignSystemTone =
-        toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
+      const tone: DesignSystemTone = toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
       const colorHueRaw = cleanOptionalString(call.args.color_hue);
       const colorHue: DesignSystemColorHue =
         colorHueRaw === "neutral" ||
@@ -160,34 +186,186 @@ async function loomDesignSystem(ctx: RunContext, call: ToolCall) {
           ? Math.max(1, Math.min(50, Math.round(call.args.limit)))
           : 20;
 
-      const filtered = listed.assets.filter((item) => {
+      const structurallyFiltered = listed.assets.filter((item) => {
         if (source === "preset" && !item.isPreset) return false;
         if (source === "custom" && item.isPreset) return false;
-        return matchesDesignSystemFilters(item, filters, query);
+        return matchesDesignSystemFilters(item, filters, "");
       });
 
-      return call.finish({
-        ok: true,
-        total: listed.assets.length,
-        matched: filtered.length,
-        assets: filtered.slice(0, limit).map((a) => ({
-          id: a.id,
-          name: a.name,
-          description: a.description,
-          ...(a.liveUrl ? { liveUrl: a.liveUrl } : {}),
-          ...(a.schemaVersion ? { schemaVersion: a.schemaVersion } : {}),
-          isPreset: a.isPreset,
-          polarity: isItemDarkTone(a) ? "dark" : "light",
-          colorHue: classifyDesignSystemHue(a),
-          fontStyle: classifyDesignSystemFont(a.displayFont),
-          displayFont: a.displayFont,
-          bodyFont: a.bodyFont,
-          auditScore: a.auditScore,
-          tags: [...a.tags],
-          ...(a.facets ? { facets: a.facets } : {}),
-          swatches: a.previewSwatches,
-        })),
-      });
+      let rankedItems = structurallyFiltered;
+      if (query) {
+        const expanded = tokenizeAndExpandDesignQuery(query);
+        const scored = structurallyFiltered
+          .map((item) => {
+            const taxTerms = taxonomyToSearchTerms(item.taxonomy);
+            const facetText = [
+              ...(item.facets?.domain ?? []),
+              ...(item.facets?.style ?? []),
+              ...(item.facets?.layout ?? []),
+              ...(item.facets?.mood ?? []),
+              ...(item.facets?.pageType ?? []),
+              ...taxTerms,
+            ].join(" ");
+            const hit = scoreDesignCandidate(expanded, [
+              { text: item.name, weight: 10 },
+              {
+                text: `${item.tags.join(" ")} ${(item.tagsEn ?? []).join(" ")} ${facetText}`,
+                weight: 8,
+              },
+              {
+                text: `${item.taxonomy?.visualSummary ?? ""} ${item.description} ${item.descriptionEn ?? ""} ${item.materialArchetype}`,
+                weight: 6,
+              },
+              { text: `${item.displayFont} ${item.bodyFont} ${item.liveUrl ?? ""}`, weight: 3 },
+            ]);
+            const axisHits = countMatchedTaxonomyAxes(query, item.taxonomy);
+            if (hit.score <= 0 && axisHits <= 0) return null;
+            let score = hit.score + axisHits * 6 + computeAestheticScoreBoost(item.taxonomy);
+            const isDark = isItemDarkTone(item);
+            if (expanded.wantsDark) score += isDark ? 6 : -4;
+            if (expanded.wantsLight) score += !isDark ? 6 : -4;
+            if (item.coverImageUrl) score += 1.5;
+            if (item.schemaVersion === "4.0") score += 1;
+            return { item, score };
+          })
+          .filter(
+            (entry): entry is { item: (typeof structurallyFiltered)[number]; score: number } =>
+              Boolean(entry),
+          )
+          .sort((a, b) => b.score - a.score);
+
+        const fineRes = applyWebFineFiltersWithSoftFallback(
+          scored.map((e) => e.item),
+          {
+            pageType: cleanOptionalString(call.args.page_type),
+            heroMedium: cleanOptionalString(call.args.hero_medium),
+            surfaceCraft: cleanOptionalString(call.args.surface_craft),
+            layout: cleanOptionalString(call.args.layout),
+            fontStyle: cleanOptionalString(call.args.font_style),
+            density: cleanOptionalString(call.args.density),
+            minScore:
+              typeof call.args.min_score === "number" && Number.isFinite(call.args.min_score)
+                ? call.args.min_score
+                : undefined,
+          },
+        );
+        const allowedIds = new Set(fineRes.items.map((i) => i.id));
+        const fineScored = scored.filter((e) => allowedIds.has(e.item.id));
+
+        rankedItems = diversifyRankedCandidates(fineScored, {
+          limit,
+          getId: (entry) => entry.item.id,
+          getScore: (entry) => entry.score,
+          getGroupKey: (entry) => entry.item.name.split(/[·—–-]/)[0]?.trim() || entry.item.id,
+          getStyleKey: (entry) =>
+            entry.item.taxonomy
+              ? `${entry.item.taxonomy.tone}:${entry.item.taxonomy.layout}:${entry.item.taxonomy.surfaceCraft}`
+              : `${isItemDarkTone(entry.item) ? "dark" : "light"}:${classifyDesignSystemHue(entry.item)}`,
+          poolKey: "design-systems-list",
+          recordRecent: !process.env.VITEST,
+          ...(process.env.VITEST ? { seed: 1 } : {}),
+        }).map((entry) => entry.item);
+      } else if (structurallyFiltered.length > 1) {
+        const fineRes = applyWebFineFiltersWithSoftFallback(structurallyFiltered, {
+          pageType: cleanOptionalString(call.args.page_type),
+          heroMedium: cleanOptionalString(call.args.hero_medium),
+          surfaceCraft: cleanOptionalString(call.args.surface_craft),
+          layout: cleanOptionalString(call.args.layout),
+          fontStyle: cleanOptionalString(call.args.font_style),
+          density: cleanOptionalString(call.args.density),
+          minScore:
+            typeof call.args.min_score === "number" && Number.isFinite(call.args.min_score)
+              ? call.args.min_score
+              : undefined,
+        });
+        const pool = fineRes.items.map((item, idx) => ({
+          item,
+          score:
+            (item.schemaVersion === "4.0" ? 12 : 8) +
+            (item.coverImageUrl ? 3 : 0) +
+            (item.isPreset ? 0 : 4) +
+            computeAestheticScoreBoost(item.taxonomy) -
+            idx * 0.005,
+        }));
+        rankedItems = diversifyRankedCandidates(pool, {
+          limit,
+          getId: (entry) => entry.item.id,
+          getScore: (entry) => entry.score,
+          getGroupKey: (entry) => entry.item.name.split(/[·—–-]/)[0]?.trim() || entry.item.id,
+          getStyleKey: (entry) =>
+            entry.item.taxonomy
+              ? `${entry.item.taxonomy.tone}:${entry.item.taxonomy.layout}:${entry.item.taxonomy.surfaceCraft}`
+              : `${isItemDarkTone(entry.item) ? "dark" : "light"}:${classifyDesignSystemHue(entry.item)}`,
+          poolKey: "design-systems-list",
+          recordRecent: !process.env.VITEST,
+          ...(process.env.VITEST ? { seed: 1 } : {}),
+        }).map((entry) => entry.item);
+      }
+
+      const mappedAssets = rankedItems.slice(0, limit).map((a) => ({
+        id: a.id,
+        name: a.name,
+        description: a.description,
+        ...(a.liveUrl ? { liveUrl: a.liveUrl } : {}),
+        ...(a.coverImageUrl ? { coverImageUrl: a.coverImageUrl } : {}),
+        ...(a.schemaVersion ? { schemaVersion: a.schemaVersion } : {}),
+        isPreset: a.isPreset,
+        polarity: isItemDarkTone(a) ? "dark" : "light",
+        colorHue: classifyDesignSystemHue(a),
+        fontStyle: classifyDesignSystemFont(a.displayFont),
+        ...(a.taxonomy?.aestheticScore !== undefined
+          ? { aestheticScore: a.taxonomy.aestheticScore }
+          : {}),
+        ...(a.taxonomy
+          ? {
+              craft: {
+                pageType: a.taxonomy.pageType,
+                heroMedium: a.taxonomy.heroMedium,
+                layout: a.taxonomy.layout,
+                surfaceCraft: a.taxonomy.surfaceCraft,
+                fontStyle: a.taxonomy.fontStyle,
+                density: a.taxonomy.density,
+                ...(a.taxonomy.visualSummary ? { visualSummary: a.taxonomy.visualSummary } : {}),
+              },
+            }
+          : {}),
+        displayFont: a.displayFont,
+        bodyFont: a.bodyFont,
+        auditScore: a.auditScore,
+        tags: [...a.tags],
+        ...(a.facets ? { facets: a.facets } : {}),
+        swatches: a.previewSwatches,
+      }));
+      const previewImages: MultiToolImageInput[] = [];
+      if (ctx.computer?.modelSeesImages) {
+        const topCovers = await Promise.all(
+          mappedAssets.slice(0, 3).map(async (item) => ({
+            item,
+            bytes: await loadDesignSystemCoverBytes(store, item.coverImageUrl),
+          })),
+        );
+        for (const entry of topCovers) {
+          if (!entry.bytes) continue;
+          previewImages.push({
+            label: `${entry.item.name} (${entry.item.id}${entry.item.liveUrl ? ` · ${entry.item.liveUrl}` : ""})`,
+            bytes: entry.bytes,
+          });
+        }
+      }
+
+      return call.finish(
+        await multiImageToolResult(
+          previewImages,
+          {
+            ok: true,
+            total: listed.assets.length,
+            matched: query ? rankedItems.length : structurallyFiltered.length,
+            assets: mappedAssets,
+          },
+          Boolean(ctx.computer?.modelSeesImages),
+          { maxImages: 3, maxEdge: 1024 },
+        ),
+      );
     }
 
     if (action === "get") {
@@ -199,27 +377,46 @@ async function loomDesignSystem(ctx: RunContext, call: ToolCall) {
       if (!asset) {
         return call.finish({ error: `Design system '${targetId}' not found.` });
       }
-      return call.finish({
-        ok: true,
-        asset: {
-          id: asset.id,
-          name: asset.name,
-          description: asset.description,
-          source: asset.source,
-          isPreset: asset.isPreset,
-          auditScore: asset.audit.totalScore,
-          allGatesPassed: asset.audit.gates.allPassed,
-          versionCount: asset.versionCount,
-          currentVersionId: asset.currentVersionId,
-          versions: asset.versions.map((v) => ({
-            versionId: v.versionId,
-            createdAt: v.createdAt,
-            ...(v.note ? { note: v.note } : {}),
-          })),
-          markdown: asset.markdown,
-          tokensCss: asset.tokensCss,
-        },
-      });
+      const previewImages: MultiToolImageInput[] = [];
+      if (ctx.computer?.modelSeesImages) {
+        const dsVisuals = await prepareDesignSystemReferenceImages(store, asset, { maxImages: 1 });
+        for (let i = 0; i < dsVisuals.images.length; i += 1) {
+          const img = dsVisuals.images[i]!;
+          const label = dsVisuals.sliceLabels[i] ?? `${asset.name} (${img.name})`;
+          previewImages.push({ label, bytes: img.data });
+        }
+      }
+      return call.finish(
+        await multiImageToolResult(
+          previewImages,
+          {
+            ok: true,
+            asset: {
+              id: asset.id,
+              name: asset.name,
+              description: asset.description,
+              source: asset.source,
+              ...(asset.liveUrl ? { liveUrl: asset.liveUrl } : {}),
+              ...(asset.coverImageUrl ? { coverImageUrl: asset.coverImageUrl } : {}),
+              ...(asset.previewFrames?.length ? { previewFrames: asset.previewFrames } : {}),
+              isPreset: asset.isPreset,
+              auditScore: asset.audit.totalScore,
+              allGatesPassed: asset.audit.gates.allPassed,
+              versionCount: asset.versionCount,
+              currentVersionId: asset.currentVersionId,
+              versions: asset.versions.map((v) => ({
+                versionId: v.versionId,
+                createdAt: v.createdAt,
+                ...(v.note ? { note: v.note } : {}),
+              })),
+              markdown: asset.markdown,
+              tokensCss: asset.tokensCss,
+            },
+          },
+          Boolean(ctx.computer?.modelSeesImages),
+          { maxImages: 3, maxEdge: 1280 },
+        ),
+      );
     }
 
     if (action === "extract_url") {
@@ -760,9 +957,7 @@ async function loomDesignSystem(ctx: RunContext, call: ToolCall) {
       }
       const formatRaw = cleanOptionalString(call.args.format)?.toLowerCase() ?? "all";
       const format =
-        formatRaw === "css" || formatRaw === "json" || formatRaw === "markdown"
-          ? formatRaw
-          : "all";
+        formatRaw === "css" || formatRaw === "json" || formatRaw === "markdown" ? formatRaw : "all";
       const files: Record<string, string> = {
         "DESIGN.md": asset.markdown,
         "tokens.css": asset.tokensCss,

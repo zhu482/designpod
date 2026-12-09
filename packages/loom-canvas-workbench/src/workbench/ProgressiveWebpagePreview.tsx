@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { useCanvasLocale } from '../platform/canvas-locale';
+import React from "react";
+import { useCanvasLocale } from "../platform/canvas-locale";
+import type { CardPolishingStatus, ProgressiveHtmlStreamEntry } from "./progressive-html-morph";
 import {
-  PROGRESSIVE_IFRAME_SHELL_HTML,
   morphProgressiveDocument,
+  PROGRESSIVE_IFRAME_SHELL_HTML,
   progressiveHtmlStreamStore,
-  type ProgressiveHtmlStreamEntry,
-} from './progressive-html-morph';
+} from "./progressive-html-morph";
 
 const DEFAULT_WEB_DESIGN_WIDTH = 1440;
 const DEFAULT_WEB_DESIGN_HEIGHT = 900;
@@ -21,6 +21,17 @@ export function useProgressiveHtmlStream(cardId: string): ProgressiveHtmlStreamE
       [cardId],
     ),
     React.useCallback(() => progressiveHtmlStreamStore.get(cardId), [cardId]),
+    () => undefined,
+  );
+}
+
+export function useCardPolishingStatus(cardId: string): CardPolishingStatus | undefined {
+  return React.useSyncExternalStore(
+    React.useCallback(
+      (onStoreChange) => progressiveHtmlStreamStore.subscribePolishingStatus(cardId, onStoreChange),
+      [cardId],
+    ),
+    React.useCallback(() => progressiveHtmlStreamStore.getPolishingStatus(cardId), [cardId]),
     () => undefined,
   );
 }
@@ -46,12 +57,12 @@ export function ProgressiveWebpagePreview({
   onContentHeightChange?: (naturalHeight: number) => void;
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const isZh = useCanvasLocale() === 'zh-CN';
+  const isZh = useCanvasLocale() === "zh-CN";
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const [frameReady, setFrameReady] = React.useState(false);
   React.useEffect(() => {
     const doc = frameRef.current?.contentDocument;
-    if (doc && doc.readyState === 'complete' && doc.body) {
+    if (doc && doc.readyState === "complete" && doc.body) {
       setFrameReady(true);
     }
   }, []);
@@ -77,7 +88,7 @@ export function ProgressiveWebpagePreview({
       );
     };
     measure(target.clientWidth, target.clientHeight);
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
       const hit = entries.find((item) => item.target === target);
       if (hit) measure(hit.contentRect.width, hit.contentRect.height);
@@ -112,11 +123,12 @@ export function ProgressiveWebpagePreview({
     return undefined;
   }, [frameReady, html, imageSlots, presentation]);
 
-  const scale = size && size.width > 0
-    ? presentation
-      ? Math.min(size.width / DECK_DESIGN_WIDTH, size.height / DECK_DESIGN_HEIGHT)
-      : size.width / Math.max(1, designWidth)
-    : 1;
+  const scale =
+    size && size.width > 0
+      ? presentation
+        ? Math.min(size.width / DECK_DESIGN_WIDTH, size.height / DECK_DESIGN_HEIGHT)
+        : size.width / Math.max(1, designWidth)
+      : 1;
   const left = size && presentation ? Math.round((size.width - DECK_DESIGN_WIDTH * scale) / 2) : 0;
   const top = size && presentation ? Math.round((size.height - DECK_DESIGN_HEIGHT * scale) / 2) : 0;
 
@@ -125,32 +137,32 @@ export function ProgressiveWebpagePreview({
       ref={containerRef}
       data-loom-progressive-preview="true"
       style={{
-        position: 'absolute',
+        position: "absolute",
         inset: 0,
-        overflow: 'hidden',
-        background: '#ffffff',
-        contain: 'layout paint',
+        overflow: "hidden",
+        background: "#ffffff",
+        contain: "layout paint",
       }}
     >
       <iframe
         ref={frameRef}
         srcDoc={PROGRESSIVE_IFRAME_SHELL_HTML}
-        title={title || (isZh ? '正在实时生成预览' : 'Generating live preview')}
+        title={title || (isZh ? "正在实时生成预览" : "Generating live preview")}
         className="basic-output-live-preview nodrag nopan"
         sandbox="allow-scripts allow-same-origin"
         onLoad={() => setFrameReady(true)}
         style={{
-          position: 'absolute',
+          position: "absolute",
           width: designWidth,
           height: designHeight,
-          maxWidth: 'none',
-          maxHeight: 'none',
+          maxWidth: "none",
+          maxHeight: "none",
           border: 0,
           left: 0,
           top: 0,
-          pointerEvents: 'none',
+          pointerEvents: "none",
           transform: `translate3d(${left}px, ${top}px, 0) scale(${scale})`,
-          transformOrigin: 'top left',
+          transformOrigin: "top left",
         }}
       />
     </div>

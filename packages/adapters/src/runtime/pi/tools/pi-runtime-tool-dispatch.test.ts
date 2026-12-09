@@ -3251,7 +3251,7 @@ describe("Pi connector tool dispatch", () => {
     });
   });
 
-  it("trips the default circuit breaker after 4 consecutive identical failing tool calls", async () => {
+  it("trips the default circuit breaker after 6 consecutive identical failing tool calls", async () => {
     delete process.env.MAX_TOOL_CALLS_PER_TURN;
     fakeAgentState.mode = "repeat-sequence";
     fakeAgentState.repeatCalls = Array.from({ length: 8 }, () => ({
@@ -3285,16 +3285,16 @@ describe("Pi connector tool dispatch", () => {
       events.push(event);
     }
 
-    expect(executeTool).toHaveBeenCalledTimes(4);
+    expect(executeTool).toHaveBeenCalledTimes(6);
     expect(fakeAgentState.abortCount).toBeGreaterThanOrEqual(1);
     expect(events).toContainEqual({
       type: "progress",
-      text: "Stopped: shell failed 4 times in a row with the same arguments.",
+      text: "Stopped: shell failed 6 times in a row with the same arguments.",
     });
     expect(events.at(-1)).toEqual({
       type: "done",
       text: expect.stringContaining(
-        "Stopped after shell failed 4 times in a row with the same arguments.",
+        "Stopped after shell failed 6 times in a row with the same arguments.",
       ),
     });
   });

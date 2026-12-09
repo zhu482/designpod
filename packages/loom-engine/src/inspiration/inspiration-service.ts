@@ -35,47 +35,62 @@ import type {
   WebInspirationResponse,
 } from "@loom/contracts/inspiration";
 import { isDailyReportKind } from "@loom/contracts/inspiration";
+import { isLoomVisualGalleryEnabled, resolveBrandInspirationMirrorBase } from "../cloud-mirror.js";
 import { PromptGalleryCollector } from "./collector.js";
+import { isValidReportDate } from "./daily-report/report.js";
 import { DailyReportService } from "./daily-report/service.js";
 import { THUMB_FILE_RE, thumbsDir } from "./daily-report/thumbs.js";
-import { isValidReportDate } from "./daily-report/report.js";
-import { createJimengService, type JimengService } from "./jimeng.js";
-import { isJimengImageUrl } from "./jimeng-parser.js";
+import type { JimengService } from "./jimeng.js";
+import { createJimengService } from "./jimeng.js";
 import { JimengGalleryDb, JimengThumbService, jimengThumbPath } from "./jimeng-cache.js";
+import { isJimengImageUrl } from "./jimeng-parser.js";
 import { fetchPublicResource } from "./public-fetch.js";
 import { isNsfwText, loadSafety, saveSafety } from "./safety.js";
-import { ensureGalleryPerformanceIndexes, ensureGallerySeedFile, resolveSeedFile } from "./seed-import.js";
+import {
+  ensureGalleryPerformanceIndexes,
+  ensureGallerySeedFile,
+  resolveSeedFile,
+} from "./seed-import.js";
+import type { AspectBucket, GallerySort } from "./store.js";
 import {
   ASPECT_BUCKETS,
-  type AspectBucket,
   classifyAspect,
-  type GallerySort,
   PROMPT_GALLERY_DEFAULT_LIMIT,
   PromptGalleryStore,
   promptGalleryDbPath,
 } from "./store.js";
+import type { PurposeBucket, StyleBucket } from "./taxonomy.js";
 import {
   classifyTaxonomy,
   isPurposeBucket,
   isStyleBucket,
   JIMENG_DEFAULT_SCENE,
   PURPOSE_TO_JIMENG_SCENE,
-  type PurposeBucket,
-  type StyleBucket,
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
-import { isLoomVisualGalleryEnabled, resolveBrandInspirationMirrorBase } from "../cloud-mirror.js";
 import { BRAND_INSPIRATION_CATEGORIES, WebInspirationService } from "./web-inspiration-service.js";
 
-const ORIGINAL_IMAGE_MIMES = ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif", "image/avif"];
+const ORIGINAL_IMAGE_MIMES = [
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+];
 const JIMENG_SCENE_TTL_MS = 5 * 60_000;
 const ORIG_CACHE_MAX_ENTRIES = 48;
 const ORIG_CACHE_MAX_BYTES = 48 * 1024 * 1024;
 
 function sniffImageMime(buf: Buffer): string {
-  if (buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  if (buf.length >= 4 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)
+    return "image/png";
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
-  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") {
+  if (
+    buf.length >= 12 &&
+    buf.toString("ascii", 0, 4) === "RIFF" &&
+    buf.toString("ascii", 8, 12) === "WEBP"
+  ) {
     return "image/webp";
   }
   if (buf.length >= 6 && buf.toString("ascii", 0, 3) === "GIF") return "image/gif";
@@ -187,15 +202,20 @@ export class LoomInspirationService {
       ...(options.llmPrompt !== undefined ? { llmPrompt: options.llmPrompt } : {}),
       ...(options.dailyReportThumbnails === false ? { thumbnails: false } : {}),
     });
-    this.webInspiration = new WebInspirationService(path.join(this.inspirationDir, "web-inspiration"));
-    this.brandInspiration = new WebInspirationService(path.join(this.inspirationDir, "brand-inspiration"), {
-      fileName: "brand-inspiration.json",
-      imageApiPrefix: "/api/loom/inspiration/brand/image",
-      mirrorBaseResolver: resolveBrandInspirationMirrorBase,
-      canonicalFullSiteCategories: [],
-      canonicalModuleCategories: BRAND_INSPIRATION_CATEGORIES,
-      disableInlineFallback: true,
-    });
+    this.webInspiration = new WebInspirationService(
+      path.join(this.inspirationDir, "web-inspiration"),
+    );
+    this.brandInspiration = new WebInspirationService(
+      path.join(this.inspirationDir, "brand-inspiration"),
+      {
+        fileName: "brand-inspiration.json",
+        imageApiPrefix: "/api/loom/inspiration/brand/image",
+        mirrorBaseResolver: resolveBrandInspirationMirrorBase,
+        canonicalFullSiteCategories: [],
+        canonicalModuleCategories: BRAND_INSPIRATION_CATEGORIES,
+        disableInlineFallback: true,
+      },
+    );
   }
 
   ensureSeeded(): void {
@@ -242,7 +262,11 @@ export class LoomInspirationService {
   }
 
   private async liveJimeng(scene: string, limit: number, cursor?: string) {
-    const feed = await this.jimeng.feed({ categoryId: scene, limit, ...(cursor ? { cursor } : {}) });
+    const feed = await this.jimeng.feed({
+      categoryId: scene,
+      limit,
+      ...(cursor ? { cursor } : {}),
+    });
     const cat = await this.jimengSceneName(scene);
     this.jimengDb.upsert(feed.items, cat);
     if (!cursor) {
@@ -264,7 +288,11 @@ export class LoomInspirationService {
     this.jimengSceneInflight.set(scene, task);
   }
 
-  private rememberOriginalImage(key: string, result: LoomInspirationImageDataResult, bytes: number): void {
+  private rememberOriginalImage(
+    key: string,
+    result: LoomInspirationImageDataResult,
+    bytes: number,
+  ): void {
     if (this.origCache.has(key)) {
       const prev = this.origCache.get(key)!;
       this.origCacheBytes -= prev.bytes;
@@ -272,7 +300,10 @@ export class LoomInspirationService {
     }
     this.origCache.set(key, { ...result, bytes });
     this.origCacheBytes += bytes;
-    while (this.origCache.size > ORIG_CACHE_MAX_ENTRIES || this.origCacheBytes > ORIG_CACHE_MAX_BYTES) {
+    while (
+      this.origCache.size > ORIG_CACHE_MAX_ENTRIES ||
+      this.origCacheBytes > ORIG_CACHE_MAX_BYTES
+    ) {
       const oldest = this.origCache.keys().next().value as string | undefined;
       if (oldest === undefined) break;
       this.origCacheBytes -= this.origCache.get(oldest)!.bytes;
@@ -282,7 +313,10 @@ export class LoomInspirationService {
 
   async searchGallery(input: PromptGallerySearchInput): Promise<PromptGallerySearchResponse> {
     this.ensureSeeded();
-    const limit = Math.min(100, Math.max(1, Math.floor(input.limit ?? PROMPT_GALLERY_DEFAULT_LIMIT)));
+    const limit = Math.min(
+      100,
+      Math.max(1, Math.floor(input.limit ?? PROMPT_GALLERY_DEFAULT_LIMIT)),
+    );
     const q = input.q?.trim() ? input.q.trim().slice(0, 500) : undefined;
     const purpose = input.purpose?.trim() || undefined;
     if (purpose && !isPurposeBucket(purpose)) throw new Error(`invalid purpose: ${purpose}`);
@@ -304,7 +338,9 @@ export class LoomInspirationService {
       ...(styles ? { styles } : {}),
       ...(aspect ? { aspect: aspect as AspectBucket } : {}),
       sort,
-      ...(typeof input.seed === "number" && Number.isInteger(input.seed) ? { seed: input.seed } : {}),
+      ...(typeof input.seed === "number" && Number.isInteger(input.seed)
+        ? { seed: input.seed }
+        : {}),
       ...(input.cursor ? { cursor: input.cursor } : {}),
       safety,
     });
@@ -316,7 +352,8 @@ export class LoomInspirationService {
 
     if (q || input.source === "jimeng") {
       if (input.source === "jimeng" && !q) {
-        const scene = (purpose && PURPOSE_TO_JIMENG_SCENE[purpose as PurposeBucket]) || JIMENG_DEFAULT_SCENE;
+        const scene =
+          (purpose && PURPOSE_TO_JIMENG_SCENE[purpose as PurposeBucket]) || JIMENG_DEFAULT_SCENE;
         // Prefer persisted local SQLite Jimeng corpus (instant pagination across thousands of cached works).
         if (withCount.items.length > 0 || input.cursor) {
           if (!input.cursor) {
@@ -325,10 +362,15 @@ export class LoomInspirationService {
           return withCount;
         }
         try {
-          const { feed, items: mapped } = await this.liveJimeng(scene, Math.min(40, limit), input.cursor);
+          const { feed, items: mapped } = await this.liveJimeng(
+            scene,
+            Math.min(40, limit),
+            input.cursor,
+          );
           let items = filterJimengSafety(mapped, safety);
           if (purpose) items = items.filter((x) => x.purpose === purpose);
-          if (styles?.length) items = items.filter((x) => x.style && styles.includes(x.style as StyleBucket));
+          if (styles?.length)
+            items = items.filter((x) => x.style && styles.includes(x.style as StyleBucket));
           if (aspect) items = items.filter((x) => classifyAspect(x.aspect) === aspect);
           return { items: items.slice(0, limit), nextCursor: feed.nextCursor };
         } catch {
@@ -341,7 +383,8 @@ export class LoomInspirationService {
     // Default mixed gallery: return local SQLite rows immediately (which already include
     // persisted Jimeng rows) and refresh Jimeng in the background so filters/tabs stay snappy.
     if (!input.cursor && !input.source) {
-      const scene = (purpose && PURPOSE_TO_JIMENG_SCENE[purpose as PurposeBucket]) || JIMENG_DEFAULT_SCENE;
+      const scene =
+        (purpose && PURPOSE_TO_JIMENG_SCENE[purpose as PurposeBucket]) || JIMENG_DEFAULT_SCENE;
       this.triggerJimengBackgroundRefresh(scene, Math.min(40, Math.ceil(limit / 2)));
     }
     return withCount;
@@ -430,7 +473,9 @@ export class LoomInspirationService {
     return { body: Buffer.from(res.base64, "base64"), contentType: res.contentType };
   }
 
-  async fetchOriginalImage(input: LoomInspirationFetchImageInput): Promise<LoomInspirationImageDataResult> {
+  async fetchOriginalImage(
+    input: LoomInspirationFetchImageInput,
+  ): Promise<LoomInspirationImageDataResult> {
     const cacheKey = input.itemId
       ? `jimeng:${input.itemId}:${input.itemType ?? 9}:${input.index ?? 0}`
       : `url:${input.url}`;
@@ -458,7 +503,10 @@ export class LoomInspirationService {
       if ((input.index ?? 0) === 0) {
         const cachedThumb = await this.jimengThumbs.getCached(input.itemId);
         if (cachedThumb) {
-          const out = { base64: cachedThumb.body.toString("base64"), contentType: cachedThumb.contentType };
+          const out = {
+            base64: cachedThumb.body.toString("base64"),
+            contentType: cachedThumb.contentType,
+          };
           this.rememberOriginalImage(cacheKey, out, cachedThumb.body.byteLength);
           return out;
         }
@@ -560,7 +608,9 @@ export class LoomInspirationService {
     return this.dailyReport.getSettings();
   }
 
-  updateDailyReportSettings(input: DailyReportUpdateSettingsInput): DailyReportSettings | DailyReportKindSettings {
+  updateDailyReportSettings(
+    input: DailyReportUpdateSettingsInput,
+  ): DailyReportSettings | DailyReportKindSettings {
     if (input.kind) return this.dailyReport.setKindSettings(input.kind, input.enabled);
     return this.dailyReport.setSettings(input.enabled);
   }
@@ -597,22 +647,34 @@ export class LoomInspirationService {
     return this.dailyReport.refreshNativeAiDigest(date, locale);
   }
 
-  searchWebInspiration(input: WebInspirationQueryInput = {}): WebInspirationResponse {
-    return this.webInspiration.search(input);
+  searchWebInspiration(
+    input: WebInspirationQueryInput = {},
+    options?: { diversify?: boolean; locale?: string | null },
+  ): WebInspirationResponse {
+    return this.webInspiration.search(input, options);
+  }
+
+  getWebInspirationItem(id: string) {
+    return this.webInspiration.getItemById(id);
   }
 
   refreshWebInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
     return this.webInspiration.refresh(input);
   }
 
-  getWebInspirationImage(
-    filename: string,
-  ): Promise<{ contentType: string; body: Buffer } | null> {
+  getWebInspirationImage(filename: string): Promise<{ contentType: string; body: Buffer } | null> {
     return this.webInspiration.getImage(filename);
   }
 
-  searchBrandInspiration(input: WebInspirationQueryInput = {}): WebInspirationResponse {
-    return this.brandInspiration.search(input);
+  searchBrandInspiration(
+    input: WebInspirationQueryInput = {},
+    options?: { diversify?: boolean; locale?: string | null },
+  ): WebInspirationResponse {
+    return this.brandInspiration.search(input, options);
+  }
+
+  getBrandInspirationItem(id: string) {
+    return this.brandInspiration.getItemById(id);
   }
 
   refreshBrandInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {

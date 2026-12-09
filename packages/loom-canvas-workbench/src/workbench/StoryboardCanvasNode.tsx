@@ -152,7 +152,7 @@ export function StoryboardGenerationComposer({
   linkedAttachments: readonly CanvasLinkedAttachment[];
   versions?: React.ReactNode;
   onGenerationTypeChange: (value: StoryboardGenerationType) => void;
-  onGenerate: () => void;
+  onGenerate: (latestPrompt?: string) => void;
   onPromptChange: (value: string) => void;
   onRemoveReference?: (targetId: string, sourceId: string) => void;
   onRemoveLocalAttachment?: (path: string) => void;
@@ -205,6 +205,7 @@ export function StoryboardGenerationComposer({
     onTextChange: onPromptChange,
     onRemoveItem: handleRemoveInlineItem,
     indexPrefix: isZh ? '图' : 'Image',
+    commitDebounceMs: 160,
   });
 
   const inlineImageOrder = React.useMemo(() => {
@@ -248,7 +249,8 @@ export function StoryboardGenerationComposer({
       dataActionUiId="storyboard-generation-composer"
       onSubmit={event => {
         event.preventDefault();
-        if (canGenerate) onGenerate();
+        const latest = storyboardInlineEditor.flushPendingTextChange();
+        if (!running && Boolean(linkedSources.length || latest.trim())) onGenerate(latest);
       }}
       topSlot={versions}
       editor={
@@ -266,7 +268,8 @@ export function StoryboardGenerationComposer({
             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
-              if (canGenerate) onGenerate();
+              const latest = storyboardInlineEditor.flushPendingTextChange();
+              if (!running && Boolean(linkedSources.length || latest.trim())) onGenerate(latest);
             }
           }}
           renderToken={(token, { focusCaret }) => {

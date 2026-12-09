@@ -1,26 +1,43 @@
 #!/usr/bin/env node
 /**
  * Syncs Loom Official Visual Skills (`index.json`, compressed preview images,
- * and on-demand `SKILL.md` files) to the shared Tencent Cloud mirror
- * (`zz-tencent-lh:/srv/loom-gallery/official-skills/`).
+ * and on-demand `SKILL.md` files) to the shared Cloudflare R2 mirror
+ * (`odb-r2:odb-assets/official-skills`, served at
+ * `https://assets.bezier.top/official-skills/`).
  *
  * Also maintains the gitignored local authoring copy under
  * `data/loom-engine/official-skills/` so skills can be updated and re-synced
  * anytime without bloating the git repository or desktop bundle.
  *
  * Usage:
- *   node scripts/sync-official-skills-cloud.mjs [--dry-run] [--target host:dir] [--source-dir path]
+ *   node scripts/sync-official-skills-cloud.mjs [--dry-run] [--target remote:bucket/dir|host:/dir] [--source-dir path]
  */
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { defaultMirrorTarget, syncDirectoryToCloud } from "./cloud/r2-mirror-sync.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
-const DEFAULT_TARGET = "zz-tencent-lh:/srv/loom-gallery/official-skills/";
+const DEFAULT_TARGET = defaultMirrorTarget("official-skills");
 const DEFAULT_SOURCE_DIR = path.join(REPO_ROOT, "data", "loom-engine", "official-skills");
-const LEGACY_PREVIEWS_DIR = path.join(REPO_ROOT, "apps", "web", "public", "loom", "skills", "official");
-const LEGACY_MD_DIR = path.join(REPO_ROOT, "apps", "web", "public", "loom", "skills", "official-md");
+const LEGACY_PREVIEWS_DIR = path.join(
+  REPO_ROOT,
+  "apps",
+  "web",
+  "public",
+  "loom",
+  "skills",
+  "official",
+);
+const LEGACY_MD_DIR = path.join(
+  REPO_ROOT,
+  "apps",
+  "web",
+  "public",
+  "loom",
+  "skills",
+  "official-md",
+);
 const TS_CATALOG_PATH = path.join(
   REPO_ROOT,
   "apps",
@@ -93,18 +110,6 @@ function copyIfDifferent(src, dest) {
   if (path.resolve(src) === path.resolve(dest)) return;
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.copyFileSync(src, dest);
-}
-
-function runWithRetry(cmd, cmdArgs) {
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      execFileSync(cmd, cmdArgs, { stdio: "inherit" });
-      return;
-    } catch (err) {
-      if (attempt === 3) throw err;
-      process.stderr.write(`[retry ${attempt}/2] ${cmd} failed, retrying...\n`);
-    }
-  }
 }
 
 async function main() {
@@ -201,7 +206,9 @@ async function main() {
     });
 
     if (missing.length > 0) {
-      throw new Error(`Missing ${missing.length} referenced asset(s): ${missing.slice(0, 10).join(", ")}`);
+      throw new Error(
+        `Missing ${missing.length} referenced asset(s): ${missing.slice(0, 10).join(", ")}`,
+      );
     }
 
     const manifest = {
@@ -226,35 +233,8 @@ async function main() {
       return;
     }
 
-    const sshOpts = [
-      "-o",
-      "BatchMode=yes",
-      "-o",
-      "ConnectTimeout=15",
-      "-o",
-      "ServerAliveInterval=15",
-    ];
     fs.chmodSync(stageDir, 0o755);
-    const colonIdx = target.indexOf(":");
-    if (colonIdx > 0) {
-      const host = target.slice(0, colonIdx);
-      const remoteDir = target.slice(colonIdx + 1);
-      runWithRetry("ssh", [...sshOpts, host, `mkdir -p ${remoteDir} && chmod 755 ${remoteDir}`]);
-    }
-    runWithRetry("rsync", [
-      "-az",
-      "--delete",
-      "--chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r",
-      "-e",
-      `ssh ${sshOpts.join(" ")}`,
-      `${stageDir}/`,
-      target,
-    ]);
-    if (colonIdx > 0) {
-      const host = target.slice(0, colonIdx);
-      const remoteDir = target.slice(colonIdx + 1);
-      runWithRetry("ssh", [...sshOpts, host, `chmod 755 ${remoteDir}`]);
-    }
+    syncDirectoryToCloud(stageDir, target, { deleteExtraneous: true });
     process.stdout.write(`Synced official skills mirror to ${target}\n`);
   } finally {
     if (!dryRun) {

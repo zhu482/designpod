@@ -2,6 +2,11 @@ import React from "react";
 import { isZhLocale } from "./locale-utils";
 import type { LoomCanvasBackend, LoomCanvasFileInfo } from "./types";
 
+export {
+  parseReasoningFileEnvelope,
+  renderWhiteboardEnvelopeFallbackDataUrl,
+} from "./whiteboard/codec";
+
 interface DesktopThumbnailBridge {
   captureHtml?: (input: {
     url?: string;
@@ -24,7 +29,7 @@ const INTERNAL_SLUG_RE =
 const LEADING_TIMESTAMP_RE = /^\d{10,14}[-_]+/;
 const IMPORT_SUFFIX_RE = /-[a-z0-9]{7,9}-[a-z0-9]{4}(?=\.[^.]+$)/i;
 const STRIP_DISPLAY_EXT_RE =
-  /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|opencut\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt)$/i;
+  /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|video-edit\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt)$/i;
 
 function defaultFileKindTitle(filePath: string, isPresentation: boolean | undefined, isZh: boolean): string {
   const lower = filePath.toLowerCase();
@@ -32,7 +37,7 @@ function defaultFileKindTitle(filePath: string, isPresentation: boolean | undefi
   if (/\.html?$/i.test(lower)) return isZh ? "未命名网页" : "Untitled Webpage";
   if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return isZh ? "思考白板" : "Reasoning Board";
   if (/\.storyboard\.json$/i.test(lower)) return isZh ? "分镜脚本" : "Storyboard";
-  if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return isZh ? "剪辑工程" : "Video Timeline";
+  if (/\.(?:timeline|video-edit)\.json$/i.test(lower)) return isZh ? "剪辑工程" : "Video Timeline";
   if (/\.(?:md|markdown|txt)$/i.test(lower)) return isZh ? "未命名文档" : "Untitled Document";
   return isZh ? "未命名文件" : "Untitled File";
 }

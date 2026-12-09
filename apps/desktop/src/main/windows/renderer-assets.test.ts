@@ -52,7 +52,7 @@ describe("bundled desktop renderer", () => {
     expect(contentType("hero.avif")).toBe("image/avif");
     expect(contentType("index.html")).toBe("text/html; charset=utf-8");
     expect(contentType("app.woff2")).toBe("font/woff2");
-    expect(contentType("opencut_wasm_bg.wasm")).toBe("application/wasm");
+    expect(contentType("editor.wasm")).toBe("application/wasm");
     expect(contentType("mod.mjs")).toBe("text/javascript; charset=utf-8");
     expect(immutableRendererAsset(path.join(root, "assets/app-123.js"))).toBe(true);
     expect(immutableRendererAsset(path.join(root, "index.html"))).toBe(false);
@@ -73,7 +73,6 @@ describe("bundled desktop renderer", () => {
     for (const editorPath of [
       "/windcraft/editor/embed.html",
       "/windcraft/editor/slide-view.html",
-      "/opencut/index.html",
     ]) {
       const editorHeaders = bundledRendererHeaders(
         path.join(root, editorPath.slice(1)),

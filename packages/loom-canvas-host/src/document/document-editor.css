@@ -1,0 +1,2431 @@
+.loom-doc-editor-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #141518);
+  font-family: var(--font-sans, "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+}
+
+@keyframes loom-doc-surface-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.loom-doc-scroll-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 36px 24px 180px 32px;
+  scroll-padding-bottom: 180px;
+  cursor: text;
+  box-sizing: border-box;
+  scroll-behavior: smooth;
+  transition: padding-left 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (min-width: 960px) {
+  .loom-doc-editor-root.has-pinned-outline .loom-doc-scroll-area {
+    padding-left: 236px;
+  }
+}
+
+.loom-doc-paper-sheet {
+  width: 100%;
+  max-width: 908px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 760px) {
+  .loom-doc-scroll-area {
+    padding: 20px 12px 120px 24px;
+  }
+}
+
+.loom-doc-readonly-banner {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: var(--muted, #efeff2);
+  color: var(--muted-foreground, #5b5e66);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.loom-doc-page-inner {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+.loom-doc-bottom-spacer {
+  height: 64px;
+  flex: 0 0 auto;
+}
+
+.loom-doc-prosemirror > h1:first-child {
+  margin: 0 0 14px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+}
+
+.loom-doc-editor-content {
+  width: 100%;
+}
+
+.loom-doc-prosemirror {
+  outline: none;
+  font-size: 15px;
+  line-height: 1.72;
+  color: inherit;
+  min-height: 280px;
+  padding: 0 64px;
+  word-break: break-word;
+}
+
+@media (max-width: 760px) {
+  .loom-doc-prosemirror {
+    padding: 0 24px;
+  }
+}
+
+.loom-doc-prosemirror > * + * {
+  margin-top: 6px;
+}
+
+.loom-doc-prosemirror p {
+  margin: 4px 0;
+}
+
+.loom-doc-prosemirror p.is-node-empty::before,
+.loom-doc-prosemirror h1.is-node-empty::before,
+.loom-doc-prosemirror h2.is-node-empty::before,
+.loom-doc-prosemirror h3.is-node-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--loom-muted, #9ca3af);
+  opacity: 0.65;
+  pointer-events: none;
+  height: 0;
+}
+
+.loom-doc-prosemirror h1 {
+  margin: 22px 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.018em;
+}
+
+.loom-doc-prosemirror h2 {
+  margin: 18px 0 6px;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.36;
+  letter-spacing: -0.012em;
+}
+
+.loom-doc-prosemirror h3 {
+  margin: 14px 0 4px;
+  font-size: 16px;
+  font-weight: 620;
+  line-height: 1.42;
+}
+
+.loom-doc-prosemirror h4 {
+  margin: 12px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.loom-doc-prosemirror a {
+  color: #2159d3;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .loom-doc-prosemirror a {
+  color: #60a5fa;
+}
+
+.loom-doc-prosemirror code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.06);
+  color: #be123c;
+}
+
+:root[data-theme="dark"] .loom-doc-prosemirror code {
+  background: rgba(255, 255, 255, 0.09);
+  color: #fda4af;
+}
+
+.loom-doc-prosemirror blockquote {
+  margin: 10px 0;
+  padding: 4px 0 4px 14px;
+  border-left: 3px solid rgba(20, 21, 24, 0.22);
+  color: var(--loom-muted, #4b5563);
+}
+
+:root[data-theme="dark"] .loom-doc-prosemirror blockquote {
+  border-left-color: rgba(255, 255, 255, 0.24);
+  color: #a1a1aa;
+}
+
+.loom-doc-prosemirror ul {
+  margin: 6px 0;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.loom-doc-prosemirror ol {
+  margin: 6px 0;
+  padding-left: 22px;
+  list-style: decimal;
+}
+
+.loom-doc-prosemirror li {
+  margin: 3px 0;
+}
+
+.loom-doc-prosemirror li > p {
+  margin: 0;
+}
+
+/* Task list */
+.loom-doc-prosemirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 2px;
+}
+
+.loom-doc-prosemirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.loom-doc-prosemirror ul[data-type="taskList"] li > label {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  user-select: none;
+  cursor: pointer;
+}
+
+.loom-doc-prosemirror ul[data-type="taskList"] li > label input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #141518;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+:root[data-theme="dark"] .loom-doc-prosemirror ul[data-type="taskList"] li > label input[type="checkbox"] {
+  accent-color: #f4f5f7;
+}
+
+.loom-doc-prosemirror ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.loom-doc-prosemirror ul[data-type="taskList"] li[data-checked="true"] > div {
+  text-decoration: line-through;
+  opacity: 0.58;
+}
+
+.loom-doc-prosemirror hr {
+  margin: 18px 0;
+  border: 0;
+  border-top: 1px solid rgba(20, 21, 24, 0.12);
+}
+
+:root[data-theme="dark"] .loom-doc-prosemirror hr {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+.loom-doc-bottom-spacer {
+  flex: 1 0 180px;
+  min-height: 180px;
+}
+
+/* Code block */
+.loom-doc-codeblock {
+  margin: 12px 0;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 21, 24, 0.1);
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+:root[data-theme="dark"] .loom-doc-codeblock {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #101216;
+}
+
+.loom-doc-codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--muted, #efeff2) 55%, transparent);
+}
+
+.loom-doc-codeblock-lang {
+  width: auto !important;
+  min-width: 112px;
+  min-height: 26px !important;
+  height: 26px;
+  padding: 2px 26px 2px 8px !important;
+  border-color: transparent !important;
+  background-color: transparent !important;
+  color: var(--muted-foreground, #5b5e66);
+  font-size: 12px !important;
+  font-weight: 500;
+}
+
+.loom-doc-codeblock-lang:hover {
+  background-color: var(--accent, #efeff2) !important;
+  color: var(--foreground, #141518);
+}
+
+.loom-doc-codeblock-copy {
+  height: 26px;
+  padding: 0 8px;
+  color: var(--muted-foreground, #5b5e66);
+  font-size: 12px;
+}
+
+.loom-doc-codeblock-pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.loom-doc-codeblock-pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.loom-tok-comment {
+  color: #64748b;
+  font-style: italic;
+}
+
+.loom-tok-keyword {
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.loom-tok-string {
+  color: #15803d;
+}
+
+.loom-tok-number {
+  color: #0369a1;
+}
+
+.loom-tok-type {
+  color: #7e22ce;
+}
+
+:root[data-theme="dark"] .loom-tok-comment {
+  color: #94a3b8;
+}
+
+:root[data-theme="dark"] .loom-tok-keyword {
+  color: #fca5a5;
+}
+
+:root[data-theme="dark"] .loom-tok-string {
+  color: #86efac;
+}
+
+:root[data-theme="dark"] .loom-tok-number {
+  color: #7dd3fc;
+}
+
+:root[data-theme="dark"] .loom-tok-type {
+  color: #d8b4fe;
+}
+
+/* Callout */
+.loom-doc-callout {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  background: rgba(239, 246, 255, 0.72);
+}
+
+.loom-doc-callout--tip {
+  border-color: rgba(34, 197, 94, 0.25);
+  background: rgba(240, 253, 244, 0.76);
+}
+
+.loom-doc-callout--warning {
+  border-color: rgba(245, 158, 11, 0.3);
+  background: rgba(255, 251, 235, 0.85);
+}
+
+.loom-doc-callout--important {
+  border-color: rgba(168, 85, 247, 0.28);
+  background: rgba(250, 245, 255, 0.8);
+}
+
+:root[data-theme="dark"] .loom-doc-callout {
+  background: rgba(59, 130, 246, 0.12);
+}
+
+:root[data-theme="dark"] .loom-doc-callout--tip {
+  background: rgba(34, 197, 94, 0.12);
+}
+
+:root[data-theme="dark"] .loom-doc-callout--warning {
+  background: rgba(245, 158, 11, 0.14);
+}
+
+:root[data-theme="dark"] .loom-doc-callout--important {
+  background: rgba(168, 85, 247, 0.14);
+}
+
+.loom-doc-callout-gutter {
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+.loom-doc-callout-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.65);
+  color: inherit;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .loom-doc-callout-badge {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.loom-doc-callout-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.loom-doc-block-delete {
+  opacity: 0;
+  border: 0;
+  background: transparent;
+  color: var(--loom-muted, #6b7280);
+  padding: 4px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.loom-doc-callout:hover .loom-doc-block-delete,
+.loom-doc-linked-card:hover .loom-doc-block-delete {
+  opacity: 1;
+}
+
+.loom-doc-block-delete:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+}
+
+/* Image block */
+.loom-doc-image {
+  margin: 14px auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.loom-doc-image--compact .loom-doc-image-frame {
+  max-width: 420px;
+}
+
+.loom-doc-image--normal .loom-doc-image-frame {
+  max-width: 100%;
+}
+
+.loom-doc-image--wide .loom-doc-image-frame {
+  max-width: min(920px, 100%);
+}
+
+.loom-doc-image-frame {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: rgba(20, 21, 24, 0.02);
+}
+
+.loom-doc-image.is-selected .loom-doc-image-frame {
+  outline: 2px solid #141518;
+  outline-offset: 2px;
+}
+
+.loom-doc-image-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+}
+
+.loom-doc-image-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 36px;
+  color: var(--loom-muted, #6b7280);
+  font-size: 13px;
+}
+
+.loom-doc-image-toolbar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(20, 21, 24, 0.78);
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.loom-doc-image-frame:hover .loom-doc-image-toolbar {
+  opacity: 1;
+}
+
+.loom-doc-image-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.loom-doc-image-toolbar button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.loom-doc-image-caption {
+  margin-top: 6px;
+  width: 100%;
+  text-align: center;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--loom-muted, #6b7280);
+}
+
+/* Linked doc pill & card */
+.loom-doc-linked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  margin: 0 2px;
+  border-radius: 6px;
+  border: 1px solid rgba(20, 21, 24, 0.12);
+  background: rgba(20, 21, 24, 0.04);
+  font-size: 0.92em;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition: background 0.12s ease;
+}
+
+.loom-doc-linked-pill:hover {
+  background: rgba(20, 21, 24, 0.08);
+}
+
+:root[data-theme="dark"] .loom-doc-linked-pill {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.loom-doc-linked-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(20, 21, 24, 0.1);
+  background: var(--loom-paper, #ffffff);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.loom-doc-linked-card:hover {
+  border-color: rgba(20, 21, 24, 0.22);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme="dark"] .loom-doc-linked-card {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.loom-doc-linked-card-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.loom-doc-linked-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(20, 21, 24, 0.05);
+  flex: 0 0 auto;
+}
+
+:root[data-theme="dark"] .loom-doc-linked-card-icon {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.loom-doc-linked-card-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.loom-doc-linked-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loom-doc-linked-card-path {
+  font-size: 12px;
+  color: var(--loom-muted, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loom-doc-linked-card-arrow {
+  color: var(--loom-muted, #6b7280);
+  flex: 0 0 auto;
+}
+
+/* Interactive Database / Table / Kanban */
+.loom-doc-db {
+  margin: 14px 0;
+  border-radius: 12px;
+  border: 1px solid rgba(20, 21, 24, 0.1);
+  background: var(--loom-paper, #ffffff);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  overflow: visible;
+}
+
+.loom-doc-db.is-selected {
+  border-color: rgba(20, 21, 24, 0.34);
+}
+
+:root[data-theme="dark"] .loom-doc-db {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #1b1d23;
+}
+
+.loom-doc-db-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(20, 21, 24, 0.07);
+}
+
+:root[data-theme="dark"] .loom-doc-db-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.loom-doc-db-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.loom-doc-db-title {
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  width: 160px;
+}
+
+.loom-doc-db-count {
+  font-size: 11.5px;
+  color: var(--loom-muted, #6b7280);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(20, 21, 24, 0.05);
+}
+
+:root[data-theme="dark"] .loom-doc-db-count {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.loom-doc-db-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.loom-doc-db-view-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(20, 21, 24, 0.05);
+}
+
+:root[data-theme="dark"] .loom-doc-db-view-switch {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.loom-doc-db-view-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--loom-muted, #6b7280);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.loom-doc-db-view-switch button.is-active {
+  background: #ffffff;
+  color: #141518;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="dark"] .loom-doc-db-view-switch button.is-active {
+  background: #2b2e37;
+  color: #f4f5f7;
+}
+
+.loom-doc-db-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.loom-doc-db-btn.is-danger:hover {
+  color: var(--destructive, #ba1a1a);
+  background: color-mix(in srgb, var(--destructive, #ba1a1a) 10%, transparent);
+}
+
+.loom-doc-db-table-scroll {
+  overflow-x: auto;
+}
+
+.loom-doc-db-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.loom-doc-db-th {
+  position: relative;
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(20, 21, 24, 0.08);
+  border-right: 1px solid rgba(20, 21, 24, 0.06);
+  background: rgba(20, 21, 24, 0.02);
+  padding: 0;
+}
+
+:root[data-theme="dark"] .loom-doc-db-th {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  border-right-color: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.loom-doc-db-th-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.loom-doc-db-th-type {
+  font-size: 10.5px;
+  color: var(--loom-muted, #6b7280);
+  font-weight: 500;
+}
+
+.loom-doc-db-col-popover {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--z-popover, 70);
+  width: 224px;
+  margin-top: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: var(--popover, #ffffff);
+  color: var(--popover-foreground, #141518);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.loom-doc-db-popover-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted-foreground, #5b5e66);
+}
+
+.loom-doc-db-opt-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.loom-doc-db-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.loom-doc-db-tag-pill button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.loom-doc-db-tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.loom-doc-db-popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid var(--border, #e6e7eb);
+}
+
+.loom-doc-db-popover-del {
+  color: var(--destructive, #ba1a1a);
+}
+
+.loom-doc-db-popover-done {
+  font-weight: 600;
+}
+
+.loom-doc-db-td {
+  border-bottom: 1px solid rgba(20, 21, 24, 0.06);
+  border-right: 1px solid rgba(20, 21, 24, 0.06);
+  padding: 2px 4px;
+  vertical-align: middle;
+}
+
+:root[data-theme="dark"] .loom-doc-db-td {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  border-right-color: rgba(255, 255, 255, 0.06);
+}
+
+.loom-doc-db-td.is-checkbox {
+  text-align: center;
+  width: 64px;
+}
+
+.loom-doc-db-cell-input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 5px 6px;
+  font-size: 13px;
+  color: inherit;
+}
+
+.loom-doc-db-select {
+  border: 0;
+  outline: none;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  background: rgba(20, 21, 24, 0.05);
+  color: inherit;
+}
+
+.loom-doc-db-th-action,
+.loom-doc-db-td-action {
+  width: 30px;
+  border-bottom: 1px solid rgba(20, 21, 24, 0.06);
+  text-align: center;
+}
+
+.loom-doc-db-row-del {
+  border: 0;
+  background: transparent;
+  color: var(--loom-muted, #9ca3af);
+  padding: 3px;
+  cursor: pointer;
+  opacity: 0.4;
+}
+
+.loom-doc-db-table tr:hover .loom-doc-db-row-del {
+  opacity: 1;
+}
+
+.loom-doc-db-add-row-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--loom-muted, #6b7280);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.loom-doc-db-add-row-bar:hover {
+  background: rgba(20, 21, 24, 0.025);
+  color: inherit;
+}
+
+/* Kanban view */
+.loom-doc-db-kanban {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  overflow-x: auto;
+  align-items: flex-start;
+}
+
+.loom-doc-db-kanban-col {
+  flex: 1 0 210px;
+  min-width: 210px;
+  max-width: 280px;
+  border-radius: 10px;
+  padding: 8px;
+  background: rgba(20, 21, 24, 0.03);
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.loom-doc-db-kanban-col.is-drag-over {
+  border-color: #2159d3;
+  background: rgba(59, 130, 246, 0.08);
+}
+
+:root[data-theme="dark"] .loom-doc-db-kanban-col {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.loom-doc-db-kanban-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.loom-doc-db-kanban-count {
+  font-size: 11.5px;
+  color: var(--loom-muted, #6b7280);
+}
+
+.loom-doc-db-kanban-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.loom-doc-db-kanban-card {
+  border-radius: 9px;
+  padding: 9px 10px;
+  background: #ffffff;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  cursor: grab;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-theme="dark"] .loom-doc-db-kanban-card {
+  background: #23262f;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.loom-doc-db-kanban-card-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loom-doc-db-kanban-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.loom-doc-db-kanban-del {
+  border: 0;
+  background: transparent;
+  color: var(--loom-muted, #9ca3af);
+  padding: 2px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.loom-doc-db-kanban-card:hover .loom-doc-db-kanban-del {
+  opacity: 1;
+}
+
+.loom-doc-db-kanban-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.loom-doc-db-kanban-field-name {
+  color: var(--loom-muted, #6b7280);
+  flex: 0 0 auto;
+}
+
+.loom-doc-db-kanban-field-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  text-align: right;
+  font-size: 11.5px;
+}
+
+.loom-doc-db-kanban-move select {
+  width: 100%;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: transparent;
+  color: var(--loom-muted, #6b7280);
+}
+
+.loom-doc-db-kanban-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--loom-muted, #6b7280);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.loom-doc-db-kanban-add:hover {
+  background: rgba(20, 21, 24, 0.05);
+  color: inherit;
+}
+
+/* Floating Bubble Toolbar */
+.loom-doc-bubble-toolbar {
+  position: absolute;
+  transform: translateX(-50%);
+  z-index: 120;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--popover, #ffffff) 92%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 40px rgba(20, 21, 24, 0.12), 0 2px 6px rgba(20, 21, 24, 0.04);
+  color: var(--popover-foreground, #141518);
+  transition: opacity 120ms ease-out;
+}
+
+:root[data-theme="dark"] .loom-doc-bubble-toolbar {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+.loom-doc-bubble-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.loom-doc-bubble-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 4px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.loom-doc-bubble-btn svg {
+  flex-shrink: 0;
+}
+
+.loom-doc-bubble-btn:hover {
+  background: var(--accent, #efeff2);
+}
+
+.loom-doc-bubble-btn.is-active {
+  background: color-mix(in srgb, var(--foreground, #141518) 12%, transparent);
+  font-weight: 600;
+}
+
+.loom-doc-bubble-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--border, #e6e7eb);
+}
+
+.loom-doc-bubble-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 130;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: var(--popover, #ffffff);
+  color: var(--popover-foreground, #141518);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.16);
+  padding: 6px;
+}
+
+.loom-doc-block-menu {
+  width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loom-doc-block-menu button {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.loom-doc-block-menu button:hover,
+.loom-doc-block-menu button.is-active {
+  background: var(--accent, #efeff2);
+  font-weight: 600;
+}
+
+.loom-doc-color-popover {
+  width: 242px;
+  padding: 10px;
+}
+
+.loom-doc-color-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground, #5b5e66);
+  margin-bottom: 6px;
+}
+
+.loom-doc-color-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+}
+
+.loom-doc-color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.loom-doc-color-swatch.is-selected {
+  outline: 2px solid var(--foreground, #141518);
+  outline-offset: 1px;
+}
+
+.loom-doc-color-letter {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.loom-doc-bg-chip {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.loom-doc-link-popover {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.loom-doc-link-input {
+  width: 196px;
+  min-height: 28px;
+  height: 28px;
+  font-size: 12.5px;
+}
+
+.loom-doc-link-remove {
+  color: var(--destructive, #ba1a1a);
+}
+
+/* Slash & Mention Menu */
+.loom-doc-slash-menu {
+  position: absolute;
+  z-index: 140;
+  width: 296px;
+  max-height: 320px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--popover, #ffffff) 96%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 18px 40px rgba(20, 21, 24, 0.12), 0 2px 6px rgba(20, 21, 24, 0.04);
+  overflow: hidden;
+  color: var(--popover-foreground, #141518);
+  animation: loom-doc-surface-enter 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] .loom-doc-slash-menu {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+.loom-doc-slash-header {
+  padding: 8px 12px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground, #5b5e66);
+  border-bottom: 1px solid var(--border, #e6e7eb);
+}
+
+.loom-doc-slash-list {
+  overflow-y: auto;
+  padding: 4px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loom-doc-slash-group-label {
+  padding: 8px 8px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--faint-foreground, #8e929b);
+}
+
+.loom-doc-slash-group-label:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 65%, transparent);
+}
+
+.loom-doc-slash-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.loom-doc-slash-item.is-selected,
+.loom-doc-slash-item:hover {
+  background: var(--accent, #efeff2);
+}
+
+.loom-doc-slash-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--muted, #efeff2);
+  color: var(--foreground, #141518);
+  flex: 0 0 auto;
+}
+
+.loom-doc-slash-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.loom-doc-slash-shortcut {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--muted, #efeff2);
+  color: var(--muted-foreground, #5b5e66);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.loom-doc-slash-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.loom-doc-slash-desc {
+  font-size: 11px;
+  color: var(--loom-muted, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loom-doc-slash-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--loom-muted, #6b7280);
+}
+
+/* Left gutter + / drag handle */
+.loom-doc-gutter-handle {
+  position: absolute;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 12px;
+}
+
+.loom-doc-gutter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--loom-muted, #9ca3af);
+  cursor: pointer;
+}
+
+.loom-doc-gutter-btn:hover {
+  background: rgba(20, 21, 24, 0.06);
+  color: inherit;
+}
+
+.loom-doc-block-action-menu {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  z-index: 130;
+  width: 148px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 21, 24, 0.12);
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #141518;
+}
+
+:root[data-theme="dark"] .loom-doc-block-action-menu {
+  background: #23262f;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f4f5f7;
+}
+
+.loom-doc-block-action-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.loom-doc-block-action-menu button:hover:not(:disabled) {
+  background: rgba(20, 21, 24, 0.06);
+}
+
+.loom-doc-block-action-menu button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.loom-doc-block-action-menu button.is-danger:hover:not(:disabled) {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.loom-doc-drop-indicator {
+  position: absolute;
+  height: 2px;
+  background: #2159d3;
+  border-radius: 2px;
+  z-index: 110;
+  pointer-events: none;
+}
+
+/* Inline Canvas Text Card TipTap Editor */
+.loom-inline-tiptap-editor {
+  outline: none;
+  width: 100%;
+}
+
+/* Submenu inside Block Action Menu */
+.loom-doc-block-action-submenu {
+  position: relative;
+}
+
+.loom-doc-block-action-submenu-trigger {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.loom-doc-block-action-sublist {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 6px);
+  width: 146px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 21, 24, 0.12);
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #141518;
+}
+
+:root[data-theme="dark"] .loom-doc-block-action-sublist {
+  background: #23262f;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f4f5f7;
+}
+
+/* Prompt modal layout helpers (@loom/components Dialog owns backdrop/chrome/buttons/inputs) */
+.loom-doc-prompt-modal {
+  width: 408px;
+}
+
+.loom-doc-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.loom-doc-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--foreground, #141518);
+}
+
+/* Hover Tooltip (@radix-ui/react-tooltip) */
+.loom-doc-tooltip {
+  z-index: calc(var(--z-tooltip, 90) + 80);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--foreground, #141518);
+  color: var(--background, #f5f5f7);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(20, 21, 24, 0.18);
+  pointer-events: none;
+  animation: loom-doc-surface-enter 120ms ease-out;
+}
+
+.loom-doc-tooltip-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--background, #f5f5f7) 18%, transparent);
+  color: inherit;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 15px;
+}
+
+.loom-doc-tooltip-arrow {
+  fill: var(--foreground, #141518);
+}
+
+/* Left-Side Editorial Outline / TOC */
+.loom-doc-outline-wrap {
+  position: absolute;
+  left: 16px;
+  top: 20px;
+  bottom: 24px;
+  z-index: 95;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+
+.loom-doc-outline-rail {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 12px 10px 12px 4px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 120ms ease-out;
+}
+
+.loom-doc-outline-tick {
+  height: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground, #141518) 20%, transparent);
+  transition: width 120ms ease-out, background-color 120ms ease-out;
+}
+
+.loom-doc-outline-tick.is-level-1 {
+  width: 16px;
+}
+
+.loom-doc-outline-tick.is-level-2 {
+  width: 12px;
+}
+
+.loom-doc-outline-tick.is-level-3,
+.loom-doc-outline-tick.is-level-4 {
+  width: 8px;
+}
+
+.loom-doc-outline-tick.is-active {
+  width: 20px;
+  background: var(--foreground, #141518);
+}
+
+.loom-doc-outline-card {
+  pointer-events: auto;
+  width: 216px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--popover, #ffffff) 95%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 36px rgba(20, 21, 24, 0.1), 0 2px 6px rgba(20, 21, 24, 0.04);
+  overflow: hidden;
+  color: var(--popover-foreground, #141518);
+  animation: loom-doc-surface-enter 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (min-width: 1240px) {
+  .loom-doc-outline-card.is-pinned {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+:root[data-theme="dark"] .loom-doc-outline-card.is-flyout {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+.loom-doc-outline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--faint-foreground, #8e929b);
+  flex: 0 0 auto;
+}
+
+.loom-doc-outline-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted-foreground, #5b5e66);
+}
+
+.loom-doc-outline-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--muted, #efeff2);
+  color: var(--muted-foreground, #5b5e66);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.loom-doc-outline-close {
+  width: 22px;
+  height: 22px;
+  color: var(--faint-foreground, #8e929b);
+}
+
+.loom-doc-outline-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-left: 10px;
+  padding: 2px 6px 10px 0;
+  border-left: 1.5px solid var(--border, #e6e7eb);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loom-doc-outline-empty {
+  padding: 16px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--faint-foreground, #8e929b);
+}
+
+.loom-doc-outline-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-left: -1.5px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 8px 8px 0;
+  padding: 6px 10px 6px 12px;
+  background: transparent;
+  color: var(--muted-foreground, #5b5e66);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.loom-doc-outline-item.is-level-1 {
+  font-weight: 550;
+  color: var(--foreground, #141518);
+}
+
+.loom-doc-outline-item.is-level-2 {
+  padding-left: 20px;
+  font-size: 12px;
+}
+
+.loom-doc-outline-item.is-level-3 {
+  padding-left: 28px;
+  font-size: 12px;
+  color: var(--faint-foreground, #8e929b);
+}
+
+.loom-doc-outline-item.is-level-4 {
+  padding-left: 36px;
+  font-size: 11.5px;
+  color: var(--faint-foreground, #8e929b);
+}
+
+.loom-doc-outline-item:hover {
+  background: color-mix(in srgb, var(--accent, #efeff2) 60%, transparent);
+  color: var(--foreground, #141518);
+}
+
+.loom-doc-outline-item.is-active {
+  border-left-color: var(--foreground, #141518);
+  background: color-mix(in srgb, var(--accent, #efeff2) 80%, transparent);
+  color: var(--foreground, #141518);
+  font-weight: 600;
+}
+
+.loom-doc-outline-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Custom Database Status Tag Picker (@radix-ui/react-popover) */
+.loom-doc-tag-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.loom-doc-tag-picker.is-compact {
+  width: 100%;
+}
+
+.loom-doc-tag-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: var(--muted, #efeff2);
+  color: var(--foreground, #141518);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.loom-doc-tag-picker.is-compact .loom-doc-tag-trigger {
+  width: 100%;
+  justify-content: space-between;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.loom-doc-tag-trigger.is-empty {
+  color: var(--faint-foreground, #8e929b);
+}
+
+.loom-doc-tag-trigger:hover:not(:disabled) {
+  background: var(--accent, #efeff2);
+  border-color: color-mix(in srgb, var(--foreground, #141518) 18%, transparent);
+}
+
+.loom-doc-tag-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loom-doc-tag-chevron {
+  opacity: 0.6;
+  flex: 0 0 auto;
+}
+
+[data-radix-popper-content-wrapper]:has(> .loom-doc-tag-popover),
+.loom-doc-tag-popover {
+  z-index: calc(var(--z-popover, 70) + 15) !important;
+}
+
+.loom-doc-tag-popover {
+  min-width: 188px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--popover, #ffffff) 96%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 18px 40px rgba(20, 21, 24, 0.12), 0 2px 6px rgba(20, 21, 24, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: loom-doc-surface-enter 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] .loom-doc-tag-popover {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+.loom-doc-tag-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--popover-foreground, #141518);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.loom-doc-tag-option:hover,
+.loom-doc-tag-option.is-selected {
+  background: var(--accent, #efeff2);
+}
+
+.loom-doc-tag-option.is-clear {
+  color: var(--muted-foreground, #5b5e66);
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border, #e6e7eb);
+  border-radius: 0 0 8px 8px;
+}
+
+.loom-doc-tag-check {
+  color: var(--foreground, #141518);
+  flex: 0 0 auto;
+}
+
+.loom-doc-tag-create {
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border, #e6e7eb);
+}
+
+.loom-doc-tag-create input {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* Ethereal Mist & Obsidian In-Place AI Diff (Pure Watercolor Tints, Zero Vertical Bars) */
+
+.loom-doc-diff-ins {
+  background: rgba(46, 158, 91, 0.11);
+  color: inherit;
+  border-radius: 6px;
+  padding: 2px 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+:root[data-theme="dark"] .loom-doc-diff-ins {
+  background: rgba(46, 158, 91, 0.22);
+}
+
+.loom-doc-diff-del {
+  display: inline;
+  background: rgba(255, 218, 214, 0.35);
+  color: var(--muted-foreground, #5b5e66);
+  text-decoration: line-through;
+  text-decoration-color: rgba(186, 26, 26, 0.5);
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin-right: 2px;
+  user-select: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+:root[data-theme="dark"] .loom-doc-diff-del {
+  background: rgba(147, 0, 10, 0.32);
+  color: var(--muted-foreground, #a1a5ae);
+  text-decoration-color: rgba(255, 180, 171, 0.58);
+}
+
+.loom-doc-diff-block {
+  position: relative;
+  border-radius: 12px;
+  padding: 6px 14px;
+  margin-inline: -14px;
+  transition: background-color 120ms ease-out;
+}
+
+.loom-doc-diff-block:hover {
+  background: rgba(245, 245, 247, 0.65);
+}
+
+.loom-doc-diff-block.is-active {
+  background: rgba(245, 245, 247, 0.85);
+}
+
+:root[data-theme="dark"] .loom-doc-diff-block:hover {
+  background: rgba(38, 40, 46, 0.52);
+}
+
+:root[data-theme="dark"] .loom-doc-diff-block.is-active {
+  background: rgba(38, 40, 46, 0.72);
+}
+
+.loom-doc-diff-block-deleted {
+  margin: 4px -14px;
+  padding: 6px 14px;
+  user-select: none;
+}
+
+.loom-doc-diff-block-deleted:hover {
+  background: rgba(245, 245, 247, 0.7);
+}
+
+:root[data-theme="dark"] .loom-doc-diff-block-deleted:hover {
+  background: rgba(38, 40, 46, 0.58);
+}
+
+.loom-doc-diff-deleted-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.72;
+  color: var(--muted-foreground, #5b5e66);
+  text-decoration: line-through;
+  text-decoration-color: rgba(186, 26, 26, 0.45);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+:root[data-theme="dark"] .loom-doc-diff-deleted-text {
+  color: var(--muted-foreground, #a1a5ae);
+  text-decoration-color: rgba(255, 180, 171, 0.5);
+}
+
+.loom-doc-diff-hunk-actions {
+  position: absolute;
+  top: -28px;
+  right: 12px;
+  z-index: 24;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--popover, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 90%, transparent);
+  box-shadow: 0 8px 28px rgba(20, 21, 24, 0.06), 0 1px 2px rgba(20, 21, 24, 0.03);
+  opacity: 0;
+  transform: translateY(3px);
+  pointer-events: none;
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+
+.loom-doc-diff-hunk-actions::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 10px;
+}
+
+:root[data-theme="dark"] .loom-doc-diff-hunk-actions {
+  background: var(--popover, #1e2025);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.loom-doc-diff-block:hover .loom-doc-diff-hunk-actions,
+.loom-doc-diff-block.is-active .loom-doc-diff-hunk-actions,
+.loom-doc-diff-block.is-active + .loom-doc-diff-hunk-actions,
+.loom-doc-diff-block:hover + .loom-doc-diff-hunk-actions {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.loom-doc-diff-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.loom-doc-diff-mini-btn.is-accept {
+  background: var(--foreground, #141518);
+  color: var(--background, #ffffff);
+}
+
+.loom-doc-diff-mini-btn.is-accept:hover {
+  opacity: 0.88;
+}
+
+.loom-doc-diff-mini-btn.is-reject {
+  background: transparent;
+  color: var(--muted-foreground, #5b5e66);
+}
+
+.loom-doc-diff-mini-btn.is-reject:hover {
+  background: var(--accent, #efeff2);
+  color: var(--foreground, #141518);
+}
+
+/* Single Airy Frosted Designer Diff Capsule (Top-Right Document Whitespace) */
+.loom-doc-ai-diff-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  padding: 0 6px 0 14px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--border, #e6e7eb) 80%, transparent);
+  background: color-mix(in srgb, var(--card, #ffffff) 95%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 28px rgba(20, 21, 24, 0.06), 0 1px 2px rgba(20, 21, 24, 0.03);
+  color: var(--foreground, #141518);
+  font-size: 12px;
+  font-weight: 500;
+  animation: loom-doc-surface-enter 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.loom-doc-editor-root > .loom-doc-ai-diff-bar {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+  z-index: 125;
+}
+
+:root[data-theme="dark"] .loom-doc-ai-diff-bar {
+  background: color-mix(in srgb, var(--card, #1e2025) 94%, transparent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+}
+
+.loom-doc-ai-diff-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.loom-doc-ai-diff-counter {
+  min-width: 30px;
+  padding-right: 2px;
+  text-align: center;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  color: var(--muted-foreground, #5b5e66);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.loom-doc-ai-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted-foreground, #5b5e66);
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.loom-doc-ai-icon-btn:hover {
+  background: var(--accent, #efeff2);
+  color: var(--foreground, #141518);
+}
+
+.loom-doc-ai-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--muted, #f5f5f7);
+  color: var(--foreground, #141518);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out;
+}
+
+.loom-doc-ai-toggle-pill:hover,
+.loom-doc-ai-toggle-pill.is-preview-final {
+  background: var(--accent, #efeff2);
+}
+
+.loom-doc-ai-diff-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loom-doc-ai-reject-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted-foreground, #5b5e66);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.loom-doc-ai-reject-btn:hover {
+  background: var(--accent, #efeff2);
+  color: var(--foreground, #141518);
+}
+
+.loom-doc-ai-accept-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--foreground, #141518);
+  color: var(--background, #ffffff);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 120ms ease-out;
+}
+
+.loom-doc-ai-accept-btn:hover {
+  opacity: 0.88;
+}
+
+/* Header Export & Rich-Text Copy Dropdown Menu */
+[data-radix-popper-content-wrapper]:has(> .loom-doc-export-menu),
+.loom-doc-export-menu {
+  z-index: calc(var(--z-popover, 70) + 25) !important;
+}
+
+.loom-doc-export-menu {
+  min-width: 224px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--popover, #ffffff) 96%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 40px rgba(20, 21, 24, 0.14), 0 2px 6px rgba(20, 21, 24, 0.04);
+  color: var(--popover-foreground, #141518);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: loom-doc-surface-enter 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.loom-doc-export-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 120ms ease-out;
+}
+
+.loom-doc-export-item[data-highlighted],
+.loom-doc-export-item:hover {
+  background: var(--accent, #efeff2);
+}
+
+/* In-Document Find & Replace Bar (Cmd/Ctrl+F) */
+.loom-doc-find-bar {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  z-index: 130;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--popover, #ffffff) 96%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 40px rgba(20, 21, 24, 0.14), 0 2px 6px rgba(20, 21, 24, 0.04);
+  color: var(--popover-foreground, #141518);
+  animation: loom-doc-surface-enter 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-theme="dark"] .loom-doc-find-bar,
+:root[data-theme="dark"] .loom-doc-export-menu {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.44);
+}
+
+.loom-doc-find-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loom-doc-find-input {
+  width: 196px;
+  min-height: 28px !important;
+  height: 28px;
+  padding: 2px 8px !important;
+  font-size: 12.5px !important;
+}
+
+.loom-doc-find-count {
+  min-width: 40px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted-foreground, #5b5e66);
+  font-variant-numeric: tabular-nums;
+}
+
+::highlight(loom-doc-find) {
+  background-color: rgba(250, 204, 21, 0.35);
+  color: inherit;
+}
+
+::highlight(loom-doc-find-current) {
+  background-color: rgba(249, 115, 22, 0.55);
+  color: inherit;
+}
+
+/* Previewable Document Image */
+.loom-doc-image img.is-previewable {
+  cursor: zoom-in;
+}
+
+/* Database Status Filter Strip & Row Drag Reorder */
+.loom-doc-db-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border, #e6e7eb);
+  background: color-mix(in srgb, var(--muted, #efeff2) 32%, transparent);
+}
+
+.loom-doc-db-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border, #e6e7eb);
+  border-radius: 999px;
+  background: var(--background, #ffffff);
+  color: var(--muted-foreground, #5b5e66);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+
+.loom-doc-db-filter-pill:hover {
+  background: var(--accent, #efeff2);
+  color: var(--foreground, #141518);
+}
+
+.loom-doc-db-filter-pill.is-active {
+  background: var(--foreground, #141518);
+  border-color: var(--foreground, #141518);
+  color: var(--background, #ffffff);
+}
+
+.loom-doc-db-filter-count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.loom-doc-db-th-drag,
+.loom-doc-db-td-drag {
+  width: 26px;
+  min-width: 26px;
+  padding: 0 2px 0 6px !important;
+  text-align: center;
+}
+
+.loom-doc-db-row-drag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--muted-foreground, #8e929b);
+  cursor: grab;
+  opacity: 0.45;
+  transition: opacity 120ms ease-out, background-color 120ms ease-out;
+}
+
+tr:hover .loom-doc-db-row-drag {
+  opacity: 1;
+}
+
+.loom-doc-db-row-drag:hover {
+  background: var(--accent, #efeff2);
+  color: var(--foreground, #141518);
+}
+
+.loom-doc-db-table tbody tr.is-drag-over td {
+  border-top: 2px solid var(--foreground, #141518);
+}

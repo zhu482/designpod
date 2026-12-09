@@ -1,0 +1,1895 @@
+/* Loom Whiteboard — Ethereal Mist & Obsidian Studio Aesthetic */
+
+/* ==========================================================================
+   1. Plait React Board & Slate Text Base Runtime Styles
+   (Packaged CSS subpaths are unexported; keep Plait's exact measured font
+    metrics on .plait-text-container to prevent mindmap text clipping.)
+   ========================================================================== */
+.plait-board-container {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: transparent;
+}
+
+.plait-board-container foreignObject {
+  outline: none;
+}
+
+.plait-board-container .viewport-container {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.plait-board-container .viewport-container::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.plait-board-container.disabled-scroll .viewport-container {
+  overflow: hidden;
+}
+
+.plait-board-container svg {
+  transform: scale(1);
+}
+
+.plait-board-container .board-host-svg {
+  background-color: transparent;
+}
+
+.plait-board-container .board-active-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.plait-text-container {
+  font-size: 14px;
+  min-height: 20px;
+  line-height: 20px;
+  display: block;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans",
+    "Noto Sans CJK SC", "Microsoft Yahei", "Hiragino Sans GB", Arial, sans-serif;
+}
+
+.plait-board-container .plait-text-container {
+  position: initial;
+}
+
+.plait-board-container .text foreignObject {
+  outline: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.plait-board-container .text foreignObject::-webkit-scrollbar {
+  display: none;
+}
+
+.slate-editable-container {
+  outline: none;
+  padding: 0;
+  cursor: default;
+}
+
+.slate-editable-container [data-slate-node="element"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.slate-editable-container[contenteditable="true"] {
+  cursor: text;
+}
+
+.slate-editable-container[contenteditable="true"] [data-slate-node="element"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.plait-board-container .text .slate-editable-container {
+  outline: none;
+}
+
+.plait-board-container .plait-toolbar {
+  position: absolute;
+  display: flex;
+  height: 30px;
+  z-index: 100;
+}
+
+.plait-board-container.element-moving .element-active-host > g:not(.active-with-moving) {
+  display: none;
+}
+
+.plait-board-container.element-rotating .element-active-host g.resize-handle,
+.plait-board-container.element-rotating .element-active-host g[class^="line-auto-complete-"],
+.plait-board-container.element-rotating .board-active-svg g.resize-handle,
+.plait-board-container.element-rotating .board-active-svg g[class*="line-auto-complete-"] {
+  display: none;
+}
+
+.plait-board-container.pointer-selection {
+  cursor: default;
+}
+
+.plait-board-container.ns-resize {
+  cursor: ns-resize;
+}
+
+.plait-board-container.ew-resize {
+  cursor: ew-resize;
+}
+
+.plait-board-container.nwse-resize {
+  cursor: nwse-resize;
+}
+
+.plait-board-container.nesw-resize {
+  cursor: nesw-resize;
+}
+
+.plait-board-container.crosshair {
+  cursor: crosshair;
+}
+
+.plait-board-container foreignObject[class^="foreign-object-"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.plait-board-container.pointer-hand .board-host-svg {
+  cursor: grab;
+}
+
+.plait-board-container.viewport-moving svg {
+  cursor: grabbing;
+}
+
+/* Precision dual-halo SVG cursors for creation tools (visible on light & dark canvases) */
+.plait-board-container.pointer-mind .board-host-svg {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M5 1v8M1 5h8' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M5 1v8M1 5h8' stroke='%23141518' stroke-width='1.5' stroke-linecap='round'/%3E%3Crect x='9.5' y='13.5' width='17' height='13' rx='4' fill='%23141518' stroke='%23ffffff' stroke-width='1.4'/%3E%3Crect x='12' y='18.2' width='4.2' height='3.6' rx='1' fill='%23ffffff'/%3E%3Cpath d='M16.2 20h2.3M18.5 17.5v5M18.5 17.5h1.8M18.5 22.5h1.8' stroke='%23ffffff' stroke-width='1.2' stroke-linecap='round'/%3E%3Crect x='20.3' y='16' width='3.8' height='3' rx='0.9' fill='%23ffffff'/%3E%3Crect x='20.3' y='21' width='3.8' height='3' rx='0.9' fill='%23ffffff'/%3E%3C/svg%3E")
+    5 5,
+    crosshair;
+}
+
+.plait-board-container.pointer-text .board-host-svg {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 4h6M7 4v14M4 18h6' stroke='%23ffffff' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M4 4h6M7 4v14M4 18h6' stroke='%23141518' stroke-width='1.5' stroke-linecap='round'/%3E%3Crect x='12.5' y='13.5' width='13.5' height='13' rx='4' fill='%23141518' stroke='%23ffffff' stroke-width='1.4'/%3E%3Cpath d='M16.2 17.3h6.2M19.3 17.3v6.2' stroke='%23ffffff' stroke-width='1.55' stroke-linecap='round'/%3E%3C/svg%3E")
+    7 11,
+    text;
+}
+
+.plait-board-container.pointer-feltTipPen .board-host-svg {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 20.5l1.6-5.2L16.3 4.1a2.1 2.1 0 0 1 3 0l.6.6a2.1 2.1 0 0 1 0 3L8.7 18.9l-5.2 1.6z' fill='%23141518' stroke='%23ffffff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E")
+    3 21,
+    crosshair;
+}
+
+.plait-board-container.pointer-eraser .board-host-svg {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='6.5' fill='rgba(255,255,255,0.75)' stroke='%23141518' stroke-width='1.5'/%3E%3C/svg%3E")
+    10 10,
+    crosshair;
+}
+
+.plait-board-container.loom-wb-rotate-hover,
+.plait-board-container.loom-wb-rotate-hover .board-host-svg,
+.plait-board-container.element-rotating,
+.plait-board-container.element-rotating .board-host-svg {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M18.5 11.5a6.5 6.5 0 0 0-11.2-4.5L5.5 8.8M5.5 5v3.8h3.8M5.5 12.5a6.5 6.5 0 0 0 11.2 4.5l1.8-1.8M18.5 19v-3.8h-3.8' fill='none' stroke='%23ffffff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M18.5 11.5a6.5 6.5 0 0 0-11.2-4.5L5.5 8.8M5.5 5v3.8h3.8M5.5 12.5a6.5 6.5 0 0 0 11.2 4.5l1.8-1.8M18.5 19v-3.8h-3.8' fill='none' stroke='%23141518' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    12 12,
+    grab;
+}
+
+.plait-board-container.draw-line-resizing .element-active-host .selection-rectangle {
+  display: none;
+}
+
+.plait-board-container.line-text-resizing,
+.plait-board-container.line-text-resizing .slate-editable-container {
+  cursor: move;
+}
+
+.plait-board-container.abstract-resizing-horizontal {
+  cursor: ns-resize;
+}
+
+.plait-board-container.abstract-resizing-vertical {
+  cursor: ew-resize;
+}
+
+.plait-board-container g[plait-mind="true"] .slate-editable-container,
+.plait-board-container g[plait-mind-temporary="true"] .slate-editable-container {
+  min-width: 6px;
+}
+
+.plait-board-container g[plait-mind="true"] .collapse-button,
+.plait-board-container g[plait-mind="true"] .add-button,
+.plait-board-container g[plait-mind-temporary="true"] .collapse-button,
+.plait-board-container g[plait-mind-temporary="true"] .add-button {
+  transform-origin: center center;
+  transform-box: fill-box;
+  cursor: pointer;
+}
+
+.plait-board-container g[plait-mind="true"] .expanded-button,
+.plait-board-container g[plait-mind-temporary="true"] .expanded-button {
+  cursor: pointer;
+}
+
+.plait-board-container g[plait-mind="true"] .dragging-node,
+.plait-board-container g[plait-mind-temporary="true"] .dragging-node,
+.plait-board-container .fake-node.dragging {
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   2. Ethereal Mist Whiteboard Root, Tones & Adaptive GPU Background
+   ========================================================================== */
+.loom-reasoning-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.loom-wb-root {
+  --wb-canvas-bg: #ffffff;
+  --wb-surface: rgba(255, 255, 255, 0.96);
+  --wb-surface-solid: #ffffff;
+  --wb-surface-subtle: #f5f5f7;
+  --wb-hover: #efeff2;
+  --wb-border: rgba(20, 21, 24, 0.08);
+  --wb-border-soft: rgba(20, 21, 24, 0.06);
+  --wb-border-strong: rgba(20, 21, 24, 0.18);
+  --wb-selection-stroke: rgba(20, 21, 24, 0.76);
+  --wb-port-stroke: rgba(20, 21, 24, 0.34);
+  --wb-text: #141518;
+  --wb-text-muted: #5b5e66;
+  --wb-text-dim: #8e929b;
+  --wb-accent-bg: #141518;
+  --wb-accent-hover: #26282e;
+  --wb-accent-text: #ffffff;
+  --wb-danger: #ba1a1a;
+  --wb-danger-hover: rgba(186, 26, 26, 0.08);
+  --wb-hud-shadow: 0 8px 24px rgba(20, 21, 24, 0.06), 0 1px 2px rgba(20, 21, 24, 0.04);
+  --wb-pill-shadow: 0 2px 10px rgba(20, 21, 24, 0.05);
+  --wb-pill-shadow-hover: 0 4px 16px rgba(20, 21, 24, 0.08);
+  --wb-popover-shadow: 0 14px 36px rgba(20, 21, 24, 0.14), 0 2px 6px rgba(20, 21, 24, 0.05);
+  --wb-node-fill: #ffffff;
+  --wb-selection-fill: rgba(20, 21, 24, 0.06);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--wb-canvas-bg);
+  color: var(--wb-text);
+  font-family: var(
+    --openbot-font-sans,
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif
+  );
+}
+
+.loom-wb-canvas-area {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: visible;
+  background-color: var(--wb-canvas-bg);
+}
+
+.loom-wb-root[data-canvas-tone="default"] {
+  --wb-canvas-bg: #f5f5f7;
+}
+
+.loom-wb-root[data-canvas-tone="warm-gray"] {
+  --wb-canvas-bg: #f7f5f0;
+}
+
+.loom-wb-root[data-canvas-tone="cool-gray"] {
+  --wb-canvas-bg: #f2f4f7;
+}
+
+.loom-wb-root[data-theme="dark"],
+:root[data-openbot-color-scheme="dark"] .loom-wb-root {
+  --wb-canvas-bg: #121316;
+  --wb-surface: rgba(26, 27, 31, 0.96);
+  --wb-surface-solid: #1a1b1f;
+  --wb-surface-subtle: #22242a;
+  --wb-hover: #2a2c33;
+  --wb-border: rgba(255, 255, 255, 0.1);
+  --wb-border-soft: rgba(255, 255, 255, 0.08);
+  --wb-border-strong: rgba(255, 255, 255, 0.24);
+  --wb-selection-stroke: rgba(245, 245, 247, 0.82);
+  --wb-port-stroke: rgba(245, 245, 247, 0.42);
+  --wb-text: #f5f5f7;
+  --wb-text-muted: #a1a5ae;
+  --wb-text-dim: #757880;
+  --wb-accent-bg: #f5f5f7;
+  --wb-accent-hover: #e4e6eb;
+  --wb-accent-text: #141518;
+  --wb-danger: #f87171;
+  --wb-danger-hover: rgba(248, 113, 113, 0.12);
+  --wb-hud-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.28);
+  --wb-pill-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+  --wb-pill-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.46);
+  --wb-popover-shadow: 0 16px 40px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --wb-node-fill: #1e2025;
+  --wb-selection-fill: rgba(245, 245, 247, 0.09);
+}
+
+.loom-wb-root[data-theme="dark"][data-canvas-tone="default"],
+:root[data-openbot-color-scheme="dark"] .loom-wb-root[data-canvas-tone="default"] {
+  --wb-canvas-bg: #16171b;
+}
+
+.loom-wb-root[data-theme="dark"][data-canvas-tone="warm-gray"],
+:root[data-openbot-color-scheme="dark"] .loom-wb-root[data-canvas-tone="warm-gray"] {
+  --wb-canvas-bg: #1a1815;
+}
+
+.loom-wb-root[data-theme="dark"][data-canvas-tone="cool-gray"],
+:root[data-openbot-color-scheme="dark"] .loom-wb-root[data-canvas-tone="cool-gray"] {
+  --wb-canvas-bg: #14171c;
+}
+
+.loom-wb-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  contain: strict;
+}
+
+.loom-wb-bg-layer {
+  position: absolute;
+  inset: -96px;
+  background-repeat: repeat;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   3. Mindmap Ethereal Mist Surfaces, Typography & Obsidian Active Ring
+   ========================================================================== */
+.loom-wb-root .plait-board-container .root .plait-text-container {
+  font-size: 18px;
+  min-height: 25px;
+  line-height: 25px;
+}
+
+.loom-wb-root .plait-board-container.theme-default .plait-text-container,
+.loom-wb-root .plait-board-container.theme-soft .plait-text-container,
+.loom-wb-root .plait-board-container.theme-colorful .plait-text-container,
+.loom-wb-root .plait-board-container.theme-retro .plait-text-container {
+  color: #141518;
+}
+
+.loom-wb-root .plait-board-container.theme-dark .plait-text-container,
+.loom-wb-root .plait-board-container.theme-starry .plait-text-container {
+  color: #f5f5f7;
+}
+
+.loom-wb-root .plait-board-container.theme-default .root .plait-text-container,
+.loom-wb-root .plait-board-container.theme-colorful .root .plait-text-container,
+.loom-wb-root .plait-board-container.theme-retro .root .plait-text-container {
+  color: #ffffff;
+}
+
+.loom-wb-root .plait-board-container.theme-dark .root .plait-text-container,
+.loom-wb-root .plait-board-container.theme-starry .root .plait-text-container {
+  color: #141518;
+}
+
+/* Clean pure-white card surface for mindmap branch cards (zero SVG drop-shadow filter for 120FPS pan/zoom) */
+.loom-wb-root
+  .plait-board-container
+  g[plait-mind="true"]
+  g:not(.root)
+  > g:first-child
+  > path[fill="none"] {
+  fill: var(--wb-node-fill);
+  stroke-width: 1.5;
+}
+
+/* Crisp minimalist 14px mindmap +/- buttons (replaces oversized 22px RoughJS defaults) */
+.loom-wb-root .plait-board-container .loom-wb-mind-collapse-bg,
+.loom-wb-root .plait-board-container .loom-wb-mind-add-bg {
+  fill: var(--wb-surface-solid);
+  stroke: var(--wb-border-strong);
+  stroke-width: 1.25;
+  transition:
+    fill 110ms ease-out,
+    stroke 110ms ease-out;
+}
+
+.loom-wb-root .plait-board-container .loom-wb-mind-collapse-glyph,
+.loom-wb-root .plait-board-container .loom-wb-mind-add-glyph {
+  stroke: var(--wb-text-muted);
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  transition: stroke 110ms ease-out;
+}
+
+.loom-wb-root .plait-board-container g.collapse-button:hover .loom-wb-mind-collapse-bg,
+.loom-wb-root .plait-board-container g.add-button:hover .loom-wb-mind-add-bg,
+.loom-wb-root .plait-board-container g.add-button[data-wb-hit="true"] .loom-wb-mind-add-bg {
+  fill: var(--wb-accent-bg);
+  stroke: var(--wb-accent-bg);
+}
+
+.loom-wb-root .plait-board-container g.collapse-button:hover .loom-wb-mind-collapse-glyph,
+.loom-wb-root .plait-board-container g.add-button:hover .loom-wb-mind-add-glyph,
+.loom-wb-root .plait-board-container g.add-button[data-wb-hit="true"] .loom-wb-mind-add-glyph {
+  stroke: var(--wb-accent-text);
+}
+
+/* Crisp Ethereal Mist & Obsidian selection chrome (aligned with Loom Main Canvas, zero SVG filter lag) */
+.loom-wb-root .plait-board-container .loom-wb-sel-rect {
+  stroke: var(--wb-selection-stroke);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.loom-wb-root .plait-board-container .loom-wb-multi-sel-rect {
+  fill: var(--wb-selection-fill);
+  stroke: var(--wb-selection-stroke);
+  stroke-opacity: 0.56;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.loom-wb-root .plait-board-container .loom-wb-resize-dot {
+  fill: var(--wb-surface-solid);
+  stroke: var(--wb-accent-bg);
+  stroke-width: 1.5;
+}
+
+.loom-wb-root .plait-board-container .loom-wb-port-dot {
+  fill: var(--wb-surface-solid);
+  stroke: var(--wb-port-stroke);
+  stroke-width: 1.5;
+}
+
+.loom-wb-root .plait-board-container .loom-wb-rotate-pill {
+  fill: var(--wb-surface-solid);
+  stroke: var(--wb-border-strong);
+  stroke-width: 1.25;
+  transition:
+    fill 120ms ease-out,
+    stroke 120ms ease-out;
+}
+
+.loom-wb-root .plait-board-container .loom-wb-rotate-icon {
+  stroke: var(--wb-text-muted);
+  transition: stroke 120ms ease-out;
+}
+
+.loom-wb-root .plait-board-container.loom-wb-rotate-hover .loom-wb-rotate-pill {
+  stroke: var(--wb-accent-bg);
+  stroke-width: 1.5;
+}
+
+.loom-wb-root .plait-board-container.loom-wb-rotate-hover .loom-wb-rotate-icon {
+  stroke: var(--wb-accent-bg);
+}
+
+.loom-wb-root .plait-board-container.element-rotating .loom-wb-rotate-pill {
+  fill: var(--wb-accent-bg);
+  stroke: var(--wb-accent-bg);
+}
+
+.loom-wb-root .plait-board-container.element-rotating .loom-wb-rotate-icon {
+  stroke: var(--wb-accent-text);
+}
+
+.loom-wb-root .plait-board-container .loom-wb-rotate-angle-bg {
+  fill: var(--wb-accent-bg);
+}
+
+.loom-wb-root .plait-board-container .loom-wb-rotate-angle-text {
+  fill: var(--wb-accent-text);
+  font-family: var(--openbot-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+/* Re-skin remaining Plait #6698FF selection outlines, hovered ports & mindmap add buttons to Obsidian */
+.loom-wb-root .plait-board-container .element-active-host path[stroke="#6698FF"],
+.loom-wb-root .plait-board-container .element-active-host path[stroke="#6698ff"],
+.loom-wb-root .plait-board-container .element-active-host rect[stroke="#6698FF"],
+.loom-wb-root .plait-board-container .element-active-host rect[stroke="#6698ff"],
+.loom-wb-root .plait-board-container .element-active-host circle[stroke="#6698FF"],
+.loom-wb-root .plait-board-container .element-active-host circle[stroke="#6698ff"],
+.loom-wb-root .plait-board-container .board-active-svg path[stroke="#6698FF"],
+.loom-wb-root .plait-board-container .board-active-svg path[stroke="#6698ff"],
+.loom-wb-root .plait-board-container .selection-rectangle path[stroke="#6698FF"],
+.loom-wb-root .plait-board-container .selection-rectangle path[stroke="#6698ff"] {
+  stroke: var(--wb-selection-stroke);
+}
+
+.loom-wb-root .plait-board-container .board-active-svg path[fill="#6698FF"],
+.loom-wb-root .plait-board-container .board-active-svg path[fill="#6698ff"],
+.loom-wb-root .plait-board-container .board-active-svg circle[fill="#6698FF"],
+.loom-wb-root .plait-board-container .board-active-svg circle[fill="#6698ff"] {
+  fill: var(--wb-accent-bg);
+}
+
+.loom-wb-root .plait-board-container .element-active-host path[fill="#6698FF25"],
+.loom-wb-root .plait-board-container .element-active-host path[fill="#6698ff25"],
+.loom-wb-root .plait-board-container .element-active-host rect[fill="#6698FF25"],
+.loom-wb-root .plait-board-container .element-active-host rect[fill="#6698ff25"],
+.loom-wb-root .plait-board-container .board-active-svg path[fill="#6698FF25"],
+.loom-wb-root .plait-board-container .board-active-svg path[fill="#6698ff25"] {
+  fill: var(--wb-selection-fill);
+}
+
+.loom-wb-root .plait-board-container g[plait-mind="true"] .add-button path[fill="#00000033"] {
+  fill: rgba(20, 21, 24, 0.32);
+}
+
+.loom-wb-root .plait-board-container g[plait-mind="true"] .add-button path[fill="#6698FF"],
+.loom-wb-root .plait-board-container g[plait-mind="true"] .add-button path[fill="#6698ff"] {
+  fill: var(--wb-accent-bg);
+}
+
+.loom-wb-root[data-theme="dark"]
+  .plait-board-container
+  g[plait-mind="true"]
+  .add-button
+  path[fill="#00000033"] {
+  fill: rgba(245, 245, 247, 0.28);
+}
+
+.loom-wb-root[data-theme="dark"]
+  .plait-board-container
+  g[plait-mind="true"]
+  .add-button
+  path[stroke="white"],
+.loom-wb-root[data-theme="dark"]
+  .plait-board-container
+  g[plait-mind="true"]
+  .add-button
+  path[stroke="#ffffff"] {
+  stroke: var(--wb-accent-text);
+}
+
+/* ==========================================================================
+   4. Drawnix Container Overrides — Ethereal Mist Top-Center Dock & Popovers
+   (Hide redundant native app/zoom/theme bars; keep 100% of DrawToolbar + popups)
+   ========================================================================== */
+.loom-wb-root .drawnix {
+  --island-bg-color: var(--wb-surface-solid);
+  --island-border-color: var(--wb-border);
+  --shadow-island: var(--wb-popover-shadow);
+  --dialog-border-color: var(--wb-border);
+  --icon-fill-color: var(--wb-text-muted);
+  --text-primary-color: var(--wb-text);
+  --color-on-surface: var(--wb-text-muted);
+  --color-primary: var(--wb-accent-bg);
+  --color-primary-darker: var(--wb-accent-hover);
+  --color-primary-darkest: var(--wb-accent-bg);
+  --color-primary-light: var(--wb-hover);
+  --color-primary-hover: var(--wb-accent-hover);
+  --color-brand-hover: var(--wb-accent-bg);
+  --color-brand-active: var(--wb-accent-bg);
+  --color-surface-primary-container: var(--wb-hover);
+  --color-on-primary-container: var(--wb-text);
+  --color-surface-high: var(--wb-hover);
+  --color-surface-mid: var(--wb-surface-subtle);
+  --color-surface-low: var(--wb-surface-subtle);
+  --color-surface-lowest: var(--wb-surface-solid);
+  --color-gray-90: var(--wb-text);
+  --color-gray-20: var(--wb-border);
+  --color-gray-30: var(--wb-border);
+  --color-gray-40: var(--wb-text-dim);
+  --color-disabled: var(--wb-text-dim);
+  --button-hover-bg: var(--wb-hover);
+  --button-active-bg: var(--wb-hover);
+  --button-active-border: var(--wb-border);
+  --default-border-color: var(--wb-border);
+  --border-radius-sm: 8px;
+  --border-radius-md: 10px;
+  --border-radius-lg: 16px;
+  --lg-button-size: 32px;
+  --lg-icon-size: 17px;
+  --default-button-size: 30px;
+  --default-icon-size: 15px;
+  --xlg-icon-size: 18px;
+  --popup-label-size: 18px;
+
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: visible;
+  background-color: transparent;
+}
+
+.loom-wb-root .drawnix .plait-board-container {
+  position: relative;
+  z-index: 1;
+}
+
+/* Remove Drawnix's built-in left menu/undo, top-right zoom, bottom-right theme picker, and repo link */
+.loom-wb-root .drawnix .app-toolbar,
+.loom-wb-root .drawnix .zoom-toolbar,
+.loom-wb-root .drawnix .theme-toolbar,
+.loom-wb-root .drawnix a[href*="github.com/plait-board/drawnix"] {
+  display: none;
+}
+
+/* Top-Center Bare Pill Tool Strip Docked Flush Inside Unified 44px App Header
+   (Aligned 1:1 with WebDetailWorkspace / PresentationDetailWorkspace / VideoHeaderBar) */
+.loom-wb-root .drawnix .island.draw-toolbar {
+  position: absolute;
+  top: -44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.loom-wb-root .drawnix .draw-toolbar .stack_horizontal {
+  align-items: center;
+  gap: 4px;
+}
+
+/* Hide Hand, Selection Arrow, and legacy Extra Tools semantically (immune to popover portal nodes) */
+.loom-wb-root .drawnix .draw-toolbar [data-wb-hidden-tool="true"] {
+  display: none;
+}
+
+.loom-wb-mermaid-trigger,
+.loom-wb-export-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--wb-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-wb-mermaid-trigger:hover,
+.loom-wb-export-trigger:hover {
+  background-color: var(--wb-surface-subtle);
+  color: var(--wb-text);
+}
+
+.loom-wb-mermaid-trigger.is-active,
+.loom-wb-export-trigger.is-active {
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.12);
+}
+
+.loom-wb-toolbar-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background-color: var(--wb-border);
+  flex-shrink: 0;
+}
+
+.loom-wb-export-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.loom-wb-export-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 164px;
+  padding: 6px;
+  border-radius: 16px;
+  background-color: var(--wb-surface-solid);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-popover-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loom-wb-export-item {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background-color: transparent;
+  color: var(--wb-text);
+  font-size: 13px;
+  font-weight: 450;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+
+.loom-wb-export-item:hover {
+  background-color: var(--wb-hover);
+}
+
+.loom-wb-root .drawnix .tool-icon {
+  border-radius: 9999px;
+}
+
+.loom-wb-root .drawnix .tool-icon__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  color: var(--wb-text-muted);
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-wb-root .drawnix .tool-icon__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.loom-wb-root .drawnix .tool-icon_type_button {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  color: var(--wb-text-muted);
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-wb-root .drawnix .tool-icon_type_button:hover,
+.loom-wb-root .drawnix .tool-icon .tool-icon__icon:hover {
+  background-color: var(--wb-surface-subtle);
+  color: var(--wb-text);
+}
+
+.loom-wb-root .drawnix .menu-button {
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--wb-text-muted);
+}
+
+.loom-wb-root .drawnix .menu-button:hover {
+  background-color: var(--wb-surface-subtle);
+  color: var(--wb-text);
+}
+
+.loom-wb-root .drawnix .menu-button.active {
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-root .drawnix .menu-button.active svg {
+  color: var(--wb-accent-text);
+}
+
+/* Active tool = Solid Obsidian circle with crisp inverse icon (matches .loom-web-hud-vp active) */
+.loom-wb-root .drawnix .tool-icon_type_button.tool-icon--selected {
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.12);
+}
+
+.loom-wb-root .drawnix .tool-icon_type_button.tool-icon--selected .tool-icon__icon,
+.loom-wb-root .drawnix .tool-icon_type_button.tool-icon--selected svg {
+  background-color: transparent;
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-root .drawnix .tool-icon_type_button.tool-icon--selected:hover {
+  background-color: var(--wb-accent-hover);
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-root .drawnix .tool-icon .tool-icon_type_radio:checked + .tool-icon__icon,
+.loom-wb-root .drawnix .tool-icon .tool-icon_type_checkbox:checked + .tool-icon__icon {
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.12);
+}
+
+.loom-wb-root .drawnix .tool-icon .tool-icon_type_radio:checked + .tool-icon__icon svg,
+.loom-wb-root .drawnix .tool-icon .tool-icon_type_checkbox:checked + .tool-icon__icon svg {
+  background-color: transparent;
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-root .drawnix .tool-icon .tool-icon_type_radio:checked + .tool-icon__icon:hover {
+  background-color: var(--wb-accent-hover);
+  color: var(--wb-accent-text);
+}
+
+/* Floating Contextual Popup Toolbar (fill, stroke, text color, link, + child, summary) */
+.loom-wb-root .drawnix .island.popup-toolbar {
+  z-index: 22;
+  overflow: visible;
+  border-radius: 9999px;
+  padding: 4px 6px;
+  background-color: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-hud-shadow);
+}
+
+.loom-wb-root .drawnix .island.popup-toolbar .stack_horizontal {
+  align-items: center;
+}
+
+.loom-wb-root .drawnix .island.popup-toolbar .property-button {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+}
+
+.loom-wb-root .drawnix .island.popup-toolbar .property-button .tool-icon__icon {
+  width: 30px;
+  height: 30px;
+}
+
+/* Unified Ethereal Mist Sub-Popovers (Color, Stroke, Shapes, Arrows, Pen/Eraser, Link) */
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) {
+  --space-factor: 3px;
+  z-index: 40;
+  overflow: visible;
+  padding: 10px;
+  border-radius: 16px;
+  background-color: var(--wb-surface-solid);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-popover-shadow);
+}
+
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) .stack_vertical {
+  gap: 6px;
+}
+
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) .stack_horizontal {
+  gap: 6px;
+  align-items: center;
+}
+
+.loom-wb-root
+  .drawnix
+  .island:not(.draw-toolbar):not(.popup-toolbar)
+  .stack_horizontal:has([data-wb-tip]:hover),
+.loom-wb-root
+  .drawnix
+  .island:not(.draw-toolbar):not(.popup-toolbar)
+  .stack_horizontal:has([data-wb-tip]:focus-visible) {
+  position: relative;
+  z-index: 60;
+}
+
+/* Refined Shape / Arrow / Pen-Eraser Picker Cells */
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) .tool-icon {
+  border-radius: 10px;
+}
+
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) .tool-icon__icon,
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) .tool-icon_type_button {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) .tool-icon__icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Refined Color Picker Swatches & Opacity Slider */
+.loom-wb-root .drawnix .slider-container {
+  padding: 4px 2px 10px;
+}
+
+.loom-wb-root .drawnix .slider-container .slider-track {
+  height: 3px;
+  border-radius: 9999px;
+  background-color: var(--wb-border);
+}
+
+.loom-wb-root .drawnix .slider-container .slider-range {
+  border-radius: 9999px;
+  background-color: var(--wb-accent-bg);
+}
+
+.loom-wb-root .drawnix .slider-container .slider-thumb {
+  width: 13px;
+  height: 13px;
+  background-color: var(--wb-surface-solid);
+  border: 2px solid var(--wb-accent-bg);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.16);
+}
+
+.loom-wb-root .drawnix .color-select-item {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 1px solid rgba(20, 21, 24, 0.12);
+  transition: box-shadow 110ms ease-out;
+}
+
+.loom-wb-root[data-theme="dark"] .drawnix .color-select-item {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.loom-wb-root .drawnix .color-select-item:hover {
+  box-shadow:
+    0 0 0 2px var(--wb-surface-solid),
+    0 0 0 3.5px var(--wb-text-dim);
+}
+
+.loom-wb-root .drawnix .color-select-item.active {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 2px var(--wb-surface-solid),
+    0 0 0 3.5px var(--wb-accent-bg);
+}
+
+.loom-wb-root .drawnix .color-select-item .selected-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.loom-wb-root .drawnix .color-select-item.no-color .no-color-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--wb-text-dim);
+}
+
+.loom-wb-root .drawnix .stroke-setting.has-stroke-style {
+  padding-top: 10px;
+}
+
+.loom-wb-root .drawnix .stroke-setting .stroke-style-picker {
+  justify-content: space-between;
+  padding: 0 0 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--wb-border-soft);
+}
+
+/* Refined Link Popup */
+.loom-wb-root .drawnix .island.link-popup {
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+
+.loom-wb-root .drawnix .link-popup__input {
+  width: 240px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background-color: var(--wb-surface-subtle);
+  color: var(--wb-text);
+  font-size: 12.5px;
+}
+
+.loom-wb-root .drawnix .link-popup__link {
+  font-size: 12.5px;
+  color: var(--wb-text);
+}
+
+.loom-wb-root .drawnix .menu .menu-container {
+  border-radius: 14px;
+  padding: 6px;
+  background-color: var(--wb-surface-solid);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-popover-shadow);
+}
+
+.loom-wb-root .drawnix .menu .menu-item {
+  border-radius: 9px;
+  color: var(--wb-text);
+  font-size: 13px;
+}
+
+.loom-wb-root .drawnix .menu .menu-item:hover {
+  background-color: var(--wb-hover);
+}
+
+/* Restyled Drawnix Dialogs (Mermaid / Markdown converters & Link popup) */
+.loom-wb-root .Dialog {
+  border-radius: 20px;
+  background-color: var(--wb-surface-solid);
+  color: var(--wb-text);
+  border: 1px solid var(--wb-border);
+  box-shadow: var(--wb-popover-shadow);
+}
+
+.loom-wb-root .drawnix .ttd-dialog-panel textarea,
+.loom-wb-root .drawnix .ttd-dialog-input {
+  background-color: var(--wb-surface-subtle);
+  color: var(--wb-text);
+  border-color: var(--wb-border);
+  border-radius: 12px;
+}
+
+.loom-wb-root .drawnix .ttd-dialog-panel-button.drawnix-button {
+  border-radius: 9999px;
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-root .drawnix .ttd-dialog-panel-button.drawnix-button:hover {
+  background-color: var(--wb-accent-hover);
+}
+
+/* ==========================================================================
+   5. Unified 44px App Header Bar (1:1 Aligned with Web / PPT / Video Apps)
+   ========================================================================== */
+.loom-wb-root .loom-detail-header.loom-wb-unified-header {
+  position: relative;
+  z-index: 15;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0 16px;
+  gap: 12px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  background-color: var(--card, #ffffff);
+  border-bottom: 1px solid rgba(20, 21, 24, 0.06);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.loom-wb-root[data-theme="dark"] .loom-detail-header.loom-wb-unified-header,
+:root[data-openbot-color-scheme="dark"] .loom-wb-root .loom-detail-header.loom-wb-unified-header {
+  background-color: var(--background, #121316);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.loom-wb-header-left {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  justify-self: start;
+}
+
+.loom-wb-header-center-slot {
+  min-width: 356px;
+  height: 28px;
+  justify-self: center;
+  pointer-events: none;
+}
+
+.loom-wb-header-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.loom-wb-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.14);
+  transition:
+    background-color 120ms ease-out,
+    opacity 120ms ease-out;
+}
+
+.loom-wb-ai-btn:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.loom-wb-ai-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   6. Bottom-Left Unified Main-Canvas HUD Capsule (Matches LoomCanvasStage)
+   ========================================================================== */
+.loom-wb-hud {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 14;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--wb-border-soft);
+  background-color: var(--wb-surface);
+  color: var(--wb-text-muted);
+  box-shadow: var(--wb-pill-shadow);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.loom-wb-hud:hover {
+  background-color: var(--wb-surface-solid);
+  color: var(--wb-text);
+  box-shadow: var(--wb-pill-shadow-hover);
+}
+
+.loom-wb-hud.is-open {
+  z-index: 50;
+  background-color: var(--wb-surface-solid);
+  color: var(--wb-text);
+}
+
+.loom-wb-hud-zoom-btn {
+  min-width: 40px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--wb-text-muted);
+  font-family: var(--openbot-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.loom-wb-hud-zoom-btn:hover {
+  background-color: var(--wb-hover);
+  color: var(--wb-text);
+}
+
+.loom-wb-hud-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--wb-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.loom-wb-hud-icon-btn:hover:not(:disabled) {
+  background-color: var(--wb-hover);
+  color: var(--wb-text);
+}
+
+.loom-wb-hud-icon-btn.is-active {
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-hud-icon-btn.is-active:hover {
+  background-color: var(--wb-accent-hover);
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-hud-icon-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.loom-wb-hud-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background-color: var(--wb-border);
+  flex-shrink: 0;
+}
+
+.loom-wb-hud-popover {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  z-index: 50;
+  width: 224px;
+  padding: 10px;
+  border-radius: 16px;
+  border: 1px solid var(--wb-border);
+  background-color: var(--wb-surface-solid);
+  box-shadow: var(--wb-popover-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.loom-wb-hud-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.loom-wb-hud-section-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--wb-text-dim);
+}
+
+.loom-wb-hud-divider {
+  height: 1px;
+  width: 100%;
+  background-color: var(--wb-border-soft);
+}
+
+.loom-wb-hud-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 10px;
+  background-color: var(--wb-surface-subtle);
+}
+
+.loom-wb-hud-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--wb-text-muted);
+  font-family: var(--openbot-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.loom-wb-hud-mini-btn.is-grow {
+  flex: 1 1 auto;
+}
+
+.loom-wb-hud-mini-btn:hover {
+  background-color: var(--wb-surface-solid);
+  color: var(--wb-text);
+  box-shadow: 0 1px 3px rgba(20, 21, 24, 0.08);
+}
+
+.loom-wb-hud-segment {
+  display: grid;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background-color: var(--wb-surface-subtle);
+}
+
+.loom-wb-hud-segment.is-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.loom-wb-hud-segment.is-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.loom-wb-hud-seg-btn {
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--wb-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.loom-wb-hud-seg-btn:hover {
+  color: var(--wb-text);
+}
+
+.loom-wb-hud-seg-btn.is-selected {
+  background-color: var(--wb-surface-solid);
+  color: var(--wb-text);
+  box-shadow: 0 1px 3px rgba(20, 21, 24, 0.08);
+}
+
+/* ==========================================================================
+   7. Merged Mindmap Actions Inside Floating Selection Bar (.popup-toolbar)
+   ========================================================================== */
+.loom-wb-popup-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background-color: var(--wb-border);
+  flex-shrink: 0;
+}
+
+.loom-wb-popup-action-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--wb-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.loom-wb-popup-action-btn:hover {
+  background-color: var(--wb-hover);
+  color: var(--wb-text);
+}
+
+.loom-wb-popup-action-btn:active {
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-popup-ai-icon-btn {
+  color: var(--wb-text);
+}
+
+.loom-wb-popup-ai-icon-btn:hover:not(:disabled) {
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+}
+
+.loom-wb-popup-ai-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   8. Unified Instant Hover Tooltip Bubbles ([data-wb-tip])
+   - Top bar (.draw-toolbar / .loom-wb-unified-header): opens downward
+   - Bottom HUD (.loom-wb-hud) & selection bar (.popup-toolbar): opens upward
+   ========================================================================== */
+.loom-wb-root [data-wb-tip] {
+  position: relative;
+}
+
+.loom-wb-root [data-wb-tip]:hover,
+.loom-wb-root [data-wb-tip]:focus-visible {
+  z-index: 65;
+}
+
+.loom-wb-root [data-wb-tip]::after {
+  content: attr(data-wb-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translate(-50%, 3px);
+  z-index: 80;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background-color: var(--wb-accent-bg);
+  color: var(--wb-accent-text);
+  font-family: var(
+    --openbot-font-sans,
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif
+  );
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 6px 18px rgba(20, 21, 24, 0.18);
+  transition:
+    opacity 110ms ease-out,
+    transform 110ms ease-out;
+}
+
+.loom-wb-root [data-wb-tip]:hover::after,
+.loom-wb-root [data-wb-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Edge-aligned tooltips (prevent viewport clipping on leftmost / rightmost buttons) */
+.loom-wb-root [data-wb-tip][data-wb-tip-align="start"]::after {
+  left: 0;
+  transform: translateY(3px);
+}
+
+.loom-wb-root [data-wb-tip][data-wb-tip-align="start"]:hover::after,
+.loom-wb-root [data-wb-tip][data-wb-tip-align="start"]:focus-visible::after {
+  transform: translateY(0);
+}
+
+.loom-wb-root [data-wb-tip][data-wb-tip-align="end"]::after {
+  left: auto;
+  right: 0;
+  transform: translateY(3px);
+}
+
+.loom-wb-root [data-wb-tip][data-wb-tip-align="end"]:hover::after,
+.loom-wb-root [data-wb-tip][data-wb-tip-align="end"]:focus-visible::after {
+  transform: translateY(0);
+}
+
+/* Top header, top-center tool strip, and sub-popover bubbles open cleanly downward */
+.loom-wb-root .loom-wb-unified-header [data-wb-tip]::after,
+.loom-wb-root .drawnix .draw-toolbar [data-wb-tip]::after,
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) [data-wb-tip]::after {
+  bottom: auto;
+  top: calc(100% + 8px);
+  transform: translate(-50%, -3px);
+}
+
+.loom-wb-root .loom-wb-unified-header [data-wb-tip]:hover::after,
+.loom-wb-root .loom-wb-unified-header [data-wb-tip]:focus-visible::after,
+.loom-wb-root .drawnix .draw-toolbar [data-wb-tip]:hover::after,
+.loom-wb-root .drawnix .draw-toolbar [data-wb-tip]:focus-visible::after,
+.loom-wb-root .drawnix .island:not(.draw-toolbar):not(.popup-toolbar) [data-wb-tip]:hover::after,
+.loom-wb-root
+  .drawnix
+  .island:not(.draw-toolbar):not(.popup-toolbar)
+  [data-wb-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.loom-wb-root .loom-wb-unified-header [data-wb-tip][data-wb-tip-align="end"]::after {
+  left: auto;
+  right: 0;
+  transform: translateY(-3px);
+}
+
+.loom-wb-root .loom-wb-unified-header [data-wb-tip][data-wb-tip-align="end"]:hover::after,
+.loom-wb-root .loom-wb-unified-header [data-wb-tip][data-wb-tip-align="end"]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Suppress tooltip when trigger is disabled or its own menu/popover is already open */
+.loom-wb-root [data-wb-tip]:disabled::after,
+.loom-wb-root [data-wb-tip].is-open::after,
+.loom-wb-root [data-wb-tip][aria-expanded="true"]::after,
+.loom-wb-root [data-wb-tip][data-state="open"]::after,
+.loom-wb-root .loom-wb-unified-header [data-wb-tip].is-open::after,
+.loom-wb-root .loom-wb-unified-header [data-wb-tip][aria-expanded="true"]::after,
+.loom-wb-root .drawnix .draw-toolbar [data-wb-tip][aria-expanded="true"]::after,
+.loom-wb-root .drawnix .draw-toolbar [data-wb-tip][data-state="open"]::after {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   9. ODB-Standard Ethereal Mist Modal — Import Mermaid Diagram
+   (Portaled to document.body at z-index 95 so canvas SVG never bleeds through)
+   ========================================================================== */
+.loom-wb-modal-backdrop {
+  --wb-m-surface: #ffffff;
+  --wb-m-subtle: #f5f5f7;
+  --wb-m-hover: #efeff2;
+  --wb-m-border: rgba(20, 21, 24, 0.08);
+  --wb-m-border-soft: rgba(20, 21, 24, 0.06);
+  --wb-m-text: #141518;
+  --wb-m-muted: #5b5e66;
+  --wb-m-dim: #8e929b;
+  --wb-m-accent-bg: #141518;
+  --wb-m-accent-hover: #26282e;
+  --wb-m-accent-text: #ffffff;
+  --wb-m-danger: #ba1a1a;
+  --wb-m-danger-bg: rgba(186, 26, 26, 0.06);
+  --wb-m-dot: rgba(142, 146, 155, 0.22);
+
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: rgba(20, 21, 24, 0.36);
+  backdrop-filter: blur(4px);
+  font-family: var(
+    --openbot-font-sans,
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    sans-serif
+  );
+}
+
+.loom-wb-modal-backdrop[data-theme="dark"] {
+  --wb-m-surface: #1a1b1f;
+  --wb-m-subtle: #121316;
+  --wb-m-hover: #26282e;
+  --wb-m-border: rgba(255, 255, 255, 0.1);
+  --wb-m-border-soft: rgba(255, 255, 255, 0.07);
+  --wb-m-text: #f5f5f7;
+  --wb-m-muted: #a1a5ae;
+  --wb-m-dim: #757880;
+  --wb-m-accent-bg: #f5f5f7;
+  --wb-m-accent-hover: #e4e6eb;
+  --wb-m-accent-text: #141518;
+  --wb-m-danger: #f87171;
+  --wb-m-danger-bg: rgba(248, 113, 113, 0.1);
+  --wb-m-dot: rgba(245, 245, 247, 0.12);
+
+  background-color: rgba(0, 0, 0, 0.56);
+}
+
+.loom-wb-modal {
+  width: min(900px, calc(100vw - 48px));
+  max-height: min(610px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  background-color: var(--wb-m-surface);
+  color: var(--wb-m-text);
+  border: 1px solid var(--wb-m-border);
+  box-shadow:
+    0 24px 64px rgba(20, 21, 24, 0.22),
+    0 4px 16px rgba(20, 21, 24, 0.08);
+  overflow: hidden;
+}
+
+.loom-wb-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--wb-m-border-soft);
+}
+
+.loom-wb-modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.loom-wb-modal-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--wb-m-text);
+}
+
+.loom-wb-modal-subtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--wb-m-muted);
+}
+
+.loom-wb-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--wb-m-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.loom-wb-modal-close:hover {
+  background-color: var(--wb-m-hover);
+  color: var(--wb-m-text);
+}
+
+.loom-wb-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 16px;
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+.loom-wb-modal-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.loom-wb-modal-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.loom-wb-modal-pane-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wb-m-text);
+}
+
+.loom-wb-modal-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loom-wb-modal-preset-btn {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--wb-m-border);
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--wb-m-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.loom-wb-modal-preset-btn:hover {
+  background-color: var(--wb-m-hover);
+  color: var(--wb-m-text);
+}
+
+.loom-wb-modal-preset-btn.is-active {
+  background-color: var(--wb-m-accent-bg);
+  border-color: var(--wb-m-accent-bg);
+  color: var(--wb-m-accent-text);
+}
+
+.loom-wb-modal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background-color: var(--wb-m-subtle);
+  border: 1px solid var(--wb-m-border-soft);
+  color: var(--wb-m-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.loom-wb-modal-textarea {
+  flex: 1 1 auto;
+  min-height: 330px;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--wb-m-border);
+  background-color: var(--wb-m-subtle);
+  color: var(--wb-m-text);
+  font-family: var(--openbot-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12.5px;
+  line-height: 1.6;
+  outline: none;
+  transition: border-color 120ms ease-out;
+}
+
+.loom-wb-modal-textarea:focus {
+  border-color: var(--wb-m-accent-bg);
+}
+
+.loom-wb-modal-preview {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 330px;
+  border-radius: 12px;
+  border: 1px solid var(--wb-m-border);
+  background-color: var(--wb-m-surface);
+  background-image: radial-gradient(var(--wb-m-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loom-wb-modal-preview-stage {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.loom-wb-modal-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--wb-m-dim);
+  font-size: 12.5px;
+}
+
+.loom-wb-modal-error {
+  margin: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: var(--wb-m-danger-bg);
+  border: 1px solid rgba(186, 26, 26, 0.16);
+  color: var(--wb-m-danger);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+}
+
+.loom-wb-modal-error-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.loom-wb-modal-error-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.loom-wb-modal-error-detail {
+  margin: 0;
+  font-family: var(--openbot-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.loom-wb-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--wb-m-border-soft);
+}
+
+.loom-wb-modal-shortcut {
+  font-size: 11.5px;
+  color: var(--wb-m-dim);
+}
+
+.loom-wb-modal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loom-wb-modal-btn-secondary,
+.loom-wb-modal-btn-primary {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease-out,
+    opacity 120ms ease-out;
+}
+
+.loom-wb-modal-btn-secondary {
+  border: 1px solid var(--wb-m-border);
+  background-color: transparent;
+  color: var(--wb-m-text);
+}
+
+.loom-wb-modal-btn-secondary:hover {
+  background-color: var(--wb-m-hover);
+}
+
+.loom-wb-modal-btn-primary {
+  border: 0;
+  background-color: var(--wb-m-accent-bg);
+  color: var(--wb-m-accent-text);
+}
+
+.loom-wb-modal-btn-primary:hover:not(:disabled) {
+  background-color: var(--wb-m-accent-hover);
+}
+
+.loom-wb-modal-btn-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

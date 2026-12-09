@@ -376,4 +376,101 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     expect(prompt).toContain("基础视觉令牌锚点");
     expect(prompt).not.toContain("surface-container-highest");
   });
+
+  it("inherits Project Constitution DESIGN.md and anchor screenshot on canvas card jobs and persists bound DESIGN.md back", async () => {
+    const dataDir = makeDataDir();
+    const workspaceRoot = join(dataDir, "loom-workspaces", ACTOR_A.spaceId, "chief");
+    const anchorDir = join(workspaceRoot, ".loom", "artifact-previews");
+    mkdirSync(anchorDir, { recursive: true });
+    const anchorPath = join(anchorDir, "hero-desktop.png");
+    writeFileSync(anchorPath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+
+    const { loadProjectConstitution, persistProjectAnchorPreview } = await import(
+      "@opendesignbot/adapters/loom-design-loop"
+    );
+    persistProjectAnchorPreview(workspaceRoot, "proj-brand", {
+      cardId: "card-hero",
+      title: "旗舰官网首屏",
+      kind: "webpage",
+      previewPath: anchorPath,
+    });
+
+    const runPersonalAssetPrompt = vi.fn(
+      async (
+        _scope: { userId: string; spaceId: string },
+        _prompt: string,
+        _imagePaths?: readonly string[],
+      ) => '<!DOCTYPE html><html><body><section class="slide">Series Deck</section></body></html>',
+    );
+    const app = new Hono();
+    mountLoomCanvasArtifactJobRoutes(app, {
+      dataDir,
+      sessionActor: async () => ACTOR_A,
+      runPersonalAssetPrompt,
+    });
+
+    // Card 1: explicitly binds DESIGN.md on proj-brand and receives the hero anchor screenshot
+    const startRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "帮我生成一个述职汇报的 PPT",
+        format: "presentation",
+        outputPath: "outputs/presentations/canvas-ppt-series.html",
+        projectId: "proj-brand",
+        cardId: "card-ppt-1",
+        title: "述职汇报 PPT",
+        designSystemId: "preset-ethereal-mist-obsidian",
+      }),
+    });
+    expect(startRes.status).toBe(202);
+    const { job } = (await startRes.json()) as { job: { id: string } };
+
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
+      );
+      const body = (await poll.json()) as { job: { status: string } };
+      expect(body.job.status).toBe("succeeded");
+    });
+
+    const firstPrompt = String(runPersonalAssetPrompt.mock.calls[0]?.[1] ?? "");
+    const firstImages = (runPersonalAssetPrompt.mock.calls[0]?.[2] ?? []) as readonly string[];
+    expect(firstPrompt).toContain("[项目视觉宪法 · Project Constitution (proj-brand)]");
+    expect(firstPrompt).toContain("旗舰官网首屏");
+    expect(firstImages).toContain(anchorPath);
+
+    // Persisted DESIGN.md is now saved on proj-brand for main chat & subsequent cards
+    const savedConstitution = loadProjectConstitution(workspaceRoot, "proj-brand");
+    expect(savedConstitution?.designSystemId).toBe("preset-ethereal-mist-obsidian");
+
+    // Card 2: omits designSystemId -> automatically inherits proj-brand's locked DESIGN.md
+    const secondRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "再做一张配套产品介绍页",
+        format: "html",
+        outputPath: "outputs/pages/canvas-web-series.html",
+        projectId: "proj-brand",
+        cardId: "card-web-2",
+      }),
+    });
+    expect(secondRes.status).toBe(202);
+    const { job: job2 } = (await secondRes.json()) as { job: { id: string } };
+
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job2.id}`,
+      );
+      const body = (await poll.json()) as { job: { status: string } };
+      expect(body.job.status).toBe("succeeded");
+    });
+
+    const secondPrompt = String(runPersonalAssetPrompt.mock.calls[1]?.[1] ?? "");
+    expect(secondPrompt).toContain(
+      "[必须严格遵循的设计规范：Ethereal Mist & Sculpted Obsidian Studio]",
+    );
+    expect(secondPrompt).toContain("锁定设计系统");
+  });
 });

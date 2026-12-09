@@ -63,18 +63,125 @@ function text(value: JsonValue | undefined): string {
 const MAX_MARKDOWN_HTML_CACHE = 120;
 const markdownHtmlCache = new Map<string, string>();
 
-function renderCachedMarkdownHtml(markdown: string): string {
+const SAFE_CARD_COLOR_RE = /^(?:#[0-9a-f]{3,8}|rgba?\(\s*[\d.,\s/%]+\)|hsla?\(\s*[\d.,\s/%deg]+\)|[a-z]{3,24})$/i;
+
+function sanitizeCardCssColor(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const affineVar = /^var\(\s*--affine-text-highlight-(?:foreground-)?([a-z]+)(?:\s*,\s*([^)]+))?\)$/i.exec(trimmed);
+  if (affineVar) {
+    if (affineVar[2] && SAFE_CARD_COLOR_RE.test(affineVar[2].trim())) return affineVar[2].trim();
+    const key = affineVar[1]?.toLowerCase() ?? '';
+    const map: Record<string, string> = {
+      red: '#c62222',
+      orange: '#d34f0b',
+      yellow: '#b67c04',
+      green: '#149343',
+      teal: '#0782a0',
+      blue: '#2159d3',
+      purple: '#842ed3',
+      grey: '#6b7280',
+    };
+    return map[key] ?? '';
+  }
+  const genericVar = /^var\(\s*--[a-z0-9_-]+\s*,\s*([^)]+)\)$/i.exec(trimmed);
+  if (genericVar?.[1] && SAFE_CARD_COLOR_RE.test(genericVar[1].trim())) {
+    return genericVar[1].trim();
+  }
+  return SAFE_CARD_COLOR_RE.test(trimmed) ? trimmed : '';
+}
+
+function buildSafeSpanStyle(styleAttr: string): string {
+  const parts: string[] = [];
+  for (const decl of styleAttr.split(';')) {
+    const colon = decl.indexOf(':');
+    if (colon < 0) continue;
+    const prop = decl.slice(0, colon).trim().toLowerCase();
+    const val = sanitizeCardCssColor(decl.slice(colon + 1));
+    if (!val) continue;
+    if (prop === 'color') parts.push(`color:${val}`);
+    else if (prop === 'background-color' || prop === 'background') parts.push(`background-color:${val}`);
+  }
+  return parts.join(';');
+}
+
+export function renderCachedMarkdownHtml(markdown: string): string {
   const cached = markdownHtmlCache.get(markdown);
   if (cached !== undefined) {
     markdownHtmlCache.delete(markdown);
     markdownHtmlCache.set(markdown, cached);
     return cached;
   }
-  const normalizedMarkdown = markdown.replace(/<br\s*\/?>/gi, '\n\n');
-  const html = micromark(normalizedMarkdown, {
+
+  const restorations = new Map<string, string>();
+  let tokenSeq = 0;
+  const reserve = (htmlTag: string): string => {
+    const key = `LOOMRCHTM${tokenSeq}TOKEN`;
+    tokenSeq += 1;
+    restorations.set(key, htmlTag);
+    return key;
+  };
+
+  const codeSegments: string[] = [];
+  const maskCode = (src: string): string =>
+    src
+      .replace(/```[\s\S]*?```/g, (m) => {
+        const key = `LOOMCODEBLK${codeSegments.length}END`;
+        codeSegments.push(m);
+        return key;
+      })
+      .replace(/`[^`\n]+`/g, (m) => {
+        const key = `LOOMCODEBLK${codeSegments.length}END`;
+        codeSegments.push(m);
+        return key;
+      });
+
+  let prepared = maskCode(
+    markdown
+      .replace(/<!--\s*loom-(?:db|img):[\s\S]*?-->/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n\n'),
+  )
+    // Render loom-doc:// pills cleanly instead of broken protocol anchors
+    .replace(/\[([^\]]+)\]\(loom-doc:\/\/[^)\s]+(?:\s+["'][^"']*["'])?\)/gi, (_m, label: string) => {
+      const open = reserve('<span class="loom-card-doc-pill">');
+      const close = reserve('</span>');
+      return `${open}${label}${close}`;
+    })
+    // Extract safe inline formatting tags while keeping allowDangerousHtml=false
+    .replace(/<span\s+style\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>/gi, (m, d1: string | undefined, d2: string | undefined) => {
+      const safe = buildSafeSpanStyle(d1 ?? d2 ?? '');
+      return safe ? reserve(`<span style="${safe}">`) : m;
+    })
+    .replace(/<\/span>/gi, () => reserve('</span>'))
+    .replace(/<font\s+color\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>/gi, (m, d1: string | undefined, d2: string | undefined) => {
+      const safe = sanitizeCardCssColor(d1 ?? d2 ?? '');
+      return safe ? reserve(`<span style="color:${safe}">`) : m;
+    })
+    .replace(/<\/font>/gi, () => reserve('</span>'))
+    .replace(/<u>/gi, () => reserve('<u>'))
+    .replace(/<\/u>/gi, () => reserve('</u>'))
+    .replace(/<(p|h[1-6])\s+align\s*=\s*(?:"(left|center|right)"|'(left|center|right)')\s*>/gi, (_m, tag: string, a1: string | undefined, a2: string | undefined) => {
+      const align = (a1 ?? a2 ?? 'left').toLowerCase();
+      const safeTag = tag.toLowerCase();
+      return reserve(`<${safeTag} style="text-align:${align}">`);
+    })
+    .replace(/<\/(p|h[1-6])>/gi, (_m, tag: string) => reserve(`</${tag.toLowerCase()}>`))
+    .replace(/<mark>/gi, () => reserve('<mark style="background-color:#fef3c7;border-radius:3px;padding:0 2px">'))
+    .replace(/<\/mark>/gi, () => reserve('</mark>'));
+
+  if (codeSegments.length > 0) {
+    prepared = prepared.replace(/LOOMCODEBLK(\d+)END/g, (_m, idx: string) => codeSegments[Number(idx)] ?? '');
+  }
+
+  let html = micromark(prepared, {
     extensions: [gfm()],
     htmlExtensions: [gfmHtml()],
   });
+
+  if (restorations.size > 0) {
+    html = html.replace(/LOOMRCHTM\d+TOKEN/g, (token) => restorations.get(token) ?? token);
+  }
+
   if (markdownHtmlCache.size >= MAX_MARKDOWN_HTML_CACHE) {
     const oldest = markdownHtmlCache.keys().next();
     if (!oldest.done) markdownHtmlCache.delete(oldest.value);

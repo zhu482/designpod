@@ -8,6 +8,11 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import type { PersonalAssetTaxonomy } from "@loom/contracts/asset-taxonomy";
+import {
+  buildTaxonomyPromptSpec,
+  normalizePersonalAssetTaxonomy,
+} from "@loom/contracts/asset-taxonomy";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
@@ -72,6 +77,7 @@ export interface ParsedAnalysisMetadata {
   usage?: string;
   aiTags?: string[];
   ocrText?: string;
+  taxonomy?: PersonalAssetTaxonomy;
 }
 
 function stripCodeFences(raw: string): string {
@@ -81,7 +87,11 @@ function stripCodeFences(raw: string): string {
 }
 
 /** Extracts structured metadata fields from a model's JSON response. */
-export function parseAnalysisMetadataJson(raw: string, locale?: string | null): ParsedAnalysisMetadata {
+export function parseAnalysisMetadataJson(
+  raw: string,
+  locale?: string | null,
+  dimensions?: { readonly width?: number | null; readonly height?: number | null },
+): ParsedAnalysisMetadata {
   const cleaned = stripCodeFences(raw);
   const firstBrace = cleaned.indexOf("{");
   const lastBrace = cleaned.lastIndexOf("}");
@@ -108,6 +118,11 @@ export function parseAnalysisMetadataJson(raw: string, locale?: string | null): 
         .filter(Boolean)
         .slice(0, 8)
     : undefined;
+  const rawTaxonomy =
+    parsed.taxonomy && typeof parsed.taxonomy === "object" && !Array.isArray(parsed.taxonomy)
+      ? (parsed.taxonomy as Record<string, unknown>)
+      : null;
+  const taxonomy = rawTaxonomy ? normalizePersonalAssetTaxonomy(rawTaxonomy, dimensions) : null;
 
   return {
     ...(description ? { description } : {}),
@@ -115,6 +130,7 @@ export function parseAnalysisMetadataJson(raw: string, locale?: string | null): 
     ...(usage ? { usage } : {}),
     ...(aiTags && aiTags.length > 0 ? { aiTags } : {}),
     ...(ocrText ? { ocrText } : {}),
+    ...(taxonomy ? { taxonomy } : {}),
   };
 }
 
@@ -285,6 +301,10 @@ function buildMetadataInstruction(
       '- "usage": 1句使用场景（适合放在什么项目、页面或环节中复用）',
       '- "aiTags": 3 到 5 个简短精准的实体与主题标签数组（每个 2~8 字，优先提取具体产品/物体、人物/动物、场景、材质或核心风格，如 ["咖啡杯", "胡桃木", "极简静物", "自然光"]；禁止输出“图片”“视觉”“素材”等泛泛大类词）',
       '- "ocrText": 若图中/素材中有明显可见文字则提取，否则返回空字符串 ""',
+      '- "taxonomy": 结构化统一标签对象（严格按以下枚举值填写，供跨库检索与自动版位匹配使用）：',
+      ...buildTaxonomyPromptSpec("personal")
+        .split("\n")
+        .map((line) => `  ${line}`),
       ...(hasImageInput ? [] : ["若未提供图像画面，请仅根据已知文本线索谨慎概括，不要臆造未见画面。"]),
     ];
   } else if (modality === "web-deck") {
@@ -561,9 +581,16 @@ export class LoomPersonalAssetAnalysisService {
       }
 
       let payload: { mime: string; filename: string; bytes: Buffer } | null = null;
+      let imageDimensions: { readonly width?: number; readonly height?: number } | undefined;
       if (asset.versions.length > 0) {
         const { version, bytes } = this.#store.content(asset.id, job.versionId);
         payload = { mime: version.mime, filename: version.filename, bytes };
+        if (version.imageMetadata?.width && version.imageMetadata?.height) {
+          imageDimensions = {
+            width: version.imageMetadata.width,
+            height: version.imageMetadata.height,
+          };
+        }
       }
 
       const rawOutput = await this.#executePromptForAsset(asset, job.kind, payload);
@@ -571,7 +598,7 @@ export class LoomPersonalAssetAnalysisService {
         const promptText = extractPromptText(rawOutput, this.#locale);
         this.#store.applyAnalysisPrompt(asset.id, job.versionId, promptText);
       } else {
-        const parsed = parseAnalysisMetadataJson(rawOutput, this.#locale);
+        const parsed = parseAnalysisMetadataJson(rawOutput, this.#locale, imageDimensions);
         this.#store.applyAnalysisMetadata(asset.id, job.versionId, parsed);
       }
       this.#store.completeAnalysisJob(job.id);

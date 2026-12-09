@@ -14,6 +14,7 @@ import {
   type ProjectFileKind,
 } from "@loom/contracts";
 import React from "react";
+import { registerInspirationDropListener } from "./InspirationDrawerTab";
 import { createIpcCanvasTransport } from "./ipc-transport";
 import { createLoomCanvasUiHost, LoomDialog, LoomTabs } from "./LoomCanvasUiHost";
 import { LoomTextReferenceModal } from "./LoomUnifiedResourcePicker";
@@ -66,23 +67,27 @@ function readSavedAssetsDrawerWidth(): number {
 const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
   agentId,
   serverId,
+  projectId,
   projectName,
   locale,
   backend,
   onOpenArtifact,
   onRevealFile,
   onFilesMutated,
+  onOpenInspiration,
   onDrawerClose,
 }: Pick<
   LoomCanvasHostProps,
   | "agentId"
   | "serverId"
+  | "projectId"
   | "projectName"
   | "locale"
   | "backend"
   | "onOpenArtifact"
   | "onRevealFile"
   | "onFilesMutated"
+  | "onOpenInspiration"
 > & {
   onDrawerClose?: () => void;
 }) {
@@ -144,6 +149,7 @@ const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
         open={drawerOpen}
         agentId={agentId}
         serverId={serverId}
+        projectId={projectId}
         projectName={projectName}
         locale={locale}
         backend={backend}
@@ -153,6 +159,7 @@ const ProjectFilesDrawerSlot = React.memo(function ProjectFilesDrawerSlot({
         onOpenArtifact={onOpenArtifact}
         onRevealFile={onRevealFile}
         onFilesMutated={onFilesMutated}
+        onOpenInspiration={onOpenInspiration}
       />
     </div>
   );
@@ -226,6 +233,16 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
     window.addEventListener(PERSONAL_ASSET_DROP_EVENT, handlePersonalAssetDrop);
     return () => window.removeEventListener(PERSONAL_ASSET_DROP_EVENT, handlePersonalAssetDrop);
   }, [props.agentId, props.backend, props.onFilesMutated]);
+
+  React.useEffect(() => {
+    return registerInspirationDropListener({
+      agentId: props.agentId,
+      projectId: props.projectId,
+      locale: props.locale,
+      backend: props.backend,
+      onFilesMutated: props.onFilesMutated,
+    });
+  }, [props.agentId, props.backend, props.locale, props.onFilesMutated, props.projectId]);
 
   const selectTextReference = React.useCallback((nodeId: string) => {
     const seq = ++referenceSeqRef.current;
@@ -363,12 +380,14 @@ export const LoomCanvasHost = React.memo(function LoomCanvasHost(props: LoomCanv
       <ProjectFilesDrawerSlot
         agentId={props.agentId}
         serverId={props.serverId}
+        projectId={props.projectId}
         projectName={props.projectName}
         locale={props.locale}
         backend={props.backend}
         onOpenArtifact={props.onOpenArtifact}
         onRevealFile={props.onRevealFile}
         onFilesMutated={props.onFilesMutated}
+        onOpenInspiration={props.onOpenInspiration}
         onDrawerClose={clearReferenceSelection}
       />
       <div className="loom-canvas-stage">

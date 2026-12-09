@@ -64,7 +64,10 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
 
   it("covers CRUD, auto-summary, reverse prompt, analyze-pending, recall, workspace transfer, and canvas lineage", async () => {
     // 1. Auto-analyze on upload + Patch + Star/Tags
-    const samplePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ajWkAAAAASUVORK5CYII=", "base64");
+    const samplePng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ajWkAAAAASUVORK5CYII=",
+      "base64",
+    );
     const createRes = await app.request("/api/loom/personal-assets", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -171,7 +174,11 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
     const saveFromWs = await app.request("/api/loom/personal-assets/save-from-workspace", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ agentId: "bot-1", path: "outputs/poster-final.md", name: "衍生海报文案.md" }),
+      body: JSON.stringify({
+        agentId: "bot-1",
+        path: "outputs/poster-final.md",
+        name: "衍生海报文案.md",
+      }),
     });
     expect(saveFromWs.status).toBe(200);
     const savedDerivative = (await saveFromWs.json()) as LoomPersonalAsset;
@@ -197,12 +204,14 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
               id: "n-out",
               type: "artifact",
               position: { x: 520, y: 100 },
-              data: { title: "衍生海报文案.md", assetId: savedDerivative.id, path: "outputs/poster-final.md" },
+              data: {
+                title: "衍生海报文案.md",
+                assetId: savedDerivative.id,
+                path: "outputs/poster-final.md",
+              },
             },
           ],
-          edges: [
-            { id: "e-1", source: "n-ref", target: "n-out", label: "主视觉衍生" },
-          ],
+          edges: [{ id: "e-1", source: "n-ref", target: "n-out", label: "主视觉衍生" }],
         },
       }),
     });
@@ -226,5 +235,75 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
         label: "主视觉衍生",
       },
     ]);
+  });
+
+  it("inlines local workspace images on standalone HTML download and when saving HTML to Personal Library", async () => {
+    const samplePngBase64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ajWkAAAAASUVORK5CYII=";
+    const uploadImg = await app.request("/api/loom/agents/bot-1/files", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: "outputs/images/hero.png",
+        base64: samplePngBase64,
+      }),
+    });
+    expect(uploadImg.status).toBe(200);
+
+    const rawHtml = [
+      "<!DOCTYPE html><html><body>",
+      `<img src="/api/loom/files/agent/bot-1/outputs/images/hero.png" alt="api-ref">`,
+      `<img src="../images/hero.png" alt="rel-ref">`,
+      "</body></html>",
+    ].join("");
+    const writePage = await app.request("/api/loom/agents/bot-1/files", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: "outputs/pages/landing.html",
+        text: rawHtml,
+      }),
+    });
+    expect(writePage.status).toBe(200);
+
+    // 1. Default serving stays lightweight with original URLs
+    const rawRes = await app.request("/api/loom/files/agent/bot-1/outputs/pages/landing.html");
+    expect(rawRes.status).toBe(200);
+    const rawServed = await rawRes.text();
+    expect(rawServed).toContain(`/api/loom/files/agent/bot-1/outputs/images/hero.png`);
+
+    // 2. Standalone / download serving inlines images as base64 data URIs with attachment header
+    const standaloneRes = await app.request(
+      "/api/loom/files/agent/bot-1/outputs/pages/landing.html?standalone=1&download=1",
+    );
+    expect(standaloneRes.status).toBe(200);
+    expect(standaloneRes.headers.get("content-disposition")).toContain(
+      'attachment; filename="landing.html"',
+    );
+    const standaloneHtml = await standaloneRes.text();
+    expect(standaloneHtml).not.toContain("/api/loom/files/agent/bot-1/outputs/images/hero.png");
+    expect(standaloneHtml).not.toContain("../images/hero.png");
+    expect(standaloneHtml.match(/data:image\/png;base64,/g)).toHaveLength(2);
+    expect(standaloneHtml).toContain(`data:image/png;base64,${samplePngBase64}`);
+
+    // 3. Saving HTML to Personal Library persists a self-contained HTML copy
+    const saveRes = await app.request("/api/loom/personal-assets/save-from-workspace", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        agentId: "bot-1",
+        path: "outputs/pages/landing.html",
+        name: "landing.html",
+        skipAutoAnalyze: true,
+      }),
+    });
+    expect(saveRes.status).toBe(200);
+    const savedAsset = (await saveRes.json()) as LoomPersonalAsset;
+
+    const personalRes = await app.request(`/api/loom/files/personal-asset/${savedAsset.id}`);
+    expect(personalRes.status).toBe(200);
+    const personalHtml = await personalRes.text();
+    expect(personalHtml).not.toContain("/api/loom/files/agent/bot-1/outputs/images/hero.png");
+    expect(personalHtml).toContain(`data:image/png;base64,${samplePngBase64}`);
   });
 });

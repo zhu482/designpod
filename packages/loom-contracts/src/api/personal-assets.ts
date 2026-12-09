@@ -5,6 +5,7 @@ export interface AssetAnalysisStatus {
   paused?: boolean;
   queue?: { concurrency: number; queued: number; running: number; failed: number };
 }
+import type { PersonalAssetTaxonomy } from '../asset-taxonomy.js';
 import type { ExecutionSnapshot } from './execution-snapshot.js';
 
 /** Analysis credentials are request-only, never part of a saved asset. */
@@ -82,6 +83,8 @@ export interface PersonalAsset {
   aiTags?: string[];
   /** Text visible inside the asset (screenshots, posters, mockups), transcribed by the analysis pipeline only. Searchable; refreshed on each analysis. */
   ocrText?: string;
+  /** Unified Asset Taxonomy v1 structured facets written by the auto-analysis pipeline. */
+  taxonomy?: PersonalAssetTaxonomy;
   favorite: boolean;
   rating?: number;
   source: { url?: string; projectId?: string; filename?: string; nodeId?: string; template?: PersonalAssetTemplate };

@@ -1,4 +1,5 @@
-import { CanvasCollabPresence } from "./CanvasCollabPresence";
+import { msg, t as translate } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import type {
   LoomAgentTaskDisplay,
   LoomArtifactResource,
@@ -52,6 +53,7 @@ import {
   resolvePersonalAssetBotId,
 } from "@loom/contracts/library";
 import type { Bot, ThreadMessage } from "@opendesignbot/contracts";
+import { bestEffort } from "@opendesignbot/logging/best-effort";
 import {
   humanizeUiError,
   ListSearchInput,
@@ -59,10 +61,6 @@ import {
   Switch,
   toast,
 } from "@opendesignbot/ui-web";
-import { msg, t as translate } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
-import { IconTooltip } from "../../../components/IconTooltip";
-import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
 import {
   Film as Clapperboard,
   Eye,
@@ -105,6 +103,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { IconTooltip } from "../../../components/IconTooltip";
+import { MediaLightbox } from "../../../components/MediaLightbox";
+import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
 import { encodeHiddenContextPrompt } from "../../../lib/loom/chat-message-display";
 import {
   createOdbLoomBackend,
@@ -120,6 +121,7 @@ import type {
   CanvasDetailComposerSelection,
 } from "../composer/chat-composer-area";
 import { ChatTopBarLeftSlot } from "../shell-topbar-context";
+import { CanvasCollabPresence } from "./CanvasCollabPresence";
 import type { LibraryItem } from "./LoomLibraryDetailModal";
 import type { LoomLibrarySaveDraftRequest } from "./LoomLibrarySaveDraftModal";
 
@@ -240,6 +242,7 @@ export interface LoomCanvasStageProps {
   onSwitchToChat?: () => void;
   onOpenWorkflows?: (workflowId?: string) => void;
   onOpenIntegrations?: () => void;
+  onOpenInspiration?: () => void;
   onListMcpServers?: () => Promise<readonly LoomFigmaMcpServerLike[]>;
   onConnectMcpServer?: (serverId: string) => Promise<void>;
   onProjectsMutated?: () => void;
@@ -421,28 +424,32 @@ function inferTabKind(filePath: string, content: string, mimeType?: string): Ope
 function focusOdbComposer(): void {
   window.setTimeout(() => {
     window.focus();
-    const textarea = document.querySelector<HTMLTextAreaElement>(
-      '[data-testid="composer-bar"] textarea[name="chat-message"], textarea[name="chat-message"], textarea[data-composer-input], [data-testid="composer-input"]',
+    const textarea = document.querySelector<HTMLElement>(
+      '[data-testid="composer-bar"] [data-composer-input="true"], [data-testid="composer-bar"] [data-testid="composer-input"], [data-testid="composer-bar"] textarea[name="chat-message"], textarea[name="chat-message"], textarea[data-composer-input], [data-testid="composer-input"]',
     );
     textarea?.focus({ preventScroll: true });
   }, 16);
 }
 
 function stageTextIntoOdbComposer(text: string): void {
-  const textarea = document.querySelector<HTMLTextAreaElement>(
-    '[data-testid="composer-bar"] textarea[name="chat-message"], textarea[name="chat-message"], textarea[data-composer-input], form textarea, [data-testid="composer-input"]',
+  const input = document.querySelector<HTMLElement & { value?: string }>(
+    '[data-testid="composer-bar"] [data-composer-input="true"], [data-testid="composer-bar"] [data-testid="composer-input"], [data-testid="composer-bar"] textarea[name="chat-message"], textarea[name="chat-message"], textarea[data-composer-input], [data-testid="composer-input"]',
   );
-  if (!textarea) return;
-  const setter = Object.getOwnPropertyDescriptor(
-    window.HTMLTextAreaElement.prototype,
-    "value",
-  )?.set;
-  const existing = textarea.value.trim();
+  if (!input) return;
+  const existing = (input.value ?? input.textContent ?? "").trim();
   const next = existing ? `${existing}\n${text}` : text;
-  if (setter) setter.call(textarea, next);
-  else textarea.value = next;
-  textarea.dispatchEvent(new Event("input", { bubbles: true }));
-  textarea.focus();
+  input.focus({ preventScroll: true });
+  if (input instanceof HTMLTextAreaElement) {
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    )?.set;
+    if (setter) setter.call(input, next);
+    else input.value = next;
+  } else {
+    input.value = next;
+  }
+  input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 async function fileToBase64(file: File): Promise<string> {
@@ -1109,6 +1116,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   onSwitchToChat,
   onOpenWorkflows,
   onOpenIntegrations,
+  onOpenInspiration,
   onListMcpServers,
   onConnectMcpServer,
   onProjectsMutated,
@@ -1148,7 +1156,13 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     displayTitle: string;
   } | null>(null);
   const detailFlushSaveRef = useRef<(() => Promise<void>) | null>(null);
+  const rawSaveTimerRef = useRef<number | null>(null);
   const [rawModeByPath, setRawModeByPath] = useState<Record<string, boolean>>({});
+  const [docImagePreview, setDocImagePreview] = useState<{
+    src: string;
+    alt?: string;
+    caption?: string;
+  } | null>(null);
   const [editorTheme, setEditorTheme] = useState<"light" | "dark">(() => readDocumentTheme());
 
   // Floating HUD states (mutually exclusive popovers + full canvas view settings)
@@ -1161,7 +1175,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   const workflowPickerLoadedRef = useRef(false);
   const [figmaModalOpen, setFigmaModalOpen] = useState(false);
   const [inspectedAsset, setInspectedAsset] = useState<LoomPersonalAsset | null>(null);
-  const [pendingSaveDraft, setPendingSaveDraft] = useState<LoomLibrarySaveDraftRequest | null>(null);
+  const [pendingSaveDraft, setPendingSaveDraft] = useState<LoomLibrarySaveDraftRequest | null>(
+    null,
+  );
   const pendingSaveDraftRef = useRef<LoomLibrarySaveDraftRequest | null>(null);
   pendingSaveDraftRef.current = pendingSaveDraft;
   const handleCloseSaveDraft = useCallback((saved: boolean) => {
@@ -1224,7 +1240,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   useEffect(() => {
     const onOpenSaveDraft = (event: Event) => {
       if (!isActive) return;
-      if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || event.detail === null) {
+      if (
+        !(event instanceof CustomEvent) ||
+        typeof event.detail !== "object" ||
+        event.detail === null
+      ) {
         return;
       }
       const detail = event.detail as {
@@ -1522,14 +1542,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       activeView: "canvas",
       selectedNodeIds: selectedNodeIdsRef.current,
     });
-  }, [
-    activeTabPath,
-    agentId,
-    isActive,
-    ports.fileSyncPort,
-    projectId,
-    projectTitle,
-  ]);
+  }, [activeTabPath, agentId, isActive, ports.fileSyncPort, projectId, projectTitle]);
 
   // Jump to and flash-highlight a cited canvas card when triggered from chat
   useEffect(() => {
@@ -1553,22 +1566,17 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     };
   }, [isActive, locateCardRequest, projectId]);
 
-  // Toast feedback & project count refresh when AI updates canvas cards
+  // Refresh project counts silently when AI updates canvas cards (in-place highlight / diff bar already gives visual feedback)
   useEffect(() => {
     return onLoomCanvasEvent("loom:ai-touched-summary", (detail) => {
       if (!isActive) return;
-      const titles = Array.isArray(detail?.titles)
-        ? detail.titles.filter((t): t is string => typeof t === "string" && t.trim().length > 0)
-        : [];
-      if (titles.length === 0) return;
-      const summaryList =
-        titles.length > 2
-          ? t`${titles.slice(0, 2).join(", ")}, and more`
-          : titles.join(", ");
-      showToast(t`AI updated canvas cards: ${summaryList}`);
+      const hasTouched =
+        (Array.isArray(detail?.nodeIds) && detail.nodeIds.length > 0) ||
+        (Array.isArray(detail?.titles) && detail.titles.length > 0);
+      if (!hasTouched) return;
       onProjectsMutatedRef.current?.();
     });
-  }, [isActive, showToast, t]);
+  }, [isActive]);
 
   // Reconcile pending card text generation tasks when transcript or running state updates
   useEffect(() => {
@@ -1625,11 +1633,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               content,
             },
           ]);
-          showToast(
-            entry.binding.outputKind === "storyboard"
-              ? t`Storyboard generated and added to canvas card`
-              : t`Text generated and added to canvas card`,
-          );
           onProjectsMutatedRef.current?.();
         })
         .catch((err) => {
@@ -1724,11 +1727,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               ? "loom:presentation-saved"
               : "loom:webpage-saved",
             { path: outputPath },
-          );
-          showToast(
-            entry.binding.format === "presentation"
-              ? t`Presentation generated and added to canvas card`
-              : t`Webpage generated and added to canvas card`,
           );
           onProjectsMutatedRef.current?.();
         })
@@ -2026,7 +2024,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       const currentTab = openTabs.find((tab) => tab.path === activeTabPath) ?? null;
       const usesNativeCanvasComposer =
         currentTab !== null &&
-        (currentTab.kind === "webpage" || currentTab.kind === "presentation") &&
+        (currentTab.kind === "webpage" ||
+          currentTab.kind === "presentation" ||
+          currentTab.kind === "document") &&
         !presentationPresentMode;
       if (!usesNativeCanvasComposer) {
         onSwitchToChat?.();
@@ -2037,11 +2037,13 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
   );
 
   const handleAttachDetailSelection = useCallback((selection: LoomWebSelectionContext) => {
+    const useDirectLabel =
+      selection.path.startsWith("doc-excerpt:") || selection.path.startsWith("wb-selection:");
     const nextItem: CanvasDetailComposerSelection = {
       tag: selection.tag,
       path: selection.path,
       label: selection.label,
-      chipLabel: formatWebSelectionChipLabel(selection),
+      chipLabel: useDirectLabel ? selection.label : formatWebSelectionChipLabel(selection),
       text: selection.text,
       html: selection.html,
     };
@@ -2133,16 +2135,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       // Text / Storyboard / Report split runs asynchronously in background and survives reloads.
       if (textBinding) {
         const encodedImages = await encodeImageFilesForBackgroundJob(imageFiles);
-        showToast(
-          textBinding.outputKind === "storyboard"
-            ? t`Generating storyboard in background; card will update automatically`
-            : t`Writing text in background; card will update automatically`,
-        );
         const payload = {
           activeLocale,
-      agentId,
+          agentId,
           prompt: finalPrompt,
           outputKind: textBinding.outputKind,
+          ...(projectId ? { projectId } : {}),
           ...(encodedImages.length > 0 ? { images: encodedImages } : {}),
         };
         void loomCanvasAiApi
@@ -2173,11 +2171,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     content,
                   },
                 ]);
-                showToast(
-                  textBinding.outputKind === "storyboard"
-                    ? t`Storyboard generated and added to canvas card`
-                    : t`Text generated and added to canvas card`,
-                );
                 onProjectsMutatedRef.current?.();
                 return;
               } catch (fallbackErr) {
@@ -2210,11 +2203,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           (artifactBinding.format === "presentation"
             ? `outputs/presentations/canvas-ppt-${artifactBinding.requestId.slice(0, 8)}.html`
             : `outputs/pages/canvas-web-${artifactBinding.requestId.slice(0, 8)}.html`);
-        showToast(
-          artifactBinding.format === "presentation"
-            ? t`Generating presentation in background; card will update automatically`
-            : t`Generating webpage in background; card will update automatically`,
-        );
         void loomCanvasAiApi
           .startGenerateArtifactJob({
             agentId,
@@ -2223,6 +2211,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             outputPath: targetOutputPath,
             ...(artifactBinding.sourcePath ? { sourcePath: artifactBinding.sourcePath } : {}),
             ...(display?.designSystemId ? { designSystemId: display.designSystemId } : {}),
+            ...(projectId ? { projectId } : {}),
+            ...(artifactBinding.nodeId ? { cardId: artifactBinding.nodeId } : {}),
+            ...(display?.title ? { title: display.title } : {}),
             ...(encodedImages.length > 0 ? { images: encodedImages } : {}),
           })
           .then(({ job }) => {
@@ -2272,7 +2263,6 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         tags,
       });
       await onSendMessageRef.current(encodedPrompt, attachments);
-      showToast(t`Sent instruction to assistant`);
     },
     [activeLocale, agentId, projectId, showToast, t, trackPendingArtifactJob, trackPendingTextJob],
   );
@@ -2393,6 +2383,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       onStageCanvasObject: handleStageCanvasObject,
       readHostConversation,
       onOpenArtifact: handleOpenArtifact,
+      onOpenInspiration,
       onFilesMutated: () => {
         onProjectsMutatedRef.current?.();
       },
@@ -2407,6 +2398,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       handleStageCanvasObject,
       handleStageChatAttachments,
       handleSubmitAgentTask,
+      onOpenInspiration,
       projectId,
       projectTitle,
       readHostConversation,
@@ -2420,31 +2412,98 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     () => openTabs.find((tab) => tab.path === activeTabPath) ?? null,
     [activeTabPath, openTabs],
   );
+  const reasoningTabs = useMemo(
+    () => openTabs.filter((tab) => tab.kind === "reasoning"),
+    [openTabs],
+  );
+  const documentTabs = useMemo(() => openTabs.filter((tab) => tab.kind === "document"), [openTabs]);
+
+  // Preload Excalidraw whiteboard chunk once when the canvas stage is idle so opening boards feels instant.
+  useEffect(() => {
+    if (!isActive) return;
+    let cancelled = false;
+    const preload = () => {
+      if (cancelled) return;
+      void bestEffort(
+        "Preload Excalidraw whiteboard workspace",
+        import("@loom/canvas-host/panels/reasoning"),
+      );
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(preload, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = setTimeout(preload, 800);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isActive]);
 
   // Clear attached detail chips & fullscreen state whenever switching tabs or slides.
   useEffect(() => {
     setDetailSelections([]);
     setPresentationPresentMode(false);
     setPresentationSlideScope(null);
+    const activeEl = document.activeElement;
+    if (activeEl instanceof HTMLElement && activeEl.closest(".rk-loom-detail-pane[hidden]")) {
+      activeEl.blur();
+    }
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const anchor = sel.anchorNode;
+      const anchorEl = anchor instanceof Element ? anchor : anchor?.parentElement;
+      if (anchorEl?.closest(".rk-loom-detail-pane[hidden]")) {
+        sel.removeAllRanges();
+      }
+    }
   }, [activeTab?.path]);
 
   useEffect(() => {
     setDetailSelections([]);
   }, [presentationSlideScope?.slideIndex]);
 
-  // Keep the native floating canvas composer active on HTML Webpage, Presentation, and Document detail tabs
+  // Keep the native floating canvas composer active on HTML Webpage, Presentation, Document, and Whiteboard detail tabs
   // (hide it only for other detail editors or while presenting fullscreen).
   useEffect(() => {
     const isNativeComposerDetail =
       activeTab !== null &&
       (activeTab.kind === "webpage" ||
         activeTab.kind === "presentation" ||
-        activeTab.kind === "document") &&
+        activeTab.kind === "document" ||
+        activeTab.kind === "reasoning") &&
       !presentationPresentMode;
     onActiveTabChange?.(Boolean(activeTab) && !isNativeComposerDetail);
 
     if (!isNativeComposerDetail) {
       onDetailComposerScopeChange?.(null);
+      return;
+    }
+
+    if (activeTab.kind === "reasoning") {
+      onDetailComposerScopeChange?.({
+        kind: "reasoning",
+        filePath: activeTab.path,
+        fileName: activeTab.name,
+        scopeLabel: t`Whiteboard · ${activeTab.name}`,
+        placeholder:
+          detailSelections.length > 0
+            ? t`Ask AI to expand, reorganize, or edit the selected whiteboard items…`
+            : t`Draw a mind map, flowchart, or brainstorm on this whiteboard…`,
+        selections: detailSelections,
+        onRemoveSelection: handleRemoveDetailSelection,
+        onClearSelections: handleClearDetailSelections,
+        onBeforeSend: async () => {
+          await detailFlushSaveRef.current?.();
+        },
+      });
       return;
     }
 
@@ -2454,10 +2513,13 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         filePath: activeTab.path,
         fileName: activeTab.name,
         scopeLabel: t`Doc · ${activeTab.name}`,
-        placeholder: t`Edit, polish, expand, or ask about this document…`,
-        selections: [],
-        onRemoveSelection: () => undefined,
-        onClearSelections: () => undefined,
+        placeholder:
+          detailSelections.length > 0
+            ? t`Describe changes for the selected excerpt…`
+            : t`Edit, polish, expand, or ask about this document…`,
+        selections: detailSelections,
+        onRemoveSelection: handleRemoveDetailSelection,
+        onClearSelections: handleClearDetailSelections,
         onBeforeSend: async () => {
           await detailFlushSaveRef.current?.();
         },
@@ -2600,7 +2662,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             return { path: entry.path, title: openTab.name };
           }
           const initialName = friendlyTabName(entry.path, "", "document");
-          if (initialName && !INTERNAL_CARD_STEM_RE.test(initialName) && !entry.path.startsWith("canvas-basic-text-")) {
+          if (
+            initialName &&
+            !INTERNAL_CARD_STEM_RE.test(initialName) &&
+            !entry.path.startsWith("canvas-basic-text-")
+          ) {
             return { path: entry.path, title: initialName };
           }
           try {
@@ -2661,14 +2727,12 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     [handleOpenArtifact],
   );
 
-  const handleActiveRawModeChange = useCallback(
-    (raw: boolean) => {
-      if (!activeTabPath) return;
+  const handleTabRawModeChange = useCallback(
+    (targetPath: string, raw: boolean) => {
       setRawModeByPath((prev) =>
-        prev[activeTabPath] === raw ? prev : { ...prev, [activeTabPath]: raw },
+        prev[targetPath] === raw ? prev : { ...prev, [targetPath]: raw },
       );
       if (raw) {
-        const targetPath = activeTabPath;
         void ports.fileSyncPort
           .readTextFile({ agentId, path: targetPath })
           .then((res) => {
@@ -2681,7 +2745,14 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           });
       }
     },
-    [activeTabPath, agentId, ports.fileSyncPort],
+    [agentId, ports.fileSyncPort],
+  );
+
+  const handleActiveRawModeChange = useCallback(
+    (raw: boolean) => {
+      if (activeTabPath) handleTabRawModeChange(activeTabPath, raw);
+    },
+    [activeTabPath, handleTabRawModeChange],
   );
 
   const dispatchViewAction = useCallback((detail: CanvasViewActionDetail) => {
@@ -3049,7 +3120,135 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       </div>
 
       {/* ================= DETAIL EDITOR STAGE (All 6 Lazy-Loaded Editors) ================= */}
-      {activeTab ? (
+      {reasoningTabs.map((tab) => {
+        const isTabActive = activeTab?.path === tab.path;
+        return (
+          <div key={tab.path} className="rk-loom-detail-pane" hidden={!isTabActive}>
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
+              <LoomStageErrorBoundary resetKey={tab.path}>
+                <Suspense
+                  fallback={
+                    <div className="grid flex-1 place-items-center text-body-sm text-muted-foreground">
+                      {t`Opening editor…`}
+                    </div>
+                  }
+                >
+                  <LoomReasoningDetailWorkspace
+                    agentId={agentId}
+                    filePath={tab.path}
+                    initialRawContent={tab.content}
+                    isActive={isActive && isTabActive}
+                    locale={activeLocale}
+                    fileSyncPort={ports.reasoningPort}
+                    onStageText={handleStageText}
+                    onAttachSelection={handleAttachDetailSelection}
+                    onRegisterFlushSave={isTabActive ? handleRegisterDetailFlushSave : undefined}
+                    onSaved={handleEditorSaved}
+                    toast={toastAdapter}
+                  />
+                </Suspense>
+              </LoomStageErrorBoundary>
+            </div>
+          </div>
+        );
+      })}
+
+      {documentTabs.map((tab) => {
+        const isTabActive = activeTab?.path === tab.path;
+        return (
+          <div
+            key={tab.path}
+            className="rk-loom-detail-pane"
+            hidden={!isTabActive}
+            inert={!isTabActive || undefined}
+          >
+            {/* Do NOT apply backdrop-filter/transform on the editor container: BlockSuite & Windcraft floating toolbars rely on viewport-relative position:fixed */}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
+              <LoomStageErrorBoundary resetKey={tab.path}>
+                <Suspense
+                  fallback={
+                    <div className="grid flex-1 place-items-center text-body-sm text-muted-foreground">
+                      {t`Opening editor…`}
+                    </div>
+                  }
+                >
+                  <LoomDocumentDetailWorkspace
+                    agentId={agentId}
+                    filePath={tab.path}
+                    fileName={tab.name}
+                    initialMarkdown={tab.content}
+                    locale={activeLocale}
+                    allowExternalOpen={false}
+                    rawMode={Boolean(rawModeByPath[tab.path])}
+                    onRawModeChange={(raw) => handleTabRawModeChange(tab.path, raw)}
+                    fileSyncPort={ports.fileSyncPort}
+                    onOpenExternally={() =>
+                      window.open(
+                        buildLoomFileUrl(agentId, tab.path),
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    }
+                    onStageText={handleStageText}
+                    onAttachSelection={handleAttachDetailSelection}
+                    onPreviewImage={setDocImagePreview}
+                    onSaved={handleEditorSaved}
+                    onRegisterFlushSave={isTabActive ? handleRegisterDetailFlushSave : undefined}
+                    listWorkspaceDocs={handleListWorkspaceDocs}
+                    onCreateLinkedDoc={handleCreateLinkedDoc}
+                    onOpenLinkedDoc={handleOpenLinkedDoc}
+                    toast={toastAdapter}
+                  />
+                  {rawModeByPath[tab.path] ? (
+                    <div className="rk-scroll flex flex-1 flex-col overflow-hidden bg-card px-8 pt-8 pb-44">
+                      <div className="mx-auto flex min-h-0 w-full max-w-[780px] flex-1 flex-col">
+                        <div className="mb-3 flex shrink-0 items-center justify-between border-b border-border pb-2.5 text-label font-medium text-muted-foreground">
+                          <span>Markdown 源码（可直接编辑）</span>
+                          <span className="tabular-nums">
+                            {tab.content ? tab.content.split(/\r?\n/).length : 0} 行 ·{" "}
+                            {tab.content.length} 字符
+                          </span>
+                        </div>
+                        <textarea
+                          data-testid="loom-doc-raw-markdown"
+                          aria-label={t`Markdown source`}
+                          value={tab.content}
+                          onChange={(e) => {
+                            const nextContent = e.target.value;
+                            const targetPath = tab.path;
+                            setOpenTabs((prev) =>
+                              prev.map((item) =>
+                                item.path === targetPath ? { ...item, content: nextContent } : item,
+                              ),
+                            );
+                            if (rawSaveTimerRef.current !== null) {
+                              window.clearTimeout(rawSaveTimerRef.current);
+                            }
+                            rawSaveTimerRef.current = window.setTimeout(() => {
+                              rawSaveTimerRef.current = null;
+                              void ports.fileSyncPort
+                                .writeFile({
+                                  agentId,
+                                  path: targetPath,
+                                  text: nextContent,
+                                })
+                                .then(() => handleEditorSaved())
+                                .catch(() => {});
+                            }, 280);
+                          }}
+                          className="rk-scroll min-h-[420px] w-full flex-1 resize-none border-0 bg-transparent p-0 font-mono text-body-sm leading-[1.7] text-foreground outline-none"
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                </Suspense>
+              </LoomStageErrorBoundary>
+            </div>
+          </div>
+        );
+      })}
+
+      {activeTab && activeTab.kind !== "reasoning" && activeTab.kind !== "document" ? (
         <div className="rk-loom-detail-pane">
           {/* Do NOT apply backdrop-filter/transform on the editor container: BlockSuite & Windcraft floating toolbars rely on viewport-relative position:fixed */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
@@ -3061,44 +3260,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   </div>
                 }
               >
-                {activeTab.kind === "document" ? (
-                  <LoomDocumentDetailWorkspace
-                    agentId={agentId}
-                    filePath={activeTab.path}
-                    fileName={activeTab.name}
-                    initialMarkdown={activeTab.content}
-                    locale={activeLocale}
-                    allowExternalOpen={false}
-                    rawMode={Boolean(rawModeByPath[activeTab.path])}
-                    onRawModeChange={handleActiveRawModeChange}
-                    fileSyncPort={ports.fileSyncPort}
-                    onOpenExternally={() =>
-                      window.open(
-                        buildLoomFileUrl(agentId, activeTab.path),
-                        "_blank",
-                        "noopener,noreferrer",
-                      )
-                    }
-                    onStageText={handleStageText}
-                    onSaved={handleEditorSaved}
-                    onRegisterFlushSave={handleRegisterDetailFlushSave}
-                    listWorkspaceDocs={handleListWorkspaceDocs}
-                    onCreateLinkedDoc={handleCreateLinkedDoc}
-                    onOpenLinkedDoc={handleOpenLinkedDoc}
-                    toast={toastAdapter}
-                  />
-                ) : activeTab.kind === "reasoning" ? (
-                  <LoomReasoningDetailWorkspace
-                    agentId={agentId}
-                    filePath={activeTab.path}
-                    initialRawContent={activeTab.content}
-                    locale={activeLocale}
-                    fileSyncPort={ports.reasoningPort}
-                    onStageText={handleStageText}
-                    onSaved={handleEditorSaved}
-                    toast={toastAdapter}
-                  />
-                ) : activeTab.kind === "presentation" ? (
+                {activeTab.kind === "presentation" ? (
                   <LoomPresentationDetailWorkspace
                     agentId={agentId}
                     filePath={activeTab.path}
@@ -3356,9 +3518,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             ) => {
               await loomPersonalAssetsApi.analyze(assetId, kind);
               showToast(
-                kind === "prompt"
-                  ? t`AI reverse prompt submitted`
-                  : t`AI auto-summary submitted`,
+                kind === "prompt" ? t`AI reverse prompt submitted` : t`AI auto-summary submitted`,
               );
             }}
           />
@@ -3419,6 +3579,24 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           }
         }}
       />
+
+      <MediaLightbox
+        open={Boolean(docImagePreview)}
+        onClose={() => setDocImagePreview(null)}
+        title={docImagePreview?.alt || docImagePreview?.caption || t`Image preview`}
+        subtitle={docImagePreview?.caption || undefined}
+        downloadHref={docImagePreview?.src}
+        downloadFilename={docImagePreview?.alt || "image.png"}
+        testId="loom-doc-image-lightbox"
+      >
+        {docImagePreview ? (
+          <img
+            src={docImagePreview.src}
+            alt={docImagePreview.alt || docImagePreview.caption || ""}
+            className="max-h-full max-w-full rounded-lg object-contain select-none"
+          />
+        ) : null}
+      </MediaLightbox>
     </div>
   );
 });

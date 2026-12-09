@@ -1,18 +1,18 @@
 export * from "./font-catalog.js";
 export * from "./icon-catalog.js";
 export * from "./image-hydrator.js";
+export * from "./inline-html-assets.js";
 export * from "./inspiration-retriever.js";
 export * from "./motion-recipes.js";
 export * from "./video-hydrator.js";
 export * from "./visual-audit.js";
 
-import { injectWebFontsIntoHtml, type FontPairingPreset } from "./font-catalog.js";
-import { hydrateLoomIconsInHtml, type HydrateIconsResult } from "./icon-catalog.js";
-import {
-  hydrateLoomImagesInHtml,
-  type HydrateImagesResult,
-  type LoomImageGeneratorCallback,
-} from "./image-hydrator.js";
+import type { FontPairingPreset } from "./font-catalog.js";
+import { injectWebFontsIntoHtml } from "./font-catalog.js";
+import type { HydrateIconsResult } from "./icon-catalog.js";
+import { hydrateLoomIconsInHtml } from "./icon-catalog.js";
+import type { HydrateImagesResult, LoomImageGeneratorCallback } from "./image-hydrator.js";
+import { hydrateLoomImagesInHtml } from "./image-hydrator.js";
 import type { WebpageTrack } from "./inspiration-retriever.js";
 
 export interface PostProcessWebpageResult {

@@ -437,6 +437,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
     onTextChange: setPromptDraft,
     onRemoveItem: handleRemoveInlineRef,
     indexPrefix: isZh ? '图' : 'Image',
+    commitDebounceMs: 160,
   });
 
   const inlineImageOrder = React.useMemo(() => {
@@ -467,7 +468,8 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   const canSubmitPrompt = Boolean(!promptSubmitting && (promptDraft.trim() || linkedAttachments.length > 0));
 
   async function runGeneratePrompt(promptOverride?: string) {
-    const resolvedPrompt = (promptOverride ?? promptDraft).trim();
+    const flushedDraft = promptOverride === undefined ? inlineEditor.flushPendingTextChange() : promptDraft;
+    const resolvedPrompt = (promptOverride ?? flushedDraft).trim();
     if (promptSubmitting || (!resolvedPrompt && linkedAttachments.length === 0)) return;
     setPromptSubmitting(true); setPromptError('');
     try {
@@ -487,7 +489,7 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
   async function submitPrompt(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
-    if (!canSubmitPrompt) return;
+    inlineEditor.flushPendingTextChange();
     await runGeneratePrompt();
   }
 

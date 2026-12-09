@@ -1,7 +1,10 @@
 import { Button } from "@loom/components";
-import { Code, Download, ExternalLink, FileText, FolderOpen, Minus, Plus } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Code, Download, ExternalLink, FileCode, FileText, FolderOpen, ListTree, Minus, Plus, Printer, Share, Sparkles } from "lucide-react";
 import React from "react";
-import { type BlocksuiteDocHandle, mountBlocksuiteDocEditor, setBlocksuiteLocale } from "../blocksuite";
+import { LoomDocumentEditor, type LoomDocumentEditorHandle } from "../document";
+import { DocTooltip, DocTooltipProvider } from "../document/components/DocTooltip";
+import type { LoomDocumentImagePreview, LoomDocumentSelectionExcerpt } from "../document/editor-context";
 import { buildLoomFileUrl } from "../ipc-transport";
 import { isZhLocale, pickLocaleText } from "../locale-utils";
 import {
@@ -14,7 +17,6 @@ import {
   createReactPanelMount,
   type LoomPanelMountHandle,
   type LoomPanelToastAdapter,
-  resolveSaveStatusLabel,
 } from "./shared";
 
 export interface LoomDocumentDetailWorkspaceProps {
@@ -32,6 +34,8 @@ export interface LoomDocumentDetailWorkspaceProps {
   onOpenExternally: () => void;
   onReveal?: (() => void) | undefined;
   onStageText: (text: string) => void;
+  onAttachSelection?: ((selection: LoomDocumentSelectionExcerpt) => void) | undefined;
+  onPreviewImage?: ((image: LoomDocumentImagePreview) => void) | undefined;
   onSaved?: (() => void) | undefined;
   onRegisterFlushSave?: ((flush: (() => Promise<void>) | null) => void) | undefined;
   listWorkspaceDocs?: (() => Promise<Array<{ path: string; title: string }>>) | undefined;
@@ -201,6 +205,7 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
   const isPdf = props.filePath.toLowerCase().endsWith(".pdf");
   const [internalRawMode, setInternalRawMode] = React.useState(false);
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [outlineOpen, setOutlineOpen] = React.useState(false);
   const [copyValue, setCopyValue] = React.useState(props.initialMarkdown);
   const [pdfBlobUrl, setPdfBlobUrl] = React.useState<string | null>(null);
   const [pdfInfo, setPdfInfo] = React.useState<DetailPdfInfo | null>(null);
@@ -285,10 +290,12 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
   }, []);
 
   const rawMode = props.rawMode ?? internalRawMode;
+  const savedScrollTopRef = React.useRef<number>(0);
   const toggleRawMode = () => {
     const next = !rawMode;
     if (next) {
-      void (handleRef.current?.flushSave() ?? Promise.resolve()).finally(() => {
+      savedScrollTopRef.current = editorRef.current?.getScrollTop() ?? 0;
+      void (editorRef.current?.flushSave() ?? Promise.resolve()).finally(() => {
         setInternalRawMode(true);
         propsRef.current.onRawModeChange?.(true);
       });
@@ -296,10 +303,101 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
     }
     setInternalRawMode(false);
     props.onRawModeChange?.(false);
+    requestAnimationFrame(() => {
+      editorRef.current?.setScrollTop(savedScrollTopRef.current);
+    });
   };
 
-  const mountRef = React.useRef<HTMLDivElement | null>(null);
-  const handleRef = React.useRef<BlocksuiteDocHandle | null>(null);
+  const escapeHtmlAttr = (str: string) =>
+    str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  const handleCopyRichText = async () => {
+    const plain = editorRef.current?.getMarkdown() ?? copyValueRef.current;
+    const rawHtml = editorRef.current?.getHtml() ?? "";
+    const wrappedHtml = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.7;color:#141518;">${rawHtml}</div>`;
+    try {
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([wrappedHtml], { type: "text/html" }),
+            "text/plain": new Blob([plain], { type: "text/plain" }),
+          }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(plain);
+      }
+      propsRef.current.toast?.success?.(isEn ? "Copied formatted content" : "已复制为富文本格式");
+    } catch {
+      try {
+        await navigator.clipboard.writeText(plain);
+        propsRef.current.toast?.success?.(isEn ? "Copied Markdown text" : "已复制纯文本");
+      } catch {
+        propsRef.current.toast?.error?.(isEn ? "Copy failed" : "复制失败");
+      }
+    }
+  };
+
+  const handleDownloadMarkdown = () => {
+    const md = editorRef.current?.getMarkdown() ?? copyValueRef.current;
+    const baseName = propsRef.current.fileName.replace(/\.[^.]+$/, "") || "document";
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${baseName}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleExportPdfPrint = () => {
+    const bodyHtml = editorRef.current?.getHtml() ?? "";
+    const docTitle = escapeHtmlAttr(propsRef.current.fileName.replace(/\.[^.]+$/, "") || "Document");
+    const printDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${docTitle}</title><style>
+      @page { margin: 22mm 18mm; }
+      body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif; color: #141518; font-size: 14px; line-height: 1.72; max-width: 740px; margin: 0 auto; }
+      h1 { font-size: 26px; font-weight: 700; margin: 0 0 14px; line-height: 1.25; }
+      h2 { font-size: 19px; font-weight: 650; margin: 20px 0 8px; }
+      h3 { font-size: 16px; font-weight: 620; margin: 14px 0 6px; }
+      p { margin: 6px 0; }
+      blockquote { margin: 10px 0; padding: 6px 14px; border-left: 3px solid #d1d5db; color: #4b5563; }
+      pre { background: #f5f5f7; border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+      table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+      th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; }
+      th { background: #f9fafb; font-weight: 600; }
+      img { max-width: 100%; border-radius: 8px; }
+    </style></head><body>${bodyHtml}</body></html>`;
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+    const frameDoc = iframe.contentDocument;
+    if (frameDoc) {
+      frameDoc.open();
+      frameDoc.write(printDoc);
+      frameDoc.close();
+      const win = iframe.contentWindow;
+      const cleanup = () => iframe.remove();
+      window.setTimeout(() => {
+        try {
+          win?.focus();
+          win?.print();
+        } finally {
+          window.setTimeout(cleanup, 1200);
+        }
+      }, 120);
+    } else {
+      iframe.remove();
+    }
+  };
+
+  const editorRef = React.useRef<LoomDocumentEditorHandle | null>(null);
   const mountedKeyRef = React.useRef("");
   const lastAppliedInitialMarkdownRef = React.useRef(props.initialMarkdown);
   const lastSelfWriteAtRef = React.useRef(0);
@@ -310,73 +408,47 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
   saveStateRef.current = saveState;
   copyValueRef.current = copyValue;
 
-  React.useEffect(() => {
-    setBlocksuiteLocale(props.locale);
-  }, [props.locale]);
+  const resolveAssetUrl = React.useCallback(
+    (relPath: string) => buildLoomFileUrl(props.agentId, relPath, props.serverId),
+    [props.agentId, props.serverId],
+  );
 
-  const mountEditor = React.useCallback((agentId: string, filePath: string, initialMarkdown: string) => {
-    const el = mountRef.current;
-    if (!el) return;
-    handleRef.current?.unmount();
-    handleRef.current = null;
-    mountedKeyRef.current = `${agentId}::${filePath}`;
-    lastAppliedInitialMarkdownRef.current = initialMarkdown;
-    setSaveState("idle");
-    setCopyValue(initialMarkdown);
-
-    handleRef.current = mountBlocksuiteDocEditor(el, {
-      filePath,
-      initialMarkdown,
-      locale: propsRef.current.locale,
-      resolveAssetUrl: (relPath) => buildLoomFileUrl(agentId, relPath, propsRef.current.serverId),
-      listWorkspaceDocs: propsRef.current.listWorkspaceDocs
-        ? () => propsRef.current.listWorkspaceDocs?.() ?? Promise.resolve([])
-        : undefined,
-      onCreateLinkedDoc:
-        !propsRef.current.readOnly && propsRef.current.onCreateLinkedDoc
-          ? (input) => propsRef.current.onCreateLinkedDoc?.(input) ?? Promise.resolve(null)
-          : undefined,
-      onOpenLinkedDoc: propsRef.current.onOpenLinkedDoc
-        ? (targetPath) => propsRef.current.onOpenLinkedDoc?.(targetPath)
-        : undefined,
-      onWriteBase64File: async (assetPath, base64) => {
-        const latest = propsRef.current;
-        if (latest.readOnly || !latest.fileSyncPort.writeBase64File) return;
-        await latest.fileSyncPort.writeBase64File({
-          agentId,
-          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
-          path: assetPath,
-          base64,
-        });
-      },
-      onSaveStateChange: (next) => setSaveState(next),
-      onSaveMarkdown: async (markdown) => {
-        const latest = propsRef.current;
-        if (latest.readOnly) {
-          latest.toast?.error?.(
-            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享文档", "Read-only permission: cannot modify shared document"),
-          );
-          throw new Error("read-only");
-        }
-        setCopyValue(markdown);
-        lastAppliedInitialMarkdownRef.current = markdown;
-        lastSelfWriteAtRef.current = Date.now();
-        await latest.fileSyncPort.writeFile({
-          agentId,
-          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
-          path: filePath,
-          text: markdown,
-        });
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("loom:document-saved", {
-              detail: { agentId, path: filePath, markdown, savedAt: Date.now() },
-            }),
-          );
-        }
-        latest.onSaved?.();
-      },
+  const handleWriteBase64File = React.useCallback(async (assetPath: string, base64: string) => {
+    const latest = propsRef.current;
+    if (latest.readOnly || !latest.fileSyncPort.writeBase64File) return;
+    await latest.fileSyncPort.writeBase64File({
+      agentId: latest.agentId,
+      ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
+      path: assetPath,
+      base64,
     });
+  }, []);
+
+  const handleSaveMarkdown = React.useCallback(async (markdown: string) => {
+    const latest = propsRef.current;
+    if (latest.readOnly) {
+      latest.toast?.error?.(
+        pickLocaleText(latest.locale, "当前为只读权限，无法修改共享文档", "Read-only permission: cannot modify shared document"),
+      );
+      throw new Error("read-only");
+    }
+    setCopyValue(markdown);
+    lastAppliedInitialMarkdownRef.current = markdown;
+    lastSelfWriteAtRef.current = Date.now();
+    await latest.fileSyncPort.writeFile({
+      agentId: latest.agentId,
+      ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
+      path: latest.filePath,
+      text: markdown,
+    });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("loom:document-saved", {
+          detail: { agentId: latest.agentId, path: latest.filePath, markdown, savedAt: Date.now() },
+        }),
+      );
+    }
+    latest.onSaved?.();
   }, []);
 
   React.useEffect(() => {
@@ -391,7 +463,10 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
       });
       return undefined;
     }
-    mountEditor(propsRef.current.agentId, propsRef.current.filePath, propsRef.current.initialMarkdown);
+    mountedKeyRef.current = `${propsRef.current.agentId}::${propsRef.current.filePath}`;
+    lastAppliedInitialMarkdownRef.current = propsRef.current.initialMarkdown;
+    setSaveState("idle");
+    setCopyValue(propsRef.current.initialMarkdown);
     publishLoomLiveFocusWith(propsRef.current.fileSyncPort, {
       agentId: propsRef.current.agentId,
       serverId: propsRef.current.serverId,
@@ -411,7 +486,7 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
       onExternalContent: (nextMarkdown) => {
         lastAppliedInitialMarkdownRef.current = nextMarkdown;
         setCopyValue(nextMarkdown);
-        void handleRef.current?.updateExternalMarkdown(nextMarkdown);
+        editorRef.current?.updateExternalMarkdown(nextMarkdown);
         if (typeof window !== "undefined") {
           window.dispatchEvent(
             new CustomEvent("loom:document-saved", {
@@ -429,20 +504,20 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
 
     return () => {
       stopWatch();
-      handleRef.current?.unmount();
-      handleRef.current = null;
       mountedKeyRef.current = "";
     };
-  }, [isPdf, mountEditor]);
+  }, [isPdf]);
 
   React.useEffect(() => {
     if (isPdf) return;
     const nextKey = `${props.agentId}::${props.filePath}`;
-    if (!mountRef.current) return;
     if (nextKey !== mountedKeyRef.current) {
+      mountedKeyRef.current = nextKey;
+      lastAppliedInitialMarkdownRef.current = props.initialMarkdown;
+      setSaveState("idle");
+      setCopyValue(props.initialMarkdown);
       setInternalRawMode(false);
       propsRef.current.onRawModeChange?.(false);
-      mountEditor(props.agentId, props.filePath, props.initialMarkdown);
       publishLoomLiveFocusWith(props.fileSyncPort, {
         agentId: props.agentId,
         serverId: props.serverId,
@@ -456,148 +531,199 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
     if (props.initialMarkdown === lastAppliedInitialMarkdownRef.current) return;
     lastAppliedInitialMarkdownRef.current = props.initialMarkdown;
     setCopyValue(props.initialMarkdown);
-    void handleRef.current?.updateExternalMarkdown(props.initialMarkdown);
+    editorRef.current?.updateExternalMarkdown(props.initialMarkdown, { silent: rawMode });
   }, [
-    mountEditor,
+    isPdf,
     props.agentId,
     props.filePath,
     props.fileSyncPort,
     props.initialMarkdown,
     props.readOnly,
     props.serverId,
+    rawMode,
   ]);
 
   React.useEffect(() => {
     const register = props.onRegisterFlushSave;
     if (!register) return;
     register(async () => {
-      await handleRef.current?.flushSave();
+      await editorRef.current?.flushSave();
     });
     return () => register(null);
   }, [props.onRegisterFlushSave]);
 
-  const statusLabel = resolveSaveStatusLabel(saveState, undefined, isEn);
-
   return (
-    <>
-      <header className="loom-detail-header">
-        <div className="loom-detail-header-left">
-          <span className="loom-detail-kind-icon" aria-hidden="true">
-            <FileText size={15} />
-          </span>
-          <h2 className="loom-detail-title" title={props.filePath}>
-            {props.fileName}
-          </h2>
-          {statusLabel ? (
-            <span
-              className="loom-detail-status"
-              data-state={saveState}
-              role={saveState === "error" ? "button" : undefined}
-              tabIndex={saveState === "error" ? 0 : undefined}
-              title={saveState === "error" ? (isEn ? "Click to retry saving" : "点击重试保存") : undefined}
-              onClick={saveState === "error" ? () => void handleRef.current?.flushSave() : undefined}
-              style={{
-                fontSize: "11.5px",
-                cursor: saveState === "error" ? "pointer" : undefined,
-                color: saveState === "error" ? "var(--loom-danger, #dc2626)" : "var(--loom-muted, #6b7280)",
-              }}
-            >
-              {statusLabel}
-            </span>
-          ) : null}
-        </div>
-
+    <DocTooltipProvider>
+      <header className="loom-detail-header loom-doc-unified-header">
         <div className="loom-detail-header-actions">
           {isPdf && pdfInfo && !pdfFallbackIframe ? (
             <div className="mr-1 flex items-center gap-1 rounded-full border border-border/70 bg-background/80 px-2 py-0.5 text-[11.5px] text-muted-foreground">
               <span className="px-1 tabular-nums text-foreground">
                 {activePage} / {pdfInfo.pageCount}
               </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                title={isEn ? "Zoom out" : "缩小"}
-                aria-label={isEn ? "Zoom out" : "缩小"}
-                onClick={() => setPdfZoom((z) => Math.max(0.6, Number((z - 0.2).toFixed(2))))}
-              >
-                <Minus size={12} aria-hidden="true" />
-              </Button>
-              <button
-                type="button"
-                title={isEn ? "Reset zoom" : "重置缩放"}
-                onClick={() => setPdfZoom(1)}
-                className="min-w-[40px] cursor-pointer text-center tabular-nums text-foreground hover:opacity-75"
-              >
-                {Math.round(pdfZoom * 100)}%
-              </button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                title={isEn ? "Zoom in" : "放大"}
-                aria-label={isEn ? "Zoom in" : "放大"}
-                onClick={() => setPdfZoom((z) => Math.min(2.2, Number((z + 0.2).toFixed(2))))}
-              >
-                <Plus size={12} aria-hidden="true" />
-              </Button>
+              <DocTooltip label={isEn ? "Zoom out" : "缩小"} side="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={isEn ? "Zoom out" : "缩小"}
+                  onClick={() => setPdfZoom((z) => Math.max(0.6, Number((z - 0.2).toFixed(2))))}
+                >
+                  <Minus size={12} aria-hidden="true" />
+                </Button>
+              </DocTooltip>
+              <DocTooltip label={isEn ? "Reset zoom" : "重置缩放"} side="bottom">
+                <button
+                  type="button"
+                  onClick={() => setPdfZoom(1)}
+                  className="min-w-[40px] cursor-pointer text-center tabular-nums text-foreground hover:opacity-75"
+                >
+                  {Math.round(pdfZoom * 100)}%
+                </button>
+              </DocTooltip>
+              <DocTooltip label={isEn ? "Zoom in" : "放大"} side="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={isEn ? "Zoom in" : "放大"}
+                  onClick={() => setPdfZoom((z) => Math.min(2.2, Number((z + 0.2).toFixed(2))))}
+                >
+                  <Plus size={12} aria-hidden="true" />
+                </Button>
+              </DocTooltip>
             </div>
           ) : null}
 
           {isPdf && pdfSourceUrl ? (
-            <a
-              href={pdfSourceUrl}
-              download={props.fileName}
-              title={isEn ? "Download PDF" : "下载 PDF"}
-              aria-label={isEn ? "Download PDF" : "下载 PDF"}
-              className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Download size={14} aria-hidden="true" />
-            </a>
+            <DocTooltip label={isEn ? "Download PDF" : "下载 PDF"} side="bottom">
+              <a
+                href={pdfSourceUrl}
+                download={props.fileName}
+                aria-label={isEn ? "Download PDF" : "下载 PDF"}
+                className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Download size={14} aria-hidden="true" />
+              </a>
+            </DocTooltip>
           ) : null}
 
           {!isPdf ? (
             <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                title={isEn ? "Raw Markdown" : "查看源码"}
-                aria-label={isEn ? "Raw Markdown" : "查看源码"}
-                aria-pressed={rawMode}
-                onClick={toggleRawMode}
-              >
-                <Code size={14} aria-hidden="true" />
-              </Button>
+              {!rawMode ? (
+                <DocTooltip label={outlineOpen ? (isEn ? "Hide Outline" : "收起目录大纲") : (isEn ? "Document Outline" : "目录大纲")} side="bottom">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={isEn ? "Document Outline" : "目录大纲"}
+                    aria-pressed={outlineOpen}
+                    data-testid="loom-doc-outline-toggle"
+                    onClick={() => setOutlineOpen((v) => !v)}
+                  >
+                    <ListTree size={14} aria-hidden="true" />
+                  </Button>
+                </DocTooltip>
+              ) : null}
 
-              <CopyIconButton value={copyValue} label={isEn ? "Copy" : "复制"} />
+              <DocTooltip label={rawMode ? (isEn ? "Back to Rich Text" : "返回阅读编辑") : (isEn ? "Raw Markdown" : "查看 Markdown 源码")} side="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={isEn ? "Raw Markdown" : "查看源码"}
+                  aria-pressed={rawMode}
+                  onClick={toggleRawMode}
+                >
+                  <Code size={14} aria-hidden="true" />
+                </Button>
+              </DocTooltip>
+
+              <DocTooltip label={isEn ? "Copy Markdown" : "复制全文"} side="bottom">
+                <span className="inline-flex">
+                  <CopyIconButton value={copyValue} label={isEn ? "Copy" : "复制"} hideNativeTitle />
+                </span>
+              </DocTooltip>
+
+              {!rawMode ? (
+                <DropdownMenu.Root>
+                  <DocTooltip label={isEn ? "Export & Copy Rich Text" : "导出 / 复制富文本"} side="bottom">
+                    <DropdownMenu.Trigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={isEn ? "Export document" : "导出文档"}
+                        data-testid="loom-doc-export-trigger"
+                      >
+                        <Share size={14} aria-hidden="true" />
+                      </Button>
+                    </DropdownMenu.Trigger>
+                  </DocTooltip>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                      className="loom-doc-export-menu"
+                      sideOffset={6}
+                      align="end"
+                      data-testid="loom-doc-export-menu"
+                    >
+                      <DropdownMenu.Item
+                        className="loom-doc-export-item"
+                        data-testid="loom-doc-export-rich"
+                        onSelect={() => void handleCopyRichText()}
+                      >
+                        <Sparkles size={13} aria-hidden="true" />
+                        <span>{isEn ? "Copy Rich Text (Word / Lark)" : "复制为富文本（适配飞书 / Word）"}</span>
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="loom-doc-export-item"
+                        data-testid="loom-doc-export-pdf"
+                        onSelect={handleExportPdfPrint}
+                      >
+                        <Printer size={13} aria-hidden="true" />
+                        <span>{isEn ? "Export PDF (Print Layout)" : "导出 PDF（打印排版）"}</span>
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="loom-doc-export-item"
+                        data-testid="loom-doc-export-md"
+                        onSelect={handleDownloadMarkdown}
+                      >
+                        <FileCode size={13} aria-hidden="true" />
+                        <span>{isEn ? "Download Markdown (.md)" : "下载 Markdown (.md)"}</span>
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              ) : null}
             </>
           ) : null}
 
           {props.onReveal ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              title={isEn ? "Reveal in Finder" : "在访达中显示"}
-              aria-label={isEn ? "Reveal in Finder" : "在访达中显示"}
-              onClick={props.onReveal}
-            >
-              <FolderOpen size={14} aria-hidden="true" />
-            </Button>
+            <DocTooltip label={isEn ? "Reveal in Finder" : "在访达中显示"} side="bottom">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={isEn ? "Reveal in Finder" : "在访达中显示"}
+                onClick={props.onReveal}
+              >
+                <FolderOpen size={14} aria-hidden="true" />
+              </Button>
+            </DocTooltip>
           ) : null}
 
           {props.allowExternalOpen !== false ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              title={isEn ? "Open Externally" : "外部打开"}
-              aria-label={isEn ? "Open Externally" : "外部打开"}
-              onClick={props.onOpenExternally}
-            >
-              <ExternalLink size={14} aria-hidden="true" />
-            </Button>
+            <DocTooltip label={isEn ? "Open Externally" : "外部打开"} side="bottom">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={isEn ? "Open Externally" : "外部打开"}
+                onClick={props.onOpenExternally}
+              >
+                <ExternalLink size={14} aria-hidden="true" />
+              </Button>
+            </DocTooltip>
           ) : null}
         </div>
       </header>
@@ -676,10 +802,36 @@ export function LoomDocumentDetailWorkspace(props: LoomDocumentDetailWorkspacePr
             </div>
           )
         ) : (
-          <div className="loom-detail-editor-mount" ref={mountRef} />
+          <div className="loom-detail-editor-mount">
+            <LoomDocumentEditor
+              key={`${props.agentId}::${props.filePath}`}
+              ref={editorRef}
+              filePath={props.filePath}
+              fileName={props.fileName}
+              initialMarkdown={props.initialMarkdown}
+              locale={props.locale}
+              readOnly={props.readOnly}
+              outlineOpen={outlineOpen}
+              onToggleOutline={() => setOutlineOpen((v) => !v)}
+              onSaveMarkdown={handleSaveMarkdown}
+              onSaveStateChange={setSaveState}
+              resolveAssetUrl={resolveAssetUrl}
+              onWriteBase64File={handleWriteBase64File}
+              listWorkspaceDocs={props.listWorkspaceDocs}
+              onCreateLinkedDoc={
+                !props.readOnly && props.onCreateLinkedDoc
+                  ? props.onCreateLinkedDoc
+                  : undefined
+              }
+              onOpenLinkedDoc={props.onOpenLinkedDoc}
+              onStageText={props.onStageText}
+              onAttachSelection={props.onAttachSelection}
+              onPreviewImage={props.onPreviewImage}
+            />
+          </div>
         )}
       </div>
-    </>
+    </DocTooltipProvider>
   );
 }
 

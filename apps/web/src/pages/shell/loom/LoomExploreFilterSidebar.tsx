@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
-import type { LucideIcon as LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export interface ExploreChannelOption<T extends string = string> {
@@ -36,7 +36,9 @@ export function LoomExploreFilterSidebar({
       aria-label={ariaLabel}
       className="flex w-64 shrink-0 flex-col justify-between gap-4 border-e border-border/60 bg-card px-4 py-5"
     >
-      <div className="loom-no-scrollbar flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">{children}</div>
+      <div className="loom-no-scrollbar flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
+        {children}
+      </div>
       {footer ? <div className="shrink-0 border-t border-border/50 pt-4">{footer}</div> : null}
     </aside>
   );
@@ -228,13 +230,15 @@ export function ExploreSegmentedBar<T extends string>({
   options: readonly ExploreSegmentedOption<T>[];
   activeId: T | undefined;
   onSelect: (id: T) => void;
-  columns?: 2 | 3;
+  columns?: 2 | 3 | 4;
 }) {
   const { i18n } = useLingui();
+  const gridColsClass =
+    columns === 2 ? "grid-cols-2" : columns === 4 ? "grid-cols-4" : "grid-cols-3";
   return (
     <fieldset
       aria-label={ariaLabel}
-      className={`m-0 grid ${columns === 2 ? "grid-cols-2" : "grid-cols-3"} gap-1 rounded-xl border-0 bg-background p-1 dark:bg-secondary/75`}
+      className={`m-0 grid ${gridColsClass} gap-1 rounded-xl border-0 bg-background p-1 dark:bg-secondary/75`}
     >
       {options.map((opt) => {
         const active = opt.id === activeId;
@@ -245,7 +249,7 @@ export function ExploreSegmentedBar<T extends string>({
             title={opt.title}
             aria-pressed={active}
             onClick={() => onSelect(opt.id)}
-            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-label leading-[16px] font-medium transition-all duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`flex items-center justify-center gap-1 rounded-lg ${columns === 4 ? "px-1.5" : "px-2"} py-1.5 text-label leading-[16px] font-medium transition-all duration-120 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               active
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:bg-card/80 hover:text-foreground"

@@ -1,5 +1,6 @@
 import type {
   AdapterContext,
+  AgentInputImage,
   AgentRunModel,
   AgentToolCompletion,
   BrowserProvider,
@@ -280,6 +281,8 @@ export interface RunState {
   vaultUses: Set<string>;
   precreatedCanvasCards?: Map<string, PrecreatedCanvasCard>;
   pendingPrecreatePromises?: Map<string, Promise<PrecreatedCanvasCard | undefined>>;
+  /** Visual images active in this turn (user uploads + focused canvas images) for downstream design generators. */
+  turnReferenceImages?: readonly AgentInputImage[];
   handedOff: boolean;
   terminalCheckpointComplete: boolean;
 }

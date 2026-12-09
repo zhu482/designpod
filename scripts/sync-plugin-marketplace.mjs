@@ -3,19 +3,21 @@
  * Sync official plugin marketplace registries (Cursor + xAI) into Loom's
  * self-hosted plugin marketplace mirror:
  *   - Local fallback: data/loom-engine/plugin-marketplace/{index.json, packages/, icons/}
- *   - Cloud mirror (--sync-cloud): zz-tencent-lh:/srv/loom-gallery/plugin-marketplace/
+ *   - Cloud mirror (--sync-cloud): odb-r2:odb-assets/plugin-marketplace (served at
+ *     https://assets.bezier.top/plugin-marketplace/)
  *
  * Uses `git clone --depth 1` so syncing never hits GitHub REST API 60-req/hr rate limits,
  * and bundles both catalog metadata + native plugin icons + pinned package files so
  * browsing, previewing, and installing work at 0ms without touching GitHub at runtime.
  */
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { defaultMirrorTarget, syncDirectoryToCloud } from "./cloud/r2-mirror-sync.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -23,8 +25,7 @@ const MIRROR_DIR = path.join(REPO_ROOT, "data/loom-engine/plugin-marketplace");
 const PACKAGES_DIR = path.join(MIRROR_DIR, "packages");
 const ICONS_DIR = path.join(MIRROR_DIR, "icons");
 const INDEX_PATH = path.join(MIRROR_DIR, "index.json");
-const DEFAULT_CLOUD_HOST = process.env.LOOM_GALLERY_CLOUD_HOST || "zz-tencent-lh";
-const DEFAULT_CLOUD_DIR = "/srv/loom-gallery/plugin-marketplace";
+const DEFAULT_CLOUD_TARGET = defaultMirrorTarget("plugin-marketplace");
 
 const MAX_FILE_BYTES = 100_000;
 const UNSUPPORTED_DIRS = new Set(["rules", "hooks", "automations"]);
@@ -92,9 +93,8 @@ function hasRemoteMcpServer(mcpText) {
     return { ok: false, count: 0 };
   }
   if (!parsed || typeof parsed !== "object") return { ok: false, count: 0 };
-  const servers = parsed.mcpServers && typeof parsed.mcpServers === "object"
-    ? parsed.mcpServers
-    : parsed;
+  const servers =
+    parsed.mcpServers && typeof parsed.mcpServers === "object" ? parsed.mcpServers : parsed;
   let remoteCount = 0;
   for (const [, cfg] of Object.entries(servers)) {
     if (!cfg || typeof cfg !== "object") continue;
@@ -194,7 +194,9 @@ function processVendoredRegistry(registry, repoDir, sha) {
       }
       subdir = item.source.replace(/^\.\//, "").replace(/^\/+|\/+$/g, "");
     } else if (item.source && typeof item.source === "object" && item.source.type === "local") {
-      subdir = String(item.source.path || "").replace(/^\.\//, "").replace(/^\/+|\/+$/g, "");
+      subdir = String(item.source.path || "")
+        .replace(/^\.\//, "")
+        .replace(/^\/+|\/+$/g, "");
     } else {
       skipped += 1;
       continue;
@@ -295,61 +297,19 @@ function processVendoredRegistry(registry, repoDir, sha) {
   return { entries, packages, skipped };
 }
 
-function runWithRetry(label, fn, retries = 3) {
-  let lastErr;
-  for (let attempt = 1; attempt <= retries; attempt += 1) {
-    try {
-      return fn();
-    } catch (err) {
-      lastErr = err;
-      if (attempt < retries) {
-        console.warn(`[retry ${attempt}/${retries}] ${label} failed: ${err.message}`);
-      }
-    }
-  }
-  throw lastErr;
-}
-
-function syncToCloud() {
-  console.log(`\nUploading plugin-marketplace mirror -> ${DEFAULT_CLOUD_HOST}:${DEFAULT_CLOUD_DIR}`);
-  runWithRetry("upload plugin-marketplace tar", () => {
-    const tar = spawnSync("tar", ["-czf", "-", "-C", MIRROR_DIR, "."], {
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    if (tar.status !== 0) {
-      throw new Error(`tar failed: ${tar.stderr?.toString()}`);
-    }
-    const remoteCmd = [
-      `mkdir -p ${DEFAULT_CLOUD_DIR}.staging`,
-      `rm -rf ${DEFAULT_CLOUD_DIR}.staging/*`,
-      `tar -xzf - -C ${DEFAULT_CLOUD_DIR}.staging`,
-      `rm -rf ${DEFAULT_CLOUD_DIR}.old`,
-      `if [ -d ${DEFAULT_CLOUD_DIR} ]; then mv ${DEFAULT_CLOUD_DIR} ${DEFAULT_CLOUD_DIR}.old; fi`,
-      `mv ${DEFAULT_CLOUD_DIR}.staging ${DEFAULT_CLOUD_DIR}`,
-      `rm -rf ${DEFAULT_CLOUD_DIR}.old`,
-      `chmod -R a+rX ${DEFAULT_CLOUD_DIR}`,
-      `curl -fsS -o /dev/null -w "HTTP %{http_code} %{size_download}B\\n" http://127.0.0.1/gallery/plugin-marketplace/index.json`,
-    ].join(" && ");
-    const ssh = spawnSync(
-      "ssh",
-      ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", DEFAULT_CLOUD_HOST, remoteCmd],
-      {
-        input: tar.stdout,
-        encoding: "utf8",
-        timeout: 60_000,
-      },
-    );
-    if (ssh.status !== 0) {
-      throw new Error(`ssh upload failed (${ssh.status}): ${ssh.stderr || ssh.stdout}`);
-    }
-    console.log("Cloud verify:", (ssh.stdout || "").trim());
-  });
+function syncToCloud(target) {
+  console.log(`\nUploading plugin-marketplace mirror -> ${target}`);
+  syncDirectoryToCloud(MIRROR_DIR, target, { deleteExtraneous: true });
+  console.log(`Synced plugin-marketplace mirror to ${target}`);
 }
 
 async function main() {
   const args = process.argv.slice(2);
   const syncCloud = args.includes("--sync-cloud");
   const reuseTmp = args.includes("--reuse-tmp");
+  const targetIdx = args.indexOf("--target");
+  const cloudTarget =
+    targetIdx >= 0 && args[targetIdx + 1] ? args[targetIdx + 1] : DEFAULT_CLOUD_TARGET;
 
   fs.mkdirSync(PACKAGES_DIR, { recursive: true });
   fs.mkdirSync(ICONS_DIR, { recursive: true });
@@ -427,15 +387,13 @@ async function main() {
   fs.writeFileSync(tmpIndex, JSON.stringify(manifest, null, 2), "utf8");
   fs.renameSync(tmpIndex, INDEX_PATH);
 
-  const dirSizeKb = Math.round(
-    walkFiles(MIRROR_DIR).reduce((acc, f) => acc + f.size, 0) / 1024,
-  );
+  const dirSizeKb = Math.round(walkFiles(MIRROR_DIR).reduce((acc, f) => acc + f.size, 0) / 1024);
   console.log(`\n=== PLUGIN MARKETPLACE MIRROR BUILT ===`);
   console.log(`Local path: ${MIRROR_DIR} (~${dirSizeKb} KB total)`);
   console.log("Stats:", JSON.stringify(stats));
 
   if (syncCloud) {
-    syncToCloud();
+    syncToCloud(cloudTarget);
   }
 }
 

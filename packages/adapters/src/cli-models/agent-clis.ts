@@ -16,6 +16,8 @@ const CLI_WEB_ALLOWLIST = [
   "web_extract",
   "websearch",
   "webfetch",
+  "open_page",
+  "open_page_with_find",
   "FetchURL",
   "SearchWeb",
 ] as const;
@@ -58,6 +60,7 @@ function acpCliDescriptor(input: {
     allowedOwnTools: Array.from(
       new Set([...(input.allowedOwnTools ?? CLI_WEB_ALLOWLIST), ...CLI_TOOL_DISCOVERY_ALLOWLIST]),
     ),
+    abortOnOwnTool: false,
     injectInstructionsInPrompt: true,
     notInstalled: `${input.label} (\`${input.command}\`) 未在本机安装或未加入 PATH。`,
     signIn: input.signIn,
@@ -254,6 +257,28 @@ async function runGrokZeroToolOneShot(input: {
   }
 }
 
+/** Grok CLI built-in local/coding/media tools disabled natively via `--agent-profile` frontmatter. */
+const GROK_DISALLOWED_BUILTIN_TOOLS = [
+  "write",
+  "search_replace",
+  "read_file",
+  "grep",
+  "list_dir",
+  "run_terminal_cmd",
+  "task",
+  "todo_write",
+  "ask_user_question",
+  "image_gen",
+  "image_edit",
+  "video_gen",
+  "image_to_video",
+  "reference_to_video",
+  "monitor",
+  "workflow",
+  "enter_plan_mode",
+  "exit_plan_mode",
+] as const;
+
 /** Kimi built-in local tools disabled natively via `--agent-file` frontmatter (Bucket 1 + 2). */
 const KIMI_DISALLOWED_BUILTIN_TOOLS = [
   "Shell",
@@ -269,7 +294,17 @@ const KIMI_DISALLOWED_BUILTIN_TOOLS = [
 
 function buildGrokAgentProfileMarkdown(instructions: string): string {
   const body = instructions.trim() || "You are a helpful assistant running inside Loom.";
-  return ["---", "name: loom-bot", "description: Loom bot runtime", "---", "", body, ""].join("\n");
+  return [
+    "---",
+    "name: loom-bot",
+    "description: Loom bot runtime",
+    "disallowedTools:",
+    ...GROK_DISALLOWED_BUILTIN_TOOLS.map((tool) => `  - ${tool}`),
+    "---",
+    "",
+    body,
+    "",
+  ].join("\n");
 }
 
 function buildKimiAgentFileMarkdown(instructions: string): string {
@@ -316,7 +351,13 @@ const grokCliAgent: AcpAgentDescriptor = {
         ...(effort ? ["--reasoning-effort", effort] : []),
         "stdio",
       ],
-      env: { ...env, GROK_SUBAGENTS: "0" },
+      env: {
+        ...env,
+        GROK_SUBAGENTS: "0",
+        GROK_WRITE_FILE: "0",
+        GROK_ASK_USER_QUESTION: "0",
+        GROK_LSP_TOOLS: "0",
+      },
     };
   },
   runZeroToolOneShot: runGrokZeroToolOneShot,

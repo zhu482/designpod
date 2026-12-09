@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
+import type { LoomWorkflowDefinition } from "@loom/contracts/workflow-graph";
 import {
   buildLoomCanvasMapForPrompt,
   extractProjectIdFromPromptText,
@@ -14,7 +15,6 @@ import {
 } from "@loom/engine/project-meta";
 import { matchWorkflowsByIntent } from "@loom/engine/workflows/workflow-match";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
-import type { LoomWorkflowDefinition } from "@loom/contracts/workflow-graph";
 import type { AgentInputImage } from "@opendesignbot/adapter-kit";
 import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
 import { sanitizeSegment } from "../tools/run-tools-loom-shared.js";
@@ -81,6 +81,7 @@ export function buildLoomLibrarySummary(
 
   let assetCount = 0;
   const sampleNames: string[] = [];
+  const assetIndexRefs: string[] = [];
   let customDsCount = 0;
   let officialDsCount = 0;
   const customDsNames: string[] = [];
@@ -105,10 +106,17 @@ export function buildLoomLibrarySummary(
           const seen = new Set<string>();
           for (const asset of ranked) {
             const shortName = truncateSampleName(asset.name);
-            if (!shortName || seen.has(shortName)) continue;
-            seen.add(shortName);
-            sampleNames.push(shortName);
-            if (sampleNames.length >= MAX_LIBRARY_SAMPLE_NAMES) break;
+            if (!shortName) continue;
+            if (!seen.has(shortName)) {
+              seen.add(shortName);
+              if (sampleNames.length < MAX_LIBRARY_SAMPLE_NAMES) {
+                sampleNames.push(shortName);
+              }
+            }
+            if (assetIndexRefs.length < 8) {
+              assetIndexRefs.push(`${shortName}[${asset.kind}:personal-asset:${asset.id}]`);
+            }
+            if (sampleNames.length >= MAX_LIBRARY_SAMPLE_NAMES && assetIndexRefs.length >= 8) break;
           }
         }
       } finally {
@@ -147,8 +155,10 @@ export function buildLoomLibrarySummary(
       sampleNames.length > 0
         ? `（${sampleNames.join("、")}${assetCount > sampleNames.length ? "等" : ""}）`
         : "";
+    const indexHint =
+      assetIndexRefs.length > 0 ? `；可直接预览/复用：${assetIndexRefs.join("、")}` : "";
     parts.push(
-      `个人素材库：${assetCount} 份资产${sampleText}，需要复用时调 loom_search_library_assets`,
+      `个人素材库：${assetCount} 份资产${sampleText}，做设计前先调 loom_search_library_assets 查看实图与详情${indexHint}`,
     );
   }
   if (customDsCount > 0 || officialDsCount > 0) {
@@ -297,9 +307,15 @@ export function buildLoomProjectMetaNote(
     if (openTodos.length > 0) {
       parts.push(`待办：${openTodos.join("；")}`);
     }
+    const recentDeliverables = meta.deliverables
+      .slice(-4)
+      .map((d) => `${d.title}(${d.kind}${d.filePath ? `:${d.filePath}` : ""})`);
+    if (recentDeliverables.length > 0) {
+      parts.push(`已定稿锚点产出：${recentDeliverables.join("、")}`);
+    }
     if (parts.length === 0) return undefined;
     const body = parts.join("\n");
-    const clipped = body.length > 480 ? `${body.slice(0, 477)}…` : body;
+    const clipped = body.length > 640 ? `${body.slice(0, 637)}…` : body;
     return `<loom-project-meta project="${projectId}">\n${clipped}\n</loom-project-meta>`;
   } catch {
     return undefined;
@@ -323,7 +339,10 @@ export function buildLoomWorkflowHint(
     workflows = cached.workflows;
   } else {
     if (!existsSync(workflowDir)) {
-      workflowSummaryCache.set(cacheKey, { expiresAt: now + LIBRARY_SUMMARY_CACHE_TTL_MS, workflows: [] });
+      workflowSummaryCache.set(cacheKey, {
+        expiresAt: now + LIBRARY_SUMMARY_CACHE_TTL_MS,
+        workflows: [],
+      });
       return undefined;
     }
     try {

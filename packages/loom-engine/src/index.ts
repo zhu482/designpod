@@ -5,6 +5,7 @@ export * from "./fs-utils.js";
 export * from "./canvas-store.js";
 export * from "./workspace-file-meta.js";
 export * from "./canvas-context.js";
+export * from "./whiteboard-engine.js";
 export * from "./project-meta.js";
 export * from "./personal-assets-store.js";
 export * from "./personal-asset-recall.js";

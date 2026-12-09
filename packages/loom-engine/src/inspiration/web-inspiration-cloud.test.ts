@@ -14,10 +14,20 @@ import {
 import { WebInspirationService } from "./web-inspiration-service.js";
 
 describe("cloud-mirror resolution", () => {
-  it("contains zero hardcoded IPs, resolves env overrides cleanly, and gates private visual gallery by default", () => {
-    expect(DEFAULT_LOOM_GALLERY_MIRROR_URL).toBe("");
-    expect(resolveLoomAssetsMirrorUrl({ NODE_ENV: "production" })).toBeNull();
+  it("uses the formal HTTPS CDN default with zero raw IPs, resolves env overrides cleanly, and gates private visual gallery by default", () => {
+    expect(DEFAULT_LOOM_GALLERY_MIRROR_URL).toBe("https://assets.bezier.top");
+    expect(DEFAULT_LOOM_GALLERY_MIRROR_URL).toMatch(/^https:\/\//);
+    expect(DEFAULT_LOOM_GALLERY_MIRROR_URL).not.toMatch(/\b\d{1,3}(?:\.\d{1,3}){3}\b/);
+    expect(resolveLoomAssetsMirrorUrl({ NODE_ENV: "production" })).toBe(
+      "https://assets.bezier.top",
+    );
     expect(resolveLoomGalleryMirrorUrl({ VITEST: "true" })).toBeNull();
+    expect(
+      resolveLoomAssetsMirrorUrl({
+        NODE_ENV: "production",
+        LOOM_ASSETS_MIRROR_URL: "off",
+      }),
+    ).toBeNull();
     expect(
       resolveLoomAssetsMirrorUrl({
         NODE_ENV: "production",

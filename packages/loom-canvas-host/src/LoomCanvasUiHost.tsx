@@ -7,29 +7,28 @@ import type {
   CanvasUiHost,
 } from "@loom/canvas-workbench";
 import { useAnchoredFloatingPosition } from "@loom/components";
-import React from "react";
 import { Check, FilePenLine } from "lucide-react";
+import React from "react";
 import { createPortal } from "react-dom";
+import { prewarmWorkspaceHtmlThumbnail } from "./html-thumbnail";
+import { buildLoomFileUrl } from "./ipc-transport";
+import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
+import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
+import { isZhLocale, pickLocaleText } from "./locale-utils";
+import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
+import { getDefaultNewPresentationHtml, LOOM_PRESENTATION_SAVED_EVENT } from "./presentation";
+import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
+import { formatTemplateCategoryLabel } from "./unified-resource-picker-helpers";
+import { dispatchWebPageSaved, getDefaultNewWebpageHtml, LOOM_WEB_SAVED_EVENT } from "./webpage";
+import type { LoomReasoningSavedDetail, LoomReasoningStats } from "./whiteboard";
 import {
   formatReasoningStatsBadge,
   LOOM_REASONING_SAVED_EVENT,
-  type LoomReasoningSavedDetail,
-  type LoomReasoningStats,
   parseReasoningFileEnvelope,
   REASONING_PREVIEW_VERSION,
   reasoningDisplayName,
-  renderReasoningSnapshotFallbackDataUrl,
-} from "./blocksuite";
-import { isZhLocale, pickLocaleText } from "./locale-utils";
-import { buildLoomFileUrl } from "./ipc-transport";
-import { prewarmWorkspaceHtmlThumbnail } from "./html-thumbnail";
-import { OPENBOT_COLOR_SCHEME_ATTRIBUTE, readOpenbotColorScheme } from "./openbot-color-scheme";
-import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
-import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
-import { LOOM_PRESENTATION_SAVED_EVENT, getDefaultNewPresentationHtml } from "./presentation";
-import type { LoomArtifactResource, LoomCanvasBackend, LoomPersonalAssetKind } from "./types";
-import { formatTemplateCategoryLabel } from "./unified-resource-picker-helpers";
-import { LOOM_WEB_SAVED_EVENT, dispatchWebPageSaved, getDefaultNewWebpageHtml } from "./webpage";
+  renderWhiteboardEnvelopeFallbackDataUrl,
+} from "./whiteboard";
 
 const WEB_VIEWPORT = { designWidth: 1920, designHeight: 1080 };
 const DECK_VIEWPORT = { designWidth: 1280, designHeight: 720 };
@@ -135,7 +134,14 @@ function LoomPopover({
   void _ignoredPortalContainer;
 
   const surfaceStyle: React.CSSProperties = wrapDomainMenu
-    ? { position: "fixed", zIndex: 9990, width: "auto", height: "auto", overflow: "visible", background: "transparent" }
+    ? {
+        position: "fixed",
+        zIndex: 9990,
+        width: "auto",
+        height: "auto",
+        overflow: "visible",
+        background: "transparent",
+      }
     : {
         position: "fixed",
         zIndex: 9990,
@@ -152,7 +158,11 @@ function LoomPopover({
         boxShadow: "0 14px 38px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06)",
       };
 
-  const body = wrapDomainMenu ? <div className={`minimax-image-menu ${contentClassName}`}>{children}</div> : children;
+  const body = wrapDomainMenu ? (
+    <div className={`minimax-image-menu ${contentClassName}`}>{children}</div>
+  ) : (
+    children
+  );
   const content =
     open && portalTarget
       ? createPortal(
@@ -338,7 +348,12 @@ function LoomMenu({
                   >
                     {item.content}
                     {selected ? (
-                      <Check className="loom-canvas-menu-check" size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <Check
+                        className="loom-canvas-menu-check"
+                        size={14}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                     ) : null}
                   </button>
                 );
@@ -421,7 +436,13 @@ export function LoomDialog({
   );
 }
 
-export function LoomTabs({ value, onValueChange, items, ariaLabel, className }: CanvasTabsRenderProps) {
+export function LoomTabs({
+  value,
+  onValueChange,
+  items,
+  ariaLabel,
+  className,
+}: CanvasTabsRenderProps) {
   return (
     <div
       role="tablist"
@@ -515,11 +536,14 @@ function LoomArtifactPreview({
     }
   }, [presentation, effectiveWebWidth, baseSrc]);
 
-  React.useEffect(() => () => {
-    bodyObserverRef.current?.disconnect();
-    bodyObserverRef.current = null;
-    if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
-  }, []);
+  React.useEffect(
+    () => () => {
+      bodyObserverRef.current?.disconnect();
+      bodyObserverRef.current = null;
+      if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
+    },
+    [],
+  );
 
   React.useEffect(() => {
     const handleSaved = (event: Event) => {
@@ -565,23 +589,29 @@ function LoomArtifactPreview({
     return () => observer.disconnect();
   }, []);
 
-  const syncWebHeight = React.useCallback((target: HTMLIFrameElement | null) => {
-    if (presentation || !target || !target.isConnected) return;
-    try {
-      const doc = target.contentDocument;
-      if (!doc) return;
-      const measured = measureLiveWebDocumentHeight(doc, WEB_VIEWPORT.designHeight);
-      setWebHeight((prev) => (Math.abs(prev - measured) <= 4 ? prev : measured));
-      heightRef.current?.(measured);
-    } catch {
-      /* cross-origin fallback */
-    }
-  }, [presentation]);
+  const syncWebHeight = React.useCallback(
+    (target: HTMLIFrameElement | null) => {
+      if (presentation || !target || !target.isConnected) return;
+      try {
+        const doc = target.contentDocument;
+        if (!doc) return;
+        const measured = measureLiveWebDocumentHeight(doc, WEB_VIEWPORT.designHeight);
+        setWebHeight((prev) => (Math.abs(prev - measured) <= 4 ? prev : measured));
+        heightRef.current?.(measured);
+      } catch {
+        /* cross-origin fallback */
+      }
+    },
+    [presentation],
+  );
 
-  const scheduleSyncWebHeight = React.useCallback((target: HTMLIFrameElement | null) => {
-    if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
-    heightDebounceRef.current = setTimeout(() => syncWebHeight(target), 120);
-  }, [syncWebHeight]);
+  const scheduleSyncWebHeight = React.useCallback(
+    (target: HTMLIFrameElement | null) => {
+      if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
+      heightDebounceRef.current = setTimeout(() => syncWebHeight(target), 120);
+    },
+    [syncWebHeight],
+  );
 
   const fit = React.useMemo(() => {
     if (!size || size.width <= 0 || size.height <= 0) return null;
@@ -593,7 +623,8 @@ function LoomArtifactPreview({
   // Hibernate heavy live iframes when zoomed out into overview or scrolled offscreen;
   // selecting/focusing a card sets detail=true so it wakes up immediately on demand.
   const live = (nearby && detail) || allowPointerEvents;
-  const resolvedSrc = savedRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${savedRevision}` : src;
+  const resolvedSrc =
+    savedRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${savedRevision}` : src;
 
   React.useEffect(() => {
     if (live) return;
@@ -651,11 +682,15 @@ function LoomArtifactPreview({
                   ro.observe(body);
                   bodyObserverRef.current = ro;
                 }
-              } catch { /* ignore */ }
+              } catch {
+                /* ignore */
+              }
             }
             readyRef.current(target);
             try {
-              const fontsReady = target.isConnected ? target.contentDocument?.fonts?.ready : undefined;
+              const fontsReady = target.isConnected
+                ? target.contentDocument?.fonts?.ready
+                : undefined;
               if (fontsReady) {
                 await Promise.race([
                   fontsReady,
@@ -663,7 +698,9 @@ function LoomArtifactPreview({
                 ]);
               }
               if (!presentation && target.isConnected) syncWebHeight(target);
-            } catch { /* ignore */ }
+            } catch {
+              /* ignore */
+            }
           }}
         />
       ) : (
@@ -735,9 +772,12 @@ function LoomReasoningCardCover({
       const envelope = parseReasoningFileEnvelope(raw.content, path);
       setStats(envelope?.stats ?? null);
       const hasFreshPreview =
-        Boolean(envelope?.previewPngPath) && (envelope?.previewVersion ?? 0) >= REASONING_PREVIEW_VERSION;
+        Boolean(envelope?.previewPngPath) &&
+        (envelope?.previewVersion ?? 0) >= REASONING_PREVIEW_VERSION;
       if (hasFreshPreview && envelope?.previewPngPath) {
-        const pngStat = await backend.statFile(agentId, envelope.previewPngPath).catch(() => ({ exists: false }));
+        const pngStat = await backend
+          .statFile(agentId, envelope.previewPngPath)
+          .catch(() => ({ exists: false }));
         if (pngStat.exists) {
           setPreviewPath(envelope.previewPngPath);
           setFallbackDataUrl(null);
@@ -745,8 +785,8 @@ function LoomReasoningCardCover({
         }
       }
       setPreviewPath(null);
-      const generated = envelope?.snapshot
-        ? renderReasoningSnapshotFallbackDataUrl(envelope.snapshot, scheme === "dark")
+      const generated = envelope
+        ? renderWhiteboardEnvelopeFallbackDataUrl(envelope, scheme === "dark")
         : null;
       setFallbackDataUrl(generated);
     } catch {
@@ -801,7 +841,9 @@ function LoomReasoningCardCover({
   React.useEffect(() => {
     onStatsChange?.(statsText);
   }, [onStatsChange, statsText]);
-  const thumbUrl = previewPath ? `${buildLoomFileUrl(agentId, previewPath, serverId)}?rev=${revision}` : fallbackDataUrl;
+  const thumbUrl = previewPath
+    ? `${buildLoomFileUrl(agentId, previewPath, serverId)}?rev=${revision}`
+    : fallbackDataUrl;
   const displayName = reasoningDisplayName(path);
 
   return (
@@ -814,7 +856,12 @@ function LoomReasoningCardCover({
       }}
     >
       {thumbUrl ? (
-        <img className="loom-reasoning-card-thumb" src={thumbUrl} alt={displayName} draggable={false} />
+        <img
+          className="loom-reasoning-card-thumb"
+          src={thumbUrl}
+          alt={displayName}
+          draggable={false}
+        />
       ) : (
         <div className="loom-empty-card-wrap">
           <div className="loom-empty-card-frame is-interactive loom-reasoning-card-empty">
@@ -856,13 +903,25 @@ function inferSavedAssetKind(
   if (explicitKind) return explicitKind;
   const lowerName = filename.toLowerCase();
   const lowerMime = mime.toLowerCase();
-  if (lowerMime.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(lowerName)) return "image";
-  if (lowerMime.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(lowerName) || /\.(timeline|opencut)\.json$/i.test(lowerName)) return "video";
-  if (lowerMime.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(lowerName)) return "audio";
+  if (lowerMime.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(lowerName))
+    return "image";
+  if (
+    lowerMime.startsWith("video/") ||
+    /\.(mp4|mov|webm|m4v)$/i.test(lowerName) ||
+    /\.(timeline|video-edit)\.json$/i.test(lowerName)
+  )
+    return "video";
+  if (lowerMime.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(lowerName))
+    return "audio";
   if (/\.storyboard\.json$/i.test(lowerName)) return "script";
-  if (/\.(pptx?|key|odp|ppt\.html)$/i.test(lowerName) || (/\.html?$/i.test(lowerName) && /(ppt|deck|slide|presentation)/i.test(lowerName))) return "slides";
+  if (
+    /\.(pptx?|key|odp|ppt\.html)$/i.test(lowerName) ||
+    (/\.html?$/i.test(lowerName) && /(ppt|deck|slide|presentation)/i.test(lowerName))
+  )
+    return "slides";
   if (lowerMime === "text/html" || /\.html?$/i.test(lowerName)) return "webpage";
-  if (lowerMime.startsWith("text/") || /\.(md|txt|markdown|csv|tsv)$/i.test(lowerName)) return "text";
+  if (lowerMime.startsWith("text/") || /\.(md|txt|markdown|csv|tsv)$/i.test(lowerName))
+    return "text";
   return "file";
 }
 
@@ -876,7 +935,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
-export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: LoomCanvasUiHostOptions): CanvasUiHost {
+export function createLoomCanvasUiHost(
+  backend: LoomCanvasBackend,
+  options: LoomCanvasUiHostOptions,
+): CanvasUiHost {
   const isChinese = isZhLocale(options.locale);
   const pickerContext = {
     agentId: options.agentId,
@@ -960,14 +1022,21 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
         return;
       }
       const existing = await backend.readTextFile(options.agentId, source);
-      await backend.writeFile({ agentId: options.agentId, path: destination, text: existing.content });
+      await backend.writeFile({
+        agentId: options.agentId,
+        path: destination,
+        text: existing.content,
+      });
     },
     createWebPageFile: async ({ path, title }) => {
       const stat = await backend.statFile(options.agentId, path).catch(() => ({ exists: false }));
       if (stat.exists) return;
       const fallbackTitle = isChinese ? "未命名网页" : "Untitled Webpage";
       const safeTitle = (title || fallbackTitle).replace(/[<>&"]/g, "");
-      const html = getDefaultNewWebpageHtml(options.locale).replace(/<title>[^<]*<\/title>/, `<title>${safeTitle}</title>`);
+      const html = getDefaultNewWebpageHtml(options.locale).replace(
+        /<title>[^<]*<\/title>/,
+        `<title>${safeTitle}</title>`,
+      );
       const written = await backend.writeFile({ agentId: options.agentId, path, text: html });
       prewarmWorkspaceHtmlThumbnail({
         agentId: options.agentId,
@@ -1003,7 +1072,10 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
       if (stat.exists) return;
       const fallbackTitle = isChinese ? "未命名演示" : "Untitled Presentation";
       const safeTitle = (title || fallbackTitle).replace(/[<>&"]/g, "");
-      const html = getDefaultNewPresentationHtml(options.locale).replace(/<title>[^<]*<\/title>/, `<title>${safeTitle}</title>`);
+      const html = getDefaultNewPresentationHtml(options.locale).replace(
+        /<title>[^<]*<\/title>/,
+        `<title>${safeTitle}</title>`,
+      );
       const written = await backend.writeFile({ agentId: options.agentId, path, text: html });
       prewarmWorkspaceHtmlThumbnail({
         agentId: options.agentId,
@@ -1069,7 +1141,9 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
               draftDetail.resolve = resolve;
               draftDetail.reject = reject;
             });
-            window.dispatchEvent(new CustomEvent("loom:open-library-save-draft", { detail: draftDetail }));
+            window.dispatchEvent(
+              new CustomEvent("loom:open-library-save-draft", { detail: draftDetail }),
+            );
             if (draftDetail.handled) {
               return draftPromise;
             }
@@ -1107,7 +1181,8 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
                   name: displayName,
                   kind: "slides",
                   content,
-                  filename: input.filename || normalizedPath.split("/").pop() || "presentation.html",
+                  filename:
+                    input.filename || normalizedPath.split("/").pop() || "presentation.html",
                   mime: "text/html",
                   source: {
                     projectId: options.agentId,
@@ -1138,7 +1213,10 @@ export function createLoomCanvasUiHost(backend: LoomCanvasBackend, options: Loom
                   );
                 }
                 const blob = await response.blob();
-                const mime = input.mime && input.mime !== "application/octet-stream" ? input.mime : blob.type || "application/octet-stream";
+                const mime =
+                  input.mime && input.mime !== "application/octet-stream"
+                    ? input.mime
+                    : blob.type || "application/octet-stream";
                 const base64 = arrayBufferToBase64(await blob.arrayBuffer());
                 const created = await backend.createPersonalAsset({
                   name: displayName,

@@ -1,23 +1,26 @@
 import { ConfirmDialog } from "@loom/components";
-import {
-  PERSONAL_ASSET_DRAG_MIME,
-  PROJECT_FILE_ADD_TO_CANVAS_EVENT,
-  type ProjectFileCanvasAddOptions,
-  type ProjectFileDragPayload,
-  type ProjectFileKind,
+import type {
+  ProjectFileCanvasAddOptions,
+  ProjectFileDragPayload,
+  ProjectFileKind,
 } from "@loom/contracts";
+import { PERSONAL_ASSET_DRAG_MIME, PROJECT_FILE_ADD_TO_CANVAS_EVENT } from "@loom/contracts";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import type { LoomLibraryModality, LoomLibraryModalityFilter } from "@loom/contracts/library";
 import {
   classifyLibraryModality,
   classifyLibrarySubkind,
+  extractMarkdownFromBytes,
   formatLibraryModalityLabel,
+  isBinarySpreadsheetFile,
+  isWordDocumentFile,
   LOOM_LIBRARY_MODALITY_FILTERS,
-  type LoomLibraryModality,
-  type LoomLibraryModalityFilter,
   matchesPersonalAssetBotId,
+  parseSpreadsheetBytes,
   resolvePersonalAssetBotId,
 } from "@loom/contracts/library";
 import {
+  Ellipsis,
   ExternalLink,
   FileCode2,
   FilePlus2,
@@ -29,7 +32,6 @@ import {
   Layers,
   LayoutGrid,
   List,
-  Ellipsis,
   Music,
   Palette,
   Pencil,
@@ -44,12 +46,6 @@ import {
 } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
-import {
-  isReasoningFilePath,
-  parseReasoningFileEnvelope,
-  renderReasoningSnapshotFallbackDataUrl,
-} from "./blocksuite";
-import { buildPersonalAssetFileUrl } from "./loom-file-url";
 import { FilterDropdown } from "./FilterDropdown";
 import {
   formatMiniDocBadge,
@@ -58,12 +54,18 @@ import {
   StaticHtmlThumb,
 } from "./html-thumbnail";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
+import { buildPersonalAssetFileUrl } from "./loom-file-url";
 import type {
   LoomBrowserCaptureBridgeStatus,
   LoomCanvasBackend,
   LoomPersonalAssetItem,
   LoomPersonalAssetKind,
 } from "./types";
+import {
+  isReasoningFilePath,
+  parseReasoningFileEnvelope,
+  renderWhiteboardEnvelopeFallbackDataUrl,
+} from "./whiteboard";
 
 type ViewMode = "list" | "grid";
 type KindTab = LoomLibraryModalityFilter;
@@ -171,9 +173,7 @@ function loadWhiteboardAssetThumb(url: string, filename: string): Promise<string
     .then((content) => {
       if (!content) return null;
       const envelope = parseReasoningFileEnvelope(content, filename || "board.reasoning.json");
-      const dataUrl = envelope?.snapshot
-        ? renderReasoningSnapshotFallbackDataUrl(envelope.snapshot, false)
-        : null;
+      const dataUrl = envelope ? renderWhiteboardEnvelopeFallbackDataUrl(envelope, false) : null;
       whiteboardThumbCache.set(url, dataUrl);
       while (whiteboardThumbCache.size > 48) {
         whiteboardThumbCache.delete(whiteboardThumbCache.keys().next().value!);
@@ -217,7 +217,12 @@ function WhiteboardAssetThumb({
         alt=""
         draggable={false}
         decoding="async"
-        style={{ width: "100%", height: "100%", objectFit: "contain", background: "var(--openbot-bg-grouped, var(--muted, #f5f5f7))" }}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          background: "var(--openbot-bg-grouped, var(--muted, #f5f5f7))",
+        }}
       />
     );
   }
@@ -300,7 +305,13 @@ function AssetGlyph({
   if (modality === "audio" || kind === "audio") return <Music size={size} />;
   if (modality === "table") return <Table2 size={size} />;
   if (modality === "whiteboard") return <Layers size={size} />;
-  if (modality === "code" || modality === "webpage" || modality === "presentation" || kind === "webpage" || kind === "slides") {
+  if (
+    modality === "code" ||
+    modality === "webpage" ||
+    modality === "presentation" ||
+    kind === "webpage" ||
+    kind === "slides"
+  ) {
     return <FileCode2 size={size} />;
   }
   return <FileText size={size} />;
@@ -309,19 +320,12 @@ function AssetGlyph({
 function DesignSystemThumb({ ds }: { ds: DesignSystemAssetSummary }) {
   if (ds.coverImageUrl) {
     return (
-      <img
-        src={ds.coverImageUrl}
-        alt={ds.name}
-        draggable={false}
-        loading="lazy"
-        decoding="async"
-      />
+      <img src={ds.coverImageUrl} alt={ds.name} draggable={false} loading="lazy" decoding="async" />
     );
   }
-  const dots =
-    ds.previewTheme?.dots?.length
-      ? ds.previewTheme.dots.slice(0, 4)
-      : ds.previewSwatches.slice(0, 4).map((s) => s.value);
+  const dots = ds.previewTheme?.dots?.length
+    ? ds.previewTheme.dots.slice(0, 4)
+    : ds.previewSwatches.slice(0, 4).map((s) => s.value);
   const bg = ds.previewTheme?.background || "#f8f9fa";
   const border = ds.previewTheme?.border || "rgba(0,0,0,0.08)";
   return (
@@ -356,6 +360,632 @@ export interface PersonalAssetsTabProps {
   onBridgeStatusChange?: (status: LoomBrowserCaptureBridgeStatus | null) => void;
   onSwitchToCollector?: () => void;
 }
+
+type PersonalHoverTarget =
+  | { readonly kind: "asset"; readonly asset: LoomPersonalAssetItem }
+  | { readonly kind: "design-system"; readonly ds: DesignSystemAssetSummary };
+
+interface PersonalHoverState {
+  readonly target: PersonalHoverTarget;
+  readonly left: number;
+  readonly top: number;
+}
+
+interface PersonalAssetHoverHandle {
+  show: (target: PersonalHoverTarget, anchor: HTMLElement) => void;
+  hide: () => void;
+  clear: () => void;
+  setScrolling: (active: boolean) => void;
+}
+
+const PERSONAL_PREVIEW_OPEN_DELAY_MS = 140;
+const PERSONAL_PREVIEW_SWITCH_DELAY_MS = 30;
+const PERSONAL_PREVIEW_HIDE_DELAY_MS = 150;
+const PERSONAL_PREVIEW_VIDEO_DELAY_MS = 180;
+const MAX_HOVER_WORD_PARSE_BYTES = 12 * 1024 * 1024;
+const MAX_HOVER_SHEET_PARSE_BYTES = 8 * 1024 * 1024;
+const MAX_HOVER_TEXT_CACHE_ENTRIES = 40;
+
+type HoverTextPreviewResult =
+  | { readonly kind: "loading" }
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "card" };
+
+const PERSONAL_TEXT_PREVIEW_CACHE = new Map<string, Exclude<HoverTextPreviewResult, { kind: "loading" }>>();
+
+function rememberHoverTextPreview(
+  key: string,
+  value: Exclude<HoverTextPreviewResult, { kind: "loading" }>,
+): void {
+  if (PERSONAL_TEXT_PREVIEW_CACHE.has(key)) PERSONAL_TEXT_PREVIEW_CACHE.delete(key);
+  PERSONAL_TEXT_PREVIEW_CACHE.set(key, value);
+  if (PERSONAL_TEXT_PREVIEW_CACHE.size > MAX_HOVER_TEXT_CACHE_ENTRIES) {
+    const oldest = PERSONAL_TEXT_PREVIEW_CACHE.keys().next();
+    if (!oldest.done) PERSONAL_TEXT_PREVIEW_CACHE.delete(oldest.value);
+  }
+}
+
+function looksLikeBinaryPayload(sample: string): boolean {
+  if (!sample) return false;
+  if (sample.startsWith("PK\u0003\u0004") || sample.startsWith("%PDF-")) return true;
+  const head = sample.slice(0, 1024);
+  let suspicious = 0;
+  for (let i = 0; i < head.length; i += 1) {
+    const code = head.charCodeAt(i);
+    if (code === 0 || code === 0xfffd) {
+      suspicious += 1;
+    } else if (code < 32 && code !== 9 && code !== 10 && code !== 13) {
+      suspicious += 1;
+    }
+  }
+  return suspicious >= 4 && suspicious / head.length > 0.03;
+}
+
+function isPdfAssetFile(filename: string, mime: string): boolean {
+  return mime.toLowerCase() === "application/pdf" || /\.pdf$/i.test(filename);
+}
+
+function isOpaqueBinaryDocFile(filename: string, mime: string): boolean {
+  const lower = filename.toLowerCase();
+  const lowerMime = mime.toLowerCase();
+  if (isPdfAssetFile(lower, lowerMime)) return true;
+  if (/\.(?:pptx?|odp|odt|ods|pages|key|numbers|zip|tar|gz|7z|rar|dmg|exe|bin|woff2?|ttf|otf)$/i.test(lower)) {
+    return true;
+  }
+  if (/^application\/(?:pdf|zip|octet-stream|x-zip|vnd\.openxmlformats-officedocument\.presentationml)/i.test(lowerMime)) {
+    return true;
+  }
+  return false;
+}
+
+function formatMarkdownSnippetForHover(md: string): string {
+  return md
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_m, alt: string) => (alt ? `[图片: ${alt}]` : "[图片]"))
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*\*([^*]+)\*\*\*/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/<\/?mark>/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+const PersonalAssetHoverLayer = React.memo(
+  React.forwardRef<
+    PersonalAssetHoverHandle,
+    {
+      locale?: string | null;
+      backend: LoomCanvasBackend;
+      resolveAgentName: (ownerId?: string) => string;
+      onOpenEditor: (asset: LoomPersonalAssetItem) => void;
+      onUseOnCanvas: (asset: LoomPersonalAssetItem) => void;
+      onAddDesignSystemToCanvas: (ds: DesignSystemAssetSummary) => void;
+    }
+  >(function PersonalAssetHoverLayer(
+    {
+      locale,
+      backend,
+      resolveAgentName,
+      onOpenEditor,
+      onUseOnCanvas,
+      onAddDesignSystemToCanvas,
+    },
+    ref,
+  ) {
+    const t = React.useCallback(
+      (zhText: string, enText: string) => pickLocaleText(locale, zhText, enText),
+      [locale],
+    );
+    const [preview, setPreview] = React.useState<PersonalHoverState | null>(null);
+    const [previewContent, setPreviewContent] = React.useState<HoverTextPreviewResult>({
+      kind: "loading",
+    });
+    const [videoReadyId, setVideoReadyId] = React.useState<string | null>(null);
+
+    const openRef = React.useRef(false);
+    openRef.current = preview !== null;
+    const scrollingRef = React.useRef(false);
+    const showTimerRef = React.useRef<number | null>(null);
+    const hideTimerRef = React.useRef<number | null>(null);
+
+    const clearTimers = React.useCallback(() => {
+      if (showTimerRef.current !== null) {
+        window.clearTimeout(showTimerRef.current);
+        showTimerRef.current = null;
+      }
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    }, []);
+
+    React.useEffect(() => () => clearTimers(), [clearTimers]);
+
+    // Fetch text snippet only inside the isolated hover layer (0 parent re-renders)
+    const hoveredAsset = preview?.target.kind === "asset" ? preview.target.asset : null;
+    React.useEffect(() => {
+      if (!hoveredAsset) {
+        setPreviewContent({ kind: "loading" });
+        return;
+      }
+      const { modality } = resolveAssetModality(hoveredAsset);
+      if (
+        modality !== "doc" &&
+        modality !== "code" &&
+        modality !== "table" &&
+        hoveredAsset.kind !== "text" &&
+        hoveredAsset.kind !== "script"
+      ) {
+        setPreviewContent({ kind: "loading" });
+        return;
+      }
+      const latest = hoveredAsset.versions.at(-1);
+      if (!latest) {
+        setPreviewContent(
+          hoveredAsset.description
+            ? { kind: "text", text: hoveredAsset.description }
+            : { kind: "card" },
+        );
+        return;
+      }
+      const fileHint = latest.filename || hoveredAsset.source.filename || hoveredAsset.name;
+      const mime = latest.mime || "";
+      const cacheKey = `${hoveredAsset.id}:${latest.id}:${hoveredAsset.revision}`;
+      const cached = PERSONAL_TEXT_PREVIEW_CACHE.get(cacheKey);
+      if (cached) {
+        setPreviewContent(cached);
+        return;
+      }
+
+      const isWord = isWordDocumentFile(mime, fileHint);
+      const isBinarySheet = isBinarySpreadsheetFile(mime, fileHint);
+
+      // PDF and other opaque binary containers render as clean MiniDocumentThumb cards
+      if (!isWord && !isBinarySheet && isOpaqueBinaryDocFile(fileHint, mime)) {
+        const result: Exclude<HoverTextPreviewResult, { kind: "loading" }> = { kind: "card" };
+        rememberHoverTextPreview(cacheKey, result);
+        setPreviewContent(result);
+        return;
+      }
+
+      if (
+        (isWord && latest.size > MAX_HOVER_WORD_PARSE_BYTES) ||
+        (isBinarySheet && latest.size > MAX_HOVER_SHEET_PARSE_BYTES)
+      ) {
+        const result: Exclude<HoverTextPreviewResult, { kind: "loading" }> = { kind: "card" };
+        rememberHoverTextPreview(cacheKey, result);
+        setPreviewContent(result);
+        return;
+      }
+
+      let active = true;
+      setPreviewContent({ kind: "loading" });
+      const url = personalAssetFileUrl(hoveredAsset.id, latest.id, hoveredAsset.revision);
+
+      const load = async (): Promise<Exclude<HoverTextPreviewResult, { kind: "loading" }>> => {
+        const res = await fetch(url);
+        if (!res.ok) return { kind: "card" };
+
+        if (isWord) {
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          const extracted = formatMarkdownSnippetForHover(
+            await extractMarkdownFromBytes(bytes, fileHint, mime),
+          );
+          if (extracted && !looksLikeBinaryPayload(extracted)) {
+            return { kind: "text", text: extracted.slice(0, 2400) };
+          }
+          return { kind: "card" };
+        }
+
+        if (isBinarySheet) {
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          const parsed = await parseSpreadsheetBytes(bytes, fileHint, mime);
+          const firstSheet = parsed?.sheets?.[0];
+          if (firstSheet && (firstSheet.columns.length > 0 || firstSheet.rows.length > 0)) {
+            const lines: string[] = [];
+            if (firstSheet.columns.length > 0) {
+              lines.push(firstSheet.columns.join("  |  "));
+              lines.push(firstSheet.columns.map(() => "---").join("  |  "));
+            }
+            for (const row of firstSheet.rows.slice(0, 12)) {
+              lines.push(row.map((cell) => String(cell ?? "")).join("  |  "));
+            }
+            const snippet = lines.join("\n").trim();
+            if (snippet) return { kind: "text", text: snippet.slice(0, 2400) };
+          }
+          return { kind: "card" };
+        }
+
+        const rawText = await res.text();
+        if (!rawText.trim() || looksLikeBinaryPayload(rawText)) {
+          return { kind: "card" };
+        }
+        return { kind: "text", text: rawText.slice(0, 2400) };
+      };
+
+      void load()
+        .then((result) => {
+          rememberHoverTextPreview(cacheKey, result);
+          if (active) setPreviewContent(result);
+        })
+        .catch(() => {
+          if (active) {
+            setPreviewContent(
+              hoveredAsset.description
+                ? { kind: "text", text: hoveredAsset.description }
+                : { kind: "card" },
+            );
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [hoveredAsset]);
+
+    // Defer video decoding until mouse rests on the card
+    const hoveredVideoId = React.useMemo(() => {
+      if (!hoveredAsset) return null;
+      const { modality, subkind } = resolveAssetModality(hoveredAsset);
+      return modality === "video" && !subkind ? hoveredAsset.id : null;
+    }, [hoveredAsset]);
+
+    React.useEffect(() => {
+      if (!hoveredVideoId) {
+        setVideoReadyId(null);
+        return;
+      }
+      setVideoReadyId(null);
+      const timer = window.setTimeout(() => {
+        setVideoReadyId(hoveredVideoId);
+      }, PERSONAL_PREVIEW_VIDEO_DELAY_MS);
+      return () => window.clearTimeout(timer);
+    }, [hoveredVideoId]);
+
+    const scheduleHide = React.useCallback(() => {
+      clearTimers();
+      hideTimerRef.current = window.setTimeout(() => {
+        setPreview(null);
+      }, PERSONAL_PREVIEW_HIDE_DELAY_MS);
+    }, [clearTimers]);
+
+    React.useImperativeHandle(
+      ref,
+      () => ({
+        show(target, anchor) {
+          if (scrollingRef.current) return;
+          clearTimers();
+          const delay = openRef.current
+            ? PERSONAL_PREVIEW_SWITCH_DELAY_MS
+            : PERSONAL_PREVIEW_OPEN_DELAY_MS;
+          showTimerRef.current = window.setTimeout(() => {
+            if (scrollingRef.current || !anchor.isConnected) return;
+            const rect = anchor.getBoundingClientRect();
+            const sidebarRect = anchor
+              .closest<HTMLElement>(".loom-assets-sidebar")
+              ?.getBoundingClientRect();
+            const anchorRight = sidebarRect ? sidebarRect.right : rect.right;
+            const anchorLeft = sidebarRect ? sidebarRect.left : rect.left;
+            const previewWidth = 316;
+            const previewHeight = 420;
+            const left =
+              anchorRight + 12 + previewWidth <= window.innerWidth
+                ? anchorRight + 12
+                : Math.max(12, anchorLeft - previewWidth - 12);
+            const top = Math.min(
+              Math.max(12, rect.top - 24),
+              Math.max(12, window.innerHeight - previewHeight - 12),
+            );
+            setPreview({ target, left, top });
+          }, delay);
+        },
+        hide() {
+          scheduleHide();
+        },
+        clear() {
+          clearTimers();
+          setPreview(null);
+        },
+        setScrolling(active) {
+          scrollingRef.current = active;
+          if (active) {
+            clearTimers();
+            setPreview(null);
+          }
+        },
+      }),
+      [clearTimers, scheduleHide],
+    );
+
+    if (!preview || typeof document === "undefined") return null;
+
+    if (preview.target.kind === "design-system") {
+      const ds = preview.target.ds;
+      const theme = ds.previewTheme;
+      const swatches = ds.previewSwatches.slice(0, 6);
+      const dots = theme?.dots?.length
+        ? theme.dots.slice(0, 5)
+        : swatches.map((s) => s.value);
+      return createPortal(
+        <article
+          className="loom-insp-hover-card"
+          data-testid="loom-personal-ds-hover-card"
+          style={{ left: preview.left, top: preview.top }}
+          onMouseEnter={clearTimers}
+          onMouseLeave={scheduleHide}
+        >
+          <div className="loom-insp-hover-media-wrap">
+            {ds.coverImageUrl ? (
+              <div className="loom-insp-hover-media">
+                <img src={ds.coverImageUrl} alt={ds.name} referrerPolicy="no-referrer" />
+                <div className="loom-insp-hover-scrim" aria-hidden="true" />
+                <div className="loom-insp-hover-cat-pill">
+                  <span className="loom-insp-dot is-apricot" aria-hidden="true" />
+                  <span>{ds.isPreset ? t("官方预设", "Preset") : t("自定义规范", "Custom")}</span>
+                </div>
+                {typeof ds.auditScore === "number" ? (
+                  <div className="loom-insp-hover-spec-pill">{ds.auditScore} PTS</div>
+                ) : null}
+              </div>
+            ) : (
+              <div
+                className="loom-insp-hover-ds-stage"
+                style={{
+                  background: theme?.background || "#F5F5F7",
+                  color: theme?.ink || "#141518",
+                  borderColor: theme?.border || "rgba(20, 21, 24, 0.08)",
+                }}
+              >
+                <div className="loom-insp-hover-ds-stage-top">
+                  <span
+                    className="loom-insp-hover-ds-specimen"
+                    style={{ fontFamily: ds.displayFont || undefined }}
+                  >
+                    Aa
+                  </span>
+                  <span
+                    className="loom-insp-hover-ds-cta-mock"
+                    style={{
+                      background: theme?.primary || "#141518",
+                      color: theme?.onPrimary || "#FFFFFF",
+                    }}
+                  >
+                    {ds.isPreset ? t("官方预设", "Preset") : t("自定义", "Custom")}
+                  </span>
+                </div>
+                <div
+                  className="loom-insp-hover-ds-surface-mock"
+                  style={{
+                    background: theme?.surface || "#FFFFFF",
+                    borderColor: theme?.border || "rgba(20, 21, 24, 0.08)",
+                  }}
+                >
+                  <div className="loom-insp-hover-ds-swatch-strip">
+                    {dots.map((hex, i) => (
+                      <span key={`${hex}-${i}`} style={{ background: hex }} title={hex} />
+                    ))}
+                  </div>
+                  <span
+                    className="loom-insp-hover-ds-font-line"
+                    style={{ color: theme?.mutedInk || "#5B5E66" }}
+                  >
+                    {ds.displayFont || "System Sans"}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="loom-insp-hover-body">
+            <div className="loom-insp-hover-header">
+              <h3 className="loom-insp-hover-title">{ds.name}</h3>
+              <div className="loom-insp-hover-pills">
+                <span className="loom-insp-hover-source-pill">
+                  <span className="loom-insp-dot is-lavender" aria-hidden="true" />
+                  <span>{ds.displayFont || t("默认字体", "Default font")}</span>
+                </span>
+                {ds.tags[0] ? <span className="loom-insp-hover-tag-pill">{ds.tags[0]}</span> : null}
+              </div>
+            </div>
+            {swatches.length > 0 ? (
+              <div className="loom-insp-hover-swatches">
+                {swatches.map((sw, idx) => (
+                  <span
+                    key={`${sw.key}-${idx}`}
+                    className="loom-insp-hover-swatch-chip"
+                    title={`${sw.label}: ${sw.value}`}
+                  >
+                    <span className="loom-insp-hover-swatch-dot" style={{ background: sw.value }} />
+                    <span>{sw.value}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {ds.description ? <p className="loom-insp-hover-desc">{ds.description}</p> : null}
+            <div className="loom-insp-hover-footer">
+              <span />
+              <button
+                type="button"
+                className="loom-insp-hover-primary-btn"
+                onClick={() => onAddDesignSystemToCanvas(ds)}
+              >
+                <Plus size={14} />
+                <span>{t("放入画布", "Add to canvas")}</span>
+              </button>
+            </div>
+          </div>
+        </article>,
+        document.body,
+      );
+    }
+
+    const asset = preview.target.asset;
+    const latest = asset.versions.at(-1);
+    const url = latest ? personalAssetFileUrl(asset.id, latest.id, asset.revision) : null;
+    const dims = latest?.imageMetadata;
+    const { modality: previewModality, subkind: previewSubkind } = resolveAssetModality(asset);
+    const isMediaFullBleed =
+      (previewModality === "image" && Boolean(url)) ||
+      (previewModality === "video" && !previewSubkind && Boolean(url));
+    const typeLabel = formatModalityLabelForLocale(previewModality, previewSubkind, locale);
+    const specBadge = dims?.width && dims?.height
+      ? `${dims.width}×${dims.height}`
+      : latest
+        ? formatBytes(latest.size)
+        : formatDate(asset.updatedAt);
+    const sourceHost = asset.source.url ? hostFromUrl(asset.source.url) : "";
+    const ownerLabel = sourceHost || resolveAgentName(asset.source.projectId);
+    const secondaryTag = asset.tags[0] || (latest ? formatBytes(latest.size) : "");
+
+    return createPortal(
+      <article
+        className="loom-insp-hover-card"
+        data-testid="loom-personal-asset-hover-card"
+        style={{ left: preview.left, top: preview.top }}
+        onMouseEnter={clearTimers}
+        onMouseLeave={scheduleHide}
+      >
+        <div className="loom-insp-hover-media-wrap">
+          <div
+            className="loom-insp-hover-media"
+            data-contain={!isMediaFullBleed ? "true" : undefined}
+            data-kind={previewModality === "whiteboard" ? "whiteboard" : asset.kind}
+          >
+            {previewModality === "image" && url ? (
+              <img src={url} alt={asset.name} decoding="async" />
+            ) : previewModality === "video" && !previewSubkind && url ? (
+              videoReadyId === asset.id ? (
+                <video src={url} muted autoPlay loop playsInline preload="metadata" />
+              ) : (
+                <span className="loom-assets-preview-glyph">
+                  <AssetGlyph kind={asset.kind} modality={previewModality} size={24} />
+                </span>
+              )
+            ) : previewModality === "whiteboard" ? (
+              <WhiteboardAssetThumb
+                url={url}
+                filename={latest?.filename || asset.name}
+                size={24}
+              />
+            ) : (previewModality === "webpage" || previewModality === "presentation") &&
+              (url || asset.thumbnailUrl) ? (
+              <StaticHtmlThumb
+                cacheKey={`pa:${asset.id}@r${asset.revision}`}
+                sourceUrl={url}
+                cachedThumbnailUrl={asset.thumbnailUrl ?? null}
+                isPresentation={previewModality === "presentation"}
+                onPersist={
+                  backend.savePersonalAssetThumbnail
+                    ? (dataUrl) =>
+                        backend.savePersonalAssetThumbnail!({
+                          assetId: asset.id,
+                          revision: asset.revision,
+                          dataUrl,
+                        })
+                    : undefined
+                }
+                fallback={
+                  <MiniDocumentThumb
+                    title={asset.name}
+                    excerpt={asset.description}
+                    badge={previewModality === "presentation" ? "PPT" : "HTML"}
+                  />
+                }
+              />
+            ) : previewModality === "doc" ||
+              previewModality === "code" ||
+              previewModality === "table" ||
+              asset.kind === "text" ||
+              asset.kind === "script" ? (
+              previewContent.kind === "card" ? (
+                <MiniDocumentThumb
+                  title={asset.name}
+                  excerpt={asset.description}
+                  badge={formatMiniDocBadge(
+                    latest?.filename || asset.source.filename || asset.name,
+                    latest?.mime || "",
+                  )}
+                />
+              ) : (
+                <pre className="loom-insp-hover-pre">
+                  {previewContent.kind === "text"
+                    ? previewContent.text
+                    : t("正在解析文档…", "Parsing document…")}
+                </pre>
+              )
+            ) : (
+              <span className="loom-assets-preview-glyph">
+                <AssetGlyph kind={asset.kind} modality={previewModality} size={24} />
+              </span>
+            )}
+            {isMediaFullBleed ? <div className="loom-insp-hover-scrim" aria-hidden="true" /> : null}
+            <div className="loom-insp-hover-cat-pill">
+              <span className="loom-insp-dot is-apricot" aria-hidden="true" />
+              <span>{typeLabel}</span>
+            </div>
+            <div className="loom-insp-hover-spec-pill">{specBadge}</div>
+          </div>
+        </div>
+
+        <div className="loom-insp-hover-body">
+          <div className="loom-insp-hover-header">
+            <h3 className="loom-insp-hover-title" title={asset.name}>
+              {asset.name}
+            </h3>
+            <div className="loom-insp-hover-pills">
+              <span className="loom-insp-hover-source-pill">
+                <span className="loom-insp-dot is-lavender" aria-hidden="true" />
+                <span>{ownerLabel}</span>
+              </span>
+              {secondaryTag ? (
+                <span className="loom-insp-hover-tag-pill">{secondaryTag}</span>
+              ) : null}
+            </div>
+          </div>
+
+          {asset.description ? <p className="loom-insp-hover-desc">{asset.description}</p> : null}
+
+          <div className="loom-insp-hover-footer">
+            <div className="loom-insp-hover-footer-left">
+              <button
+                type="button"
+                className="loom-insp-hover-icon-btn"
+                title={t("编辑详情", "Edit details")}
+                aria-label={t("编辑详情", "Edit details")}
+                onClick={() => {
+                  clearTimers();
+                  setPreview(null);
+                  onOpenEditor(asset);
+                }}
+              >
+                <Pencil size={14} />
+              </button>
+              {asset.source.url ? (
+                <button
+                  type="button"
+                  className="loom-insp-hover-ghost-btn"
+                  onClick={() => void backend.openExternalUrl(asset.source.url!)}
+                >
+                  <Globe size={13.5} />
+                  <span>{t("打开来源", "Source")}</span>
+                </button>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              className="loom-insp-hover-primary-btn"
+              onClick={() => onUseOnCanvas(asset)}
+            >
+              <Plus size={14} />
+              <span>{t("放入画布", "Add to canvas")}</span>
+            </button>
+          </div>
+        </div>
+      </article>,
+      document.body,
+    );
+  }),
+);
 
 export function PersonalAssetsTab({
   active = true,
@@ -404,27 +1034,14 @@ export function PersonalAssetsTab({
     left: number;
     top: number;
   } | null>(null);
-  const [preview, setPreview] = React.useState<{
-    asset: LoomPersonalAssetItem;
-    left: number;
-    top: number;
-  } | null>(null);
-  const [previewText, setPreviewText] = React.useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = React.useState<LoomPersonalAssetItem | null>(null);
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const previewShowTimer = React.useRef<number | null>(null);
-  const previewHideTimer = React.useRef<number | null>(null);
+  const hoverLayerRef = React.useRef<PersonalAssetHoverHandle>(null);
   const scrollIdleTimerRef = React.useRef<number | null>(null);
-  const scrollingRef = React.useRef(false);
-  const previewRef = React.useRef(preview);
-  previewRef.current = preview;
 
-  const clearPreviewTimers = React.useCallback(() => {
-    if (previewShowTimer.current != null) window.clearTimeout(previewShowTimer.current);
-    if (previewHideTimer.current != null) window.clearTimeout(previewHideTimer.current);
-    previewShowTimer.current = null;
-    previewHideTimer.current = null;
+  const clearPreviewNow = React.useCallback(() => {
+    hoverLayerRef.current?.clear();
   }, []);
 
   const loadAll = React.useCallback(async () => {
@@ -440,14 +1057,18 @@ export function PersonalAssetsTab({
       const activeAssets = res.assets.filter((a) => !a.deletedAt && a.kind !== "folder");
       setAssets(activeAssets);
       setDesignSystems(dsList);
-      setAgents(agentList.length > 0 ? agentList : [{ id: agentId, name: t("当前智能体", "Current bot") }]);
+      setAgents(
+        agentList.length > 0 ? agentList : [{ id: agentId, name: t("当前智能体", "Current bot") }],
+      );
       onCountChange?.(activeAssets.length);
       if (status) {
         setBridgeStatus(status);
         onBridgeStatusChange?.(status);
       }
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : t("加载资料库失败", "Failed to load library"));
+      onNotice(
+        error instanceof Error ? error.message : t("加载资料库失败", "Failed to load library"),
+      );
     } finally {
       setLoading(false);
     }
@@ -459,16 +1080,18 @@ export function PersonalAssetsTab({
       void loadAll();
     });
     const onDesignSystemsUpdated = () => {
-      void backend.listDesignSystems?.().then((list) => setDesignSystems(list)).catch(() => undefined);
+      void backend
+        .listDesignSystems?.()
+        .then((list) => setDesignSystems(list))
+        .catch(() => undefined);
     };
     window.addEventListener("loom:design-systems-updated", onDesignSystemsUpdated);
     return () => {
       unsub?.();
       window.removeEventListener("loom:design-systems-updated", onDesignSystemsUpdated);
       if (scrollIdleTimerRef.current != null) window.clearTimeout(scrollIdleTimerRef.current);
-      clearPreviewTimers();
     };
-  }, [backend, clearPreviewTimers, loadAll]);
+  }, [backend, loadAll]);
 
   React.useEffect(() => {
     if (!active) return;
@@ -491,50 +1114,15 @@ export function PersonalAssetsTab({
     return () => window.removeEventListener("pointerdown", close);
   }, [menu]);
 
-  // Fetch text preview for hovered text/doc/code/table assets
-  React.useEffect(() => {
-    const asset = preview?.asset;
-    if (!asset) {
-      setPreviewText(null);
-      return;
-    }
-    const { modality } = resolveAssetModality(asset);
-    if (
-      modality !== "doc" &&
-      modality !== "code" &&
-      modality !== "table" &&
-      asset.kind !== "text" &&
-      asset.kind !== "script"
-    ) {
-      setPreviewText(null);
-      return;
-    }
-    const latest = asset.versions.at(-1);
-    if (!latest) {
-      setPreviewText(asset.description || t("暂无内容", "No content"));
-      return;
-    }
-    let active = true;
-    setPreviewText(null);
-    void fetch(personalAssetFileUrl(asset.id, latest.id, asset.revision))
-      .then((res) => (res.ok ? res.text() : ""))
-      .then((text) => {
-        if (active) setPreviewText(text.slice(0, 2400) || asset.description || t("暂无内容", "No content"));
-      })
-      .catch(() => {
-        if (active) setPreviewText(asset.description || t("无法读取内容", "Unable to read content"));
-      });
-    return () => {
-      active = false;
-    };
-  }, [preview?.asset, t]);
-
   const visibleAssets = React.useMemo(() => {
     if (kindTab === "design-systems") return [];
     const needle = query.trim().toLocaleLowerCase();
     return assets.filter((asset) => {
       if (asset.deletedAt || asset.kind === "folder") return false;
-      if (activeAgentId !== "all" && !matchesPersonalAssetBotId(asset.source.projectId, activeAgentId)) {
+      if (
+        activeAgentId !== "all" &&
+        !matchesPersonalAssetBotId(asset.source.projectId, activeAgentId)
+      ) {
         return false;
       }
       if (kindTab !== "all") {
@@ -581,7 +1169,9 @@ export function PersonalAssetsTab({
     async (ds: DesignSystemAssetSummary) => {
       setAddingId(ds.id);
       try {
-        const full = backend.getDesignSystem ? await backend.getDesignSystem(ds.id).catch(() => null) : null;
+        const full = backend.getDesignSystem
+          ? await backend.getDesignSystem(ds.id).catch(() => null)
+          : null;
         window.dispatchEvent(
           new CustomEvent("loom:browser-spawn-design-system", {
             detail: {
@@ -602,9 +1192,17 @@ export function PersonalAssetsTab({
             },
           }),
         );
-        onNotice(zh ? `已将设计规范「${ds.name}」添加到画布` : `Added design system "${ds.name}" to canvas`);
+        onNotice(
+          zh
+            ? `已将设计规范「${ds.name}」添加到画布`
+            : `Added design system "${ds.name}" to canvas`,
+        );
       } catch (error) {
-        onNotice(error instanceof Error ? error.message : t("添加设计规范失败", "Failed to add design system"));
+        onNotice(
+          error instanceof Error
+            ? error.message
+            : t("添加设计规范失败", "Failed to add design system"),
+        );
       } finally {
         setAddingId((cur) => (cur === ds.id ? null : cur));
       }
@@ -613,56 +1211,24 @@ export function PersonalAssetsTab({
   );
 
   const showPreview = React.useCallback(
-    (asset: LoomPersonalAssetItem, anchor: HTMLElement) => {
-      if (menu || scrollingRef.current) return;
-      clearPreviewTimers();
-      previewShowTimer.current = window.setTimeout(() => {
-        if (scrollingRef.current || !anchor.isConnected) return;
-        const rect = anchor.getBoundingClientRect();
-        const sidebarRect = anchor
-          .closest<HTMLElement>(".loom-assets-sidebar")
-          ?.getBoundingClientRect();
-        const anchorRight = sidebarRect ? sidebarRect.right : rect.right;
-        const anchorLeft = sidebarRect ? sidebarRect.left : rect.left;
-        const previewWidth = 304;
-        const previewHeight = 440;
-        const left =
-          anchorRight + 10 + previewWidth <= window.innerWidth
-            ? anchorRight + 10
-            : Math.max(12, anchorLeft - previewWidth - 10);
-        const top = Math.min(
-          Math.max(12, rect.top - 40),
-          Math.max(12, window.innerHeight - previewHeight - 12),
-        );
-        setPreview({ asset, left, top });
-      }, 180);
+    (target: PersonalHoverTarget, anchor: HTMLElement) => {
+      if (menu) return;
+      hoverLayerRef.current?.show(target, anchor);
     },
-    [clearPreviewTimers, menu],
+    [menu],
   );
 
   const handleContentScroll = React.useCallback(() => {
-    scrollingRef.current = true;
-    if (previewRef.current) {
-      clearPreviewTimers();
-      setPreview(null);
-    }
+    hoverLayerRef.current?.setScrolling(true);
     if (scrollIdleTimerRef.current != null) window.clearTimeout(scrollIdleTimerRef.current);
     scrollIdleTimerRef.current = window.setTimeout(() => {
-      scrollingRef.current = false;
+      hoverLayerRef.current?.setScrolling(false);
       scrollIdleTimerRef.current = null;
     }, 140);
-  }, [clearPreviewTimers]);
-
-  const hidePreview = React.useCallback(() => {
-    if (previewShowTimer.current != null) window.clearTimeout(previewShowTimer.current);
-    previewShowTimer.current = null;
-    if (previewHideTimer.current != null) window.clearTimeout(previewHideTimer.current);
-    previewHideTimer.current = window.setTimeout(() => setPreview(null), 90);
   }, []);
 
-  const keepPreview = React.useCallback(() => {
-    if (previewHideTimer.current != null) window.clearTimeout(previewHideTimer.current);
-    previewHideTimer.current = null;
+  const hidePreview = React.useCallback(() => {
+    hoverLayerRef.current?.hide();
   }, []);
 
   const handleUseOnCanvas = React.useCallback(
@@ -700,7 +1266,9 @@ export function PersonalAssetsTab({
         window.dispatchEvent(new CustomEvent(PROJECT_FILE_ADD_TO_CANVAS_EVENT, { detail }));
       } catch (error) {
         setAddingId(null);
-        onNotice(error instanceof Error ? error.message : t("添加到画布失败", "Failed to add to canvas"));
+        onNotice(
+          error instanceof Error ? error.message : t("添加到画布失败", "Failed to add to canvas"),
+        );
       }
     },
     [agentId, backend, locale, onFilesMutated, onNotice, t, zh],
@@ -756,7 +1324,11 @@ export function PersonalAssetsTab({
       });
       await loadAll();
     } catch (error) {
-      onNotice(error instanceof Error ? error.message : t("更新收藏状态失败", "Failed to update favorite status"));
+      onNotice(
+        error instanceof Error
+          ? error.message
+          : t("更新收藏状态失败", "Failed to update favorite status"),
+      );
     }
   };
 
@@ -789,8 +1361,7 @@ export function PersonalAssetsTab({
 
   const openMenu = (event: React.MouseEvent<HTMLButtonElement>, asset: LoomPersonalAssetItem) => {
     event.stopPropagation();
-    clearPreviewTimers();
-    setPreview(null);
+    clearPreviewNow();
     if (menu?.asset.id === asset.id) {
       setMenu(null);
       return;
@@ -839,7 +1410,11 @@ export function PersonalAssetsTab({
           ) : null}
         </label>
 
-        <div className="loom-assets-view-toggle" role="group" aria-label={t("切换视图", "Switch view")}>
+        <div
+          className="loom-assets-view-toggle"
+          role="group"
+          aria-label={t("切换视图", "Switch view")}
+        >
           <button
             type="button"
             className={viewMode === "list" ? "is-active" : undefined}
@@ -894,7 +1469,9 @@ export function PersonalAssetsTab({
             onClick={() => setIncludePresetDesignSystems((v) => !v)}
             title={t("切换是否包含官方预设设计规范", "Toggle official preset design systems")}
           >
-            {includePresetDesignSystems ? t("含官方预设", "Incl. Presets") : t("仅我的规范", "My Systems")}
+            {includePresetDesignSystems
+              ? t("含官方预设", "Incl. Presets")
+              : t("仅我的规范", "My Systems")}
           </button>
         )}
 
@@ -902,22 +1479,25 @@ export function PersonalAssetsTab({
           value={kindTab}
           ariaLabel={t("按类型筛选", "Filter by type")}
           active={kindTab !== "all"}
-          options={kindOptions.filter(
-            (option) => option.id !== "design-systems" || Boolean(backend.listDesignSystems),
-          ).map((option) => ({
-            value: option.id,
-            label:
-              option.id === "design-systems" && personalDesignSystemCount > 0
-                ? `${option.label} (${personalDesignSystemCount})`
-                : option.label,
-          }))}
+          options={kindOptions
+            .filter(
+              (option) => option.id !== "design-systems" || Boolean(backend.listDesignSystems),
+            )
+            .map((option) => ({
+              value: option.id,
+              label:
+                option.id === "design-systems" && personalDesignSystemCount > 0
+                  ? `${option.label} (${personalDesignSystemCount})`
+                  : option.label,
+            }))}
           onChange={(next) => setKindTab(next as KindTab)}
         />
 
         {(kindTab === "design-systems" ? visibleDesignSystems.length : visibleAssets.length) > 0 ? (
           <span className="loom-assets-filter-count">
             {(() => {
-              const count = kindTab === "design-systems" ? visibleDesignSystems.length : visibleAssets.length;
+              const count =
+                kindTab === "design-systems" ? visibleDesignSystems.length : visibleAssets.length;
               return zh ? `${count} 项` : `${count} items`;
             })()}
           </span>
@@ -933,6 +1513,10 @@ export function PersonalAssetsTab({
                   key={ds.id}
                   className={`loom-assets-item${selectedId === ds.id ? " is-selected" : ""}`}
                   data-testid={`personal-design-system-item-${ds.id}`}
+                  onMouseEnter={(event) =>
+                    showPreview({ kind: "design-system", ds }, event.currentTarget)
+                  }
+                  onMouseLeave={hidePreview}
                   onDoubleClick={() => void handleAddDesignSystemToCanvas(ds)}
                 >
                   <button
@@ -947,7 +1531,9 @@ export function PersonalAssetsTab({
                     <span className="loom-assets-item-text">
                       <span className="loom-assets-item-name">{ds.name}</span>
                       <span className="loom-assets-item-sub">
-                        {ds.isPreset ? t("官方预设", "Official Preset") : t("设计规范", "Design System")}
+                        {ds.isPreset
+                          ? t("官方预设", "Official Preset")
+                          : t("设计规范", "Design System")}
                         {ds.displayFont ? ` · ${ds.displayFont}` : ""}
                       </span>
                     </span>
@@ -973,148 +1559,152 @@ export function PersonalAssetsTab({
               );
             })
           : visibleAssets.map((asset) => {
-          const latest = asset.versions.at(-1);
-          const url = latest ? personalAssetFileUrl(asset.id, latest.id, asset.revision) : null;
-          const domain = hostFromUrl(asset.source.url);
-          const busy = addingId === asset.id;
-          const { modality, subkind } = resolveAssetModality(asset);
+              const latest = asset.versions.at(-1);
+              const url = latest ? personalAssetFileUrl(asset.id, latest.id, asset.revision) : null;
+              const domain = hostFromUrl(asset.source.url);
+              const busy = addingId === asset.id;
+              const { modality, subkind } = resolveAssetModality(asset);
 
-          return (
-            <article
-              key={asset.id}
-              className={`loom-assets-item${selectedId === asset.id ? " is-selected" : ""}${menu?.asset.id === asset.id ? " is-menu-open" : ""}`}
-              data-testid={`personal-asset-item-${asset.id}`}
-              draggable
-              onDragStart={(event) => {
-                clearPreviewTimers();
-                setPreview(null);
-                setMenu(null);
-                setSelectedId(asset.id);
-                event.dataTransfer.effectAllowed = "copy";
-                event.dataTransfer.setData(
-                  PERSONAL_ASSET_DRAG_MIME,
-                  JSON.stringify({ id: asset.id, projectId: agentId }),
-                );
-                event.dataTransfer.setData("text/plain", asset.name);
-              }}
-              onMouseEnter={(event) => showPreview(asset, event.currentTarget)}
-              onMouseLeave={hidePreview}
-              onDoubleClick={() => openEditor(asset)}
-            >
-              <button
-                type="button"
-                className="loom-assets-item-main"
-                title={asset.name}
-                onClick={() => setSelectedId(asset.id)}
-              >
-                <span
-                  className="loom-assets-thumb"
-                  data-kind={modality === "whiteboard" ? "whiteboard" : asset.kind}
+              return (
+                <article
+                  key={asset.id}
+                  className={`loom-assets-item${selectedId === asset.id ? " is-selected" : ""}${menu?.asset.id === asset.id ? " is-menu-open" : ""}`}
+                  data-testid={`personal-asset-item-${asset.id}`}
+                  draggable
+                  onDragStart={(event) => {
+                    clearPreviewNow();
+                    setMenu(null);
+                    setSelectedId(asset.id);
+                    event.dataTransfer.effectAllowed = "copy";
+                    event.dataTransfer.setData(
+                      PERSONAL_ASSET_DRAG_MIME,
+                      JSON.stringify({ id: asset.id, projectId: agentId }),
+                    );
+                    event.dataTransfer.setData("text/plain", asset.name);
+                  }}
+                  onMouseEnter={(event) =>
+                    showPreview({ kind: "asset", asset }, event.currentTarget)
+                  }
+                  onMouseLeave={hidePreview}
+                  onDoubleClick={() => openEditor(asset)}
                 >
-                  {modality === "image" && url ? (
-                    <img src={url} alt="" draggable={false} loading="lazy" decoding="async" />
-                  ) : modality === "video" && !subkind && url ? (
-                    viewMode === "list" ? (
-                      <AssetGlyph kind={asset.kind} modality={modality} />
-                    ) : (
-                      <video src={url} muted preload="none" />
-                    )
-                  ) : modality === "whiteboard" ? (
-                    <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} />
-                  ) : (modality === "webpage" || modality === "presentation") &&
-                    (url || asset.thumbnailUrl) ? (
-                    <StaticHtmlThumb
-                      cacheKey={`pa:${asset.id}@r${asset.revision}`}
-                      sourceUrl={url}
-                      cachedThumbnailUrl={asset.thumbnailUrl ?? null}
-                      isPresentation={modality === "presentation"}
-                      onPersist={
-                        backend.savePersonalAssetThumbnail
-                          ? (dataUrl) =>
-                              backend.savePersonalAssetThumbnail!({
-                                assetId: asset.id,
-                                revision: asset.revision,
-                                dataUrl,
-                              })
-                          : undefined
-                      }
-                      fallback={
+                  <button
+                    type="button"
+                    className="loom-assets-item-main"
+                    title={asset.name}
+                    onClick={() => setSelectedId(asset.id)}
+                  >
+                    <span
+                      className="loom-assets-thumb"
+                      data-kind={modality === "whiteboard" ? "whiteboard" : asset.kind}
+                    >
+                      {modality === "image" && url ? (
+                        <img src={url} alt="" draggable={false} loading="lazy" decoding="async" />
+                      ) : modality === "video" && !subkind && url ? (
                         viewMode === "list" ? (
                           <AssetGlyph kind={asset.kind} modality={modality} />
                         ) : (
-                          <MiniDocumentThumb
-                            title={asset.name}
-                            excerpt={asset.description}
-                            badge={modality === "presentation" ? "PPT" : "HTML"}
-                          />
+                          <video src={url} muted preload="none" />
                         )
-                      }
-                    />
-                  ) : viewMode === "grid" &&
-                    (modality === "doc" || modality === "code" || modality === "table") ? (
-                    <MiniDocumentThumb
-                      title={asset.name}
-                      excerpt={asset.description}
-                      badge={formatMiniDocBadge(latest?.filename || asset.name, latest?.mime)}
-                      monospace={isMonospaceDocFile(latest?.filename || asset.name, latest?.mime)}
-                    />
-                  ) : (
-                    <AssetGlyph kind={asset.kind} modality={modality} />
-                  )}
-                </span>
+                      ) : modality === "whiteboard" ? (
+                        <WhiteboardAssetThumb url={url} filename={latest?.filename || asset.name} />
+                      ) : (modality === "webpage" || modality === "presentation") &&
+                        (url || asset.thumbnailUrl) ? (
+                        <StaticHtmlThumb
+                          cacheKey={`pa:${asset.id}@r${asset.revision}`}
+                          sourceUrl={url}
+                          cachedThumbnailUrl={asset.thumbnailUrl ?? null}
+                          isPresentation={modality === "presentation"}
+                          onPersist={
+                            backend.savePersonalAssetThumbnail
+                              ? (dataUrl) =>
+                                  backend.savePersonalAssetThumbnail!({
+                                    assetId: asset.id,
+                                    revision: asset.revision,
+                                    dataUrl,
+                                  })
+                              : undefined
+                          }
+                          fallback={
+                            viewMode === "list" ? (
+                              <AssetGlyph kind={asset.kind} modality={modality} />
+                            ) : (
+                              <MiniDocumentThumb
+                                title={asset.name}
+                                excerpt={asset.description}
+                                badge={modality === "presentation" ? "PPT" : "HTML"}
+                              />
+                            )
+                          }
+                        />
+                      ) : viewMode === "grid" &&
+                        (modality === "doc" || modality === "code" || modality === "table") ? (
+                        <MiniDocumentThumb
+                          title={asset.name}
+                          excerpt={asset.description}
+                          badge={formatMiniDocBadge(latest?.filename || asset.name, latest?.mime)}
+                          monospace={isMonospaceDocFile(
+                            latest?.filename || asset.name,
+                            latest?.mime,
+                          )}
+                        />
+                      ) : (
+                        <AssetGlyph kind={asset.kind} modality={modality} />
+                      )}
+                    </span>
 
-                <span className="loom-assets-item-text">
-                  <span className="loom-assets-item-name">{asset.name}</span>
-                  <span className="loom-assets-item-sub">
-                    {formatModalityLabelForLocale(modality, subkind, locale)}
-                    {domain ? ` · ${domain}` : asset.tags[0] ? ` · #${asset.tags[0]}` : ""}
-                  </span>
-                </span>
-              </button>
+                    <span className="loom-assets-item-text">
+                      <span className="loom-assets-item-name">{asset.name}</span>
+                      <span className="loom-assets-item-sub">
+                        {formatModalityLabelForLocale(modality, subkind, locale)}
+                        {domain ? ` · ${domain}` : asset.tags[0] ? ` · #${asset.tags[0]}` : ""}
+                      </span>
+                    </span>
+                  </button>
 
-              <div
-                className="loom-assets-item-actions"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  className="loom-assets-action-btn"
-                  title={t("添加到画布", "Add to canvas")}
-                  disabled={busy}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void handleUseOnCanvas(asset);
-                  }}
-                >
-                  <Plus size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="loom-assets-action-btn"
-                  title={asset.favorite ? t("取消收藏", "Unfavorite") : t("收藏", "Favorite")}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void handleToggleFavorite(asset);
-                  }}
-                >
-                  <Star
-                    size={13}
-                    fill={asset.favorite ? "#f59e0b" : "none"}
-                    color={asset.favorite ? "#f59e0b" : "currentColor"}
-                  />
-                </button>
-                <button
-                  type="button"
-                  className="loom-assets-action-btn"
-                  title={t("更多操作", "More actions")}
-                  onClick={(event) => openMenu(event, asset)}
-                >
-                  <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          );
-        })}
+                  <div
+                    className="loom-assets-item-actions"
+                    onPointerDown={(event) => event.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="loom-assets-action-btn"
+                      title={t("添加到画布", "Add to canvas")}
+                      disabled={busy}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handleUseOnCanvas(asset);
+                      }}
+                    >
+                      <Plus size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="loom-assets-action-btn"
+                      title={asset.favorite ? t("取消收藏", "Unfavorite") : t("收藏", "Favorite")}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handleToggleFavorite(asset);
+                      }}
+                    >
+                      <Star
+                        size={13}
+                        fill={asset.favorite ? "#f59e0b" : "none"}
+                        color={asset.favorite ? "#f59e0b" : "currentColor"}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      className="loom-assets-action-btn"
+                      title={t("更多操作", "More actions")}
+                      onClick={(event) => openMenu(event, asset)}
+                    >
+                      <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
 
         {!loading &&
         (kindTab === "design-systems"
@@ -1138,13 +1728,17 @@ export function PersonalAssetsTab({
                   : t("暂无资料", "No assets yet")}
             </strong>
             <div className="loom-assets-empty-actions">
-              {kindTab === "design-systems" && !includePresetDesignSystems && designSystems.length > 0 ? (
+              {kindTab === "design-systems" &&
+              !includePresetDesignSystems &&
+              designSystems.length > 0 ? (
                 <button
                   type="button"
                   className="loom-assets-empty-link"
                   onClick={() => setIncludePresetDesignSystems(true)}
                 >
-                  {zh ? `查看官方预设（${designSystems.length}）` : `Show official presets (${designSystems.length})`}
+                  {zh
+                    ? `查看官方预设（${designSystems.length}）`
+                    : `Show official presets (${designSystems.length})`}
                 </button>
               ) : query || kindTab !== "all" || activeAgentId !== "all" ? (
                 <button
@@ -1279,152 +1873,15 @@ export function PersonalAssetsTab({
           )
         : null}
 
-      {preview && typeof document !== "undefined"
-        ? createPortal(
-            (() => {
-              const asset = preview.asset;
-              const latest = asset.versions.at(-1);
-              const url = latest ? personalAssetFileUrl(asset.id, latest.id, asset.revision) : null;
-              const dims = latest?.imageMetadata;
-              const { modality: previewModality, subkind: previewSubkind } =
-                resolveAssetModality(asset);
-              return (
-                <aside
-                  className="loom-assets-preview-card"
-                  style={{ left: preview.left, top: preview.top }}
-                  onMouseEnter={keepPreview}
-                  onMouseLeave={hidePreview}
-                >
-                  <div className="loom-assets-preview-header">
-                    <strong title={asset.name}>{asset.name}</strong>
-                    <div className="loom-assets-preview-header-actions">
-                      <button
-                        type="button"
-                        title={t("编辑详情", "Edit details")}
-                        onClick={() => {
-                          setPreview(null);
-                          openEditor(asset);
-                        }}
-                      >
-                        <Pencil size={14} />
-                      </button>
-                    </div>
-                  </div>
-                  <div
-                    className="loom-assets-preview-media"
-                    data-kind={previewModality === "whiteboard" ? "whiteboard" : asset.kind}
-                  >
-                    {previewModality === "image" && url ? (
-                      <img src={url} alt="" decoding="async" />
-                    ) : previewModality === "video" && !previewSubkind && url ? (
-                      <video src={url} muted autoPlay loop playsInline preload="metadata" />
-                    ) : previewModality === "whiteboard" ? (
-                      <WhiteboardAssetThumb
-                        url={url}
-                        filename={latest?.filename || asset.name}
-                        size={24}
-                      />
-                    ) : (previewModality === "webpage" || previewModality === "presentation") &&
-                      (url || asset.thumbnailUrl) ? (
-                      <StaticHtmlThumb
-                        cacheKey={`pa:${asset.id}@r${asset.revision}`}
-                        sourceUrl={url}
-                        cachedThumbnailUrl={asset.thumbnailUrl ?? null}
-                        isPresentation={previewModality === "presentation"}
-                        onPersist={
-                          backend.savePersonalAssetThumbnail
-                            ? (dataUrl) =>
-                                backend.savePersonalAssetThumbnail!({
-                                  assetId: asset.id,
-                                  revision: asset.revision,
-                                  dataUrl,
-                                })
-                            : undefined
-                        }
-                        fallback={
-                          <MiniDocumentThumb
-                            title={asset.name}
-                            excerpt={asset.description}
-                            badge={previewModality === "presentation" ? "PPT" : "HTML"}
-                          />
-                        }
-                      />
-                    ) : previewModality === "doc" ||
-                      previewModality === "code" ||
-                      previewModality === "table" ||
-                      asset.kind === "text" ||
-                      asset.kind === "script" ? (
-                      <pre>{previewText ?? t("正在读取内容…", "Loading content…")}</pre>
-                    ) : (
-                      <span className="loom-assets-preview-glyph">
-                        <AssetGlyph kind={asset.kind} modality={previewModality} size={24} />
-                      </span>
-                    )}
-                  </div>
-                  <dl className="loom-assets-preview-meta">
-                    <dt>{t("智能体", "Bot")}</dt>
-                    <dd>{agentNameOf(asset.source.projectId)}</dd>
-                    <dt>{t("类型", "Type")}</dt>
-                    <dd>
-                      {formatModalityLabelForLocale(previewModality, previewSubkind, locale)}
-                      {dims?.width && dims?.height ? ` · ${dims.width}×${dims.height}` : ""}
-                      {latest ? ` · ${formatBytes(latest.size)}` : ""}
-                    </dd>
-                    {asset.tags.length > 0 ? (
-                      <>
-                        <dt>{t("标签", "Tags")}</dt>
-                        <dd>{asset.tags.join(zh ? "、" : ", ")}</dd>
-                      </>
-                    ) : null}
-                    {asset.source.url ? (
-                      <>
-                        <dt>{t("来源", "Source")}</dt>
-                        <dd title={asset.source.url}>
-                          {hostFromUrl(asset.source.url) || asset.source.url}
-                        </dd>
-                      </>
-                    ) : null}
-                    <dt>{t("更新", "Updated")}</dt>
-                    <dd>{formatDate(asset.updatedAt)}</dd>
-                  </dl>
-                  <div className="loom-assets-preview-footer">
-                    {asset.source.url ? (
-                      <button
-                        type="button"
-                        className="loom-assets-preview-link"
-                        onClick={() => void backend.openExternalUrl(asset.source.url!)}
-                      >
-                        <Globe size={13} />
-                        {t("打开来源", "Open source")}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="loom-assets-preview-link"
-                        onClick={() => {
-                          setPreview(null);
-                          openEditor(asset);
-                        }}
-                      >
-                        <Pencil size={13} />
-                        {t("编辑详情", "Edit details")}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="loom-assets-preview-link"
-                      onClick={() => void handleUseOnCanvas(asset)}
-                    >
-                      <Plus size={13} />
-                      {t("添加到画布", "Add to canvas")}
-                    </button>
-                  </div>
-                </aside>
-              );
-            })(),
-            document.body,
-          )
-        : null}
+      <PersonalAssetHoverLayer
+        ref={hoverLayerRef}
+        locale={locale}
+        backend={backend}
+        resolveAgentName={agentNameOf}
+        onOpenEditor={openEditor}
+        onUseOnCanvas={(asset) => void handleUseOnCanvas(asset)}
+        onAddDesignSystemToCanvas={(ds) => void handleAddDesignSystemToCanvas(ds)}
+      />
 
       {bridgeModalOpen && typeof document !== "undefined"
         ? createPortal(
@@ -1448,8 +1905,18 @@ export function PersonalAssetsTab({
                     : t("本机采集服务暂未启动。", "Local collector service is not running.")}
                 </p>
                 <ol className="loom-bridge-steps">
-                  <li>{t("打开 Chrome / Edge 扩展管理页，开启右上角「开发者模式」", "Open Chrome / Edge Extensions and enable Developer mode")}</li>
-                  <li>{t("点击「加载已解压的扩展程序」，选择下方打开的插件目录", "Click Load unpacked and select the extension folder below")}</li>
+                  <li>
+                    {t(
+                      "打开 Chrome / Edge 扩展管理页，开启右上角「开发者模式」",
+                      "Open Chrome / Edge Extensions and enable Developer mode",
+                    )}
+                  </li>
+                  <li>
+                    {t(
+                      "点击「加载已解压的扩展程序」，选择下方打开的插件目录",
+                      "Click Load unpacked and select the extension folder below",
+                    )}
+                  </li>
                   <li>
                     {t(
                       "回到任意网站选中文字或悬停图片，点「保存到 Open DesignBot」即可自动同步到这里",
@@ -1462,7 +1929,10 @@ export function PersonalAssetsTab({
                     type="button"
                     onClick={() => {
                       void backend.openBrowserExtensionFolder?.().then((ok) => {
-                        if (ok) onNotice(t("已在 Finder 中打开插件目录", "Opened extension folder in Finder"));
+                        if (ok)
+                          onNotice(
+                            t("已在 Finder 中打开插件目录", "Opened extension folder in Finder"),
+                          );
                       });
                     }}
                   >
@@ -1493,7 +1963,10 @@ export function PersonalAssetsTab({
                     <input
                       value={newTextName}
                       autoFocus
-                      placeholder={t("例如：首页 Hero 文案参考", "e.g. Hero section copy reference")}
+                      placeholder={t(
+                        "例如：首页 Hero 文案参考",
+                        "e.g. Hero section copy reference",
+                      )}
                       onChange={(e) => setNewTextName(e.target.value)}
                     />
                   </label>
@@ -1502,7 +1975,10 @@ export function PersonalAssetsTab({
                     <textarea
                       rows={5}
                       value={newTextBody}
-                      placeholder={t("粘贴或输入要收藏的参考文案、提示词或笔记…", "Paste or enter reference copy, prompts, or notes…")}
+                      placeholder={t(
+                        "粘贴或输入要收藏的参考文案、提示词或笔记…",
+                        "Paste or enter reference copy, prompts, or notes…",
+                      )}
                       onChange={(e) => setNewTextBody(e.target.value)}
                     />
                   </label>

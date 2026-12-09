@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Syncs Loom Web Inspiration catalog (`index.json`) and thumbnail images to the
- * shared cloud mirror (`zz-tencent-lh:/srv/loom-gallery/web-inspiration/`).
+ * shared Cloudflare R2 mirror (`odb-r2:odb-assets/web-inspiration`, served at
+ * `https://assets.bezier.top/web-inspiration/`).
  *
  * Output schema (`schemaVersion: 1`) is portable across Loom Desktop, future
  * web asset portals, and mobile apps:
@@ -10,11 +11,12 @@
  * - `items[].imageWidth` / `imageHeight`: intrinsic image dimensions for masonry layout
  * - `items[].liveUrl` / `detailUrl` / `thumbnailUrl`: original URLs retained as fallback
  */
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { defaultMirrorTarget, syncDirectoryToCloud } from "./cloud/r2-mirror-sync.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const DEFAULT_INPUT = path.join(
@@ -25,7 +27,7 @@ const DEFAULT_INPUT = path.join(
   "web-inspiration",
   "web-inspiration.json",
 );
-const DEFAULT_TARGET = "zz-tencent-lh:/srv/loom-gallery/web-inspiration/";
+const DEFAULT_TARGET = defaultMirrorTarget("web-inspiration");
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -193,9 +195,11 @@ async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes("--dry-run");
   const manifestOnly = args.includes("--manifest-only");
+  const strictTaxonomy = args.includes("--strict-taxonomy");
   const inputIdx = args.indexOf("--input");
   const targetIdx = args.indexOf("--target");
-  const inputFile = inputIdx >= 0 && args[inputIdx + 1] ? path.resolve(args[inputIdx + 1]) : DEFAULT_INPUT;
+  const inputFile =
+    inputIdx >= 0 && args[inputIdx + 1] ? path.resolve(args[inputIdx + 1]) : DEFAULT_INPUT;
   const target = targetIdx >= 0 && args[targetIdx + 1] ? args[targetIdx + 1] : DEFAULT_TARGET;
 
   if (!fs.existsSync(inputFile)) {
@@ -221,33 +225,33 @@ async function main() {
     const syncedItems = manifestOnly
       ? items
       : await runPool(items, 8, async (item) => {
-      const url = typeof item.thumbnailUrl === "string" ? item.thumbnailUrl.trim() : "";
-      if (!url || !/^https?:\/\//i.test(url)) {
-        return item;
-      }
-      const hash = createHash("sha1").update(url).digest("hex").slice(0, 20);
-      try {
-        const { buf, ext } = await downloadImage(url);
-        const filename = `${hash}.${ext}`;
-        fs.writeFileSync(path.join(imagesDir, filename), buf);
-        const dims = readImageDimensions(buf);
-        downloaded++;
-        totalBytes += buf.length;
-        return {
-          ...item,
-          imagePath: `images/${filename}`,
-          ...(dims && dims.width > 0 && dims.height > 0
-            ? { imageWidth: dims.width, imageHeight: dims.height }
-            : {}),
-        };
-      } catch (err) {
-        failed++;
-        process.stderr.write(
-          `[warn] failed to mirror ${item.id} (${url}): ${err instanceof Error ? err.message : String(err)}\n`,
-        );
-        return item;
-      }
-    });
+          const url = typeof item.thumbnailUrl === "string" ? item.thumbnailUrl.trim() : "";
+          if (!url || !/^https?:\/\//i.test(url)) {
+            return item;
+          }
+          const hash = createHash("sha1").update(url).digest("hex").slice(0, 20);
+          try {
+            const { buf, ext } = await downloadImage(url);
+            const filename = `${hash}.${ext}`;
+            fs.writeFileSync(path.join(imagesDir, filename), buf);
+            const dims = readImageDimensions(buf);
+            downloaded++;
+            totalBytes += buf.length;
+            return {
+              ...item,
+              imagePath: `images/${filename}`,
+              ...(dims && dims.width > 0 && dims.height > 0
+                ? { imageWidth: dims.width, imageHeight: dims.height }
+                : {}),
+            };
+          } catch (err) {
+            failed++;
+            process.stderr.write(
+              `[warn] failed to mirror ${item.id} (${url}): ${err instanceof Error ? err.message : String(err)}\n`,
+            );
+            return item;
+          }
+        });
 
     const manifest = {
       schemaVersion: 1,
@@ -261,7 +265,24 @@ async function main() {
       sourceStatus: raw.sourceStatus ?? {},
     };
 
-    fs.writeFileSync(path.join(stageDir, "index.json"), JSON.stringify(manifest, null, 2), "utf8");
+    const stagedManifestPath = path.join(stageDir, "index.json");
+    fs.writeFileSync(stagedManifestPath, JSON.stringify(manifest, null, 2), "utf8");
+
+    // Unified Asset Taxonomy v1 publish validation gate (Single Source of Truth)
+    const gateArgs = [
+      "tsx",
+      path.join(REPO_ROOT, "scripts", "enrich-inspiration-taxonomy.ts"),
+      "--kind",
+      "web",
+      "--input",
+      stagedManifestPath,
+      "--validate-only",
+      ...(strictTaxonomy ? ["--strict-taxonomy"] : []),
+    ];
+    const gate = spawnSync("npx", gateArgs, { cwd: REPO_ROOT, stdio: "inherit" });
+    if (gate.status !== 0) {
+      throw new Error(`Unified taxonomy validation gate failed (exit ${gate.status ?? 1})`);
+    }
 
     const mb = (totalBytes / (1024 * 1024)).toFixed(2);
     process.stdout.write(
@@ -273,30 +294,7 @@ async function main() {
       return;
     }
 
-    const sshOpts = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15"];
-    const runWithRetry = (cmd, cmdArgs) => {
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          execFileSync(cmd, cmdArgs, { stdio: "inherit" });
-          return;
-        } catch (err) {
-          if (attempt === 3) throw err;
-          process.stderr.write(`[retry ${attempt}/2] ${cmd} failed, retrying...\n`);
-        }
-      }
-    };
-    const [host, remoteDir] = target.split(":");
-    if (host && remoteDir) {
-      runWithRetry("ssh", [...sshOpts, host, `mkdir -p ${remoteDir}`]);
-    }
-    runWithRetry("rsync", [
-      "-az",
-      "--chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r",
-      "-e",
-      `ssh ${sshOpts.join(" ")}`,
-      `${stageDir}/`,
-      target,
-    ]);
+    syncDirectoryToCloud(stageDir, target, { deleteExtraneous: false });
     process.stdout.write(`Synced to ${target}\n`);
   } finally {
     if (!dryRun) {
@@ -306,6 +304,8 @@ async function main() {
 }
 
 main().catch((err) => {
-  process.stderr.write(`sync-web-inspiration-cloud failed: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.stderr.write(
+    `sync-web-inspiration-cloud failed: ${err instanceof Error ? err.message : String(err)}\n`,
+  );
   process.exit(1);
 });

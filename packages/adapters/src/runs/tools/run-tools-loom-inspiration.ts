@@ -1,9 +1,36 @@
 import { randomUUID } from "node:crypto";
-import { isLoomVisualGalleryEnabled, pickLoomText } from "@loom/engine";
-import { type DailyReportKind, isDailyReportKind } from "@loom/contracts/inspiration";
+import {
+  computeAestheticScoreBoost,
+  countMatchedTaxonomyAxes,
+  taxonomyToSearchTerms,
+} from "@loom/contracts/asset-taxonomy";
+import {
+  EMPTY_DESIGN_SYSTEM_FILTERS,
+  isItemDarkTone,
+  matchesDesignSystemFilters,
+} from "@loom/contracts/design-system-filters";
+import type { DailyReportKind } from "@loom/contracts/inspiration";
+import { isDailyReportKind } from "@loom/contracts/inspiration";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
+import { isLoomVisualGalleryEnabled, pickLoomText } from "@loom/engine";
+import {
+  diversifyRankedCandidates,
+  scoreDesignCandidate,
+  tokenizeAndExpandDesignQuery,
+} from "@loom/engine/design-query-engine";
 import { imageSizeOfBytes } from "@loom/engine/image-size";
+import {
+  applyWebFineFiltersWithSoftFallback,
+  formatCompactWebSearchCandidate,
+} from "@loom/engine/inspiration/web-grounding-core";
+import type { MultiToolImageInput } from "../../media/tool-result-image.js";
+import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";
+import {
+  loadDesignSystemCoverBytes,
+  loadInspirationItemImageBytes,
+} from "./loom-design/visual-tool-results.js";
+import { inferWebSearchTrackDefaults } from "./loom-design/web-track-routing.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   getLoomServices,
@@ -90,22 +117,167 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           });
         }
         const sortRaw = optString(call.args.sort);
-        const res = await inspirationService.searchGallery({
-          ...(optString(call.args.q) ? { q: optString(call.args.q) } : {}),
+        const aiQueries = stringList(call.args.queries) ?? [];
+        const rawQuery =
+          optString(call.args.q) ?? (aiQueries.length > 0 ? aiQueries.join(" ") : undefined);
+        const requestedLimit = Math.max(
+          1,
+          Math.min(40, Math.round(optNumber(call.args.limit) ?? 12)),
+        );
+        const baseFilters = {
           ...(optString(call.args.source) ? { source: optString(call.args.source) } : {}),
           ...(optString(call.args.model) ? { model: optString(call.args.model) } : {}),
           ...(optString(call.args.tag) ? { tag: optString(call.args.tag) } : {}),
           ...(optString(call.args.purpose) ? { purpose: optString(call.args.purpose) } : {}),
           ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
           ...(optString(call.args.aspect) ? { aspect: optString(call.args.aspect) } : {}),
-          ...(sortRaw === "random" || sortRaw === "latest" ? { sort: sortRaw } : {}),
-          ...(optNumber(call.args.seed) !== undefined
-            ? { seed: Math.trunc(optNumber(call.args.seed)!) }
-            : {}),
           ...(optString(call.args.cursor) ? { cursor: optString(call.args.cursor) } : {}),
-          limit: Math.max(1, Math.min(40, Math.round(optNumber(call.args.limit) ?? 12))),
+        };
+        const fetchLimit = Math.max(requestedLimit * 2, 24);
+        const effectiveSort =
+          sortRaw === "random" || sortRaw === "latest"
+            ? sortRaw
+            : !rawQuery && !optString(call.args.cursor)
+              ? ("random" as const)
+              : undefined;
+        const effectiveSeed =
+          optNumber(call.args.seed) !== undefined
+            ? Math.trunc(optNumber(call.args.seed)!)
+            : effectiveSort === "random"
+              ? Date.now()
+              : undefined;
+
+        const firstQuery = optString(call.args.q) ?? aiQueries[0];
+        const res = await inspirationService.searchGallery({
+          ...baseFilters,
+          ...(firstQuery ? { q: firstQuery } : {}),
+          ...(effectiveSort ? { sort: effectiveSort } : {}),
+          ...(effectiveSeed !== undefined ? { seed: effectiveSeed } : {}),
+          limit: fetchLimit,
         });
-        return call.finish({ ok: true, action, ...res });
+
+        let candidateItems = [...res.items];
+        // When AI provides multi-angle bilingual `queries[]`, fan out across all terms in parallel
+        // so both English prompts/tags and Chinese styles/domains get full coverage.
+        const extraAiTerms = aiQueries.filter((term) => term !== firstQuery).slice(0, 4);
+        if (extraAiTerms.length > 0 && !optString(call.args.cursor)) {
+          const extraResponses = await Promise.all(
+            extraAiTerms.map((term) =>
+              inspirationService
+                .searchGallery({
+                  ...baseFilters,
+                  q: term,
+                  limit: 16,
+                })
+                .catch(() => ({ items: [], nextCursor: null })),
+            ),
+          );
+          const seenIds = new Set(candidateItems.map((it) => it.id));
+          for (const extra of extraResponses) {
+            for (const item of extra.items) {
+              if (!seenIds.has(item.id)) {
+                seenIds.add(item.id);
+                candidateItems.push(item);
+              }
+            }
+          }
+        } else if (rawQuery && candidateItems.length < 6 && !optString(call.args.cursor)) {
+          const expanded = tokenizeAndExpandDesignQuery(rawQuery);
+          const fallbackTerms: string[] = [];
+          for (const group of expanded.groups.slice(0, 3)) {
+            const englishTerm = group.terms.find((t) => /^[a-z0-9]{3,}$/i.test(t));
+            if (englishTerm && !fallbackTerms.includes(englishTerm)) {
+              fallbackTerms.push(englishTerm);
+            } else if (!fallbackTerms.includes(group.primary)) {
+              fallbackTerms.push(group.primary);
+            }
+          }
+          if (fallbackTerms.length > 0) {
+            const extraResponses = await Promise.all(
+              fallbackTerms.slice(0, 3).map((term) =>
+                inspirationService
+                  .searchGallery({
+                    ...baseFilters,
+                    q: term,
+                    limit: 16,
+                  })
+                  .catch(() => ({ items: [], nextCursor: null })),
+              ),
+            );
+            const seenIds = new Set(candidateItems.map((it) => it.id));
+            for (const extra of extraResponses) {
+              for (const item of extra.items) {
+                if (!seenIds.has(item.id)) {
+                  seenIds.add(item.id);
+                  candidateItems.push(item);
+                }
+              }
+            }
+          }
+        }
+
+        if (candidateItems.length > 1 && sortRaw !== "latest") {
+          const expanded = rawQuery ? tokenizeAndExpandDesignQuery(rawQuery) : null;
+          const scored = candidateItems.map((item, idx) => {
+            const baseScore = expanded
+              ? scoreDesignCandidate(expanded, [
+                  { text: item.title ?? "", weight: 10 },
+                  {
+                    text: [item.style, item.purpose, ...item.tags].filter(Boolean).join(" "),
+                    weight: 7,
+                  },
+                  { text: item.prompt ?? "", weight: 5 },
+                ]).score
+              : Math.max(1, 20 - idx * 0.2);
+            return { item, score: baseScore + (item.thumbnailUrl ? 1 : 0) };
+          });
+          scored.sort((a, b) => b.score - a.score);
+          candidateItems = diversifyRankedCandidates(scored, {
+            limit: requestedLimit,
+            getId: (entry) => entry.item.id,
+            getScore: (entry) => entry.score,
+            getGroupKey: (entry) => entry.item.author || entry.item.source,
+            getStyleKey: (entry) => `${entry.item.style ?? ""}:${entry.item.purpose ?? ""}`,
+            poolKey: "gallery-search",
+            recordRecent: !process.env.VITEST,
+            ...(process.env.VITEST ? { seed: 1 } : {}),
+          }).map((entry) => entry.item);
+        } else {
+          candidateItems = candidateItems.slice(0, requestedLimit);
+        }
+
+        const itemsWithRef = candidateItems.map((item) => ({
+          ...item,
+          itemRef: `inspiration:gallery:${item.id}`,
+        }));
+        const previewImages: MultiToolImageInput[] = [];
+        if (ctx.computer?.modelSeesImages) {
+          const topBytes = await Promise.all(
+            itemsWithRef.slice(0, 4).map(async (item) => ({
+              item,
+              bytes: await loadInspirationItemImageBytes(inspirationService, {
+                kind: "gallery",
+                id: item.id,
+                thumbnailUrl: item.thumbnailUrl,
+              }),
+            })),
+          );
+          for (const entry of topBytes) {
+            if (!entry.bytes) continue;
+            previewImages.push({
+              label: `${entry.item.title || entry.item.id} (${entry.item.itemRef})`,
+              bytes: entry.bytes,
+            });
+          }
+        }
+        return call.finish(
+          await multiImageToolResult(
+            previewImages,
+            { ok: true, action, ...res, items: itemsWithRef },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 4, maxEdge: 1024 },
+          ),
+        );
       }
 
       case "get_gallery_facets": {
@@ -142,13 +314,57 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         }
         if (rawId.startsWith("jimeng:")) {
           const detail = await inspirationService.getJimengDetail(rawId.slice("jimeng:".length));
-          return call.finish({ ok: true, action, origin: "jimeng", item: detail.item });
+          const bytes = ctx.computer?.modelSeesImages
+            ? await loadInspirationItemImageBytes(inspirationService, {
+                kind: "gallery",
+                id: rawId,
+                thumbnailUrl: detail.item.thumbnailUrl,
+                imageUrl: detail.item.images[0]?.url,
+              })
+            : undefined;
+          return call.finish(
+            await multiImageToolResult(
+              bytes
+                ? [{ label: `${detail.item.title || rawId} (inspiration:gallery:${rawId})`, bytes }]
+                : [],
+              {
+                ok: true,
+                action,
+                origin: "jimeng",
+                item: { ...detail.item, itemRef: `inspiration:gallery:${rawId}` },
+              },
+              Boolean(ctx.computer?.modelSeesImages),
+              { maxImages: 1, maxEdge: 1280 },
+            ),
+          );
         }
         const item = inspirationService.getGalleryItem(rawId);
         if (!item) {
           return call.finish({ error: `Inspiration item '${rawId}' not found.` });
         }
-        return call.finish({ ok: true, action, origin: "local", item });
+        const bytes = ctx.computer?.modelSeesImages
+          ? await loadInspirationItemImageBytes(inspirationService, {
+              kind: "gallery",
+              id: item.id,
+              thumbnailUrl: item.thumbnailUrl,
+              imageUrl: item.imageUrls[0],
+            })
+          : undefined;
+        return call.finish(
+          await multiImageToolResult(
+            bytes
+              ? [{ label: `${item.title || item.id} (inspiration:gallery:${item.id})`, bytes }]
+              : [],
+            {
+              ok: true,
+              action,
+              origin: "local",
+              item: { ...item, itemRef: `inspiration:gallery:${item.id}` },
+            },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 1, maxEdge: 1280 },
+          ),
+        );
       }
 
       case "add_to_canvas": {
@@ -163,7 +379,9 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const browserUrl = optString(call.args.browser_url);
         const itemId = optString(call.args.item_id);
         const galleryItem =
-          itemId && !itemId.startsWith("jimeng:") ? inspirationService.getGalleryItem(itemId) : null;
+          itemId && !itemId.startsWith("jimeng:")
+            ? inspirationService.getGalleryItem(itemId)
+            : null;
         const title =
           optString(call.args.title) ||
           galleryItem?.title?.trim() ||
@@ -387,40 +605,265 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const toneRaw = optString(call.args.tone);
         const carrierRaw = optString(call.args.carrier);
         const sortRaw = optString(call.args.sort);
+        const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+        const resolvedTrack = inferWebSearchTrackDefaults({
+          queryText: mergedQ,
+          scope: scopeRaw,
+          platform: platformRaw,
+          webScope: webScopeRaw,
+        });
         const query = {
-          ...(scopeRaw === "full-site" || scopeRaw === "module" || scopeRaw === "all"
-            ? { scope: scopeRaw as "full-site" | "module" | "all" }
-            : {}),
-          ...(platformRaw === "web" || platformRaw === "mobile" || platformRaw === "all"
-            ? { platform: platformRaw as "all" | "web" | "mobile" }
-            : {}),
-          ...(webScopeRaw === "full-site" ||
-          webScopeRaw === "section" ||
-          webScopeRaw === "b-end" ||
-          webScopeRaw === "all"
-            ? { webScope: webScopeRaw as "all" | "full-site" | "section" | "b-end" }
-            : {}),
+          ...(resolvedTrack.scope ? { scope: resolvedTrack.scope } : {}),
+          ...(resolvedTrack.platform ? { platform: resolvedTrack.platform } : {}),
+          ...(resolvedTrack.webScope ? { webScope: resolvedTrack.webScope } : {}),
           ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
             ? { tone: toneRaw as "all" | "light" | "dark" }
             : {}),
           ...(optString(call.args.industry) ? { industry: optString(call.args.industry) } : {}),
+          ...(optString(call.args.page_type) ? { pageType: optString(call.args.page_type) } : {}),
+          ...(optString(call.args.hero_medium)
+            ? { heroMedium: optString(call.args.hero_medium) }
+            : {}),
+          ...(optString(call.args.surface_craft)
+            ? { surfaceCraft: optString(call.args.surface_craft) }
+            : {}),
+          ...(optString(call.args.layout) ? { layout: optString(call.args.layout) } : {}),
+          ...(optString(call.args.font_style)
+            ? { fontStyle: optString(call.args.font_style) }
+            : {}),
+          ...(optString(call.args.density) ? { density: optString(call.args.density) } : {}),
+          ...(optNumber(call.args.min_score) !== undefined
+            ? { minScore: Math.round(optNumber(call.args.min_score)!) }
+            : {}),
           ...(carrierRaw === "live-page" || carrierRaw === "screenshot" || carrierRaw === "all"
             ? { carrier: carrierRaw as "all" | "live-page" | "screenshot" }
             : {}),
           ...(optString(call.args.category) ? { category: optString(call.args.category) } : {}),
           ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
           ...(optString(call.args.source_id) ? { sourceId: optString(call.args.source_id) } : {}),
-          ...(optString(call.args.q) ? { q: optString(call.args.q) } : {}),
+          ...(mergedQ ? { q: mergedQ } : {}),
           ...(sortRaw === "random" || sortRaw === "latest"
             ? { sort: sortRaw as "random" | "latest" }
             : {}),
-          limit: Math.max(1, Math.min(40, Math.round(optNumber(call.args.limit) ?? 12))),
+          limit: Math.max(1, Math.min(40, Math.round(optNumber(call.args.limit) ?? 8))),
         };
         const res =
           call.args.refresh === true
             ? await inspirationService.refreshWebInspiration(query)
-            : inspirationService.searchWebInspiration(query);
-        return call.finish({ ok: true, action, ...res });
+            : inspirationService.searchWebInspiration(query, { diversify: sortRaw !== "latest" });
+
+        // Unified Full-Site Bridge: All curated desktop full-sites now live in official Design
+        // Systems (with audited DESIGN.md + cover + fullpage screenshots). When search_web targets
+        // full-site and web-inspiration has 0 full-sites, bridge seamlessly into Design Systems so
+        // AI never hits an empty dead-end regardless of which search tool it called first.
+        const isFullSiteTarget =
+          resolvedTrack.webScope === "full-site" || resolvedTrack.scope === "full-site";
+        if (res.items.length === 0 && isFullSiteTarget) {
+          const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+          const listed = await dsStore.listWithMirror();
+          const dsTone = toneRaw === "light" || toneRaw === "dark" ? toneRaw : "all";
+          const baseDs = listed.assets.filter((item) =>
+            matchesDesignSystemFilters(
+              item,
+              {
+                ...EMPTY_DESIGN_SYSTEM_FILTERS,
+                tone: dsTone,
+              },
+              "",
+            ),
+          );
+          let rankedDs = baseDs;
+          if (mergedQ) {
+            const expanded = tokenizeAndExpandDesignQuery(mergedQ);
+            const scoredDs = baseDs
+              .map((item) => {
+                const taxTerms = taxonomyToSearchTerms(item.taxonomy);
+                const facetText = [
+                  ...(item.facets?.domain ?? []),
+                  ...(item.facets?.style ?? []),
+                  ...(item.facets?.layout ?? []),
+                  ...(item.facets?.mood ?? []),
+                  ...taxTerms,
+                ].join(" ");
+                const hit = scoreDesignCandidate(expanded, [
+                  { text: item.name, weight: 10 },
+                  {
+                    text: `${item.tags.join(" ")} ${(item.tagsEn ?? []).join(" ")} ${facetText}`,
+                    weight: 8,
+                  },
+                  {
+                    text: `${item.taxonomy?.visualSummary ?? ""} ${item.description} ${item.descriptionEn ?? ""}`,
+                    weight: 6,
+                  },
+                  { text: `${item.displayFont} ${item.bodyFont} ${item.liveUrl ?? ""}`, weight: 3 },
+                ]);
+                const axisHits = countMatchedTaxonomyAxes(mergedQ, item.taxonomy);
+                if (hit.score <= 0 && axisHits <= 0) return null;
+                let score = hit.score + axisHits * 6 + computeAestheticScoreBoost(item.taxonomy);
+                const isDark = isItemDarkTone(item);
+                if (expanded.wantsDark) score += isDark ? 6 : -4;
+                if (expanded.wantsLight) score += !isDark ? 6 : -4;
+                if (item.coverImageUrl) score += 1.5;
+                return { item, score };
+              })
+              .filter(
+                (entry): entry is { item: (typeof baseDs)[number]; score: number } =>
+                  Boolean(entry),
+              )
+              .sort((a, b) => b.score - a.score);
+            const fineDs = applyWebFineFiltersWithSoftFallback(
+              scoredDs.map((e) => e.item),
+              {
+                pageType: query.pageType,
+                heroMedium: query.heroMedium,
+                surfaceCraft: query.surfaceCraft,
+                layout: query.layout,
+                fontStyle: query.fontStyle,
+                density: query.density,
+                minScore: query.minScore,
+              },
+            );
+            const allowedIds = new Set(fineDs.items.map((i) => i.id));
+            rankedDs = diversifyRankedCandidates(
+              scoredDs.filter((e) => allowedIds.has(e.item.id)),
+              {
+                limit: query.limit,
+                getId: (e) => e.item.id,
+                getScore: (e) => e.score,
+                getGroupKey: (e) => e.item.name.split(/[·—–-]/)[0]?.trim() || e.item.id,
+                getStyleKey: (e) =>
+                  e.item.taxonomy
+                    ? `${e.item.taxonomy.tone}:${e.item.taxonomy.layout}:${e.item.taxonomy.surfaceCraft}`
+                    : isItemDarkTone(e.item)
+                      ? "dark"
+                      : "light",
+                poolKey: "design-systems-list",
+                recordRecent: !process.env.VITEST,
+                ...(process.env.VITEST ? { seed: 1 } : {}),
+              },
+            ).map((e) => e.item);
+          } else {
+            const fineDs = applyWebFineFiltersWithSoftFallback(baseDs, {
+              pageType: query.pageType,
+              heroMedium: query.heroMedium,
+              surfaceCraft: query.surfaceCraft,
+              layout: query.layout,
+              fontStyle: query.fontStyle,
+              density: query.density,
+              minScore: query.minScore,
+            });
+            rankedDs = fineDs.items.slice(0, query.limit);
+          }
+
+          if (rankedDs.length > 0) {
+            const bridgedItems = rankedDs.slice(0, query.limit).map((a) => ({
+              id: a.id,
+              designSystemId: a.id,
+              itemRef: `design-system:${a.id}`,
+              title: a.name,
+              description: a.taxonomy?.visualSummary || a.description,
+              ...(a.liveUrl ? { liveUrl: a.liveUrl } : {}),
+              ...(a.coverImageUrl ? { thumbnailUrl: a.coverImageUrl } : {}),
+              ...(a.taxonomy?.aestheticScore !== undefined
+                ? { aestheticScore: a.taxonomy.aestheticScore }
+                : {}),
+              ...(a.taxonomy
+                ? {
+                    craft: {
+                      tone: a.taxonomy.tone,
+                      pageType: a.taxonomy.pageType,
+                      heroMedium: a.taxonomy.heroMedium,
+                      layout: a.taxonomy.layout,
+                      surfaceCraft: a.taxonomy.surfaceCraft,
+                      fontStyle: a.taxonomy.fontStyle,
+                      density: a.taxonomy.density,
+                    },
+                  }
+                : {}),
+              displayFont: a.displayFont,
+              bodyFont: a.bodyFont,
+              tags: [...a.tags],
+            }));
+            const bridgedImages: MultiToolImageInput[] = [];
+            if (ctx.computer?.modelSeesImages) {
+              const topCovers = await Promise.all(
+                bridgedItems.slice(0, 3).map(async (item) => ({
+                  item,
+                  bytes: await loadDesignSystemCoverBytes(dsStore, item.thumbnailUrl),
+                })),
+              );
+              for (const entry of topCovers) {
+                if (!entry.bytes) continue;
+                const scoreBadge =
+                  entry.item.aestheticScore !== undefined ? ` · ${entry.item.aestheticScore}/9` : "";
+                bridgedImages.push({
+                  label: `${entry.item.title} (designSystemId=${entry.item.id}${scoreBadge})`,
+                  bytes: entry.bytes,
+                });
+              }
+            }
+            return call.finish(
+              await multiImageToolResult(
+                bridgedImages,
+                {
+                  ok: true,
+                  action,
+                  resolvedTrack,
+                  bridgedTo: "design_systems",
+                  bridgeNote:
+                    "Full-site desktop references are unified inside official Design Systems (DESIGN.md + cover + fullpage screenshot). Pass design_system_id directly to loom_artifact or inspect full tokens via loom_design_system(action='get', id=...).",
+                  total: rankedDs.length,
+                  items: bridgedItems,
+                },
+                Boolean(ctx.computer?.modelSeesImages),
+                { maxImages: 3, maxEdge: 768 },
+              ),
+            );
+          }
+        }
+
+        const compactItems = res.items.map((item) => formatCompactWebSearchCandidate(item));
+        const previewImages: MultiToolImageInput[] = [];
+        if (ctx.computer?.modelSeesImages) {
+          const topBytes = await Promise.all(
+            compactItems.slice(0, 4).map(async (item) => ({
+              item,
+              bytes: await loadInspirationItemImageBytes(inspirationService, {
+                kind: "web",
+                id: item.id,
+                thumbnailUrl: item.thumbnailUrl,
+              }),
+            })),
+          );
+          for (const entry of topBytes) {
+            if (!entry.bytes) continue;
+            const scoreBadge =
+              entry.item.aestheticScore !== undefined ? ` · ${entry.item.aestheticScore}/9` : "";
+            previewImages.push({
+              label: `${entry.item.title} (${entry.item.itemRef}${scoreBadge})`,
+              bytes: entry.bytes,
+            });
+          }
+        }
+        return call.finish(
+          await multiImageToolResult(
+            previewImages,
+            {
+              ok: true,
+              action,
+              resolvedTrack,
+              total: res.total,
+              ...(res.relaxedFilters?.length ? { relaxedFilters: res.relaxedFilters } : {}),
+              ...(res.filterNote ? { filterNote: res.filterNote } : {}),
+              items: compactItems,
+            },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 4, maxEdge: 768 },
+          ),
+        );
       }
 
       case "search_brand": {
@@ -429,7 +872,13 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
           ...(optString(call.args.category) ? { category: optString(call.args.category) } : {}),
           ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
           ...(optString(call.args.source_id) ? { sourceId: optString(call.args.source_id) } : {}),
-          ...(optString(call.args.q) ? { q: optString(call.args.q) } : {}),
+          ...(() => {
+            const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
+              .filter(Boolean)
+              .join(" ")
+              .trim();
+            return mergedQ ? { q: mergedQ } : {};
+          })(),
           ...(sortRaw === "random" || sortRaw === "latest"
             ? { sort: sortRaw as "random" | "latest" }
             : {}),
@@ -438,8 +887,42 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
         const res =
           call.args.refresh === true
             ? await inspirationService.refreshBrandInspiration(query)
-            : inspirationService.searchBrandInspiration(query);
-        return call.finish({ ok: true, action, ...res });
+            : inspirationService.searchBrandInspiration(query, { diversify: sortRaw !== "latest" });
+        const itemsWithRef = res.items.map((item) => ({
+          ...item,
+          itemRef: `inspiration:brand:${item.id}`,
+          liveUrl: item.liveUrl,
+          detailUrl: item.detailUrl,
+          thumbnailUrl: item.thumbnailUrl,
+        }));
+        const previewImages: MultiToolImageInput[] = [];
+        if (ctx.computer?.modelSeesImages) {
+          const topBytes = await Promise.all(
+            itemsWithRef.slice(0, 3).map(async (item) => ({
+              item,
+              bytes: await loadInspirationItemImageBytes(inspirationService, {
+                kind: "brand",
+                id: item.id,
+                thumbnailUrl: item.thumbnailUrl,
+              }),
+            })),
+          );
+          for (const entry of topBytes) {
+            if (!entry.bytes) continue;
+            previewImages.push({
+              label: `${entry.item.title} (${entry.item.itemRef}${entry.item.liveUrl ? ` · ${entry.item.liveUrl}` : ""})`,
+              bytes: entry.bytes,
+            });
+          }
+        }
+        return call.finish(
+          await multiImageToolResult(
+            previewImages,
+            { ok: true, action, ...res, items: itemsWithRef },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 3, maxEdge: 1024 },
+          ),
+        );
       }
 
       case "read_news": {

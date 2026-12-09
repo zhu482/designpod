@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import {
+  applySurgicalPatches,
+  buildSurgicalPatchPrompt,
+  parseSurgicalPatchBlocks,
+  shouldUseSurgicalPatch,
+} from "./surgical-patch.js";
+
+const SAMPLE_HTML = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <title>Aurora Coffee</title>
+  <style>
+    .hero-cta { background: #2563eb; color: #fff; padding: 12px 24px; }
+    .footer { opacity: 0.7; }
+  </style>
+</head>
+<body>
+  <header><nav>Aurora Coffee</nav></header>
+  <main>
+    <section class="hero">
+      <h1>慢烘手冲咖啡</h1>
+      <button class="hero-cta">立即选购</button>
+    </section>
+    <section class="story">
+      <h2>产地溯源</h2>
+      <p>云南保山高海拔日晒豆，保留完整果香层次。</p>
+    </section>
+  </main>
+  <footer class="footer">© 2026 Aurora Coffee</footer>
+</body>
+</html>`;
+
+describe("surgical-patch", () => {
+  it("routes targeted revisions to surgical patch and full redesigns to rewrite", () => {
+    expect(
+      shouldUseSurgicalPatch({
+        existingContent: SAMPLE_HTML,
+        editMode: "auto",
+        prompt: "把首屏按钮改成黑曜石黑色，文案改成预约品鉴",
+        format: "webpage",
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldUseSurgicalPatch({
+        existingContent: SAMPLE_HTML,
+        editMode: "auto",
+        prompt: "帮我推倒重做，换一套全新暗黑赛博风格",
+        format: "webpage",
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldUseSurgicalPatch({
+        existingContent: SAMPLE_HTML,
+        editMode: "rewrite",
+        prompt: "微调按钮颜色",
+        format: "webpage",
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldUseSurgicalPatch({
+        existingContent: "",
+        editMode: "patch",
+        prompt: "微调按钮颜色",
+        format: "webpage",
+      }),
+    ).toBe(false);
+  });
+
+  it("parses and applies multi-hunk patches while keeping untouched sections verbatim", () => {
+    const modelReply = [
+      "```",
+      "<<<SEARCH",
+      "    .hero-cta { background: #2563eb; color: #fff; padding: 12px 24px; }",
+      "===",
+      "    .hero-cta { background: #141518; color: #fff; padding: 14px 28px; border-radius: 999px; }",
+      ">>>REPLACE",
+      "",
+      "<<<SEARCH",
+      '      <button class="hero-cta">立即选购</button>',
+      "===",
+      '      <button class="hero-cta">预约品鉴</button>',
+      ">>>REPLACE",
+      "```",
+    ].join("\n");
+
+    const blocks = parseSurgicalPatchBlocks(modelReply);
+    expect(blocks).toHaveLength(2);
+
+    const applied = applySurgicalPatches(SAMPLE_HTML, blocks, "webpage");
+    expect(applied.appliedCount).toBe(2);
+    expect(applied.failedCount).toBe(0);
+    expect(applied.changed).toBe(true);
+    expect(applied.content).toContain("#141518");
+    expect(applied.content).toContain("预约品鉴");
+    // Untouched story and footer stay 100% verbatim
+    expect(applied.content).toContain("云南保山高海拔日晒豆，保留完整果香层次。");
+    expect(applied.content).toContain("© 2026 Aurora Coffee");
+  });
+
+  it("supports whitespace-resilient line matching when indentation differs slightly", () => {
+    const blocks = parseSurgicalPatchBlocks(
+      [
+        "<<<SEARCH",
+        "<h1>慢烘手冲咖啡</h1>",
+        '<button class="hero-cta">立即选购</button>',
+        "===",
+        "      <h1>单品手冲咖啡馆</h1>",
+        '      <button class="hero-cta">预约品鉴</button>',
+        ">>>REPLACE",
+      ].join("\n"),
+    );
+
+    const applied = applySurgicalPatches(SAMPLE_HTML, blocks, "webpage");
+    expect(applied.appliedCount).toBe(1);
+    expect(applied.content).toContain("单品手冲咖啡馆");
+  });
+
+  it("rejects patches that corrupt closing HTML structure", () => {
+    const blocks = parseSurgicalPatchBlocks(
+      [
+        "<<<SEARCH",
+        '  <footer class="footer">© 2026 Aurora Coffee</footer>',
+        "</body>",
+        "</html>",
+        "===",
+        "  <div>broken</div>",
+        ">>>REPLACE",
+      ].join("\n"),
+    );
+    const applied = applySurgicalPatches(SAMPLE_HTML, blocks, "webpage");
+    expect(applied.appliedCount).toBe(0);
+    expect(applied.content).toBe(SAMPLE_HTML);
+    expect(applied.failureReason).toMatch(/closing/i);
+  });
+
+  it("includes current rendered preview, reference craft red lines, and DESIGN.md context in surgical patch prompt", () => {
+    const prompt = buildSurgicalPatchPrompt({
+      format: "webpage",
+      existingContent: SAMPLE_HTML,
+      prompt: "把首屏按钮调高对比度，间距加宽 12px",
+      hasCurrentPreviewImage: true,
+      hasReferenceImages: true,
+      referenceCraftChecklist: "画布极性：light；字体气质：serif",
+      designSystemMarkdown: "# Warm Editorial\nBackground: #F8F6F2\nInk: #1A1917",
+    });
+    expect(prompt).toContain("[视觉参考上下文]");
+    expect(prompt).toContain("第 1 张附图为当前卡片的实机渲染截图");
+    expect(prompt).toContain("后续附图为目标设计系统/视觉参考图");
+    expect(prompt).toContain("画布极性：light");
+    expect(prompt).toContain("# Warm Editorial");
+  });
+});

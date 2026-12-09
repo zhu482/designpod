@@ -1530,7 +1530,185 @@ function parseDocxNumberingFormats(numberingXml: string): Map<string, boolean> {
   return numMap;
 }
 
-function extractDocxRunText(runXml: string): string {
+export interface ExtractedDocumentImage {
+  readonly zipPath: string;
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly alt: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface ExtractMarkdownOptions {
+  /**
+   * Optional callback to persist extracted DOCX embedded images and return a
+   * renderable URL (e.g. `/api/...`). When omitted or returning null/empty,
+   * images fall back to italic text placeholders `*[图片: ...]*`.
+   */
+  readonly resolveImageUrl?: (
+    image: ExtractedDocumentImage,
+  ) => Promise<string | null | undefined> | string | null | undefined;
+  /** Maximum number of unique embedded images to extract (default 50). */
+  readonly maxImages?: number;
+}
+
+const DOCX_WEB_IMAGE_MIME_BY_EXT: Readonly<Record<string, string>> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  bmp: "image/bmp",
+  avif: "image/avif",
+};
+
+interface DocxImageRef {
+  readonly token: string;
+  readonly zipPath: string;
+  readonly alt: string;
+}
+
+interface DocxStylesInfo {
+  readonly headingLevelByStyleId: ReadonlyMap<string, number>;
+  readonly quoteStyleIds: ReadonlySet<string>;
+}
+
+interface DocxParseContext {
+  readonly linkRelsMap: ReadonlyMap<string, string>;
+  readonly imageRelsMap: ReadonlyMap<string, string>;
+  readonly numOrderedMap: ReadonlyMap<string, boolean>;
+  readonly styles: DocxStylesInfo;
+  readonly imageRefs: DocxImageRef[];
+}
+
+function normalizeDocxRelTarget(target: string): string {
+  const cleaned = target.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!cleaned) return "";
+  if (cleaned.startsWith("word/")) return cleaned;
+  if (cleaned.startsWith("../")) {
+    return cleaned.replace(/^(?:\.\.\/)+/, "");
+  }
+  return `word/${cleaned.replace(/^\.\//, "")}`;
+}
+
+function headingLevelFromStyleName(raw: string): number | null {
+  const val = raw.trim();
+  if (!val) return null;
+  if (/^(?:Heading\s*1|Title|1|标题\s*1|一级标题)$/i.test(val)) return 1;
+  if (/^(?:Heading\s*2|Subtitle|2|标题\s*2|二级标题)$/i.test(val)) return 2;
+  const m = /^(?:Heading\s*|标题\s*|TOC\s*Heading\s*)([1-6])$/i.exec(val);
+  if (m?.[1]) return Number(m[1]);
+  if (/^[1-6]$/.test(val)) return Number(val);
+  if (/^三级标题$/.test(val)) return 3;
+  if (/^四级标题$/.test(val)) return 4;
+  return null;
+}
+
+function parseDocxStyles(stylesXml: string): DocxStylesInfo {
+  const rawHeading = new Map<string, number>();
+  const basedOn = new Map<string, string>();
+  const quoteStyleIds = new Set<string>();
+
+  const styleRe = /<w:style\b([^>]*)>([\s\S]*?)<\/w:style>/gi;
+  let sm: RegExpExecArray | null;
+  while ((sm = styleRe.exec(stylesXml)) !== null) {
+    const attrs = sm[1] ?? "";
+    const body = sm[2] ?? "";
+    const styleId = getXmlAttr(attrs, "w:styleId").trim();
+    if (!styleId) continue;
+
+    const nameVal = /<w:name\b[^>]*w:val="([^"]+)"/i.exec(body)?.[1] ?? "";
+    const basedVal = /<w:basedOn\b[^>]*w:val="([^"]+)"/i.exec(body)?.[1] ?? "";
+    if (basedVal) basedOn.set(styleId, basedVal);
+
+    if (/(?:quote|引用|blockquote)/i.test(styleId) || /(?:quote|引用|blockquote)/i.test(nameVal)) {
+      quoteStyleIds.add(styleId);
+    }
+
+    const outlineMatch = /<w:outlineLvl\b[^>]*w:val="(\d+)"/i.exec(body);
+    if (outlineMatch?.[1]) {
+      const lvl = Number.parseInt(outlineMatch[1], 10);
+      if (Number.isFinite(lvl) && lvl >= 0 && lvl <= 5) {
+        rawHeading.set(styleId, lvl + 1);
+        continue;
+      }
+    }
+
+    const fromName = headingLevelFromStyleName(nameVal) ?? headingLevelFromStyleName(styleId);
+    if (fromName !== null) {
+      rawHeading.set(styleId, fromName);
+    }
+  }
+
+  // Resolve basedOn inheritance (bounded depth to avoid cycles)
+  const headingLevelByStyleId = new Map<string, number>(rawHeading);
+  for (const styleId of basedOn.keys()) {
+    if (headingLevelByStyleId.has(styleId)) continue;
+    let cur = basedOn.get(styleId);
+    let hops = 0;
+    while (cur && hops < 8) {
+      const inherited = headingLevelByStyleId.get(cur);
+      if (inherited !== undefined) {
+        headingLevelByStyleId.set(styleId, inherited);
+        break;
+      }
+      if (quoteStyleIds.has(cur)) {
+        quoteStyleIds.add(styleId);
+        break;
+      }
+      cur = basedOn.get(cur);
+      hops += 1;
+    }
+  }
+
+  return { headingLevelByStyleId, quoteStyleIds };
+}
+
+function extractDocxRunInfo(
+  runXml: string,
+  ctx: DocxParseContext,
+): { text: string; images: string[]; fontSizeHalfPt: number; isBold: boolean } {
+  const images: string[] = [];
+  const registerImage = (rId: string, alt: string) => {
+    const zipPath = ctx.imageRelsMap.get(rId);
+    if (!zipPath) return;
+    const token = `LOOMDOCXIMG${ctx.imageRefs.length}TOKEN`;
+    ctx.imageRefs.push({ token, zipPath, alt });
+    images.push(token);
+  };
+
+  // Detect modern DrawingML images (<w:drawing> ... <a:blip r:embed="rIdX"/>)
+  const drawingBlocks = extractTopLevelBlocks(runXml, new Set(["w:drawing"]));
+  for (const drawing of drawingBlocks) {
+    const docPrMatch = /<wp:docPr\b([^>]*)\/?>/i.exec(drawing.xml);
+    const alt = docPrMatch?.[1]
+      ? getXmlAttr(docPrMatch[1], "descr").trim() ||
+        getXmlAttr(docPrMatch[1], "title").trim() ||
+        getXmlAttr(docPrMatch[1], "name").trim()
+      : "";
+    const blipRe = /<a:blip\b([^>]*?)\/?>/gi;
+    let bm: RegExpExecArray | null;
+    while ((bm = blipRe.exec(drawing.xml)) !== null) {
+      const attrs = bm[1] ?? "";
+      const rId = getXmlAttr(attrs, "r:embed") || getXmlAttr(attrs, "r:link");
+      if (rId) registerImage(rId, alt);
+    }
+  }
+
+  // Detect legacy VML images (<w:pict> ... <v:imagedata r:id="rIdX"/>)
+  const pictBlocks = extractTopLevelBlocks(runXml, new Set(["w:pict"]));
+  for (const pict of pictBlocks) {
+    const shapeAltMatch = /<v:shape\b([^>]*)>/i.exec(pict.xml);
+    const alt = shapeAltMatch?.[1] ? getXmlAttr(shapeAltMatch[1], "alt").trim() : "";
+    const imgDataRe = /<v:imagedata\b([^>]*?)\/?>/gi;
+    let vm: RegExpExecArray | null;
+    while ((vm = imgDataRe.exec(pict.xml)) !== null) {
+      const attrs = vm[1] ?? "";
+      const rId = getXmlAttr(attrs, "r:id") || getXmlAttr(attrs, "o:relid");
+      if (rId) registerImage(rId, alt);
+    }
+  }
+
   const parts: string[] = [];
   const tokenRe = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:br\b[^>]*\/?>|<w:tab\b[^>]*\/?>/gi;
   let tm: RegExpExecArray | null;
@@ -1543,55 +1721,129 @@ function extractDocxRunText(runXml: string): string {
       parts.push("\n");
     }
   }
-  const text = parts.join("");
-  if (!text) return "";
+  const rawText = parts.join("");
+  if (!rawText) return { text: "", images, fontSizeHalfPt: 0, isBold: false };
 
   const rPrMatch = /<w:rPr\b[^>]*>([\s\S]*?)<\/w:rPr>/i.exec(runXml);
-  if (!rPrMatch?.[1] || !text.trim()) return text;
+  if (!rPrMatch?.[1] || !rawText.trim()) {
+    return { text: rawText, images, fontSizeHalfPt: 0, isBold: false };
+  }
   const rPr = rPrMatch[1];
-  const hasBold =
-    /<w:b(?:\s+w:val="([^"]*)")?\s*\/?>/i.exec(rPr);
-  const hasItalic =
-    /<w:i(?:\s+w:val="([^"]*)")?\s*\/?>/i.exec(rPr);
+  const hasBold = /<w:b(?:\s+w:val="([^"]*)")?\s*\/?>/i.exec(rPr);
+  const hasItalic = /<w:i(?:\s+w:val="([^"]*)")?\s*\/?>/i.exec(rPr);
+  const hasStrike = /<w:strike(?:\s+w:val="([^"]*)")?\s*\/?>/i.exec(rPr);
+  const hasHighlight = /<w:highlight\b[^>]*w:val="([^"]+)"/i.exec(rPr);
+  const szMatch = /<w:sz\b[^>]*w:val="(\d+)"/i.exec(rPr);
+  const fontSizeHalfPt = szMatch?.[1] ? Number.parseInt(szMatch[1], 10) : 0;
+
   const boldOn = Boolean(hasBold && hasBold[1] !== "0" && hasBold[1] !== "false");
   const italicOn = Boolean(hasItalic && hasItalic[1] !== "0" && hasItalic[1] !== "false");
+  const strikeOn = Boolean(hasStrike && hasStrike[1] !== "0" && hasStrike[1] !== "false");
+  const highlightOn = Boolean(hasHighlight && hasHighlight[1] && hasHighlight[1] !== "none");
 
-  const lead = /^\s*/.exec(text)?.[0] ?? "";
-  const trail = /\s*$/.exec(text)?.[0] ?? "";
-  const core = text.trim();
-  if (!core) return text;
-  if (boldOn && italicOn) return `${lead}***${core}***${trail}`;
-  if (boldOn) return `${lead}**${core}**${trail}`;
-  if (italicOn) return `${lead}*${core}*${trail}`;
-  return text;
+  const lead = /^\s*/.exec(rawText)?.[0] ?? "";
+  const trail = /\s*$/.exec(rawText)?.[0] ?? "";
+  let core = rawText.trim();
+  if (!core) return { text: rawText, images, fontSizeHalfPt, isBold: boldOn };
+  if (strikeOn) core = `~~${core}~~`;
+  if (boldOn && italicOn) core = `***${core}***`;
+  else if (boldOn) core = `**${core}**`;
+  else if (italicOn) core = `*${core}*`;
+  if (highlightOn) core = `<mark>${core}</mark>`;
+  return { text: `${lead}${core}${trail}`, images, fontSizeHalfPt, isBold: boldOn };
+}
+
+function mergeAdjacentMarkdownRuns(text: string): string {
+  // Word frequently splits a single bold phrase into adjacent <w:r> elements due to rsid/spellcheck
+  return text
+    .replace(/\*\*\*\*\*\*/g, "")
+    .replace(/\*\*\*\*/g, "")
+    .replace(/~~~~/g, "")
+    .replace(/<\/mark><mark>/g, "");
+}
+
+function stripOuterBoldWrapper(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("**") && trimmed.endsWith("**") && trimmed.length > 4) {
+    const inner = trimmed.slice(2, -2);
+    if (!inner.includes("**")) return inner.trim();
+  }
+  return trimmed;
+}
+
+function inferVisualHeadingLevel(
+  text: string,
+  allRunsBold: boolean,
+  maxFontSizeHalfPt: number,
+): number | null {
+  const plain = stripOuterBoldWrapper(text).replace(/[*_~`]/g, "").trim();
+  if (!plain || plain.length < 2 || plain.length > 64 || plain.includes("\n")) return null;
+  if (/[。！？；.!;]$/.test(plain) && plain.length > 24) return null;
+
+  // Large font size: >= 18pt (36 half-pt) -> H1, >= 14pt (28 half-pt) -> H2
+  if (maxFontSizeHalfPt >= 36) return 1;
+  if (maxFontSizeHalfPt >= 28 && allRunsBold) return 2;
+
+  // Entirely bold standalone line matching common section heading patterns
+  if (allRunsBold) {
+    if (/^(?:[一二三四五六七八九十百]+[、.．\s]|第[一二三四五六七八九十0-9]+[章节部分篇])/u.test(plain)) {
+      return 2;
+    }
+    if (/^[0-9]+\.[0-9]+(?:\.[0-9]+)*[\s、.．]+\S/.test(plain)) {
+      return 3;
+    }
+    if (/^[0-9]{1,2}[、.．]\s*\S/.test(plain) && plain.length <= 42) {
+      return 2;
+    }
+  }
+  return null;
 }
 
 function formatDocxParagraph(
   pXml: string,
-  relsMap: ReadonlyMap<string, string>,
-  numOrderedMap: ReadonlyMap<string, boolean>,
+  ctx: DocxParseContext,
   inTableCell: boolean,
 ): string {
   const inlineParts: string[] = [];
+  const paragraphImages: string[] = [];
+  let maxFontSizeHalfPt = 0;
+  let nonEmptyTextRuns = 0;
+  let boldTextRuns = 0;
+
   const children = extractTopLevelBlocks(pXml, new Set(["w:r", "w:hyperlink"]));
   for (const child of children) {
     if (child.tag === "w:r") {
-      inlineParts.push(extractDocxRunText(child.xml));
+      const info = extractDocxRunInfo(child.xml, ctx);
+      if (info.images.length > 0) paragraphImages.push(...info.images);
+      if (info.text) {
+        inlineParts.push(info.text);
+        if (info.text.trim()) {
+          nonEmptyTextRuns += 1;
+          if (info.isBold) boldTextRuns += 1;
+          if (info.fontSizeHalfPt > maxFontSizeHalfPt) maxFontSizeHalfPt = info.fontSizeHalfPt;
+        }
+      }
     } else if (child.tag === "w:hyperlink") {
       const openTagEnd = child.xml.indexOf(">");
       const openAttrs = openTagEnd > 0 ? child.xml.slice(0, openTagEnd) : "";
       const rId = getXmlAttr(openAttrs, "r:id");
-      const target = rId ? relsMap.get(rId) : undefined;
+      const target = rId ? ctx.linkRelsMap.get(rId) : undefined;
       const runs = extractTopLevelBlocks(child.xml, new Set(["w:r"]));
-      const label = runs.map((r) => extractDocxRunText(r.xml)).join("").trim();
+      const labelParts: string[] = [];
+      for (const r of runs) {
+        const info = extractDocxRunInfo(r.xml, ctx);
+        if (info.images.length > 0) paragraphImages.push(...info.images);
+        if (info.text) labelParts.push(info.text);
+      }
+      const label = mergeAdjacentMarkdownRuns(labelParts.join("")).trim();
       if (label && target) inlineParts.push(`[${label}](${target})`);
       else if (label) inlineParts.push(label);
     }
   }
 
-  let text = inlineParts.join("").trim();
-  if (!text) {
-    // Check embedded image / drawing description when paragraph has no text
+  let text = mergeAdjacentMarkdownRuns(inlineParts.join("")).trim();
+  if (!text && paragraphImages.length === 0) {
+    // Fallback when a drawing has no resolved blip rId (e.g. shape/chart)
     const drawingMatch = /<wp:docPr\b([^>]*)\/?>/i.exec(pXml);
     if (drawingMatch?.[1]) {
       const desc =
@@ -1601,40 +1853,62 @@ function formatDocxParagraph(
       text = desc ? `*[图片: ${desc}]*` : "*[图片]*";
     }
   }
-  if (!text) return "";
-  if (inTableCell) return text.replace(/\s*\n\s*/g, "<br>");
-
-  const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/i.exec(pXml)?.[1] ?? "";
-  const styleVal = /<w:pStyle\b[^>]*w:val="([^"]+)"/i.exec(pPr)?.[1] ?? "";
-
-  if (/^(?:Heading1|Title|1|标题\s*1|标题1)$/i.test(styleVal)) return `# ${text}`;
-  if (/^(?:Heading2|Subtitle|2|标题\s*2|标题2)$/i.test(styleVal)) return `## ${text}`;
-  if (/^(?:Heading[3-6]|[3-6]|标题\s*[3-6]|标题[3-6])$/i.test(styleVal)) {
-    const levelMatch = /([3-6])/.exec(styleVal);
-    const hashes = "#".repeat(Number(levelMatch?.[1] ?? "3"));
-    return `${hashes} ${text}`;
+  if (!text && paragraphImages.length === 0) return "";
+  if (inTableCell) {
+    const combined = [text, ...paragraphImages].filter(Boolean).join("<br>");
+    return combined.replace(/\s*\n\s*/g, "<br>");
   }
 
-  const numPrMatch = /<w:numPr\b[^>]*>([\s\S]*?)<\/w:numPr>/i.exec(pPr);
-  if (numPrMatch?.[1]) {
-    const ilvl = Number.parseInt(
-      /<w:ilvl\b[^>]*w:val="(\d+)"/i.exec(numPrMatch[1])?.[1] ?? "0",
-      10,
-    );
-    const numId = /<w:numId\b[^>]*w:val="(\d+)"/i.exec(numPrMatch[1])?.[1] ?? "";
-    const indent = "  ".repeat(Math.max(0, Math.min(4, Number.isFinite(ilvl) ? ilvl : 0)));
-    const ordered = numOrderedMap.get(numId) ?? false;
-    return `${indent}${ordered ? "1." : "-"} ${text}`;
+  let formattedText = text;
+  if (formattedText) {
+    const pPr = /<w:pPr\b[^>]*>([\s\S]*?)<\/w:pPr>/i.exec(pXml)?.[1] ?? "";
+    const styleVal = /<w:pStyle\b[^>]*w:val="([^"]+)"/i.exec(pPr)?.[1] ?? "";
+    const directOutlineMatch = /<w:outlineLvl\b[^>]*w:val="(\d+)"/i.exec(pPr);
+    const directOutlineLevel =
+      directOutlineMatch?.[1] !== undefined
+        ? Number.parseInt(directOutlineMatch[1], 10) + 1
+        : null;
+    const numPrMatch = /<w:numPr\b[^>]*>([\s\S]*?)<\/w:numPr>/i.exec(pPr);
+
+    const explicitHeadingLevel =
+      ctx.styles.headingLevelByStyleId.get(styleVal) ??
+      headingLevelFromStyleName(styleVal) ??
+      (directOutlineLevel !== null && directOutlineLevel >= 1 && directOutlineLevel <= 6
+        ? directOutlineLevel
+        : null);
+
+    if (explicitHeadingLevel !== null) {
+      const hashes = "#".repeat(Math.max(1, Math.min(6, explicitHeadingLevel)));
+      formattedText = `${hashes} ${stripOuterBoldWrapper(formattedText)}`;
+    } else if (numPrMatch?.[1]) {
+      const ilvl = Number.parseInt(
+        /<w:ilvl\b[^>]*w:val="(\d+)"/i.exec(numPrMatch[1])?.[1] ?? "0",
+        10,
+      );
+      const numId = /<w:numId\b[^>]*w:val="(\d+)"/i.exec(numPrMatch[1])?.[1] ?? "";
+      const indent = "  ".repeat(Math.max(0, Math.min(4, Number.isFinite(ilvl) ? ilvl : 0)));
+      const ordered = ctx.numOrderedMap.get(numId) ?? false;
+      formattedText = `${indent}${ordered ? "1." : "-"} ${formattedText}`;
+    } else if (ctx.styles.quoteStyleIds.has(styleVal)) {
+      formattedText = formattedText
+        .split("\n")
+        .map((line) => `> ${line}`)
+        .join("\n");
+    } else {
+      const allRunsBold = nonEmptyTextRuns > 0 && boldTextRuns === nonEmptyTextRuns;
+      const visualHeading = inferVisualHeadingLevel(formattedText, allRunsBold, maxFontSizeHalfPt);
+      if (visualHeading !== null) {
+        formattedText = `${"#".repeat(visualHeading)} ${stripOuterBoldWrapper(formattedText)}`;
+      }
+    }
   }
 
-  return text;
+  if (paragraphImages.length === 0) return formattedText;
+  if (!formattedText) return paragraphImages.join("\n\n");
+  return `${formattedText}\n\n${paragraphImages.join("\n\n")}`;
 }
 
-function formatDocxTable(
-  tblXml: string,
-  relsMap: ReadonlyMap<string, string>,
-  numOrderedMap: ReadonlyMap<string, boolean>,
-): string {
+function formatDocxTable(tblXml: string, ctx: DocxParseContext): string {
   const trBlocks = extractTopLevelBlocks(tblXml, new Set(["w:tr"]));
   const rows: string[][] = [];
   for (const tr of trBlocks) {
@@ -1643,7 +1917,7 @@ function formatDocxTable(
     for (const tc of tcBlocks) {
       const pBlocks = extractTopLevelBlocks(tc.xml, new Set(["w:p"]));
       const cellText = pBlocks
-        .map((p) => formatDocxParagraph(p.xml, relsMap, numOrderedMap, true))
+        .map((p) => formatDocxParagraph(p.xml, ctx, true))
         .filter(Boolean)
         .join("<br>");
       rowCells.push(escapeMdCell(cellText));
@@ -1665,11 +1939,7 @@ function formatDocxTable(
   return lines.join("\n");
 }
 
-function docxDocumentToMarkdown(
-  docXml: string,
-  relsMap: ReadonlyMap<string, string>,
-  numOrderedMap: ReadonlyMap<string, boolean>,
-): string {
+function docxDocumentToMarkdown(docXml: string, ctx: DocxParseContext): string {
   const bodyMatch = /<w:body\b[^>]*>([\s\S]*?)<\/w:body>/i.exec(docXml);
   const bodyXml = bodyMatch?.[1] ?? docXml;
   const blocks = extractTopLevelBlocks(bodyXml, new Set(["w:p", "w:tbl"]));
@@ -1677,10 +1947,10 @@ function docxDocumentToMarkdown(
 
   for (const block of blocks) {
     if (block.tag === "w:tbl") {
-      const tblMd = formatDocxTable(block.xml, relsMap, numOrderedMap);
+      const tblMd = formatDocxTable(block.xml, ctx);
       if (tblMd) out.push(tblMd);
     } else if (block.tag === "w:p") {
-      const pMd = formatDocxParagraph(block.xml, relsMap, numOrderedMap, false);
+      const pMd = formatDocxParagraph(block.xml, ctx, false);
       if (pMd) out.push(pMd);
     }
   }
@@ -2002,6 +2272,7 @@ export async function extractMarkdownFromBytes(
   bytes: Uint8Array,
   fileName: string,
   mimeType?: string,
+  options?: ExtractMarkdownOptions,
 ): Promise<string> {
   const ext = fileExt(fileName);
   const mime = normalizeMime(mimeType ?? "");
@@ -2011,11 +2282,13 @@ export async function extractMarkdownFromBytes(
     const docBytes = await zip.readEntry("word/document.xml");
     if (docBytes) {
       const decoder = new TextDecoder("utf-8", { fatal: false });
-      const [relsBytes, numBytes] = await Promise.all([
+      const [relsBytes, numBytes, stylesBytes] = await Promise.all([
         zip.readEntry("word/_rels/document.xml.rels"),
         zip.readEntry("word/numbering.xml"),
+        zip.readEntry("word/styles.xml"),
       ]);
-      const relsMap = new Map<string, string>();
+      const linkRelsMap = new Map<string, string>();
+      const imageRelsMap = new Map<string, string>();
       if (relsBytes) {
         const relsXml = decoder.decode(relsBytes);
         const relRe = /<Relationship\b([^>]*?)\/?>/gi;
@@ -2024,15 +2297,106 @@ export async function extractMarkdownFromBytes(
           const attrs = rm[1] ?? "";
           const id = getXmlAttr(attrs, "Id");
           const target = getXmlAttr(attrs, "Target");
-          if (id && target && /^https?:|^mailto:/i.test(target)) {
-            relsMap.set(id, target);
+          const type = getXmlAttr(attrs, "Type");
+          if (!id || !target) continue;
+          if (/^https?:|^mailto:/i.test(target)) {
+            if (/\/image$/i.test(type)) {
+              imageRelsMap.set(id, target);
+            } else {
+              linkRelsMap.set(id, target);
+            }
+          } else if (
+            /\/image$/i.test(type) ||
+            /(?:^|\/)media\/[^/]+\.(?:png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(target)
+          ) {
+            const normalized = normalizeDocxRelTarget(target);
+            if (normalized) imageRelsMap.set(id, normalized);
           }
         }
       }
       const numOrderedMap = numBytes
         ? parseDocxNumberingFormats(decoder.decode(numBytes))
         : new Map<string, boolean>();
-      const md = docxDocumentToMarkdown(decoder.decode(docBytes), relsMap, numOrderedMap).trim();
+      const styles: DocxStylesInfo = stylesBytes
+        ? parseDocxStyles(decoder.decode(stylesBytes))
+        : { headingLevelByStyleId: new Map(), quoteStyleIds: new Set() };
+
+      const ctx: DocxParseContext = {
+        linkRelsMap,
+        imageRelsMap,
+        numOrderedMap,
+        styles,
+        imageRefs: [],
+      };
+      let md = docxDocumentToMarkdown(decoder.decode(docBytes), ctx).trim();
+
+      if (ctx.imageRefs.length > 0) {
+        const resolvedUrlByZipPath = new Map<string, string>();
+        const resolveImageUrl = options?.resolveImageUrl;
+        const maxImages = Math.max(0, options?.maxImages ?? 50);
+
+        if (resolveImageUrl && maxImages > 0) {
+          const uniqueRefs: DocxImageRef[] = [];
+          const seenPaths = new Set<string>();
+          for (const ref of ctx.imageRefs) {
+            if (seenPaths.has(ref.zipPath)) continue;
+            seenPaths.add(ref.zipPath);
+            uniqueRefs.push(ref);
+            if (uniqueRefs.length >= maxImages) break;
+          }
+
+          const MAX_SINGLE_IMAGE_BYTES = 12 * 1024 * 1024;
+          const CONCURRENCY = 4;
+          let cursor = 0;
+          const worker = async () => {
+            while (cursor < uniqueRefs.length) {
+              const ref = uniqueRefs[cursor++];
+              if (!ref) break;
+              if (/^https?:\/\//i.test(ref.zipPath)) {
+                resolvedUrlByZipPath.set(ref.zipPath, ref.zipPath);
+                continue;
+              }
+              const imgExt = fileExt(ref.zipPath);
+              const imgMime = DOCX_WEB_IMAGE_MIME_BY_EXT[imgExt];
+              if (!imgMime) continue; // Skip non-web formats (e.g. wmf/emf)
+              try {
+                const imgBytes = await zip.readEntry(ref.zipPath);
+                if (!imgBytes || imgBytes.byteLength === 0 || imgBytes.byteLength > MAX_SINGLE_IMAGE_BYTES) {
+                  continue;
+                }
+                const leafName = ref.zipPath.split("/").pop() || `image.${imgExt}`;
+                const resolved = await resolveImageUrl({
+                  zipPath: ref.zipPath,
+                  fileName: leafName,
+                  mimeType: imgMime,
+                  alt: ref.alt,
+                  bytes: imgBytes,
+                });
+                if (typeof resolved === "string" && resolved.trim()) {
+                  resolvedUrlByZipPath.set(ref.zipPath, resolved.trim());
+                }
+              } catch {
+                // Keep graceful placeholder fallback for individual image failure
+              }
+            }
+          };
+          await Promise.all(
+            Array.from({ length: Math.min(CONCURRENCY, uniqueRefs.length) }, () => worker()),
+          );
+        }
+
+        for (const ref of ctx.imageRefs) {
+          const url = resolvedUrlByZipPath.get(ref.zipPath);
+          const safeAlt = ref.alt.replace(/[\r\n]+/g, " ").replace(/[[\]]/g, "").trim();
+          const replacement = url
+            ? `![${safeAlt || "图片"}](${url})`
+            : safeAlt
+              ? `*[图片: ${safeAlt}]*`
+              : "*[图片]*";
+          md = md.replace(ref.token, replacement);
+        }
+      }
+
       if (md) return md;
     }
     return `# ${fileName}\n\n（DOCX 文档已上传，未能从压缩结构中提取正文文本）`;

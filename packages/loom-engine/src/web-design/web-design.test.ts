@@ -5,10 +5,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
-  LOOM_FONT_CATALOG,
-  LOOM_ICON_FAMILIES,
-  LOOM_MOTION_RECIPES,
   auditAiSlopSignals,
+  auditReferenceFidelity,
   buildArtDirectedVideoPrompt,
   buildEmergencyGoldenSkeletonHtml,
   classifyWebpageTrack,
@@ -17,6 +15,9 @@ import {
   hydrateLoomIconsInHtml,
   injectResolvedVideoSlotsIntoHtml,
   injectWebFontsIntoHtml,
+  LOOM_FONT_CATALOG,
+  LOOM_ICON_FAMILIES,
+  LOOM_MOTION_RECIPES,
   pickFontPairing,
   pickMatchingV4DesignSystem,
   postProcessGeneratedWebpageHtml,
@@ -222,6 +223,58 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       .panel { background: #FFFFFF; border: 1px solid rgba(20,20,19,0.08); }
     </style></head><body><h1>默衡桌案机械计时器</h1></body></html>`;
     expect(auditAiSlopSignals(cleanHtml)).toEqual([]);
+  });
+
+  it("audits reference fidelity deterministically (polarity, serif font, hairline craft, mobile shell)", () => {
+    const invertedDarkOnLightRef = `<!doctype html><html><head><style>
+      body { background-color: #0b0c10; color: #f5f5f5; font-family: Inter, sans-serif; }
+      .c1 { box-shadow: 0 24px 48px rgba(0,0,0,0.4); }
+      .c2 { box-shadow: 0 20px 36px rgba(0,0,0,0.35); }
+      .c3 { box-shadow: 0 22px 40px rgba(0,0,0,0.35); }
+      .c4 { box-shadow: 0 26px 44px rgba(0,0,0,0.35); }
+    </style></head><body><h1>Studio</h1></body></html>`;
+    const driftCodes = auditReferenceFidelity(invertedDarkOnLightRef, {
+      referenceName: "Editorial Stone",
+      tone: "light",
+      fontStyle: "serif",
+      surfaceCraft: "hairline-grid",
+    }).map((i) => i.code);
+    expect(driftCodes).toContain("ref-polarity-mismatch");
+    expect(driftCodes).toContain("ref-font-family-mismatch");
+    expect(driftCodes).toContain("ref-craft-violation");
+
+    const faithfulEditorial = `<!doctype html><html><head><style>
+      :root { --bg: #F6F4EF; }
+      body { background: var(--bg); color: #151412; font-family: Inter, sans-serif; }
+      h1 { font-family: "Instrument Serif", Georgia, serif; }
+      .cell { border-top: 1px solid rgba(21,20,18,0.12); }
+    </style></head><body><h1>Atelier</h1></body></html>`;
+    expect(
+      auditReferenceFidelity(faithfulEditorial, {
+        referenceName: "Editorial Stone",
+        tone: "light",
+        fontStyle: "serif",
+        surfaceCraft: "hairline-grid",
+      }),
+    ).toEqual([]);
+
+    const mobileUnconstrained = `<!doctype html><html><body class="bg-white"><main class="max-w-7xl">Hi</main></body></html>`;
+    expect(
+      auditReferenceFidelity(mobileUnconstrained, {
+        referenceName: "iOS Finance",
+        tone: "light",
+        surfaceScope: "mobile-screen",
+      }).map((i) => i.code),
+    ).toContain("ref-mobile-shell-missing");
+
+    const mobileConstrained = `<!doctype html><html><body class="bg-white"><main class="mx-auto max-w-[390px]">Hi</main></body></html>`;
+    expect(
+      auditReferenceFidelity(mobileConstrained, {
+        referenceName: "iOS Finance",
+        tone: "light",
+        surfaceScope: "mobile-screen",
+      }),
+    ).toEqual([]);
   });
 
   it("honors explicit preferredTier overrides (code-only / image-only / full-media) against probed capabilities", () => {
@@ -451,7 +504,8 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
         {
           id: "ref-nordic-architect",
           name: "Nordic Timber Atelier",
-          description: "Light daylight architectural portfolio with crisp editorial serif typography.",
+          description:
+            "Light daylight architectural portfolio with crisp editorial serif typography.",
           descriptionEn: "Light daylight architectural portfolio.",
           source: "https://nordic.example",
           liveUrl: "https://nordic.example",
@@ -547,7 +601,9 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       expect(dashMatch.matchedDesignSystem?.id).toBe("ref-obsidian-telemetry");
 
       // Unrelated nonsense prompt should NOT force a false positive match
-      expect(pickMatchingV4DesignSystem(summaries as never, "今天天气不错", "c-side-showcase")).toBeUndefined();
+      expect(
+        pickMatchingV4DesignSystem(summaries as never, "今天天气不错", "c-side-showcase"),
+      ).toBeUndefined();
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
     }

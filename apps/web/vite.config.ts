@@ -7,7 +7,6 @@ import {
   contentSecurityPolicyFor,
   HTML_VIEWER_PATH,
   MCP_APP_VIEWER_PATH,
-  OPENCUT_EDITOR_PREFIX,
   WINDCRAFT_EDITOR_PREFIX,
 } from "@opendesignbot/contracts/content-security-policy";
 import babel from "@rolldown/plugin-babel";
@@ -44,24 +43,6 @@ export default defineConfig(({ command, mode }) => {
   let proxyHosts: readonly string[] | true = [];
   const proxy = apiProxy(api, () => proxyHosts);
   return {
-    resolve: {
-      alias: [
-        {
-          find: "@blocksuite/icons/dist/lit.mjs",
-          replacement: path.resolve(
-            import.meta.dirname,
-            "../../packages/loom-canvas-host/node_modules/@blocksuite/icons/dist/lit.mjs",
-          ),
-        },
-        {
-          find: "@blocksuite/icons/lit",
-          replacement: path.resolve(
-            import.meta.dirname,
-            "../../packages/loom-canvas-host/src/blocksuite/icons-lit-shim.ts",
-          ),
-        },
-      ],
-    },
     build: {
       // Emit a single CSS bundle in deterministic entry order so lazy routes and component
       // `.module.css` files cannot reorder or split host overrides across chunks.
@@ -122,7 +103,6 @@ export default defineConfig(({ command, mode }) => {
             const isEmbeddedSurface =
               pathname.startsWith(COMPUTER_SCREEN_PREFIX) ||
               pathname.startsWith(WINDCRAFT_EDITOR_PREFIX) ||
-              pathname.startsWith(OPENCUT_EDITOR_PREFIX) ||
               pathname === HTML_VIEWER_PATH ||
               pathname === MCP_APP_VIEWER_PATH;
             if (isEmbeddedSurface) {

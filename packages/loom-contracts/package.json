@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./asset-taxonomy": "./src/asset-taxonomy.ts",
     "./canvas-card-meta": "./src/canvas-card-meta.ts",
     "./canvas-layout": "./src/canvas-layout.ts",
     "./design-system": "./src/design-system.ts",

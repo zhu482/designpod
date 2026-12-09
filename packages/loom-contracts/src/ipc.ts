@@ -1,3 +1,5 @@
+import type { PersonalAssetTaxonomy } from "./asset-taxonomy.js";
+
 /**
  * Loom desktop IPC contracts: canvas, projects, personal assets, media, Figma, and the collector browser.
  * The desktop IPC barrel re-exports this module so existing callers keep the same types.
@@ -324,9 +326,7 @@ export type LoomMediaProviderId = LoomBuiltInMediaProviderId | LoomDynamicCustom
 
 const DYNAMIC_CUSTOM_MEDIA_PROVIDER_RE = /^custom-(image|video|music):[a-zA-Z0-9_-]{1,64}$/;
 
-export function isDynamicCustomMediaProviderId(
-  id: string,
-): id is LoomDynamicCustomMediaProviderId {
+export function isDynamicCustomMediaProviderId(id: string): id is LoomDynamicCustomMediaProviderId {
   return DYNAMIC_CUSTOM_MEDIA_PROVIDER_RE.test(id);
 }
 
@@ -339,9 +339,7 @@ export function isCustomMediaProviderId(id: string): id is LoomCustomMediaProvid
   );
 }
 
-export function getBaseCustomMediaProviderId(
-  id: string,
-): LoomBaseCustomMediaProviderId | null {
+export function getBaseCustomMediaProviderId(id: string): LoomBaseCustomMediaProviderId | null {
   if (id === "custom-image" || id.startsWith("custom-image:")) {
     return isCustomMediaProviderId(id) ? "custom-image" : null;
   }
@@ -366,10 +364,9 @@ export function createCustomMediaProviderId(
   modality: LoomCustomMediaModality,
   suffix?: string,
 ): LoomDynamicCustomMediaProviderId {
-  const cleanSuffix = (
+  const cleanSuffix =
     suffix?.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) ||
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-  );
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   return `custom-${modality}:${cleanSuffix}`;
 }
 
@@ -652,6 +649,7 @@ export interface LoomPersonalAsset {
   readonly tags: readonly string[];
   readonly aiTags?: readonly string[] | undefined;
   readonly ocrText?: string | undefined;
+  readonly taxonomy?: PersonalAssetTaxonomy | undefined;
   readonly favorite: boolean;
   readonly rating?: number | undefined;
   readonly source: LoomPersonalAssetSource;
@@ -702,6 +700,7 @@ export interface LoomPersonalAssetCreateInput {
   readonly style?: string | undefined;
   readonly usage?: string | undefined;
   readonly tags?: readonly string[] | undefined;
+  readonly taxonomy?: PersonalAssetTaxonomy | undefined;
   readonly rating?: number | undefined;
   readonly content?: string | undefined;
   readonly base64?: string | undefined;
@@ -785,6 +784,7 @@ export interface LoomPersonalAssetPreviewAnalyzeMetadata {
   readonly usage?: string | undefined;
   readonly aiTags?: readonly string[] | undefined;
   readonly ocrText?: string | undefined;
+  readonly taxonomy?: PersonalAssetTaxonomy | undefined;
 }
 
 export interface LoomPersonalAssetPreviewAnalyzeResult {

@@ -1,14 +1,14 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
-import type { Artifact, Bot } from "@opendesignbot/contracts";
-import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
 import type {
   LoomPersonalAsset,
   LoomPersonalAssetAnalysisKind,
   LoomPersonalAssetAnalysisState,
 } from "@loom/contracts/ipc";
+import { ChatMarkdown } from "@opendesignbot/chat-ui/web";
+import type { Artifact, Bot } from "@opendesignbot/contracts";
+import { humanizeUiError, InlineFieldError } from "@opendesignbot/ui-web";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import {
   Bookmark as BookmarkCheck,
@@ -34,10 +34,10 @@ import { loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
 import { decodeArtifactBase64, downloadArtifactBytes } from "../../../lib/pages/artifact-open";
 import { useObjectUrl } from "../../../lib/pages/use-object-url";
 import { useSpaceQueries } from "../../../lib/query/query";
+import type { AssetPreviewStageMode } from "./LoomAssetPreviewModal";
 import {
   AssetEditorialCard,
   AssetIconButton,
-  type AssetPreviewStageMode,
   AssetPrimaryButton,
   AssetSecondaryButton,
   AssetTagPills,
@@ -189,7 +189,17 @@ export function LoomLibraryDetailModal({
     setRatingDraft(item.rating ?? 0);
     setPersonalText(item.textExcerpt ?? null);
 
+    const isHtmlSource =
+      item.modality === "webpage" ||
+      item.modality === "presentation" ||
+      item.mimeType === "text/html";
+    const usesDirectWorkspaceHtmlFrame =
+      isHtmlSource &&
+      item.sourceType === "workspace" &&
+      Boolean(item.previewUrl?.startsWith("/api/loom/files/agent/"));
+
     if (
+      !usesDirectWorkspaceHtmlFrame &&
       (item.sourceType === "personal" || item.sourceType === "workspace") &&
       item.previewUrl &&
       (item.modality === "code" ||
@@ -203,10 +213,16 @@ export function LoomLibraryDetailModal({
       item.mimeType !== "application/pdf"
     ) {
       let cancelled = false;
-      fetch(item.previewUrl, { credentials: "include" })
+      const fetchUrl =
+        isHtmlSource && item.previewUrl.startsWith("/api/loom/files/")
+          ? `${item.previewUrl}${item.previewUrl.includes("?") ? "&" : "?"}standalone=1`
+          : item.previewUrl;
+      fetch(fetchUrl, { credentials: "include" })
         .then((res) => (res.ok ? res.text() : ""))
         .then((text) => {
-          if (!cancelled && text) setPersonalText(text.slice(0, 120_000));
+          if (!cancelled && text) {
+            setPersonalText(isHtmlSource ? text : text.slice(0, 120_000));
+          }
         })
         .catch(() => undefined);
       return () => {
@@ -227,12 +243,10 @@ export function LoomLibraryDetailModal({
   );
   const artifactText = useMemo(() => {
     if (!artifactBytes) return null;
-    if (
-      item?.modality === "code" ||
-      item?.modality === "doc" ||
-      item?.modality === "table" ||
-      item?.mimeType === "text/html"
-    ) {
+    if (item?.mimeType === "text/html") {
+      return new TextDecoder().decode(artifactBytes);
+    }
+    if (item?.modality === "code" || item?.modality === "doc" || item?.modality === "table") {
       return new TextDecoder().decode(artifactBytes).slice(0, 60_000);
     }
     return null;
@@ -258,8 +272,16 @@ export function LoomLibraryDetailModal({
       return;
     }
     if (item.previewUrl) {
+      const isHtmlItem =
+        item.modality === "webpage" ||
+        item.modality === "presentation" ||
+        item.mimeType === "text/html";
+      const downloadHref =
+        isHtmlItem && item.previewUrl.startsWith("/api/loom/files/")
+          ? `${item.previewUrl}${item.previewUrl.includes("?") ? "&" : "?"}standalone=1&download=1`
+          : item.previewUrl;
       const a = document.createElement("a");
-      a.href = item.previewUrl;
+      a.href = downloadHref;
       a.download = item.name;
       a.click();
     }
@@ -291,11 +313,15 @@ export function LoomLibraryDetailModal({
 
   const isLoadingArtifact = item.sourceType === "artifact" && artifactQuery.isLoading;
   const isImageReady = !isLoadingArtifact && item.modality === "image" && Boolean(mediaSrc);
-  const isHtmlPreview =
-    (item.modality === "webpage" ||
-      item.modality === "presentation" ||
-      item.mimeType === "text/html") &&
-    Boolean(textBody);
+  const isHtmlItem =
+    item.modality === "webpage" ||
+    item.modality === "presentation" ||
+    item.mimeType === "text/html";
+  const isWorkspaceHtmlFrame =
+    isHtmlItem &&
+    item.sourceType === "workspace" &&
+    Boolean(mediaSrc?.startsWith("/api/loom/files/agent/"));
+  const isHtmlPreview = isHtmlItem && (isWorkspaceHtmlFrame || Boolean(textBody));
   const isRichDoc =
     !isLoadingArtifact &&
     ((item.mimeType === "application/pdf" && (Boolean(artifactBytes) || Boolean(mediaSrc))) ||
@@ -452,6 +478,18 @@ export function LoomLibraryDetailModal({
     if (item.mimeType === "application/pdf" && mediaSrc) {
       return <iframe src={mediaSrc} title={item.name} className="h-full w-full border-0" />;
     }
+    if (isWorkspaceHtmlFrame && mediaSrc) {
+      return (
+        <div className="h-full w-full">
+          <iframe
+            src={mediaSrc}
+            title={item.name}
+            sandbox="allow-scripts allow-same-origin"
+            className="h-full w-full border-0 bg-background"
+          />
+        </div>
+      );
+    }
     if (isHtmlPreview && textBody) {
       return (
         <div className="h-full w-full">
@@ -509,10 +547,7 @@ export function LoomLibraryDetailModal({
       fullscreenContent={renderStageBody(true)}
       topRightActions={
         <>
-          <AssetIconButton
-            label={starred ? t`Unstar` : t`Star`}
-            onClick={() => onToggleStar(item)}
-          >
+          <AssetIconButton label={starred ? t`Unstar` : t`Star`} onClick={() => onToggleStar(item)}>
             <Star className={`size-4 ${starred ? "fill-[#F0B699] text-warning" : ""}`} />
           </AssetIconButton>
           <AssetIconButton label={t`Download original`} onClick={() => void handleDownload()}>

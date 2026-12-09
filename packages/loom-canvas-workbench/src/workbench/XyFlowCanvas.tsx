@@ -10,6 +10,8 @@ import type { ProjectFileDragPayload } from "@loom/contracts";
 import {
   IMAGE_GENERATION_RATIOS,
   IMAGE_GENERATION_RESOLUTIONS,
+  INSPIRATION_DRAG_MIME,
+  INSPIRATION_DROP_EVENT,
   PERSONAL_ASSET_DRAG_MIME,
   PERSONAL_ASSET_DROP_EVENT,
   PROJECT_FILE_DRAG_MIME,
@@ -174,6 +176,7 @@ import type { GroupMemberGeometry } from "./canvas-group-operations";
 import {
   computeLayeredZIndices,
   getNextCycledNodeId,
+  isCanvasElementVisible,
   isCanvasShortcutBlockedElement,
 } from "./canvas-shortcuts";
 import CropEditor from "./crop/CropEditor";
@@ -466,11 +469,13 @@ function MiniMaxImageGeneratorNode({
   }, [draft.text, imageReady, instance.id, onDraftChange, primaryImage, selected]);
 
   const submit = () => {
-    if (!canSubmit) return;
+    const latestText = visualInlineEditor.flushPendingTextChange();
+    const effectiveDraft = latestText === draft.text ? draft : { ...draft, text: latestText };
+    if (generating || (!latestText.trim() && !(imageReady && Boolean(primaryImage?.path)) && effectiveDraft.attachments.length === 0)) return;
     // 把卡面此刻的草稿直接交给提交链路，避免 React Flow 节点 data 的回调闭包
     // 落后一个 render，出现“按钮已亮但提交读到旧空草稿”的假点击。
     if (imageReady && primaryImage?.path) {
-      const byPath = new Map(draft.attachments.map((attachment) => [attachment.path, attachment]));
+      const byPath = new Map(effectiveDraft.attachments.map((attachment) => [attachment.path, attachment]));
       byPath.set(primaryImage.path, {
         name: primaryImage.name || "reference.png",
         path: primaryImage.path,
@@ -478,7 +483,7 @@ function MiniMaxImageGeneratorNode({
         mimeType: "image/*",
       });
       onSend(instance, {
-        ...draft,
+        ...effectiveDraft,
         models: [selectedModel],
         attachments: [...byPath.values()],
         sourceImageId: primaryImage.id,
@@ -487,7 +492,7 @@ function MiniMaxImageGeneratorNode({
       });
       return;
     }
-    onSend(instance, { ...draft, models: [selectedModel] });
+    onSend(instance, { ...effectiveDraft, models: [selectedModel] });
   };
 
   useRegisterCascadeRunner(instance.id, {
@@ -559,6 +564,7 @@ function MiniMaxImageGeneratorNode({
     onTextChange: handleVisualDraftTextChange,
     onRemoveItem: handleVisualRemoveInline,
     indexPrefix: isZh ? "图" : "Image",
+    commitDebounceMs: 160,
   });
   const visualImageOrder = React.useMemo(() => {
     const order = new Map<string, number>();
@@ -2239,7 +2245,7 @@ function CanvasSurface({
       const isRedo = (key === "z" && event.shiftKey) || (key === "y" && !event.metaKey);
       if (!isUndo && !isRedo) return;
       const root = canvasRootRef.current;
-      if (!root || root.offsetParent === null) return;
+      if (!isCanvasElementVisible(root)) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const checkEl = target ?? active;
@@ -3562,7 +3568,7 @@ function CanvasSurface({
       if (event.key !== "Backspace" && event.key !== "Delete") return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const root = canvasRootRef.current;
-      if (!root || root.offsetParent === null) return;
+      if (!isCanvasElementVisible(root)) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const checkEl = target ?? active;
@@ -4028,7 +4034,10 @@ function CanvasSurface({
     (event: React.DragEvent) =>
       Array.from(event.dataTransfer?.types || []).some(
         (type) =>
-          type === "Files" || type === PROJECT_FILE_DRAG_MIME || type === PERSONAL_ASSET_DRAG_MIME,
+          type === "Files" ||
+          type === PROJECT_FILE_DRAG_MIME ||
+          type === PERSONAL_ASSET_DRAG_MIME ||
+          type === INSPIRATION_DRAG_MIME,
       ),
     [],
   );
@@ -4083,6 +4092,32 @@ function CanvasSurface({
                 },
               }),
             );
+        } catch {
+          /* Ignore foreign or malformed drags. */
+        }
+        return;
+      }
+      const inspirationRaw = event.dataTransfer?.getData(INSPIRATION_DRAG_MIME);
+      if (inspirationRaw) {
+        try {
+          const payload = JSON.parse(inspirationRaw);
+          if (
+            payload &&
+            (payload.kind === "media" || payload.kind === "design-system") &&
+            payload.projectId === getCanvasHostContext().projectId
+          ) {
+            window.dispatchEvent(
+              new CustomEvent(INSPIRATION_DROP_EVENT, {
+                detail: {
+                  payload,
+                  x: flow.x,
+                  y: flow.y,
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                },
+              }),
+            );
+          }
         } catch {
           /* Ignore foreign or malformed drags. */
         }
@@ -4186,10 +4221,22 @@ function CanvasSurface({
       // correctly (but confusingly) refuses to delete the newly selected card.
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const target = event.target instanceof globalThis.Node ? event.target : null;
+      const activeNodeEl = active?.closest('.react-flow__node') ?? null;
+      const targetEl = target instanceof Element ? target : target?.parentElement ?? null;
+      const targetNodeEl = targetEl?.closest('.react-flow__node') ?? null;
+      const isSameNodeControl = Boolean(
+        activeNodeEl &&
+          targetNodeEl &&
+          activeNodeEl === targetNodeEl &&
+          targetEl?.closest(
+            '.basic-text-floating-toolbar-host, .markdown-word-floating-toolbar, [role="toolbar"], .loom-card-composer',
+          ),
+      );
       if (
         active?.closest('input, textarea, select, [contenteditable="true"]') &&
         target &&
-        !active.contains(target)
+        !active.contains(target) &&
+        !isSameNodeControl
       ) {
         active.blur();
       }
@@ -4903,7 +4950,7 @@ function CanvasSurface({
       );
       const focusInside = Boolean(target && root.contains(target));
       const bodyFocus = !target || target === document.body || target === document.documentElement;
-      if (!focusInside && !pointerInside && !(bodyFocus && root.offsetParent !== null)) return;
+      if (!focusInside && !pointerInside && !(bodyFocus && isCanvasElementVisible(root))) return;
 
       const clipboard = event.clipboardData;
       if (!clipboard) return;
@@ -4965,7 +5012,7 @@ function CanvasSurface({
     const onDesignerKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
       const root = canvasRootRef.current;
-      if (!root || root.offsetParent === null) return;
+      if (!isCanvasElementVisible(root)) return;
 
       const target = event.target instanceof HTMLElement ? event.target : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -5384,7 +5431,7 @@ function CanvasSurface({
           : null;
         if (
           target?.closest(
-            'input, textarea, select, button, a, [contenteditable="true"], [role="dialog"]',
+            'input, textarea, select, button, a, [contenteditable="true"], [role="dialog"], [role="toolbar"], .basic-text-floating-toolbar-host, .markdown-word-floating-toolbar, .loom-card-composer',
           )
         )
           return;

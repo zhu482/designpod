@@ -10,10 +10,10 @@ import type {
   LoomProjectStage,
 } from "@loom/contracts/ipc";
 import { summarizeAsset } from "@loom/engine/design-system";
+import type { PresentationAspectRatio } from "@loom/engine/surgical-edits";
 import {
   editCsvTable,
   editPresentationSlide,
-  type PresentationAspectRatio,
   patchWebpageHtml,
   updateReasoningWhiteboard,
 } from "@loom/engine/surgical-edits";
@@ -527,9 +527,13 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
     }
 
     if (action === "update_reasoning") {
-      const cardId = optString(call.args.card_id);
-      if (!cardId)
-        return call.finish({ error: "card_id is required for action='update_reasoning'." });
+      const requestedCardId = optString(call.args.card_id);
+      const requestedFilePath = optString(call.args.file_path);
+      if (!requestedCardId && !requestedFilePath) {
+        return call.finish({
+          error: "Provide either card_id or file_path for action='update_reasoning'.",
+        });
+      }
       const targetProjectId = await resolveTargetProjectId(
         canvasStore,
         scoped.key,
@@ -537,7 +541,23 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
       );
       const snap = await canvasStore.getCanvasState(scoped.key, targetProjectId);
       const existingState = (snap.state ?? {}) as LoomCanvasRecord;
-      let filePath = optString(call.args.file_path) ?? findCardFilePath(existingState, cardId);
+      const normalizedReqPath = requestedFilePath?.replace(/^\/+/, "");
+      const matchedCardId =
+        requestedCardId ??
+        (normalizedReqPath
+          ? (
+              (Array.isArray(existingState.workbenchBasicNodes)
+                ? existingState.workbenchBasicNodes
+                : []) as Array<Record<string, unknown>>
+            ).find(
+              (n) =>
+                typeof n?.projectFilePath === "string" &&
+                n.projectFilePath.trim().replace(/^\/+/, "") === normalizedReqPath,
+            )?.id
+          : undefined);
+      const cardId = typeof matchedCardId === "string" ? matchedCardId : undefined;
+      let filePath =
+        requestedFilePath ?? (cardId ? findCardFilePath(existingState, cardId) : undefined);
       let existingJson = "";
       let newlyLinked = false;
       if (filePath) {
@@ -546,19 +566,38 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
         } catch {
           existingJson = "";
         }
-      } else {
+      } else if (cardId) {
         if (!findBasicNode(existingState, cardId)) {
           return call.finish({ error: `Reasoning card "${cardId}" not found on canvas.` });
         }
-        filePath = `outputs/whiteboards/${cardId}.json`;
+        filePath = `outputs/whiteboards/${cardId}.reasoning.json`;
         newlyLinked = true;
+      } else {
+        return call.finish({ error: "Unable to resolve whiteboard file_path." });
       }
+      const rawMindmap =
+        call.args.mindmap &&
+        typeof call.args.mindmap === "object" &&
+        !Array.isArray(call.args.mindmap)
+          ? (call.args.mindmap as Parameters<typeof updateReasoningWhiteboard>[1]["mindmap"])
+          : undefined;
       const updated = updateReasoningWhiteboard(existingJson, {
         addNote: rawString(call.args.add_note),
         markdown: rawString(call.args.markdown),
         title: optString(call.args.title),
+        mermaid: rawString(call.args.mermaid),
+        direction:
+          optString(call.args.direction)?.toUpperCase() === "LR"
+            ? "LR"
+            : optString(call.args.direction)?.toUpperCase() === "TD"
+              ? "TD"
+              : undefined,
         nodes: Array.isArray(call.args.nodes) ? call.args.nodes : undefined,
         edges: Array.isArray(call.args.edges) ? call.args.edges : undefined,
+        mindmap: rawMindmap,
+        appendToTopic: optString(call.args.append_to_topic),
+        branches: Array.isArray(call.args.branches) ? call.args.branches : undefined,
+        replaceBoard: call.args.replace_board === true,
       });
       await canvasStore.writeFile({
         agentId: scoped.key,
@@ -566,28 +605,36 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
         text: updated.json,
       });
       const title = optString(call.args.title);
-      const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
-        type: title || newlyLinked ? "update-card" : "touch-card",
-        id: cardId,
-        ...(title ? { title } : {}),
-        ...(newlyLinked ? { file: filePath, mime: "application/json" } : {}),
-      });
-      await notifyLoomCanvasUpdated(ctx, {
-        projectId: applied.projectId,
-        revision: applied.revision,
-        nodeIds: [cardId],
-        phase: "updated",
-      });
+      let appliedProjectId = targetProjectId;
+      let appliedRevision: number | undefined;
+      if (cardId) {
+        const applied = await applyCanvasOpOnProject(canvasStore, scoped.key, targetProjectId, {
+          type: title || newlyLinked ? "update-card" : "touch-card",
+          id: cardId,
+          ...(title ? { title } : {}),
+          ...(newlyLinked ? { file: filePath, mime: "application/json" } : {}),
+        });
+        appliedProjectId = applied.projectId;
+        appliedRevision = applied.revision;
+        await notifyLoomCanvasUpdated(ctx, {
+          projectId: applied.projectId,
+          revision: applied.revision,
+          nodeIds: [cardId],
+          phase: "updated",
+        });
+      }
       return call.finish({
         ok: true,
         action,
-        projectId: applied.projectId,
-        cardId,
+        format: "loom-whiteboard-v3",
+        projectId: appliedProjectId,
+        ...(cardId ? { cardId } : {}),
         filePath,
         notesCount: updated.notesCount,
         nodeCount: updated.nodeCount,
         edgeCount: updated.edgeCount,
-        revision: applied.revision,
+        elementCount: updated.elementCount,
+        ...(appliedRevision !== undefined ? { revision: appliedRevision } : {}),
       });
     }
 

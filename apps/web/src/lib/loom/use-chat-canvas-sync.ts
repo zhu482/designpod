@@ -521,7 +521,22 @@ export function useChatCanvasSync({
           ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
         });
       } else {
-        const text = await extractMarkdownFromBytes(spec.bytes, spec.name, spec.mimeType);
+        const docxMediaPrefix = `docx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        let docxImgSeq = 0;
+        const text = await extractMarkdownFromBytes(spec.bytes, spec.name, spec.mimeType, {
+          resolveImageUrl: isWord
+            ? async (img) => {
+                const imgExt = img.fileName.split(".").pop()?.toLowerCase() || "png";
+                const imgPath = `assets/docx-media/${docxMediaPrefix}-${++docxImgSeq}.${imgExt}`;
+                await backend.writeFile({
+                  agentId,
+                  path: imgPath,
+                  base64: bytesToBase64(img.bytes),
+                });
+                return buildLoomFileUrl(agentId, imgPath);
+              }
+            : undefined,
+        });
         if (isWord) {
           await backend.writeFile({
             agentId,

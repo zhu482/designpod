@@ -1,28 +1,30 @@
 // @vitest-environment jsdom
 
-import { act } from 'react';
-import type { Root } from 'react-dom/client';
-import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock('@xyflow/react', () => ({
-  Position: { Left: 'left', Right: 'right', Top: 'top', Bottom: 'bottom' },
+vi.mock("@xyflow/react", () => ({
+  Position: { Left: "left", Right: "right", Top: "top", Bottom: "bottom" },
   Handle: () => null,
   NodeResizer: () => null,
   useReactFlow: () => ({}),
-  useNodeId: () => 'node-test',
+  useNodeId: () => "node-test",
   useStore: (selector?: (state: { transform: [number, number, number] }) => unknown) =>
-    typeof selector === 'function' ? selector({ transform: [0, 0, 1] }) : undefined,
+    typeof selector === "function" ? selector({ transform: [0, 0, 1] }) : undefined,
 }));
 
-import { setAgentTaskSubmitter } from '../platform/agent-bridge';
-import { setCanvasHostContext } from '../platform/api-base';
-import { CanvasCompatProvider } from '../platform/canvas-compat';
-import { CanvasLocaleProvider } from '../platform/canvas-locale';
-import { CanvasUiHostProvider, type CanvasUiHost } from '../platform/ui-host';
-import { BasicCanvasNode, buildBasicCanvasNode, type BasicCanvasNodeData, type CanvasBasicNode } from './BasicCanvasNode';
-import { ImageAssetNode, buildImageNode } from './ImageAssetNode';
-import { progressiveHtmlStreamStore } from './progressive-html-morph';
+import { setAgentTaskSubmitter } from "../platform/agent-bridge";
+import { setCanvasHostContext } from "../platform/api-base";
+import { CanvasCompatProvider } from "../platform/canvas-compat";
+import { CanvasLocaleProvider } from "../platform/canvas-locale";
+import type { CanvasUiHost } from "../platform/ui-host";
+import { CanvasUiHostProvider } from "../platform/ui-host";
+import type { BasicCanvasNodeData, CanvasBasicNode } from "./BasicCanvasNode";
+import { BasicCanvasNode, buildBasicCanvasNode } from "./BasicCanvasNode";
+import { buildImageNode, ImageAssetNode } from "./ImageAssetNode";
+import { progressiveHtmlStreamStore } from "./progressive-html-morph";
 
 function createTestUiHost(): CanvasUiHost {
   return {
@@ -32,7 +34,7 @@ function createTestUiHost(): CanvasUiHost {
     renderMenu: ({ trigger }) => <>{trigger}</>,
     renderTabs: ({ items, value, onValueChange }) => (
       <div>
-        {items.map(item => (
+        {items.map((item) => (
           <button key={item.value} type="button" onClick={() => onValueChange(item.value)}>
             {item.label}
           </button>
@@ -48,42 +50,46 @@ function setComposerInputValue(
   nextValue: string,
 ) {
   if (input instanceof HTMLTextAreaElement) {
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      "value",
+    )?.set;
     setter?.call(input, nextValue);
   } else {
     input.value = nextValue;
   }
-  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function pressPlainEnter(target: HTMLElement) {
   target.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
   );
 }
 
-describe('All canvas card composers & silent submissions', () => {
+describe("All canvas card composers & silent submissions", () => {
   let container: HTMLDivElement;
   let root: Root;
   let submitSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-    setCanvasHostContext({ projectId: 'proj-test' });
-    container = document.createElement('div');
+    setCanvasHostContext({ projectId: "proj-test" });
+    container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     submitSpy = vi.fn().mockResolvedValue(undefined);
     setAgentTaskSubmitter(submitSpy as unknown as Parameters<typeof setAgentTaskSubmitter>[0]);
     vi.stubGlobal(
-      'fetch',
+      "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
-        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
-        if (url.includes('/api/canvas/state')) {
-          return new Response(
-            JSON.stringify({ ok: true, state: {}, revision: 1 }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          );
+        const url =
+          typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+        if (url.includes("/api/canvas/state")) {
+          return new Response(JSON.stringify({ ok: true, state: {}, revision: 1 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
         }
         return new Response(null, { status: 404 });
       }),
@@ -103,7 +109,7 @@ describe('All canvas card composers & silent submissions', () => {
   async function renderBasicNode(
     node: CanvasBasicNode,
     onPatch = vi.fn(),
-    onSpawnDerivedNode?: BasicCanvasNodeData['onSpawnDerivedNode'],
+    onSpawnDerivedNode?: BasicCanvasNodeData["onSpawnDerivedNode"],
   ) {
     const flowNode = buildBasicCanvasNode({
       node,
@@ -119,7 +125,7 @@ describe('All canvas card composers & silent submissions', () => {
     await act(async () => {
       root.render(
         <CanvasLocaleProvider locale="zh-CN">
-          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+          <CanvasCompatProvider requestContext={{ projectId: "proj-test" }}>
             <CanvasUiHostProvider value={uiHost}>
               <BasicCanvasNode
                 id={flowNode.id}
@@ -144,39 +150,39 @@ describe('All canvas card composers & silent submissions', () => {
     return { onPatch };
   }
 
-  it('Populated HTML webpage card spawns a new derived card on follow-up edit, forwards sourcePath, and renders no in-card version history bar', async () => {
+  it("Populated HTML webpage card spawns a new derived card on follow-up edit, forwards sourcePath, and renders no in-card version history bar", async () => {
     const htmlNode: CanvasBasicNode = {
-      id: 'page-1',
-      kind: 'page',
+      id: "page-1",
+      kind: "page",
       x: 0,
       y: 0,
       width: 640,
       height: 496,
-      title: '网页',
-      artifactFormat: 'html',
-      text: '上一轮保存的提示词',
-      projectFilePath: 'outputs/pages/canvas-web-v1.html',
+      title: "网页",
+      artifactFormat: "html",
+      text: "上一轮保存的提示词",
+      projectFilePath: "outputs/pages/canvas-web-v1.html",
       resultHistory: [
-        { projectFilePath: 'outputs/pages/canvas-web-v0.html' },
-        { projectFilePath: 'outputs/pages/canvas-web-v1.html' },
+        { projectFilePath: "outputs/pages/canvas-web-v0.html" },
+        { projectFilePath: "outputs/pages/canvas-web-v1.html" },
       ],
     };
     const onPatch = vi.fn();
-    const onSpawnDerivedNode = vi.fn(() => 'page-derived-2');
+    const onSpawnDerivedNode = vi.fn(() => "page-derived-2");
     await renderBasicNode(htmlNode, onPatch, onSpawnDerivedNode);
 
     // No in-card version history bar should render.
-    expect(container.querySelector('.canvas-result-history')).toBeNull();
+    expect(container.querySelector(".canvas-result-history")).toBeNull();
 
     const editor = container.querySelector<HTMLDivElement & { value?: string }>(
       '[data-composer-input="true"][aria-label="网页生成提示词"]',
     );
     expect(editor).not.toBeNull();
     // Stale node.text must NOT be mirrored into the card input box.
-    expect(editor!.value).toBe('');
+    expect(editor!.value).toBe("");
 
     await act(async () => {
-      setComposerInputValue(editor!, '把顶部导航改成深色风格');
+      setComposerInputValue(editor!, "把顶部导航改成深色风格");
     });
     await act(async () => {
       pressPlainEnter(editor!);
@@ -185,43 +191,43 @@ describe('All canvas card composers & silent submissions', () => {
 
     expect(onSpawnDerivedNode).toHaveBeenCalledTimes(1);
     expect(onSpawnDerivedNode).toHaveBeenCalledWith(
-      'page-1',
+      "page-1",
       expect.objectContaining({
         projectFilePath: undefined,
-        text: '把顶部导航改成深色风格',
-        generation: expect.objectContaining({ status: 'running' }),
+        text: "把顶部导航改成深色风格",
+        generation: expect.objectContaining({ status: "running" }),
       }),
     );
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
     expect(display.canvasArtifactGeneration).toMatchObject({
-      nodeId: 'page-derived-2',
-      format: 'html',
-      sourcePath: 'outputs/pages/canvas-web-v1.html',
+      nodeId: "page-derived-2",
+      format: "html",
+      sourcePath: "outputs/pages/canvas-web-v1.html",
     });
     expect(display.canvasArtifactGeneration.outputPath).toMatch(/^outputs\/pages\/canvas-web-/);
     // Card editor clears immediately and stays empty after parent state updates.
-    expect(editor!.value).toBe('');
+    expect(editor!.value).toBe("");
   });
 
-  it('Populated Text card spawns a derived card on follow-up generation without mutating original text or showing version bar', async () => {
+  it("Populated Text card spawns a derived card on follow-up generation without mutating original text or showing version bar", async () => {
     const textNode: CanvasBasicNode = {
-      id: 'text-filled-1',
-      kind: 'text',
+      id: "text-filled-1",
+      kind: "text",
       x: 0,
       y: 0,
       width: 420,
       height: 520,
-      title: '文案',
-      text: '原有正文内容',
-      textInstruction: '改得更简洁有力',
-      resultHistory: [{ text: '第一版' }, { text: '原有正文内容' }],
+      title: "文案",
+      text: "原有正文内容",
+      textInstruction: "改得更简洁有力",
+      resultHistory: [{ text: "第一版" }, { text: "原有正文内容" }],
     };
     const onPatch = vi.fn();
-    const onSpawnDerivedNode = vi.fn(() => 'text-derived-2');
+    const onSpawnDerivedNode = vi.fn(() => "text-derived-2");
     await renderBasicNode(textNode, onPatch, onSpawnDerivedNode);
 
-    expect(container.querySelector('.canvas-result-history')).toBeNull();
+    expect(container.querySelector(".canvas-result-history")).toBeNull();
     const composer = container.querySelector('[data-action-ui-id="text-generation-composer"]');
     expect(composer).not.toBeNull();
     const editor = composer!.querySelector<HTMLDivElement & { value?: string }>(
@@ -235,40 +241,40 @@ describe('All canvas card composers & silent submissions', () => {
 
     expect(onSpawnDerivedNode).toHaveBeenCalledTimes(1);
     expect(onSpawnDerivedNode).toHaveBeenCalledWith(
-      'text-filled-1',
+      "text-filled-1",
       expect.objectContaining({
-        text: '',
-        generation: expect.objectContaining({ status: 'running' }),
+        text: "",
+        generation: expect.objectContaining({ status: "running" }),
       }),
     );
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
     expect(display.canvasTextGeneration).toMatchObject({
-      nodeId: 'text-derived-2',
+      nodeId: "text-derived-2",
     });
     // Source card only clears its prompt instruction, preserving its original text.
-    expect(onPatch).toHaveBeenCalledWith('text-filled-1', { textInstruction: '' });
+    expect(onPatch).toHaveBeenCalledWith("text-filled-1", { textInstruction: "" });
   });
 
-  it('Failed empty HTML webpage card retries in-place instead of spawning a duplicate card', async () => {
+  it("Failed empty HTML webpage card retries in-place instead of spawning a duplicate card", async () => {
     const failedEmptyPage: CanvasBasicNode = {
-      id: 'page-failed-empty',
-      kind: 'page',
+      id: "page-failed-empty",
+      kind: "page",
       x: 0,
       y: 0,
       width: 640,
       height: 496,
-      title: '网页',
-      artifactFormat: 'html',
+      title: "网页",
+      artifactFormat: "html",
       generation: {
-        requestId: 'req-old-failed',
-        status: 'failed',
-        previewPath: 'outputs/pages/canvas-web-unwritten.html',
-        error: '生成超时',
+        requestId: "req-old-failed",
+        status: "failed",
+        previewPath: "outputs/pages/canvas-web-unwritten.html",
+        error: "生成超时",
       },
     };
     const onPatch = vi.fn();
-    const onSpawnDerivedNode = vi.fn(() => 'should-not-be-called');
+    const onSpawnDerivedNode = vi.fn(() => "should-not-be-called");
     await renderBasicNode(failedEmptyPage, onPatch, onSpawnDerivedNode);
 
     const editor = container.querySelector<HTMLDivElement & { value?: string }>(
@@ -276,7 +282,7 @@ describe('All canvas card composers & silent submissions', () => {
     );
     expect(editor).not.toBeNull();
     await act(async () => {
-      setComposerInputValue(editor!, '重新生成落地页');
+      setComposerInputValue(editor!, "重新生成落地页");
     });
     await act(async () => {
       pressPlainEnter(editor!);
@@ -286,20 +292,20 @@ describe('All canvas card composers & silent submissions', () => {
     expect(onSpawnDerivedNode).not.toHaveBeenCalled();
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
-    expect(display.canvasArtifactGeneration.nodeId).toBe('page-failed-empty');
+    expect(display.canvasArtifactGeneration.nodeId).toBe("page-failed-empty");
   });
 
-  it('PPT presentation card submits via canvasArtifactGeneration and clears input on Enter', async () => {
+  it("PPT presentation card submits via canvasArtifactGeneration and clears input on Enter", async () => {
     const pptNode: CanvasBasicNode = {
-      id: 'ppt-1',
-      kind: 'page',
+      id: "ppt-1",
+      kind: "page",
       x: 0,
       y: 0,
       width: 640,
       height: 496,
-      title: '演示文稿',
-      artifactFormat: 'presentation',
-      text: '旧的 PPT 提示词',
+      title: "演示文稿",
+      artifactFormat: "presentation",
+      text: "旧的 PPT 提示词",
     };
     await renderBasicNode(pptNode);
 
@@ -307,10 +313,10 @@ describe('All canvas card composers & silent submissions', () => {
       '[data-composer-input="true"][aria-label="演示文稿生成提示词"]',
     );
     expect(editor).not.toBeNull();
-    expect(editor!.value).toBe('');
+    expect(editor!.value).toBe("");
 
     await act(async () => {
-      setComposerInputValue(editor!, '制作一页 Q4 产品发布会大纲');
+      setComposerInputValue(editor!, "制作一页 Q4 产品发布会大纲");
     });
     await act(async () => {
       pressPlainEnter(editor!);
@@ -320,30 +326,49 @@ describe('All canvas card composers & silent submissions', () => {
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
     expect(display.canvasArtifactGeneration).toMatchObject({
-      nodeId: 'ppt-1',
-      format: 'presentation',
+      nodeId: "ppt-1",
+      format: "presentation",
     });
-    expect(editor!.value).toBe('');
+    expect(editor!.value).toBe("");
   });
 
-  it('Webpage card locks linked upstream chips while allowing removal of local + chips via onPatch', async () => {
+  it("Webpage card locks linked upstream chips while allowing removal of local + chips via onPatch", async () => {
     const onPatch = vi.fn();
     const onRemoveReference = vi.fn();
     const htmlNode: CanvasBasicNode = {
-      id: 'page-inline-1',
-      kind: 'page',
+      id: "page-inline-1",
+      kind: "page",
       x: 0,
       y: 0,
       width: 640,
       height: 496,
-      title: '网页',
-      artifactFormat: 'html',
+      title: "网页",
+      artifactFormat: "html",
       linkedAttachments: [
-        { sourceNodeId: 'img-src-1', name: 'hero.png', path: 'inputs/hero.png', mimeType: 'image/png', size: 1200 },
-        { sourceNodeId: 'ds-src-1', name: 'Linear Design System', path: 'inputs/design-systems/linear-DESIGN.md', mimeType: 'text/markdown', size: 800, content: '# Design' },
+        {
+          sourceNodeId: "img-src-1",
+          name: "hero.png",
+          path: "inputs/hero.png",
+          mimeType: "image/png",
+          size: 1200,
+        },
+        {
+          sourceNodeId: "ds-src-1",
+          name: "Linear Design System",
+          path: "inputs/design-systems/linear-DESIGN.md",
+          mimeType: "text/markdown",
+          size: 800,
+          content: "# Design",
+        },
       ],
       localAttachments: [
-        { sourceNodeId: '', name: 'local-ref.png', path: 'inputs/local-ref.png', mimeType: 'image/png', size: 900 },
+        {
+          sourceNodeId: "",
+          name: "local-ref.png",
+          path: "inputs/local-ref.png",
+          mimeType: "image/png",
+          size: 900,
+        },
       ],
     };
     const flowNode = buildBasicCanvasNode({
@@ -360,7 +385,7 @@ describe('All canvas card composers & silent submissions', () => {
     await act(async () => {
       root.render(
         <CanvasLocaleProvider locale="zh-CN">
-          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+          <CanvasCompatProvider requestContext={{ projectId: "proj-test" }}>
             <CanvasUiHostProvider value={uiHost}>
               <BasicCanvasNode
                 id={flowNode.id}
@@ -385,8 +410,10 @@ describe('All canvas card composers & silent submissions', () => {
 
     const composer = container.querySelector('[data-action-ui-id="webpage-generation-composer"]');
     expect(composer).not.toBeNull();
-    expect(composer!.classList.contains('loom-card-composer')).toBe(true);
-    const editor = composer!.querySelector<HTMLDivElement & { value?: string }>('[data-composer-input="true"]');
+    expect(composer!.classList.contains("loom-card-composer")).toBe(true);
+    const editor = composer!.querySelector<HTMLDivElement & { value?: string }>(
+      '[data-composer-input="true"]',
+    );
     expect(editor).not.toBeNull();
     expect(editor!.querySelectorAll('[data-inline-token-kind="image"]')).toHaveLength(2);
     expect(editor!.querySelectorAll('[data-inline-token-kind="pill"]')).toHaveLength(1);
@@ -396,42 +423,44 @@ describe('All canvas card composers & silent submissions', () => {
     expect(editor!.querySelector('button[aria-label*="Linear Design System"]')).toBeNull();
 
     // Local + chip is removable and updates localAttachments without breaking canvas edges.
-    const removeLocalBtn = editor!.querySelector<HTMLButtonElement>('button[aria-label*="local-ref.png"]');
+    const removeLocalBtn = editor!.querySelector<HTMLButtonElement>(
+      'button[aria-label*="local-ref.png"]',
+    );
     expect(removeLocalBtn).not.toBeNull();
     await act(async () => {
       removeLocalBtn!.click();
     });
-    expect(onPatch).toHaveBeenCalledWith('page-inline-1', { localAttachments: [] });
+    expect(onPatch).toHaveBeenCalledWith("page-inline-1", { localAttachments: [] });
     expect(onRemoveReference).not.toHaveBeenCalled();
   });
 
-  it('Text card shows unified CanvasCardComposer on selection (even with legacy textEntryMode edit) and submits via canvasTextGeneration', async () => {
+  it("Text card shows unified CanvasCardComposer on selection (even with legacy textEntryMode edit) and submits via canvasTextGeneration", async () => {
     const textNode: CanvasBasicNode = {
-      id: 'text-1',
-      kind: 'text',
+      id: "text-1",
+      kind: "text",
       x: 0,
       y: 0,
       width: 420,
       height: 520,
-      title: '文本',
-      textEntryMode: 'edit',
-      textInstruction: '写一段赛博朋克城市开场',
+      title: "文本",
+      textEntryMode: "edit",
+      textInstruction: "写一段赛博朋克城市开场",
     };
     const { onPatch } = await renderBasicNode(textNode);
 
-    const starter = container.querySelector('.canvas-node-starter');
+    const starter = container.querySelector(".canvas-node-starter");
     expect(starter).not.toBeNull();
-    expect(starter!.querySelector('.canvas-node-starter-title')?.textContent).toBe('空白文本');
+    expect(starter!.querySelector(".canvas-node-starter-title")?.textContent).toBe("空白文本");
     // Single-clicking the ticket card header must NOT jump into manual inline editing.
-    const starterHead = starter!.querySelector<HTMLElement>('.canvas-node-starter-head')!;
+    const starterHead = starter!.querySelector<HTMLElement>(".canvas-node-starter-head")!;
     await act(async () => {
       starterHead.click();
     });
-    expect(container.querySelector('.basic-text-inline-editor')).toBeNull();
+    expect(container.querySelector(".basic-text-inline-editor")).toBeNull();
 
     const composer = container.querySelector('[data-action-ui-id="text-generation-composer"]');
     expect(composer).not.toBeNull();
-    expect(composer!.classList.contains('loom-card-composer')).toBe(true);
+    expect(composer!.classList.contains("loom-card-composer")).toBe(true);
     const editor = container.querySelector<HTMLDivElement & { value?: string }>(
       '[data-composer-input="true"][aria-label="文本生成提示词"]',
     );
@@ -444,39 +473,44 @@ describe('All canvas card composers & silent submissions', () => {
 
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
-    expect(display.canvasTextGeneration).toMatchObject({ nodeId: 'text-1' });
+    expect(display.canvasTextGeneration).toMatchObject({ nodeId: "text-1" });
     expect(onPatch).toHaveBeenCalledWith(
-      'text-1',
-      expect.objectContaining({ textInstruction: '' }),
+      "text-1",
+      expect.objectContaining({ textInstruction: "" }),
     );
   });
 
-  it('Storyboard card shows unified CanvasCardComposer immediately on selection without requiring storyboardEntryMode and submits on Enter', async () => {
+  it("Storyboard card shows unified CanvasCardComposer immediately on selection without requiring storyboardEntryMode and submits on Enter", async () => {
     const storyboardNode: CanvasBasicNode = {
-      id: 'sb-1',
-      kind: 'storyboard',
+      id: "sb-1",
+      kind: "storyboard",
       x: 0,
       y: 0,
       width: 420,
       height: 520,
-      title: '镜头脚本',
-      storyboardPrompt: '雨水夜景镜头，低机位推镜',
+      title: "镜头脚本",
+      storyboardPrompt: "雨水夜景镜头，低机位推镜",
     };
     const { onPatch } = await renderBasicNode(storyboardNode);
 
-    const starter = container.querySelector('.canvas-node-starter');
+    const starter = container.querySelector(".canvas-node-starter");
     expect(starter).not.toBeNull();
-    expect(starter!.querySelector('.canvas-node-starter-title')?.textContent).toBe('空白镜头脚本');
+    expect(starter!.querySelector(".canvas-node-starter-title")?.textContent).toBe("空白镜头脚本");
     // Single-clicking the ticket card header must NOT jump into blank manual storyboard editing.
-    const starterHead = starter!.querySelector<HTMLElement>('.canvas-node-starter-head')!;
+    const starterHead = starter!.querySelector<HTMLElement>(".canvas-node-starter-head")!;
     await act(async () => {
       starterHead.click();
     });
-    expect(onPatch).not.toHaveBeenCalledWith('sb-1', expect.objectContaining({ storyboardEntryMode: 'edit' }));
+    expect(onPatch).not.toHaveBeenCalledWith(
+      "sb-1",
+      expect.objectContaining({ storyboardEntryMode: "edit" }),
+    );
 
-    const composer = container.querySelector('[data-action-ui-id="storyboard-generation-composer"]');
+    const composer = container.querySelector(
+      '[data-action-ui-id="storyboard-generation-composer"]',
+    );
     expect(composer).not.toBeNull();
-    expect(composer!.classList.contains('loom-card-composer')).toBe(true);
+    expect(composer!.classList.contains("loom-card-composer")).toBe(true);
     const editor = container.querySelector<HTMLDivElement & { value?: string }>(
       '[data-composer-input="true"][aria-label="分镜生成补充信息"]',
     );
@@ -490,25 +524,22 @@ describe('All canvas card composers & silent submissions', () => {
     expect(submitSpy).toHaveBeenCalledTimes(1);
     const [, display] = submitSpy.mock.calls[0]!;
     expect(display.canvasTextGeneration).toMatchObject({
-      nodeId: 'sb-1',
-      outputKind: 'storyboard',
+      nodeId: "sb-1",
+      outputKind: "storyboard",
     });
-    expect(onPatch).toHaveBeenCalledWith(
-      'sb-1',
-      expect.objectContaining({ storyboardPrompt: '' }),
-    );
+    expect(onPatch).toHaveBeenCalledWith("sb-1", expect.objectContaining({ storyboardPrompt: "" }));
   });
 
-  it('Image follow-up card invokes direct image onGenerate (never main chat) and clears promptDraft', async () => {
+  it("Image follow-up card invokes direct image onGenerate (never main chat) and clears promptDraft", async () => {
     const onGenerate = vi.fn().mockResolvedValue(undefined);
     const flowNode = buildImageNode({
       image: {
-        id: 'img-1',
-        name: 'cat.png',
-        src: '/api/loom/agents/chief/files?path=cat.png',
+        id: "img-1",
+        name: "cat.png",
+        src: "/api/loom/agents/chief/files?path=cat.png",
         x: 0,
         y: 0,
-        status: 'ready',
+        status: "ready",
       },
       callbacks: {
         onReplace: vi.fn(),
@@ -532,7 +563,7 @@ describe('All canvas card composers & silent submissions', () => {
     await act(async () => {
       root.render(
         <CanvasLocaleProvider locale="zh-CN">
-          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+          <CanvasCompatProvider requestContext={{ projectId: "proj-test" }}>
             <CanvasUiHostProvider value={uiHost}>
               <ImageAssetNode
                 id={flowNode.id}
@@ -561,7 +592,7 @@ describe('All canvas card composers & silent submissions', () => {
     expect(editor).not.toBeNull();
 
     await act(async () => {
-      setComposerInputValue(editor!, '给小猫加一副墨镜');
+      setComposerInputValue(editor!, "给小猫加一副墨镜");
     });
     await act(async () => {
       pressPlainEnter(editor!);
@@ -570,14 +601,14 @@ describe('All canvas card composers & silent submissions', () => {
     });
 
     expect(onGenerate).toHaveBeenCalledWith(
-      'img-1',
-      expect.objectContaining({ prompt: '给小猫加一副墨镜' }),
+      "img-1",
+      expect.objectContaining({ prompt: "给小猫加一副墨镜" }),
     );
     expect(submitSpy).not.toHaveBeenCalled();
-    expect(editor!.value).toBe('');
+    expect(editor!.value).toBe("");
   });
 
-  it('Image follow-up composer shows contextual placeholder cleanly in single-image mode and prepends current image as 图1 when other image refs exist', async () => {
+  it("Image follow-up composer shows contextual placeholder cleanly in single-image mode and prepends current image as 图1 when other image refs exist", async () => {
     const callbacks = {
       onReplace: vi.fn(),
       onDownload: vi.fn(),
@@ -596,13 +627,13 @@ describe('All canvas card composers & silent submissions', () => {
     };
     const singleNode = buildImageNode({
       image: {
-        id: 'img-single',
-        name: 'cat.png',
-        path: 'assets/cat.png',
-        src: '/api/loom/agents/chief/files?path=assets/cat.png',
+        id: "img-single",
+        name: "cat.png",
+        path: "assets/cat.png",
+        src: "/api/loom/agents/chief/files?path=assets/cat.png",
         x: 0,
         y: 0,
-        status: 'ready',
+        status: "ready",
       },
       callbacks,
     });
@@ -611,7 +642,7 @@ describe('All canvas card composers & silent submissions', () => {
     await act(async () => {
       root.render(
         <CanvasLocaleProvider locale="zh-CN">
-          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+          <CanvasCompatProvider requestContext={{ projectId: "proj-test" }}>
             <CanvasUiHostProvider value={uiHost}>
               <ImageAssetNode
                 id={singleNode.id}
@@ -634,27 +665,29 @@ describe('All canvas card composers & silent submissions', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    const singleComposer = container.querySelector('[data-action-ui-id="image-asset-prompt-composer"]');
+    const singleComposer = container.querySelector(
+      '[data-action-ui-id="image-asset-prompt-composer"]',
+    );
     expect(singleComposer).not.toBeNull();
-    expect(singleComposer!.textContent).toContain('基于当前图片修改或继续生成…');
+    expect(singleComposer!.textContent).toContain("基于当前图片修改或继续生成…");
     expect(singleComposer!.querySelectorAll('[data-inline-token-kind="image"]')).toHaveLength(0);
 
     const multiNode = buildImageNode({
       image: {
-        id: 'img-multi',
-        name: 'cat.png',
-        path: 'assets/cat.png',
-        src: '/api/loom/agents/chief/files?path=assets/cat.png',
+        id: "img-multi",
+        name: "cat.png",
+        path: "assets/cat.png",
+        src: "/api/loom/agents/chief/files?path=assets/cat.png",
         x: 0,
         y: 0,
-        status: 'ready',
+        status: "ready",
       },
       linkedAttachments: [
         {
-          sourceNodeId: 'img-ref-1',
-          name: 'sunglasses.png',
-          path: 'assets/sunglasses.png',
-          mimeType: 'image/png',
+          sourceNodeId: "img-ref-1",
+          name: "sunglasses.png",
+          path: "assets/sunglasses.png",
+          mimeType: "image/png",
           size: 1200,
         },
       ],
@@ -664,7 +697,7 @@ describe('All canvas card composers & silent submissions', () => {
     await act(async () => {
       root.render(
         <CanvasLocaleProvider locale="zh-CN">
-          <CanvasCompatProvider requestContext={{ projectId: 'proj-test' }}>
+          <CanvasCompatProvider requestContext={{ projectId: "proj-test" }}>
             <CanvasUiHostProvider value={uiHost}>
               <ImageAssetNode
                 id={multiNode.id}
@@ -687,45 +720,142 @@ describe('All canvas card composers & silent submissions', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    const multiComposer = container.querySelector('[data-action-ui-id="image-asset-prompt-composer"]');
-    const chips = Array.from(multiComposer!.querySelectorAll<HTMLElement>('[data-inline-token-kind="image"]'));
+    const multiComposer = container.querySelector(
+      '[data-action-ui-id="image-asset-prompt-composer"]',
+    );
+    const chips = Array.from(
+      multiComposer!.querySelectorAll<HTMLElement>('[data-inline-token-kind="image"]'),
+    );
     expect(chips).toHaveLength(2);
-    expect(chips[0]?.textContent).toContain('图1');
+    expect(chips[0]?.textContent).toContain("图1");
     expect(chips[0]?.querySelector('[title*="当前图片"]')).not.toBeNull();
     expect(chips[0]?.querySelector('button[aria-label*="cat.png"]')).toBeNull();
-    expect(chips[1]?.textContent).toContain('图2');
+    expect(chips[1]?.textContent).toContain("图2");
     expect(chips[1]?.querySelector('button[aria-label*="sunglasses.png"]')).toBeNull();
   });
 
-  it('shows subtle streaming border and bottom pill while progressive HTML streams', async () => {
+  it("shows subtle streaming border and bottom pill while progressive HTML streams", async () => {
     const streamingPage: CanvasBasicNode = {
-      id: 'page-streaming-1',
-      kind: 'page',
+      id: "page-streaming-1",
+      kind: "page",
       x: 0,
       y: 0,
       width: 640,
       height: 496,
-      title: '慢屿咖啡',
-      artifactFormat: 'html',
+      title: "慢屿咖啡",
+      artifactFormat: "html",
       generation: {
-        requestId: 'req-stream-1',
-        status: 'running',
-        previewPath: 'outputs/pages/stream-test.html',
+        requestId: "req-stream-1",
+        status: "running",
+        previewPath: "outputs/pages/stream-test.html",
       },
     };
     progressiveHtmlStreamStore.pushHtml(
-      'page-streaming-1',
-      '<html><body><main><h1>把日子慢慢冲开</h1></main></body></html>',
+      "page-streaming-1",
+      "<html><body><main><h1>把日子慢慢冲开</h1></main></body></html>",
     );
     try {
       await renderBasicNode(streamingPage);
-      const frame = container.querySelector<HTMLElement>('.basic-output-frame');
-      const pill = container.querySelector<HTMLElement>('.basic-output-stream-pill');
-      expect(frame?.dataset.streaming).toBe('true');
+      const frame = container.querySelector<HTMLElement>(".basic-output-frame");
+      const pill = container.querySelector<HTMLElement>(".basic-output-stream-pill");
+      expect(frame?.dataset.streaming).toBe("true");
       expect(pill).not.toBeNull();
       expect(pill?.textContent?.trim().length).toBeGreaterThan(0);
     } finally {
-      progressiveHtmlStreamStore.clear('page-streaming-1');
+      progressiveHtmlStreamStore.clear("page-streaming-1");
+    }
+  });
+
+  it("shows non-blocking polish pill and compact version switcher on unlocked versioned page card", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+        if (url.includes("/api/canvas/state")) {
+          return new Response(JSON.stringify({ ok: true, state: {}, revision: 1 }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (init?.method === "HEAD" && url.includes("landing.html")) {
+          return new Response(null, { status: 200, headers: { etag: '"v2"' } });
+        }
+        if (url.includes(".loom/versions/page-v/v1.html")) {
+          return new Response("<html><body><h1>Version 1</h1></body></html>", { status: 200 });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+
+    const versionedPage: CanvasBasicNode = {
+      id: "page-v",
+      kind: "page",
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: "品牌官网",
+      artifactFormat: "html",
+      projectFilePath: "outputs/pages/landing.html",
+      activeVersionId: "v2",
+      resultHistory: [
+        {
+          id: "v1",
+          version: 1,
+          label: "初始生成",
+          projectFilePath: ".loom/versions/page-v/v1.html",
+        },
+        {
+          id: "v2",
+          version: 2,
+          label: "视觉自动精修",
+          summary: "自动优化 2 处视觉细节",
+          projectFilePath: ".loom/versions/page-v/v2.html",
+        },
+      ],
+    };
+    const onPatch = vi.fn();
+    progressiveHtmlStreamStore.pushPolishingStatus("page-v", "正在自动精修细节…", "working");
+    try {
+      await renderBasicNode(versionedPage, onPatch);
+      // Let HEAD preview probe resolve
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(container.querySelector(".canvas-result-history")).toBeNull();
+      const polishPill = container.querySelector<HTMLElement>(
+        '.basic-output-stream-pill[data-polish-phase="working"]',
+      );
+      expect(polishPill?.textContent).toContain("正在自动精修细节…");
+
+      const versionTrigger = container.querySelector<HTMLButtonElement>(
+        ".basic-output-version-trigger",
+      );
+      expect(versionTrigger).not.toBeNull();
+      expect(versionTrigger?.textContent).toContain("v2");
+
+      await act(async () => {
+        versionTrigger!.click();
+      });
+      const menuItems = Array.from(
+        container.querySelectorAll<HTMLButtonElement>(".basic-output-version-item"),
+      );
+      expect(menuItems).toHaveLength(2);
+      expect(menuItems[0]?.textContent).toContain("v2 · 视觉自动精修");
+      expect(menuItems[1]?.textContent).toContain("v1 · 初始生成");
+
+      await act(async () => {
+        menuItems[1]!.click();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onPatch).toHaveBeenCalledWith("page-v", { activeVersionId: "v1" });
+      expect(container.querySelector(".basic-output-variants-trigger")).toBeNull();
+    } finally {
+      progressiveHtmlStreamStore.clearPolishingStatus("page-v");
     }
   });
 });

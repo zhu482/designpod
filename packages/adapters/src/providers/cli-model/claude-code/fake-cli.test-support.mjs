@@ -149,6 +149,7 @@ async function chat() {
   };
 
   switch (scenario) {
+    case "built-in-tools":
     case "slow-reply":
     case "late-error":
     case "lost-session":

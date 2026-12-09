@@ -32,6 +32,7 @@ import type {
 } from "@loom/contracts/ipc";
 import { withAdvisoryFileLock } from "./atomic-fs.js";
 import { isDynamicRecord, isMissingFileError, isPathInside } from "./fs-utils.js";
+import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 import {
   applyProjectMetaPatch,
   createDefaultProjectMeta,
@@ -41,7 +42,6 @@ import {
   summarizeProjectMeta,
   writeProjectMetaFile,
 } from "./project-meta.js";
-import { isLoomZhLocale, pickLoomText } from "./locale-utils.js";
 import {
   cleanDisplayFileName,
   enrichWorkspaceFiles,
@@ -1480,7 +1480,11 @@ export class LoomPathForbiddenError extends Error {
   constructor(message?: string, locale?: string | null) {
     super(
       message ??
-        pickLoomText(locale, "拒绝访问工作区以外的路径", "Access denied to paths outside the workspace"),
+        pickLoomText(
+          locale,
+          "拒绝访问工作区以外的路径",
+          "Access denied to paths outside the workspace",
+        ),
     );
     this.name = "LoomPathForbiddenError";
   }
@@ -1896,10 +1900,7 @@ function enqueueAiCanvasAction(
   };
 }
 
-function parseDelimitedTextToTableData(
-  raw: string,
-  locale?: string | null,
-): LoomCanvasRecord {
+function parseDelimitedTextToTableData(raw: string, locale?: string | null): LoomCanvasRecord {
   const colPrefix = pickLoomText(locale, "列", "Column");
   const text = raw.replace(/^\uFEFF/, "").trim();
   if (!text) return { columns: [`${colPrefix} 1`, `${colPrefix} 2`], rows: [["", ""]] };
@@ -2101,7 +2102,13 @@ export function applyQueuedOp(
       text: typeof rawOp.text === "string" ? rawOp.text : "",
       ...(file ? { projectFilePath: file, sourceMime: "text/markdown" } : {}),
       ...(status === "generating"
-        ? { generation: buildGenerationRecord(id, "generating", { statusText, baseText: "", locale }) }
+        ? {
+            generation: buildGenerationRecord(id, "generating", {
+              statusText,
+              baseText: "",
+              locale,
+            }),
+          }
         : status === "failed"
           ? { generation: buildGenerationRecord(id, "failed", { error: errorText, locale }) }
           : {}),
@@ -2192,9 +2199,7 @@ export function applyQueuedOp(
             status: "running",
             aspect: validAspect || (typeof prevTask.aspect === "string" ? prevTask.aspect : "16:9"),
             createdAt: typeof prevTask.createdAt === "number" ? prevTask.createdAt : Date.now(),
-            progress: [
-              statusText || pickLoomText(locale, "正在生成视频…", "Generating video..."),
-            ],
+            progress: [statusText || pickLoomText(locale, "正在生成视频…", "Generating video...")],
           };
         } else if (status === "failed") {
           updated.status = "failed";
@@ -2307,6 +2312,26 @@ export function applyQueuedOp(
         if (status === "done" || file) {
           updated = omitRecordKey(updated, "generation");
         }
+      }
+
+      if (isDynamicRecord(rawOp.versionEntry)) {
+        const entry = toCanvasRecord(rawOp.versionEntry);
+        const entryId = typeof entry.id === "string" ? entry.id.trim() : "";
+        const entryPath =
+          typeof entry.projectFilePath === "string" ? entry.projectFilePath.trim() : "";
+        if (entryId && entryPath) {
+          const prevHistory = Array.isArray(updated.resultHistory)
+            ? updated.resultHistory.filter((r): r is LoomCanvasRecord => isDynamicRecord(r))
+            : [];
+          const withoutDup = prevHistory.filter(
+            (r) => r.id !== entryId && r.projectFilePath !== entryPath,
+          );
+          updated.resultHistory = [...withoutDup, entry].slice(-20);
+          updated.activeVersionId = entryId;
+        }
+      }
+      if (typeof rawOp.activeVersionId === "string" && rawOp.activeVersionId.trim()) {
+        updated.activeVersionId = rawOp.activeVersionId.trim();
       }
       return updated;
     });
@@ -2948,8 +2973,7 @@ export function applyQueuedOp(
                 id: taskId,
                 status: "failed",
                 aspect: validAspect,
-                error:
-                  errorText || pickLoomText(locale, "视频生成失败", "Video generation failed"),
+                error: errorText || pickLoomText(locale, "视频生成失败", "Video generation failed"),
                 createdAt: Date.now(),
               },
             }

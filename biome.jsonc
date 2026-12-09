@@ -24,7 +24,8 @@
       "!**/*.astro",
       "!**/apps/www/.astro",
       "!**/apps/www/.vercel",
-      "!**/apps/www/**/*.{css,json,mjs}"
+      "!**/apps/www/**/*.{css,json,mjs}",
+      "!**/packages/loom-canvas-host/src/whiteboard/drawnix.vendor.css"
     ]
   },
   "plugins": [

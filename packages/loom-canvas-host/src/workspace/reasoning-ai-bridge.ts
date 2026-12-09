@@ -1,11 +1,11 @@
 import type { LoomCanvasReadTextResult } from "@loom/contracts/ipc";
+import { buildLoomFileUrl } from "../ipc-transport";
+import { pickLocaleText } from "../locale-utils";
 import {
   exportActiveReasoningForAi,
   parseReasoningFileEnvelope,
   reasoningDisplayName,
-} from "../blocksuite";
-import { buildLoomFileUrl } from "../ipc-transport";
-import { pickLocaleText } from "../locale-utils";
+} from "../whiteboard";
 import { formatReasoningChatTag, parseReasoningTagFilePath } from "./chat-tags";
 
 export { formatReasoningChatTag, parseReasoningTagFilePath };

@@ -166,11 +166,15 @@
   padding: 0 !important;
 }
 
-/* When docked inside the canvas floating wrapper, float the external focus capsule 8px ABOVE the card/composer top-left */
-.rk-canvas-floating-composer--docked [data-testid="composer-top-strip"] {
+/* When collapsed on canvas, float external focus capsules 8px ABOVE the composer top-left on a single row */
+.rk-canvas-floating-composer--docked:not(.rk-canvas-floating-composer--expanded):not(
+    .rk-canvas-floating-composer--right-card
+  )
+  [data-testid="composer-top-strip"] {
   position: absolute;
   bottom: 100%;
   left: 4px;
+  right: 4px;
   margin-bottom: 8px;
   padding-inline: 0;
   z-index: 30;
@@ -180,13 +184,78 @@
   will-change: transform;
 }
 
-.rk-canvas-floating-composer--docked [data-testid="composer-top-strip"] > * {
+.rk-canvas-floating-composer--docked:not(.rk-canvas-floating-composer--expanded):not(
+    .rk-canvas-floating-composer--right-card
+  )
+  [data-testid="composer-top-strip"]
+  > * {
   pointer-events: auto;
 }
 
-/* When the mini-chat drawer above the composer is expanded, inset the floating focus capsule smoothly inside the card edge */
-.rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"] {
-  transform: translate3d(8px, 0, 0);
+/* When expanded (bottom drawer or right panel), dock focus/selection chips inline inside the top of the composer bar so they never overlap transcript text or thinking indicators */
+.rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"],
+.rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] {
+  position: static;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  margin: 0;
+  padding: 10px 16px 2px;
+  z-index: auto;
+  pointer-events: auto;
+  transform: none;
+  will-change: auto;
+}
+
+.rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] {
+  padding: 9px 14px 1px;
+}
+
+.rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"] > span,
+.rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] > span,
+.rk-canvas-floating-composer--expanded [data-testid="focused-card-chip-overflow"],
+.rk-canvas-floating-composer--right-card [data-testid="focused-card-chip-overflow"] {
+  height: 26px;
+  padding-inline: 10px;
+  background: #f4f5f7;
+  border-color: rgba(20, 21, 24, 0.06);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"] > span:hover,
+.rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] > span:hover,
+.rk-canvas-floating-composer--expanded [data-testid="focused-card-chip-overflow"]:hover,
+.rk-canvas-floating-composer--right-card [data-testid="focused-card-chip-overflow"]:hover {
+  background: #eceef2;
+}
+
+.dark .rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"] > span,
+.dark .rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] > span,
+.dark .rk-canvas-floating-composer--expanded [data-testid="focused-card-chip-overflow"],
+.dark .rk-canvas-floating-composer--right-card [data-testid="focused-card-chip-overflow"] {
+  background: var(--muted);
+  border-color: var(--border);
+}
+
+.dark .rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"] > span:hover,
+.dark .rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] > span:hover,
+.dark .rk-canvas-floating-composer--expanded [data-testid="focused-card-chip-overflow"]:hover,
+.dark .rk-canvas-floating-composer--right-card [data-testid="focused-card-chip-overflow"]:hover {
+  background: var(--accent);
+}
+
+.rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"] > span button,
+.rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] > span button {
+  width: 16px;
+  margin-left: 2px;
+  opacity: 0.65;
+}
+
+.rk-canvas-floating-composer--expanded [data-testid="composer-top-strip"] > span button:hover,
+.rk-canvas-floating-composer--right-card [data-testid="composer-top-strip"] > span button:hover {
+  opacity: 1;
 }
 
 /* When docked inside the expanded mini-chat window, merge composer seamlessly into the card footer (zero inner box!) */
@@ -221,9 +290,24 @@
   border-radius: 17px 17px 0 0 !important;
 }
 
-/* Compact transcript spacing inside the 620px canvas mini-chat window (focus capsule floats above composer, no blank bottom reserve) */
+/* Transcript spacing inside the canvas mini-chat window with generous bottom scroll cushion and soft fade edge */
 .rk-canvas-mini-transcript {
   contain: layout paint style;
+}
+
+.rk-canvas-mini-transcript::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 18px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--card) 94%, transparent) 0%,
+    transparent 100%
+  );
 }
 
 /* Right-side tall floating panel mode: let transcript fill the full vertical height smoothly */
@@ -236,9 +320,10 @@
 
 .rk-canvas-floating-dock--right .rk-canvas-mini-transcript [data-testid="transcript"] {
   padding-top: 12px !important;
-  padding-bottom: 12px !important;
+  padding-bottom: 36px !important;
   padding-left: 14px !important;
   padding-right: 14px !important;
+  scroll-padding-bottom: 36px !important;
 }
 
 /* Balanced asymmetric conversation width in right-floating panels: generous reading width with breathing room */
@@ -246,16 +331,24 @@
   max-width: 90% !important;
 }
 
-.rk-canvas-floating-dock--right .rk-canvas-mini-transcript .justify-start > [data-testid="message-bubble-frame"] {
+.rk-canvas-floating-dock--right
+  .rk-canvas-mini-transcript
+  .justify-start
+  > [data-testid="message-bubble-frame"] {
   max-width: 90% !important;
 }
 
-.rk-canvas-floating-dock--right .rk-canvas-mini-transcript .justify-end > [data-testid="message-bubble-frame"] {
+.rk-canvas-floating-dock--right
+  .rk-canvas-mini-transcript
+  .justify-end
+  > [data-testid="message-bubble-frame"] {
   max-width: 82% !important;
 }
 
 /* Float hover action rail neatly below the bubble edge so it never covers text or steals side gutter */
-.rk-canvas-floating-dock--right .rk-canvas-mini-transcript [data-testid="message-hover-rail"]:not([data-compact="false"]) {
+.rk-canvas-floating-dock--right
+  .rk-canvas-mini-transcript
+  [data-testid="message-hover-rail"]:not([data-compact="false"]) {
   top: calc(100% + 4px) !important;
   inset-inline-start: 0 !important;
   inset-inline-end: auto !important;
@@ -269,12 +362,18 @@
   box-shadow: 0 2px 10px rgba(20, 21, 24, 0.08) !important;
 }
 
-.rk-canvas-floating-dock--right .rk-canvas-mini-transcript .justify-end [data-testid="message-hover-rail"]:not([data-compact="false"]) {
+.rk-canvas-floating-dock--right
+  .rk-canvas-mini-transcript
+  .justify-end
+  [data-testid="message-hover-rail"]:not([data-compact="false"]) {
   inset-inline-start: auto !important;
   inset-inline-end: 0 !important;
 }
 
-.dark .rk-canvas-floating-dock--right .rk-canvas-mini-transcript [data-testid="message-hover-rail"]:not([data-compact="false"]) {
+.dark
+  .rk-canvas-floating-dock--right
+  .rk-canvas-mini-transcript
+  [data-testid="message-hover-rail"]:not([data-compact="false"]) {
   border-color: rgba(255, 255, 255, 0.12) !important;
   background: rgba(28, 28, 32, 0.92) !important;
 }
@@ -310,11 +409,11 @@
 
 .rk-canvas-mini-transcript [data-testid="transcript"] {
   padding-top: 10px !important;
-  padding-bottom: 12px !important;
+  padding-bottom: 36px !important;
   padding-left: 16px !important;
   padding-right: 16px !important;
   scroll-padding-top: 10px !important;
-  scroll-padding-bottom: 12px !important;
+  scroll-padding-bottom: 36px !important;
 }
 
 /* Left-side Floating Project Files Drawer (docked right beside the left vertical toolbar, equal top/bottom margins; keep GPU texture warm via inert without visibility eviction) */
@@ -472,8 +571,16 @@
   overflow: hidden;
 }
 
-.rk-loom-canvas-host[hidden] {
-  display: none !important;
+.rk-loom-canvas-host[hidden],
+.rk-loom-detail-pane[hidden] {
+  display: flex !important;
+  position: absolute !important;
+  inset: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  content-visibility: hidden !important;
+  contain: strict !important;
+  z-index: -1 !important;
 }
 
 .rk-loom-detail-pane {
@@ -483,6 +590,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
+  z-index: 1;
   overflow: hidden;
   background: transparent;
 }
@@ -499,7 +607,8 @@
   flex-shrink: 0;
 }
 
-.rk-loom-root .loom-detail-header.loom-web-unified-header {
+.rk-loom-root .loom-detail-header.loom-web-unified-header,
+.rk-loom-root .loom-detail-header.loom-doc-unified-header {
   height: 44px;
   padding: 0 16px;
   justify-content: center;
@@ -508,7 +617,8 @@
 }
 
 .rk-loom-root .loom-detail-header.loom-ppt-unified-header,
-.rk-loom-root .loom-detail-header.loom-video-header {
+.rk-loom-root .loom-detail-header.loom-video-header,
+.rk-loom-root .loom-detail-header.loom-wb-unified-header {
   height: 44px;
   padding: 0 16px;
   display: grid;
@@ -524,9 +634,15 @@
   background: rgba(26, 27, 31, 0.85);
 }
 
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-doc-unified-header {
+  background: var(--card, #1e2025);
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
 :root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-web-unified-header,
 :root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-ppt-unified-header,
-:root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-video-header {
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-video-header,
+:root[data-theme="dark"] .rk-loom-root .loom-detail-header.loom-wb-unified-header {
   background: var(--background, #121316);
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
@@ -895,7 +1011,7 @@
   position: relative;
 }
 
-.rk-loom-detail-pane .loom-bs-doc-mount,
+.rk-loom-detail-pane .loom-doc-scroll-area,
 .rk-loom-detail-pane .loom-detail-raw-wrap,
 .rk-loom-detail-pane .loom-detail-pdf-scroll,
 .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea) {
@@ -913,15 +1029,11 @@
   background: var(--openbot-bg-canvas, #f5f5f7);
 }
 
-.rk-loom-detail-pane .loom-bs-doc-mount {
-  padding-bottom: 0;
-}
-
 :root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-pdf-scroll {
   background: var(--openbot-bg-canvas, #121316);
 }
 
-.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar,
+.rk-loom-detail-pane .loom-doc-scroll-area::-webkit-scrollbar,
 .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar,
 .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar {
   width: 6px;
@@ -929,8 +1041,8 @@
   background: transparent;
 }
 
-.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-track,
-.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-corner,
+.rk-loom-detail-pane .loom-doc-scroll-area::-webkit-scrollbar-track,
+.rk-loom-detail-pane .loom-doc-scroll-area::-webkit-scrollbar-corner,
 .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-track,
 .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-corner,
 .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-track,
@@ -938,26 +1050,26 @@
   background: transparent !important;
 }
 
-.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb,
+.rk-loom-detail-pane .loom-doc-scroll-area::-webkit-scrollbar-thumb,
 .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb,
 .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: rgba(120, 125, 135, 0.28);
 }
 
-.rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb:hover,
+.rk-loom-detail-pane .loom-doc-scroll-area::-webkit-scrollbar-thumb:hover,
 .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb:hover,
 .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea)::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 125, 135, 0.48);
 }
 
-:root[data-theme="dark"] .rk-loom-detail-pane .loom-bs-doc-mount,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-doc-scroll-area,
 :root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-raw-wrap,
 :root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-body :is(div, pre, textarea) {
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
-:root[data-theme="dark"] .rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-doc-scroll-area::-webkit-scrollbar-thumb,
 :root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb,
 :root[data-theme="dark"]
   .rk-loom-detail-pane
@@ -966,7 +1078,7 @@
   background: rgba(255, 255, 255, 0.22);
 }
 
-:root[data-theme="dark"] .rk-loom-detail-pane .loom-bs-doc-mount::-webkit-scrollbar-thumb:hover,
+:root[data-theme="dark"] .rk-loom-detail-pane .loom-doc-scroll-area::-webkit-scrollbar-thumb:hover,
 :root[data-theme="dark"] .rk-loom-detail-pane .loom-detail-raw-wrap::-webkit-scrollbar-thumb:hover,
 :root[data-theme="dark"]
   .rk-loom-detail-pane
@@ -2056,7 +2168,10 @@
 }
 
 /* Floating Bottom AI Prompt Card (1C / 2C) — legacy fallback only; unified cards use .loom-card-composer */
-.rk-loom-stage .canvas-workbench .basic-text-artifact-node .basic-text-composer:not(.loom-card-composer) {
+.rk-loom-stage
+  .canvas-workbench
+  .basic-text-artifact-node
+  .basic-text-composer:not(.loom-card-composer) {
   border-radius: 16px;
   border: 1px solid rgba(230, 231, 235, 0.65);
   background: rgba(255, 255, 255, 0.96);
@@ -2320,7 +2435,10 @@
   box-shadow: 0 14px 36px rgba(20, 21, 24, 0.08);
 }
 
-:root[data-theme="dark"] .rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer),
+:root[data-theme="dark"]
+  .rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer),
 :root.dark .rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) {
   border-color: var(--border, #2e3037);
   background: rgba(26, 27, 31, 0.96);
@@ -2373,37 +2491,58 @@
   height: 440px;
 }
 
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-composer-head {
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-composer-head {
   min-height: 36px;
 }
 
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-attachment,
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-add-reference {
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-attachment,
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-add-reference {
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
   border-radius: 10px;
 }
 
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-add-reference {
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-add-reference {
   border: 1px dashed rgba(20, 21, 24, 0.22);
   background: transparent;
   color: var(--muted-foreground, #5b5e66);
 }
 
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-add-reference:hover {
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-add-reference:hover {
   background: var(--background, #f5f5f7);
   color: var(--foreground, #141518);
   border-color: rgba(20, 21, 24, 0.4);
 }
 
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-toolbar {
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-toolbar {
   margin-top: 6px;
   padding-top: 10px;
   border-top: 1px solid rgba(230, 231, 235, 0.45);
 }
 
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-submit {
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-submit {
   width: 32px;
   height: 32px;
   border-radius: 9999px;
@@ -2419,7 +2558,10 @@
   background: #26282e;
 }
 
-.rk-loom-stage .canvas-workbench .minimax-image-composer:not(.loom-card-composer) .minimax-image-submit:disabled {
+.rk-loom-stage
+  .canvas-workbench
+  .minimax-image-composer:not(.loom-card-composer)
+  .minimax-image-submit:disabled {
   background: var(--border, #e6e7eb);
   color: var(--faint-foreground, #8e929b);
   box-shadow: none;

@@ -49,7 +49,7 @@ export function resolveVisualModelSelection(
 /**
  * Resolve an enabled image-edit capable canvas model for annotated/reference edits.
  * Normalizes native IDs (e.g. `codex-gpt-image-2` -> `codex-gpt2`), rejects non-image
- * provenance labels (e.g. `upload`, `opencut`) or t2i-only / disabled models, prefers
+ * provenance labels (e.g. `upload`, `video-editor`) or t2i-only / disabled models, prefers
  * healthy providers, and falls back to an enabled image-edit model from the live catalog.
  */
 export function resolveImageEditVisualModel(

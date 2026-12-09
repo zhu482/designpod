@@ -1,7 +1,10 @@
 import "@xyflow/react/dist/style.css";
 import "@loom/workbench-ui/styles.css";
 import "@loom/canvas-workbench/styles.css";
-import "./blocksuite/blocksuite.css";
+import "./document/document-editor.css";
 import "./loom-figma-import-modal.css";
 import "./project-files-drawer.css";
+import "./video/video-header.css";
+import "./video/video-studio.css";
+import "./video/video-timeline.css";
 import "./loom-canvas.css";

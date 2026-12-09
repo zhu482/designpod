@@ -5,7 +5,6 @@ import { join } from "node:path";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import { validateToolArguments } from "@earendil-works/pi-ai";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { mcpErrorResult as errorResult, toMcpToolResult as toolResult } from "./acp-tool-server.js";
 import type {
   AdapterContext,
   AgentRunRequest,
@@ -48,6 +47,7 @@ import {
   takeReplyElsewhere,
 } from "./acp-sessions.js";
 import type { ToolServer } from "./acp-tool-server.js";
+import { mcpErrorResult as errorResult, toMcpToolResult as toolResult } from "./acp-tool-server.js";
 import { contentHash, turnText } from "./acp-turn.js";
 import { unknownToolText } from "./acp-turn.prompt.js";
 
@@ -548,7 +548,7 @@ class TurnAborted extends Error {}
 
 const ACP_LOOM_DIRECTIVE = [
   "## Loom ACP Runtime Boundary",
-  "- Your working directory is an empty isolated folder. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write_file`) to search skills, specs, or Loom canvas files — all canvas cards and project files live ONLY in the `odb` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_browser_*`).",
+  "- Your working directory is an empty isolated folder. NEVER run built-in local coding/filesystem tools (`grep`, `glob`, `find`, `ls`, `bash`, `read_file`, `write`, `write_file`, `search_replace`) to search skills, specs, or Loom canvas files — all canvas cards and project files live ONLY in the `odb` MCP tools (`loom_generate_artifact`, `loom_generate_media`, `loom_upsert_canvas_card`, `loom_write_file`, `loom_edit_canvas`, `loom_whiteboard`, `loom_design_system`, `loom_read_canvas`, `loom_read_file`, `loom_browser_*`).",
   "- If `odb` MCP tools are behind a tool-search gate, query only the exact target tool name(s) in one search call and invoke them directly.",
 ].join("\n");
 
@@ -789,7 +789,7 @@ async function runAcpTurn(
       request.tools.length === 0 &&
       request.history.length === 0 &&
       descriptor.runZeroToolOneShot &&
-      (!request.currentTurnImages || request.currentTurnImages.length === 0)
+      (!seesImages || !request.currentTurnImages || request.currentTurnImages.length === 0)
     ) {
       let streamedAny = false;
       const text = (
@@ -836,6 +836,7 @@ async function runAcpTurn(
     const pendingPreviewIdsByTool = new Map<string, string[]>();
     let quietSince = Date.now();
     let afterTool = false;
+    let anyToolExecuted = false;
     let thinking = false;
     let replaying = false;
 
@@ -855,6 +856,7 @@ async function runAcpTurn(
       if (!tool) return errorResult(unknownToolText(name));
       toolsRunning += 1;
       afterTool = true;
+      anyToolExecuted = true;
       try {
         const id = pendingPreviewIdsByTool.get(name)?.shift() ?? randomUUID();
         const prepared = tool.prepareArguments ? tool.prepareArguments(args) : args;
@@ -901,6 +903,7 @@ async function runAcpTurn(
       if (replaying) return;
       switch (update.sessionUpdate) {
         case "agent_message_chunk": {
+          quietSince = Date.now();
           const text = textOf(update.content);
           if (!text) return;
           if (afterTool) {
@@ -916,6 +919,7 @@ async function runAcpTurn(
           return;
         }
         case "agent_thought_chunk": {
+          quietSince = Date.now();
           const thought = textOf(update.content);
           if (!thinking || (options.fallbackOnModelMismatch && thought)) {
             thinking = true;
@@ -929,6 +933,7 @@ async function runAcpTurn(
         }
         case "tool_call":
         case "tool_call_update": {
+          quietSince = Date.now();
           if (isAcpLifecycleHookUpdate(update)) {
             quietSince = Date.now();
             return;
@@ -1013,6 +1018,20 @@ async function runAcpTurn(
               return;
             }
             if (update.sessionUpdate === "tool_call" || name !== undefined) {
+              if (descriptor.abortOnOwnTool === false) {
+                quietSince = Date.now();
+                getLogger().warn(
+                  "ACP CLI invoked a non-allowlisted built-in tool; continuing turn",
+                  {
+                    agent: descriptor.id,
+                    tool: name ?? "unnamed",
+                  },
+                );
+                if (update.sessionUpdate === "tool_call" && name) {
+                  push({ type: "progress", text: name, activity: true });
+                }
+                return;
+              }
               refuse(name ?? "an unnamed tool");
             }
             return;
@@ -1390,29 +1409,47 @@ async function runAcpTurn(
     const stopReason = response.stopReason;
     // The CLI did the model work whatever the stop, so its usage is recorded first.
     await reportUsage(request, descriptor, response.usage, push, effectiveModelId);
-    if (stopReason === "refusal") throw new Error(`${descriptor.label} refused to answer.`);
-    if (stopReason === "max_tokens") {
-      throw new Error(`${descriptor.label} reached its output limit before it finished.`);
-    }
-    if (stopReason === "max_turn_requests") {
-      throw new Error(
-        `${descriptor.label} reached its limit of steps in one turn before it finished.`,
-      );
-    }
-    // Only a finished turn, or one Open DesignBot cancelled itself, is complete.
-    if (stopReason !== "end_turn" && !(stopReason === "cancelled" && cancelled)) {
-      throw new Error(`${descriptor.label} stopped the turn before it finished.`);
-    }
     // A call the CLI was cancelled during still settles its result, which may carry the reply.
     await toolsDone;
+    const hasPartialWork =
+      Boolean(replyText.trim()) || afterTool || anyToolExecuted || toolBudget.count > 0;
+    let softStopNotice: string | undefined;
+    if (stopReason === "refusal") {
+      if (!hasPartialWork) throw new Error(`${descriptor.label} refused to answer.`);
+    } else if (stopReason === "max_tokens") {
+      if (!hasPartialWork) {
+        throw new Error(`${descriptor.label} reached its output limit before it finished.`);
+      }
+      softStopNotice = "（已达到单次输出上限，回复「继续」可接着完成）";
+    } else if (stopReason === "max_turn_requests") {
+      if (!hasPartialWork) {
+        throw new Error(
+          `${descriptor.label} reached its limit of steps in one turn before it finished.`,
+        );
+      }
+      softStopNotice = "（已达到单轮步骤上限，回复「继续」可接着执行）";
+    } else if (stopReason !== "end_turn" && !(stopReason === "cancelled" && cancelled)) {
+      if (!hasPartialWork) {
+        throw new Error(`${descriptor.label} stopped the turn before it finished.`);
+      }
+      getLogger().warn(
+        "ACP CLI ended with non-standard stopReason after producing work; keeping reply",
+        {
+          agent: descriptor.id,
+          stopReason: String(stopReason ?? ""),
+        },
+      );
+    }
     // The same endings as a turn in the runtime this one wraps.
     const ending = toolBudget.exceeded
       ? toolCallBudgetExceededMessage(toolBudget.limit)
-      : !host.pausePending && terminatedReply
-        ? terminatedReply
-        : !host.pausePending && !replyText.trim() && !request.allowSilentEmpty
-          ? request.emptyResponseText?.trim() || "No response. Try again."
-          : undefined;
+      : softStopNotice
+        ? softStopNotice
+        : !host.pausePending && terminatedReply
+          ? terminatedReply
+          : !host.pausePending && !replyText.trim() && !request.allowSilentEmpty
+            ? request.emptyResponseText?.trim() || "No response. Try again."
+            : undefined;
     if (ending) {
       const text = replyText.trim() ? `\n\n${ending}` : ending;
       push({ type: "text", text });

@@ -43,7 +43,7 @@ export function inferArtifactKind(filePath: string, content?: string): string {
   const lower = filePath.toLowerCase();
   if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "reasoning";
   if (/\.storyboard\.json$/i.test(lower)) return "storyboard";
-  if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return "clip";
+  if (/\.(?:timeline|video-edit)\.json$/i.test(lower)) return "clip";
   if (/\.(?:csv|tsv|xlsx|xlsm|xls)$/i.test(lower)) return "table";
   if (/\.(mp3|wav|m4a|ogg|flac|aac)$/i.test(lower)) return "audio";
   if (/\.(mp4|webm|mov|m4v)$/i.test(lower)) return "video";
@@ -454,7 +454,7 @@ export function extractStreamableLoomCardPreview(
       const cleanedLeaf = rawLeaf
         .replace(/^\d{10,14}[-_]+/, "")
         .replace(
-          /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|opencut\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt|csv|tsv)$/i,
+          /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|video-edit\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt|csv|tsv)$/i,
           "",
         )
         .trim();

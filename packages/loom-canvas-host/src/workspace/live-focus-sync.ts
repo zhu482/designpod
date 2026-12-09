@@ -9,7 +9,14 @@ export interface LiveFocusPatch {
   activeView?: "canvas" | "file" | "none" | undefined;
   selectedNodeIds?: readonly string[] | undefined;
   activeFilePath?: string | undefined;
-  activeFileKind?: "document" | "reasoning" | "webpage" | "presentation" | "video" | "other" | undefined;
+  activeFileKind?:
+    | "document"
+    | "reasoning"
+    | "webpage"
+    | "presentation"
+    | "video"
+    | "other"
+    | undefined;
   activeSlideIndex?: number | undefined;
   activeSlideCount?: number | undefined;
   activeSlideTitle?: string | undefined;
@@ -17,13 +24,20 @@ export interface LiveFocusPatch {
 }
 
 export interface LoomWorkspaceFileSyncPort {
-  writeFile(input: { agentId: string; serverId?: string | undefined; path: string; text: string }): Promise<unknown>;
-  writeBase64File?: ((input: {
+  writeFile(input: {
     agentId: string;
     serverId?: string | undefined;
     path: string;
-    base64: string;
-  }) => Promise<unknown>) | undefined;
+    text: string;
+  }): Promise<unknown>;
+  writeBase64File?:
+    | ((input: {
+        agentId: string;
+        serverId?: string | undefined;
+        path: string;
+        base64: string;
+      }) => Promise<unknown>)
+    | undefined;
   statFile(input: {
     agentId: string;
     serverId?: string | undefined;
@@ -63,7 +77,10 @@ interface StoredLiveFocusState {
 const stateByAgent = new Map<string, StoredLiveFocusState>();
 const timersByAgent = new Map<string, ReturnType<typeof setTimeout>>();
 
-export function publishLoomLiveFocusWith(port: Pick<LoomWorkspaceFileSyncPort, "writeFile">, patch: LiveFocusPatch): void {
+export function publishLoomLiveFocusWith(
+  port: Pick<LoomWorkspaceFileSyncPort, "writeFile">,
+  patch: LiveFocusPatch,
+): void {
   const { agentId, serverId, readOnly } = patch;
   if (!agentId || readOnly) return;
   const scopeKey = `${serverId ?? "local"}:${agentId}`;
@@ -131,6 +148,7 @@ export function startExternalFileWatcherWith(
 ): () => void {
   let disposed = false;
   let lastSeenMtime = 0;
+  let baselineCaptured = false;
   let trackedKey = "";
   let inFlight = false;
 
@@ -144,6 +162,7 @@ export function startExternalFileWatcherWith(
     if (key !== trackedKey) {
       trackedKey = key;
       lastSeenMtime = 0;
+      baselineCaptured = false;
     }
     inFlight = true;
     try {
@@ -152,8 +171,13 @@ export function startExternalFileWatcherWith(
         path,
         ...(serverId !== undefined ? { serverId } : {}),
       });
-      if (disposed || !stat.exists) return;
-      if (lastSeenMtime === 0) {
+      if (disposed) return;
+      if (!stat.exists) {
+        baselineCaptured = true;
+        return;
+      }
+      if (!baselineCaptured) {
+        baselineCaptured = true;
         lastSeenMtime = stat.mtimeMs;
         return;
       }

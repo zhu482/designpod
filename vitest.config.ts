@@ -80,21 +80,6 @@ export default defineConfig({
           new URL("./packages/chat-ui/src/enriched-markdown-test-stub.tsx", import.meta.url),
         ),
       },
-      {
-        find: /^@blocksuite\/icons\/dist\/lit\.mjs$/,
-        replacement: fileURLToPath(
-          new URL(
-            "./packages/loom-canvas-host/node_modules/@blocksuite/icons/dist/lit.mjs",
-            import.meta.url,
-          ),
-        ),
-      },
-      {
-        find: /^@blocksuite\/icons\/lit$/,
-        replacement: fileURLToPath(
-          new URL("./packages/loom-canvas-host/src/blocksuite/icons-lit-shim.ts", import.meta.url),
-        ),
-      },
       // Native-only transitive deps of the renderer contain uncompiled Flow
       // source; stub them out in tests (they never render anyway).
       ...["react-native-fit-image", "@react-native-vector-icons/material-design-icons"].map(
@@ -110,7 +95,7 @@ export default defineConfig({
   test: {
     // Load the markdown renderer's shipped TypeScript source through vite so
     // react-native can be mocked in node tests.
-    server: { deps: { inline: [/react-native-markdown-display/, /@blocksuite\//] } },
+    server: { deps: { inline: [/react-native-markdown-display/] } },
     environment: "node",
     setupFiles: ["./packages/testkit/src/pin-test-env.ts"],
     restoreMocks: true,

@@ -1,0 +1,79 @@
+export type DesignIntentCategory =
+  | "webpage"
+  | "presentation"
+  | "visual-media"
+  | "storyboard"
+  | "brand-campaign";
+
+const NON_DESIGN_GUARD_RE =
+  /^(?:调试|修\s*bug|报错|stack\s*trace|git\s+|sql|prisma|vitest|单测|类型检查|日程|邮件|飞书|钉钉|slack)/i;
+
+const STORYBOARD_RE = /(?:分镜|storyboard|镜头脚本|分镜表|短剧|广告片拍摄)/i;
+const PRESENTATION_RE = /(?:ppt|slides|deck|演示文稿|幻灯片|路演|发布会演讲|汇报材料)/i;
+const WEBPAGE_RE =
+  /(?:网页|网站|官网|落地页|landing\s*page|webapp|h5|原型页面|前端界面|管理后台|控制台|仪表盘|数据看板|dashboard|portfolio|个人主页)/i;
+const BRAND_CAMPAIGN_RE =
+  /(?:整套|系列|一套|全套|品牌视觉|brand\s*identity|vi\s*系统|主视觉.*官网|官网.*ppt|活动专题)/i;
+const VISUAL_MEDIA_RE =
+  /(?:海报|poster|主视觉|key\s*visual|\bkv\b|封面|banner|配图|插画|产品图|摄影|生图|出图|宣传图|小红书|详情页|卡片视觉|图生图|视频生成|广告片|3d\s*图标|立体图标|字效|艺术字|创意字体|盲盒|潮玩|吉祥物|ip\s*(?:形象|角色|公仔)|包装视觉|画一[张只个幅]|生成一[张只个幅].*图)/i;
+
+/**
+ * Classifies a turn prompt into a concrete design intent category so the main assistant
+ * automatically receives positive Design Director craft rules without relying on manual `skill_read`.
+ */
+export function detectDesignIntent(promptText: string): DesignIntentCategory | null {
+  const clean = promptText.trim();
+  if (!clean || NON_DESIGN_GUARD_RE.test(clean)) return null;
+
+  const hasWebpage = WEBPAGE_RE.test(clean);
+  const hasDeck = PRESENTATION_RE.test(clean);
+  const hasVisual = VISUAL_MEDIA_RE.test(clean);
+  const hasStoryboard = STORYBOARD_RE.test(clean);
+
+  if (
+    BRAND_CAMPAIGN_RE.test(clean) ||
+    [hasWebpage, hasDeck, hasVisual, hasStoryboard].filter(Boolean).length >= 2
+  ) {
+    return "brand-campaign";
+  }
+  if (hasStoryboard) return "storyboard";
+  if (hasDeck) return "presentation";
+  if (hasWebpage) return "webpage";
+  if (hasVisual) return "visual-media";
+  return null;
+}
+
+const SHARED_DESIGN_DIRECTOR_LOOP = [
+  "1. **先定场景与受众**：明确产物用途（品牌说服 / B端高效操作 / 叙事展示 / 视觉传播），拒绝盲套万能模板。",
+  "2. **真图勘察（Beat 1）**：先并行查 `loom_search_library_assets`（复用意图内的真产品图/Logo/历史资产）、`loom_design_system`（`DESIGN.md`）与 `loom_inspiration`（网页/品牌/画廊视觉标杆），直接看返回图做判断。",
+  "3. **先立视觉锚点再展开**：锁定项目 `DESIGN.md`（色板 = 中性基底 + 唯一克制强调色）、主焦点与信息节奏，复杂系列先出 1 张锚点主卡定调，再延展后续卡片。",
+  "4. **全量交接 + 看图验收（Beat 2）**：生成时把 `design_brief`、`design_system_id`、`existing_assets`、`reference_images` 与 `inspiration_ids` 一次性传透；网页/PPT 会经过无头渲染截图与独立视觉评审，后续修改也先调 `loom_web_design_kit` 看图再改。",
+].join("\n");
+
+const CATEGORY_CRAFT_GUIDANCE: Readonly<Record<DesignIntentCategory, string>> = {
+  webpage:
+    "**网页专项工艺**：优先开放式编辑排版、非对称栅格与真实留白反差（避免满屏同款圆角边框小卡片墙与僵尸 3 KPI 条）；中文主标题多用 400/500 纯色字（禁渐变字/紫蓝霓虹/假指标），有个人库真图优先 via `existing_assets` 直接嵌入，至少包含 1 个真实可交互区。",
+  presentation:
+    "**演示文稿专项工艺**：按「钩子 → 问题 → 洞察 → 证据 → 下一步」组织叙事弧线，每页只讲 1 个核心观点、严禁连续两页套同款三列卡片；16:9 画幅留足呼吸感，严禁文字溢出或被裁切，风格锁定同一套 `DESIGN.md`。",
+  "visual-media":
+    '**视觉/海报专项工艺**：若个人库已有产品主体/人物表/品牌 Logo，优先通过 `reference_images`（`personal-asset:<id>`）保持主体一致；若用户未给参考图且风格开放，可按 `ODB Visual Direction` 轻查一次 `loom_inspiration(action: "search_gallery")` 看图借鉴构图、材质与光影（已有参考图或简单直出时直接跳过）；提示词写清 `[主体] + [景别构图] + [光线材质] + [标题留白安全区]`。',
+  storyboard:
+    "**分镜专项工艺**：先定角色/场景设定表并绑定参考资产（`personal-asset:<id>`），再按镜头语言（景别、运镜、光影、台词与时长）逐镜生成，确保全片人物服装、产品外观与色调连贯。",
+  "brand-campaign":
+    "**多卡品牌系列（Stitch-Loop 接力）**：先确认或绑定项目唯一 `DESIGN.md` 与核心资产，优先产出 1 张旗舰首屏/主视觉锚点卡定调，随后再延展官网、PPT、海报与分镜，确保整块画布是一套统一品牌作品。",
+};
+
+/**
+ * Builds the concise `<loom-design-director-protocol>` prompt block when design intent is detected.
+ */
+export function buildDesignDirectorProtocol(
+  intent: DesignIntentCategory | null,
+): string | undefined {
+  if (!intent) return undefined;
+  return [
+    `<loom-design-director-protocol category="${intent}">`,
+    SHARED_DESIGN_DIRECTOR_LOOP,
+    CATEGORY_CRAFT_GUIDANCE[intent],
+    "</loom-design-director-protocol>",
+  ].join("\n");
+}

@@ -1,3 +1,6 @@
+import type { BrandAssetTaxonomy, WebAssetTaxonomy } from "./asset-taxonomy.js";
+import type { DesignSystemAssetSummary } from "./design-system.js";
+
 /**
  * Loom Inspiration Hub contracts (即梦灵感 + 灵感画廊 + 灵感日报).
  * The OpenBot IPC barrel re-exports this module so existing callers keep the same types.
@@ -602,6 +605,8 @@ export interface WebInspirationItem {
   readonly sourceId: string;
   readonly sourceName: string;
   readonly fetchedAt: number;
+  /** Unified Asset Taxonomy v1 structured facets (optional until backfilled). */
+  readonly taxonomy?: WebAssetTaxonomy | BrandAssetTaxonomy | undefined;
 }
 
 export interface WebInspirationSourceStat {
@@ -623,6 +628,13 @@ export interface WebInspirationQueryInput {
   readonly category?: string | undefined;
   readonly style?: string | undefined;
   readonly sourceId?: string | undefined;
+  readonly pageType?: string | undefined;
+  readonly heroMedium?: string | undefined;
+  readonly surfaceCraft?: string | undefined;
+  readonly layout?: string | undefined;
+  readonly fontStyle?: string | undefined;
+  readonly density?: string | undefined;
+  readonly minScore?: number | undefined;
   readonly q?: string | undefined;
   readonly sort?: "latest" | "random" | undefined;
   readonly seed?: number | undefined;
@@ -633,26 +645,36 @@ export interface WebInspirationQueryInput {
 export interface WebInspirationResponse {
   readonly items: readonly WebInspirationItem[];
   readonly total: number;
+  /** Optional fine-filter keys automatically relaxed when strict criteria yielded too few matches. */
+  readonly relaxedFilters?: readonly string[] | undefined;
+  /** Optional concise self-correction note explaining any automatic filter relaxation. */
+  readonly filterNote?: string | undefined;
   readonly scopeCounts: {
     readonly all: number;
     readonly fullSite: number;
     readonly module: number;
   };
-  readonly platformCounts?: {
-    readonly web: number;
-    readonly mobile: number;
-  } | undefined;
-  readonly webScopeCounts?: {
-    readonly all: number;
-    readonly fullSite: number;
-    readonly section: number;
-    readonly bEnd: number;
-  } | undefined;
-  readonly toneCounts?: {
-    readonly all: number;
-    readonly light: number;
-    readonly dark: number;
-  } | undefined;
+  readonly platformCounts?:
+    | {
+        readonly web: number;
+        readonly mobile: number;
+      }
+    | undefined;
+  readonly webScopeCounts?:
+    | {
+        readonly all: number;
+        readonly fullSite: number;
+        readonly section: number;
+        readonly bEnd: number;
+      }
+    | undefined;
+  readonly toneCounts?:
+    | {
+        readonly all: number;
+        readonly light: number;
+        readonly dark: number;
+      }
+    | undefined;
   readonly carrierCounts: {
     readonly all: number;
     readonly livePage: number;
@@ -666,4 +688,43 @@ export interface WebInspirationResponse {
   readonly sources: readonly WebInspirationSourceStat[];
   readonly updatedAt: string | null;
   readonly refreshing: boolean;
+}
+
+export const INSPIRATION_DRAG_MIME = "application/x-loom-inspiration-item";
+export const INSPIRATION_DROP_EVENT = "loom:inspiration-item-drop";
+
+export type InspirationCanvasDragPayload =
+  | {
+      readonly kind: "media";
+      readonly projectId: string;
+      readonly url: string;
+      readonly fallbackUrl?: string | undefined;
+      readonly cardKind?: "image" | "browser" | undefined;
+      readonly browserUrl?: string | undefined;
+      readonly itemId?: string | undefined;
+      readonly itemType?: number | undefined;
+      readonly title: string;
+      readonly prompt?: string | undefined;
+      readonly source?: string | undefined;
+    }
+  | {
+      readonly kind: "design-system";
+      readonly projectId: string;
+      readonly designSystemId: string;
+      readonly name: string;
+      readonly description?: string | undefined;
+      readonly displayFont?: string | undefined;
+      readonly bodyFont?: string | undefined;
+      readonly previewSwatches?: DesignSystemAssetSummary["previewSwatches"] | undefined;
+      readonly previewTheme?: DesignSystemAssetSummary["previewTheme"] | undefined;
+      readonly coverImageUrl?: string | undefined;
+      readonly liveUrl?: string | undefined;
+    };
+
+export interface InspirationCanvasDropDetail {
+  readonly payload: InspirationCanvasDragPayload;
+  readonly x: number;
+  readonly y: number;
+  readonly clientX: number;
+  readonly clientY: number;
 }

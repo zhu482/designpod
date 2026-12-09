@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
+import type { LoomLocale } from "@loom/engine";
+import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
 import { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
+import type {
+  HydratedInspirationReference,
+  LoomMediaCapabilities,
+  WebDesignReferenceResolution,
+} from "@loom/engine/web-design";
 import {
   auditAiSlopSignals,
   formatHydratedReferencePromptBlock,
@@ -11,13 +18,16 @@ import {
   postProcessGeneratedWebpageHtml,
   resolveMotionRecipe,
   retrieveWebDesignReference,
-  type HydratedInspirationReference,
-  type LoomMediaCapabilities,
-  type WebDesignReferenceResolution,
 } from "@loom/engine/web-design";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+import {
+  auditAndPolishRenderedArtifact,
+  formatProjectConstitutionPromptBlock,
+  loadProjectConstitution,
+  persistProjectDesignSystemIfUnset,
+} from "@opendesignbot/adapters/loom-design-loop";
 import type { Actor } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
-import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@loom/engine";
 
 const RESTART_ERROR_ZH = "后台服务已重启，请点击重新生成";
 const RESTART_ERROR_EN = "Background service restarted; please click to regenerate";
@@ -71,6 +81,12 @@ export interface MountLoomCanvasArtifactJobRoutesDeps {
       timeoutMs?: number | undefined;
     },
   ) => Promise<string>;
+  readonly runtime?: AgentRuntime;
+  readonly resolveModel?: (scope: {
+    userId: string;
+    spaceId: string;
+    botId?: string;
+  }) => Promise<AgentRunModel>;
 }
 
 const MAX_STORED_JOBS = 120;
@@ -198,6 +214,7 @@ export function buildBackgroundArtifactPrompt(input: {
   };
   preResolvedRef?: WebDesignReferenceResolution;
   hydratedRefs?: readonly HydratedInspirationReference[];
+  projectConstitutionBlock?: string;
   habitsPrompt?: string;
   mediaCapabilities?: Partial<LoomMediaCapabilities>;
 }): string {
@@ -264,6 +281,7 @@ export function buildBackgroundArtifactPrompt(input: {
     "执行规范：你正在画布后台直接生成最终页面产物。严禁调用任何工具（例如 loom_write_file）、严禁向用户反问、严禁输出思考过程或解释性文字。",
     "输出格式要求：只返回一份完整、可独立运行的 HTML5 文档（以 <!DOCTYPE html> 开头、以 </html> 结尾），将全部 CSS 写入内联 <style>、全部交互脚本写入内联 <script>，不要输出额外说明。",
     ...formatGuidance,
+    ...(input.projectConstitutionBlock ? [input.projectConstitutionBlock] : []),
     `用户创作与修改需求：\n${input.prompt.trim()}`,
     ...(refBlock ? [refBlock] : []),
     ...(routedMotion ? [routedMotion.promptBlock] : []),
@@ -486,21 +504,38 @@ export function mountLoomCanvasArtifactJobRoutes(
     const format: LoomCanvasArtifactFormat =
       body.format === "presentation" ? "presentation" : "html";
     const prompt = body.prompt.trim();
-    const designSystemId =
+    const explicitDesignSystemId =
       typeof body.designSystemId === "string" && body.designSystemId.trim()
         ? body.designSystemId.trim()
         : undefined;
+    const requestedProjectId =
+      typeof body.projectId === "string" && body.projectId.trim()
+        ? (sanitizeSegment(body.projectId) ?? undefined)
+        : undefined;
+    const requestedCardId =
+      typeof body.cardId === "string" && body.cardId.trim() ? body.cardId.trim() : undefined;
+    const requestedTitle =
+      typeof body.title === "string" && body.title.trim() ? body.title.trim() : undefined;
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
     const isBotAgent = cleanAgent !== "default" && !cleanAgent.startsWith("group-");
     const compositeKey = `${cleanSpace}::${cleanAgent}`;
+    const workspacePath = join(deps.dataDir, "loom-workspaces", cleanSpace, cleanAgent);
 
     const jobId = randomUUID();
     const nowIso = new Date().toISOString();
     const ownerKey = ownerKeyFor(actor, cleanAgent);
     const planningDetail =
       format === "presentation"
-        ? pickLoomText(locale, "正在规划演示结构与大纲…", "Planning presentation structure & outline…")
-        : pickLoomText(locale, "正在构思页面结构与视觉样式…", "Planning page structure & visual style…");
+        ? pickLoomText(
+            locale,
+            "正在规划演示结构与大纲…",
+            "Planning presentation structure & outline…",
+          )
+        : pickLoomText(
+            locale,
+            "正在构思页面结构与视觉样式…",
+            "Planning page structure & visual style…",
+          );
     let tmpDir: string | null = null;
     const imagePaths: string[] = [];
     try {
@@ -589,14 +624,22 @@ export function mountLoomCanvasArtifactJobRoutes(
           "generating",
           format === "presentation"
             ? pickLoomText(locale, "正在编写幻灯片页面与排版…", "Authoring slide pages & layout…")
-            : pickLoomText(locale, "正在编写网页布局与交互代码…", "Authoring webpage layout & interactions…"),
+            : pickLoomText(
+                locale,
+                "正在编写网页布局与交互代码…",
+                "Authoring webpage layout & interactions…",
+              ),
         );
       }, 4_000);
       const timer2 = setTimeout(() => {
         updateProgress(
           "generating",
           format === "presentation"
-            ? pickLoomText(locale, "正在打磨演示视觉与翻页细节…", "Refining presentation visuals & transitions…")
+            ? pickLoomText(
+                locale,
+                "正在打磨演示视觉与翻页细节…",
+                "Refining presentation visuals & transitions…",
+              )
             : pickLoomText(locale, "正在完善页面细节与样式…", "Refining page details & styles…"),
         );
       }, 18_000);
@@ -614,22 +657,52 @@ export function mountLoomCanvasArtifactJobRoutes(
           // Source or output file does not exist yet on first generation.
         }
 
+        let resolvedProjectId = requestedProjectId;
+        if (!resolvedProjectId) {
+          try {
+            const listed = await canvasStore.listProjects(compositeKey);
+            resolvedProjectId = listed.activeProjectId || "default";
+          } catch {
+            resolvedProjectId = "default";
+          }
+        }
+        const effectiveCardId = requestedCardId || outputPath;
+        const effectiveTitle =
+          requestedTitle ||
+          (format === "presentation"
+            ? pickLoomText(locale, "演示文稿", "Presentation")
+            : pickLoomText(locale, "网页", "Webpage"));
+
+        // Stitch-Loop IN: load shared Project Constitution (bound DESIGN.md, brief, decisions, anchor screenshot)
+        const projectConstitution = loadProjectConstitution(workspacePath, resolvedProjectId);
+        const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
+        const designSystemId = explicitDesignSystemId ?? projectConstitution?.designSystemId;
+        if (
+          projectConstitution?.anchorPreview &&
+          projectConstitution.anchorPreview.cardId !== effectiveCardId &&
+          existsSync(projectConstitution.anchorPreview.previewPath) &&
+          imagePaths.length < 6 &&
+          !imagePaths.includes(projectConstitution.anchorPreview.previewPath)
+        ) {
+          imagePaths.push(projectConstitution.anchorPreview.previewPath);
+        }
+
         let designSystem:
           | {
+              readonly id?: string;
               readonly name: string;
               readonly markdown: string;
               readonly tokensCss?: string;
               readonly hasCoverReference?: boolean;
             }
           | undefined;
-        const dsStore =
-          designSystemId || format === "html"
-            ? new LoomDesignSystemStore(join(engineDataRoot, "design-systems", cleanSpace))
-            : undefined;
+        const dsStore = new LoomDesignSystemStore(
+          join(engineDataRoot, "design-systems", cleanSpace),
+        );
         const resolveDesignSystemCover = async (
           coverImageUrl: string | undefined,
         ): Promise<string | undefined> => {
-          if (!coverImageUrl || !dsStore) return undefined;
+          if (!coverImageUrl) return undefined;
           try {
             const coverFile = process.env.VITEST
               ? dsStore.resolveLocalMediaPath(coverImageUrl)
@@ -643,12 +716,13 @@ export function mountLoomCanvasArtifactJobRoutes(
           }
         };
 
-        if (designSystemId && dsStore) {
+        if (designSystemId) {
           try {
             const asset = await dsStore.getWithMirror(designSystemId);
             if (asset?.markdown?.trim()) {
               const coverFile = await resolveDesignSystemCover(asset.coverImageUrl);
               designSystem = {
+                id: asset.id,
                 name: asset.name,
                 markdown: asset.markdown,
                 tokensCss: asset.tokensCss,
@@ -668,20 +742,19 @@ export function mountLoomCanvasArtifactJobRoutes(
             })
           : "";
 
-        const preResolvedRef =
-          format === "html"
-            ? retrieveWebDesignReference({
-                prompt,
-                dataDir: deps.dataDir,
-                explicitDesignSystem: designSystem,
-              })
-            : undefined;
-        if (!designSystem && dsStore && preResolvedRef?.matchedDesignSystem?.id) {
+        // Auto-match DESIGN.md for BOTH webpage AND presentation when neither card nor project has locked one
+        const preResolvedRef = retrieveWebDesignReference({
+          prompt,
+          dataDir: deps.dataDir,
+          explicitDesignSystem: designSystem,
+        });
+        if (!designSystem && preResolvedRef?.matchedDesignSystem?.id) {
           try {
             const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
             if (autoAsset?.markdown?.trim()) {
               const coverFile = await resolveDesignSystemCover(autoAsset.coverImageUrl);
               designSystem = {
+                id: autoAsset.id,
                 name: autoAsset.name,
                 markdown: autoAsset.markdown,
                 tokensCss: autoAsset.tokensCss,
@@ -692,8 +765,17 @@ export function mountLoomCanvasArtifactJobRoutes(
             // Non-fatal: proceed cleanly with preset tokens + L1 refs
           }
         }
+        if (designSystem?.id) {
+          persistProjectDesignSystemIfUnset(workspacePath, resolvedProjectId, {
+            id: designSystem.id,
+            name: designSystem.name,
+          });
+        }
         const hydratedRefs =
-          preResolvedRef && preResolvedRef.inspirationRefs.length > 0 && !process.env.VITEST
+          format === "html" &&
+          preResolvedRef &&
+          preResolvedRef.inspirationRefs.length > 0 &&
+          !process.env.VITEST
             ? await hydrateInspirationReferences(preResolvedRef.inspirationRefs, {
                 dataDir: deps.dataDir,
                 maxRefs: 1,
@@ -716,8 +798,8 @@ export function mountLoomCanvasArtifactJobRoutes(
           outputPath,
           dataDir: deps.dataDir,
           existingHtml,
-          preResolvedRef,
-          hydratedRefs,
+          ...(format === "html" ? { preResolvedRef, hydratedRefs } : {}),
+          ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
           ...(designSystem ? { designSystem } : {}),
           ...(habitsPrompt ? { habitsPrompt } : {}),
         });
@@ -730,7 +812,7 @@ export function mountLoomCanvasArtifactJobRoutes(
             agentId: isBotAgent ? cleanAgent : undefined,
             executionMode: isBotAgent ? "agent" : "model",
             maxTokens: format === "presentation" ? 16_000 : 12_000,
-            timeoutMs: format === "presentation" ? 240_000 : 180_000,
+            timeoutMs: 600_000,
           },
         );
 
@@ -745,8 +827,8 @@ export function mountLoomCanvasArtifactJobRoutes(
           );
         }
 
-        const htmlTrack = preResolvedRef?.track;
-        const html =
+        const htmlTrack = format === "html" ? preResolvedRef?.track : undefined;
+        let html =
           format === "html"
             ? (
                 await postProcessGeneratedWebpageHtml(rawHtml, {
@@ -755,11 +837,14 @@ export function mountLoomCanvasArtifactJobRoutes(
                 })
               ).html
             : rawHtml;
-        const slopWarnings = format === "html" ? auditAiSlopSignals(html) : [];
 
         updateProgress(
           "saving",
-          pickLoomText(locale, "正在保存页面并刷新画布预览…", "Saving page and refreshing canvas preview…"),
+          pickLoomText(
+            locale,
+            "正在保存页面并刷新画布预览…",
+            "Saving page and refreshing canvas preview…",
+          ),
         );
         await canvasStore.writeFile({
           agentId: compositeKey,
@@ -767,11 +852,91 @@ export function mountLoomCanvasArtifactJobRoutes(
           text: html,
         });
 
+        // Shared Visual QA + Surgical Polish + Stitch-Loop Anchor Writeback (non-blocking)
+        let visualPolishSummary = "";
+        if (deps.runtime && deps.resolveModel) {
+          try {
+            const runModel = await deps.resolveModel({
+              userId: actor.userId,
+              spaceId: actor.spaceId,
+              ...(isBotAgent ? { botId: cleanAgent } : {}),
+            });
+            const referenceImages: AgentInputImage[] = [];
+            for (const refPath of imagePaths.slice(0, 2)) {
+              if (!existsSync(refPath)) continue;
+              try {
+                const bytes = readFileSync(refPath);
+                if (bytes.length > 0 && bytes.length <= 8 * 1024 * 1024) {
+                  const lower = refPath.toLowerCase();
+                  const mimeType: AgentInputImage["mimeType"] =
+                    lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+                      ? "image/jpeg"
+                      : lower.endsWith(".webp")
+                        ? "image/webp"
+                        : lower.endsWith(".gif")
+                          ? "image/gif"
+                          : "image/png";
+                  referenceImages.push({
+                    name: refPath.split("/").at(-1) || "ref.png",
+                    mimeType,
+                    data: new Uint8Array(bytes),
+                  });
+                }
+              } catch {
+                // Skip unreadable ref file
+              }
+            }
+            const loopResult = await auditAndPolishRenderedArtifact({
+              runtime: deps.runtime,
+              runModel,
+              botId: isBotAgent ? cleanAgent : "canvas-card",
+              spaceId: actor.spaceId,
+              userId: actor.userId,
+              format: format === "presentation" ? "presentation" : "webpage",
+              html,
+              title: effectiveTitle,
+              userPrompt: prompt,
+              cardId: effectiveCardId,
+              projectId: resolvedProjectId,
+              workspacePath,
+              designSystemName: designSystem?.name,
+              designSystemMarkdown: designSystem?.markdown,
+              webpageTrack: htmlTrack,
+              ...(referenceImages.length > 0 ? { referenceImages } : {}),
+              onPhase: (phase) => {
+                updateProgress(
+                  "generating",
+                  phase === "polishing"
+                    ? pickLoomText(locale, "正在自动精修细节…", "Polishing visual details…")
+                    : pickLoomText(locale, "正在视觉自检…", "Running visual quality check…"),
+                );
+              },
+            });
+            if (loopResult.repaired && loopResult.html !== html) {
+              html = loopResult.html;
+              await canvasStore.writeFile({
+                agentId: compositeKey,
+                path: outputPath,
+                text: html,
+              });
+              const fixCount = Math.max(1, loopResult.defectCount);
+              visualPolishSummary = pickLoomText(
+                locale,
+                `（已自动精修 ${fixCount} 处视觉细节）`,
+                ` (auto-polished ${fixCount} visual detail(s))`,
+              );
+            }
+          } catch {
+            // Non-blocking: keep the initial delivered HTML if headless Chromium or review fails.
+          }
+        }
+
+        const slopWarnings = format === "html" ? auditAiSlopSignals(html) : [];
+
         // Best-effort sync of matching generating cards in canvas-state.json so closing/refreshing
         // the browser tab while generation is in flight never leaves the card stuck in "generating".
         try {
-          const listed = await canvasStore.listProjects(compositeKey);
-          const targetProjectId = listed.activeProjectId || "default";
+          const targetProjectId = resolvedProjectId || "default";
           const snap = await canvasStore.getCanvasState(compositeKey, targetProjectId);
           const state = snap.state ?? {};
           const basicNodes = Array.isArray(state.workbenchBasicNodes)
@@ -832,7 +997,7 @@ export function mountLoomCanvasArtifactJobRoutes(
             ...current,
             status: "succeeded",
             phase: "done",
-            detail: `${pickLoomText(locale, "已生成并写入画布", "Generated and written to canvas")}${auditDetail}`,
+            detail: `${pickLoomText(locale, "已生成并写入画布", "Generated and written to canvas")}${visualPolishSummary}${auditDetail}`,
             updatedAt: new Date().toISOString(),
           });
           persistJobsToDisk(storePath, jobs);
@@ -847,7 +1012,11 @@ export function mountLoomCanvasArtifactJobRoutes(
             error:
               error instanceof Error
                 ? error.message
-                : pickLoomText(locale, "后台生成失败，请重试", "Background generation failed; please retry"),
+                : pickLoomText(
+                    locale,
+                    "后台生成失败，请重试",
+                    "Background generation failed; please retry",
+                  ),
             updatedAt: new Date().toISOString(),
           });
           persistJobsToDisk(storePath, jobs);

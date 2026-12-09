@@ -1,14 +1,14 @@
 /**
  * Single source of truth for Loom's shared cloud asset mirror:
  * - Public assets channel (`LOOM_ASSETS_MIRROR_URL`, falling back to legacy `LOOM_GALLERY_MIRROR_URL`):
- *   serves Design Systems, Web/Brand Inspiration, Official Skills, and Plugin Marketplace.
- *   Set `DEFAULT_LOOM_GALLERY_MIRROR_URL` to your formal HTTPS CDN domain (e.g. "https://assets.example.com")
- *   when publishing a public release; never hardcode raw private server IPs in source code.
+ *   serves Design Systems, Web/Brand Inspiration, Official Skills, Plugin Marketplace, and motion previews.
+ *   Defaults to the formal HTTPS CDN domain (`https://assets.bezier.top`, backed by Cloudflare R2);
+ *   set `LOOM_ASSETS_MIRROR_URL=off` for offline/local-only mode.
  * - Private visual gallery channel (`LOOM_VISUAL_GALLERY_ENABLED=1`, `LOOM_PRIVATE_GALLERY_URL`,
  *   optional `LOOM_PRIVATE_GALLERY_TOKEN` sent as `X-Loom-Mirror-Token`): disabled by default for
  *   clean open-source builds so private gallery feeds & mirrors stay strictly opt-in.
  */
-export const DEFAULT_LOOM_GALLERY_MIRROR_URL = "";
+export const DEFAULT_LOOM_GALLERY_MIRROR_URL = "https://assets.bezier.top";
 
 export interface PrivateVisualGalleryMirrorConfig {
   readonly baseUrl: string;
@@ -145,4 +145,14 @@ export function resolveOfficialSkillsMirrorBase(
   }
   const assetsMirror = resolveLoomAssetsMirrorUrl(env);
   return assetsMirror ? `${assetsMirror}/official-skills` : null;
+}
+
+export function resolveAssistantsMirrorBase(env: NodeJS.ProcessEnv = process.env): string | null {
+  const explicit = env.LOOM_ASSISTANTS_CDN_BASE?.trim();
+  if (explicit) {
+    if (isDisabledFlag(explicit)) return null;
+    return normalizeHttpBase(explicit);
+  }
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/assistants` : null;
 }

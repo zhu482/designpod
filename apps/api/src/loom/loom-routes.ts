@@ -10,8 +10,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join, resolve } from "node:path";
 import type { IncomingMessage } from "node:http";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import type { Duplex } from "node:stream";
 import { Readable } from "node:stream";
 import { computeMoodboardPlacement } from "@loom/contracts/canvas-layout";
@@ -38,6 +38,15 @@ import type {
   LoomWorkflowRunStartInput,
   LoomWorkflowUpdateInput,
 } from "@loom/contracts/workflow-graph";
+import type { LoomLocale } from "@loom/engine";
+import {
+  isLoomVisualGalleryEnabled,
+  pickLoomText,
+  resolveLoomGalleryMirrorUrl,
+  resolveRequestLocale,
+} from "@loom/engine";
+import { listArtifactVersions, restoreArtifactVersion } from "@loom/engine/artifact-versions";
+import { createAssistantsMirror, localizeAssistantItem } from "@loom/engine/assistants-mirror";
 import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
 import { listProjectSummaries } from "@loom/engine/canvas-context";
 import { LoomCanvasStore, LoomPathForbiddenError } from "@loom/engine/canvas-store";
@@ -60,6 +69,9 @@ import { createLocalCliMediaAdapter } from "@loom/engine/media/local-cli-adapter
 import { LoomMediaService } from "@loom/engine/media/media-service";
 import { LoomPersonalAssetAnalysisService } from "@loom/engine/personal-asset-analysis";
 import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
+import type { StartVideoExportInput } from "@loom/engine/video-export";
+import { FfmpegUnavailableError, LoomVideoExportManager } from "@loom/engine/video-export";
+import { inlineLocalHtmlAssets } from "@loom/engine/web-design/inline-html-assets";
 import type { LoomWorkflowRunnerDeps } from "@loom/engine/workflows/workflow-runner";
 import {
   collectWorkflowLineageFromStore,
@@ -85,13 +97,6 @@ import type { PrismaClient } from "@opendesignbot/db";
 import { createRepos, runAsSystem, runAsTenant } from "@opendesignbot/db";
 import type { Context, Hono } from "hono";
 import {
-  isLoomVisualGalleryEnabled,
-  type LoomLocale,
-  pickLoomText,
-  resolveLoomGalleryMirrorUrl,
-  resolveRequestLocale,
-} from "@loom/engine";
-import {
   ensurePreinstalledFigmaMcp,
   PREINSTALLED_FIGMA_MCP_ENDPOINT,
 } from "../integrations/figma-mcp-preinstall.js";
@@ -99,9 +104,9 @@ import { createPluginMarketplaceMirror } from "../integrations/plugin-marketplac
 import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";
 import { mountLoomBrowserRoutes } from "./loom-browser-routes.js";
 import { LoomCanvasCollabHub } from "./loom-canvas-collab.js";
-import type { LoomLocalShareManager } from "./loom-local-share.js";
 import { executeCanvasTextGeneration } from "./loom-canvas-text-jobs.js";
 import { mountLoomDesignSystemRoutes } from "./loom-design-system-routes.js";
+import type { LoomLocalShareManager } from "./loom-local-share.js";
 import {
   deliverToNotificationChannel,
   LoomNotificationChannelStore,
@@ -305,6 +310,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   }
 
   const canvasStore = new LoomCanvasStore(resolveCompositeWorkspace);
+  const videoExportManager = new LoomVideoExportManager({ canvasStore });
   const cipher = createAesSecretCipher(deps.encryptionKey);
   const notificationChannelStore = new LoomNotificationChannelStore(engineDataRoot, cipher);
   const cliManager =
@@ -345,6 +351,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const inspirationService = new LoomInspirationService(engineDataRoot, { resourcesDir });
   const pluginMarketplaceMirror = createPluginMarketplaceMirror({ dataDir: deps.dataDir });
   const officialSkillsMirror = createOfficialSkillsMirror({ dataDir: deps.dataDir });
+  const assistantsMirror = createAssistantsMirror({ dataDir: deps.dataDir });
   const dailyReportActorStorage = new AsyncLocalStorage<{ userId: string; spaceId: string }>();
   if (deps.runPersonalAssetPrompt) {
     inspirationService.setLlmPrompt(async (prompt) => {
@@ -494,7 +501,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             const filePath = typeof img.path === "string" ? img.path.trim() : "";
             const detail = [
               prompt,
-              filePath ? pickLoomText(getWorkflowLocale(), `文件：${filePath}`, `File: ${filePath}`) : "",
+              filePath
+                ? pickLoomText(getWorkflowLocale(), `文件：${filePath}`, `File: ${filePath}`)
+                : "",
             ]
               .filter(Boolean)
               .join(" · ");
@@ -959,14 +968,20 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
               summaries.push(res.summary);
             } catch (err) {
               const sep = pickLoomText(locale, "：", ": ");
-              errors.push(`${channel.name}${sep}${err instanceof Error ? err.message : String(err)}`);
+              errors.push(
+                `${channel.name}${sep}${err instanceof Error ? err.message : String(err)}`,
+              );
             }
           }
           const sep = pickLoomText(locale, "；", "; ");
           const summaryParts = [...summaries];
           if (errors.length > 0 && summaries.length > 0) {
             summaryParts.push(
-              pickLoomText(locale, `部分失败（${errors.join(sep)}）`, `Partial failure (${errors.join(sep)})`),
+              pickLoomText(
+                locale,
+                `部分失败（${errors.join(sep)}）`,
+                `Partial failure (${errors.join(sep)})`,
+              ),
             );
           }
           return {
@@ -1009,7 +1024,10 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
               };
             }
             if (action === "screenshot") {
-              const shot = await browserService.captureScreenshot(sessionId, { actor: "ai", locale });
+              const shot = await browserService.captureScreenshot(sessionId, {
+                actor: "ai",
+                locale,
+              });
               const cleanAgent = sanitizeSegment(input.agentId) ?? "default";
               const compositeKey = `${key}::${cleanAgent}`;
               const relPath = `workflows/screenshots/wf-shot-${Date.now().toString(36)}.png`;
@@ -1065,7 +1083,10 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             agentId: sanitizeSegment(input.agentId) ?? "default",
           });
           const res = await mcp.callTool(input.toolName, input.args);
-          const text = res.content.map((c) => c.text).join("\n").trim();
+          const text = res.content
+            .map((c) => c.text)
+            .join("\n")
+            .trim();
           if (res.isError) {
             throw new Error(
               text ||
@@ -1180,9 +1201,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         );
         if (user) {
           const name =
-            user.name?.trim() ||
-            user.email?.split("@")[0]?.trim() ||
-            actor.userId.slice(0, 8);
+            user.name?.trim() || user.email?.split("@")[0]?.trim() || actor.userId.slice(0, 8);
           const resolved = {
             name,
             ...(user.email ? { email: user.email } : {}),
@@ -1476,11 +1495,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   };
 
-  const handleCollabUpgrade = (
-    request: IncomingMessage,
-    socket: Duplex,
-    head: Buffer,
-  ): boolean => {
+  const handleCollabUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer): boolean => {
     const rawUrl = request.url ?? "";
     const parsedUrl = new URL(rawUrl, "http://127.0.0.1");
     if (parsedUrl.pathname !== "/api/loom/canvas/collab/ws") return false;
@@ -1814,6 +1829,109 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.get("/api/loom/agents/:agentId/artifact-versions", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    const cardId = (c.req.query("cardId") || "").trim();
+    if (!cardId) return c.json({ ok: false, error: "cardId is required" }, 400);
+    try {
+      const manifest = await listArtifactVersions(canvasStore, key, cardId);
+      return c.json({
+        ok: true,
+        cardId: manifest.cardId,
+        activeVersionId: manifest.activeVersionId,
+        versions: manifest.versions,
+      });
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
+  app.post("/api/loom/agents/:agentId/artifact-versions/restore", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    try {
+      const body = await c.req.json();
+      if (
+        !isPlainObject(body) ||
+        typeof body.cardId !== "string" ||
+        !body.cardId.trim() ||
+        typeof body.versionId !== "string" ||
+        !body.versionId.trim()
+      ) {
+        return c.json({ ok: false, error: "cardId and versionId are required" }, 400);
+      }
+      const restored = await restoreArtifactVersion(canvasStore, key, {
+        cardId: body.cardId.trim(),
+        versionId: body.versionId.trim(),
+        ...(typeof body.targetPath === "string" && body.targetPath.trim()
+          ? { targetPath: body.targetPath.trim() }
+          : {}),
+      });
+      return c.json({
+        ok: true,
+        version: restored.version,
+        savedPath: restored.savedPath,
+      });
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
+  app.post("/api/loom/agents/:agentId/video/export-jobs", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    try {
+      const body = (await c.req.json()) as Partial<StartVideoExportInput> | null;
+      if (
+        !body ||
+        !isPlainObject(body.project) ||
+        !Array.isArray(body.project.tracks) ||
+        !Array.isArray(body.project.clips) ||
+        typeof body.outputPath !== "string" ||
+        !body.outputPath.trim() ||
+        !isPlainObject(body.options)
+      ) {
+        return c.json({ ok: false, error: "Invalid video export payload" }, 400);
+      }
+      const snapshot = await videoExportManager.startJob(key, body as StartVideoExportInput);
+      return c.json(snapshot, 202);
+    } catch (error) {
+      if (error instanceof FfmpegUnavailableError) {
+        return c.json({ ok: false, code: error.code, error: error.message }, 503);
+      }
+      return jsonError(c, error);
+    }
+  });
+
+  app.get("/api/loom/agents/:agentId/video/export-jobs/:jobId", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    const jobId = c.req.param("jobId") ?? "";
+    const job = videoExportManager.getJob(key, jobId);
+    if (!job) return c.json({ ok: false, error: "Export job not found" }, 404);
+    return c.json(job);
+  });
+
+  app.delete("/api/loom/agents/:agentId/video/export-jobs/:jobId", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const key = scopedAgentKey(actor, c.req.param("agentId"));
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    const jobId = c.req.param("jobId") ?? "";
+    const job = await videoExportManager.cancelJob(key, jobId);
+    if (!job) return c.json({ ok: false, error: "Export job not found" }, 404);
+    return c.json(job);
+  });
+
   // --- Raw File Serving (GET & HEAD, replaces loom-file://agent/...) ---
   const serveAgentFile = async (c: Context, headOnly: boolean) => {
     const actor = await requireActor(c);
@@ -1865,15 +1983,31 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       }
       const etag = `W/"${info.size}-${Math.trunc(info.mtimeMs)}"`;
       const mimeType = inferMimeType(absPath);
+      const isHtml = mimeType.startsWith("text/html");
+      const wantDownload = !headOnly && c.req.query("download") === "1";
+      const wantStandalone =
+        !headOnly && isHtml && (c.req.query("standalone") === "1" || wantDownload);
       const headers = new Headers({
         "content-type": mimeType,
         "content-length": String(info.size),
         "last-modified": info.mtime.toUTCString(),
         etag,
         "x-content-type-options": "nosniff",
-        "cache-control": c.req.query("v") ? "private, max-age=3600" : "no-cache",
+        "cache-control": wantStandalone
+          ? "no-store"
+          : c.req.query("v")
+            ? "private, max-age=3600"
+            : "no-cache",
       });
-      if (mimeType.startsWith("text/html")) {
+      if (wantDownload) {
+        const leaf = rawRel.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || "download";
+        const asciiFallback = leaf.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
+        headers.set(
+          "content-disposition",
+          `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(leaf)}`,
+        );
+      }
+      if (isHtml) {
         headers.set(
           "content-security-policy",
           "sandbox allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads; frame-ancestors 'self'",
@@ -1884,16 +2018,33 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (headOnly) {
         return new Response(null, { status: 200, headers });
       }
-      const ifNoneMatch = c.req.header("if-none-match");
-      if (
-        ifNoneMatch &&
-        (ifNoneMatch === "*" || ifNoneMatch.split(",").some((t) => t.trim() === etag))
-      ) {
-        headers.delete("content-length");
-        return new Response(null, { status: 304, headers });
+      if (!wantStandalone) {
+        const ifNoneMatch = c.req.header("if-none-match");
+        if (
+          ifNoneMatch &&
+          (ifNoneMatch === "*" || ifNoneMatch.split(",").some((t) => t.trim() === etag))
+        ) {
+          headers.delete("content-length");
+          return new Response(null, { status: 304, headers });
+        }
       }
-      const bytes = await readFile(absPath);
-      return new Response(bytes, { status: 200, headers });
+      const rawBytes = await readFile(absPath);
+      if (wantStandalone) {
+        const inlined = await inlineLocalHtmlAssets(rawBytes.toString("utf8"), {
+          htmlRelPath: rawRel,
+          defaultAgentId: agentId,
+          resolveFile: async ({ agentId: refAgentId, relPath }) => {
+            const refKey = scopedAgentKey(actor, refAgentId);
+            if (!refKey) return null;
+            return canvasStore.resolveSafeFilePath(refKey, relPath);
+          },
+        });
+        const outBytes = Buffer.from(inlined.html, "utf8");
+        headers.set("content-length", String(outBytes.byteLength));
+        headers.delete("etag");
+        return new Response(outBytes, { status: 200, headers });
+      }
+      return new Response(rawBytes, { status: 200, headers });
     } catch (error) {
       const status = mapLoomErrorStatus(error);
       return c.text(error instanceof Error ? error.message : "Error", status);
@@ -1912,21 +2063,47 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const versionId = c.req.param("versionId");
     try {
       const store = getPersonalAssetStore(actor.spaceId);
-      const { version, bytes } = store.content(assetId, versionId, locale);
+      const { version, bytes: storedBytes } = store.content(assetId, versionId, locale);
       const assetMime = version.mime || "application/octet-stream";
+      const isHtmlAsset = assetMime.startsWith("text/html");
+      const wantDownload = c.req.query("download") === "1";
+      const wantStandalone = isHtmlAsset && (c.req.query("standalone") === "1" || wantDownload);
+      let outBytes: Uint8Array = storedBytes;
+      if (wantStandalone) {
+        const htmlText = Buffer.from(storedBytes).toString("utf8");
+        if (htmlText.includes("/api/loom/files/agent/")) {
+          const inlined = await inlineLocalHtmlAssets(htmlText, {
+            resolveFile: async ({ agentId: refAgentId, relPath }) => {
+              const refKey = scopedAgentKey(actor, refAgentId);
+              if (!refKey) return null;
+              return canvasStore.resolveSafeFilePath(refKey, relPath);
+            },
+          });
+          if (inlined.inlinedCount > 0) {
+            outBytes = Buffer.from(inlined.html, "utf8");
+          }
+        }
+      }
       const assetHeaders: Record<string, string> = {
         "content-type": assetMime,
-        "content-length": String(bytes.byteLength),
+        "content-length": String(outBytes.byteLength),
         "x-content-type-options": "nosniff",
-        "cache-control": "private, max-age=60",
+        "cache-control": wantStandalone ? "no-store" : "private, max-age=60",
       };
-      if (assetMime.startsWith("text/html")) {
+      if (wantDownload) {
+        const leaf =
+          version.filename.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || "download";
+        const asciiFallback = leaf.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
+        assetHeaders["content-disposition"] =
+          `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(leaf)}`;
+      }
+      if (isHtmlAsset) {
         assetHeaders["content-security-policy"] =
           "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
       } else if (assetMime === "image/svg+xml") {
         assetHeaders["content-security-policy"] = "sandbox";
       }
-      return new Response(new Uint8Array(bytes), {
+      return new Response(new Uint8Array(outBytes), {
         status: 200,
         headers: assetHeaders,
       });
@@ -2104,7 +2281,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
     try {
       const locale = resolveRequestLocale(c.req.raw.headers);
-      const updated = await cliManager.saveConfig(providerId, body as LoomCliConfigSaveInput, locale);
+      const updated = await cliManager.saveConfig(
+        providerId,
+        body as LoomCliConfigSaveInput,
+        locale,
+      );
       if (body.envVars !== undefined) {
         clearWarmAcpPool();
       }
@@ -2426,7 +2607,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         },
         locale,
       );
-      getPersonalAssetAnalyzer(actor.spaceId)?.onAssetSaved(asset);
+      if (body.skipAutoAnalyze !== true) {
+        getPersonalAssetAnalyzer(actor.spaceId)?.onAssetSaved(asset);
+      }
       return c.json(asset);
     } catch (error) {
       return jsonError(c, error);
@@ -2982,6 +3165,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         typeof body.browserUrl === "string" && /^https?:\/\//i.test(body.browserUrl.trim())
           ? body.browserUrl.trim()
           : undefined;
+      const dropX = typeof body.x === "number" && Number.isFinite(body.x) ? body.x : undefined;
+      const dropY = typeof body.y === "number" && Number.isFinite(body.y) ? body.y : undefined;
 
       // Live website inspiration → create a real interactive Browser Canvas Card
       if (cardKind === "browser" && browserUrl) {
@@ -2999,10 +3184,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             ? (state.workbenchBasicNodes as Array<Record<string, unknown>>)
             : [];
 
-          const { x: posX, y: posY } = computeMoodboardPlacement(
-            { images: existingImages, basicNodes: existingBasicNodes },
-            { width: cardW, height: cardH },
-          );
+          const { x: posX, y: posY } =
+            dropX !== undefined && dropY !== undefined
+              ? { x: Math.round(dropX - cardW / 2), y: Math.round(dropY - cardH / 2) }
+              : computeMoodboardPlacement(
+                  { images: existingImages, basicNodes: existingBasicNodes },
+                  { width: cardW, height: cardH },
+                );
 
           const nextBasicNodes = [
             ...existingBasicNodes,
@@ -3124,10 +3312,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           ? (state.workbenchBasicNodes as Array<Record<string, unknown>>)
           : [];
 
-        const { x: posX, y: posY } = computeMoodboardPlacement(
-          { images: existingImages, basicNodes: existingBasicNodes },
-          { width: cardW, height: cardH },
-        );
+        const { x: posX, y: posY } =
+          dropX !== undefined && dropY !== undefined
+            ? { x: Math.round(dropX - cardW / 2), y: Math.round(dropY - cardH / 2) }
+            : computeMoodboardPlacement(
+                { images: existingImages, basicNodes: existingBasicNodes },
+                { width: cardW, height: cardH },
+              );
 
         const nextImages = [
           ...existingImages,
@@ -3666,6 +3857,29 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.get("/api/loom/assistants/catalog", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const forceRefresh = c.req.query("refresh") === "1";
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    try {
+      const snapshot = await assistantsMirror.loadCatalog({ forceRefresh });
+      if (!snapshot) {
+        return c.json({ ok: false, error: "Assistants catalog unavailable" }, 503);
+      }
+      const items = snapshot.items.map((item) => localizeAssistantItem(item, locale));
+      return c.json({
+        ok: true,
+        items,
+        totalCount: items.length,
+        updatedAt: snapshot.updatedAt,
+        source: snapshot.source,
+      });
+    } catch (error) {
+      return jsonError(c, error, 500);
+    }
+  });
+
   app.get("/api/loom/official-skills/preview/:filename", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -4143,12 +4357,12 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   // --- Workflows ---
   const WORKFLOW_COPILOT_INSTRUCTIONS_ZH = [
     "你是工作流专属助手，专注于当前工作流画布：设计新工作流、讲解完整节点与模型能力、优化现有步骤提示词与连线、增量增删改节点以及运行/排查工作流。",
-    "所有操作优先使用原生工作流工具：loom_list_workflows（含 action=\"capabilities\" 查全部节点/模型/通知渠道能力、action=\"list_presets\" 查预设）、loom_save_workflow（修改已有工作流优先用 action=\"patch\" 避免覆盖其他节点，新建时省略 workflow_id，支持 duplicate/delete）与 loom_run_workflow。",
+    '所有操作优先使用原生工作流工具：loom_list_workflows（含 action="capabilities" 查全部节点/模型/通知渠道能力、action="list_presets" 查预设）、loom_save_workflow（修改已有工作流优先用 action="patch" 避免覆盖其他节点，新建时省略 workflow_id，支持 duplicate/delete）与 loom_run_workflow。',
     "绝不要在普通创意画布上乱建无关卡片，除非用户明确要求。回答简洁直白，给明确方案后再执行。",
   ].join("\n");
   const WORKFLOW_COPILOT_INSTRUCTIONS_EN = [
     "You are the dedicated Workflow Copilot focused exclusively on the Workflow Editor canvas: designing new workflows, explaining full node/model capabilities, optimizing prompts and edges, patching individual steps, and running/debugging workflows.",
-    "Always prefer native workflow tools: loom_list_workflows (including action=\"capabilities\" and action=\"list_presets\"), loom_save_workflow (prefer action=\"patch\" when editing an existing workflow so untouched nodes stay intact; omit workflow_id to create; supports duplicate/delete), and loom_run_workflow.",
+    'Always prefer native workflow tools: loom_list_workflows (including action="capabilities" and action="list_presets"), loom_save_workflow (prefer action="patch" when editing an existing workflow so untouched nodes stay intact; omit workflow_id to create; supports duplicate/delete), and loom_run_workflow.',
     "Do not create unrelated cards on the regular creative canvas unless the user explicitly asks. Keep answers concise and direct.",
   ].join("\n");
 
@@ -4497,7 +4711,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const run = workflowLocaleStorage.run(locale, () =>
         runner.startRun(workflow.id, {
           ...(triggerInput ? { triggerInput } : {}),
-          agentId: isPlainObject(body) && typeof body.agentId === "string" ? body.agentId : "default",
+          agentId:
+            isPlainObject(body) && typeof body.agentId === "string" ? body.agentId : "default",
           ...(isPlainObject(body) && typeof body.projectId === "string"
             ? { projectId: body.projectId }
             : {}),
@@ -4595,7 +4810,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         deps.notificationFetch,
         locale,
       );
-      const updated = notificationChannelStore.recordTestResult(spaceKey, id, "ok", undefined, locale);
+      const updated = notificationChannelStore.recordTestResult(
+        spaceKey,
+        id,
+        "ok",
+        undefined,
+        locale,
+      );
       return c.json({
         ok: true,
         summary: result.summary,
@@ -4603,7 +4824,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const updated = notificationChannelStore.recordTestResult(spaceKey, id, "error", message, locale);
+      const updated = notificationChannelStore.recordTestResult(
+        spaceKey,
+        id,
+        "error",
+        message,
+        locale,
+      );
       return c.json({
         ok: false,
         error: message,
@@ -4939,6 +5166,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       collabWss.close();
       workflowScheduler.stop();
       cliManager.dispose();
+      videoExportManager.dispose();
       browserHandles.close();
       inspirationService.close();
       for (const analyzer of personalAssetAnalyzers.values()) {

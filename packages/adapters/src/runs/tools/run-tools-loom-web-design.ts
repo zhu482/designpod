@@ -1,16 +1,25 @@
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
+import type { FontMood, ReferenceFidelityTarget } from "@loom/engine/web-design";
 import {
+  auditRenderedWebpageHtml,
   LOOM_FONT_PAIRINGS,
   LOOM_ICON_FAMILIES,
-  auditRenderedWebpageHtml,
   searchFontCatalog,
-  type FontMood,
 } from "@loom/engine/web-design";
+import type { MultiToolImageInput } from "../../media/tool-result-image.js";
+import { multiImageToolResult } from "../../media/tool-result-image.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { loadProjectConstitution } from "./loom-design/project-constitution.js";
+import { loadLocalImageFileBytes } from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
-import { getLoomServices, scopedKeyForRun } from "./run-tools-loom-shared.js";
+import {
+  getLoomServices,
+  resolveLoomWorkspacePathForRun,
+  resolveTargetProjectId,
+  scopedKeyForRun,
+} from "./run-tools-loom-shared.js";
 
 function cleanStr(val: unknown): string | undefined {
   return typeof val === "string" && val.trim() ? val.trim() : undefined;
@@ -19,7 +28,10 @@ function cleanStr(val: unknown): string | undefined {
 async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
   const action = cleanStr(call.args.action);
   if (!action) {
-    return call.finish({ error: "action is required (list_fonts | list_icons | check_image_capability | audit_webpage)." });
+    return call.finish({
+      error:
+        "action is required (list_fonts | list_icons | check_image_capability | audit_webpage).",
+    });
   }
 
   try {
@@ -56,14 +68,18 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
     if (action === "list_icons") {
       return call.finish({
         ok: true,
-        rule: "单个网页只锁定 1 套图标家族与统一线宽，严禁混搭。在 HTML 中写 <i data-loom-icon=\"family:name\" data-size=\"18\" data-stroke=\"1.5\"></i>，Open DesignBot 会在保存前自动无损替换为精准内联 SVG。",
+        rule: '单个网页只锁定 1 套图标家族与统一线宽，严禁混搭。在 HTML 中写 <i data-loom-icon="family:name" data-size="18" data-stroke="1.5"></i>，Open DesignBot 会在保存前自动无损替换为精准内联 SVG。',
         families: LOOM_ICON_FAMILIES,
       });
     }
 
     if (action === "check_image_capability") {
       if (!ctx.deps.dataDir) {
-        return call.finish({ ok: true, imageGenerationReady: false, fallbackSkill: "ODB SVG Craft" });
+        return call.finish({
+          ok: true,
+          imageGenerationReady: false,
+          fallbackSkill: "ODB SVG Craft",
+        });
       }
       const { mediaService, mediaReady } = getLoomServices(ctx.deps.dataDir);
       await mediaReady;
@@ -84,11 +100,15 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       return call.finish({
         ok: true,
         imageGenerationReady: readyImageModels.length > 0,
-        readyModels: readyImageModels.map((m) => ({ id: m.id, label: m.label, provider: m.provider })),
+        readyModels: readyImageModels.map((m) => ({
+          id: m.id,
+          label: m.label,
+          provider: m.provider,
+        })),
         recommendation:
           readyImageModels.length > 0
-            ? "当前已配置真实生图模型：需要摄影或高精主视觉时可直接并行调用 loom_generate_media(kind='image', place_on_canvas=false) 并将生成图片嵌入网页。"
-            : "当前未配置真实生图模型：需要主视觉插画、产品硬件或生活场景时，请激活 ODB SVG Craft 技能绘制高精度矢量视觉，绝不留空或画粗糙占位框。",
+            ? "当前已配置真实生图模型：需要摄影、产品或主视觉插画时直接使用真实生图（或个人库真图）嵌入网页，普通图标用 data-loom-icon，严禁手绘大段装饰性/场景 SVG。"
+            : "当前未配置真实生图模型：优先使用强字阶排版、真实可交互 UI 演示或结构化规格表撑场面，避免手绘粗糙 SVG 插画；仅在用户明确要求矢量图/数据图表时使用精简 SVG。",
       });
     }
 
@@ -101,10 +121,57 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       if (!filePath) {
         return call.finish({ error: "file_path is required for action='audit_webpage'." });
       }
-      const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+      const services = getLoomServices(ctx.deps.dataDir);
+      const { canvasStore } = services;
       const read = await canvasStore.readTextFile(scoped.key, filePath);
       if (!read.content.trim()) {
         return call.finish({ error: `Target HTML file is empty: ${filePath}` });
+      }
+
+      const workspacePath = resolveLoomWorkspacePathForRun(
+        ctx.deps.dataDir,
+        ctx.run.spaceId,
+        ctx.run.botId,
+        ctx.thread?.groupId ?? null,
+      );
+
+      // Resolve reference-fidelity target from explicit design_system_id or bound project constitution
+      let referenceTarget: ReferenceFidelityTarget | undefined;
+      let checkedReference: { readonly id: string; readonly name: string } | undefined;
+      try {
+        const explicitDsId = cleanStr(call.args.design_system_id);
+        let resolvedDsId = explicitDsId;
+        if (!resolvedDsId) {
+          const requestedProjectId = cleanStr(call.args.project_id);
+          const projectId = await resolveTargetProjectId(
+            canvasStore,
+            scoped.key,
+            requestedProjectId,
+          ).catch(() => requestedProjectId ?? "default");
+          resolvedDsId = loadProjectConstitution(workspacePath, projectId)?.designSystemId;
+        }
+        if (resolvedDsId) {
+          const dsStore = services.getDesignSystemStore(scoped.spaceKey);
+          const ds = await dsStore.getWithMirror(resolvedDsId);
+          if (ds) {
+            checkedReference = { id: ds.id, name: ds.name };
+            const tax = ds.taxonomy;
+            if (tax && (tax.kind === "design-system" || tax.kind === "web")) {
+              const tone = tax.tone === "light" || tax.tone === "dark" ? tax.tone : undefined;
+              if (tone || tax.fontStyle || tax.surfaceCraft || tax.surfaceScope) {
+                referenceTarget = {
+                  referenceName: ds.name,
+                  ...(tone ? { tone } : {}),
+                  ...(tax.fontStyle ? { fontStyle: tax.fontStyle } : {}),
+                  ...(tax.surfaceCraft ? { surfaceCraft: tax.surfaceCraft } : {}),
+                  ...(tax.surfaceScope ? { surfaceScope: tax.surfaceScope } : {}),
+                };
+              }
+            }
+          }
+        }
+      } catch {
+        // Non-blocking: proceed with standard DOM & AI-slop audit if reference lookup fails.
       }
 
       const captureScreenshots = call.args.capture_screenshots !== false;
@@ -113,10 +180,20 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
       let desktopShot: string | undefined;
       let tabletShot: string | undefined;
       let mobileShot: string | undefined;
+      let screenshotFiles:
+        | { readonly desktop?: string; readonly tablet?: string; readonly mobile?: string }
+        | undefined;
       if (captureScreenshots) {
-        const auditDir = join(ctx.deps.dataDir, "loom-engine", "web-audits", scoped.spaceKey);
+        // Save screenshots INSIDE workspace (`outputs/audits/`) so `loom_read_file` can inspect them
+        // directly without hitting outside-workspace access restrictions.
+        const auditDir = workspacePath
+          ? join(workspacePath, "outputs", "audits")
+          : join(ctx.deps.dataDir, "loom-engine", "web-audits", scoped.spaceKey);
         mkdirSync(auditDir, { recursive: true });
         const stamp = Date.now().toString(36);
+        const desktopRel = `outputs/audits/audit-${stamp}-desktop.png`;
+        const tabletRel = `outputs/audits/audit-${stamp}-tablet.png`;
+        const mobileRel = `outputs/audits/audit-${stamp}-mobile.png`;
         desktopShot = join(auditDir, `audit-${stamp}-desktop.png`);
         if (checkTablet) {
           tabletShot = join(auditDir, `audit-${stamp}-tablet.png`);
@@ -124,7 +201,18 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
         if (checkMobile) {
           mobileShot = join(auditDir, `audit-${stamp}-mobile.png`);
         }
+        if (workspacePath) {
+          screenshotFiles = {
+            desktop: desktopRel,
+            ...(checkTablet ? { tablet: tabletRel } : {}),
+            ...(checkMobile ? { mobile: mobileRel } : {}),
+          };
+        }
       }
+
+      // Resolve the HTML file's actual directory as baseDir so relative assets like `../images/*.png`
+      // resolve natively inside the headless browser audit without false broken-image errors.
+      const htmlFileDir = workspacePath ? dirname(join(workspacePath, filePath)) : undefined;
 
       const report = await auditRenderedWebpageHtml(read.content, {
         desktopScreenshotPath: desktopShot,
@@ -132,12 +220,38 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
         mobileScreenshotPath: mobileShot,
         checkTablet,
         checkMobile,
+        ...(htmlFileDir ? { baseDir: htmlFileDir } : {}),
+        ...(workspacePath ? { workspaceDir: workspacePath } : {}),
+        ...(referenceTarget ? { referenceTarget } : {}),
       });
-      return call.finish({
-        ok: true,
-        filePath,
-        ...report,
-      });
+      const previewImages: MultiToolImageInput[] = [];
+      if (ctx.computer?.modelSeesImages) {
+        const shots: Array<{ label: string; path: string | undefined }> = [
+          { label: "Desktop 1440x900", path: report.desktopScreenshotPath },
+          { label: "Mobile 390x844", path: report.mobileScreenshotPath },
+          { label: "Tablet 768x1024", path: report.tabletScreenshotPath },
+        ];
+        for (const shot of shots) {
+          const bytes = loadLocalImageFileBytes(shot.path);
+          if (bytes) {
+            previewImages.push({ label: shot.label, bytes });
+          }
+        }
+      }
+      return call.finish(
+        await multiImageToolResult(
+          previewImages,
+          {
+            ok: true,
+            filePath,
+            ...(checkedReference ? { checkedReference } : {}),
+            ...(screenshotFiles ? { screenshotFiles } : {}),
+            ...report,
+          },
+          Boolean(ctx.computer?.modelSeesImages),
+          { maxImages: 3, maxEdge: 1280 },
+        ),
+      );
     }
 
     return call.finish({ error: `Unsupported loom_web_design_kit action: ${action}` });

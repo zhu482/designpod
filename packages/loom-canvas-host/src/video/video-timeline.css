@@ -1,0 +1,807 @@
+/* ============================================================================
+ * Loom Native Video Studio — Timeline & Modal Styles
+ * ============================================================================ */
+
+.loom-vs-timeline {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--vs-surface);
+}
+
+.loom-vs-tl-toolbar {
+  flex: 0 0 38px;
+  height: 38px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--vs-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loom-vs-tl-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loom-vs-tl-tool-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: var(--vs-ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.loom-vs-tl-tool-btn:hover:not(:disabled) {
+  background: var(--vs-paper-deep);
+  color: var(--vs-ink);
+}
+
+.loom-vs-tl-tool-btn.is-danger:hover:not(:disabled) {
+  background: var(--vs-danger-soft);
+  color: var(--vs-danger);
+}
+
+.loom-vs-tl-tool-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.loom-vs-tl-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--vs-line);
+  flex-shrink: 0;
+}
+
+.loom-vs-tl-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9999px;
+  background: var(--vs-sub);
+  gap: 2px;
+}
+
+.loom-vs-tl-toggle-btn {
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  color: var(--vs-ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.loom-vs-tl-toggle-btn:hover:not(.is-active) {
+  color: var(--vs-ink);
+}
+
+.loom-vs-tl-toggle-btn.is-active {
+  background: var(--vs-surface);
+  color: var(--vs-ink);
+  font-weight: 600;
+  box-shadow: var(--vs-shadow-ring);
+}
+
+.loom-vs-tl-body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+.loom-vs-tl-headers {
+  flex: 0 0 184px;
+  width: 184px;
+  border-right: 1px solid var(--vs-hairline);
+  background: var(--vs-surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.loom-vs-tl-corner {
+  flex: 0 0 28px;
+  height: 28px;
+  border-bottom: 1px solid var(--vs-hairline);
+  background: var(--vs-tl-ruler-bg);
+  padding: 0 10px 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--vs-ink-faint);
+}
+
+.loom-vs-tl-corner-title {
+  letter-spacing: 0.01em;
+}
+
+.loom-vs-tl-add-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--vs-hairline);
+  background: var(--vs-surface);
+  color: var(--vs-ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.loom-vs-tl-add-btn:hover {
+  background: var(--vs-sub);
+  color: var(--vs-ink);
+  border-color: rgba(20, 21, 24, 0.2);
+}
+
+.dark .loom-vs-tl-add-btn:hover,
+:root[data-theme="dark"] .loom-vs-tl-add-btn:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.loom-vs-tl-header-list {
+  flex: 1 1 0;
+  overflow: hidden;
+}
+
+.loom-vs-tl-track-header {
+  height: 48px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--vs-hairline-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.loom-vs-tl-track-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.loom-vs-tl-track-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--vs-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-vs-tl-track-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.loom-vs-tl-track-badge.kind-video {
+  background: rgba(20, 21, 24, 0.06);
+  color: var(--vs-ink-soft);
+}
+
+.loom-vs-tl-track-badge.kind-text {
+  background: rgba(139, 92, 246, 0.12);
+  color: #7c3aed;
+}
+
+.loom-vs-tl-track-badge.kind-audio {
+  background: rgba(46, 158, 91, 0.12);
+  color: #1f8a4c;
+}
+
+.dark .loom-vs-tl-track-badge.kind-video,
+:root[data-theme="dark"] .loom-vs-tl-track-badge.kind-video {
+  background: rgba(255, 255, 255, 0.09);
+  color: #d0d3dc;
+}
+
+.dark .loom-vs-tl-track-badge.kind-text,
+:root[data-theme="dark"] .loom-vs-tl-track-badge.kind-text {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+}
+
+.dark .loom-vs-tl-track-badge.kind-audio,
+:root[data-theme="dark"] .loom-vs-tl-track-badge.kind-audio {
+  background: rgba(74, 222, 128, 0.16);
+  color: #6ee7b7;
+}
+
+.loom-vs-tl-track-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 20px);
+  gap: 1px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.loom-vs-tl-track-actions.has-delete {
+  grid-template-columns: repeat(4, 20px);
+}
+
+.loom-vs-tl-action-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--vs-ink-faint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.loom-vs-tl-action-btn:hover {
+  background: var(--vs-sub);
+  color: var(--vs-ink);
+}
+
+.loom-vs-tl-action-btn.is-flagged {
+  background: rgba(186, 26, 26, 0.09);
+  color: #ba1a1a;
+}
+
+.dark .loom-vs-tl-action-btn.is-flagged,
+:root[data-theme="dark"] .loom-vs-tl-action-btn.is-flagged {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}
+
+.loom-vs-tl-action-spacer {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+}
+
+.loom-vs-tl-scroll {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto;
+  position: relative;
+  background: var(--vs-tl-bed-bg);
+}
+
+.loom-vs-tl-canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.loom-vs-tl-ruler {
+  position: sticky;
+  top: 0;
+  height: 28px;
+  border-bottom: 1px solid var(--vs-hairline);
+  background: var(--vs-tl-ruler-bg);
+  z-index: 12;
+  cursor: pointer;
+}
+
+.loom-vs-tl-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  background: var(--vs-hairline);
+  pointer-events: none;
+}
+
+.loom-vs-tl-tick.is-major {
+  background: rgba(20, 21, 24, 0.18);
+}
+
+.dark .loom-vs-tl-tick.is-major,
+:root[data-theme="dark"] .loom-vs-tl-tick.is-major {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.loom-vs-tl-tick-label {
+  position: absolute;
+  top: 5px;
+  transform: translateX(8px);
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--vs-ink-faint);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.loom-vs-tl-lane {
+  position: relative;
+  height: 48px;
+  border-bottom: 1px solid var(--vs-hairline-soft);
+  contain: layout style;
+}
+
+.loom-vs-tl-lane.is-locked {
+  opacity: 0.65;
+}
+
+.loom-vs-clip {
+  position: absolute;
+  top: 5px;
+  height: 38px;
+  border-radius: 9px;
+  border: 1px solid var(--vs-clip-video-bd);
+  background: var(--vs-clip-video-bg);
+  color: var(--vs-ink);
+  display: flex;
+  align-items: center;
+  padding: 0 7px;
+  gap: 5px;
+  overflow: hidden;
+  cursor: grab;
+  contain: layout style paint;
+  transition:
+    box-shadow 100ms ease-out,
+    border-color 100ms ease-out;
+}
+
+.loom-vs-clip.is-dragging {
+  cursor: grabbing;
+  will-change: transform;
+  z-index: 35;
+  box-shadow: 0 8px 22px rgba(20, 21, 24, 0.22);
+  transition: none;
+}
+
+.loom-vs-clip-filmstrip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.loom-vs-clip-filmstrip-frame {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.loom-vs-clip-filmstrip-frame:last-child {
+  border-right: 0;
+}
+
+.loom-vs-clip-wave {
+  position: absolute;
+  inset: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.loom-vs-clip-wave-bar {
+  flex: 1 1 0;
+  min-width: 1.5px;
+  border-radius: 9999px;
+  background: #2e9e5b;
+}
+
+.loom-vs-clip.kind-text {
+  background: var(--vs-clip-text-bg);
+  border-color: var(--vs-clip-text-bd);
+}
+
+.loom-vs-clip.kind-audio {
+  background: var(--vs-clip-audio-bg);
+  border-color: var(--vs-clip-audio-bd);
+}
+
+.loom-vs-clip.is-selected {
+  border-color: var(--vs-primary);
+  box-shadow: 0 0 0 1.5px var(--vs-primary);
+  z-index: 4;
+}
+
+.loom-vs-clip-label {
+  position: relative;
+  z-index: 2;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.loom-vs-clip-pill-label {
+  position: relative;
+  z-index: 2;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: rgba(20, 21, 24, 0.66);
+  color: #ffffff;
+  backdrop-filter: blur(6px);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.loom-vs-clip-badge {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: rgba(20, 21, 24, 0.14);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.dark .loom-vs-clip-badge,
+:root[data-theme="dark"] .loom-vs-clip-badge {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.loom-vs-tl-seam-btn {
+  position: absolute;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  transform: translateX(-50%);
+  z-index: 9;
+  border-radius: 9999px;
+  border: 1px solid var(--vs-hairline);
+  background: var(--vs-surface);
+  color: var(--vs-ink-soft);
+  box-shadow: 0 2px 6px rgba(20, 21, 24, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.72;
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out,
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.loom-vs-tl-lane:hover .loom-vs-tl-seam-btn,
+.loom-vs-tl-seam-btn:hover,
+.loom-vs-tl-seam-btn.is-active {
+  opacity: 1;
+}
+
+.loom-vs-tl-seam-btn:hover {
+  transform: translateX(-50%) scale(1.1);
+  color: var(--vs-ink);
+}
+
+.loom-vs-tl-seam-btn.is-active {
+  background: var(--vs-primary);
+  color: var(--vs-primary-fg);
+  border-color: var(--vs-primary);
+}
+
+.loom-vs-clip-trim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+  z-index: 3;
+}
+
+.loom-vs-clip-trim.left {
+  left: 0;
+}
+
+.loom-vs-clip-trim.right {
+  right: 0;
+}
+
+.loom-vs-clip-trim::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  left: 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--vs-primary);
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+
+.loom-vs-clip:hover .loom-vs-clip-trim::after,
+.loom-vs-clip.is-selected .loom-vs-clip-trim::after {
+  opacity: 0.75;
+}
+
+.loom-vs-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1.5px;
+  background: var(--vs-primary);
+  pointer-events: none;
+  z-index: 20;
+  will-change: transform;
+}
+
+.loom-vs-playhead::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: -5px;
+  width: 11px;
+  height: 13px;
+  border-radius: 3px 3px 6px 6px;
+  background: var(--vs-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.loom-vs-tl-snap-line {
+  position: absolute;
+  top: 28px;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: #f0b699;
+  pointer-events: none;
+  z-index: 18;
+  opacity: 0;
+  will-change: transform;
+}
+
+.loom-vs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 21, 24, 0.36);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  padding: 20px;
+}
+
+.loom-vs-modal {
+  width: 100%;
+  max-width: 440px;
+  border-radius: 20px;
+  background: var(--vs-surface);
+  color: var(--vs-ink);
+  box-shadow: var(--vs-pop-shadow);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.loom-vs-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.loom-vs-modal-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.loom-vs-btn-primary {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 0;
+  background: var(--vs-primary);
+  color: var(--vs-primary-fg);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out;
+}
+
+.loom-vs-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.loom-vs-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.loom-vs-btn-secondary {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--vs-line-soft);
+  background: var(--vs-sub);
+  color: var(--vs-ink);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.loom-vs-btn-secondary:hover:not(:disabled) {
+  background: var(--vs-paper-deep);
+  border-color: var(--vs-line);
+}
+
+.loom-vs-empty-box {
+  padding: 26px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--vs-line);
+  background: var(--vs-sub);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  color: var(--vs-ink-faint);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.loom-vs-empty-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--vs-surface);
+  box-shadow: var(--vs-shadow-ring);
+  color: var(--vs-ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loom-vs-field-val {
+  font-family: "Spline Sans Mono", ui-monospace, "SF Mono", monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vs-ink);
+}
+
+.loom-vs-kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--vs-hairline);
+  background: var(--vs-sub);
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 11px;
+  color: var(--vs-ink);
+}
+
+/* ── Live Drag-and-Drop Target Lane & Ghost Preview ────────────────────────── */
+.loom-vs-tl-lane.is-drop-target {
+  background: color-mix(in srgb, var(--vs-primary) 5%, transparent);
+}
+
+.loom-vs-tl-drop-ghost {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  z-index: 26;
+  border-radius: 8px;
+  border: 1.5px dashed var(--vs-primary);
+  background: color-mix(in srgb, var(--vs-surface) 88%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+  overflow: hidden;
+  will-change: transform;
+  box-shadow: 0 4px 12px rgba(20, 21, 24, 0.1);
+}
+
+.loom-vs-tl-drop-ghost.kind-text {
+  border-color: #7c3aed;
+  background: rgba(139, 92, 246, 0.12);
+}
+
+.loom-vs-tl-drop-ghost.kind-audio {
+  border-color: #1f8a4c;
+  background: rgba(46, 158, 91, 0.12);
+}
+
+.loom-vs-tl-drop-ghost-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--vs-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.loom-vs-tl-drop-ghost-time {
+  flex-shrink: 0;
+  font-family: "Spline Sans Mono", ui-monospace, "SF Mono", monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vs-ink-soft);
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: var(--vs-sub);
+}
+
+.dark .loom-vs-tl-lane.is-drop-target,
+:root[data-theme="dark"] .loom-vs-tl-lane.is-drop-target {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.dark .loom-vs-tl-drop-ghost,
+:root[data-theme="dark"] .loom-vs-tl-drop-ghost {
+  background: rgba(28, 29, 34, 0.9);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}

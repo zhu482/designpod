@@ -24,7 +24,6 @@ import {
   X,
 } from "lucide-react";
 import React from "react";
-import { parseReasoningFileEnvelope, renderReasoningSnapshotFallbackDataUrl } from "./blocksuite";
 import {
   formatMiniDocBadge,
   formatWorkspaceFileTitle,
@@ -36,12 +35,13 @@ import {
 } from "./html-thumbnail";
 import { buildLoomFileUrl } from "./ipc-transport";
 import { pickLocaleText } from "./locale-utils";
-import { dedupeProjectFiles } from "./project-file-dedup";
 import {
   isWhiteboardPersonalAsset,
   materializeWhiteboardAssetFile,
   personalAssetFileUrl,
 } from "./PersonalAssetsTab";
+import { dedupeProjectFiles } from "./project-file-dedup";
+import { parseReasoningFileEnvelope, renderWhiteboardEnvelopeFallbackDataUrl } from "./whiteboard";
 
 function matchesPickerAgentFilter(
   sourceProjectId: string | null | undefined,
@@ -127,9 +127,7 @@ function loadWhiteboardThumb(url: string, filename: string): Promise<string | nu
     .then((content) => {
       if (!content) return null;
       const envelope = parseReasoningFileEnvelope(content, filename || "board.reasoning.json");
-      const dataUrl = envelope?.snapshot
-        ? renderReasoningSnapshotFallbackDataUrl(envelope.snapshot, false)
-        : null;
+      const dataUrl = envelope ? renderWhiteboardEnvelopeFallbackDataUrl(envelope, false) : null;
       whiteboardThumbCache.set(url, dataUrl);
       while (whiteboardThumbCache.size > 48) {
         const firstKey = whiteboardThumbCache.keys().next().value;
@@ -166,7 +164,12 @@ function WhiteboardPickerThumb({ url, filename }: { url: string; filename: strin
         alt=""
         draggable={false}
         decoding="async"
-        style={{ width: "100%", height: "100%", objectFit: "contain", background: "var(--openbot-bg-grouped, var(--muted, #f5f5f7))" }}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "contain",
+          background: "var(--openbot-bg-grouped, var(--muted, #f5f5f7))",
+        }}
       />
     );
   }
@@ -1282,7 +1285,9 @@ function LoomArtifactTemplateModal({
         const response = await fetch(file.previewUrl, { cache: "no-store" });
         if (!response.ok) {
           throw new Error(
-            isChinese ? `读取模板失败 (${response.status})` : `Failed to load template (${response.status})`,
+            isChinese
+              ? `读取模板失败 (${response.status})`
+              : `Failed to load template (${response.status})`,
           );
         }
         const content = await response.text();
@@ -2096,7 +2101,9 @@ export function LoomTextReferenceModal({
           const response = await fetch(item.previewUrl!, { cache: "no-store" });
           if (!response.ok) {
             throw new Error(
-              isChinese ? `读取资料库文件失败：${item.name}` : `Failed to load library file: ${item.name}`,
+              isChinese
+                ? `读取资料库文件失败：${item.name}`
+                : `Failed to load library file: ${item.name}`,
             );
           }
           const buffer = await response.arrayBuffer();

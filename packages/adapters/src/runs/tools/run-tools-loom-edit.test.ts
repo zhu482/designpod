@@ -134,6 +134,19 @@ describe("loom_edit_canvas surgical file edits", () => {
     });
     expect(reasonRes.ok).toBe(true);
     expect(reasonRes.notesCount).toBe(1);
+    expect(reasonRes.format).toBe("loom-whiteboard-v3");
+
+    // Also supports updating an active whiteboard directly by file_path with mindmap + branch expansion
+    const mindRes = await runTool("loom_edit_canvas", ctx, {
+      action: "update_reasoning",
+      file_path: "sources/notes/flow.reasoning.json",
+      mindmap: {
+        topic: "发布路线",
+        children: [{ topic: "阶段一" }],
+      },
+    });
+    expect(mindRes.ok).toBe(true);
+    expect(Number(mindRes.elementCount)).toBeGreaterThanOrEqual(2);
   });
 });
 

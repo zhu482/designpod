@@ -1,30 +1,37 @@
-import { Idiomorph } from 'idiomorph';
-import { onLoomCanvasEvent } from '../platform/canvas-event-bus';
-import type { LoomCanvasRefreshEventDetail } from '../platform/canvas-compat';
+import { Idiomorph } from "idiomorph";
+import type { LoomCanvasRefreshEventDetail } from "../platform/canvas-compat";
+import { onLoomCanvasEvent } from "../platform/canvas-event-bus";
 
 export interface ProgressiveHtmlStreamEntry {
   readonly html: string;
   readonly imageSlots: Readonly<Record<string, string>>;
+  readonly statusText?: string;
   readonly updatedAt: number;
 }
 
-const PROGRESSIVE_STYLE_ID = '__loom_progressive_stream_css';
+export interface CardPolishingStatus {
+  readonly text: string;
+  readonly phase: "working" | "done";
+  readonly updatedAt: number;
+}
+
+const PROGRESSIVE_STYLE_ID = "__loom_progressive_stream_css";
 const ANIMATED_TAGS = new Set([
-  'HEADER',
-  'SECTION',
-  'ARTICLE',
-  'MAIN',
-  'FOOTER',
-  'ASIDE',
-  'NAV',
-  'FIGURE',
-  'DIV',
-  'H1',
-  'H2',
-  'H3',
-  'UL',
-  'OL',
-  'TABLE',
+  "HEADER",
+  "SECTION",
+  "ARTICLE",
+  "MAIN",
+  "FOOTER",
+  "ASIDE",
+  "NAV",
+  "FIGURE",
+  "DIV",
+  "H1",
+  "H2",
+  "H3",
+  "UL",
+  "OL",
+  "TABLE",
 ]);
 
 export const PROGRESSIVE_IFRAME_SHELL_HTML = `<!DOCTYPE html>
@@ -74,7 +81,7 @@ export const PROGRESSIVE_IFRAME_SHELL_HTML = `<!DOCTYPE html>
 function ensureProgressiveBaseStyle(doc: Document): void {
   if (!doc.head) return;
   if (doc.getElementById(PROGRESSIVE_STYLE_ID)) return;
-  const style = doc.createElement('style');
+  const style = doc.createElement("style");
   style.id = PROGRESSIVE_STYLE_ID;
   style.textContent = `
     @keyframes __loomGrowIn {
@@ -112,40 +119,40 @@ export function applyProgressiveImageSlots(
   for (const [slot, url] of Object.entries(imageSlots)) {
     if (!slot || !url) continue;
     const escaped =
-      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      typeof CSS !== "undefined" && typeof CSS.escape === "function"
         ? CSS.escape(slot)
-        : slot.replace(/["\\]/g, '\\$&');
+        : slot.replace(/["\\]/g, "\\$&");
     const targets = doc.querySelectorAll(`[data-loom-img-slot="${escaped}"]`);
     for (const el of targets) {
-      if (el.tagName === 'IMG') {
+      if (el.tagName === "IMG") {
         const img = el as HTMLImageElement;
-        if (img.getAttribute('src') !== url) {
-          img.setAttribute('src', url);
-          img.setAttribute('data-loom-img-loaded', 'true');
+        if (img.getAttribute("src") !== url) {
+          img.setAttribute("src", url);
+          img.setAttribute("data-loom-img-loaded", "true");
           applied += 1;
         }
         continue;
       }
       const existing = el.querySelector('img[data-loom-slot-img="1"]') as HTMLImageElement | null;
       if (existing) {
-        if (existing.getAttribute('src') !== url) {
-          existing.setAttribute('src', url);
+        if (existing.getAttribute("src") !== url) {
+          existing.setAttribute("src", url);
           applied += 1;
         }
-        el.setAttribute('data-loom-img-loaded', 'true');
+        el.setAttribute("data-loom-img-loaded", "true");
         continue;
       }
-      const img = doc.createElement('img');
-      img.setAttribute('data-loom-slot-img', '1');
-      img.setAttribute('src', url);
-      img.setAttribute('alt', slot);
-      img.style.width = '100%';
-      img.style.height = '100%';
-      img.style.objectFit = 'cover';
-      img.style.display = 'block';
-      img.style.borderRadius = 'inherit';
+      const img = doc.createElement("img");
+      img.setAttribute("data-loom-slot-img", "1");
+      img.setAttribute("src", url);
+      img.setAttribute("alt", slot);
+      img.style.width = "100%";
+      img.style.height = "100%";
+      img.style.objectFit = "cover";
+      img.style.display = "block";
+      img.style.borderRadius = "inherit";
       el.replaceChildren(img);
-      el.setAttribute('data-loom-img-loaded', 'true');
+      el.setAttribute("data-loom-img-loaded", "true");
       applied += 1;
     }
   }
@@ -173,26 +180,26 @@ export function morphProgressiveDocument(
 
   ensureProgressiveBaseStyle(doc);
 
-  const sanitized = incomingHtml.replace(/<script\b[^>]*>[\s\S]*?(?:<\/script>|$)/gi, '');
+  const sanitized = incomingHtml.replace(/<script\b[^>]*>[\s\S]*?(?:<\/script>|$)/gi, "");
   const parser = new DOMParser();
-  const parsed = parser.parseFromString(sanitized, 'text/html');
+  const parsed = parser.parseFromString(sanitized, "text/html");
 
   // 1. Sync <head> styles & title without dropping our progressive base stylesheet or re-fetching identical tags.
   if (parsed.head) {
-    const incomingStyles = Array.from(parsed.head.querySelectorAll('style'));
+    const incomingStyles = Array.from(parsed.head.querySelectorAll("style"));
     const existingAiStyles = Array.from(
       doc.head.querySelectorAll('style[data-loom-stream-style="1"]'),
     );
     incomingStyles.forEach((styleNode, index) => {
-      const nextCss = styleNode.textContent ?? '';
+      const nextCss = styleNode.textContent ?? "";
       const existing = existingAiStyles[index];
       if (existing) {
         if (existing.textContent !== nextCss) {
           existing.textContent = nextCss;
         }
       } else {
-        const clone = doc.createElement('style');
-        clone.setAttribute('data-loom-stream-style', '1');
+        const clone = doc.createElement("style");
+        clone.setAttribute("data-loom-stream-style", "1");
         clone.textContent = nextCss;
         doc.head.appendChild(clone);
       }
@@ -223,16 +230,16 @@ export function morphProgressiveDocument(
   if (parsed.body) {
     const importedBody = doc.importNode(parsed.body, true);
     const incomingChildren = Array.from(importedBody.childNodes).filter((node) => {
-      if (node.nodeType === 1 && (node as Element).tagName === 'SCRIPT') return false;
+      if (node.nodeType === 1 && (node as Element).tagName === "SCRIPT") return false;
       return true;
     });
     Idiomorph.morph(doc.body, incomingChildren, {
-      morphStyle: 'innerHTML',
+      morphStyle: "innerHTML",
       callbacks: {
         beforeNodeAdded(node: Node) {
           if (node.nodeType === 1) {
             const el = node as Element;
-            if (el.tagName === 'SCRIPT') return false;
+            if (el.tagName === "SCRIPT") return false;
           }
           return true;
         },
@@ -244,7 +251,7 @@ export function morphProgressiveDocument(
               ANIMATED_TAGS.has(el.tagName) &&
               !el.parentElement?.closest('[data-loom-grow="1"]')
             ) {
-              el.setAttribute('data-loom-grow', '1');
+              el.setAttribute("data-loom-grow", "1");
             }
           }
         },
@@ -252,10 +259,10 @@ export function morphProgressiveDocument(
           // Preserve already-hydrated live image slots so subsequent HTML ticks never flash them back to empty!
           if (
             oldNode.nodeType === 1 &&
-            oldNode.getAttribute('data-loom-img-loaded') === 'true' &&
+            oldNode.getAttribute("data-loom-img-loaded") === "true" &&
             newNode.nodeType === 1 &&
-            (newNode as Element).hasAttribute('data-loom-img-slot') &&
-            !(newNode as Element).querySelector('img[src]')
+            (newNode as Element).hasAttribute("data-loom-img-slot") &&
+            !(newNode as Element).querySelector("img[src]")
           ) {
             return false;
           }
@@ -277,37 +284,54 @@ export function morphProgressiveDocument(
 class ProgressiveHtmlStreamStore {
   private entries = new Map<string, ProgressiveHtmlStreamEntry>();
   private listenersByCard = new Map<string, Set<() => void>>();
+  private polishingByCard = new Map<string, CardPolishingStatus>();
+  private polishingListenersByCard = new Map<string, Set<() => void>>();
+  private polishingTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private busBound = false;
 
   private ensureBusBound(): void {
-    if (this.busBound || typeof window === 'undefined') return;
+    if (this.busBound || typeof window === "undefined") return;
     this.busBound = true;
-    onLoomCanvasEvent('loom:canvas-refresh-now', (raw) => {
+    onLoomCanvasEvent("loom:canvas-refresh-now", (raw) => {
       const detail = raw as LoomCanvasRefreshEventDetail | undefined;
-      if (!detail || typeof detail !== 'object') return;
-      if (detail.phase === 'streaming' && detail.streamPatch) {
+      if (!detail || typeof detail !== "object") return;
+      if (detail.phase === "streaming" && detail.streamPatch) {
         const patch = detail.streamPatch;
-        if (typeof patch.cardId === 'string' && patch.cardId) {
-          if (typeof patch.html === 'string' && patch.html.trim()) {
+        if (typeof patch.cardId === "string" && patch.cardId) {
+          if (typeof patch.html === "string" && patch.html.trim()) {
             this.pushHtml(patch.cardId, patch.html);
           }
           if (
             patch.imageSlot &&
-            typeof patch.imageSlot.slot === 'string' &&
-            typeof patch.imageSlot.url === 'string'
+            typeof patch.imageSlot.slot === "string" &&
+            typeof patch.imageSlot.url === "string"
           ) {
             this.pushImageSlot(patch.cardId, patch.imageSlot.slot, patch.imageSlot.url);
+          }
+          if (patch.polishPhase === "clear") {
+            this.clearPolishingStatus(patch.cardId);
+          } else if (
+            (patch.polishPhase === "working" || patch.polishPhase === "done") &&
+            typeof patch.statusText === "string" &&
+            patch.statusText.trim()
+          ) {
+            this.pushPolishingStatus(patch.cardId, patch.statusText.trim(), patch.polishPhase);
+          } else if (typeof patch.statusText === "string" && patch.statusText.trim()) {
+            this.pushStatusText(patch.cardId, patch.statusText.trim());
           }
         }
         return;
       }
       if (
-        (detail.phase === 'updated' || detail.phase === 'failed') &&
+        (detail.phase === "updated" || detail.phase === "failed") &&
         Array.isArray(detail.nodeIds)
       ) {
         for (const id of detail.nodeIds) {
-          if (typeof id === 'string' && this.entries.has(id)) {
+          if (typeof id === "string" && this.entries.has(id)) {
             this.clear(id);
+          }
+          if (detail.phase === "failed" && typeof id === "string" && this.polishingByCard.has(id)) {
+            this.clearPolishingStatus(id);
           }
         }
       }
@@ -322,12 +346,33 @@ class ProgressiveHtmlStreamStore {
     }
   }
 
+  private notifyPolishing(cardId: string): void {
+    const subs = this.polishingListenersByCard.get(cardId);
+    if (!subs) return;
+    for (const listener of subs) {
+      listener();
+    }
+  }
+
   pushHtml(cardId: string, html: string): void {
     const prev = this.entries.get(cardId);
     if (prev && prev.html === html) return;
     this.entries.set(cardId, {
       html,
       imageSlots: prev?.imageSlots ?? {},
+      ...(prev?.statusText ? { statusText: prev.statusText } : {}),
+      updatedAt: Date.now(),
+    });
+    this.notify(cardId);
+  }
+
+  pushStatusText(cardId: string, statusText: string): void {
+    const prev = this.entries.get(cardId);
+    if (prev && prev.statusText === statusText) return;
+    this.entries.set(cardId, {
+      html: prev?.html ?? "",
+      imageSlots: prev?.imageSlots ?? {},
+      statusText,
       updatedAt: Date.now(),
     });
     this.notify(cardId);
@@ -337,11 +382,65 @@ class ProgressiveHtmlStreamStore {
     const prev = this.entries.get(cardId);
     if (prev?.imageSlots[slot] === url) return;
     this.entries.set(cardId, {
-      html: prev?.html ?? '',
+      html: prev?.html ?? "",
       imageSlots: { ...(prev?.imageSlots ?? {}), [slot]: url },
+      ...(prev?.statusText ? { statusText: prev.statusText } : {}),
       updatedAt: Date.now(),
     });
     this.notify(cardId);
+  }
+
+  pushPolishingStatus(cardId: string, text: string, phase: "working" | "done"): void {
+    const existingTimer = this.polishingTimers.get(cardId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      this.polishingTimers.delete(cardId);
+    }
+    this.polishingByCard.set(cardId, {
+      text,
+      phase,
+      updatedAt: Date.now(),
+    });
+    this.notifyPolishing(cardId);
+    if (phase === "done") {
+      const timer = setTimeout(() => {
+        this.polishingTimers.delete(cardId);
+        this.clearPolishingStatus(cardId);
+      }, 4000);
+      this.polishingTimers.set(cardId, timer);
+    }
+  }
+
+  clearPolishingStatus(cardId: string): void {
+    const existingTimer = this.polishingTimers.get(cardId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      this.polishingTimers.delete(cardId);
+    }
+    if (!this.polishingByCard.has(cardId)) return;
+    this.polishingByCard.delete(cardId);
+    this.notifyPolishing(cardId);
+  }
+
+  getPolishingStatus(cardId: string): CardPolishingStatus | undefined {
+    this.ensureBusBound();
+    return this.polishingByCard.get(cardId);
+  }
+
+  subscribePolishingStatus(cardId: string, listener: () => void): () => void {
+    this.ensureBusBound();
+    let set = this.polishingListenersByCard.get(cardId);
+    if (!set) {
+      set = new Set();
+      this.polishingListenersByCard.set(cardId, set);
+    }
+    set.add(listener);
+    return () => {
+      set?.delete(listener);
+      if (set && set.size === 0) {
+        this.polishingListenersByCard.delete(cardId);
+      }
+    };
   }
 
   clear(cardId: string): void {

@@ -1,5 +1,5 @@
 import type { MessageDescriptor } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
+import { t as coreT, msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { emitLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
@@ -36,8 +36,9 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../../components/ConfirmDialog";
+import type { DesignSystemFilterState } from "../../../components/design-system/design-system-filters";
 import {
   computeDesignSystemFilterCounts,
   countActiveDesignSystemFilters,
@@ -47,7 +48,6 @@ import {
   DESIGN_SYSTEM_LAYOUT_OPTIONS,
   DESIGN_SYSTEM_STYLE_OPTIONS,
   DESIGN_SYSTEM_TONE_OPTIONS,
-  type DesignSystemFilterState,
   EMPTY_DESIGN_SYSTEM_FILTERS,
   hasActiveDesignSystemFilters,
 } from "../../../components/design-system/design-system-filters";
@@ -208,27 +208,27 @@ function loadVisibleTabs(
 }
 
 const PURPOSE_BUCKET_LABELS: Record<string, MessageDescriptor> = {
-  "海报·品牌": msg`Poster · Brand`,
-  "电商·产品": msg`E-commerce · Product`,
-  "人像·时尚": msg`Portrait · Fashion`,
-  "角色·IP": msg`Character · IP`,
-  "场景·空间": msg`Scene · Space`,
-  "自然·静物": msg`Nature · Still Life`,
-  "图形·元素": msg`Graphics · Elements`,
-  "图标·UI": msg`Icons · UI`,
-  "其他": msg`Other`,
+  海报·品牌: msg`Poster · Brand`,
+  电商·产品: msg`E-commerce · Product`,
+  人像·时尚: msg`Portrait · Fashion`,
+  角色·IP: msg`Character · IP`,
+  场景·空间: msg`Scene · Space`,
+  自然·静物: msg`Nature · Still Life`,
+  图形·元素: msg`Graphics · Elements`,
+  图标·UI: msg`Icons · UI`,
+  其他: msg`Other`,
 };
 
 const STYLE_BUCKET_LABELS: Record<string, MessageDescriptor> = {
-  "摄影写实": msg`Photorealistic`,
+  摄影写实: msg`Photorealistic`,
   "3D·CG": msg`3D · CG`,
-  "插画·绘画": msg`Illustration`,
-  "动漫·卡通": msg`Anime · Cartoon`,
-  "国风·东方": msg`Eastern · Ink`,
-  "平面·极简": msg`Flat · Minimal`,
-  "复古·印刷": msg`Vintage · Print`,
-  "奇幻·科幻": msg`Fantasy · Sci-Fi`,
-  "其他": msg`Other`,
+  插画·绘画: msg`Illustration`,
+  动漫·卡通: msg`Anime · Cartoon`,
+  国风·东方: msg`Eastern · Ink`,
+  平面·极简: msg`Flat · Minimal`,
+  复古·印刷: msg`Vintage · Print`,
+  奇幻·科幻: msg`Fantasy · Sci-Fi`,
+  其他: msg`Other`,
 };
 
 const DEFAULT_PURPOSES: readonly { value: string; label: MessageDescriptor }[] = [
@@ -304,6 +304,14 @@ const ASPECT_OPTIONS: readonly ExploreSegmentedOption<"方图" | "竖图" | "横
 ];
 
 const SOURCE_LABELS: Record<string, MessageDescriptor> = {
+  "odb-curated": msg`Curated`,
+  cosmos: msg`Cosmos`,
+  savee: msg`Savee`,
+  arena: msg`Are.na`,
+  same_energy: msg`Same Energy`,
+  designspiration: msg`Designspiration`,
+  huaban: msg`Huaban`,
+  pinterest: msg`Pinterest`,
   "sref-archive": msg`Sref Archive`,
   designhint: msg`DesignHint`,
   kajimelo: msg`Kajimelo`,
@@ -546,16 +554,22 @@ export function LoomInspirationView({
   );
   const userPickedChannelRef = useRef(Boolean(initialGalleryChannel));
   const [galleryChannel, setGalleryChannel] = useState<GalleryChannel>(() => {
-    if (initialGalleryChannel && (initialGalleryChannel !== "visual" || cachedVisualGalleryEnabled === true)) {
+    if (
+      initialGalleryChannel &&
+      (initialGalleryChannel !== "visual" || cachedVisualGalleryEnabled === true)
+    ) {
       return initialGalleryChannel;
     }
     return cachedVisualGalleryEnabled === true ? "visual" : "design-system";
   });
+  const [webInitialPlatform, setWebInitialPlatform] = useState<"web" | "mobile">("web");
+  const [webInitialScope, setWebInitialScope] = useState<"all" | "section" | "b-end">("all");
   const handleSelectGalleryChannel = useCallback(
     (next: GalleryChannel) => {
       if (next === "visual" && !visualGalleryEnabled) return;
       userPickedChannelRef.current = true;
-      setGalleryChannel(next);
+      // Unified UI Inspiration channel: selecting "web" lands on Full Site & Design Systems first.
+      setGalleryChannel(next === "web" ? "design-system" : next);
     },
     [visualGalleryEnabled],
   );
@@ -838,12 +852,14 @@ export function LoomInspirationView({
           setNextCursor(res.nextCursor);
           galleryScrollRef.current?.scrollTo({ top: 0 });
         } else {
-          setItems((prev) => {
-            const seen = new Set(prev.map((x) => x.id));
-            const fresh = res.items.filter((x) => !seen.has(x.id));
-            return fresh.length > 0 ? [...prev, ...fresh] : prev;
+          startTransition(() => {
+            setItems((prev) => {
+              const seen = new Set(prev.map((x) => x.id));
+              const fresh = res.items.filter((x) => !seen.has(x.id));
+              return fresh.length > 0 ? [...prev, ...fresh] : prev;
+            });
+            setNextCursor(res.nextCursor);
           });
-          setNextCursor(res.nextCursor);
         }
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
@@ -921,7 +937,7 @@ export function LoomInspirationView({
       },
       {
         root,
-        rootMargin: "0px 0px 1200px 0px",
+        rootMargin: "0px 0px 2000px 0px",
         threshold: 0,
       },
     );
@@ -1547,9 +1563,56 @@ export function LoomInspirationView({
               title={t`Content Type`}
               ariaLabel={t`Content Type`}
               options={visibleGalleryChannels}
-              activeId="design-system"
+              activeId="web"
               onSelect={handleSelectGalleryChannel}
             />
+
+            <ExploreFilterSection title={t`Platform`}>
+              <ExploreSegmentedBar
+                ariaLabel={t`Platform`}
+                columns={2}
+                options={[
+                  { id: "web", label: msg`Web Platform` },
+                  { id: "mobile", label: msg`Mobile` },
+                ]}
+                activeId="web"
+                onSelect={(nextPlatform) => {
+                  if (nextPlatform === "mobile") {
+                    setWebInitialPlatform("mobile");
+                    setWebInitialScope("section");
+                    setGalleryChannel("web");
+                  }
+                }}
+              />
+            </ExploreFilterSection>
+
+            <ExploreFilterSection title={t`Page Scope`}>
+              <ExploreSegmentedBar
+                ariaLabel={t`Page Scope`}
+                columns={4}
+                options={[
+                  { id: "all", label: msg`All` },
+                  {
+                    id: "full-site",
+                    label: msg`Full Site`,
+                    title:
+                      dsMarketAssets.length > 0
+                        ? `${t`Full Site`} (${dsMarketAssets.length})`
+                        : undefined,
+                  },
+                  { id: "section", label: msg`Page Sections` },
+                  { id: "b-end", label: msg`B2B` },
+                ]}
+                activeId="full-site"
+                onSelect={(nextScope) => {
+                  if (nextScope === "all" || nextScope === "section" || nextScope === "b-end") {
+                    setWebInitialPlatform("web");
+                    setWebInitialScope(nextScope);
+                    setGalleryChannel("web");
+                  }
+                }}
+              />
+            </ExploreFilterSection>
 
             <ExploreFilterSection
               title={t`Color Polarity`}
@@ -1584,9 +1647,7 @@ export function LoomInspirationView({
                     <button
                       key={hue.id}
                       type="button"
-                      title={
-                        dsMarketAssets.length > 0 ? `${hueLabel} (${count})` : hueLabel
-                      }
+                      title={dsMarketAssets.length > 0 ? `${hueLabel} (${count})` : hueLabel}
                       aria-label={hueLabel}
                       aria-pressed={active}
                       onClick={() =>
@@ -1620,9 +1681,7 @@ export function LoomInspirationView({
                   return (
                     <ExploreFilterPill
                       key={opt.id}
-                      title={
-                        dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel
-                      }
+                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
                       active={active}
                       onClick={() =>
                         setDsFilters((prev) => ({
@@ -1647,9 +1706,7 @@ export function LoomInspirationView({
                   return (
                     <ExploreFilterPill
                       key={opt.id}
-                      title={
-                        dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel
-                      }
+                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
                       active={active}
                       onClick={() =>
                         setDsFilters((prev) => ({
@@ -1674,9 +1731,7 @@ export function LoomInspirationView({
                   return (
                     <ExploreFilterPill
                       key={opt.id}
-                      title={
-                        dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel
-                      }
+                      title={dsMarketAssets.length > 0 ? `${optLabel} (${count})` : optLabel}
                       active={active}
                       onClick={() =>
                         setDsFilters((prev) => ({
@@ -1738,8 +1793,11 @@ export function LoomInspirationView({
         </div>
       ) : activeTab === "gallery" && (galleryChannel === "web" || galleryChannel === "brand") ? (
         <LoomWebInspirationView
-          key={galleryChannel}
+          key={`${galleryChannel}:${webInitialPlatform}:${webInitialScope}`}
           mode={galleryChannel}
+          initialPlatform={webInitialPlatform}
+          initialWebScope={webInitialScope}
+          fullSiteCount={dsMarketAssets.length > 0 ? dsMarketAssets.length : undefined}
           visualGalleryEnabled={visualGalleryEnabled}
           searchQuery={webSearchInput}
           sort={webSort}
@@ -1754,8 +1812,7 @@ export function LoomInspirationView({
               webItem.thumbnailUrl && /^https?:\/\//i.test(webItem.thumbnailUrl)
                 ? webItem.thumbnailUrl
                 : undefined;
-            const channelTag =
-              galleryChannel === "brand" ? t`Brand Launch` : t`Web Inspiration`;
+            const channelTag = galleryChannel === "brand" ? t`Brand Launch` : t`Web Inspiration`;
             const tags = [channelTag, webItem.category, ...webItem.styles].filter(Boolean);
             const toastId = toast.loading(t`Extracting design system for "${webItem.title}"…`);
             try {

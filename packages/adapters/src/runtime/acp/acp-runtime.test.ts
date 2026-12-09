@@ -1212,6 +1212,21 @@ describe("acpAgentRuntime", () => {
     expect(error?.message).toContain("tried to use its own tools (bash)");
   });
 
+  it("continues the turn without throwing OwnToolUseError when abortOnOwnTool is false", async () => {
+    const runtime = acpAgentRuntime(
+      fallback,
+      descriptor({ allowedOwnTools: ["web_search"], abortOnOwnTool: false }),
+      {
+        accessCheck: allowed,
+      },
+    );
+
+    const { text, error } = await collect(runtime, request({ prompt: "native finish" }));
+
+    expect(error).toBeUndefined();
+    expect(text).toBe("ok");
+  });
+
   it("skips empty-instructions prewarm when descriptor bakes instructions at launch", async () => {
     const desc = descriptor({ instructionsBakedAtLaunch: true });
     const skipped = await prewarmAcpAgent(desc, {

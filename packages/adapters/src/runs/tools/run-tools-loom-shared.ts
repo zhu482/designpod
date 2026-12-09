@@ -2,8 +2,8 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pickLoomText, resolveLoomLocale } from "@loom/engine";
 import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
+import { pickLoomText, resolveLoomLocale } from "@loom/engine";
 import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
 import {
   applyQueuedOp,
@@ -442,6 +442,7 @@ export interface LoomCanvasDeltaPayload {
 export interface LoomCanvasStreamPatch {
   readonly cardId: string;
   readonly statusText?: string;
+  readonly polishPhase?: "working" | "done" | "clear";
   readonly text?: string;
   readonly html?: string;
   readonly imageSlot?: {
@@ -688,6 +689,8 @@ function buildUpsertCanvasOp(
     height?: number;
     naturalWidth?: number;
     naturalHeight?: number;
+    versionEntry?: LoomCanvasRecord;
+    activeVersionId?: string;
   },
 ): LoomCanvasRecord {
   const explicitId = options.cardId?.trim();
@@ -699,6 +702,8 @@ function buildUpsertCanvasOp(
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     ...(options.taskId ? { taskId: options.taskId } : {}),
     ...(options.phase ? { phase: options.phase } : {}),
+    ...(options.versionEntry ? { versionEntry: options.versionEntry } : {}),
+    ...(options.activeVersionId ? { activeVersionId: options.activeVersionId } : {}),
   };
   const parsedStoryboardPlan =
     options.kind === "storyboard" ? tryParseStoryboardPlan(options.content) : undefined;
@@ -842,6 +847,8 @@ export async function upsertNodeOnCanvas(
     height?: number;
     naturalWidth?: number;
     naturalHeight?: number;
+    versionEntry?: LoomCanvasRecord;
+    activeVersionId?: string;
   },
 ) {
   let effectiveOptions = options;

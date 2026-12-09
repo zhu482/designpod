@@ -53,7 +53,7 @@ describe("annotation-regenerate & visual model routing", () => {
     expect(resolveImageEditVisualModel("codex-gpt-image-2", SAMPLE_CATALOG)).toBe("codex-gpt2");
     expect(resolveImageEditVisualModel("grok-cli-imagine", SAMPLE_CATALOG)).toBe("grok-cli-imagine");
     expect(resolveImageEditVisualModel("upload", SAMPLE_CATALOG)).toBe("codex-gpt2");
-    expect(resolveImageEditVisualModel("opencut", SAMPLE_CATALOG)).toBe("codex-gpt2");
+    expect(resolveImageEditVisualModel("video-editor", SAMPLE_CATALOG)).toBe("codex-gpt2");
     expect(resolveImageEditVisualModel("gpt2", SAMPLE_CATALOG)).toBe("codex-gpt2");
     expect(
       resolveImageEditVisualModel("doubao-seedream-3-0-t2i-250415", SAMPLE_CATALOG),

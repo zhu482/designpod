@@ -22932,6 +22932,18 @@ msgstr "文档 · {0}"
 msgid "Edit, polish, expand, or ask about this document…"
 msgstr "修改、润色、扩写或针对这篇文档提问…"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Whiteboard · {0}"
+msgstr "白板 · {0}"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Ask AI to expand, reorganize, or edit the selected whiteboard items…"
+msgstr "让 AI 扩写、梳理或修改已选白板内容…"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Draw a mind map, flowchart, or brainstorm on this whiteboard…"
+msgstr "在这个白板上画思维导图、流程图或展开推演…"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Reset layout"
 msgstr "重置节点布局"

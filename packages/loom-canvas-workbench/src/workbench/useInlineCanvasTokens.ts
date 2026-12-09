@@ -196,6 +196,7 @@ export function useInlineAttachmentEditor({
   onTextChange,
   onRemoveItem,
   indexPrefix = getCanvasActiveLocale() === "en" ? "Image" : "图",
+  commitDebounceMs = 0,
 }: {
   ownerKey: string;
   externalText: string;
@@ -203,11 +204,17 @@ export function useInlineAttachmentEditor({
   onTextChange: (plainText: string) => void;
   onRemoveItem?: (id: string) => void;
   indexPrefix?: string;
+  commitDebounceMs?: number;
 }) {
   const editorRef = React.useRef<RichInlineInputElement | null>(null);
   const savedSelectionRef = React.useRef<{ start: number; end: number } | null>(null);
   const pendingCaretRef = React.useRef<number | null>(null);
   const lastEmittedTextRef = React.useRef<string>(externalText);
+  const lastCommittedTextRef = React.useRef<string>(externalText);
+  const pendingCommitTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingCommitTextRef = React.useRef<string | null>(null);
+  const commitDebounceMsRef = React.useRef(commitDebounceMs);
+  commitDebounceMsRef.current = commitDebounceMs;
   const prevOwnerKeyRef = React.useRef<string>(ownerKey);
   const itemsRef = React.useRef(items);
   itemsRef.current = items;
@@ -236,8 +243,28 @@ export function useInlineAttachmentEditor({
     const ownerChanged = prevOwnerKeyRef.current !== ownerKey;
     prevOwnerKeyRef.current = ownerKey;
 
-    if (!ownerChanged && externalText === lastEmittedTextRef.current) {
-      return;
+    if (ownerChanged) {
+      if (pendingCommitTimerRef.current !== null) {
+        window.clearTimeout(pendingCommitTimerRef.current);
+        pendingCommitTimerRef.current = null;
+      }
+      pendingCommitTextRef.current = null;
+      lastCommittedTextRef.current = externalText;
+    } else {
+      // Do not overwrite in-flight local typing with stale echoed props while debounce timer is pending.
+      if (pendingCommitTimerRef.current !== null && externalText === lastCommittedTextRef.current) {
+        return;
+      }
+      if (externalText === lastEmittedTextRef.current) {
+        lastCommittedTextRef.current = externalText;
+        return;
+      }
+      if (pendingCommitTimerRef.current !== null) {
+        window.clearTimeout(pendingCommitTimerRef.current);
+        pendingCommitTimerRef.current = null;
+      }
+      pendingCommitTextRef.current = null;
+      lastCommittedTextRef.current = externalText;
     }
     lastEmittedTextRef.current = externalText;
 
@@ -255,6 +282,21 @@ export function useInlineAttachmentEditor({
     stateRef.current = nextState;
     setState(nextState);
   }, [ownerKey, externalText, indexPrefix]);
+
+  React.useEffect(() => {
+    return () => {
+      if (pendingCommitTimerRef.current !== null) {
+        window.clearTimeout(pendingCommitTimerRef.current);
+        pendingCommitTimerRef.current = null;
+        const pending = pendingCommitTextRef.current;
+        pendingCommitTextRef.current = null;
+        if (pending !== null && pending !== lastCommittedTextRef.current) {
+          lastCommittedTextRef.current = pending;
+          onTextChangeRef.current(pending);
+        }
+      }
+    };
+  }, []);
 
   // Sync external attachment additions/removals (from '+' picker, uploads, or canvas edges).
   React.useEffect(() => {
@@ -345,7 +387,13 @@ export function useInlineAttachmentEditor({
       tagByIdRef.current,
     );
     if (serialized !== lastEmittedTextRef.current) {
+      if (pendingCommitTimerRef.current !== null) {
+        window.clearTimeout(pendingCommitTimerRef.current);
+        pendingCommitTimerRef.current = null;
+      }
+      pendingCommitTextRef.current = null;
       lastEmittedTextRef.current = serialized;
+      lastCommittedTextRef.current = serialized;
       onTextChangeRef.current(serialized);
     }
 
@@ -375,10 +423,48 @@ export function useInlineAttachmentEditor({
     savedSelectionRef.current = { start: el.selectionStart, end: el.selectionEnd };
   }, []);
 
+  const commitSerialized = React.useCallback((serialized: string) => {
+    if (pendingCommitTimerRef.current !== null) {
+      window.clearTimeout(pendingCommitTimerRef.current);
+      pendingCommitTimerRef.current = null;
+    }
+    pendingCommitTextRef.current = null;
+    lastEmittedTextRef.current = serialized;
+    if (serialized !== lastCommittedTextRef.current) {
+      lastCommittedTextRef.current = serialized;
+      onTextChangeRef.current(serialized);
+    }
+  }, []);
+
+  const flushPendingTextChange = React.useCallback((): string => {
+    const current = stateRef.current;
+    const serialized =
+      pendingCommitTextRef.current ??
+      serializeInlineAttachmentsPrompt(
+        current.value,
+        current.tokens,
+        indexPrefix,
+        tagByIdRef.current,
+      );
+    if (pendingCommitTimerRef.current !== null) {
+      window.clearTimeout(pendingCommitTimerRef.current);
+      pendingCommitTimerRef.current = null;
+    }
+    pendingCommitTextRef.current = null;
+    lastEmittedTextRef.current = serialized;
+    if (serialized !== lastCommittedTextRef.current) {
+      lastCommittedTextRef.current = serialized;
+      onTextChangeRef.current(serialized);
+    }
+    return serialized;
+  }, [indexPrefix]);
+
   const handleEditorChange = React.useCallback(
     (nextValue: string, meta: RichInlineSurfaceChangeMeta) => {
       const nextTokens = [...meta.tokens];
-      setState({ value: nextValue, tokens: nextTokens });
+      const nextState = { value: nextValue, tokens: nextTokens };
+      stateRef.current = nextState;
+      setState(nextState);
       const serialized = serializeInlineAttachmentsPrompt(
         nextValue,
         nextTokens,
@@ -386,7 +472,26 @@ export function useInlineAttachmentEditor({
         tagByIdRef.current,
       );
       lastEmittedTextRef.current = serialized;
-      onTextChange(serialized);
+      const delay = commitDebounceMsRef.current;
+      const emptyStateFlipped =
+        Boolean(lastCommittedTextRef.current.trim()) !== Boolean(serialized.trim());
+      if (delay <= 0 || emptyStateFlipped || meta.removedTokenIds.length > 0) {
+        commitSerialized(serialized);
+      } else {
+        pendingCommitTextRef.current = serialized;
+        if (pendingCommitTimerRef.current !== null) {
+          window.clearTimeout(pendingCommitTimerRef.current);
+        }
+        pendingCommitTimerRef.current = window.setTimeout(() => {
+          pendingCommitTimerRef.current = null;
+          const pending = pendingCommitTextRef.current;
+          pendingCommitTextRef.current = null;
+          if (pending !== null && pending !== lastCommittedTextRef.current) {
+            lastCommittedTextRef.current = pending;
+            onTextChangeRef.current(pending);
+          }
+        }, delay);
+      }
 
       if (meta.removedTokenIds.length > 0 && onRemoveItem) {
         for (const removedId of meta.removedTokenIds) {
@@ -394,7 +499,7 @@ export function useInlineAttachmentEditor({
         }
       }
     },
-    [indexPrefix, onRemoveItem, onTextChange],
+    [commitSerialized, indexPrefix, onRemoveItem],
   );
 
   const removeItemById = React.useCallback(
@@ -402,19 +507,20 @@ export function useInlineAttachmentEditor({
       const current = stateRef.current;
       const res = removeRichInlineTokenById(current.value, current.tokens, id);
       if (res.removed) {
-        setState({ value: res.value, tokens: res.tokens });
+        const nextState = { value: res.value, tokens: res.tokens };
+        stateRef.current = nextState;
+        setState(nextState);
         const serialized = serializeInlineAttachmentsPrompt(
           res.value,
           res.tokens,
           indexPrefix,
           tagByIdRef.current,
         );
-        lastEmittedTextRef.current = serialized;
-        onTextChange(serialized);
+        commitSerialized(serialized);
       }
       onRemoveItem?.(id);
     },
-    [indexPrefix, onRemoveItem, onTextChange],
+    [commitSerialized, indexPrefix, onRemoveItem],
   );
 
   const swapTokenIds = React.useCallback(
@@ -455,10 +561,9 @@ export function useInlineAttachmentEditor({
         indexPrefix,
         tagByIdRef.current,
       );
-      lastEmittedTextRef.current = serialized;
-      onTextChange(serialized);
+      commitSerialized(serialized);
     },
-    [indexPrefix, onTextChange],
+    [commitSerialized, indexPrefix],
   );
 
   const visibleCharCount = React.useMemo(
@@ -472,6 +577,7 @@ export function useInlineAttachmentEditor({
     tokens: state.tokens,
     visibleCharCount,
     captureSelection,
+    flushPendingTextChange,
     handleEditorChange,
     removeItemById,
     swapTokenIds,

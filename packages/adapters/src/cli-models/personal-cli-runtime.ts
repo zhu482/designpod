@@ -111,6 +111,7 @@ export function personalCliRuntime(
     return (runtime) =>
       acpAgentRuntime(runtime, acpDescriptor, {
         accessCheck,
+        fallbackOnModelMismatch: true,
         resolveCliEnv: options.resolveCliEnv,
       });
   }
@@ -119,6 +120,7 @@ export function personalCliRuntime(
     ? (runtime) =>
         jsonCliAgentRuntime(runtime, jsonDescriptor, {
           accessCheck,
+          fallbackOnModelMismatch: true,
           resolveCliEnv: options.resolveCliEnv,
         })
     : undefined;

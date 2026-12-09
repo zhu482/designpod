@@ -1,8 +1,9 @@
 import type { CanvasTransport } from "@loom/canvas-workbench";
-import { isReasoningFilePath, parseReasoningFileEnvelope } from "./blocksuite";
 import { pickLocaleText } from "./locale-utils";
 import { buildLoomFileUrl, sanitizeRelativeTarget } from "./loom-file-url";
 import type { LoomCanvasBackend, LoomCanvasJsonValue, LoomCanvasStateRecord } from "./types";
+import { parseReasoningFileEnvelope } from "./whiteboard/codec";
+import { isReasoningFilePath } from "./whiteboard/paths";
 
 export { buildLoomFileUrl };
 
@@ -18,7 +19,12 @@ function isPlainRecord(value: unknown): value is { [key: string]: LoomCanvasJson
 }
 
 function toJsonValue(value: unknown): LoomCanvasJsonValue {
-  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
     return value;
   }
   if (Array.isArray(value)) {
@@ -71,7 +77,9 @@ function inferProjectFileKind(filePath: string, mimeType: string) {
   return "document";
 }
 
-function parseJsonBody(raw: BodyInit | null | undefined): { [key: string]: LoomCanvasJsonValue } | null {
+function parseJsonBody(
+  raw: BodyInit | null | undefined,
+): { [key: string]: LoomCanvasJsonValue } | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -109,7 +117,8 @@ export function createIpcCanvasTransport(
           const body = parseJsonBody(init?.body);
           const changes = toStateRecord(body?.changes);
           const base = toStateRecord(body?.base);
-          const expectedRevision = typeof body?.expectedRevision === "number" ? body.expectedRevision : 0;
+          const expectedRevision =
+            typeof body?.expectedRevision === "number" ? body.expectedRevision : 0;
           const result = await backend.patchCanvasState({
             agentId,
             ...(projectId !== undefined ? { projectId } : {}),
@@ -155,7 +164,9 @@ export function createIpcCanvasTransport(
           );
         }
         const dirRaw = init.body.get("dir");
-        const dir = sanitizeRelativeTarget(typeof dirRaw === "string" ? dirRaw : "inputs/uploads") ?? "inputs/uploads";
+        const dir =
+          sanitizeRelativeTarget(typeof dirRaw === "string" ? dirRaw : "inputs/uploads") ??
+          "inputs/uploads";
         const uploadedFiles: Array<{ path: string; size: number; name: string; mime: string }> = [];
         for (const [field, value] of init.body.entries()) {
           if ((field === "files" || field === "file") && value instanceof File) {
@@ -207,7 +218,12 @@ export function createIpcCanvasTransport(
           });
         }
         const body = parseJsonBody(init?.body);
-        const nameRaw = typeof body?.name === "string" ? body.name : typeof body?.path === "string" ? body.path : "";
+        const nameRaw =
+          typeof body?.name === "string"
+            ? body.name
+            : typeof body?.path === "string"
+              ? body.path
+              : "";
         const targetPath = sanitizeRelativeTarget(nameRaw);
         const content = typeof body?.content === "string" ? body.content : null;
         if (!targetPath || content === null) {
@@ -216,7 +232,11 @@ export function createIpcCanvasTransport(
               ok: false,
               error: {
                 code: "INVALID_FILE",
-                message: pickLocaleText(locale, "文件路径或内容无效", "Invalid file path or content"),
+                message: pickLocaleText(
+                  locale,
+                  "文件路径或内容无效",
+                  "Invalid file path or content",
+                ),
               },
             },
             400,
@@ -249,7 +269,11 @@ export function createIpcCanvasTransport(
               ok: false,
               error: {
                 code: "FORBIDDEN",
-                message: pickLocaleText(locale, "路径越界，已拦截", "Path outside workspace is forbidden"),
+                message: pickLocaleText(
+                  locale,
+                  "路径越界，已拦截",
+                  "Path outside workspace is forbidden",
+                ),
               },
             },
             403,
@@ -281,7 +305,11 @@ export function createIpcCanvasTransport(
               ok: false,
               error: {
                 code: "FORBIDDEN",
-                message: pickLocaleText(locale, "路径越界，已拦截", "Path outside workspace is forbidden"),
+                message: pickLocaleText(
+                  locale,
+                  "路径越界，已拦截",
+                  "Path outside workspace is forbidden",
+                ),
               },
             },
             403,
@@ -289,7 +317,10 @@ export function createIpcCanvasTransport(
         }
         const params = new URLSearchParams(queryString);
         const parsedLimit = Number(params.get("limit"));
-        const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 500_000) : 120_000;
+        const limit =
+          Number.isFinite(parsedLimit) && parsedLimit > 0
+            ? Math.min(parsedLimit, 500_000)
+            : 120_000;
         const result = await backend.readTextFile(agentId, targetPath);
         let sourceText = result.content;
         if (isReasoningFilePath(targetPath)) {
@@ -376,7 +407,11 @@ export function createIpcCanvasTransport(
           ok: false,
           error: {
             code: "NOT_IMPLEMENTED",
-            message: pickLocaleText(locale, `暂未接入端点：${cleanPath}`, `Endpoint not implemented: ${cleanPath}`),
+            message: pickLocaleText(
+              locale,
+              `暂未接入端点：${cleanPath}`,
+              `Endpoint not implemented: ${cleanPath}`,
+            ),
           },
         },
         404,
@@ -385,7 +420,9 @@ export function createIpcCanvasTransport(
 
     platformRequest: async (rawPath, init) => {
       const [pathWithoutQuery = "/"] = rawPath.split("?");
-      const cleanPath = pathWithoutQuery.startsWith("/") ? pathWithoutQuery : `/${pathWithoutQuery}`;
+      const cleanPath = pathWithoutQuery.startsWith("/")
+        ? pathWithoutQuery
+        : `/${pathWithoutQuery}`;
 
       if (cleanPath === "/api/system/open-external") {
         const body = parseJsonBody(init?.body);
@@ -398,7 +435,12 @@ export function createIpcCanvasTransport(
         if (backend.getMediaModels) {
           return jsonResponse(toJsonValue(await backend.getMediaModels()));
         }
-        return jsonResponse({ aspects: ["1:1", "3:4", "4:3", "9:16", "16:9"], image: [], video: [], providers: [] });
+        return jsonResponse({
+          aspects: ["1:1", "3:4", "4:3", "9:16", "16:9"],
+          image: [],
+          video: [],
+          providers: [],
+        });
       }
       if (cleanPath === "/api/media/config") {
         if (backend.getMediaConfig) {

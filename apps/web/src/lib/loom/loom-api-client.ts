@@ -1,5 +1,4 @@
 import { t } from "@lingui/core/macro";
-import type { Bot } from "@opendesignbot/contracts";
 import type {
   LoomCanvasBackend,
   LoomCanvasFileInfo,
@@ -96,9 +95,11 @@ import type {
   LoomWorkflowSummary,
   LoomWorkflowUpdateInput,
 } from "@loom/contracts/workflow-graph";
+import type { Bot } from "@opendesignbot/contracts";
 import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
-import { localizeLoomCuratedSkill, type LoomCuratedSkill } from "./loom-marketplace-catalog";
+import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";
+import { localizeLoomCuratedSkill } from "./loom-marketplace-catalog";
 import { invalidateLoomCache, LOOM_QUERY_KEYS } from "./loom-query-keys";
 
 export const LOOM_PERSONAL_ASSETS_CHANGED_EVENT = "loom:personal-assets-changed";
@@ -577,6 +578,9 @@ export const loomPersonalAssetsApi = {
     agentId: string;
     path: string;
     name?: string | undefined;
+    spaceId?: string | undefined;
+    nodeId?: string | undefined;
+    skipAutoAnalyze?: boolean | undefined;
   }): Promise<LoomPersonalAsset> {
     const asset = await loomJsonFetch<LoomPersonalAsset>(
       "/api/loom/personal-assets/save-from-workspace",
@@ -588,6 +592,11 @@ export const loomPersonalAssetsApi = {
     emitPersonalAssetsChanged();
     return asset;
   },
+  readWorkspaceTextFile(agentId: string, path: string): Promise<{ content: string; size: number }> {
+    return loomJsonFetch<{ content: string; size: number }>(
+      `/api/loom/agents/${encodeURIComponent(agentId)}/files/text?path=${encodeURIComponent(path)}`,
+    );
+  },
   createFromBytes(input: {
     name: string;
     mime: string;
@@ -598,7 +607,7 @@ export const loomPersonalAssetsApi = {
     const lowerName = input.name.toLowerCase();
     let kind: LoomPersonalAssetKind = lowerMime.startsWith("image/")
       ? "image"
-      : lowerMime.startsWith("video/") || /\.(timeline|opencut)\.json$/i.test(lowerName)
+      : lowerMime.startsWith("video/") || /\.(timeline|video-edit)\.json$/i.test(lowerName)
         ? "video"
         : lowerMime.startsWith("audio/")
           ? "audio"
@@ -711,6 +720,8 @@ export const loomDesignSystemsApi = {
   },
 };
 
+export { resolveGalleryImageSources } from "./gallery-image-url";
+
 export function resolveInspirationImageUrl(raw: string | null | undefined): string {
   if (!raw) return "";
   const trimmed = raw.trim();
@@ -726,6 +737,9 @@ export function resolveInspirationImageUrl(raw: string | null | undefined): stri
   if (trimmed.startsWith("loom-file://daily-report-thumb/")) {
     const key = trimmed.slice("loom-file://daily-report-thumb/".length);
     return `/api/loom/inspiration/thumbs/daily-report/${encodeURIComponent(decodeURIComponent(key))}`;
+  }
+  if (trimmed.startsWith("https://assets.bezier.top/")) {
+    return trimmed;
   }
   if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
     return `/api/loom/inspiration/thumbs/gallery?url=${encodeURIComponent(trimmed)}`;
@@ -805,6 +819,8 @@ export const loomInspirationApi = {
     readonly title: string;
     readonly prompt?: string | undefined;
     readonly source?: string | undefined;
+    readonly x?: number | undefined;
+    readonly y?: number | undefined;
   }): Promise<{
     readonly cardId: string;
     readonly cardKind?: "image" | "browser" | undefined;
@@ -987,6 +1003,7 @@ export interface LoomCanvasTextGenerateInput {
   agentId: string;
   prompt: string;
   outputKind?: "text" | "storyboard";
+  projectId?: string;
   images?: Array<{ name?: string; mimeType?: string; base64: string }>;
 }
 
@@ -1010,6 +1027,9 @@ export interface LoomCanvasArtifactGenerateInput {
   outputPath: string;
   sourcePath?: string;
   designSystemId?: string;
+  projectId?: string;
+  cardId?: string;
+  title?: string;
   images?: Array<{ name?: string; mimeType?: string; base64: string }>;
 }
 
@@ -1041,6 +1061,7 @@ export const loomCanvasAiApi = {
         body: JSON.stringify({
           prompt: input.prompt,
           outputKind: input.outputKind,
+          ...(input.projectId ? { projectId: input.projectId } : {}),
           images: input.images,
         }),
       },
@@ -1140,6 +1161,9 @@ export const loomCanvasAiApi = {
           outputPath: input.outputPath,
           ...(input.sourcePath ? { sourcePath: input.sourcePath } : {}),
           ...(input.designSystemId ? { designSystemId: input.designSystemId } : {}),
+          ...(input.projectId ? { projectId: input.projectId } : {}),
+          ...(input.cardId ? { cardId: input.cardId } : {}),
+          ...(input.title ? { title: input.title } : {}),
           images: input.images,
         }),
       },
@@ -1168,7 +1192,7 @@ export const loomCanvasAiApi = {
     },
   ): Promise<{ outputPath: string }> => {
     const pollIntervalMs = options?.pollIntervalMs ?? 1_500;
-    const maxWaitMs = options?.maxWaitMs ?? 270_000;
+    const maxWaitMs = options?.maxWaitMs ?? 600_000;
     const maxConsecutiveErrors = options?.maxConsecutiveErrors ?? 5;
     const deadline = Date.now() + maxWaitMs;
     let consecutiveErrors = 0;
@@ -1357,9 +1381,7 @@ export function createOdbLoomBackend(options: {
             sessionId: COLLECTOR_SESSION_ID,
             action: input.action,
             ...(input.url ? { url: input.url } : {}),
-            ...(input.action === "load" || input.action === "set-mode"
-              ? { mode: lockedMode }
-              : {}),
+            ...(input.action === "load" || input.action === "set-mode" ? { mode: lockedMode } : {}),
           });
           collectorLastState = { ...collectorLastState, viewportMode: lockedMode };
           return { ...toCollectorState(next), viewportMode: lockedMode };
@@ -1548,9 +1570,7 @@ export function createOdbLoomBackend(options: {
             method: "POST",
             body: JSON.stringify({
               ...input,
-              ...(input.action === "load" || input.action === "set-mode"
-                ? { mode: "mobile" }
-                : {}),
+              ...(input.action === "load" || input.action === "set-mode" ? { mode: "mobile" } : {}),
             }),
           }),
         collectorBrowserCapturePage: async (input) => {
@@ -1678,8 +1698,20 @@ export function createOdbLoomBackend(options: {
       );
     },
     downloadFile: async ({ url, fileName }) => {
-      const headers = url.startsWith("/api/") ? withSpaceHeaders() : undefined;
-      const res = await fetch(url, { credentials: "include", ...(headers ? { headers } : {}) });
+      let fetchUrl = url;
+      const isLoomFileUrl =
+        url.startsWith("/api/loom/files/agent/") ||
+        url.startsWith("/api/loom/files/personal-asset/");
+      const pathPart = url.split(/[?#]/, 1)[0] ?? "";
+      const isHtmlDownload = /\.html?$/i.test(fileName) || /\.html?$/i.test(pathPart);
+      if (isLoomFileUrl && isHtmlDownload && !/[?&]standalone=1(?:&|$)/.test(url)) {
+        fetchUrl = `${url}${url.includes("?") ? "&" : "?"}standalone=1`;
+      }
+      const headers = fetchUrl.startsWith("/api/") ? withSpaceHeaders() : undefined;
+      const res = await fetch(fetchUrl, {
+        credentials: "include",
+        ...(headers ? { headers } : {}),
+      });
       if (!res.ok) {
         const status = res.status;
         throw new Error(t`Download failed (${status})`);
@@ -1719,6 +1751,15 @@ export function createOdbLoomBackend(options: {
       const res = await loomDesignSystemsApi.get(id);
       return res.asset;
     },
+    getInspirationCapabilities: () => loomInspirationApi.getCapabilities(),
+    searchInspirationGallery: (input) => loomInspirationApi.searchGallery(input),
+    getInspirationGalleryFacets: (input) => loomInspirationApi.getGalleryFacets(input),
+    searchWebInspiration: (input) => loomInspirationApi.searchWebInspiration(input),
+    searchBrandInspiration: (input) => loomInspirationApi.searchBrandInspiration(input),
+    addInspirationToCanvas: (input) => loomInspirationApi.addToCanvas(input),
+    fetchInspirationOriginalImage: (input) => loomInspirationApi.fetchOriginalImage(input),
+    resolveInspirationImageUrl: (raw) => resolveInspirationImageUrl(raw),
+    resolveInspirationVideoUrl: (rawUrl) => loomInspirationApi.resolveInspirationVideoUrl(rawUrl),
     createPersonalAsset: createAsset,
     updatePersonalAsset: async ({ id, patch }) => {
       const asset = await loomJsonFetch<LoomPersonalAssetItem>(
@@ -1829,6 +1870,23 @@ export function createOdbLoomPorts(backend: LoomCanvasBackend): {
     listFiles: async ({ agentId }) => {
       const files = await backend.listFiles(agentId);
       return { files: [...files] };
+    },
+    startVideoExport: async ({ agentId, project, outputPath, options, textOverlays }) => {
+      return loomJsonFetch(`/api/loom/agents/${encodeURIComponent(agentId)}/video/export-jobs`, {
+        method: "POST",
+        body: JSON.stringify({ project, outputPath, options, textOverlays }),
+      });
+    },
+    getVideoExportJob: async ({ agentId, jobId }) => {
+      return loomJsonFetch(
+        `/api/loom/agents/${encodeURIComponent(agentId)}/video/export-jobs/${encodeURIComponent(jobId)}`,
+      );
+    },
+    cancelVideoExportJob: async ({ agentId, jobId }) => {
+      return loomJsonFetch(
+        `/api/loom/agents/${encodeURIComponent(agentId)}/video/export-jobs/${encodeURIComponent(jobId)}`,
+        { method: "DELETE" },
+      );
     },
   };
 
@@ -2194,4 +2252,18 @@ export async function fetchOfficialSkillsCatalog(options?: {
     ...res,
     items: (res.items ?? []).map((item) => localizeLoomCuratedSkill(item)),
   };
+}
+
+export interface LoomAssistantsCatalogResponse {
+  readonly items: LoomCuratedAssistant[];
+  readonly totalCount: number;
+  readonly updatedAt: string | null;
+  readonly source: "cloud" | "cache";
+}
+
+export async function fetchAssistantsCatalog(options?: {
+  refresh?: boolean;
+}): Promise<LoomAssistantsCatalogResponse> {
+  const qs = options?.refresh ? "?refresh=1" : "";
+  return loomJsonFetch<LoomAssistantsCatalogResponse>(`/api/loom/assistants/catalog${qs}`);
 }

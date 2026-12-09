@@ -1023,6 +1023,11 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     dataDir: env.dataDir,
     sessionActor,
     runPersonalAssetPrompt,
+    runtime,
+    resolveModel: (scope) =>
+      runAsTenant({ userId: scope.userId, spaceId: scope.spaceId }, () =>
+        executor.resolveModel(scope),
+      ),
   });
   mountRoutineExtrasRoutes(app, {
     prisma,

@@ -172,6 +172,7 @@ function modelTurnRequest(
   } = turn.fallbacks;
   const { ctx } = turn;
   const { script, state } = turn.ctx;
+  state.turnReferenceImages = combinedTurnImages;
   const { effects } = turn.ctx.state;
   // The scripted runtime interprets the prompt as fixture commands.
   const currentTurnDataInPrompt =

@@ -48,7 +48,7 @@ const IMPORT_SUFFIX_RE = /-[a-z0-9]{7,9}-[a-z0-9]{4}(?=\.[^.]+$)/i;
 const HASH_FILENAME_RE = /^[0-9a-f]{12,}(?:\.[a-z0-9]{1,8})?$/i;
 
 const STRIP_DISPLAY_EXT_RE =
-  /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|opencut\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt)$/i;
+  /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|video-edit\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt)$/i;
 
 interface CachedFileHeadMeta {
   mtimeMs: number;
@@ -127,7 +127,7 @@ function fallbackTitleForInternalSlug(filePath: string, isPresentation?: boolean
   if (/\.html?$/i.test(lower)) return "未命名网页";
   if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return "思考白板";
   if (/\.storyboard\.json$/i.test(lower)) return "分镜脚本";
-  if (/\.(?:timeline|opencut)\.json$/i.test(lower)) return "剪辑工程";
+  if (/\.(?:timeline|video-edit)\.json$/i.test(lower)) return "剪辑工程";
   if (/\.(?:md|markdown|txt)$/i.test(lower)) return "未命名文档";
   return "未命名文件";
 }
@@ -425,7 +425,7 @@ export function extractFileTitleAndExcerpt(
   if (/\.(?:md|markdown|txt)$/i.test(lower) || mime.startsWith("text/markdown") || mime === "text/plain") {
     return extractMarkdownOrTextMeta(headText);
   }
-  if (/\.(?:reasoning|sketch|storyboard|timeline|opencut)\.json$/i.test(lower)) {
+  if (/\.(?:reasoning|sketch|storyboard|timeline|video-edit)\.json$/i.test(lower)) {
     return extractStructuredJsonMeta(headText);
   }
   if (

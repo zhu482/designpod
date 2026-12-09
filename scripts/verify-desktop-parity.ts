@@ -119,7 +119,6 @@ function verifyDesktopMimeAndCsp() {
   for (const embeddedPath of [
     "/windcraft/editor/embed.html",
     "/windcraft/editor/slide-view.html",
-    "/opencut/index.html",
     "/html-viewer.html",
     "/mcp-app-viewer.html",
   ]) {
@@ -246,32 +245,16 @@ async function verifyHeadlessRuntime() {
     })`)) as { ok: boolean };
     assert(slideResult.ok, `Windcraft slide-view failed: ${JSON.stringify(slideResult)}`);
 
-    // 3. OpenCut iframe
-    const ocResult = (await page.evaluate(`new Promise((resolve) => {
-      const iframe = document.createElement("iframe");
-      iframe.src = "/opencut/index.html";
-      iframe.style.cssText = "width:800px;height:500px;position:fixed;top:0;left:0;z-index:99999;";
-      const timer = setTimeout(() => {
-        const rootLen = iframe.contentDocument?.getElementById("root")?.innerHTML?.length ?? -1;
-        iframe.remove();
-        resolve({ ok: rootLen > 0, rootLen });
-      }, 4500);
-      iframe.addEventListener("load", () => {
-        setTimeout(() => {
-          clearTimeout(timer);
-          const rootLen = iframe.contentDocument?.getElementById("root")?.innerHTML?.length ?? -1;
-          iframe.remove();
-          resolve({ ok: rootLen > 0, rootLen });
-        }, 1200);
-      });
-      document.body.appendChild(iframe);
-    })`)) as { ok: boolean };
-    assert(ocResult.ok, `OpenCut iframe failed: ${JSON.stringify(ocResult)}`);
-
-    // 4. BlockSuite Document + Reasoning mount & all lazy DetailWorkspaces import
+    // 3. Native VideoDetailWorkspace chunk verification (zero legacy iframe)
     const assets = readdirSync(path.join(DIST_DIR, "assets"));
-    const bsChunk = assets.find((f) => /^blocksuite-.*\.js$/.test(f));
-    assert(bsChunk, "Missing blocksuite chunk in dist/assets");
+    const videoChunk = assets.find((f) => /^VideoDetailWorkspace-.*\.js$/.test(f));
+    assert(videoChunk, "Missing VideoDetailWorkspace chunk in dist/assets");
+
+    // 4. Plait whiteboard mount & all lazy DetailWorkspaces import
+    const docChunk = assets.find((f) => /^DocumentDetailWorkspace-.*\.js$/.test(f));
+    assert(docChunk, "Missing DocumentDetailWorkspace chunk in dist/assets");
+    const reasoningChunk = assets.find((f) => /^ReasoningDetailWorkspace-.*\.js$/.test(f));
+    assert(reasoningChunk, "Missing ReasoningDetailWorkspace chunk in dist/assets");
 
     const lazyChunks = [
       /^DocumentDetailWorkspace-.*\.js$/,
@@ -286,60 +269,83 @@ async function verifyHeadlessRuntime() {
       return found;
     });
 
-    const bsMount = (await page.evaluate(`(async () => {
-      const bsMod = await import("/assets/${bsChunk}");
-      const mountDoc = bsMod.mountBlocksuiteDocEditor ?? bsMod.o;
-      const mountReason = bsMod.mountBlocksuiteReasoningEditor ?? bsMod.n;
+    const runtimeCheck = (await page.evaluate(`(async () => {
       const stubPort = {
-        readTextFile: async () => ({ content: "" }),
+        readTextFile: async () => ({ content: "", mtimeMs: 1, size: 0 }),
         writeFile: async () => ({}),
-        saveBinaryAsset: async () => ({ path: "assets/test.png" }),
+        writeBase64File: async () => ({}),
+        statFile: async () => ({ exists: false, mtimeMs: 0, size: 0 }),
       };
 
-      const docHost = document.createElement("div");
-      docHost.style.cssText = "width:900px;height:600px;position:fixed;top:0;left:0;z-index:99999;background:#fff;";
-      document.body.appendChild(docHost);
-      const docHandle = mountDoc(docHost, {
-        agentId: "agent-1",
-        filePath: "docs/parity.md",
-        initialMarkdown: "# Parity\\n\\n\`\`\`ts\\nconst x: number = 1;\\n\`\`\`\\n",
-        locale: "zh-CN",
-        fileSyncPort: stubPort,
-      });
-      await new Promise((r) => setTimeout(r, 1200));
-      const pageEditor = docHost.querySelector("page-editor");
-      const docOk = Boolean(pageEditor?.querySelector("affine-page-root") || pageEditor?.shadowRoot?.querySelector("affine-page-root"));
-      const docTextLen = (pageEditor?.textContent || "").length;
-      docHandle?.destroy?.();
-      docHost.remove();
+      const docMod = await import("/assets/${docChunk}");
+      const docExportOk = typeof docMod.LoomDocumentDetailWorkspace === "function";
 
+      const reasonMod = await import("/assets/${reasoningChunk}");
       const reasonHost = document.createElement("div");
       reasonHost.style.cssText = "width:900px;height:600px;position:fixed;top:0;left:0;z-index:99999;background:#fff;";
       document.body.appendChild(reasonHost);
-      const reasonHandle = mountReason(reasonHost, {
+      const reasonHandle = reasonMod.mountLoomReasoningDetailWorkspace(reasonHost, {
         agentId: "agent-1",
         filePath: "boards/parity.reasoning.json",
-        initialRawContent: JSON.stringify({ version: 1, title: "Parity", nodes: [{ id: "n1", type: "text", x: 100, y: 100, width: 200, height: 80, text: "Node" }] }),
+        initialRawContent: JSON.stringify({
+          format: "loom-whiteboard-v2",
+          title: "Parity",
+          updatedAt: "2026-12-07T00:00:00.000Z",
+          elements: [],
+          appState: {},
+          files: {},
+          aiContextMarkdown: "",
+          stats: { notes: 0, mindmaps: 0, shapes: 0, connectors: 0, frames: 0, links: 0, attachments: 0, drawings: 0 },
+        }),
         locale: "zh-CN",
         fileSyncPort: stubPort,
+        onStageText: () => {},
       });
       await new Promise((r) => setTimeout(r, 1200));
-      const edgeless = reasonHost.querySelector("edgeless-editor");
-      const reasonOk = Boolean(edgeless?.querySelector("affine-edgeless-root") || edgeless?.shadowRoot?.querySelector("affine-edgeless-root"));
-      reasonHandle?.destroy?.();
+      const plaitCanvasOk = Boolean(
+        reasonHost.querySelector(".loom-wb-root .plait-board-container .board-host-svg"),
+      );
+      reasonHandle?.unmount?.();
       reasonHost.remove();
+
+      const videoMod = await import("/assets/${videoChunk}");
+      const videoExportOk = typeof videoMod.LoomVideoDetailWorkspace === "function";
 
       for (const chunk of ${JSON.stringify(lazyChunks)}) {
         await import("/assets/" + chunk);
       }
-      return { docOk, docTextLen, reasonOk, chunkCount: ${lazyChunks.length} };
-    })()`)) as { docOk: boolean; docTextLen: number; reasonOk: boolean; chunkCount: number };
+      return { docExportOk, plaitCanvasOk, videoExportOk, chunkCount: ${lazyChunks.length} };
+    })()`)) as {
+      docExportOk: boolean;
+      plaitCanvasOk: boolean;
+      videoExportOk: boolean;
+      chunkCount: number;
+    };
+
+    const videoBundleSource = readFileSync(path.join(DIST_DIR, "assets", videoChunk), "utf8");
+    const cssAsset = assets.find((f) => /^style-.*\.css$/.test(f));
+    const cssBundleSource = cssAsset
+      ? readFileSync(path.join(DIST_DIR, "assets", cssAsset), "utf8")
+      : "";
+    const nativeVideoStudioOk =
+      runtimeCheck.videoExportOk &&
+      videoBundleSource.includes("loom-vs-root") &&
+      cssBundleSource.includes(".loom-vs-root") &&
+      !new RegExp(["open", "cut"].join(""), "i").test(videoBundleSource) &&
+      !videoBundleSource.includes("<iframe");
 
     assert(
-      bsMount.docOk && bsMount.docTextLen > 0,
-      `BlockSuite document mount failed: ${JSON.stringify(bsMount)}`,
+      runtimeCheck.docExportOk,
+      `DocumentDetailWorkspace export missing: ${JSON.stringify(runtimeCheck)}`,
     );
-    assert(bsMount.reasonOk, `BlockSuite reasoning mount failed: ${JSON.stringify(bsMount)}`);
+    assert(
+      runtimeCheck.plaitCanvasOk,
+      `Plait whiteboard mount failed: ${JSON.stringify(runtimeCheck)}`,
+    );
+    assert(
+      nativeVideoStudioOk,
+      `Native VideoDetailWorkspace bundle check failed: ${JSON.stringify(runtimeCheck)}`,
+    );
 
     const cspViolations = (await page.evaluate(
       () => (window as unknown as { __cspViolations: unknown[] }).__cspViolations,
@@ -356,7 +362,7 @@ async function verifyHeadlessRuntime() {
     );
 
     console.log(
-      `Gate 3 PASS — Headless Chrome runtime smoke passed (Windcraft embed + slide-view, OpenCut, BlockSuite doc/reasoning, ${bsMount.chunkCount} detail chunks, 0 CSP violations, 0 page errors)`,
+      `Gate 3 PASS — Headless Chrome runtime smoke passed (Windcraft embed + slide-view, native Video Studio, Plait whiteboard, ${runtimeCheck.chunkCount} detail chunks, 0 CSP violations, 0 page errors)`,
     );
   } finally {
     await browser.close();

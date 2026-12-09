@@ -54,52 +54,58 @@ export function arrayBufferToBase64Chunked(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
-export function CopyIconButton({
-  value,
-  label,
-  className,
-}: {
+export interface CopyIconButtonProps
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onClick"> {
   value: string;
   label: string;
-  className?: string | undefined;
-}) {
-  const [copied, setCopied] = React.useState(false);
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  React.useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-    };
-  }, []);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        setCopied(false);
-      }, 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-xs"
-      className={className}
-      title={label}
-      aria-label={label}
-      onClick={() => void handleCopy()}
-    >
-      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-    </Button>
-  );
+  hideNativeTitle?: boolean | undefined;
 }
+
+export const CopyIconButton = React.forwardRef<HTMLButtonElement, CopyIconButtonProps>(
+  function CopyIconButton(
+    { value, label, className, hideNativeTitle = false, ...buttonProps },
+    ref,
+  ) {
+    const [copied, setCopied] = React.useState(false);
+    const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    React.useEffect(() => {
+      return () => {
+        if (timerRef.current !== null) clearTimeout(timerRef.current);
+      };
+    }, []);
+
+    const handleCopy = async () => {
+      try {
+        await navigator.clipboard.writeText(value);
+        setCopied(true);
+        if (timerRef.current !== null) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          setCopied(false);
+        }, 1500);
+      } catch {
+        setCopied(false);
+      }
+    };
+
+    return (
+      <Button
+        ref={ref}
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        className={className}
+        title={hideNativeTitle ? undefined : label}
+        aria-label={label}
+        {...buttonProps}
+        onClick={() => void handleCopy()}
+      >
+        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      </Button>
+    );
+  },
+);
 
 export function resolveSaveStatusLabel(
   state: "idle" | "saving" | "saved" | "error",

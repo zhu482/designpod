@@ -1,9 +1,9 @@
 import { isDynamicRecord } from "@loom/contracts/decoding";
 import type { LoomProjectSummary } from "@loom/contracts/ipc";
-import { isReasoningFilePath, reasoningDisplayName } from "../blocksuite";
 import { pickLocaleText } from "../locale-utils";
 import { isPresentationFilePath, presentationDisplayName } from "../presentation";
 import { isWebPageFilePath, webPageDisplayName } from "../webpage";
+import { isReasoningFilePath, reasoningDisplayName } from "../whiteboard";
 
 export interface LoomSelectedCanvasNode {
   readonly id: string;
@@ -46,7 +46,9 @@ export function readStoredOpenProjectIds(
   localServerId: string = LOOM_LOCAL_SERVER_ID,
 ): string[] | null {
   try {
-    let raw = window.localStorage.getItem(scopedStorageKey(OPEN_PROJECTS_KEY_PREFIX, serverId, agentId));
+    let raw = window.localStorage.getItem(
+      scopedStorageKey(OPEN_PROJECTS_KEY_PREFIX, serverId, agentId),
+    );
     if (raw === null && serverId === localServerId) {
       raw = window.localStorage.getItem(`${OPEN_PROJECTS_KEY_PREFIX}${agentId}`);
     }
@@ -60,9 +62,16 @@ export function readStoredOpenProjectIds(
   }
 }
 
-export function writeStoredOpenProjectIds(serverId: string, agentId: string, ids: readonly string[]): void {
+export function writeStoredOpenProjectIds(
+  serverId: string,
+  agentId: string,
+  ids: readonly string[],
+): void {
   try {
-    window.localStorage.setItem(scopedStorageKey(OPEN_PROJECTS_KEY_PREFIX, serverId, agentId), JSON.stringify(ids));
+    window.localStorage.setItem(
+      scopedStorageKey(OPEN_PROJECTS_KEY_PREFIX, serverId, agentId),
+      JSON.stringify(ids),
+    );
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
@@ -70,16 +79,25 @@ export function writeStoredOpenProjectIds(serverId: string, agentId: string, ids
 
 export function readStoredActiveProjectId(serverId: string, agentId: string): string | null {
   try {
-    const raw = window.localStorage.getItem(scopedStorageKey(ACTIVE_PROJECT_KEY_PREFIX, serverId, agentId));
+    const raw = window.localStorage.getItem(
+      scopedStorageKey(ACTIVE_PROJECT_KEY_PREFIX, serverId, agentId),
+    );
     return typeof raw === "string" && raw.trim() ? raw.trim() : null;
   } catch {
     return null;
   }
 }
 
-export function writeStoredActiveProjectId(serverId: string, agentId: string, projectId: string): void {
+export function writeStoredActiveProjectId(
+  serverId: string,
+  agentId: string,
+  projectId: string,
+): void {
   try {
-    window.localStorage.setItem(scopedStorageKey(ACTIVE_PROJECT_KEY_PREFIX, serverId, agentId), projectId);
+    window.localStorage.setItem(
+      scopedStorageKey(ACTIVE_PROJECT_KEY_PREFIX, serverId, agentId),
+      projectId,
+    );
   } catch {
     // Ignore storage quota / privacy mode errors.
   }
@@ -133,7 +151,9 @@ export function resolveWorkspaceFileDisplayName(
 }
 
 export function projectCanvasStateRelativePath(projectId: string): string {
-  return projectId === "default" ? ".loom/canvas-state.json" : `.loom/projects/${projectId}/canvas-state.json`;
+  return projectId === "default"
+    ? ".loom/canvas-state.json"
+    : `.loom/projects/${projectId}/canvas-state.json`;
 }
 
 export function parseCanvasCardsFromStateJson(
@@ -188,8 +208,12 @@ export function parseCanvasCardsFromStateJson(
 }
 
 export function parseCanvasSelectionEvent(event: Event): LoomSelectedCanvasNode[] | null {
-  if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || event.detail === null) return null;
-  const rawNodes = "selectedNodes" in event.detail ? (event.detail as { selectedNodes?: unknown }).selectedNodes : undefined;
+  if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || event.detail === null)
+    return null;
+  const rawNodes =
+    "selectedNodes" in event.detail
+      ? (event.detail as { selectedNodes?: unknown }).selectedNodes
+      : undefined;
   if (!Array.isArray(rawNodes)) return null;
   const next: LoomSelectedCanvasNode[] = [];
   for (const item of rawNodes) {
@@ -203,8 +227,11 @@ export function parseCanvasSelectionEvent(event: Event): LoomSelectedCanvasNode[
   return next;
 }
 
-export function parseOpenFocusTargetEvent(event: Event): { projectId: string; filePath: string } | null {
-  if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || event.detail === null) return null;
+export function parseOpenFocusTargetEvent(
+  event: Event,
+): { projectId: string; filePath: string } | null {
+  if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || event.detail === null)
+    return null;
   const rec = event.detail as { projectId?: unknown; filePath?: unknown };
   const projectId = typeof rec.projectId === "string" ? rec.projectId : "";
   const filePath = typeof rec.filePath === "string" ? rec.filePath : "";
@@ -212,7 +239,10 @@ export function parseOpenFocusTargetEvent(event: Event): { projectId: string; fi
   return { projectId, filePath };
 }
 
-export function formatLoomFocusPrefix(target: LoomFocusTarget | null, locale?: string | null): string | null {
+export function formatLoomFocusPrefix(
+  target: LoomFocusTarget | null,
+  locale?: string | null,
+): string | null {
   if (!target) return null;
   if (target.kind === "file") {
     return pickLocaleText(

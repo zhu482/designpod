@@ -81,9 +81,17 @@
 .canvas-workbench .xy-flow-host.is-interacting .loom-group-label-pill,
 .canvas-workbench .xy-flow-host.is-interacting .image-group-node.is-collapsed,
 .canvas-workbench .xy-flow-host.is-interacting .loom-group-toolbar,
+.canvas-workbench .xy-flow-host.is-interacting .storyboard-shot-badge-num,
+.canvas-workbench .xy-flow-host.is-interacting .storyboard-duration-stepper,
+.canvas-workbench .xy-flow-host.is-interacting .storyboard-shot-badge-camera,
+.canvas-workbench .xy-flow-host.is-interacting .storyboard-shot-card__add-tail,
 .canvas-workbench .xy-flow-host.is-gpu-dragging .loom-group-label-pill,
 .canvas-workbench .xy-flow-host.is-gpu-dragging .image-group-node.is-collapsed,
-.canvas-workbench .xy-flow-host.is-gpu-dragging .loom-group-toolbar {
+.canvas-workbench .xy-flow-host.is-gpu-dragging .loom-group-toolbar,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .storyboard-shot-badge-num,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .storyboard-duration-stepper,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .storyboard-shot-badge-camera,
+.canvas-workbench .xy-flow-host.is-gpu-dragging .storyboard-shot-card__add-tail {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

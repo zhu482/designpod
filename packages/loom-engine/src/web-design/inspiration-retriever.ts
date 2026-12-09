@@ -12,15 +12,28 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { writeFileAtomicSync } from "../atomic-fs.js";
-import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
+import {
+  computeAestheticScoreBoost,
+  countMatchedTaxonomyAxes,
+  projectDesignSystemToWebTaxonomy,
+  taxonomyToSearchTerms,
+} from "@loom/contracts/asset-taxonomy";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { WebInspirationItem } from "@loom/contracts/inspiration";
-import { compileDesignSystemSpec } from "../design-system/compiler.js";
+import { writeFileAtomicSync } from "../atomic-fs.js";
 import {
-  BUILT_IN_DESIGN_SYSTEM_PRESETS,
-  type BuiltInDesignSystemPreset,
-} from "../design-system/presets.js";
+  diversifyRankedCandidates,
+  scoreDesignCandidate,
+  tokenizeAndExpandDesignQuery,
+} from "../design-query-engine.js";
+import { compileDesignSystemSpec } from "../design-system/compiler.js";
+import type { BuiltInDesignSystemPreset } from "../design-system/presets.js";
+import { BUILT_IN_DESIGN_SYSTEM_PRESETS } from "../design-system/presets.js";
+import { assertOutboundHttpUrl } from "../inspiration/public-fetch.js";
+import {
+  buildWebDiversityStyleKey,
+  buildWebReferenceCraftBrief,
+} from "../inspiration/web-grounding-core.js";
 
 export type WebpageTrack = "c-side-showcase" | "b-side-admin" | "b-side-dashboard";
 
@@ -39,6 +52,7 @@ export interface RetrievedInspirationRef {
   readonly liveUrl?: string;
   readonly detailUrl?: string;
   readonly sourceName?: string;
+  readonly taxonomy?: WebInspirationItem["taxonomy"];
 }
 
 export interface LiveSiteStructuralDna {
@@ -528,6 +542,7 @@ function pickLocalInspirationRefs(
 ): RetrievedInspirationRef[] {
   if (!index || index.items.length === 0) return [];
   const matchedRule = DOMAIN_RULES.find((r) => r.pattern.test(prompt));
+  const expanded = tokenizeAndExpandDesignQuery(prompt);
   const targetCats = new Set(
     matchedRule?.fullSiteCategories ?? ["AI 产品", "SaaS 工具", "产品落地页"],
   );
@@ -550,21 +565,49 @@ function pickLocalInspirationRefs(
     let score = 0;
     let domainHits = 0;
 
+    // Bilingual concept scoring + Unified Asset Taxonomy stepped multi-axis re-ranking
+    const taxTerms = taxonomyToSearchTerms(item.taxonomy);
+    const bilingual = scoreDesignCandidate(expanded, [
+      { text: item.title, weight: 8 },
+      {
+        text: `${item.category} ${(item.styles ?? []).join(" ")} ${(item.tags ?? []).join(" ")} ${taxTerms.join(" ")}`,
+        weight: 6,
+      },
+      {
+        text: `${item.taxonomy?.visualSummary ?? ""} ${item.taxonomy?.visualSummaryEn ?? ""} ${item.description ?? ""}`,
+        weight: 4,
+      },
+    ]);
+    if (bilingual.score > 0) {
+      score += Math.min(26, bilingual.score * 0.75);
+      domainHits += bilingual.matchedGroups;
+    }
+    const axisHits = countMatchedTaxonomyAxes(prompt, item.taxonomy);
+    if (axisHits > 0) {
+      score += Math.min(24, axisHits * 5);
+      domainHits += axisHits;
+    }
+    score += computeAestheticScoreBoost(item.taxonomy);
+
     for (const term of includeTerms) {
       if (titleDesc.includes(term.toLowerCase())) {
         domainHits += 1;
-        score += 5;
+        score += 4;
       }
     }
     for (const kw of promptLatin) {
       if (titleDesc.includes(kw)) {
         domainHits += 1;
-        score += 4;
+        score += 3;
       }
     }
 
     if (targetCats.has(item.category)) score += 4;
     if (item.styles?.some((s) => targetStyles.has(s))) score += 2;
+
+    const isDarkItem = item.tone === "dark" || item.styles?.includes("暗黑科技");
+    if (expanded.wantsDark) score += isDarkItem ? 5 : -4;
+    if (expanded.wantsLight) score += !isDarkItem ? 5 : -4;
 
     const resolvedLiveUrl = item.liveUrl || index.liveUrlByBrand.get(normalizeBrandKey(item.title));
     if (resolvedLiveUrl) score += 4;
@@ -575,8 +618,26 @@ function pickLocalInspirationRefs(
     return { score, domainHits };
   };
 
+  const wantsMobile =
+    /(?:移动端|手机端|小程序|app\s*(?:界面|页面|设计|ui)|ios\b|android\b|mobile\s*(?:ui|app|screen)|h5\s*(?:页面|界面))/i.test(
+      prompt,
+    );
+  const wantsBEnd =
+    /(?:后台|管理后台|管理系统|仪表盘|数据看板|监控台|工作台|控制台|数据表格|b\s*端|dashboard|admin\s*(?:panel|console)|back[- ]?office|analytics\s*panel|data\s*table|console\s*ui)/i.test(
+      prompt,
+    );
+  const hasAnyFullSite = index.items.some((it) => it.scope === "full-site");
   const candidates = index.items
-    .filter((it) => it.scope === "full-site" && Boolean(it.thumbnailUrl))
+    .filter((it) => {
+      if (!it.thumbnailUrl) return false;
+      if (wantsMobile) return it.platform === "mobile";
+      if (hasAnyFullSite) return it.scope === "full-site";
+      // Unified catalog: full-sites live in official Design Systems, so web-inspiration supplies
+      // complementary desktop section / B2B structural modules when no full-sites remain here.
+      if (it.platform === "mobile") return false;
+      if (wantsBEnd) return it.webScope === "b-end";
+      return it.webScope !== "b-end";
+    })
     .map((item) => {
       const { score, domainHits } = scoreFullSite(item);
       return { item, score, domainHits };
@@ -589,36 +650,52 @@ function pickLocalInspirationRefs(
     )
     .sort((a, b) => b.score - a.score);
 
-  const primary = candidates[0]?.item;
-  if (!primary) return [];
+  if (candidates.length === 0) return [];
 
   const toRef = (it: WebInspirationItem): RetrievedInspirationRef => {
     const liveUrl = it.liveUrl || index.liveUrlByBrand.get(normalizeBrandKey(it.title));
+    const preferredDescription = (it.taxonomy?.visualSummary || it.description || "").trim();
     return {
       id: it.id,
       title: it.title,
       scope: it.scope === "module" ? "module" : "full-site",
       category: it.category,
       styles: it.styles ?? [],
-      description: (it.description ?? "").trim().slice(0, 220),
+      description: preferredDescription.slice(0, 220),
       ...(it.thumbnailUrl ? { thumbnailUrl: it.thumbnailUrl } : {}),
       ...(liveUrl ? { liveUrl } : {}),
       ...(it.detailUrl ? { detailUrl: it.detailUrl } : {}),
       ...(it.sourceName ? { sourceName: it.sourceName } : {}),
+      ...(it.taxonomy ? { taxonomy: it.taxonomy } : {}),
     };
   };
 
-  // Quality over noise: 1 genuinely relevant primary full-site reference (+ optional 2nd full-site only if strongly matched and distinct)
-  const selected: RetrievedInspirationRef[] = [toRef(primary)];
-  const primaryKey = normalizeBrandKey(primary.title);
-  const secondary = candidates.find(
-    (c) =>
-      normalizeBrandKey(c.item.title) !== primaryKey &&
-      c.domainHits >= 1 &&
-      isStandardImageUrl(c.item.thumbnailUrl) &&
-      c.score >= candidates[0]!.score - 4,
-  );
-  if (secondary) {
+  // Top-K Pool Diversified Selection + Anti-Repeat Rotation:
+  // Picks 1–2 genuinely relevant, brand-distinct full-site references from the top relevance band
+  // so repeated runs explore across the curated library instead of freezing on candidates[0] forever.
+  const picked = diversifyRankedCandidates(candidates, {
+    limit: 2,
+    getId: (c) => c.item.id,
+    getScore: (c) => c.score,
+    getGroupKey: (c) => normalizeBrandKey(c.item.title),
+    getStyleKey: (c) => buildWebDiversityStyleKey(c.item),
+    poolKey: wantsMobile ? "auto-web-insp:mobile" : "auto-web-insp:full-site",
+    minScoreRatio: 0.7,
+    candidatePoolCap: 24,
+    recordRecent: !process.env.VITEST,
+    ...(process.env.VITEST ? { seed: 1 } : {}),
+  });
+
+  const primary = picked[0];
+  if (!primary) return [];
+  const selected: RetrievedInspirationRef[] = [toRef(primary.item)];
+  const secondary = picked[1];
+  if (
+    secondary &&
+    normalizeBrandKey(secondary.item.title) !== normalizeBrandKey(primary.item.title) &&
+    secondary.domainHits >= 1 &&
+    isStandardImageUrl(secondary.item.thumbnailUrl)
+  ) {
     selected.push(toRef(secondary.item));
   }
 
@@ -628,7 +705,10 @@ function pickLocalInspirationRefs(
 function loadLocalV4DesignSystems(dataDir?: string): readonly DesignSystemAssetSummary[] {
   const candidates: string[] = [];
   if (dataDir) {
-    const roots = [path.join(dataDir, "loom-engine", "design-systems"), path.join(dataDir, "design-systems")];
+    const roots = [
+      path.join(dataDir, "loom-engine", "design-systems"),
+      path.join(dataDir, "design-systems"),
+    ];
     for (const root of roots) {
       candidates.push(path.join(root, "default", "index.json"));
       try {
@@ -644,7 +724,9 @@ function loadLocalV4DesignSystems(dataDir?: string): readonly DesignSystemAssetS
       }
     }
   } else {
-    candidates.push(path.resolve(process.cwd(), "data/loom-engine/design-systems/default/index.json"));
+    candidates.push(
+      path.resolve(process.cwd(), "data/loom-engine/design-systems/default/index.json"),
+    );
   }
 
   for (const candidate of candidates) {
@@ -686,26 +768,33 @@ export function pickMatchingV4DesignSystem(
 ): MatchedV4DesignSystem | undefined {
   if (summaries.length === 0 || !prompt.trim()) return undefined;
   const queryLower = prompt.toLowerCase();
+  const expanded = tokenizeAndExpandDesignQuery(prompt);
   const matchedRules = DOMAIN_RULES.filter((r) => r.pattern.test(prompt));
   const includeTerms = matchedRules.flatMap((r) => r.includeTerms);
   const promptLatin = tokenizeLatinKeywords(prompt);
-  const wantsDark = /(?:暗黑|深色|黑金|暗调|夜色|obsidian|crimson|midnight|neon|\bdark\b)/i.test(prompt);
-  const wantsLight = /(?:浅色|亮色|明亮|米白|纸感|奶油|alabaster|daylight|ivory|\blight\b)/i.test(prompt);
+  const wantsDark = expanded.wantsDark;
+  const wantsLight = expanded.wantsLight;
 
-  let best: { summary: DesignSystemAssetSummary; score: number } | undefined;
+  const candidates: Array<{ summary: DesignSystemAssetSummary; score: number }> = [];
 
   for (const s of summaries) {
+    const projectedTax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
+    const projectedTerms = taxonomyToSearchTerms(projectedTax);
+    const facetText = [
+      (s.facets?.domain ?? []).join(" "),
+      (s.facets?.style ?? []).join(" "),
+      (s.facets?.layout ?? []).join(" "),
+      (s.facets?.mood ?? []).join(" "),
+      (s.facets?.pageType ?? []).join(" "),
+      projectedTerms.join(" "),
+    ].join(" ");
     const searchable = [
       s.name,
       s.description,
       s.descriptionEn ?? "",
       s.tags.join(" "),
       (s.tagsEn ?? []).join(" "),
-      (s.facets?.domain ?? []).join(" "),
-      (s.facets?.style ?? []).join(" "),
-      (s.facets?.layout ?? []).join(" "),
-      (s.facets?.mood ?? []).join(" "),
-      (s.facets?.pageType ?? []).join(" "),
+      facetText,
       s.displayFont ?? "",
       s.bodyFont ?? "",
       s.materialArchetype ?? "",
@@ -726,39 +815,45 @@ export function pickMatchingV4DesignSystem(
       domainHits += 2;
     }
 
+    const bilingual = scoreDesignCandidate(expanded, [
+      { text: s.name, weight: 8 },
+      { text: `${s.tags.join(" ")} ${(s.tagsEn ?? []).join(" ")} ${facetText}`, weight: 6 },
+      { text: `${s.description} ${s.descriptionEn ?? ""} ${s.materialArchetype ?? ""}`, weight: 4 },
+    ]);
+    if (bilingual.score > 0) {
+      score += Math.min(26, bilingual.score * 0.7);
+      domainHits += bilingual.matchedGroups;
+    }
+    const axisHits = countMatchedTaxonomyAxes(prompt, projectedTax);
+    if (axisHits > 0) {
+      score += Math.min(20, axisHits * 4);
+      domainHits += axisHits;
+    }
+
     for (const term of includeTerms) {
       if (searchable.includes(term.toLowerCase())) {
-        score += 4;
+        score += 3;
         domainHits += 1;
       }
     }
     for (const kw of promptLatin) {
       if (searchable.includes(kw)) {
-        score += 5;
+        score += 4;
         domainHits += 1;
-      }
-    }
-
-    // Match domain-bearing 2-char Han terms against Chinese tags/descriptions
-    const cjkSkip = new Set(["设计", "官网", "系统", "风格", "页面", "一个", "这个", "那个", "做个", "制作", "网页"]);
-    const seenCjk = new Set<string>();
-    for (const run of prompt.match(/[\u4e00-\u9fff]{2,}/g) ?? []) {
-      for (let i = 0; i <= run.length - 2; i += 1) {
-        const bg = run.slice(i, i + 2);
-        if (cjkSkip.has(bg) || seenCjk.has(bg)) continue;
-        seenCjk.add(bg);
-        if (searchable.includes(bg)) {
-          score += 3;
-          domainHits += 1;
-        }
       }
     }
 
     if (track === "b-side-admin" || track === "b-side-dashboard") {
-      if (/(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(searchable)) {
+      if (
+        /(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(
+          searchable,
+        )
+      ) {
         score += 6;
         domainHits += 1;
-      } else if (/(luxury|editorial|ceramic|fashion|restaurant|杂志|建筑|时尚|餐饮)/i.test(searchable)) {
+      } else if (
+        /(luxury|editorial|ceramic|fashion|restaurant|杂志|建筑|时尚|餐饮)/i.test(searchable)
+      ) {
         score -= 6;
       }
     } else if (s.coverImageUrl) {
@@ -769,10 +864,28 @@ export function pickMatchingV4DesignSystem(
     if (wantsDark) score += isDark ? 6 : -8;
     if (wantsLight) score += !isDark ? 6 : -8;
 
-    if (score >= 12 && domainHits >= 1 && (!best || score > best.score)) {
-      best = { summary: s, score };
+    if (score >= 12 && domainHits >= 1) {
+      candidates.push({ summary: s, score });
     }
   }
+
+  if (candidates.length === 0) return undefined;
+  candidates.sort((a, b) => b.score - a.score);
+
+  // Rotate inside top high-relevance band so all 885 design systems participate instead of locking on #1
+  const [best] = diversifyRankedCandidates(candidates, {
+    limit: 1,
+    getId: (c) => c.summary.id,
+    getScore: (c) => c.score,
+    getGroupKey: (c) => c.summary.name.split(/[·—–-]/)[0]?.trim() || c.summary.id,
+    getStyleKey: (c) =>
+      `${c.summary.previewTheme?.isDark ? "dark" : "light"}:${c.summary.materialArchetype ?? ""}`,
+    poolKey: "auto-v4-ds",
+    minScoreRatio: 0.72,
+    candidatePoolCap: 18,
+    recordRecent: !process.env.VITEST,
+    ...(process.env.VITEST ? { seed: 1 } : {}),
+  });
 
   if (!best) return undefined;
   return {
@@ -1036,7 +1149,9 @@ export async function hydrateInspirationReferences(
   const maxRefs = Math.max(1, Math.min(2, options?.maxRefs ?? 1));
   const screenshotTimeoutMs = options?.timeoutMs ?? 8_000;
   const liveTimeoutMs = Math.min(options?.timeoutMs ?? 5_000, 6_000);
-  const fetchLive = options?.fetchLiveUrl !== false;
+  // Default false: 13-dim craft anatomy + high-res screenshot outperform slow live HTML scraping
+  // (avoids 2-6s network timeout drag on overseas showcase sites).
+  const fetchLive = options?.fetchLiveUrl === true;
 
   const cacheDir = options?.dataDir
     ? path.join(options.dataDir, "loom-engine", "loom-inspiration", "ref-cache")
@@ -1171,22 +1286,27 @@ export async function hydrateInspirationReferences(
  */
 export function formatHydratedReferencePromptBlock(
   hydrated: readonly HydratedInspirationReference[],
+  options?: { readonly hasBoundDesignSystem?: boolean | undefined },
 ): string {
   if (hydrated.length === 0) return "";
   const lines: string[] = [
-    "[真实获奖网站视觉参考（已附带参考截图，请直接看图吸收版式与留白节奏）]",
+    "[真实获奖网站视觉参考（已附带参考截图与 13 维工艺解剖，请直接看图吸收版式与留白节奏）]",
   ];
 
   for (let i = 0; i < hydrated.length; i++) {
     const item = hydrated[i]!;
     const ref = item.ref;
-    const parts: string[] = [`${i + 1}. 《${ref.title}》（${ref.category}）`];
-    if (ref.liveUrl) parts.push(`原站：${ref.liveUrl}`);
-    if (item.screenshotPath) parts.push(`已附带视觉参考图 #${i + 1}`);
-    lines.push(parts.join(" · "));
-
-    if (ref.description) {
-      lines.push(`   - 站点特征：${ref.description}`);
+    lines.push(
+      buildWebReferenceCraftBrief(ref, {
+        index: i + 1,
+        hasBoundDesignSystem: options?.hasBoundDesignSystem,
+      }),
+    );
+    const metaBits: string[] = [];
+    if (ref.liveUrl) metaBits.push(`原站：${ref.liveUrl}`);
+    if (item.screenshotPath) metaBits.push(`已附带视觉参考图 #${i + 1}`);
+    if (metaBits.length > 0) {
+      lines.push(`   - 附件：${metaBits.join(" · ")}`);
     }
     const dna = item.liveStructure;
     if (dna) {
@@ -1214,7 +1334,7 @@ export function formatHydratedReferencePromptBlock(
   }
 
   lines.push(
-    "- **强指令（Sample, don't bite）**：请直接观察附带参考图的**首屏构图比例、留白密度、非对称网格、字号反差、细线分割与去卡片化手法**并迁移到本次页面；若参考图与下方默认锚点的明暗极性不同，以参考图与用户需求为准（保持高对比，禁混搭脏色）；品牌名、中文文案、真实交互与数据必须 100% 属于本次用户需求，严禁照抄原站内容。",
+    "- **强指令（Sample, don't bite）**：请直接观察附带参考图的**首屏构图比例、留白密度、非对称网格、字号反差、细线分割与去卡片化手法**并迁移到本次页面；参考图严禁作为 `<img>` 直接贴进网页；品牌名、中文文案、真实交互与数据必须 100% 属于本次用户需求，严禁照抄原站内容。",
   );
   return lines.join("\n");
 }

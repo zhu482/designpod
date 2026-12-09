@@ -1,13 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import { buildPresentationScopedPrompt } from "@loom/canvas-host/panels/presentation";
 import { buildWebPageScopedPrompt } from "@loom/canvas-host/panels/webpage";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@opendesignbot/contracts";
 import { messageAuthorName } from "@opendesignbot/core";
 import { toast } from "@opendesignbot/ui-web";
 import { Layers, Sparkles, Waypoints } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LoomChatDesignSystemPickerModal } from "../../../components/design-system/LoomChatDesignSystemPickerModal";
 import { TRANSCRIPT_CONTENT_PADDING } from "../../../lib/chat/transcript-layout";
 import type { QueuedComposerMessage } from "../../../lib/composer/composer-queue";
 import {
@@ -27,19 +28,23 @@ import {
   encodeHiddenContextPrompt,
   LOOM_HIDDEN_CONTEXT_START,
 } from "../../../lib/loom/chat-message-display";
-import { encodeLoomAgentFileUrl, loomDesignSystemsApi, loomPersonalAssetsApi } from "../../../lib/loom/loom-api-client";
+import {
+  encodeLoomAgentFileUrl,
+  loomDesignSystemsApi,
+  loomPersonalAssetsApi,
+} from "../../../lib/loom/loom-api-client";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
-import { LoomChatDesignSystemPickerModal } from "../../../components/design-system/LoomChatDesignSystemPickerModal";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
 import type { FocusedCanvasCard } from "./canvas-focus-context";
 import {
   buildFocusedCanvasCardsContext,
   buildSilentCanvasProjectContext,
-  formatFocusedCardChipLabel,
+  formatFocusedCardTitle,
   parseFocusedCanvasCards,
 } from "./canvas-focus-context";
 import { Composer } from "./composer";
+import { CanvasCardKindIcon } from "./composer-context-strip";
 import { ComposerModelPicker } from "./composer-model-picker";
 import { ComposerQueueTray } from "./composer-queue-tray";
 import {
@@ -68,7 +73,7 @@ export interface CanvasDetailComposerSelection {
 }
 
 export interface CanvasDetailComposerScope {
-  kind: "webpage" | "presentation" | "document";
+  kind: "webpage" | "presentation" | "document" | "reasoning";
   filePath: string;
   fileName: string;
   scopeLabel: string;
@@ -281,9 +286,9 @@ export function ChatComposerArea({
       };
       setStagedContexts((prev) => [...prev, nextItem]);
       if (detail.suggestedInput) {
-        const input = document.querySelector<
-          HTMLElement & { value?: string }
-        >('[data-testid="composer-bar"] [data-composer-input="true"], [data-testid="composer-bar"] textarea[name="chat-message"]');
+        const input = document.querySelector<HTMLElement & { value?: string }>(
+          '[data-testid="composer-bar"] [data-composer-input="true"], [data-testid="composer-bar"] textarea[name="chat-message"]',
+        );
         if (input && !(input.value ?? "").trim()) {
           if (input instanceof HTMLTextAreaElement) {
             const setter = Object.getOwnPropertyDescriptor(
@@ -327,10 +332,8 @@ export function ChatComposerArea({
         });
       }
     } else if (canvasDetailScope) {
-      chips.push({
-        id: `scope:${canvasDetailScope.filePath}:${canvasDetailScope.slideIndex ?? 0}`,
-        label: canvasDetailScope.scopeLabel,
-      });
+      // Detail views already surface the active artifact in the header breadcrumb and chat title;
+      // only render removable local selection chips in the composer tray.
       for (const sel of canvasDetailScope.selections) {
         chips.push({
           id: `sel:${sel.path}`,
@@ -341,10 +344,6 @@ export function ChatComposerArea({
         });
       }
     } else if (effectiveFocusedCanvasCards.length > 0) {
-      const visibleCards =
-        effectiveFocusedCanvasCards.length > 3
-          ? effectiveFocusedCanvasCards.slice(0, 2)
-          : effectiveFocusedCanvasCards;
       const previewByCardId = new Map<string, string>();
       for (const target of mentionTargets ?? []) {
         if (target.kind === "canvas_card" && target.previewUrl) {
@@ -353,7 +352,7 @@ export function ChatComposerArea({
       }
       const effectiveAgentId =
         loomAgentId || active?.id || (groupId ? `group-${groupId}` : undefined);
-      for (const card of visibleCards) {
+      for (const card of effectiveFocusedCanvasCards) {
         const isImageCard = card.kind === "image" || card.kind === "imageAsset";
         const rawPreview = card.previewUrl ?? previewByCardId.get(card.id);
         const previewUrl =
@@ -366,30 +365,14 @@ export function ChatComposerArea({
                 : undefined;
         chips.push({
           id: `focus-card:${card.id}`,
-          label: formatFocusedCardChipLabel(card),
+          label: formatFocusedCardTitle(card),
           variant: "focus",
           testId: "focused-card-chip",
+          icon: <CanvasCardKindIcon kind={card.kind} size={14} />,
           previewUrl,
           removeLabel: t`Unfocus ${card.title}`,
           onRemove: effectiveDismissFocusedCanvasCard
             ? () => effectiveDismissFocusedCanvasCard(card.id)
-            : undefined,
-        });
-      }
-      if (effectiveFocusedCanvasCards.length > 3) {
-        const overflowCards = effectiveFocusedCanvasCards.slice(2);
-        chips.push({
-          id: "focus-card:overflow",
-          label: t`+${overflowCards.length} more cards`,
-          variant: "focus",
-          testId: "focused-card-chip-overflow",
-          removeLabel: t`Unfocus remaining cards`,
-          onRemove: effectiveDismissFocusedCanvasCard
-            ? () => {
-                for (const card of overflowCards) {
-                  effectiveDismissFocusedCanvasCard(card.id);
-                }
-              }
             : undefined,
         });
       }
@@ -547,9 +530,7 @@ export function ChatComposerArea({
     tags: readonly UserMessageContextTag[];
   }) => {
     const files = composer.activePendingAttachments.map((attachment) => attachment.file);
-    const contextLabels = Array.from(
-      new Set(input.tags.map((tag) => tag.label).filter(Boolean)),
-    );
+    const contextLabels = Array.from(new Set(input.tags.map((tag) => tag.label).filter(Boolean)));
     enqueueComposerMessage(chatKey, {
       displayText: input.displayText || (files.length > 0 ? t`[${files.length} attachments]` : ""),
       payloadText: input.payloadText,
@@ -584,7 +565,10 @@ export function ChatComposerArea({
     const trimmed = draft.trim();
     const targetAgent = loomAgentId || active?.id || (groupId ? `group-${groupId}` : "");
     const stagedLibraryPaths = new Map<string, string>();
-    const designSystemMarkdowns = new Map<string, { readonly name: string; readonly markdown: string }>();
+    const designSystemMarkdowns = new Map<
+      string,
+      { readonly name: string; readonly markdown: string }
+    >();
     const libraryMentions = mentions.filter(
       (mention) => mention.kind === "library_asset" && !extractMentionDesignSystemId(mention),
     );
@@ -654,10 +638,7 @@ export function ChatComposerArea({
       seenStagedLabels.add(key);
       dedupedStagedTags.push({ kind: ctx.kind, label: ctx.label });
     }
-    const extraStagedTags: UserMessageContextTag[] = [
-      ...dedupedStagedTags,
-      ...mentionContextTags,
-    ];
+    const extraStagedTags: UserMessageContextTag[] = [...dedupedStagedTags, ...mentionContextTags];
     const extraStagedHidden = [
       ...Array.from(new Set(stagedContexts.map((ctx) => ctx.hiddenContext).filter(Boolean))),
       ...(loomMentionContext ? [loomMentionContext] : []),
@@ -679,19 +660,47 @@ export function ChatComposerArea({
             ? [
                 `[Active Document Detail: "${canvasDetailScope.fileName}" (path: ${canvasDetailScope.filePath})]`,
                 "The user is currently viewing/editing this document inside the Document Detail editor. If the user asks to revise, polish, expand, reorganize, or summarize this document, read the latest file content first, update the file in place (the open editor live-reloads automatically), and reply concisely with what changed.",
+                ...(canvasDetailScope.selections.length > 0
+                  ? [
+                      "",
+                      "Focused excerpt(s) referenced by the user (prioritize these snippet(s) when responding or editing):",
+                      ...canvasDetailScope.selections.map(
+                        (sel, idx) => `${idx + 1}. ${sel.label}:\n"""\n${sel.text}\n"""`,
+                      ),
+                    ]
+                  : []),
                 "",
                 trimmed,
               ].join("\n")
-            : buildPresentationScopedPrompt({
-                filePath: canvasDetailScope.filePath,
-                fileName: canvasDetailScope.fileName,
-                slideIndex: canvasDetailScope.slideIndex ?? 0,
-                totalSlides: canvasDetailScope.totalSlides ?? 1,
-                ...(canvasDetailScope.slideTitle ? { slideTitle: canvasDetailScope.slideTitle } : {}),
-                ...(canvasDetailScope.outline ? { outline: canvasDetailScope.outline } : {}),
-                userPrompt: trimmed,
-                selections: canvasDetailScope.selections,
-              });
+            : canvasDetailScope.kind === "reasoning"
+              ? [
+                  `[Active Whiteboard Detail: "${canvasDetailScope.fileName}" (path: ${canvasDetailScope.filePath})]`,
+                  "The user is currently viewing/editing this interactive whiteboard (`loom-whiteboard-v3`) inside the Whiteboard Detail editor. Any available toolset (search, library, design systems, image generation, files, skills, MCP) may be used as needed.",
+                  `When the user asks to inspect, draw, expand, reorganize, or edit this whiteboard, use \`loom_whiteboard\` targeting \`file_path: "${canvasDetailScope.filePath}"\`. Choose the right \`diagram_type\` (\`stages\` for 2+ phase horizontal widescreen columns, \`flowchart\` for <=6-step flows, \`architecture\` for equal-width layered tiers, \`matrix\` for 2x2 quadrants, \`timeline\` for horizontal milestones, or \`draw_mindmap\` for trees). Keep 5–12 crisp nodes (labels 4–10 chars, <=2 decision diamonds), NEVER pass manual x/y coordinates, emit the full diagram in ONE call (\`replace_board: true\` when redrawing), and do NOT loop on \`inspect\` / \`update_element\` to nudge coordinates after layout succeeds. The open whiteboard hot-reloads automatically; reply concisely.`,
+                  ...(canvasDetailScope.selections.length > 0
+                    ? [
+                        "",
+                        "Focused whiteboard selection(s) referenced by the user (prioritize these node(s)/branch(es) when responding or editing):",
+                        ...canvasDetailScope.selections.map(
+                          (sel, idx) => `${idx + 1}. ${sel.label}:\n"""\n${sel.text}\n"""`,
+                        ),
+                      ]
+                    : []),
+                  "",
+                  trimmed,
+                ].join("\n")
+              : buildPresentationScopedPrompt({
+                  filePath: canvasDetailScope.filePath,
+                  fileName: canvasDetailScope.fileName,
+                  slideIndex: canvasDetailScope.slideIndex ?? 0,
+                  totalSlides: canvasDetailScope.totalSlides ?? 1,
+                  ...(canvasDetailScope.slideTitle
+                    ? { slideTitle: canvasDetailScope.slideTitle }
+                    : {}),
+                  ...(canvasDetailScope.outline ? { outline: canvasDetailScope.outline } : {}),
+                  userPrompt: trimmed,
+                  selections: canvasDetailScope.selections,
+                });
       const detailTags: UserMessageContextTag[] = [
         { kind: "scope", label: canvasDetailScope.scopeLabel },
         ...canvasDetailScope.selections.map((sel) => ({
@@ -700,10 +709,7 @@ export function ChatComposerArea({
         })),
         ...extraStagedTags,
       ];
-      const detailHiddenParts = [
-        extraStagedHidden,
-        scopedPrompt,
-      ].filter(Boolean);
+      const detailHiddenParts = [extraStagedHidden, scopedPrompt].filter(Boolean);
       const encoded = encodeHiddenContextPrompt({
         visibleText: trimmed,
         hiddenContext: detailHiddenParts.join("\n\n"),
@@ -737,7 +743,8 @@ export function ChatComposerArea({
       Boolean(trimmed) ||
       Boolean(extraStagedHidden) ||
       composer.activePendingAttachments.length > 0;
-    const workflowScopeHidden = workflowScope && hasPayload ? buildWorkflowScopeContext(workflowScope) : "";
+    const workflowScopeHidden =
+      workflowScope && hasPayload ? buildWorkflowScopeContext(workflowScope) : "";
     const workflowTags: UserMessageContextTag[] =
       workflowScope && hasPayload
         ? [
@@ -748,7 +755,9 @@ export function ChatComposerArea({
               ? [
                   {
                     kind: "focus" as const,
-                    label: formatWorkflowNodeChipLabel(workflowScope.selectedNode, (d) => i18n._(d)),
+                    label: formatWorkflowNodeChipLabel(workflowScope.selectedNode, (d) =>
+                      i18n._(d),
+                    ),
                   },
                 ]
               : []),
@@ -804,7 +813,9 @@ export function ChatComposerArea({
   };
   return (
     // Let messages continue behind the composer's rounded top corners.
-    <div className={embedded ? "relative z-30 shrink-0" : "pointer-events-none relative z-30 -mt-7"}>
+    <div
+      className={embedded ? "relative z-30 shrink-0" : "pointer-events-none relative z-30 -mt-7"}
+    >
       <div className="pointer-events-none absolute inset-x-0 bottom-full mb-1.5 flex flex-col gap-1.5">
         {recordingSkill ? (
           <div className={`pointer-events-none flex justify-start ${TRANSCRIPT_CONTENT_PADDING}`}>
@@ -962,7 +973,9 @@ export function ChatComposerArea({
               input?.focus();
             });
           } catch (err) {
-            toast.error(err instanceof Error ? err.message : t`Failed to load design system details`);
+            toast.error(
+              err instanceof Error ? err.message : t`Failed to load design system details`,
+            );
           }
         }}
       />

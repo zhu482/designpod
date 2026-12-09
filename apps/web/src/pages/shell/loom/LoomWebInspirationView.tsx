@@ -17,7 +17,8 @@ import {
   Pipette,
   Play,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 import type { ExploreChannelOption, ExploreSegmentedOption } from "./LoomExploreFilterSidebar";
 import {
@@ -36,12 +37,6 @@ export const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChann
   { id: "visual", label: msg`Visual Gallery`, icon: ImageIcon, testId: "gallery-channel-visual" },
   { id: "web", label: msg`UI Inspiration`, icon: Globe, testId: "gallery-channel-web" },
   { id: "brand", label: msg`Brand Launch`, icon: Megaphone, testId: "gallery-channel-brand" },
-  {
-    id: "design-system",
-    label: msg`Design Systems`,
-    icon: Layers,
-    testId: "gallery-channel-design-system",
-  },
 ];
 
 const webInspirationCache = new Map<string, WebInspirationResponse>();
@@ -186,12 +181,19 @@ const WebInspirationCard = memo(function WebInspirationCard({
 }) {
   const { t, i18n } = useLingui();
   const [loaded, setLoaded] = useState(false);
+  const [useFallbackSrc, setUseFallbackSrc] = useState(false);
   const [broken, setBroken] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [videoActivated, setVideoActivated] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const imgSources = useMemo(
+    () => resolveGalleryImageSources(item.thumbnailUrl),
+    [item.thumbnailUrl],
+  );
+  const imgSrc = useFallbackSrc ? imgSources.fallback : imgSources.primary;
 
   const previewVideo = loomInspirationApi.resolveInspirationVideoUrl(
     item.previewVideoUrl || item.videoUrl,
@@ -230,151 +232,172 @@ const WebInspirationCard = memo(function WebInspirationCard({
     return item.platform === "mobile" ? 9 / 16 : 16 / 10;
   }, [item.imageHeight, item.imageWidth, item.platform]);
 
-  const eager = index < 16;
+  const eager = index < 12;
+  const intrinsicHeight = Math.round(280 / lockedRatio) + 32;
 
   return (
     <article
-      onClick={() => onSelect(index)}
       onMouseEnter={() => {
         setHovered(true);
         if (hasVideo) setVideoActivated(true);
       }}
       onMouseLeave={() => setHovered(false)}
-      className="group cursor-pointer overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[0_6px_20px_rgba(20,21,24,0.04)] transition-all duration-150 hover:border-foreground/20 hover:shadow-[0_14px_34px_rgba(20,21,24,0.09)]"
+      style={
+        loaded && !eager
+          ? {
+              contentVisibility: "auto",
+              containIntrinsicSize: `280px ${intrinsicHeight}px`,
+            }
+          : undefined
+      }
+      className="group flex min-w-0 flex-col"
     >
       <div
-        className="relative w-full overflow-hidden bg-muted/45"
+        className="relative w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]"
         style={{ aspectRatio: String(lockedRatio) }}
       >
-        {!loaded && !broken ? (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 animate-pulse bg-gradient-to-br from-secondary/80 via-muted/40 to-secondary/70"
-          />
-        ) : null}
+        <button
+          type="button"
+          onClick={() => onSelect(index)}
+          aria-label={item.title}
+          className="block size-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {broken ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center text-muted-foreground/70">
+              <Globe className="size-5 opacity-55" aria-hidden="true" />
+              <span className="truncate text-caption">{item.sourceName}</span>
+            </div>
+          ) : (
+            <img
+              src={imgSrc}
+              alt={item.title}
+              loading={eager ? "eager" : "lazy"}
+              decoding="async"
+              fetchPriority={eager ? "high" : "low"}
+              referrerPolicy="no-referrer"
+              onLoad={() => setLoaded(true)}
+              onError={() => {
+                if (!useFallbackSrc && imgSources.fallback && imgSources.fallback !== imgSources.primary) {
+                  setUseFallbackSrc(true);
+                  return;
+                }
+                setBroken(true);
+                setLoaded(true);
+              }}
+              className={`block size-full object-cover object-top transition-all duration-300 group-hover:scale-[1.015] ${
+                loaded ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          )}
 
-        {broken ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center text-muted-foreground/70">
-            <Globe className="size-5 opacity-55" aria-hidden="true" />
-            <span className="truncate text-caption">{item.sourceName}</span>
-          </div>
-        ) : (
-          <img
-            src={item.thumbnailUrl}
-            alt={item.title}
-            loading={eager ? "eager" : "lazy"}
-            decoding="async"
-            fetchPriority={eager ? "high" : "auto"}
-            referrerPolicy="no-referrer"
-            onLoad={() => setLoaded(true)}
-            onError={() => {
-              setBroken(true);
-              setLoaded(true);
-            }}
-            className={`block size-full object-cover object-top transition-all duration-300 group-hover:scale-[1.02] ${
-              loaded ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        )}
+          {/* Native Video Loop on Hover (stays warm once activated; fades in seamlessly on playing) */}
+          {hasVideo && videoActivated ? (
+            <video
+              ref={videoRef}
+              src={previewVideo}
+              poster={imgSrc}
+              loop
+              muted
+              playsInline
+              preload="auto"
+              onCanPlay={(e) => {
+                if (!hovered) return;
+                const el = e.currentTarget;
+                el.defaultMuted = true;
+                el.muted = true;
+                void el.play().catch(() => {});
+              }}
+              onPlaying={() => setVideoPlaying(true)}
+              onError={() => {
+                setVideoFailed(true);
+                setVideoPlaying(false);
+              }}
+              className={`pointer-events-none absolute inset-0 size-full object-cover object-top transition-opacity duration-200 ${
+                hovered && videoPlaying ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          ) : null}
 
-        {/* Native Video Loop on Hover (stays warm once activated; fades in seamlessly on playing) */}
-        {hasVideo && videoActivated ? (
-          <video
-            ref={videoRef}
-            src={previewVideo}
-            poster={item.thumbnailUrl}
-            loop
-            muted
-            playsInline
-            preload="auto"
-            onCanPlay={(e) => {
-              if (!hovered) return;
-              const el = e.currentTarget;
-              el.defaultMuted = true;
-              el.muted = true;
-              void el.play().catch(() => {});
-            }}
-            onPlaying={() => setVideoPlaying(true)}
-            onError={() => {
-              setVideoFailed(true);
-              setVideoPlaying(false);
-            }}
-            className={`pointer-events-none absolute inset-0 size-full object-cover object-top transition-opacity duration-200 ${
-              hovered && videoPlaying ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        ) : null}
-
-        {/* Subtle Top-Right Animated / Buffering Badge */}
-        {hasVideo ? (
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-caption font-medium text-white backdrop-blur-sm transition-opacity duration-150 ${
-              hovered && videoPlaying ? "opacity-0" : "opacity-100"
-            }`}
-          >
-            {hovered && !videoPlaying ? (
-              <LoaderCircle className="size-2.5 animate-spin" />
-            ) : (
-              <Play className="size-2.5 fill-current" />
-            )}
-            <span>{hovered && !videoPlaying ? t`Buffering` : t`Motion`}</span>
-          </div>
-        ) : null}
-
-        {/* Centered Hover Action */}
-        {!hideExtractDesignSystem ? (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-black/65 via-black/25 to-transparent p-3.5 pt-10 transition-opacity duration-150 ${
-              extracting ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-            }`}
-          >
-            <button
-              type="button"
-              disabled={extracting}
-              onClick={() => onExtractDesignSystem(item)}
-              className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 py-1.5 text-label font-medium text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.22)] transition-transform duration-150 hover:scale-[1.03] hover:bg-secondary disabled:opacity-75"
+          {/* Subtle Top-Right Animated / Buffering Badge */}
+          {hasVideo ? (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-caption font-medium text-white backdrop-blur-sm transition-opacity duration-150 ${
+                hovered && videoPlaying ? "opacity-0" : "opacity-100"
+              }`}
             >
-              {extracting ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
+              {hovered && !videoPlaying ? (
+                <LoaderCircle className="size-2.5 animate-spin" />
               ) : (
-                <Pipette className="size-3.5" />
+                <Play className="size-2.5 fill-current" />
               )}
-              <span>{extracting ? t`Extracting…` : t`Extract Spec`}</span>
-            </button>
-          </div>
-        ) : onAddToCanvas ? (
+              <span>{hovered && !videoPlaying ? t`Buffering` : t`Motion`}</span>
+            </div>
+          ) : null}
+        </button>
+
+        {/* Clean Hover Action Scrim (Matches Design System Pure Cards) */}
+        {!hideExtractDesignSystem || onAddToCanvas ? (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-black/65 via-black/25 to-transparent p-3.5 pt-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+            className={`pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 bg-gradient-to-t from-black/65 via-black/25 to-transparent px-3 pt-8 pb-2.5 transition-opacity duration-150 ${
+              extracting
+                ? "opacity-100"
+                : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+            }`}
           >
-            <button
-              type="button"
-              onClick={() => onAddToCanvas(item)}
-              className="pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-card px-4 py-1.5 text-label font-medium text-foreground shadow-[0_4px_14px_rgba(20,21,24,0.22)] transition-transform duration-150 hover:scale-[1.03] hover:bg-secondary"
-            >
-              <Layers className="size-3.5" />
-              <span>{t`Add to canvas`}</span>
-            </button>
+            {!hideExtractDesignSystem ? (
+              <button
+                type="button"
+                disabled={extracting}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onExtractDesignSystem(item);
+                }}
+                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950 px-3 text-label font-medium text-white shadow-sm ring-1 ring-white/15 transition-colors hover:bg-neutral-900 disabled:opacity-65"
+              >
+                {extracting ? (
+                  <LoaderCircle className="size-3 animate-spin" />
+                ) : (
+                  <Pipette className="size-3" />
+                )}
+                <span>{extracting ? t`Extracting…` : t`Extract Spec`}</span>
+              </button>
+            ) : onAddToCanvas ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToCanvas(item);
+                }}
+                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950 px-3 text-label font-medium text-white shadow-sm ring-1 ring-white/15 transition-colors hover:bg-neutral-900"
+              >
+                <Layers className="size-3" />
+                <span>{t`Add to canvas`}</span>
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
 
-      {/* Minimal Card Footer */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-1.5">
+      {/* Pure Single-Line Footer Outside Card */}
+      <div className="mt-2 flex items-center justify-between gap-2 px-1">
+        <button
+          type="button"
+          onClick={() => onSelect(index)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+        >
           {item.color ? (
             <span
-              className="size-2.5 shrink-0 rounded-full border border-black/10"
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/15"
               style={{ backgroundColor: item.color }}
             />
           ) : null}
-          <h3 className="truncate text-body-sm font-medium text-foreground group-hover:text-primary">
+          <span className="truncate text-body-sm font-medium text-foreground/90 group-hover:text-foreground">
             {item.title}
-          </h3>
-        </div>
-        <span className="shrink-0 rounded-full bg-secondary/85 px-2 py-0.5 text-caption font-medium text-muted-foreground">
+          </span>
+        </button>
+        <span className="shrink-0 text-caption text-muted-foreground">
           {localizeWebBucketLabel(item.category, i18n)}
         </span>
       </div>
@@ -384,6 +407,9 @@ const WebInspirationCard = memo(function WebInspirationCard({
 
 export function LoomWebInspirationView({
   mode = "web",
+  initialPlatform = "web",
+  initialWebScope = "section",
+  fullSiteCount,
   visualGalleryEnabled = true,
   searchQuery,
   sort,
@@ -395,6 +421,9 @@ export function LoomWebInspirationView({
   onAddToCanvas,
 }: {
   mode?: "web" | "brand";
+  initialPlatform?: WebInspirationPlatform;
+  initialWebScope?: "all" | WebInspirationWebScope;
+  fullSiteCount?: number;
   visualGalleryEnabled?: boolean;
   searchQuery: string;
   sort: "latest" | "random";
@@ -407,8 +436,8 @@ export function LoomWebInspirationView({
 }) {
   const { t, i18n } = useLingui();
   const isBrandMode = mode === "brand";
-  const [platform, setPlatform] = useState<WebInspirationPlatform>("web");
-  const [webScope, setWebScope] = useState<"all" | WebInspirationWebScope>("all");
+  const [platform, setPlatform] = useState<WebInspirationPlatform>(initialPlatform);
+  const [webScope, setWebScope] = useState<"all" | WebInspirationWebScope>(initialWebScope);
   const [tone, setTone] = useState<"all" | WebInspirationTone>("all");
   const [industry, setIndustry] = useState<string | undefined>(undefined);
   const [category, setCategory] = useState<string | undefined>(undefined);
@@ -425,9 +454,12 @@ export function LoomWebInspirationView({
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [columnCount, setColumnCount] = useState(3);
 
+  const extractingIdRef = useRef<string | null>(null);
+  extractingIdRef.current = extractingId;
+
   const handleExtractDesignSystem = useCallback(
     async (item: WebInspirationItem) => {
-      if (extractingId) return;
+      if (extractingIdRef.current) return;
       setExtractingId(item.id);
       try {
         await onExtractDesignSystem(item);
@@ -435,7 +467,14 @@ export function LoomWebInspirationView({
         setExtractingId((cur) => (cur === item.id ? null : cur));
       }
     },
-    [extractingId, onExtractDesignSystem],
+    [onExtractDesignSystem],
+  );
+
+  const handleExtractDesignSystemSync = useCallback(
+    (item: WebInspirationItem) => {
+      void handleExtractDesignSystem(item);
+    },
+    [handleExtractDesignSystem],
   );
 
   const pollTimerRef = useRef<number | null>(null);
@@ -484,7 +523,7 @@ export function LoomWebInspirationView({
     return cols;
   }, [columnCount, items]);
 
-  const PAGE_SIZE = 60;
+  const PAGE_SIZE = 36;
 
   const loadWebItems = useCallback(
     async (opts?: {
@@ -555,17 +594,19 @@ export function LoomWebInspirationView({
           setData(res);
           setItems([...res.items]);
         } else {
-          setData(res);
-          setItems((prev) => {
-            const seen = new Set(prev.map((x) => x.id));
-            const next = [...prev];
-            for (const it of res.items) {
-              if (!seen.has(it.id)) {
-                seen.add(it.id);
-                next.push(it);
+          startTransition(() => {
+            setData(res);
+            setItems((prev) => {
+              const seen = new Set(prev.map((x) => x.id));
+              const next = [...prev];
+              for (const it of res.items) {
+                if (!seen.has(it.id)) {
+                  seen.add(it.id);
+                  next.push(it);
+                }
               }
-            }
-            return next;
+              return next;
+            });
           });
         }
         onRefreshingChange?.(res.refreshing);
@@ -637,21 +678,24 @@ export function LoomWebInspirationView({
   const totalMatched = data?.total ?? items.length;
   const hasMore = items.length < totalMatched;
 
+  const itemsLengthRef = useRef(items.length);
+  itemsLengthRef.current = items.length;
+
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current;
     const root = scrollContainerRef.current;
-    if (!sentinel || !root || !hasMore || loading || loadingMore) return;
+    if (!sentinel || !root || !hasMore || loading) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          void loadWebItems({ append: true, offset: items.length });
+        if (entries.some((e) => e.isIntersecting) && !loadingMoreRef.current) {
+          void loadWebItems({ append: true, offset: itemsLengthRef.current });
         }
       },
-      { root, rootMargin: "320px 0px" },
+      { root, rootMargin: "1000px 0px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, items.length, loadWebItems, loading, loadingMore]);
+  }, [hasMore, items.length, loadWebItems, loading]);
 
   const moduleCategories = data?.moduleCategories ?? [];
   const contextualCategories = data?.categories ?? [];
@@ -675,30 +719,39 @@ export function LoomWebInspirationView({
     [data?.platformCounts, t],
   );
 
-  const webScopeOptions: readonly ExploreSegmentedOption<WebInspirationWebScope>[] = useMemo(
-    () => [
-      {
-        id: "full-site",
-        label: msg`Full Site`,
-        title: data?.webScopeCounts
-          ? `${t`Full Site`} (${data.webScopeCounts.fullSite})`
-          : undefined,
-      },
-      {
-        id: "section",
-        label: msg`Page Sections`,
-        title: data?.webScopeCounts
-          ? `${t`Page Sections`} (${data.webScopeCounts.section})`
-          : undefined,
-      },
-      {
-        id: "b-end",
-        label: msg`B2B`,
-        title: data?.webScopeCounts ? `${t`B2B`} (${data.webScopeCounts.bEnd})` : undefined,
-      },
-    ],
-    [data?.webScopeCounts, t],
-  );
+  const webScopeOptions: readonly ExploreSegmentedOption<"all" | WebInspirationWebScope>[] =
+    useMemo(
+      () => [
+        {
+          id: "all",
+          label: msg`All`,
+          title: data?.webScopeCounts ? `${t`All`} (${data.webScopeCounts.all})` : undefined,
+        },
+        {
+          id: "full-site",
+          label: msg`Full Site`,
+          title:
+            typeof fullSiteCount === "number" && fullSiteCount > 0
+              ? `${t`Full Site`} (${fullSiteCount})`
+              : data?.webScopeCounts && data.webScopeCounts.fullSite > 0
+                ? `${t`Full Site`} (${data.webScopeCounts.fullSite})`
+                : undefined,
+        },
+        {
+          id: "section",
+          label: msg`Page Sections`,
+          title: data?.webScopeCounts
+            ? `${t`Page Sections`} (${data.webScopeCounts.section})`
+            : undefined,
+        },
+        {
+          id: "b-end",
+          label: msg`B2B`,
+          title: data?.webScopeCounts ? `${t`B2B`} (${data.webScopeCounts.bEnd})` : undefined,
+        },
+      ],
+      [data?.webScopeCounts, fullSiteCount, t],
+    );
 
   const toneOptions: readonly ExploreSegmentedOption<"all" | WebInspirationTone>[] = useMemo(
     () => [
@@ -832,11 +885,19 @@ export function LoomWebInspirationView({
           <ExploreFilterSection title={t`Page Scope`}>
             <ExploreSegmentedBar
               ariaLabel={t`Page Scope`}
-              columns={3}
+              columns={4}
               options={webScopeOptions}
-              activeId={webScope === "all" ? undefined : webScope}
+              activeId={webScope}
               onSelect={(nextScope) => {
-                setWebScope((prev) => (prev === nextScope ? "all" : nextScope));
+                if (nextScope === "full-site") {
+                  onSwitchChannel("design-system");
+                  return;
+                }
+                if (nextScope === "all") {
+                  setWebScope("all");
+                } else {
+                  setWebScope((prev) => (prev === nextScope ? "all" : nextScope));
+                }
                 setCategory(undefined);
                 setCategoriesExpanded(false);
               }}
@@ -1033,7 +1094,7 @@ export function LoomWebInspirationView({
                       extracting={extractingId === item.id}
                       hideExtractDesignSystem={isBrandMode}
                       onSelect={setSelectedIdx}
-                      onExtractDesignSystem={(it) => void handleExtractDesignSystem(it)}
+                      onExtractDesignSystem={handleExtractDesignSystemSync}
                       onAddToCanvas={onAddToCanvas}
                     />
                   ))}
@@ -1081,12 +1142,15 @@ export function LoomWebInspirationView({
         total={items.length}
         prevThumbnailUrl={
           selectedIdx !== null && items.length > 1
-            ? items[(selectedIdx - 1 + items.length) % items.length]?.thumbnailUrl
+            ? resolveGalleryImageSources(
+                items[(selectedIdx - 1 + items.length) % items.length]?.thumbnailUrl,
+              ).primary || undefined
             : undefined
         }
         nextThumbnailUrl={
           selectedIdx !== null && items.length > 1
-            ? items[(selectedIdx + 1) % items.length]?.thumbnailUrl
+            ? resolveGalleryImageSources(items[(selectedIdx + 1) % items.length]?.thumbnailUrl)
+                .primary || undefined
             : undefined
         }
         hideExtractDesignSystem={isBrandMode}

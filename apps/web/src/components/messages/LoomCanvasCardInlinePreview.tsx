@@ -1,27 +1,28 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { i18n } from "@lingui/core";
-import { msg, t as coreT } from "@lingui/core/macro";
+import { t as coreT, msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { StaticHtmlThumb } from "@loom/canvas-host/html-thumbnail";
-import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
 import {
-  type CanonicalCanvasCardKind,
-  normalizeCanvasCardKind,
-  resolveCanvasCardKindLabel,
-} from "@loom/contracts";
+  parseReasoningFileEnvelope,
+  renderWhiteboardEnvelopeFallbackDataUrl,
+  StaticHtmlThumb,
+} from "@loom/canvas-host/html-thumbnail";
+import { onLoomCanvasEvent } from "@loom/canvas-workbench/events";
+import type { CanonicalCanvasCardKind } from "@loom/contracts";
+import { normalizeCanvasCardKind, resolveCanvasCardKindLabel } from "@loom/contracts";
 import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUpRight as ArrowUpRightIcon,
   BarChart3 as BarChart3Icon,
   Film as ClapperboardIcon,
+  FilePenLine as FilePenLineIcon,
   FileText as FileTextIcon,
   Globe as GlobeIcon,
   Image as ImageIcon,
   ImageOff as ImageOffIcon,
   LayoutGrid as LayoutGridIcon,
   Music2 as Music2Icon,
-  PenTool as PenToolIcon,
   Play as PlayIcon,
   Presentation as PresentationIcon,
   RefreshCw as RefreshCwIcon,
@@ -33,13 +34,13 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { MediaLightbox as SharedMediaLightbox } from "../MediaLightbox";
 import { encodeLoomAgentFileUrl, loomProjectsApi } from "../../lib/loom/loom-api-client";
 import {
   useLoomCanvasContext,
   useRestoreCanvasCard,
   useRetryCanvasCard,
 } from "../../lib/loom/loom-canvas-navigation";
+import { MediaLightbox as SharedMediaLightbox } from "../MediaLightbox";
 
 export type ResolvedCanvasCardKind = CanonicalCanvasCardKind;
 
@@ -76,9 +77,24 @@ function nonEmptyString(value: unknown): string | undefined {
 
 function compactSnippet(text: string | undefined, maxChars = 64): string | undefined {
   if (!text) return undefined;
-  const cleaned = text.replace(/\s+/g, " ").trim();
+  const cleaned = text
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/(^|\n)\s*#{1,6}\s+/g, " ")
+    .replace(/[*_`~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!cleaned) return undefined;
   return cleaned.length > maxChars ? `${cleaned.slice(0, maxChars - 1)}…` : cleaned;
+}
+
+function extractFirstEmbeddedImage(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const mdMatch = text.match(/!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/);
+  if (mdMatch?.[1]) return mdMatch[1].trim();
+  const htmlMatch = text.match(/<img\b[^>]*\bsrc=["']([^"']+)["']/i);
+  if (htmlMatch?.[1]) return htmlMatch[1].trim();
+  return undefined;
 }
 
 function mapBasicNodeKind(
@@ -219,18 +235,26 @@ export function resolveCanvasCardPreview(
       );
     }
 
+    const rawTextBody = nonEmptyString(matchedBasic.text) ?? nonEmptyString(matchedBasic.content);
+    const extractedTextImage = kind === "text" ? extractFirstEmbeddedImage(rawTextBody) : undefined;
+    const thumbnailCandidate = matchedBasic.previewPngPath ?? extractedTextImage;
+
     return {
       cardId,
       kind,
       status,
       title: nonEmptyString(matchedBasic.title) ?? nonEmptyString(matchedBasic.name) ?? "",
       mediaUrl: resolveMediaUrl(agentId, rawMediaCandidate),
-      thumbnailUrl: resolveMediaUrl(agentId, matchedBasic.previewPngPath),
+      thumbnailUrl: resolveMediaUrl(agentId, thumbnailCandidate),
       cacheVersion,
       aspectRatio:
         nonEmptyString(matchedBasic.videoAspect) ?? nonEmptyString(matchedBasic.aspectRatio),
-      statusText: nonEmptyString(matchedBasic.statusText) ?? taskProgress ?? nonEmptyString(gen?.detail),
-      error: nonEmptyString(matchedBasic.error) ?? nonEmptyString(videoTask?.error) ?? nonEmptyString(gen?.error),
+      statusText:
+        nonEmptyString(matchedBasic.statusText) ?? taskProgress ?? nonEmptyString(gen?.detail),
+      error:
+        nonEmptyString(matchedBasic.error) ??
+        nonEmptyString(videoTask?.error) ??
+        nonEmptyString(gen?.error),
       snippet,
     };
   }
@@ -285,7 +309,10 @@ function resolveStatusDescriptor(
     : (descriptor.message ?? String(descriptor.id ?? ""));
 }
 
-function kindMeta(kind: ResolvedCanvasCardKind, locale?: string): {
+function kindMeta(
+  kind: ResolvedCanvasCardKind,
+  locale?: string,
+): {
   label: string;
   Icon: typeof LayoutGridIcon;
 } {
@@ -304,7 +331,7 @@ function kindMeta(kind: ResolvedCanvasCardKind, locale?: string): {
     case "storyboard":
       return { label, Icon: ClapperboardIcon };
     case "sketch":
-      return { label, Icon: PenToolIcon };
+      return { label, Icon: FilePenLineIcon };
     case "text":
       return { label, Icon: FileTextIcon };
     case "table":
@@ -397,6 +424,97 @@ function MediaLightbox({
  * Compact horizontal inline preview card rendered in chat messages for `[title](canvas:<projectId>/<cardId>)`.
  * Uses phrasing-valid markup (`<span>` / `<button>` / `<img>` / `<video>`) so it safely mounts inside markdown `<p>` blocks.
  */
+function SketchInlineThumb({
+  agentId,
+  sourceUrl,
+  directThumbnailUrl,
+  cacheVersion,
+  alt,
+  fallback,
+}: {
+  agentId: string | undefined;
+  sourceUrl: string | undefined;
+  directThumbnailUrl: string | undefined;
+  cacheVersion: string | undefined;
+  alt: string;
+  fallback: ReactNode;
+}) {
+  const [pngFailed, setPngFailed] = useState(false);
+
+  const sketchThumbQuery = useQuery({
+    queryKey: ["loom-sketch-inline-thumb", agentId ?? "", sourceUrl ?? "", cacheVersion ?? "0"],
+    enabled: Boolean(sourceUrl && (!directThumbnailUrl || pngFailed)),
+    staleTime: 30_000,
+    queryFn: async () => {
+      if (!sourceUrl) return null;
+      const res = await fetch(sourceUrl);
+      if (!res.ok) return null;
+      const raw = await res.text();
+      const envelope = parseReasoningFileEnvelope(raw, "board.reasoning.json");
+      if (!envelope) return null;
+      const pngUrl =
+        agentId && envelope.previewPngPath
+          ? encodeLoomAgentFileUrl(agentId, envelope.previewPngPath)
+          : undefined;
+      const svgDataUrl = renderWhiteboardEnvelopeFallbackDataUrl(envelope, false);
+      return { pngUrl, svgDataUrl };
+    },
+  });
+
+  useEffect(() => {
+    setPngFailed(false);
+  }, [directThumbnailUrl, sourceUrl, cacheVersion]);
+
+  const pngSrc = !pngFailed ? (directThumbnailUrl ?? sketchThumbQuery.data?.pngUrl) : undefined;
+  const displaySrc = pngSrc ?? sketchThumbQuery.data?.svgDataUrl ?? undefined;
+
+  if (!displaySrc) {
+    return (
+      <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted/80 text-foreground/80">
+        {fallback}
+      </span>
+    );
+  }
+
+  return (
+    <span className="block size-14 shrink-0 overflow-hidden rounded-xl bg-background ring-1 ring-inset ring-border/70">
+      <img
+        src={displaySrc}
+        alt={alt}
+        loading="lazy"
+        onError={() => {
+          if (pngSrc) setPngFailed(true);
+        }}
+        className="size-full object-contain p-1"
+      />
+    </span>
+  );
+}
+
+function TextPaperThumb({ title, snippet }: { title: string; snippet?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-14 shrink-0 flex-col justify-start gap-1 overflow-hidden rounded-xl bg-background p-2 text-left ring-1 ring-inset ring-border/75"
+    >
+      <span className="line-clamp-2 text-[7.5px] leading-[9.5px] font-semibold text-foreground/85">
+        {title}
+      </span>
+      {snippet ? (
+        <span className="line-clamp-3 text-[6.5px] leading-[8.5px] text-muted-foreground/85">
+          {snippet}
+        </span>
+      ) : (
+        <span className="mt-0.5 flex flex-col gap-1">
+          <span className="h-[2px] w-full rounded-full bg-muted-foreground/25" />
+          <span className="h-[2px] w-4/5 rounded-full bg-muted-foreground/20" />
+          <span className="h-[2px] w-3/5 rounded-full bg-muted-foreground/20" />
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function LoomCanvasCardInlinePreview({
   cardRef,
   label,
@@ -452,6 +570,9 @@ export function LoomCanvasCardInlinePreview({
         void queryClient.invalidateQueries({
           queryKey: ["loom-canvas-state", effectiveAgentId],
         });
+        void queryClient.invalidateQueries({
+          queryKey: ["loom-sketch-inline-thumb", effectiveAgentId],
+        });
       }
     });
   }, [cardRef.cardId, effectiveAgentId, effectiveProjectId, queryClient]);
@@ -492,7 +613,7 @@ export function LoomCanvasCardInlinePreview({
           data-testid="loom-canvas-inline-card"
           data-card-status="deleted"
           data-card-kind="other"
-          className="flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-dashed border-border/75 bg-card/65 p-2 opacity-80"
+          className="my-2.5 flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-dashed border-border/75 bg-card/65 p-2 opacity-80"
         >
           <span
             aria-hidden="true"
@@ -553,15 +674,13 @@ export function LoomCanvasCardInlinePreview({
     } else {
       statusLabel = rawStatusText || t`Generating…`;
     }
-    const subtitle = [kindLabel, resolved.aspectRatio, statusLabel]
-      .filter(Boolean)
-      .join(" · ");
+    const subtitle = [kindLabel, resolved.aspectRatio, statusLabel].filter(Boolean).join(" · ");
     return (
       <span
         data-testid="loom-canvas-inline-card"
         data-card-status="generating"
         data-card-kind={resolved.kind}
-        className="flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/75 bg-card/90 p-2"
+        className="my-2.5 flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/75 bg-card/90 p-2"
       >
         <span
           aria-hidden="true"
@@ -603,7 +722,7 @@ export function LoomCanvasCardInlinePreview({
         data-card-status="failed"
         data-card-kind={resolved.kind}
         title={resolved.error || friendlyError}
-        className="flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/75 bg-card/90 p-2"
+        className="my-2.5 flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/75 bg-card/90 p-2"
       >
         <span
           aria-hidden="true"
@@ -674,7 +793,7 @@ export function LoomCanvasCardInlinePreview({
           data-testid="loom-canvas-inline-card"
           data-card-status="ready"
           data-card-kind="image"
-          className="group flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 shadow-xs transition-all hover:border-border hover:shadow-md"
+          className="group my-2.5 flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 shadow-xs transition-all hover:border-border hover:shadow-md"
         >
           <button
             type="button"
@@ -747,7 +866,7 @@ export function LoomCanvasCardInlinePreview({
           data-testid="loom-canvas-inline-card"
           data-card-status="ready"
           data-card-kind="video"
-          className="group flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 shadow-xs transition-all hover:border-border hover:shadow-md"
+          className="group my-2.5 flex w-full max-w-[360px] items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 shadow-xs transition-all hover:border-border hover:shadow-md"
         >
           <button
             type="button"
@@ -813,10 +932,12 @@ export function LoomCanvasCardInlinePreview({
 
   const showStaticHtmlThumb =
     (resolved.kind === "webpage" || resolved.kind === "presentation") && Boolean(mediaUrl);
-  const showSketchThumb =
-    resolved.kind === "sketch" &&
+  const showSketchThumb = resolved.kind === "sketch" && Boolean(mediaUrl || resolved.thumbnailUrl);
+  const showTextImageThumb =
+    resolved.kind === "text" &&
     Boolean(resolved.thumbnailUrl) &&
     failedMediaUrl !== resolved.thumbnailUrl;
+  const showTextPaperThumb = resolved.kind === "text" && !showTextImageThumb;
 
   return (
     <button
@@ -825,7 +946,7 @@ export function LoomCanvasCardInlinePreview({
       data-card-status="ready"
       data-card-kind={resolved.kind}
       onClick={() => openCanvasCard?.(cardRef)}
-      className="flex w-full max-w-[360px] cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 text-left shadow-xs transition-all hover:border-border hover:shadow-md"
+      className="my-2.5 flex w-full max-w-[360px] cursor-pointer items-center gap-3 rounded-2xl border border-border/80 bg-card p-2 text-left shadow-xs transition-all hover:border-border hover:shadow-md"
     >
       {showStaticHtmlThumb && mediaUrl ? (
         <StaticHtmlThumb
@@ -841,16 +962,27 @@ export function LoomCanvasCardInlinePreview({
             </span>
           }
         />
-      ) : showSketchThumb && resolved.thumbnailUrl ? (
+      ) : showSketchThumb ? (
+        <SketchInlineThumb
+          agentId={effectiveAgentId}
+          sourceUrl={mediaUrl}
+          directThumbnailUrl={resolved.thumbnailUrl}
+          cacheVersion={resolved.cacheVersion}
+          alt={accessibleTitle}
+          fallback={<KindIcon className="size-5" aria-hidden="true" />}
+        />
+      ) : showTextImageThumb && resolved.thumbnailUrl ? (
         <span className="block size-14 shrink-0 overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-foreground/5">
           <img
             src={resolved.thumbnailUrl}
             alt={accessibleTitle}
             loading="lazy"
             onError={() => setFailedMediaUrl(resolved.thumbnailUrl!)}
-            className="size-full object-contain p-1"
+            className="size-full object-cover"
           />
         </span>
+      ) : showTextPaperThumb ? (
+        <TextPaperThumb title={accessibleTitle} snippet={resolved.snippet} />
       ) : (
         <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted/80 text-foreground/80">
           <KindIcon className="size-5" aria-hidden="true" />

@@ -32,26 +32,35 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import type { MiniSpecimenPalette } from "../../components/design-system/DesignSystemVisualizerCard";
 import {
-  DesignSystemBrandMark,
   DesignSystemMiniScreen,
   DesignSystemVisualizerCard,
 } from "../../components/design-system/DesignSystemVisualizerCard";
+import type { DesignSystemFilterState } from "../../components/design-system/design-system-filters";
 import {
-  type DesignSystemFilterState,
   EMPTY_DESIGN_SYSTEM_FILTERS,
   listActiveDesignSystemFilterChips,
   matchesDesignSystemFilters,
 } from "../../components/design-system/design-system-filters";
+import { resolveGalleryImageSources } from "../../lib/loom/gallery-image-url";
 import { loomDesignSystemsApi } from "../../lib/loom/loom-api-client";
 
 type SourceFilter = "all" | "preset" | "custom";
 type ToneFilter = "all" | "light" | "dark";
 type CreateMode = "url" | "image" | "markdown";
-const GALLERY_PAGE_SIZE = 24;
+const GALLERY_PAGE_SIZE = 36;
 
 function findScrollContainer(el: HTMLElement | null): HTMLElement | null {
   if (!el) return null;
@@ -122,6 +131,236 @@ function summaryToMiniPalette(item: DesignSystemAssetSummary): MiniSpecimenPalet
     title: item.name,
   };
 }
+
+const DesignSystemGalleryCard = memo(function DesignSystemGalleryCard({
+  item,
+  index,
+  scope,
+  isAdopted,
+  isAdopting,
+  isDeleting,
+  onOpenDetail,
+  onUseInChat,
+  onAdoptToLibrary,
+  onExport,
+  onDelete,
+}: {
+  readonly item: DesignSystemAssetSummary;
+  readonly index: number;
+  readonly scope: DesignAssetsScope;
+  readonly isAdopted: boolean;
+  readonly isAdopting: boolean;
+  readonly isDeleting: boolean;
+  readonly onOpenDetail: (id: string) => void;
+  readonly onUseInChat?: (
+    asset: Pick<DesignSystemAssetSummary, "id" | "name" | "description">,
+  ) => void;
+  readonly onAdoptToLibrary: (item: DesignSystemAssetSummary) => void;
+  readonly onExport: (id: string) => void;
+  readonly onDelete: (item: DesignSystemAssetSummary) => void;
+}) {
+  const { t } = useLingui();
+  const [imgLoaded, setImgLoaded] = useState(false);
+  const [useFallbackSrc, setUseFallbackSrc] = useState(false);
+  const [imgBroken, setImgBroken] = useState(false);
+  const palette = useMemo(() => summaryToMiniPalette(item), [item]);
+  const dots = useMemo(
+    () =>
+      item.previewTheme?.dots && item.previewTheme.dots.length > 0
+        ? item.previewTheme.dots
+        : item.previewSwatches.map((s) => s.value),
+    [item.previewSwatches, item.previewTheme?.dots],
+  );
+  const coverSources = useMemo(
+    () => resolveGalleryImageSources(item.coverImageUrl, { allowDirectCdn: item.isPreset }),
+    [item.coverImageUrl, item.isPreset],
+  );
+  const coverSrc = useFallbackSrc ? coverSources.fallback : coverSources.primary;
+  const eager = index < 12;
+  const hasCover = Boolean(coverSrc) && !imgBroken;
+  const showDelete = !item.isPreset || scope === "market";
+
+  return (
+    <article
+      style={
+        imgLoaded && !eager
+          ? {
+              contentVisibility: "auto",
+              containIntrinsicSize: "320px 236px",
+            }
+          : undefined
+      }
+      className="group flex min-w-0 flex-col"
+    >
+      {/* Pure Full-Bleed Card Frame */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-border/55 bg-muted/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(12,18,24,0.09)]">
+        <button
+          type="button"
+          onClick={() => onOpenDetail(item.id)}
+          aria-label={item.name}
+          className="block size-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {hasCover ? (
+            <img
+              src={coverSrc}
+              alt={item.name}
+              loading={eager ? "eager" : "lazy"}
+              decoding="async"
+              fetchPriority={eager ? "high" : "low"}
+              referrerPolicy="no-referrer"
+              onLoad={() => setImgLoaded(true)}
+              onError={() => {
+                if (
+                  !useFallbackSrc &&
+                  coverSources.fallback &&
+                  coverSources.fallback !== coverSources.primary
+                ) {
+                  setUseFallbackSrc(true);
+                  return;
+                }
+                setImgBroken(true);
+                setImgLoaded(true);
+              }}
+              className={`block size-full object-cover object-top transition-all duration-300 group-hover:scale-[1.015] ${
+                imgLoaded ? "opacity-100" : "opacity-0"
+              }`}
+            />
+          ) : (
+            <div className="relative size-full">
+              <DesignSystemMiniScreen palette={palette} variant="hero" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2.5 left-2.5 rounded-md bg-black/45 px-1.5 py-0.5 text-caption font-semibold text-white backdrop-blur-sm"
+                style={{ fontFamily: `"${item.displayFont}", sans-serif` }}
+              >
+                Aa
+              </span>
+            </div>
+          )}
+        </button>
+
+        {/* Quiet Top-Right Utility Icons (Hover Only) */}
+        <div className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+          <button
+            type="button"
+            title={t`Export bundle`}
+            aria-label={t`Export ${item.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onExport(item.id);
+            }}
+            className="pointer-events-auto flex size-7 items-center justify-center rounded-full bg-neutral-950/80 text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-neutral-950"
+          >
+            <Download className="size-3.5" />
+          </button>
+          {showDelete ? (
+            <button
+              type="button"
+              disabled={isDeleting}
+              title={
+                item.isPreset
+                  ? t`Remove from market (added to server sync deletion list)`
+                  : t`Delete design system`
+              }
+              aria-label={t`Delete ${item.name}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(item);
+              }}
+              className="pointer-events-auto flex size-7 items-center justify-center rounded-full bg-neutral-950/80 text-white ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-destructive disabled:opacity-50"
+            >
+              {isDeleting ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}
+            </button>
+          ) : null}
+        </div>
+
+        {/* Clean Hover Primary Actions Scrim */}
+        {onUseInChat || (scope === "market" && item.isPreset) ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 bg-gradient-to-t from-black/60 via-black/20 to-transparent px-3 pt-8 pb-2.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+            {scope === "market" && item.isPreset ? (
+              <button
+                type="button"
+                disabled={isAdopting}
+                title={
+                  isAdopted
+                    ? t`Saved to Library (click to save another copy)`
+                    : t`Save to my Library`
+                }
+                aria-label={t`Save ${item.name} to Library`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAdoptToLibrary(item);
+                }}
+                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950/85 px-2.5 text-label font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-neutral-950 disabled:opacity-60"
+              >
+                {isAdopting ? (
+                  <LoaderCircle className="size-3 animate-spin" />
+                ) : isAdopted ? (
+                  <BookmarkCheck className="size-3" />
+                ) : (
+                  <BookmarkPlus className="size-3" />
+                )}
+                <span>{isAdopted ? t`Saved` : t`Save`}</span>
+              </button>
+            ) : null}
+            {onUseInChat ? (
+              <button
+                type="button"
+                title={t`Use this design system in chat`}
+                aria-label={t`Use ${item.name} in chat`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUseInChat(item);
+                }}
+                className="pointer-events-auto inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-neutral-950 px-3 text-label font-medium text-white shadow-sm ring-1 ring-white/15 transition-colors hover:bg-neutral-900"
+              >
+                <span>{t`Use`}</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Pure Single-Line Footer Outside Card */}
+      <div className="mt-2 flex items-center justify-between gap-2 px-1">
+        <button
+          type="button"
+          onClick={() => onOpenDetail(item.id)}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          {item.brandIconUrl ? (
+            <img
+              src={item.brandIconUrl}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="size-4 shrink-0 rounded-[4px] border border-border/60 object-cover"
+            />
+          ) : null}
+          <span className="truncate text-body-sm font-medium text-foreground/90 group-hover:text-foreground">
+            {item.name}
+          </span>
+        </button>
+
+        {dots.length > 0 ? (
+          <div className="flex shrink-0 items-center gap-1 opacity-80" aria-hidden="true">
+            {dots.slice(0, 3).map((hex, i) => (
+              <span
+                key={`${item.id}-d-${i}`}
+                className="size-2 rounded-full ring-1 ring-black/10 dark:ring-white/15"
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </article>
+  );
+});
 
 export type DesignAssetsScope = "all" | "market" | "library";
 
@@ -330,9 +569,16 @@ export function LoomDesignAssetsView({
     return set;
   }, [assets]);
 
+  const adoptingIdRef = useRef<string | null>(null);
+  adoptingIdRef.current = adoptingId;
+  const deletingIdRef = useRef<string | null>(null);
+  deletingIdRef.current = deletingId;
+  const selectedAssetRef = useRef<DesignSystemAsset | null>(null);
+  selectedAssetRef.current = selectedAsset;
+
   const handleAdoptToLibrary = useCallback(
     async (item: { id: string; name: string; coverImageUrl?: string; brandIconUrl?: string }) => {
-      if (adoptingId) return;
+      if (adoptingIdRef.current) return;
       setAdoptingId(item.id);
       setError(null);
       try {
@@ -368,12 +614,12 @@ export function LoomDesignAssetsView({
         setAdoptingId(null);
       }
     },
-    [adoptingId, loadList, t],
+    [loadList, t],
   );
 
   const openDetail = useCallback(
     async (id: string) => {
-      if (!selectedAsset) {
+      if (!selectedAssetRef.current) {
         const scroller = findScrollContainer(rootContainerRef.current);
         savedScrollTopRef.current = scroller ? scroller.scrollTop : window.scrollY;
       }
@@ -393,7 +639,7 @@ export function LoomDesignAssetsView({
         }
       }
     },
-    [selectedAsset],
+    [t],
   );
 
   const counts = useMemo(() => {
@@ -492,15 +738,19 @@ export function LoomDesignAssetsView({
   const visibleItems = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const hasMore = visibleCount < filtered.length;
 
+  const filteredLengthRef = useRef(filtered.length);
+  filteredLengthRef.current = filtered.length;
+
   useEffect(() => {
     if (!hasMore || loading || loadingDetail || selectedAsset) return;
     const node = loadMoreRef.current;
     if (!node) return;
 
     const scrollRoot = findScrollContainer(node);
-
     const loadNextPage = () => {
-      setVisibleCount((prev) => Math.min(filtered.length, prev + GALLERY_PAGE_SIZE));
+      startTransition(() => {
+        setVisibleCount((prev) => Math.min(filteredLengthRef.current, prev + GALLERY_PAGE_SIZE));
+      });
     };
 
     let observer: IntersectionObserver | null = null;
@@ -511,104 +761,129 @@ export function LoomDesignAssetsView({
             loadNextPage();
           }
         },
-        { root: scrollRoot, rootMargin: "480px 0px" },
+        { root: scrollRoot, rootMargin: "1000px 0px" },
       );
       observer.observe(node);
     }
 
-    const checkNearBottom = () => {
+    const rafId = window.requestAnimationFrame(() => {
       if (scrollRoot) {
-        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 520) {
+        if (scrollRoot.scrollTop + scrollRoot.clientHeight >= scrollRoot.scrollHeight - 1000) {
           loadNextPage();
         }
       } else {
         const rect = node.getBoundingClientRect();
-        if (rect.top <= window.innerHeight + 480) {
+        if (rect.top <= window.innerHeight + 1000) {
           loadNextPage();
         }
       }
-    };
-
-    const scrollTarget: HTMLElement | Window = scrollRoot ?? window;
-    scrollTarget.addEventListener("scroll", checkNearBottom, { passive: true });
-    // Also trigger if viewport is tall enough that sentinel is already near bottom
-    const rafId = window.requestAnimationFrame(checkNearBottom);
+    });
 
     return () => {
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
-      scrollTarget.removeEventListener("scroll", checkNearBottom);
     };
-  }, [hasMore, filtered.length, visibleCount, loading, loadingDetail, selectedAsset]);
+  }, [hasMore, visibleCount, loading, loadingDetail, selectedAsset]);
 
-  async function handleExport(id: string) {
-    setError(null);
-    try {
-      const res = await loomDesignSystemsApi.exportBundle(id);
-      const slug =
-        res.bundle.name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-") || "design-system";
-      triggerDownloadText(
-        `${slug}-DESIGN.md`,
-        res.bundle.files["DESIGN.md"],
-        "text/markdown;charset=utf-8",
-      );
-      triggerDownloadText(
-        `${slug}-tokens.css`,
-        res.bundle.files["tokens.css"],
-        "text/css;charset=utf-8",
-      );
-      toast.success(t`Exported DESIGN.md and tokens.css`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t`Failed to export bundle`);
-    }
-  }
+  const handleExport = useCallback(
+    async (id: string) => {
+      setError(null);
+      try {
+        const res = await loomDesignSystemsApi.exportBundle(id);
+        const slug =
+          res.bundle.name.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-") || "design-system";
+        triggerDownloadText(
+          `${slug}-DESIGN.md`,
+          res.bundle.files["DESIGN.md"],
+          "text/markdown;charset=utf-8",
+        );
+        triggerDownloadText(
+          `${slug}-tokens.css`,
+          res.bundle.files["tokens.css"],
+          "text/css;charset=utf-8",
+        );
+        toast.success(t`Exported DESIGN.md and tokens.css`);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t`Failed to export bundle`);
+      }
+    },
+    [t],
+  );
 
   const { confirm, dialog: confirmDialog } = useConfirm();
 
-  async function handleDelete(item: { id: string; name: string; isPreset: boolean }) {
-    if (deletingId) return;
-    const allowPresetDelete = scope === "market";
-    if (item.isPreset && !allowPresetDelete) {
-      setError(t`Official featured presets are protected and cannot be deleted directly.`);
-      return;
-    }
-    const ok = await confirm({
-      title: t`Delete design system "${item.name}"?`,
-      description: item.isPreset
-        ? t`This will remove the featured preset from the market and add it to the server sync deletion list. This cannot be undone.`
-        : t`This will permanently remove the design system and its version history. This cannot be undone.`,
-      confirmLabel: t`Delete`,
-    });
-    if (!ok) return;
-    setDeletingId(item.id);
-    setError(null);
-    try {
-      await loomDesignSystemsApi.remove(item.id, item.isPreset && allowPresetDelete);
-      if (selectedAsset?.id === item.id) setSelectedAsset(null);
-      // Update list in-place to preserve exact scroll position during rapid manual curation!
-      setAssets((prev) => {
-        const next = prev.filter((a) => a.id !== item.id);
-        if (!isTestMode) {
-          cachedDesignSystemsList = { at: Date.now(), assets: next };
-        }
-        onCountChange?.(countForScope(next));
-        return next;
+  const handleDelete = useCallback(
+    async (item: { id: string; name: string; isPreset: boolean }) => {
+      if (deletingIdRef.current) return;
+      const allowPresetDelete = scope === "market";
+      if (item.isPreset && !allowPresetDelete) {
+        setError(t`Official featured presets are protected and cannot be deleted directly.`);
+        return;
+      }
+      const ok = await confirm({
+        title: t`Delete design system "${item.name}"?`,
+        description: item.isPreset
+          ? t`This will remove the featured preset from the market and add it to the server sync deletion list. This cannot be undone.`
+          : t`This will permanently remove the design system and its version history. This cannot be undone.`,
+        confirmLabel: t`Delete`,
       });
-      emitLoomCanvasEvent("loom:design-systems-updated", {
-        assetId: item.id,
-        action: item.isPreset ? "market-delete" : "delete",
-      });
-      toast.success(
-        item.isPreset
-          ? t`Deleted "${item.name}" (added to server sync deletion list)`
-          : t`Deleted design system "${item.name}"`,
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t`Failed to delete design system`);
-    } finally {
-      setDeletingId(null);
-    }
-  }
+      if (!ok) return;
+      setDeletingId(item.id);
+      setError(null);
+      try {
+        await loomDesignSystemsApi.remove(item.id, item.isPreset && allowPresetDelete);
+        if (selectedAssetRef.current?.id === item.id) setSelectedAsset(null);
+        // Update list in-place to preserve exact scroll position during rapid manual curation!
+        setAssets((prev) => {
+          const next = prev.filter((a) => a.id !== item.id);
+          if (!isTestMode) {
+            cachedDesignSystemsList = { at: Date.now(), assets: next };
+          }
+          onCountChange?.(countForScope(next));
+          return next;
+        });
+        emitLoomCanvasEvent("loom:design-systems-updated", {
+          assetId: item.id,
+          action: item.isPreset ? "market-delete" : "delete",
+        });
+        toast.success(
+          item.isPreset
+            ? t`Deleted "${item.name}" (added to server sync deletion list)`
+            : t`Deleted design system "${item.name}"`,
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t`Failed to delete design system`);
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [confirm, countForScope, isTestMode, onCountChange, scope, t],
+  );
+
+  const handleOpenDetailSync = useCallback(
+    (id: string) => {
+      void openDetail(id);
+    },
+    [openDetail],
+  );
+  const handleAdoptSync = useCallback(
+    (item: DesignSystemAssetSummary) => {
+      void handleAdoptToLibrary(item);
+    },
+    [handleAdoptToLibrary],
+  );
+  const handleExportSync = useCallback(
+    (id: string) => {
+      void handleExport(id);
+    },
+    [handleExport],
+  );
+  const handleDeleteSync = useCallback(
+    (item: DesignSystemAssetSummary) => {
+      void handleDelete(item);
+    },
+    [handleDelete],
+  );
 
   async function handleRollback(versionId: string) {
     if (!selectedAsset) return;
@@ -975,219 +1250,40 @@ export function LoomDesignAssetsView({
             </div>
           </div>
         ) : (
-          /* Refero-Style Responsive Editorial Style Cards (1 -> 2 -> 3 default -> 4 max cols via @container) */
+          /* Pure Full-Bleed Gallery Cards (1 -> 2 -> 3 default -> 4 max cols via @container) */
           <>
             <div className="@container">
-              <div className="grid grid-cols-1 gap-x-5 gap-y-7 @min-[580px]:grid-cols-2 @min-[840px]:grid-cols-3 @min-[1340px]:grid-cols-4">
-                {visibleItems.map((item) => {
-                  const palette = summaryToMiniPalette(item);
-                  const dots =
-                    item.previewTheme?.dots && item.previewTheme.dots.length > 0
-                      ? item.previewTheme.dots
-                      : item.previewSwatches.map((s) => s.value);
-
-                  return (
-                    <article key={item.id} className="group flex min-w-0 flex-col">
-                      {/* Living Style Specimen Card Frame (Refero Signature!) */}
-                      <button
-                        type="button"
-                        onClick={() => void openDetail(item.id)}
-                        className="relative flex w-full flex-col overflow-hidden rounded-[20px] text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(12,18,24,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        style={{
-                          backgroundColor: palette.background,
-                          border: `1px solid ${palette.border}`,
-                        }}
-                      >
-                        {/* Top Specimen Row: Crisp Display Aa + Circular Palette Dots */}
-                        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3.5">
-                          <span
-                            className="text-[34px] leading-none font-semibold tracking-[-1px]"
-                            style={{
-                              color: palette.ink,
-                              fontFamily: `"${item.displayFont}", sans-serif`,
-                            }}
-                          >
-                            Aa
-                          </span>
-                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
-                            {dots.slice(0, 5).map((hex, i) => (
-                              <span
-                                key={`${item.id}-dot-${i}`}
-                                title={hex}
-                                className="size-[18px] rounded-full shadow-xs"
-                                style={{
-                                  backgroundColor: hex,
-                                  border: palette.isDark
-                                    ? "1px solid rgba(255,255,255,0.22)"
-                                    : "1px solid rgba(12,18,24,0.12)",
-                                }}
-                              />
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Flush-Bottom Inset Preview Window (16:10 Proportional Viewport for Real Cover OR Live Specimen) */}
-                        <div
-                          className="mx-4 aspect-[16/10] overflow-hidden rounded-t-[13px] shadow-[0_-2px_18px_rgba(12,18,24,0.06)] transition-transform duration-300 group-hover:scale-[1.012]"
-                          style={{
-                            borderTop: `1px solid ${palette.border}`,
-                            borderLeft: `1px solid ${palette.border}`,
-                            borderRight: `1px solid ${palette.border}`,
-                            backgroundColor: palette.surface,
-                          }}
-                        >
-                          {item.coverImageUrl ? (
-                            <img
-                              src={item.coverImageUrl}
-                              alt={item.name}
-                              loading="lazy"
-                              className="h-full w-full object-cover object-top"
-                            />
-                          ) : (
-                            <DesignSystemMiniScreen palette={palette} variant="hero" />
-                          )}
-                        </div>
-                      </button>
-
-                      {/* Minimal Editorial Caption Outside Below Card */}
-                      <div className="mt-2.5 flex items-center justify-between gap-2 px-0.5">
-                        <button
-                          type="button"
-                          onClick={() => void openDetail(item.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                        >
-                          {item.brandIconUrl ? (
-                            <img
-                              src={item.brandIconUrl}
-                              alt=""
-                              className="size-8 shrink-0 rounded-[10px] border border-border/70 object-cover shadow-xs"
-                            />
-                          ) : (
-                            <DesignSystemBrandMark
-                              primary={palette.primary}
-                              accent1={palette.accent1}
-                              accent2={palette.accent2}
-                              size="sm"
-                            />
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-body font-semibold text-foreground group-hover:underline">
-                                {item.name}
-                              </span>
-                            </div>
-                            <p className="mt-0.5 truncate text-label text-muted-foreground">
-                              {item.description}
-                            </p>
-                          </div>
-                        </button>
-
-                        {/* Quick Actions (in Market mode keep delete accessible without extra hunting) */}
-                        <div
-                          className={`flex shrink-0 items-center gap-1 transition-opacity duration-150 ${
-                            scope === "market"
-                              ? "opacity-75 group-hover:opacity-100 focus-within:opacity-100"
-                              : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-                          }`}
-                        >
-                          {onUseInChat ? (
-                            <button
-                              type="button"
-                              title={t`Use this design system in chat`}
-                              aria-label={t`Use ${item.name} in chat`}
-                              onClick={() => onUseInChat(item)}
-                              className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2.5 text-label font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
-                            >
-                              <span>{t`Use`}</span>
-                            </button>
-                          ) : null}
-                          {scope === "market" && item.isPreset ? (
-                            <button
-                              type="button"
-                              disabled={adoptingId === item.id}
-                              title={
-                                adoptedNameSet.has(item.name.trim().toLowerCase())
-                                  ? t`Saved to Library (click to save another copy)`
-                                  : t`Save to my Library`
-                              }
-                              aria-label={t`Save ${item.name} to Library`}
-                              onClick={() => void handleAdoptToLibrary(item)}
-                              className={`inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-label font-medium shadow-xs transition-colors disabled:opacity-60 ${
-                                onUseInChat
-                                  ? "border border-border bg-card text-foreground hover:bg-muted/60"
-                                  : "bg-primary text-primary-foreground hover:bg-primary/90"
-                              }`}
-                            >
-                              {adoptingId === item.id ? (
-                                <LoaderCircle className="size-3 animate-spin" />
-                              ) : adoptedNameSet.has(item.name.trim().toLowerCase()) ? (
-                                <BookmarkCheck className="size-3" />
-                              ) : (
-                                <BookmarkPlus className="size-3" />
-                              )}
-                              <span>
-                                {adoptedNameSet.has(item.name.trim().toLowerCase())
-                                  ? t`Saved`
-                                  : t`Save`}
-                              </span>
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            title={t`Export bundle`}
-                            aria-label={t`Export ${item.name}`}
-                            onClick={() => void handleExport(item.id)}
-                            className="flex size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:text-foreground"
-                          >
-                            <Download className="size-3.5" />
-                          </button>
-                          {!item.isPreset || scope === "market" ? (
-                            <button
-                              type="button"
-                              disabled={deletingId === item.id}
-                              title={
-                                item.isPreset
-                                  ? t`Remove from market (added to server sync deletion list)`
-                                  : t`Delete design system`
-                              }
-                              aria-label={t`Delete ${item.name}`}
-                              onClick={() => void handleDelete(item)}
-                              className="flex size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-xs hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-                            >
-                              {deletingId === item.id ? (
-                                <LoaderCircle className="size-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="size-3.5" />
-                              )}
-                            </button>
-                          ) : null}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+              <div className="grid grid-cols-1 gap-x-4 gap-y-5 @min-[580px]:grid-cols-2 @min-[840px]:grid-cols-3 @min-[1340px]:grid-cols-4">
+                {visibleItems.map((item, idx) => (
+                  <DesignSystemGalleryCard
+                    key={item.id}
+                    item={item}
+                    index={idx}
+                    scope={scope}
+                    isAdopted={adoptedNameSet.has(item.name.trim().toLowerCase())}
+                    isAdopting={adoptingId === item.id}
+                    isDeleting={deletingId === item.id}
+                    onOpenDetail={handleOpenDetailSync}
+                    onUseInChat={onUseInChat}
+                    onAdoptToLibrary={handleAdoptSync}
+                    onExport={handleExportSync}
+                    onDelete={handleDeleteSync}
+                  />
+                ))}
               </div>
             </div>
 
             <div
               ref={loadMoreRef}
-              className="mt-8 flex items-center justify-center gap-3 py-4 text-label text-muted-foreground"
+              className="mt-6 flex min-h-10 items-center justify-center gap-3 py-3 text-label text-muted-foreground"
             >
               {hasMore ? (
-                <>
+                <span className="inline-flex items-center gap-2 opacity-60">
+                  <LoaderCircle className="size-3.5 animate-spin" />
                   <span className="tabular-nums">
                     {t`Loaded ${visibleItems.length} / ${filtered.length} design systems`}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setVisibleCount((prev) => Math.min(filtered.length, prev + GALLERY_PAGE_SIZE))
-                    }
-                    className="rounded-full border border-border bg-card px-3.5 py-1 text-label font-medium text-foreground shadow-xs transition-colors hover:bg-muted/60"
-                  >
-                    {t`Load more`}
-                  </button>
-                </>
+                </span>
               ) : filtered.length > 0 ? (
                 <span className="tabular-nums">{t`Showing all ${filtered.length} design systems`}</span>
               ) : null}

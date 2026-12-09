@@ -61,18 +61,35 @@ export interface LoomReasoningFileEnvelope {
   stats: LoomReasoningStats;
 }
 
-export interface MountBlocksuiteDocOptions {
+export interface LoomDocumentEditorProps {
   filePath: string;
+  fileName: string;
   initialMarkdown: string;
+  locale?: string | undefined;
+  readOnly?: boolean | undefined;
   onSaveMarkdown: (markdown: string) => Promise<void> | void;
-  onSaveStateChange?: (state: "idle" | "saving" | "saved" | "error") => void;
+  onSaveStateChange?: ((state: "idle" | "saving" | "saved" | "error") => void) | undefined;
+  resolveAssetUrl?: ((relPath: string) => string) | undefined;
+  onWriteBase64File?: ((relPath: string, base64: string) => Promise<void>) | undefined;
+  listWorkspaceDocs?: (() => Promise<Array<{ path: string; title: string }>>) | undefined;
+  onCreateLinkedDoc?:
+    | ((input: { title: string; markdown: string }) => Promise<{ path: string; title: string } | null>)
+    | undefined;
+  onOpenLinkedDoc?: ((filePath: string) => Promise<void> | void) | undefined;
+  onStageText?: ((text: string) => void) | undefined;
+  onAttachSelection?: ((selection: LoomWebSelectionContext) => void) | undefined;
+  onPreviewImage?:
+    | ((image: { src: string; alt?: string | undefined; caption?: string | undefined }) => void)
+    | undefined;
 }
 
-export interface BlocksuiteDocHandle {
-  getMarkdown: () => Promise<string>;
-  updateExternalMarkdown: (markdown: string) => Promise<void>;
+export interface LoomDocumentEditorHandle {
+  getMarkdown: () => string;
+  getHtml?: () => string;
+  getScrollTop?: () => number;
+  setScrollTop?: (top: number) => void;
+  updateExternalMarkdown: (markdown: string, options?: { silent?: boolean }) => void;
   flushSave: () => Promise<void>;
-  unmount: () => void;
 }
 
 export interface ReasoningAiExportPayload {
@@ -116,14 +133,6 @@ export interface LoomReasoningSavedDetail {
 }
 
 export declare const LOOM_REASONING_SAVED_EVENT: string;
-export declare function mountBlocksuiteDocEditor(
-  container: HTMLElement,
-  options: MountBlocksuiteDocOptions,
-): BlocksuiteDocHandle;
-export declare function mountBlocksuiteReasoningEditor(
-  container: HTMLElement,
-  options: MountBlocksuiteReasoningOptions,
-): BlocksuiteReasoningHandle;
 export declare function isReasoningFilePath(filePath: string): boolean;
 export declare function isMarkdownFilePath(filePath: string): boolean;
 export declare function reasoningDisplayName(filePath: string): string;
@@ -141,14 +150,13 @@ export declare function formatReasoningStatsBadge(stats: LoomReasoningStats): st
 export declare function registerActiveReasoningHandle(
   agentId: string,
   filePath: string,
-  handle: BlocksuiteReasoningHandle,
+  handle: unknown,
 ): () => void;
 export declare function exportActiveReasoningForAi(
   agentId: string,
   filePath: string,
   scope?: "all" | "selection",
 ): Promise<ReasoningAiExportPayload | null>;
-export declare function setBlocksuiteLocale(rawLocale?: string | null): void;
 
 export interface LoomWebSavedDetail {
   agentId: string;
@@ -413,54 +421,27 @@ export interface LoomVideoExportedDetail {
   createdAt: number;
 }
 
-export interface MountLoomVideoEditorOptions {
-  agentId: string;
-  serverId?: string | undefined;
-  filePath: string;
-  title?: string;
-  theme?: "light" | "dark";
-  locale?: string;
-  onReadProjectJson?: () => Promise<string | null>;
-  onWriteProjectJson: (projectJson: string) => Promise<void> | void;
-  onListProjectMedia?: () => Promise<LoomProjectMediaItem[]>;
-  onExportToCanvas: (input: {
-    filename: string;
-    mimeType: string;
-    base64: string;
-    width?: number;
-    height?: number;
-  }) => Promise<{ exportedPath: string }>;
-  onBackToCanvas?: () => void;
-  onSaveStateChange?: (state: "idle" | "saving" | "saved" | "error") => void;
-  onExportStateChange?: (state: {
-    busy: boolean;
-    progress: number;
-    done?: boolean;
-    error?: string;
-  }) => void;
-}
-
-export interface LoomVideoEditorHandle {
-  setTheme: (theme: "light" | "dark") => void;
-  setLocale: (locale: string) => void;
-  triggerSaveToCanvas: () => void;
-  openExportDialog: () => void;
-  openShortcutsDialog: () => void;
-  unmount: () => void;
+export interface LoomVideoExportJobStatus {
+  ok: boolean;
+  jobId: string;
+  status: "queued" | "running" | "complete" | "failed" | "cancelled";
+  progress: number;
+  exportedPath?: string | undefined;
+  width?: number | undefined;
+  height?: number | undefined;
+  duration?: number | undefined;
+  size?: number | undefined;
+  error?: string | undefined;
 }
 
 export declare const LOOM_VIDEO_EXPORTED_EVENT: string;
 export declare function isVideoFilePath(filePath: string): boolean;
 export declare function isTimelineManifestPath(filePath: string): boolean;
-export declare function videoDisplayName(filePath: string): string;
+export declare function videoDisplayName(filePath: string, locale?: string | null): string;
 export declare function videoProjectIdForPath(agentId: string, filePath: string): string;
 export declare function timelineManifestPathForNode(nodeId: string): string;
 export declare function videoProjectJsonPath(filePath: string): string;
 export declare function dispatchVideoExportedToCanvas(detail: LoomVideoExportedDetail): void;
-export declare function mountLoomVideoEditor(
-  container: HTMLElement,
-  options: MountLoomVideoEditorOptions,
-): LoomVideoEditorHandle;
 
 /* -------------------------------------------------------------------------- */
 /* Workspace Orchestration & Project State Controllers                        */
@@ -925,6 +906,10 @@ export interface LoomStoryboardDetailWorkspaceProps {
   onReveal?: (() => void) | undefined;
   onBackToCanvas?: (() => void) | undefined;
   onStageText: (text: string) => void;
+  onAttachSelection?: ((selection: LoomWebSelectionContext) => void) | undefined;
+  onPreviewImage?:
+    | ((image: { src: string; alt?: string | undefined; caption?: string | undefined }) => void)
+    | undefined;
   onSaved?: (() => void) | undefined;
   toast?: LoomPanelToastAdapter | undefined;
 }
@@ -950,11 +935,18 @@ export interface LoomDocumentDetailWorkspaceProps {
   onOpenExternally: () => void;
   onReveal?: (() => void) | undefined;
   onStageText: (text: string) => void;
+  onAttachSelection?: ((selection: LoomWebSelectionContext) => void) | undefined;
+  onPreviewImage?:
+    | ((image: { src: string; alt?: string | undefined; caption?: string | undefined }) => void)
+    | undefined;
   onSaved?: (() => void) | undefined;
   onRegisterFlushSave?: ((flush: (() => Promise<void>) | null) => void) | undefined;
   listWorkspaceDocs?: (() => Promise<Array<{ path: string; title: string }>>) | undefined;
   onCreateLinkedDoc?:
-    | ((input: { title: string; markdown: string }) => Promise<{ path: string; title: string } | null>)
+    | ((input: {
+        title: string;
+        markdown: string;
+      }) => Promise<{ path: string; title: string } | null>)
     | undefined;
   onOpenLinkedDoc?: ((filePath: string) => Promise<void> | void) | undefined;
   toast?: LoomPanelToastAdapter | undefined;
@@ -972,18 +964,41 @@ export interface LoomReasoningWritePort extends LoomWorkspaceFileSyncPort {
     path: string;
     base64: string;
   }): Promise<unknown>;
+  startVideoExport?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    project: unknown;
+    outputPath: string;
+    options: unknown;
+    textOverlays?: Record<string, string> | undefined;
+  }): Promise<{ ok: true; jobId: string }>;
+  getVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+  }): Promise<LoomVideoExportJobStatus>;
+  cancelVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+  }): Promise<{ ok: boolean }>;
 }
 
 export interface LoomReasoningDetailWorkspaceProps {
   agentId: string;
   serverId?: string | undefined;
   readOnly?: boolean | undefined;
+  isActive?: boolean | undefined;
   filePath: string;
   initialRawContent: string;
   locale?: string | undefined;
   fileSyncPort: LoomReasoningWritePort;
   onReveal?: (() => void) | undefined;
   onStageText: (text: string) => void;
+  onAttachSelection?: ((selection: LoomWebSelectionContext) => void) | undefined;
+  onPreviewImage?:
+    | ((image: { src: string; alt?: string | undefined; caption?: string | undefined }) => void)
+    | undefined;
   onSaved?: (() => void) | undefined;
   toast?: LoomPanelToastAdapter | undefined;
 }
@@ -1045,6 +1060,24 @@ export interface LoomVideoWorkspacePort extends LoomWorkspaceFileSyncPort {
     path: string;
     base64: string;
   }): Promise<unknown>;
+  startVideoExport?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    project: unknown;
+    outputPath: string;
+    options: unknown;
+    textOverlays?: Record<string, string> | undefined;
+  }): Promise<{ ok: true; jobId: string }>;
+  getVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+  }): Promise<LoomVideoExportJobStatus>;
+  cancelVideoExportJob?(input: {
+    agentId: string;
+    serverId?: string | undefined;
+    jobId: string;
+  }): Promise<{ ok: boolean }>;
 }
 
 export interface LoomVideoDetailWorkspaceProps {

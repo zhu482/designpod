@@ -11,9 +11,14 @@ Follow this exact 4-stage closed loop. **Never jump straight to code without Sta
 
 ---
 
-## Stage 1 · Pre-Generation Design Brief (Mandatory Before Writing HTML)
+## Stage 1 · Pre-Generation 6-Line Design Brief (Mandatory Before Writing HTML)
 
-Read [references/design-brief.md](references/design-brief.md) when planning a new webpage, brand flagship, or ambiguous brief.
+Read [references/design-brief.md](references/design-brief.md) and (when needed) the focused on-demand references below — do not preload everything on simple tasks:
+- [references/hero-skeletons-and-direction.md](references/hero-skeletons-and-direction.md) — 6-line brief, fuzzy-word translation, 5-axis tone scale, 8 hero skeletons & reference-to-code rules
+- [references/visual-language-and-craft.md](references/visual-language-and-craft.md) — surfaces over borders, CJK typography & orphan wraps, realistic uneven sample data & icon-family selection
+- [references/motion-and-scroll-narrative.md](references/motion-and-scroll-narrative.md) — exponential easing, scroll narrative & 6 motion engineering pitfall guards
+- [references/image-ideation-and-media.md](references/image-ideation-and-media.md) — real photography vs cutout, clean-plate redraw & foreground parallax layers
+- [references/play-and-tactile-interaction.md](references/play-and-tactile-interaction.md) — tactile games, gacha, knobs & process-as-gameplay rules
 
 1. **Audit missing intent first**: Check whether platform/viewport, surface mode (`Persuade` | `Operate` | `Read` | `Experience`), audience, visual authority (`DESIGN.md` or brand tone), and primary proof/content are settled.
    - If the prompt is clear enough to execute, **do not stall with a questionnaire** — assert your assumptions in the brief and proceed directly.
@@ -22,7 +27,14 @@ Read [references/design-brief.md](references/design-brief.md) when planning a ne
    - **Simple / single-purpose page**: 4–5 crisp bullets.
    - **Flagship / multi-section / ambiguous page**: full 7-field Design Brief from [references/design-brief.md](references/design-brief.md), explicitly naming:
      - Surface mode & lighting polarity (strict industry gating: never put dark WebGL/HUD stages on cafes, hospitality, clinics, or warm editorial brands).
-     - Bound `DESIGN.md` / color & typography tokens (1 neutral ramp + 1 restrained accent; CJK display headlines at `400 / 500` solid ink — never blocky `700 / 800` PPT sans). When picking a visual direction before coding, use `loom_design_system(action: "list", tone?, color_hue?, domain?, style?, layout?, font_style?)` or `loom_inspiration(action: "get_web_facets" → "search_web")` to ground choices in real curated systems.
+     - Bound `DESIGN.md` / color & typography tokens (1 neutral ramp + 1 restrained accent; CJK display headlines at `400 / 500` solid ink — never blocky `700 / 800` PPT sans).
+     - **Flexible 3-Tier Reference Grounding** (keep speed high and creative judgment in your hands):
+       - *Express skip (+0s)*: Skip inspiration search when the user already gave a reference screenshot/URL, asked for a quick rough draft, or requested a localized tweak on an existing card.
+       - *Unified Full-Site vs. Module/Mobile Grounding*:
+         - **New desktop website**: Search unified full-site Design Systems via `loom_design_system(action: "list", ...)` (supporting all 13-dim facets: `tone`, `color_hue`, `domain`, `style`, `layout`, `font_style`, `page_type`, `hero_medium`, `surface_craft`, `density`, `min_score`) — every full-site includes a 16:9 cover, full-page scrollable screenshot, 13-dim craft anatomy, and audited `DESIGN.md` tokens. Pick **1** strong full-site anchor (and inspect its `liveUrl` only if a visual detail is unclear).
+         - **Single section revision / B2B component**: Search `loom_inspiration(action: "search_web", web_scope: "section" | "b-end")` and treat modules as **skinless structural parts** — borrow only component layout & interaction states while strictly inheriting the existing page's `:root` colors, typography, and radii.
+         - **Mobile / App UI**: Search `loom_inspiration(action: "search_web", platform: "mobile")` — inherit bound project tokens if present, otherwise ground directly in the mobile visual reference with strict `390px` viewport, bottom-nav/safe-area, and `44px` tap-target craft.
+       - *Full-Page Craft Continuity & Disclosure*: Carry the chosen surface craft, typographic scale, spacing rhythm, and palette consistently from Hero all the way through lower sections and footer (never let below-the-fold sections regress to generic 3-column rounded cards). Briefly mention your chosen reference in 1–2 casual sentences in chat, and never pin reference cards to the canvas unless the user asks for a moodboard.
      - **Anti-template structural rhythm** (at least one bespoke section that breaks the default `Hero → 3-Card Features → Pricing → FAQ → CTA` skeleton).
      - Media tier (`code-only` | `image-only` | `full-media`) and exact image/video/SVG slot assignments.
      - Explicit anti-goals (what must NOT appear on this page).
@@ -39,12 +51,12 @@ Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Can
    - Lock **1 open-source icon family** with uniform stroke weight (e.g. `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>` or clean monoline inline SVG). Never use emojis as UI icons.
    - Keep hero interactive content immediately visible on initial paint (`opacity: 1` or `< 0.15s` entrance with `backwards` fill) so static captures and fast scrollers never hit blank voids.
 2. **Real Assets & Honesty Gate**:
-   - When real image generation is configured (`image-only` / `full-media`), generate bespoke text-free visuals matched to the ground polarity (`role: "atmosphere"` for light fields/backdrops, `role: "subject"` with a clean low-texture text safe-zone for photography/products).
-   - When image generation is unavailable (`code-only`), use bespoke high-detail inline SVG or interactive code stages — never link external placeholder CDNs (`unsplash.com`, `placehold.co`, `picsum.photos`) or leave `Lorem ipsum` / invented vanity metrics (`99.9%`, `10x`, `10,000+`).
-3. **Load Specialist Craft Skills Only When Needed**:
-   - Load `Loom UI Craft` for intricate glass/specular/surface polish.
-   - Load `Loom Motion Craft` for Lenis + GSAP ScrollTrigger physical scroll choreography.
-   - Load `Loom SVG Craft` for custom multi-layer icons or bespoke editorial/isometric illustrations.
+   - When real image generation is configured (`image-only` / `full-media`), generate bespoke text-free visuals matched to the mood — **real-world photography keeps authentic spatial depth and natural lighting (never force flat page hex color behind photos)**, and **NEVER hand-draw large decorative/character/scene SVG illustrations when image generation is available**.
+   - When image generation is unavailable (`code-only`), prefer bold editorial typography, real interactive UI stages, or structured spec ledgers over crude hand-drawn SVG illustrations — never link external placeholder CDNs (`unsplash.com`, `placehold.co`, `picsum.photos`) or leave `Lorem ipsum` / invented vanity metrics (`99.9%`, `10x`, `10,000+`).
+3. **Load On-Demand Specialist Sub-Skills Only When Needed**:
+   - Load `ODB UI Craft` for visual language, surfaces over borders, CJK typography & icon-family selection.
+   - Load `ODB Motion Craft` for custom exponential easing, scroll narrative & 6 motion engineering pitfall guards.
+   - Load `ODB SVG Craft` **ONLY** when the user explicitly requests custom vector icons, isometric technical diagrams, or precision data SVGs (never for normal webpage scene illustrations).
 4. **Canvas Execution Mode Discipline**:
    - When building directly in the local workspace (default CLI / PI coding-agent flow), write the HTML file cleanly and place/sync it on the canvas so you retain full control over Stage 3 & Stage 4.
    - If you invoke an asynchronous generator (`loom_generate_artifact`) instead, pass `design_system_id` when locked, never claim the page is finished while `pending: true`, and if the result returns an auto-selected `matchedDesignSystem` (when no `design_system_id` was passed), naturally mention the referenced v4.0 Design System name in your visual direction note so the user can swap styles anytime; once the file lands, still run Stage 3 before signing off on high-stakes deliverables.
@@ -55,7 +67,7 @@ Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Can
 
 **Hard rule: Writing HTML is half-done. Never deliver a webpage without running real rendered verification.**
 
-1. Load and execute **[loom-web-review](../loom-web-review/SKILL.md)** (or built-in skill `Loom Design Review`) on the generated HTML file.
+1. Load and execute **[loom-web-review](../loom-web-review/SKILL.md)** (or built-in skill `ODB Design Review`) on the generated HTML file; for live interactive UX testing, load `ODB Web QA`.
 2. **Fresh-eyes bias prevention**:
    - If your runtime supports spawning a clean-context subagent, delegate Stage 3 review to a subagent passing only the file path, the Stage 1 Design Brief, and the captured screenshots — this prevents self-congratulation ("looks great to me!").
    - In a single-context run, follow the objective evidence rubric in `loom-web-review` strictly: cite real DOM audit metrics and specific viewport visual observations for every pass/fail call.

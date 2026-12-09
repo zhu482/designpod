@@ -69,10 +69,25 @@ function browserSessionKeyForNode(nodeId: string): string {
   return `node-${nodeId.replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 48)}`;
 }
 
+function stripTitleMarkdown(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^\*{1,3}(.+?)\*{1,3}$/, "$1")
+    .replace(/^_{1,3}(.+?)_{1,3}$/, "$1")
+    .trim();
+}
+
 function truncateCardTitle(raw: string, max = 22): string {
   const clean = raw.trim();
   if (!clean) return "";
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
+/** Clean title for single-row composer focus chips (icon already conveys card kind). */
+export function formatFocusedCardTitle(card: FocusedCanvasCard): string {
+  const clean = stripTitleMarkdown(card.title);
+  return clean || canvasCardKindLabel(card.kind);
 }
 
 export function formatFocusedCardChipLabel(card: FocusedCanvasCard): string {

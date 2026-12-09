@@ -2,7 +2,12 @@ import type { AgentToolExecutionResult } from "@opendesignbot/adapter-kit";
 import { createLogger, getLogger, installLogger } from "@opendesignbot/logging";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
-import { imageToolResult, TOOL_IMAGE_MAX_EDGE } from "./tool-result-image.js";
+import {
+  imageToolResult,
+  multiImageToolResult,
+  PICTURE_READING_TOOLS,
+  TOOL_IMAGE_MAX_EDGE,
+} from "./tool-result-image.js";
 import { IMAGE_MODEL_CANNOT_SEE, IMAGE_UNREADABLE } from "./tool-result-image.prompt.js";
 
 function picture(
@@ -102,5 +107,49 @@ describe("imageToolResult", () => {
     expect(await imageToolResult(new TextEncoder().encode("hello"), {}, true)).toMatchObject({
       error: IMAGE_UNREADABLE,
     });
+  });
+});
+
+describe("multiImageToolResult", () => {
+  it("encodes multiple images up to maxImages and marks Loom inspection tools in PICTURE_READING_TOOLS", async () => {
+    expect(PICTURE_READING_TOOLS.has("loom_search_library_assets")).toBe(true);
+    expect(PICTURE_READING_TOOLS.has("loom_use_library_asset")).toBe(true);
+    expect(PICTURE_READING_TOOLS.has("loom_inspiration")).toBe(true);
+    expect(PICTURE_READING_TOOLS.has("loom_design_system")).toBe(true);
+    expect(PICTURE_READING_TOOLS.has("loom_web_design_kit")).toBe(true);
+
+    const p1 = await picture(40, 30, "png", 10);
+    const p2 = await picture(60, 40, "png", 120);
+    const p3 = await picture(80, 50, "png", 220);
+
+    const res = (await multiImageToolResult(
+      [
+        { label: "Asset A", bytes: p1 },
+        { label: "Invalid", bytes: new TextEncoder().encode("not-an-image") },
+        { label: "Asset B", bytes: p2 },
+        { label: "Asset C", bytes: p3 },
+      ],
+      { ok: true, count: 3 },
+      true,
+      { maxImages: 2, maxEdge: 512 },
+    )) as AgentToolExecutionResult;
+
+    expect(res.kind).toBe("agent_tool_result");
+    const imageParts = res.content.filter((part) => part.type === "image");
+    expect(imageParts).toHaveLength(2);
+    expect(res.details).toMatchObject({
+      ok: true,
+      count: 3,
+      visualPreviews: [
+        { index: 1, label: "Asset A", width: 40, height: 30 },
+        { index: 2, label: "Asset B", width: 60, height: 40 },
+      ],
+    });
+  });
+
+  it("returns plain details when modelSeesImages is false", async () => {
+    const p1 = await picture(20, 20, "png");
+    const res = await multiImageToolResult([{ label: "Asset A", bytes: p1 }], { ok: true }, false);
+    expect(res).toEqual({ ok: true });
   });
 });

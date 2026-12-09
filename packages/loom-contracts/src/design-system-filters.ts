@@ -334,6 +334,8 @@ function itemLayoutHaystack(item: DesignSystemAssetSummary): string {
 }
 
 export function isItemDarkTone(item: DesignSystemAssetSummary): boolean {
+  if (item.taxonomy?.tone === "dark") return true;
+  if (item.taxonomy?.tone === "light") return false;
   return (
     item.previewTheme?.isDark ??
     /dark|暗黑/i.test(`${item.materialArchetype} ${item.tags.join(" ")}`)
@@ -346,50 +348,68 @@ export function matchesDesignSystemFilters(
   query = "",
   legacyTag = "",
 ): boolean {
+  const tax = item.taxonomy;
   if (filters.tone !== "all") {
     const isDark = isItemDarkTone(item);
     if (filters.tone === "dark" && !isDark) return false;
     if (filters.tone === "light" && isDark) return false;
   }
 
-  if (filters.colorHue && classifyDesignSystemHue(item) !== filters.colorHue) {
-    return false;
+  if (filters.colorHue) {
+    const resolvedHue = tax?.colorHue ?? classifyDesignSystemHue(item);
+    if (resolvedHue !== filters.colorHue) return false;
   }
 
-  if (
-    filters.domain &&
-    !matchesBucketOrKeyword(itemDomainHaystack(item), filters.domain, DOMAIN_SPEC_MAP)
-  ) {
-    return false;
+  if (filters.domain) {
+    const domainHit =
+      (tax?.domain?.includes(filters.domain as DesignSystemDomainId) ?? false) ||
+      matchesBucketOrKeyword(itemDomainHaystack(item), filters.domain, DOMAIN_SPEC_MAP);
+    if (!domainHit) return false;
   }
 
-  if (
-    filters.style &&
-    !matchesBucketOrKeyword(itemStyleHaystack(item), filters.style, STYLE_SPEC_MAP)
-  ) {
-    return false;
+  if (filters.style) {
+    const styleHit =
+      (tax?.style?.includes(filters.style as DesignSystemStyleId) ?? false) ||
+      matchesBucketOrKeyword(itemStyleHaystack(item), filters.style, STYLE_SPEC_MAP);
+    if (!styleHit) return false;
   }
 
-  if (
-    filters.layout &&
-    !matchesBucketOrKeyword(itemLayoutHaystack(item), filters.layout, LAYOUT_SPEC_MAP)
-  ) {
-    return false;
+  if (filters.layout) {
+    const layoutHit =
+      tax?.layout === filters.layout ||
+      matchesBucketOrKeyword(itemLayoutHaystack(item), filters.layout, LAYOUT_SPEC_MAP);
+    if (!layoutHit) return false;
   }
 
-  if (filters.fontStyle && classifyDesignSystemFont(item.displayFont) !== filters.fontStyle) {
-    return false;
+  if (filters.fontStyle) {
+    const resolvedFont =
+      tax?.fontStyle && tax.fontStyle !== "mono"
+        ? tax.fontStyle
+        : classifyDesignSystemFont(item.displayFont);
+    if (resolvedFont !== filters.fontStyle) return false;
   }
 
-  const facetValues = item.facets
-    ? [
-        ...(item.facets.domain ?? []),
-        ...(item.facets.style ?? []),
-        ...(item.facets.layout ?? []),
-        ...(item.facets.mood ?? []),
-        ...(item.facets.pageType ?? []),
-      ]
-    : [];
+  const facetValues = [
+    ...(item.facets?.domain ?? []),
+    ...(item.facets?.style ?? []),
+    ...(item.facets?.layout ?? []),
+    ...(item.facets?.mood ?? []),
+    ...(item.facets?.pageType ?? []),
+    ...(tax
+      ? [
+          tax.pageType,
+          tax.heroMedium,
+          tax.layout,
+          tax.surfaceCraft,
+          tax.fontStyle,
+          tax.density,
+          ...tax.domain,
+          ...tax.style,
+          ...(tax.uiPatterns ?? []),
+          ...(tax.visualSummary ? [tax.visualSummary] : []),
+        ]
+      : []),
+  ];
 
   if (legacyTag.trim()) {
     const tagQ = legacyTag.trim().toLowerCase();
@@ -455,14 +475,15 @@ export function computeDesignSystemFilterCounts(
   const withoutFont = baseFilters("fontStyle");
 
   for (const item of items) {
+    const tax = item.taxonomy;
     if (matchesDesignSystemFilters(item, withoutHue, query)) {
-      const hue = classifyDesignSystemHue(item);
+      const hue = tax?.colorHue ?? classifyDesignSystemHue(item);
       colorHue[hue] = (colorHue[hue] ?? 0) + 1;
     }
     if (matchesDesignSystemFilters(item, withoutDomain, query)) {
       const hay = itemDomainHaystack(item);
       for (const opt of DESIGN_SYSTEM_DOMAIN_SPECS) {
-        if (matchesKeywords(hay, opt.keywords)) {
+        if ((tax?.domain?.includes(opt.id) ?? false) || matchesKeywords(hay, opt.keywords)) {
           domain[opt.id] = (domain[opt.id] ?? 0) + 1;
         }
       }
@@ -470,7 +491,7 @@ export function computeDesignSystemFilterCounts(
     if (matchesDesignSystemFilters(item, withoutStyle, query)) {
       const hay = itemStyleHaystack(item);
       for (const opt of DESIGN_SYSTEM_STYLE_SPECS) {
-        if (matchesKeywords(hay, opt.keywords)) {
+        if ((tax?.style?.includes(opt.id) ?? false) || matchesKeywords(hay, opt.keywords)) {
           style[opt.id] = (style[opt.id] ?? 0) + 1;
         }
       }
@@ -478,13 +499,16 @@ export function computeDesignSystemFilterCounts(
     if (matchesDesignSystemFilters(item, withoutLayout, query)) {
       const hay = itemLayoutHaystack(item);
       for (const opt of DESIGN_SYSTEM_LAYOUT_SPECS) {
-        if (matchesKeywords(hay, opt.keywords)) {
+        if (tax?.layout === opt.id || matchesKeywords(hay, opt.keywords)) {
           layout[opt.id] = (layout[opt.id] ?? 0) + 1;
         }
       }
     }
     if (matchesDesignSystemFilters(item, withoutFont, query)) {
-      const fs = classifyDesignSystemFont(item.displayFont);
+      const fs =
+        tax?.fontStyle && tax.fontStyle !== "mono"
+          ? tax.fontStyle
+          : classifyDesignSystemFont(item.displayFont);
       fontStyle[fs] = (fontStyle[fs] ?? 0) + 1;
     }
   }

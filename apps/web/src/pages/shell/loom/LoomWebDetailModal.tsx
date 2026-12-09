@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
 import { loomInspirationApi } from "../../../lib/loom/loom-api-client";
 
 function extractHostname(url?: string): string {
@@ -61,6 +62,7 @@ export function LoomWebDetailModal({
   const [videoFailed, setVideoFailed] = useState(false);
   const [hdMode, setHdMode] = useState(false);
   const [imgStatus, setImgStatus] = useState<"loading" | "loaded" | "error">("loading");
+  const [useFallbackImg, setUseFallbackImg] = useState(false);
   const [imgRetryKey, setImgRetryKey] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -70,6 +72,7 @@ export function LoomWebDetailModal({
     setVideoFailed(false);
     setHdMode(false);
     setImgStatus("loading");
+    setUseFallbackImg(false);
     setImgRetryKey(0);
   }, [item?.id]);
 
@@ -128,13 +131,15 @@ export function LoomWebDetailModal({
 
   if (!item || typeof document === "undefined") return null;
 
+  const imgSources = resolveGalleryImageSources(item.thumbnailUrl);
+  const resolvedThumbUrl = useFallbackImg ? imgSources.fallback : imgSources.primary;
   const host = extractHostname(item.liveUrl || item.detailUrl);
   const copyTargetUrl = item.liveUrl || item.detailUrl || item.thumbnailUrl;
   const sourceOpenUrl = item.detailUrl || item.liveUrl;
   const imgSrc =
     imgRetryKey > 0
-      ? `${item.thumbnailUrl}${item.thumbnailUrl.includes("?") ? "&" : "?"}retry=${imgRetryKey}`
-      : item.thumbnailUrl;
+      ? `${resolvedThumbUrl}${resolvedThumbUrl.includes("?") ? "&" : "?"}retry=${imgRetryKey}`
+      : resolvedThumbUrl;
 
   const handleCopyUrl = async () => {
     try {
@@ -166,7 +171,7 @@ export function LoomWebDetailModal({
                 ref={videoRef}
                 key={item.id}
                 src={videoSrc}
-                poster={item.thumbnailUrl}
+                poster={resolvedThumbUrl}
                 autoPlay
                 loop
                 muted
@@ -236,7 +241,17 @@ export function LoomWebDetailModal({
                   alt={item.title}
                   referrerPolicy="no-referrer"
                   onLoad={() => setImgStatus("loaded")}
-                  onError={() => setImgStatus("error")}
+                  onError={() => {
+                    if (
+                      !useFallbackImg &&
+                      imgSources.fallback &&
+                      imgSources.fallback !== imgSources.primary
+                    ) {
+                      setUseFallbackImg(true);
+                      return;
+                    }
+                    setImgStatus("error");
+                  }}
                   className={
                     imgStatus === "error"
                       ? "hidden"

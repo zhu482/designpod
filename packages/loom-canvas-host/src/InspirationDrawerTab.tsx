@@ -1,0 +1,2039 @@
+import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import type {
+  InspirationCanvasDragPayload,
+  InspirationCanvasDropDetail,
+  PromptGalleryFacetValue,
+  PromptGalleryListItem,
+  WebInspirationItem,
+} from "@loom/contracts/inspiration";
+import {
+  dispatchLoomToast,
+  INSPIRATION_DRAG_MIME,
+  INSPIRATION_DROP_EVENT,
+  PROMPT_GALLERY_PURPOSE_BUCKETS,
+  PROMPT_GALLERY_STYLE_BUCKETS,
+} from "@loom/contracts";
+import {
+  Bookmark,
+  BookmarkPlus,
+  Check,
+  ChevronDown,
+  Copy,
+  Globe,
+  Image as ImageIcon,
+  LoaderCircle,
+  Palette,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  Shuffle,
+  Sparkles,
+  X,
+} from "lucide-react";
+import React from "react";
+import { createPortal } from "react-dom";
+import { isZhLocale, pickLocaleText } from "./locale-utils";
+import type { LoomCanvasBackend } from "./types";
+
+export type InspirationDrawerChannel = "visual" | "web" | "brand" | "design-system";
+
+export interface InspirationDrawerTabProps {
+  active: boolean;
+  agentId: string;
+  projectId?: string | undefined;
+  locale?: string | null;
+  backend: LoomCanvasBackend;
+  onNotice: (message: string | null) => void;
+  onFilesMutated?: () => void;
+}
+
+interface UnifiedInspirationCardItem {
+  readonly id: string;
+  readonly channel: "visual" | "web" | "brand";
+  readonly title: string;
+  readonly subtitle: string;
+  readonly thumbUrl: string;
+  readonly originalUrl: string;
+  readonly fallbackUrl?: string | undefined;
+  readonly videoUrl?: string | undefined;
+  readonly aspectRatioNum: number;
+  readonly aspectLabel: string;
+  readonly liveUrl?: string | undefined;
+  readonly prompt?: string | undefined;
+  readonly description?: string | undefined;
+  readonly purpose?: string | undefined;
+  readonly style?: string | undefined;
+  readonly tags: readonly string[];
+  readonly itemId?: string | undefined;
+  readonly itemType?: number | undefined;
+  readonly sourceLabel: string;
+}
+
+type HoverPreviewTarget =
+  | { readonly kind: "media"; readonly item: UnifiedInspirationCardItem }
+  | { readonly kind: "design-system"; readonly ds: DesignSystemAssetSummary };
+
+interface HoverPreviewState {
+  readonly target: HoverPreviewTarget;
+  readonly left: number;
+  readonly top: number;
+}
+
+interface PillFilterOption {
+  readonly value: string;
+  readonly label: string;
+  readonly count?: number | undefined;
+}
+
+const PREVIEW_OPEN_DELAY_MS = 140;
+const PREVIEW_SWITCH_DELAY_MS = 30;
+const PREVIEW_HIDE_DELAY_MS = 150;
+const PREVIEW_VIDEO_DELAY_MS = 180;
+const PAGE_SIZE = 24;
+
+function extensionFromMime(mimeType: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes("png")) return "png";
+  if (lower.includes("webp")) return "webp";
+  if (lower.includes("gif")) return "gif";
+  return "jpg";
+}
+
+function parseAspectInfo(
+  raw: string | null | undefined,
+  fallbackNum: number,
+  fallbackLabel: string,
+): { num: number; label: string } {
+  if (!raw) return { num: fallbackNum, label: fallbackLabel };
+  const match = raw.trim().match(/^(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)$/);
+  if (!match) return { num: fallbackNum, label: fallbackLabel };
+  const w = Number.parseFloat(match[1]!);
+  const h = Number.parseFloat(match[2]!);
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+    return { num: fallbackNum, label: fallbackLabel };
+  }
+  return {
+    num: Math.min(1.85, Math.max(0.62, w / h)),
+    label: `${match[1]}:${match[2]}`,
+  };
+}
+
+function resolveWebAspectInfo(item: WebInspirationItem): { num: number; label: string } {
+  const suffix = item.previewVideoUrl || item.videoUrl ? "MP4" : item.liveUrl ? "LIVE" : "HD";
+  if (
+    typeof item.imageWidth === "number" &&
+    typeof item.imageHeight === "number" &&
+    item.imageWidth > 0 &&
+    item.imageHeight > 0
+  ) {
+    const raw = item.imageWidth / item.imageHeight;
+    const minRatio = item.platform === "mobile" ? 0.58 : 0.72;
+    const clamped = Math.min(1.85, Math.max(minRatio, raw));
+    const ratioTag =
+      raw < 0.72 ? "9:16" : raw < 0.92 ? "3:4" : raw < 1.15 ? "1:1" : raw < 1.48 ? "4:3" : "16:9";
+    return { num: clamped, label: `${ratioTag} · ${suffix}` };
+  }
+  return item.platform === "mobile"
+    ? { num: 0.68, label: `9:16 · ${suffix}` }
+    : { num: 1.38, label: `4:3 · ${suffix}` };
+}
+
+function normalizeVisualItem(
+  item: PromptGalleryListItem,
+  resolveImg?: (raw: string | null | undefined) => string,
+): UnifiedInspirationCardItem {
+  const thumbUrl = resolveImg ? resolveImg(item.thumbnailUrl) : item.thumbnailUrl || "";
+  const title = item.title?.trim() || item.prompt?.slice(0, 48).trim() || item.source;
+  const aspect = parseAspectInfo(item.aspect, 0.85, "3:4");
+  return {
+    id: item.id,
+    channel: "visual",
+    title,
+    subtitle: item.style || item.purpose || item.source,
+    thumbUrl,
+    originalUrl: item.thumbnailUrl || thumbUrl,
+    aspectRatioNum: aspect.num,
+    aspectLabel: `${aspect.label} · HD`,
+    prompt: item.prompt?.trim() || undefined,
+    purpose: item.purpose,
+    style: item.style,
+    tags: item.tags,
+    itemId: item.source === "jimeng" ? item.id.replace(/^jimeng:/, "") : undefined,
+    itemType: item.itemType,
+    sourceLabel: item.source,
+  };
+}
+
+function normalizeWebOrBrandItem(
+  item: WebInspirationItem,
+  channel: "web" | "brand",
+  resolveVideo?: (raw?: string | null) => string | undefined,
+): UnifiedInspirationCardItem {
+  const rawVideo = item.previewVideoUrl || item.videoUrl;
+  const aspect = resolveWebAspectInfo(item);
+  return {
+    id: `${channel}:${item.id}`,
+    channel,
+    title: item.title || item.sourceName,
+    subtitle: item.category || item.styles[0] || item.sourceName,
+    thumbUrl: item.thumbnailUrl,
+    originalUrl: item.thumbnailUrl,
+    videoUrl: rawVideo ? (resolveVideo ? resolveVideo(rawVideo) : rawVideo) : undefined,
+    aspectRatioNum: aspect.num,
+    aspectLabel: aspect.label,
+    liveUrl: item.liveUrl,
+    description: item.description,
+    style: item.styles[0],
+    tags: item.tags,
+    sourceLabel: item.sourceName || channel,
+  };
+}
+
+function buildDesignSystemSnapshot(ds: DesignSystemAssetSummary) {
+  return {
+    id: ds.id,
+    name: ds.name,
+    description: ds.description,
+    displayFont: ds.displayFont,
+    bodyFont: ds.bodyFont,
+    previewSwatches: ds.previewSwatches,
+    ...(ds.previewTheme ? { previewTheme: ds.previewTheme } : {}),
+    ...(ds.coverImageUrl ? { coverImageUrl: ds.coverImageUrl } : {}),
+    ...(ds.liveUrl ? { liveUrl: ds.liveUrl } : {}),
+  };
+}
+
+/**
+ * Deterministic shortest-column masonry allocator.
+ * Eliminates CSS Grid row-height voids AND avoids CSS multi-column reflow jumps on infinite-scroll append.
+ */
+export function distributeMasonryColumns<T extends { readonly aspectRatioNum: number }>(
+  items: readonly T[],
+  columnCount: number,
+): T[][] {
+  const count = Math.max(1, columnCount);
+  const columns: T[][] = Array.from({ length: count }, () => []);
+  const heights = new Array<number>(count).fill(0);
+  for (const item of items) {
+    let shortestIdx = 0;
+    for (let i = 1; i < count; i += 1) {
+      if (heights[i]! < heights[shortestIdx]!) shortestIdx = i;
+    }
+    columns[shortestIdx]!.push(item);
+    // Relative height = 1 / aspectRatio + caption + gap weight
+    const estHeight = 1 / Math.max(0.5, item.aspectRatioNum) + 0.24;
+    heights[shortestIdx] = heights[shortestIdx]! + estHeight;
+  }
+  return columns;
+}
+
+/**
+ * Shared drop listener registered by LoomCanvasHost entrypoints so dragging an
+ * inspiration card or design system from the drawer onto the canvas creates the
+ * card right at the drop coordinates.
+ */
+export function registerInspirationDropListener(params: {
+  agentId: string;
+  projectId?: string | undefined;
+  locale?: string | null;
+  backend: LoomCanvasBackend;
+  onFilesMutated?: (() => void) | undefined;
+}): () => void {
+  const { agentId, projectId, locale, backend, onFilesMutated } = params;
+  const zh = isZhLocale(locale);
+  const handleInspirationDrop = (event: Event) => {
+    const detail = (event as CustomEvent<InspirationCanvasDropDetail | undefined>).detail;
+    const payload = detail?.payload;
+    if (!payload || payload.projectId !== agentId) return;
+
+    if (payload.kind === "design-system") {
+      void (async () => {
+        const full = backend.getDesignSystem
+          ? await backend.getDesignSystem(payload.designSystemId).catch(() => null)
+          : null;
+        window.dispatchEvent(
+          new CustomEvent("loom:browser-spawn-design-system", {
+            detail: {
+              designSystemId: payload.designSystemId,
+              title: payload.name,
+              markdown: full?.markdown ?? "",
+              snapshot: {
+                id: payload.designSystemId,
+                name: payload.name,
+                description: payload.description ?? "",
+                displayFont: payload.displayFont ?? "",
+                bodyFont: payload.bodyFont ?? "",
+                previewSwatches: payload.previewSwatches ?? [],
+                ...(payload.previewTheme ? { previewTheme: payload.previewTheme } : {}),
+                ...(payload.coverImageUrl ? { coverImageUrl: payload.coverImageUrl } : {}),
+                ...(payload.liveUrl ? { liveUrl: payload.liveUrl } : {}),
+              },
+              x: detail.x,
+              y: detail.y,
+            },
+          }),
+        );
+        dispatchLoomToast({
+          tone: "success",
+          message: zh
+            ? `已将设计规范「${payload.name}」放到画布`
+            : `Placed design system "${payload.name}" on canvas`,
+        });
+      })();
+      return;
+    }
+
+    if (!backend.addInspirationToCanvas) return;
+    void backend
+      .addInspirationToCanvas({
+        agentId,
+        projectId,
+        url: payload.url,
+        fallbackUrl: payload.fallbackUrl,
+        cardKind: payload.cardKind,
+        browserUrl: payload.browserUrl,
+        itemId: payload.itemId,
+        itemType: payload.itemType,
+        title: payload.title,
+        prompt: payload.prompt,
+        source: payload.source,
+        x: detail.x,
+        y: detail.y,
+      })
+      .then(() => {
+        onFilesMutated?.();
+        window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+        dispatchLoomToast({
+          tone: "success",
+          message: zh ? `已将「${payload.title}」放到画布` : `Placed "${payload.title}" on canvas`,
+        });
+      })
+      .catch((err) => {
+        dispatchLoomToast({
+          tone: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : zh
+                ? "放到画布失败"
+                : "Failed to add to canvas",
+        });
+      });
+  };
+  window.addEventListener(INSPIRATION_DROP_EVENT, handleInspirationDrop);
+  return () => window.removeEventListener(INSPIRATION_DROP_EVENT, handleInspirationDrop);
+}
+
+/**
+ * Ethereal Mist Tag-Cloud Filter Popover: replaces narrow vertical dropdown lists
+ * with a clean multi-column pill cloud that fits all categories/styles at a glance.
+ */
+const InspirationFilterPopover = React.memo(function InspirationFilterPopover({
+  label,
+  value,
+  options,
+  resetLabel,
+  onChange,
+  ariaLabel,
+  testId,
+}: {
+  label: string;
+  value: string;
+  options: readonly PillFilterOption[];
+  resetLabel: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  testId?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [pos, setPos] = React.useState<{ left: number; top: number; width: number }>({
+    left: 0,
+    top: 0,
+    width: 286,
+  });
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  const selected = options.find((opt) => opt.value === value) ?? options[0];
+  const isActive = value !== "all";
+
+  const updatePos = React.useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const sidebar = el.closest<HTMLElement>(".loom-assets-sidebar");
+    const sidebarRect = sidebar?.getBoundingClientRect();
+    const panelWidth = Math.min(312, Math.max(264, (sidebarRect?.width ?? 304) - 16));
+    const preferredLeft = sidebarRect ? sidebarRect.left + 8 : rect.left;
+    const left = Math.max(8, Math.min(preferredLeft, window.innerWidth - panelWidth - 8));
+    const estHeight = 280;
+    const top =
+      rect.bottom + 6 + estHeight > window.innerHeight
+        ? Math.max(8, rect.top - estHeight - 6)
+        : rect.bottom + 6;
+    setPos({ left, top, width: panelWidth });
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    updatePos();
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const onViewport = () => setOpen(false);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onViewport);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onViewport);
+    };
+  }, [open, updatePos]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`loom-filter-trigger${open ? " is-open" : ""}${isActive ? " is-active" : ""}`}
+        aria-label={ariaLabel}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-testid={testId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="loom-filter-trigger-label">{selected?.label ?? label}</span>
+        <ChevronDown size={11} className="loom-filter-trigger-chevron" aria-hidden="true" />
+      </button>
+      {open && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={menuRef}
+              className="loom-insp-filter-popover"
+              role="dialog"
+              aria-label={ariaLabel}
+              style={{ left: pos.left, top: pos.top, width: pos.width }}
+            >
+              <div className="loom-insp-filter-popover-head">
+                <span>{label}</span>
+                {isActive ? (
+                  <button
+                    type="button"
+                    className="loom-insp-filter-reset"
+                    onClick={() => {
+                      onChange("all");
+                      setOpen(false);
+                    }}
+                  >
+                    {resetLabel}
+                  </button>
+                ) : null}
+              </div>
+              <div className="loom-insp-filter-cloud">
+                {options.map((opt) => {
+                  const activeOpt = opt.value === value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`loom-insp-filter-chip${activeOpt ? " is-active" : ""}`}
+                      onClick={() => {
+                        onChange(opt.value);
+                        setOpen(false);
+                      }}
+                    >
+                      <span>{opt.label}</span>
+                      {typeof opt.count === "number" && opt.count > 0 ? (
+                        <span className="loom-insp-filter-chip-count">{opt.count}</span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+});
+
+const InspirationMediaCard = React.memo(function InspirationMediaCard({
+  item,
+  agentId,
+  busy,
+  isBroken,
+  canSaveToLibrary,
+  t,
+  onBroken,
+  onAddToCanvas,
+  onCiteToAi,
+  onSaveToLibrary,
+  onShowPreview,
+  onHidePreview,
+  onClearPreview,
+}: {
+  item: UnifiedInspirationCardItem;
+  agentId: string;
+  busy: boolean;
+  isBroken: boolean;
+  canSaveToLibrary: boolean;
+  t: (zhText: string, enText: string) => string;
+  onBroken: (id: string) => void;
+  onAddToCanvas: (item: UnifiedInspirationCardItem, cardKind?: "image" | "browser") => void;
+  onCiteToAi: (item: UnifiedInspirationCardItem) => void;
+  onSaveToLibrary: (item: UnifiedInspirationCardItem) => void;
+  onShowPreview: (target: HoverPreviewTarget, anchor: HTMLElement) => void;
+  onHidePreview: () => void;
+  onClearPreview: () => void;
+}) {
+  return (
+    <article
+      className={`loom-insp-card${busy ? " is-busy" : ""}`}
+      data-testid={`inspiration-card-${item.id}`}
+      draggable
+      onDragStart={(event) => {
+        onClearPreview();
+        event.dataTransfer.effectAllowed = "copy";
+        const payload: InspirationCanvasDragPayload = {
+          kind: "media",
+          projectId: agentId,
+          url: item.originalUrl,
+          ...(item.fallbackUrl ? { fallbackUrl: item.fallbackUrl } : {}),
+          cardKind: "image",
+          ...(item.liveUrl ? { browserUrl: item.liveUrl } : {}),
+          ...(item.itemId ? { itemId: item.itemId } : {}),
+          ...(item.itemType !== undefined ? { itemType: item.itemType } : {}),
+          title: item.title,
+          ...(item.prompt || item.description ? { prompt: item.prompt || item.description } : {}),
+          source: item.sourceLabel,
+        };
+        event.dataTransfer.setData(INSPIRATION_DRAG_MIME, JSON.stringify(payload));
+        event.dataTransfer.setData("text/plain", item.title);
+      }}
+      onMouseEnter={(e) => onShowPreview({ kind: "media", item }, e.currentTarget)}
+      onMouseLeave={onHidePreview}
+      onClick={() => onAddToCanvas(item, "image")}
+    >
+      <div
+        className="loom-insp-card-media"
+        style={{ aspectRatio: String(item.aspectRatioNum) }}
+      >
+        {isBroken ? (
+          <div className="loom-insp-card-fallback">
+            <ImageIcon size={18} strokeWidth={1.5} />
+          </div>
+        ) : (
+          <img
+            src={item.thumbUrl}
+            alt={item.title}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            referrerPolicy="no-referrer"
+            onError={() => onBroken(item.id)}
+          />
+        )}
+
+        {item.videoUrl ? (
+          <span className="loom-insp-video-badge" aria-hidden="true">
+            <Play size={10} fill="currentColor" />
+          </span>
+        ) : null}
+
+        {busy ? (
+          <div className="loom-insp-card-busy" aria-hidden="true">
+            <LoaderCircle size={18} className="is-spinning" />
+          </div>
+        ) : (
+          <div
+            className="loom-insp-card-actions"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            {item.channel === "web" && item.liveUrl && /^https?:\/\//i.test(item.liveUrl) ? (
+              <button
+                type="button"
+                className="loom-insp-action-btn"
+                title={t("以网页卡放到画布", "Add live webpage card")}
+                aria-label={t("以网页卡放到画布", "Add live webpage card")}
+                onClick={() => onAddToCanvas(item, "browser")}
+              >
+                <Globe size={12.5} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="loom-insp-action-btn"
+              title={t("引用给 AI", "Cite in chat")}
+              aria-label={t("引用给 AI", "Cite in chat")}
+              onClick={() => onCiteToAi(item)}
+            >
+              <Sparkles size={12.5} />
+            </button>
+            {canSaveToLibrary ? (
+              <button
+                type="button"
+                className="loom-insp-action-btn"
+                title={t("存到资料库", "Save to library")}
+                aria-label={t("存到资料库", "Save to library")}
+                onClick={() => onSaveToLibrary(item)}
+              >
+                <BookmarkPlus size={12.5} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="loom-insp-action-btn is-primary"
+              title={t("放到画布并定位", "Add to canvas")}
+              aria-label={t("放到画布并定位", "Add to canvas")}
+              onClick={() => onAddToCanvas(item, "image")}
+            >
+              <Plus size={13} />
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="loom-insp-card-caption">
+        <span className="loom-insp-card-title">{item.title}</span>
+      </div>
+    </article>
+  );
+});
+
+const InspirationDesignSystemCard = React.memo(function InspirationDesignSystemCard({
+  ds,
+  agentId,
+  busy,
+  t,
+  onAddToCanvas,
+  onCiteToAi,
+  onShowPreview,
+  onHidePreview,
+  onClearPreview,
+}: {
+  ds: DesignSystemAssetSummary;
+  agentId: string;
+  busy: boolean;
+  t: (zhText: string, enText: string) => string;
+  onAddToCanvas: (ds: DesignSystemAssetSummary) => void;
+  onCiteToAi: (ds: DesignSystemAssetSummary) => void;
+  onShowPreview: (target: HoverPreviewTarget, anchor: HTMLElement) => void;
+  onHidePreview: () => void;
+  onClearPreview: () => void;
+}) {
+  const dots = ds.previewTheme?.dots?.length
+    ? ds.previewTheme.dots.slice(0, 5)
+    : ds.previewSwatches.slice(0, 5).map((s) => s.value);
+  const bg = ds.previewTheme?.background || "var(--openbot-bg-grouped)";
+
+  return (
+    <article
+      className={`loom-insp-ds-card${busy ? " is-busy" : ""}`}
+      data-testid={`inspiration-card-${ds.id}`}
+      draggable
+      onDragStart={(event) => {
+        onClearPreview();
+        event.dataTransfer.effectAllowed = "copy";
+        const payload: InspirationCanvasDragPayload = {
+          kind: "design-system",
+          projectId: agentId,
+          designSystemId: ds.id,
+          name: ds.name,
+          description: ds.description,
+          displayFont: ds.displayFont,
+          bodyFont: ds.bodyFont,
+          previewSwatches: ds.previewSwatches,
+          previewTheme: ds.previewTheme,
+          coverImageUrl: ds.coverImageUrl,
+          liveUrl: ds.liveUrl,
+        };
+        event.dataTransfer.setData(INSPIRATION_DRAG_MIME, JSON.stringify(payload));
+        event.dataTransfer.setData("text/plain", ds.name);
+      }}
+      onMouseEnter={(e) => onShowPreview({ kind: "design-system", ds }, e.currentTarget)}
+      onMouseLeave={onHidePreview}
+      onClick={() => onAddToCanvas(ds)}
+    >
+      <div className="loom-insp-ds-swatch-bar" style={{ background: bg }}>
+        {ds.coverImageUrl ? (
+          <img src={ds.coverImageUrl} alt={ds.name} draggable={false} loading="lazy" />
+        ) : (
+          <div className="loom-insp-ds-dots">
+            {dots.map((color, idx) => (
+              <span key={`${color}-${idx}`} style={{ background: color }} />
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="loom-insp-ds-body">
+        <div className="loom-insp-ds-title">{ds.name}</div>
+        <div className="loom-insp-ds-meta">
+          {ds.isPreset ? t("官方预设", "Preset") : t("自定义", "Custom")}
+          {ds.displayFont ? ` · ${ds.displayFont}` : ""}
+        </div>
+      </div>
+      <div className="loom-insp-ds-actions" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          className="loom-assets-action-btn"
+          title={t("引用给 AI", "Cite in chat")}
+          aria-label={t("引用给 AI", "Cite in chat")}
+          onClick={() => onCiteToAi(ds)}
+        >
+          <Sparkles size={13} />
+        </button>
+        <button
+          type="button"
+          className="loom-assets-action-btn"
+          title={t("放到画布并定位", "Add to canvas")}
+          aria-label={t("放到画布并定位", "Add to canvas")}
+          disabled={busy}
+          onClick={() => onAddToCanvas(ds)}
+        >
+          {busy ? <LoaderCircle size={13} className="is-spinning" /> : <Plus size={14} />}
+        </button>
+      </div>
+    </article>
+  );
+});
+
+interface InspirationHoverLayerHandle {
+  show: (target: HoverPreviewTarget, anchor: HTMLElement) => void;
+  hide: () => void;
+  clear: () => void;
+  setScrolling: (active: boolean) => void;
+}
+
+const InspirationHoverLayer = React.memo(
+  React.forwardRef<
+    InspirationHoverLayerHandle,
+    {
+      canSaveToLibrary: boolean;
+      bookmarkedIds: ReadonlySet<string>;
+      t: (zhText: string, enText: string) => string;
+      onAddMediaToCanvas: (item: UnifiedInspirationCardItem, cardKind?: "image" | "browser") => void;
+      onSaveMediaToLibrary: (item: UnifiedInspirationCardItem) => void;
+      onCiteMediaToAi: (item: UnifiedInspirationCardItem) => void;
+      onAddDesignSystemToCanvas: (ds: DesignSystemAssetSummary) => void;
+      onCiteDesignSystemToAi: (ds: DesignSystemAssetSummary) => void;
+    }
+  >(function InspirationHoverLayer(
+    {
+      canSaveToLibrary,
+      bookmarkedIds,
+      t,
+      onAddMediaToCanvas,
+      onSaveMediaToLibrary,
+      onCiteMediaToAi,
+      onAddDesignSystemToCanvas,
+      onCiteDesignSystemToAi,
+    },
+    ref,
+  ) {
+    const [hoverPreview, setHoverPreview] = React.useState<HoverPreviewState | null>(null);
+    const [copiedId, setCopiedId] = React.useState<string | null>(null);
+    const [videoReadyId, setVideoReadyId] = React.useState<string | null>(null);
+
+    const openRef = React.useRef(false);
+    openRef.current = hoverPreview !== null;
+    const scrollingRef = React.useRef(false);
+    const showTimerRef = React.useRef<number | null>(null);
+    const hideTimerRef = React.useRef<number | null>(null);
+    const copiedTimerRef = React.useRef<number | null>(null);
+
+    const clearTimers = React.useCallback(() => {
+      if (showTimerRef.current !== null) {
+        window.clearTimeout(showTimerRef.current);
+        showTimerRef.current = null;
+      }
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    }, []);
+
+    React.useEffect(() => {
+      return () => {
+        clearTimers();
+        if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+      };
+    }, [clearTimers]);
+
+    // Defer remote MP4 decoding until cursor rests on the card so sweeping never stalls GPU/network.
+    const activeMediaId =
+      hoverPreview?.target.kind === "media" && hoverPreview.target.item.videoUrl
+        ? hoverPreview.target.item.id
+        : null;
+    React.useEffect(() => {
+      if (!activeMediaId) {
+        setVideoReadyId(null);
+        return;
+      }
+      setVideoReadyId(null);
+      const timer = window.setTimeout(() => {
+        setVideoReadyId(activeMediaId);
+      }, PREVIEW_VIDEO_DELAY_MS);
+      return () => window.clearTimeout(timer);
+    }, [activeMediaId]);
+
+    const scheduleHide = React.useCallback(() => {
+      clearTimers();
+      hideTimerRef.current = window.setTimeout(() => {
+        setHoverPreview(null);
+      }, PREVIEW_HIDE_DELAY_MS);
+    }, [clearTimers]);
+
+    React.useImperativeHandle(
+      ref,
+      () => ({
+        show(target, anchor) {
+          if (scrollingRef.current) return;
+          clearTimers();
+          const delay = openRef.current ? PREVIEW_SWITCH_DELAY_MS : PREVIEW_OPEN_DELAY_MS;
+          showTimerRef.current = window.setTimeout(() => {
+            if (scrollingRef.current || !anchor.isConnected) return;
+            const rect = anchor.getBoundingClientRect();
+            const sidebarRect = anchor
+              .closest<HTMLElement>(".loom-assets-sidebar")
+              ?.getBoundingClientRect();
+            const anchorRight = sidebarRect ? sidebarRect.right : rect.right;
+            const anchorLeft = sidebarRect ? sidebarRect.left : rect.left;
+            const previewWidth = 316;
+            const previewHeight = 420;
+            const left =
+              anchorRight + 12 + previewWidth <= window.innerWidth
+                ? anchorRight + 12
+                : Math.max(12, anchorLeft - previewWidth - 12);
+            const top = Math.min(
+              Math.max(12, rect.top - 16),
+              Math.max(12, window.innerHeight - previewHeight - 12),
+            );
+            setHoverPreview({ target, left, top });
+          }, delay);
+        },
+        hide() {
+          scheduleHide();
+        },
+        clear() {
+          clearTimers();
+          setHoverPreview(null);
+        },
+        setScrolling(active) {
+          scrollingRef.current = active;
+          if (active) {
+            clearTimers();
+            setHoverPreview(null);
+          }
+        },
+      }),
+      [clearTimers, scheduleHide],
+    );
+
+    const handleCopyPrompt = React.useCallback((item: UnifiedInspirationCardItem) => {
+      const text = item.prompt || item.description || item.title;
+      if (!text) return;
+      void navigator.clipboard?.writeText(text).catch(() => undefined);
+      setCopiedId(item.id);
+      if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedId((cur) => (cur === item.id ? null : cur));
+      }, 1400);
+    }, []);
+
+    if (!hoverPreview || typeof document === "undefined") return null;
+
+    return createPortal(
+      hoverPreview.target.kind === "media"
+        ? (() => {
+            const item = hoverPreview.target.item;
+            const isSaved = bookmarkedIds.has(item.id);
+            const isCopied = copiedId === item.id;
+            const showVideo = Boolean(item.videoUrl) && videoReadyId === item.id;
+            const secondaryTag =
+              item.tags[0] ||
+              item.style ||
+              (item.prompt
+                ? t("提示词", "Prompt")
+                : item.liveUrl
+                  ? t("实时网页", "Live site")
+                  : "");
+            const copyText = item.prompt || item.description;
+            return (
+              <article
+                className="loom-insp-hover-card"
+                data-testid="loom-insp-hover-card"
+                style={{ left: hoverPreview.left, top: hoverPreview.top }}
+                onMouseEnter={clearTimers}
+                onMouseLeave={scheduleHide}
+              >
+                <div className="loom-insp-hover-media-wrap">
+                  <div className="loom-insp-hover-media">
+                    {showVideo && item.videoUrl ? (
+                      <video
+                        src={item.videoUrl}
+                        poster={item.thumbUrl}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                      />
+                    ) : (
+                      <img src={item.thumbUrl} alt={item.title} referrerPolicy="no-referrer" />
+                    )}
+                    <div className="loom-insp-hover-scrim" aria-hidden="true" />
+                    {item.subtitle ? (
+                      <div className="loom-insp-hover-cat-pill">
+                        <span className="loom-insp-dot is-apricot" aria-hidden="true" />
+                        <span>{item.subtitle}</span>
+                      </div>
+                    ) : null}
+                    <div className="loom-insp-hover-spec-pill">{item.aspectLabel}</div>
+                  </div>
+                </div>
+
+                <div className="loom-insp-hover-body">
+                  <div className="loom-insp-hover-header">
+                    <h3 className="loom-insp-hover-title">{item.title}</h3>
+                    <div className="loom-insp-hover-pills">
+                      <span className="loom-insp-hover-source-pill">
+                        <span className="loom-insp-dot is-lavender" aria-hidden="true" />
+                        <span>{item.sourceLabel}</span>
+                      </span>
+                      {secondaryTag ? (
+                        <span className="loom-insp-hover-tag-pill">{secondaryTag}</span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {copyText ? <p className="loom-insp-hover-desc">{copyText}</p> : null}
+
+                  <div className="loom-insp-hover-footer">
+                    <div className="loom-insp-hover-footer-left">
+                      {canSaveToLibrary ? (
+                        <button
+                          type="button"
+                          className={`loom-insp-hover-icon-btn${isSaved ? " is-active" : ""}`}
+                          title={t("收藏到资料库", "Save to library")}
+                          aria-label={t("收藏到资料库", "Save to library")}
+                          onClick={() => onSaveMediaToLibrary(item)}
+                        >
+                          {isSaved ? (
+                            <Bookmark size={15} fill="currentColor" />
+                          ) : (
+                            <BookmarkPlus size={15} />
+                          )}
+                        </button>
+                      ) : null}
+                      {item.prompt ? (
+                        <button
+                          type="button"
+                          className="loom-insp-hover-ghost-btn"
+                          onClick={() => handleCopyPrompt(item)}
+                        >
+                          {isCopied ? <Check size={13.5} /> : <Copy size={13.5} />}
+                          <span>
+                            {isCopied ? t("已复制", "Copied") : t("复制提示词", "Copy prompt")}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="loom-insp-hover-ghost-btn"
+                          onClick={() => onCiteMediaToAi(item)}
+                        >
+                          <Sparkles size={13.5} />
+                          <span>{t("引用给 AI", "Cite to AI")}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="loom-insp-hover-primary-btn"
+                      onClick={() => onAddMediaToCanvas(item, "image")}
+                    >
+                      <Plus size={14} />
+                      <span>{t("放入画布", "Add to canvas")}</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })()
+        : (() => {
+            const ds = hoverPreview.target.ds;
+            const theme = ds.previewTheme;
+            const swatches = ds.previewSwatches.slice(0, 6);
+            const dots = theme?.dots?.length
+              ? theme.dots.slice(0, 5)
+              : swatches.map((s) => s.value);
+            return (
+              <article
+                className="loom-insp-hover-card"
+                data-testid="loom-insp-hover-ds-card"
+                style={{ left: hoverPreview.left, top: hoverPreview.top }}
+                onMouseEnter={clearTimers}
+                onMouseLeave={scheduleHide}
+              >
+                <div className="loom-insp-hover-media-wrap">
+                  {ds.coverImageUrl ? (
+                    <div className="loom-insp-hover-media">
+                      <img src={ds.coverImageUrl} alt={ds.name} referrerPolicy="no-referrer" />
+                      <div className="loom-insp-hover-scrim" aria-hidden="true" />
+                      <div className="loom-insp-hover-cat-pill">
+                        <span className="loom-insp-dot is-apricot" aria-hidden="true" />
+                        <span>
+                          {ds.isPreset ? t("官方预设", "Preset") : t("自定义规范", "Custom")}
+                        </span>
+                      </div>
+                      {typeof ds.auditScore === "number" ? (
+                        <div className="loom-insp-hover-spec-pill">{ds.auditScore} PTS</div>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div
+                      className="loom-insp-hover-ds-stage"
+                      style={{
+                        background: theme?.background || "#F5F5F7",
+                        color: theme?.ink || "#141518",
+                        borderColor: theme?.border || "rgba(20, 21, 24, 0.08)",
+                      }}
+                    >
+                      <div className="loom-insp-hover-ds-stage-top">
+                        <span
+                          className="loom-insp-hover-ds-specimen"
+                          style={{ fontFamily: ds.displayFont || undefined }}
+                        >
+                          Aa
+                        </span>
+                        <span
+                          className="loom-insp-hover-ds-cta-mock"
+                          style={{
+                            background: theme?.primary || "#141518",
+                            color: theme?.onPrimary || "#FFFFFF",
+                          }}
+                        >
+                          {ds.isPreset ? t("官方预设", "Preset") : t("自定义", "Custom")}
+                        </span>
+                      </div>
+                      <div
+                        className="loom-insp-hover-ds-surface-mock"
+                        style={{
+                          background: theme?.surface || "#FFFFFF",
+                          borderColor: theme?.border || "rgba(20, 21, 24, 0.08)",
+                        }}
+                      >
+                        <div className="loom-insp-hover-ds-swatch-strip">
+                          {dots.map((hex, i) => (
+                            <span key={`${hex}-${i}`} style={{ background: hex }} title={hex} />
+                          ))}
+                        </div>
+                        <span
+                          className="loom-insp-hover-ds-font-line"
+                          style={{ color: theme?.mutedInk || "#5B5E66" }}
+                        >
+                          {ds.displayFont || "System Sans"}
+                          {ds.bodyFont && ds.bodyFont !== ds.displayFont
+                            ? ` / ${ds.bodyFont}`
+                            : ""}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="loom-insp-hover-body">
+                  <div className="loom-insp-hover-header">
+                    <h3 className="loom-insp-hover-title">{ds.name}</h3>
+                    <div className="loom-insp-hover-pills">
+                      <span className="loom-insp-hover-source-pill">
+                        <span className="loom-insp-dot is-lavender" aria-hidden="true" />
+                        <span>{ds.displayFont || t("默认字体", "Default font")}</span>
+                      </span>
+                      {ds.tags[0] ? (
+                        <span className="loom-insp-hover-tag-pill">{ds.tags[0]}</span>
+                      ) : null}
+                      {typeof ds.auditScore === "number" && !ds.coverImageUrl ? (
+                        <span className="loom-insp-hover-tag-pill">{ds.auditScore} 分</span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {swatches.length > 0 ? (
+                    <div className="loom-insp-hover-swatches">
+                      {swatches.map((sw, idx) => (
+                        <span
+                          key={`${sw.key}-${idx}`}
+                          className="loom-insp-hover-swatch-chip"
+                          title={`${sw.label}: ${sw.value}`}
+                        >
+                          <span
+                            className="loom-insp-hover-swatch-dot"
+                            style={{ background: sw.value }}
+                          />
+                          <span>{sw.value}</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {ds.description ? <p className="loom-insp-hover-desc">{ds.description}</p> : null}
+
+                  <div className="loom-insp-hover-footer">
+                    <div className="loom-insp-hover-footer-left">
+                      <button
+                        type="button"
+                        className="loom-insp-hover-ghost-btn"
+                        onClick={() => onCiteDesignSystemToAi(ds)}
+                      >
+                        <Sparkles size={13.5} />
+                        <span>{t("引用给 AI", "Cite to AI")}</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="loom-insp-hover-primary-btn"
+                      onClick={() => onAddDesignSystemToCanvas(ds)}
+                    >
+                      <Plus size={14} />
+                      <span>{t("放入画布", "Add to canvas")}</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })(),
+      document.body,
+    );
+  }),
+);
+
+export function InspirationDrawerTab({
+  active,
+  agentId,
+  projectId,
+  locale,
+  backend,
+  onNotice,
+  onFilesMutated,
+}: InspirationDrawerTabProps) {
+  const zh = isZhLocale(locale);
+  const t = React.useCallback(
+    (zhText: string, enText: string) => pickLocaleText(locale, zhText, enText),
+    [locale],
+  );
+
+  const [visualEnabled, setVisualEnabled] = React.useState<boolean | null>(() =>
+    backend.searchInspirationGallery ? null : false,
+  );
+  const [channel, setChannel] = React.useState<InspirationDrawerChannel>(() => {
+    if (backend.searchInspirationGallery) return "visual";
+    if (backend.searchWebInspiration) return "web";
+    if (backend.searchBrandInspiration) return "brand";
+    return "design-system";
+  });
+
+  const [query, setQuery] = React.useState("");
+  const [debouncedQuery, setDebouncedQuery] = React.useState("");
+  const [seed, setSeed] = React.useState<number>(() => Math.floor(Math.random() * 100000));
+
+  // Channel filters
+  const [visualPurpose, setVisualPurpose] = React.useState<string>("all");
+  const [visualStyle, setVisualStyle] = React.useState<string>("all");
+  const [webCategory, setWebCategory] = React.useState<string>("all");
+  const [webStyle, setWebStyle] = React.useState<string>("all");
+  const [brandCategory, setBrandCategory] = React.useState<string>("all");
+  const [brandStyle, setBrandStyle] = React.useState<string>("all");
+  const [dsScope, setDsScope] = React.useState<"all" | "preset" | "custom">("all");
+
+  // Feed state
+  const [items, setItems] = React.useState<UnifiedInspirationCardItem[]>([]);
+  const [totalCount, setTotalCount] = React.useState<number | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [webHasMore, setWebHasMore] = React.useState(false);
+
+  const [visualPurposes, setVisualPurposes] = React.useState<readonly PromptGalleryFacetValue[]>(
+    () => PROMPT_GALLERY_PURPOSE_BUCKETS.map((value) => ({ value, count: 0 })),
+  );
+  const [visualStyles, setVisualStyles] = React.useState<readonly PromptGalleryFacetValue[]>(() =>
+    PROMPT_GALLERY_STYLE_BUCKETS.map((value) => ({ value, count: 0 })),
+  );
+  const [webCategories, setWebCategories] = React.useState<readonly PromptGalleryFacetValue[]>([]);
+  const [webStyles, setWebStyles] = React.useState<readonly PromptGalleryFacetValue[]>([]);
+  const [brandCategories, setBrandCategories] = React.useState<readonly PromptGalleryFacetValue[]>(
+    [],
+  );
+  const [brandStyles, setBrandStyles] = React.useState<readonly PromptGalleryFacetValue[]>([]);
+
+  const [designSystems, setDesignSystems] = React.useState<readonly DesignSystemAssetSummary[]>([]);
+  const [dsLoaded, setDsLoaded] = React.useState(false);
+
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [bookmarkedIds, setBookmarkedIds] = React.useState<Set<string>>(() => new Set());
+  const [brokenImages, setBrokenImages] = React.useState<Set<string>>(() => new Set());
+  const [columnCount, setColumnCount] = React.useState<number>(2);
+
+  const hoverLayerRef = React.useRef<InspirationHoverLayerHandle>(null);
+  const scrollElRef = React.useRef<HTMLDivElement>(null);
+  const sentinelRef = React.useRef<HTMLDivElement>(null);
+  const reqSeqRef = React.useRef(0);
+  const loadingMoreRef = React.useRef(false);
+  const itemsLengthRef = React.useRef(0);
+  itemsLengthRef.current = items.length;
+  const nextCursorRef = React.useRef<string | null>(null);
+  nextCursorRef.current = nextCursor;
+
+  const scrollIdleTimer = React.useRef<number | null>(null);
+
+  const clearPreviewNow = React.useCallback(() => {
+    hoverLayerRef.current?.clear();
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (scrollIdleTimer.current !== null) window.clearTimeout(scrollIdleTimer.current);
+    };
+  }, []);
+
+  // Responsive column count via ResizeObserver (2 cols < 460px, 3 cols >= 460px)
+  React.useEffect(() => {
+    const el = scrollElRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const syncCols = (width: number) => {
+      const next = width >= 440 ? 3 : 2;
+      setColumnCount((prev) => (prev === next ? prev : next));
+    };
+    syncCols(el.clientWidth);
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect?.width ?? el.clientWidth;
+      syncCols(width);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active]);
+
+  // Debounce search input
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  // Capability check (StrictMode-safe)
+  React.useEffect(() => {
+    if (!active || visualEnabled !== null) return;
+    if (!backend.searchInspirationGallery) {
+      setVisualEnabled(false);
+      return;
+    }
+    if (!backend.getInspirationCapabilities) {
+      setVisualEnabled(true);
+      return;
+    }
+    let cancelled = false;
+    void backend
+      .getInspirationCapabilities()
+      .then((cap) => {
+        if (cancelled) return;
+        const enabled = Boolean(cap?.visualGalleryEnabled);
+        setVisualEnabled(enabled);
+        if (!enabled) {
+          setChannel((cur) => {
+            if (cur !== "visual") return cur;
+            if (backend.searchWebInspiration) return "web";
+            if (backend.searchBrandInspiration) return "brand";
+            return "design-system";
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setVisualEnabled(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [active, backend, visualEnabled]);
+
+  const availableChannels = React.useMemo(() => {
+    const list: { id: InspirationDrawerChannel; label: string }[] = [];
+    if (backend.searchInspirationGallery && visualEnabled !== false) {
+      list.push({ id: "visual", label: t("视觉", "Visual") });
+    }
+    if (backend.searchWebInspiration) {
+      list.push({ id: "web", label: t("UI 网页", "UI Web") });
+    }
+    if (backend.searchBrandInspiration) {
+      list.push({ id: "brand", label: t("品牌", "Brand") });
+    }
+    if (backend.listDesignSystems) {
+      list.push({ id: "design-system", label: t("设计规范", "Systems") });
+    }
+    return list;
+  }, [backend, t, visualEnabled]);
+
+  React.useEffect(() => {
+    if (availableChannels.length === 0) return;
+    if (!availableChannels.some((c) => c.id === channel)) {
+      setChannel(availableChannels[0]!.id);
+    }
+  }, [availableChannels, channel]);
+
+  // Fetch visual gallery facets once when visual channel activates
+  React.useEffect(() => {
+    if (!active || channel !== "visual" || !backend.getInspirationGalleryFacets) return;
+    let cancelled = false;
+    void backend
+      .getInspirationGalleryFacets({})
+      .then((facets) => {
+        if (cancelled) return;
+        if (facets.purposes?.length) setVisualPurposes(facets.purposes);
+        if (facets.styles?.length) setVisualStyles(facets.styles);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [active, backend, channel]);
+
+  React.useEffect(() => {
+    const onUpdated = () => setDsLoaded(false);
+    window.addEventListener("loom:design-systems-updated", onUpdated);
+    return () => window.removeEventListener("loom:design-systems-updated", onUpdated);
+  }, []);
+
+  const loadFeed = React.useCallback(
+    async (mode: "replace" | "append") => {
+      if (!active) return;
+
+      if (channel === "design-system") {
+        if (!backend.listDesignSystems) return;
+        if (mode === "replace" && dsLoaded) return;
+        const seq = ++reqSeqRef.current;
+        setLoading(true);
+        setErrorMsg(null);
+        try {
+          const list = await backend.listDesignSystems();
+          if (reqSeqRef.current !== seq) return;
+          setDesignSystems(list);
+          setDsLoaded(true);
+        } catch (err) {
+          if (reqSeqRef.current !== seq) return;
+          setErrorMsg(
+            err instanceof Error ? err.message : t("加载设计规范失败", "Failed to load systems"),
+          );
+        } finally {
+          if (reqSeqRef.current === seq) setLoading(false);
+        }
+        return;
+      }
+
+      if (mode === "append") {
+        if (loadingMoreRef.current) return;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+      } else {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        setLoading(true);
+        setErrorMsg(null);
+      }
+
+      const seq = mode === "replace" ? ++reqSeqRef.current : reqSeqRef.current;
+
+      try {
+        if (channel === "visual") {
+          if (!backend.searchInspirationGallery) return;
+          const cursorToUse = mode === "append" ? nextCursorRef.current : null;
+          if (mode === "append" && !cursorToUse) return;
+          const res = await backend.searchInspirationGallery({
+            ...(debouncedQuery ? { q: debouncedQuery } : {}),
+            ...(visualPurpose !== "all" ? { purpose: visualPurpose } : {}),
+            ...(visualStyle !== "all" ? { style: visualStyle } : {}),
+            sort: debouncedQuery ? "latest" : "random",
+            seed,
+            limit: PAGE_SIZE,
+            ...(cursorToUse ? { cursor: cursorToUse } : {}),
+          });
+          if (reqSeqRef.current !== seq) return;
+          const normalized = res.items.map((it) =>
+            normalizeVisualItem(it, backend.resolveInspirationImageUrl),
+          );
+          setItems((prev) => {
+            if (mode !== "append") return normalized;
+            const seen = new Set(prev.map((x) => x.id));
+            const fresh = normalized.filter((x) => !seen.has(x.id));
+            return fresh.length > 0 ? [...prev, ...fresh] : prev;
+          });
+          setTotalCount(typeof res.totalCount === "number" ? res.totalCount : null);
+          setNextCursor(res.nextCursor);
+          setWebHasMore(false);
+        } else if (channel === "web") {
+          if (!backend.searchWebInspiration) return;
+          const offset = mode === "append" ? itemsLengthRef.current : 0;
+          const res = await backend.searchWebInspiration({
+            scope: "all",
+            ...(debouncedQuery ? { q: debouncedQuery } : {}),
+            ...(webCategory !== "all" ? { category: webCategory } : {}),
+            ...(webStyle !== "all" ? { style: webStyle } : {}),
+            sort: debouncedQuery ? "latest" : "random",
+            seed,
+            offset,
+            limit: PAGE_SIZE,
+          });
+          if (reqSeqRef.current !== seq) return;
+          const normalized = res.items.map((it) =>
+            normalizeWebOrBrandItem(it, "web", backend.resolveInspirationVideoUrl),
+          );
+          let nextLength = normalized.length;
+          setItems((prev) => {
+            if (mode !== "append") return normalized;
+            const seen = new Set(prev.map((x) => x.id));
+            const fresh = normalized.filter((x) => !seen.has(x.id));
+            const merged = fresh.length > 0 ? [...prev, ...fresh] : prev;
+            nextLength = merged.length;
+            return merged;
+          });
+          setTotalCount(res.total);
+          setWebHasMore(nextLength < res.total && normalized.length > 0);
+          setNextCursor(null);
+          const mergedCats = new Map<string, PromptGalleryFacetValue>();
+          for (const entry of [
+            ...(res.categories ?? []),
+            ...res.fullSiteCategories,
+            ...res.moduleCategories,
+          ]) {
+            if (!mergedCats.has(entry.value)) mergedCats.set(entry.value, entry);
+          }
+          setWebCategories(Array.from(mergedCats.values()));
+          setWebStyles(res.styles);
+        } else if (channel === "brand") {
+          if (!backend.searchBrandInspiration) return;
+          const offset = mode === "append" ? itemsLengthRef.current : 0;
+          const res = await backend.searchBrandInspiration({
+            ...(debouncedQuery ? { q: debouncedQuery } : {}),
+            ...(brandCategory !== "all" ? { category: brandCategory } : {}),
+            ...(brandStyle !== "all" ? { style: brandStyle } : {}),
+            sort: debouncedQuery ? "latest" : "random",
+            seed,
+            offset,
+            limit: PAGE_SIZE,
+          });
+          if (reqSeqRef.current !== seq) return;
+          const normalized = res.items.map((it) =>
+            normalizeWebOrBrandItem(it, "brand", backend.resolveInspirationVideoUrl),
+          );
+          let nextLength = normalized.length;
+          setItems((prev) => {
+            if (mode !== "append") return normalized;
+            const seen = new Set(prev.map((x) => x.id));
+            const fresh = normalized.filter((x) => !seen.has(x.id));
+            const merged = fresh.length > 0 ? [...prev, ...fresh] : prev;
+            nextLength = merged.length;
+            return merged;
+          });
+          setTotalCount(res.total);
+          setWebHasMore(nextLength < res.total && normalized.length > 0);
+          setNextCursor(null);
+          setBrandCategories(res.categories ?? res.fullSiteCategories);
+          setBrandStyles(res.styles);
+        }
+      } catch (err) {
+        if (reqSeqRef.current !== seq) return;
+        if (mode === "replace") {
+          setErrorMsg(
+            err instanceof Error ? err.message : t("加载灵感库失败", "Failed to load inspiration"),
+          );
+        }
+      } finally {
+        if (reqSeqRef.current === seq) {
+          setLoading(false);
+          setLoadingMore(false);
+          loadingMoreRef.current = false;
+        }
+      }
+    },
+    [
+      active,
+      backend,
+      brandCategory,
+      brandStyle,
+      channel,
+      debouncedQuery,
+      dsLoaded,
+      seed,
+      t,
+      visualPurpose,
+      visualStyle,
+      webCategory,
+      webStyle,
+    ],
+  );
+
+  // Trigger initial load & filter-driven refresh
+  React.useEffect(() => {
+    if (!active) return;
+    if (channel === "visual" && visualEnabled === null) return;
+    clearPreviewNow();
+    if (scrollElRef.current) scrollElRef.current.scrollTop = 0;
+    void loadFeed("replace");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    active,
+    channel,
+    visualEnabled,
+    debouncedQuery,
+    visualPurpose,
+    visualStyle,
+    webCategory,
+    webStyle,
+    brandCategory,
+    brandStyle,
+    seed,
+    dsLoaded,
+  ]);
+
+  const canLoadMore =
+    !loading &&
+    !errorMsg &&
+    ((channel === "visual" && Boolean(nextCursor)) ||
+      ((channel === "web" || channel === "brand") && webHasMore));
+
+  // Automatic infinite lazy loading via IntersectionObserver (pre-fetches 320px ahead)
+  React.useEffect(() => {
+    if (!active || !canLoadMore || loadingMore) return;
+    const sentinel = sentinelRef.current;
+    const root = scrollElRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadFeed("append");
+        }
+      },
+      {
+        root: root ?? null,
+        rootMargin: "0px 0px 320px 0px",
+        threshold: 0,
+      },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [active, canLoadMore, loadFeed, loadingMore, items.length]);
+
+  const handleRefresh = React.useCallback(() => {
+    if (channel === "design-system") {
+      setDsLoaded(false);
+      return;
+    }
+    setSeed((prev) => prev + 1);
+  }, [channel]);
+
+  const handleBrokenImage = React.useCallback((id: string) => {
+    setBrokenImages((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleAddMediaToCanvas = React.useCallback(
+    async (item: UnifiedInspirationCardItem, cardKind: "image" | "browser" = "image") => {
+      if (!backend.addInspirationToCanvas) return;
+      setBusyId((cur) => (cur ? cur : item.id));
+      try {
+        const added = await backend.addInspirationToCanvas({
+          agentId,
+          projectId,
+          url: item.originalUrl,
+          fallbackUrl: item.fallbackUrl,
+          cardKind,
+          ...(cardKind === "browser" && item.liveUrl ? { browserUrl: item.liveUrl } : {}),
+          itemId: item.itemId,
+          itemType: item.itemType,
+          title: item.title,
+          prompt: item.prompt || item.description,
+          source: item.sourceLabel,
+        });
+        onFilesMutated?.();
+        window.dispatchEvent(new CustomEvent("loom:canvas-refresh-now"));
+        if (added.cardId) {
+          window.dispatchEvent(
+            new CustomEvent("loom:locate-canvas-node", { detail: { nodeId: added.cardId } }),
+          );
+        }
+      } catch (err) {
+        onNotice(
+          err instanceof Error ? err.message : t("添加到画布失败", "Failed to add to canvas"),
+        );
+      } finally {
+        setBusyId((cur) => (cur === item.id ? null : cur));
+      }
+    },
+    [agentId, backend, onFilesMutated, onNotice, projectId, t],
+  );
+
+  const handleSaveMediaToLibrary = React.useCallback(
+    async (item: UnifiedInspirationCardItem) => {
+      if (!backend.fetchInspirationOriginalImage || !backend.createPersonalAsset) return;
+      setBusyId((cur) => (cur ? cur : item.id));
+      try {
+        const imgData = await backend.fetchInspirationOriginalImage({
+          url: item.originalUrl,
+          itemId: item.itemId,
+          itemType: item.itemType,
+        });
+        const ext = extensionFromMime(imgData.contentType);
+        await backend.createPersonalAsset({
+          name: item.title.slice(0, 60) || t("灵感参考", "Inspiration"),
+          kind: "image",
+          description: item.description || item.prompt || undefined,
+          style: item.style,
+          usage: item.purpose,
+          tags: item.tags,
+          base64: imgData.base64,
+          mime: imgData.contentType,
+          filename: `inspiration-${Date.now()}.${ext}`,
+          source: { url: item.originalUrl },
+        });
+        setBookmarkedIds((prev) => {
+          const next = new Set(prev);
+          next.add(item.id);
+          return next;
+        });
+        onNotice(t("已存到资料库", "Saved to personal library"));
+      } catch (err) {
+        onNotice(
+          err instanceof Error ? err.message : t("存入资料库失败", "Failed to save to library"),
+        );
+      } finally {
+        setBusyId((cur) => (cur === item.id ? null : cur));
+      }
+    },
+    [backend, onNotice, t],
+  );
+
+  const handleCiteMediaToAi = React.useCallback(
+    (item: UnifiedInspirationCardItem) => {
+      const hiddenDetails = [
+        `参考灵感「${item.title}」（来源：${item.sourceLabel}）`,
+        item.liveUrl ? `线上地址：${item.liveUrl}` : "",
+        item.originalUrl ? `参考图地址：${item.originalUrl}` : "",
+        item.prompt
+          ? `原始提示词：${item.prompt}`
+          : item.description
+            ? `说明：${item.description}`
+            : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      window.dispatchEvent(
+        new CustomEvent("loom:stage-composer-context", {
+          detail: {
+            id: `inspiration:${item.id}`,
+            kind: "canvas",
+            label: zh ? `灵感 · ${item.title.slice(0, 18)}` : `Inspire · ${item.title.slice(0, 18)}`,
+            hiddenContext: hiddenDetails,
+          },
+        }),
+      );
+      onNotice(t("已加入下方对话引用", "Added reference to composer"));
+    },
+    [onNotice, t, zh],
+  );
+
+  const handleAddDesignSystemToCanvas = React.useCallback(
+    async (ds: DesignSystemAssetSummary) => {
+      setBusyId((cur) => (cur ? cur : ds.id));
+      try {
+        const full = backend.getDesignSystem
+          ? await backend.getDesignSystem(ds.id).catch(() => null)
+          : null;
+        window.dispatchEvent(
+          new CustomEvent("loom:browser-spawn-design-system", {
+            detail: {
+              designSystemId: ds.id,
+              title: ds.name,
+              markdown: full?.markdown ?? "",
+              snapshot: buildDesignSystemSnapshot(ds),
+            },
+          }),
+        );
+        window.dispatchEvent(
+          new CustomEvent("loom:focus-design-system-card", {
+            detail: { designSystemId: ds.id },
+          }),
+        );
+      } catch (err) {
+        onNotice(
+          err instanceof Error ? err.message : t("添加到画布失败", "Failed to add to canvas"),
+        );
+      } finally {
+        setBusyId((cur) => (cur === ds.id ? null : cur));
+      }
+    },
+    [backend, onNotice, t],
+  );
+
+  const handleCiteDesignSystemToAi = React.useCallback(
+    (ds: DesignSystemAssetSummary) => {
+      window.dispatchEvent(
+        new CustomEvent("loom:stage-composer-context", {
+          detail: {
+            id: `design-system:${ds.id}`,
+            kind: "canvas",
+            label: zh ? `规范 · ${ds.name.slice(0, 18)}` : `Spec · ${ds.name.slice(0, 18)}`,
+            hiddenContext: `[引用设计规范：name: ${ds.name}, design_system_id: ${ds.id}${ds.description ? `, summary: ${ds.description}` : ""}（调用 loom_generate_artifact 时直接绑定 design_system_id="${ds.id}"，或调用 loom_design_system(action="get", asset_id="${ds.id}") 读取完整 DESIGN.md）]`,
+          },
+        }),
+      );
+      onNotice(t("已将设计规范加入对话", "Attached design system to chat"));
+    },
+    [onNotice, t, zh],
+  );
+
+  const showPreview = React.useCallback((target: HoverPreviewTarget, anchor: HTMLElement) => {
+    hoverLayerRef.current?.show(target, anchor);
+  }, []);
+
+  const hidePreview = React.useCallback(() => {
+    hoverLayerRef.current?.hide();
+  }, []);
+
+  const handleScroll = React.useCallback(() => {
+    hoverLayerRef.current?.setScrolling(true);
+    if (scrollIdleTimer.current !== null) window.clearTimeout(scrollIdleTimer.current);
+    scrollIdleTimer.current = window.setTimeout(() => {
+      hoverLayerRef.current?.setScrolling(false);
+    }, 150);
+  }, []);
+
+  const filteredDesignSystems = React.useMemo(() => {
+    if (channel !== "design-system") return [];
+    const needle = debouncedQuery.toLocaleLowerCase();
+    return designSystems.filter((ds) => {
+      if (dsScope === "preset" && !ds.isPreset) return false;
+      if (dsScope === "custom" && ds.isPreset) return false;
+      if (!needle) return true;
+      return [ds.name, ds.description, ds.displayFont, ds.bodyFont, ...ds.tags]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(needle);
+    });
+  }, [channel, debouncedQuery, designSystems, dsScope]);
+
+  const masonryColumns = React.useMemo(
+    () => (channel === "design-system" ? [] : distributeMasonryColumns(items, columnCount)),
+    [channel, columnCount, items],
+  );
+
+  const canSaveToLibrary = Boolean(
+    backend.fetchInspirationOriginalImage && backend.createPersonalAsset,
+  );
+
+  const displayCount =
+    channel === "design-system"
+      ? filteredDesignSystems.length
+      : totalCount !== null && totalCount > 0
+        ? totalCount
+        : items.length;
+
+  return (
+    <div className="loom-insp-tab" data-testid="loom-inspiration-drawer-tab">
+      <div className="loom-assets-toolbar">
+        <label className="loom-assets-search-box">
+          <Search size={14} />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              channel === "design-system"
+                ? t("搜索规范名称或字体…", "Search design systems…")
+                : t("搜索灵感…", "Search inspiration…")
+            }
+            aria-label={t("搜索灵感库", "Search inspiration")}
+          />
+          {query ? (
+            <button
+              type="button"
+              className="loom-assets-search-clear"
+              aria-label={t("清除搜索", "Clear search")}
+              onClick={() => setQuery("")}
+            >
+              <X size={12} />
+            </button>
+          ) : null}
+        </label>
+
+        <button
+          type="button"
+          className="loom-assets-refresh-btn"
+          title={channel === "design-system" ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")}
+          aria-label={
+            channel === "design-system" ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")
+          }
+          onClick={handleRefresh}
+          disabled={loading}
+        >
+          {channel === "design-system" ? (
+            <RefreshCw size={14} className={loading ? "loom-assets-spin" : undefined} />
+          ) : (
+            <Shuffle size={14} />
+          )}
+        </button>
+      </div>
+
+      {availableChannels.length > 1 ? (
+        <div
+          className="loom-insp-channels"
+          role="tablist"
+          aria-label={t("灵感频道", "Inspiration channels")}
+        >
+          {availableChannels.map((ch) => {
+            const isActive = channel === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                data-testid={`inspiration-channel-${ch.id}`}
+                className={`loom-insp-channel-pill${isActive ? " is-active" : ""}`}
+                onClick={() => setChannel(ch.id)}
+              >
+                {ch.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className="loom-assets-filters">
+        {channel === "visual" ? (
+          <>
+            <InspirationFilterPopover
+              label={t("用途", "Purpose")}
+              value={visualPurpose}
+              resetLabel={t("重置", "Reset")}
+              options={[
+                { value: "all", label: t("全部用途", "All Uses") },
+                ...visualPurposes.map((p) => ({ value: p.value, label: p.value, count: p.count })),
+              ]}
+              onChange={setVisualPurpose}
+              ariaLabel={t("按用途筛选", "Filter by purpose")}
+              testId="inspiration-filter-purpose"
+            />
+            <InspirationFilterPopover
+              label={t("风格", "Style")}
+              value={visualStyle}
+              resetLabel={t("重置", "Reset")}
+              options={[
+                { value: "all", label: t("全部风格", "All Styles") },
+                ...visualStyles.map((s) => ({ value: s.value, label: s.value, count: s.count })),
+              ]}
+              onChange={setVisualStyle}
+              ariaLabel={t("按风格筛选", "Filter by style")}
+              testId="inspiration-filter-style"
+            />
+          </>
+        ) : channel === "web" ? (
+          <>
+            <InspirationFilterPopover
+              label={t("分类", "Category")}
+              value={webCategory}
+              resetLabel={t("重置", "Reset")}
+              options={[
+                { value: "all", label: t("全部分类", "All Types") },
+                ...webCategories.map((c) => ({ value: c.value, label: c.value, count: c.count })),
+              ]}
+              onChange={setWebCategory}
+              ariaLabel={t("按分类筛选", "Filter by category")}
+              testId="inspiration-filter-category"
+            />
+            <InspirationFilterPopover
+              label={t("风格", "Style")}
+              value={webStyle}
+              resetLabel={t("重置", "Reset")}
+              options={[
+                { value: "all", label: t("全部风格", "All Styles") },
+                ...webStyles.map((s) => ({ value: s.value, label: s.value, count: s.count })),
+              ]}
+              onChange={setWebStyle}
+              ariaLabel={t("按风格筛选", "Filter by style")}
+              testId="inspiration-filter-style"
+            />
+          </>
+        ) : channel === "brand" ? (
+          <>
+            <InspirationFilterPopover
+              label={t("分类", "Category")}
+              value={brandCategory}
+              resetLabel={t("重置", "Reset")}
+              options={[
+                { value: "all", label: t("全部分类", "All Types") },
+                ...brandCategories.map((c) => ({ value: c.value, label: c.value, count: c.count })),
+              ]}
+              onChange={setBrandCategory}
+              ariaLabel={t("按分类筛选", "Filter by category")}
+              testId="inspiration-filter-category"
+            />
+            <InspirationFilterPopover
+              label={t("风格", "Style")}
+              value={brandStyle}
+              resetLabel={t("重置", "Reset")}
+              options={[
+                { value: "all", label: t("全部风格", "All Styles") },
+                ...brandStyles.map((s) => ({ value: s.value, label: s.value, count: s.count })),
+              ]}
+              onChange={setBrandStyle}
+              ariaLabel={t("按风格筛选", "Filter by style")}
+              testId="inspiration-filter-style"
+            />
+          </>
+        ) : (
+          <InspirationFilterPopover
+            label={t("来源", "Source")}
+            value={dsScope}
+            resetLabel={t("重置", "Reset")}
+            options={[
+              { value: "all", label: t("全部规范", "All Systems") },
+              { value: "preset", label: t("官方预设", "Presets") },
+              { value: "custom", label: t("我的提取", "Custom") },
+            ]}
+            onChange={(val) => setDsScope(val as "all" | "preset" | "custom")}
+            ariaLabel={t("按规范来源筛选", "Filter design systems")}
+            testId="inspiration-filter-scope"
+          />
+        )}
+        {!loading && displayCount > 0 ? (
+          <span className="loom-assets-filter-count">
+            {zh ? `${displayCount} 项` : `${displayCount} items`}
+          </span>
+        ) : null}
+      </div>
+
+      <div ref={scrollElRef} className="loom-insp-scroll" onScroll={handleScroll}>
+        {errorMsg ? (
+          <div className="loom-assets-error">
+            <span>{errorMsg}</span>
+            <button type="button" onClick={() => void loadFeed("replace")}>
+              {t("重试", "Retry")}
+            </button>
+          </div>
+        ) : loading ? (
+          <div className="loom-insp-skeleton-grid" aria-busy="true">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="loom-insp-skeleton-card" />
+            ))}
+          </div>
+        ) : channel === "design-system" ? (
+          filteredDesignSystems.length === 0 ? (
+            <div className="loom-assets-empty">
+              <span className="loom-assets-empty-glyph" aria-hidden="true">
+                <Palette size={22} strokeWidth={1.5} />
+              </span>
+              <strong>{t("暂无匹配的设计规范", "No matching design systems")}</strong>
+            </div>
+          ) : (
+            <div className="loom-insp-ds-list">
+              {filteredDesignSystems.map((ds) => (
+                <InspirationDesignSystemCard
+                  key={ds.id}
+                  ds={ds}
+                  agentId={agentId}
+                  busy={busyId === ds.id}
+                  t={t}
+                  onAddToCanvas={handleAddDesignSystemToCanvas}
+                  onCiteToAi={handleCiteDesignSystemToAi}
+                  onShowPreview={showPreview}
+                  onHidePreview={hidePreview}
+                  onClearPreview={clearPreviewNow}
+                />
+              ))}
+            </div>
+          )
+        ) : items.length === 0 ? (
+          <div className="loom-assets-empty">
+            <span className="loom-assets-empty-glyph" aria-hidden="true">
+              <ImageIcon size={22} strokeWidth={1.5} />
+            </span>
+            <strong>{t("暂无匹配的灵感内容", "No matching inspiration")}</strong>
+          </div>
+        ) : (
+          <>
+            <div className="loom-insp-masonry" data-testid="loom-insp-masonry">
+              {masonryColumns.map((colItems, colIdx) => (
+                <div key={colIdx} className="loom-insp-masonry-col">
+                  {colItems.map((item) => (
+                    <InspirationMediaCard
+                      key={item.id}
+                      item={item}
+                      agentId={agentId}
+                      busy={busyId === item.id}
+                      isBroken={brokenImages.has(item.id) || !item.thumbUrl}
+                      canSaveToLibrary={canSaveToLibrary}
+                      t={t}
+                      onBroken={handleBrokenImage}
+                      onAddToCanvas={handleAddMediaToCanvas}
+                      onCiteToAi={handleCiteMediaToAi}
+                      onSaveToLibrary={handleSaveMediaToLibrary}
+                      onShowPreview={showPreview}
+                      onHidePreview={hidePreview}
+                      onClearPreview={clearPreviewNow}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            {canLoadMore ? (
+              <div
+                ref={sentinelRef}
+                className="loom-insp-sentinel"
+                data-testid="loom-insp-sentinel"
+              >
+                {loadingMore ? (
+                  <span className="loom-insp-loading-more">
+                    <LoaderCircle size={13} className="is-spinning" />
+                    <span>{t("加载更多灵感…", "Loading more…")}</span>
+                  </span>
+                ) : null}
+              </div>
+            ) : items.length >= PAGE_SIZE ? (
+              <div className="loom-insp-end-hint">{t("已加载全部结果", "End of results")}</div>
+            ) : null}
+          </>
+        )}
+      </div>
+
+      <InspirationHoverLayer
+        ref={hoverLayerRef}
+        canSaveToLibrary={canSaveToLibrary}
+        bookmarkedIds={bookmarkedIds}
+        t={t}
+        onAddMediaToCanvas={handleAddMediaToCanvas}
+        onSaveMediaToLibrary={handleSaveMediaToLibrary}
+        onCiteMediaToAi={handleCiteMediaToAi}
+        onAddDesignSystemToCanvas={handleAddDesignSystemToCanvas}
+        onCiteDesignSystemToAi={handleCiteDesignSystemToAi}
+      />
+    </div>
+  );
+}

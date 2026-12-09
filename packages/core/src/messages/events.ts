@@ -455,6 +455,7 @@ const LOOM_CANVAS_TOOLS = new Set([
   "loom_generate_media",
   "loom_media_tasks",
   "loom_web_design_kit",
+  "loom_whiteboard",
   "loom_habits",
   "loom_manage_project",
   "loom_list_projects",
@@ -551,6 +552,15 @@ const LOOM_ACTION_SUFFIX: Readonly<Record<string, Record<string, string>>> = {
     check_image_capability: "检查生图能力",
     audit_webpage: "网页视觉审计",
   },
+  loom_whiteboard: {
+    inspect: "查看白板元素",
+    draw_flowchart: "绘制流程图",
+    draw_mindmap: "绘制思维导图",
+    add_elements: "添加白板元素",
+    update_element: "修改白板元素",
+    delete_elements: "删除白板元素",
+    clear: "清空白板",
+  },
   loom_user_chrome: {
     status: "连接状态",
     tabs: "标签页列表",
@@ -621,6 +631,7 @@ const LOOM_BASE_LABELS: Readonly<Record<string, string>> = {
   loom_manage_library: "个人资料库",
   loom_design_system: "设计规范",
   loom_web_design_kit: "网页设计工具箱",
+  loom_whiteboard: "思维白板",
   loom_list_workflows: "工作流 · 列表",
   loom_save_workflow: "工作流 · 保存",
   loom_run_workflow: "工作流 · 运行",
@@ -713,16 +724,10 @@ export function classifyToolStep(
   if (connectorLabel?.trim() || lower.startsWith("mcp__") || lower.startsWith("mcp_")) {
     const inferred =
       connectorLabel?.trim() ||
-      (lower.startsWith("mcp__")
-        ? raw.split("__")[1]?.replace(/[_-]+/g, " ").trim()
-        : undefined);
+      (lower.startsWith("mcp__") ? raw.split("__")[1]?.replace(/[_-]+/g, " ").trim() : undefined);
     return { category: "mcp", ...(inferred ? { source: inferred } : {}) };
   }
-  if (
-    lower.includes("workflow") ||
-    lower.startsWith("schedule_") ||
-    lower.startsWith("routine_")
-  ) {
+  if (lower.includes("workflow") || lower.startsWith("schedule_") || lower.startsWith("routine_")) {
     const name = typeof args?.name === "string" && args.name.trim() ? args.name.trim() : undefined;
     return { category: "workflow", ...(name ? { source: name } : {}) };
   }

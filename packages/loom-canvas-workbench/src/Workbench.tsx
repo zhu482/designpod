@@ -141,6 +141,7 @@ import {
   createEmptyClipTimeline,
 } from "./workbench/clip-timeline";
 import type { BasicCanvasNodeData } from "./workbench/BasicCanvasNode";
+import { isCanvasElementVisible } from "./workbench/canvas-shortcuts";
 import { Button } from "@loom/components";
 import type {
   ProjectFile,
@@ -1229,6 +1230,8 @@ function FlowHome({
           title?: string;
           markdown?: string;
           snapshot?: DesignSystemCardSnapshot;
+          x?: number;
+          y?: number;
         }>
       ).detail;
       if (!detail?.designSystemId) return;
@@ -1267,6 +1270,17 @@ function FlowHome({
         ? basicNodesRef.current.find((n) => n.id === detail.sourceNodeId)
         : undefined;
       const targetPos = (() => {
+        if (
+          typeof detail.x === "number" &&
+          Number.isFinite(detail.x) &&
+          typeof detail.y === "number" &&
+          Number.isFinite(detail.y)
+        ) {
+          return {
+            x: Math.round(detail.x - DESIGN_SYSTEM_CARD_DEFAULT_WIDTH / 2),
+            y: Math.round(detail.y - DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT / 2),
+          };
+        }
         if (!source) return undefined;
         const scene = buildChildPlacementScene();
         const parentAnchor = resolveVisibleParentAnchor(scene, source.id) ?? {
@@ -1812,7 +1826,7 @@ function FlowHome({
     };
 
     const canHandleCanvasShortcut = (target: EventTarget | null) => {
-      if (target instanceof HTMLElement && target.closest(".rk-loom-detail-pane, .loom-bs-root")) {
+      if (target instanceof HTMLElement && target.closest(".rk-loom-detail-pane, .loom-doc-editor-root")) {
         return false;
       }
       if (
@@ -1823,7 +1837,7 @@ function FlowHome({
         return false;
       }
       const host = document.querySelector<HTMLElement>(".xy-flow-host");
-      if (!host || host.offsetParent === null) return false;
+      if (!isCanvasElementVisible(host)) return false;
       if (target instanceof HTMLElement && target.closest(".xy-flow-host")) {
         return true;
       }
@@ -4402,8 +4416,22 @@ function FlowHome({
         } else {
           const bytes = new Uint8Array(await file.arrayBuffer());
           const isWordDoc = isWordDocumentFile(file.type, file.name);
+          const docxMediaPrefix = `docx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          let docxImgSeq = 0;
           const [markdown, uploadedWord] = await Promise.all([
-            extractMarkdownFromBytes(bytes, file.name, file.type),
+            extractMarkdownFromBytes(bytes, file.name, file.type, {
+              resolveImageUrl: isWordDoc
+                ? async (img) => {
+                    const ext = img.fileName.split(".").pop()?.toLowerCase() || "png";
+                    const safeName = `${docxMediaPrefix}-${++docxImgSeq}.${ext}`;
+                    const imgFile = new File([img.bytes as BlobPart], safeName, {
+                      type: img.mimeType,
+                    });
+                    const uploaded = await uploadCanvasAttachment(imgFile, context);
+                    return projectFileUrl(uploaded.path, context);
+                  }
+                : undefined,
+            }),
             isWordDoc ? uploadCanvasAttachment(file, context) : Promise.resolve(null),
           ]);
           const nodeId = `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -4737,10 +4765,23 @@ function FlowHome({
         return true;
       }
       if (isWordDocumentFile(file.mime, file.name)) {
-        const response = await fetch(projectFileUrl(file.name));
+        const context = getCanvasHostContext();
+        const response = await fetch(projectFileUrl(file.name, context));
         if (!response.ok) throw new Error(shell.errors.readTitleFailed(title, response.status));
         const bytes = new Uint8Array(await response.arrayBuffer());
-        const text = await extractMarkdownFromBytes(bytes, file.name, file.mime);
+        const docxMediaPrefix = `docx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        let docxImgSeq = 0;
+        const text = await extractMarkdownFromBytes(bytes, file.name, file.mime, {
+          resolveImageUrl: async (img) => {
+            const ext = img.fileName.split(".").pop()?.toLowerCase() || "png";
+            const safeName = `${docxMediaPrefix}-${++docxImgSeq}.${ext}`;
+            const imgFile = new File([img.bytes as BlobPart], safeName, {
+              type: img.mimeType,
+            });
+            const uploaded = await uploadCanvasAttachment(imgFile, context);
+            return projectFileUrl(uploaded.path, context);
+          },
+        });
         const node: CanvasBasicNode = {
           id: `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           kind: "text",
@@ -5048,7 +5089,7 @@ function FlowHome({
           basic.generation?.previewPath;
         if (file) {
           const leaf = file.split("/").pop()!;
-          const isTimeline = /\.(?:timeline|opencut)\.json$/i.test(leaf);
+          const isTimeline = /\.(?:timeline|video-edit)\.json$/i.test(leaf);
           input = {
             name: basic.title || (isTimeline ? (canvasLocale === "en" ? "Video Clip" : "视频剪辑") : leaf),
             filename: leaf,
@@ -5238,7 +5279,7 @@ function FlowHome({
             id: exportResultId,
             path: detail.exportedPath,
             createdAt: detail.createdAt || Date.now(),
-            model: sourceResult?.model || sourceNode?.videoModel || "opencut",
+            model: sourceResult?.model || sourceNode?.videoModel || "video-editor",
             aspect: sourceResult?.aspect || aspectLabel,
             length: sourceResult?.length || 5,
             resolution: `${rawWidth}x${rawHeight}`,
@@ -6668,53 +6709,119 @@ function FlowHome({
     });
   }
 
-  // These handlers must follow the latest project and canvas state. Caching them
-  // on the first render captures the empty state before the sidecar is loaded.
-  const imageCallbacks = {
-    referenceResources: images
-      .filter((image) => image.path && (!image.status || image.status === "ready"))
+  const prevImageReferenceResourcesRef = React.useRef<
+    Array<{ id: string; name: string; path: string; src: string | undefined; kind: "image" }>
+  >([]);
+  const imageReferenceResources = React.useMemo(() => {
+    const next = (Array.isArray(images) ? images : [])
+      .filter((image): image is WorkbenchImage & { path: string } =>
+        Boolean(image.path) && (!image.status || image.status === "ready"),
+      )
       .map((image) => ({
         id: image.id,
         name: image.name,
         path: image.path,
         src: image.src,
         kind: "image" as const,
-      })),
-    onUploadReference: uploadImageFile,
-    onDraftChange: (id: string, draft: ContinueGenerateParams) =>
-      setImages((current) =>
-        current.map((image) => (image.id === id ? { ...image, generationDraft: draft } : image)),
-      ),
-    // 画布内裁剪完成：直接替换该节点图片，不再打开弹窗
-    onCropCommit: (id: string, file: File, meta: { width: number; height: number }) =>
-      saveEditedImage(id, file, meta),
-    onAnnotationCommit: (id: string, file: File, meta: { width: number; height: number }) =>
-      saveAnnotatedImageAsDerivative(id, file, meta),
-    onRotate: (id: string) => {
-      void rotateImage(id, 90);
-    },
-    onCutout: (id: string) => {
-      void requestImageCutout(id);
-    },
-    onAddToChat: (id: string) => {
-      void addImageToChat(id);
-    },
-    onSendAnnotatedToAI: (id: string, file: File, instruction: string) =>
-      sendAnnotatedToAI(id, file, instruction),
-    onReplace: (id: string, file: File) => {
-      void replaceImage(id, file);
-    },
-    onDownload: (id: string) => {
-      void downloadImage(id);
-    },
-    onGenerate: generateVisualFromImage,
-    onRemove: removeImage,
-    onDuplicate: duplicateImage,
-    onRetry: (id: string) => {
-      void retryImage(id);
-    },
-    onAddConnectedNode: addConnectedNode,
+      }));
+    const prev = prevImageReferenceResourcesRef.current;
+    if (
+      prev.length === next.length &&
+      prev.every(
+        (item, idx) =>
+          item.id === next[idx]?.id &&
+          item.name === next[idx]?.name &&
+          item.path === next[idx]?.path &&
+          item.src === next[idx]?.src,
+      )
+    ) {
+      return prev;
+    }
+    prevImageReferenceResourcesRef.current = next;
+    return next;
+  }, [images]);
+
+  const imageCallbacksHandlersRef = React.useRef({
+    uploadImageFile,
+    setImages,
+    saveEditedImage,
+    saveAnnotatedImageAsDerivative,
+    rotateImage,
+    requestImageCutout,
+    addImageToChat,
+    sendAnnotatedToAI,
+    replaceImage,
+    downloadImage,
+    generateVisualFromImage,
+    removeImage,
+    duplicateImage,
+    retryImage,
+    addConnectedNode,
+  });
+  imageCallbacksHandlersRef.current = {
+    uploadImageFile,
+    setImages,
+    saveEditedImage,
+    saveAnnotatedImageAsDerivative,
+    rotateImage,
+    requestImageCutout,
+    addImageToChat,
+    sendAnnotatedToAI,
+    replaceImage,
+    downloadImage,
+    generateVisualFromImage,
+    removeImage,
+    duplicateImage,
+    retryImage,
+    addConnectedNode,
   };
+
+  // Ref-backed handlers keep object identity stable across renders while always reading latest state.
+  const imageCallbacks = React.useMemo(
+    () => ({
+      referenceResources: imageReferenceResources,
+      onUploadReference: (...args: Parameters<typeof uploadImageFile>) =>
+        imageCallbacksHandlersRef.current.uploadImageFile(...args),
+      onDraftChange: (id: string, draft: ContinueGenerateParams) =>
+        imageCallbacksHandlersRef.current.setImages((current) =>
+          current.map((image) => (image.id === id ? { ...image, generationDraft: draft } : image)),
+        ),
+      // 画布内裁剪完成：直接替换该节点图片，不再打开弹窗
+      onCropCommit: (id: string, file: File, meta: { width: number; height: number }) =>
+        imageCallbacksHandlersRef.current.saveEditedImage(id, file, meta),
+      onAnnotationCommit: (id: string, file: File, meta: { width: number; height: number }) =>
+        imageCallbacksHandlersRef.current.saveAnnotatedImageAsDerivative(id, file, meta),
+      onRotate: (id: string) => {
+        void imageCallbacksHandlersRef.current.rotateImage(id, 90);
+      },
+      onCutout: (id: string) => {
+        void imageCallbacksHandlersRef.current.requestImageCutout(id);
+      },
+      onAddToChat: (id: string) => {
+        void imageCallbacksHandlersRef.current.addImageToChat(id);
+      },
+      onSendAnnotatedToAI: (id: string, file: File, instruction: string) =>
+        imageCallbacksHandlersRef.current.sendAnnotatedToAI(id, file, instruction),
+      onReplace: (id: string, file: File) => {
+        void imageCallbacksHandlersRef.current.replaceImage(id, file);
+      },
+      onDownload: (id: string) => {
+        void imageCallbacksHandlersRef.current.downloadImage(id);
+      },
+      onGenerate: (...args: Parameters<typeof generateVisualFromImage>) =>
+        imageCallbacksHandlersRef.current.generateVisualFromImage(...args),
+      onRemove: (...args: Parameters<typeof removeImage>) =>
+        imageCallbacksHandlersRef.current.removeImage(...args),
+      onDuplicate: (...args: Parameters<typeof duplicateImage>) =>
+        imageCallbacksHandlersRef.current.duplicateImage(...args),
+      onRetry: (id: string) => {
+        void imageCallbacksHandlersRef.current.retryImage(id);
+      },
+      onAddConnectedNode: (...args: Parameters<typeof addConnectedNode>) =>
+        imageCallbacksHandlersRef.current.addConnectedNode(...args),
+    }),
+    [imageReferenceResources],
+  );
 
   function updateDraft(instanceId: string, update: Partial<TaskDraft>) {
     setTaskDrafts((current) => {
@@ -7875,6 +7982,93 @@ function FlowHome({
     [imageCallbacks],
   );
 
+  const basicNodeHandlersRef = React.useRef({
+    flowApiRef,
+    patchBasicNode,
+    spawnDerivedBasicNode,
+    history,
+    setEdges,
+    removeBasicNode,
+    duplicateBasicNode,
+    pickImageForBasicNode,
+    uploadImageFile,
+    addConnectedNode,
+    addUpstreamTextNode,
+    sendStoryboardToTimeline,
+  });
+  basicNodeHandlersRef.current = {
+    flowApiRef,
+    patchBasicNode,
+    spawnDerivedBasicNode,
+    history,
+    setEdges,
+    removeBasicNode,
+    duplicateBasicNode,
+    pickImageForBasicNode,
+    uploadImageFile,
+    addConnectedNode,
+    addUpstreamTextNode,
+    sendStoryboardToTimeline,
+  };
+
+  const basicNodeCallbacks = React.useMemo<{
+    onSelect: NonNullable<BasicCanvasNodeData["onSelect"]>;
+    onFocus: NonNullable<BasicCanvasNodeData["onFocus"]>;
+    onPatch: BasicCanvasNodeData["onPatch"];
+    onSpawnDerivedNode: NonNullable<BasicCanvasNodeData["onSpawnDerivedNode"]>;
+    onRemoveReference: NonNullable<BasicCanvasNodeData["onRemoveReference"]>;
+    onRemove: BasicCanvasNodeData["onRemove"];
+    onDuplicate: BasicCanvasNodeData["onDuplicate"];
+    onPickImage: BasicCanvasNodeData["onPickImage"];
+    onUploadReference: NonNullable<BasicCanvasNodeData["onUploadReference"]>;
+    onAddConnectedNode: BasicCanvasNodeData["onAddConnectedNode"];
+    onAddUpstreamTextNode: NonNullable<BasicCanvasNodeData["onAddUpstreamTextNode"]>;
+    onSendStoryboardToTimeline: NonNullable<BasicCanvasNodeData["onSendStoryboardToTimeline"]>;
+  }>(
+    () => ({
+      onSelect: (id) => {
+        basicNodeHandlersRef.current.flowApiRef.current?.activateNode(id);
+      },
+      onFocus: (id) => {
+        basicNodeHandlersRef.current.flowApiRef.current?.focusNode(id);
+      },
+      onPatch: (id, patch) => basicNodeHandlersRef.current.patchBasicNode(id, patch),
+      onSpawnDerivedNode: (id, patch) =>
+        basicNodeHandlersRef.current.spawnDerivedBasicNode(id, patch),
+      onRemoveReference: (targetId, sourceId) =>
+        basicNodeHandlersRef.current.history.run(() =>
+          basicNodeHandlersRef.current.setEdges((current) =>
+            current.filter((edge) => edge.target !== targetId || edge.source !== sourceId),
+          ),
+        ),
+      onRemove: (id) => basicNodeHandlersRef.current.removeBasicNode(id),
+      onDuplicate: (id) => basicNodeHandlersRef.current.duplicateBasicNode(id),
+      onPickImage: (id, file) => {
+        void basicNodeHandlersRef.current.pickImageForBasicNode(id, file);
+      },
+      onUploadReference: (file) => basicNodeHandlersRef.current.uploadImageFile(file),
+      onAddConnectedNode: (...args) => basicNodeHandlersRef.current.addConnectedNode(...args),
+      onAddUpstreamTextNode: (...args) =>
+        basicNodeHandlersRef.current.addUpstreamTextNode(...args),
+      onSendStoryboardToTimeline: (...args) =>
+        basicNodeHandlersRef.current.sendStoryboardToTimeline(...args),
+    }),
+    [],
+  );
+
+  const basicFlowNodeCacheRef = React.useRef<
+    Map<
+      string,
+      {
+        node: CanvasBasicNode;
+        generationProgress: unknown;
+        workflowStepBadge: unknown;
+        canvasMediaResources: unknown;
+        flowNode: import("@xyflow/react").Node<BasicCanvasNodeData>;
+      }
+    >
+  >(new Map());
+
   const flowNodes = React.useMemo(() => {
     const cards = instances
       .filter((instance) => instance.kind !== "plan")
@@ -8358,10 +8552,29 @@ function FlowHome({
     const liveArtifactProgress = new Map(
       (artifactGenerationProgress ?? []).map((result) => [result.binding.requestId, result]),
     );
+    const basicFlowNodeCache = basicFlowNodeCacheRef.current;
+    const seenBasicIds = new Set<string>();
     const basicCanvasNodes = (Array.isArray(basicNodes) ? basicNodes : [])
       .filter((node) => !isPendingReportStoryboard(node))
-      .map((node) =>
-        buildBasicCanvasNode({
+      .map((node) => {
+        seenBasicIds.add(node.id);
+        const generationProgress = node.generation
+          ? liveArtifactProgress.get(node.generation.requestId)
+          : undefined;
+        const workflowStepBadge = workflowFlowRuns.nativeBadgeByCanvasId.get(node.id);
+        if (node.kind !== "storyboard") {
+          const cached = basicFlowNodeCache.get(node.id);
+          if (
+            cached &&
+            cached.node === node &&
+            cached.generationProgress === generationProgress &&
+            cached.workflowStepBadge === workflowStepBadge &&
+            cached.canvasMediaResources === canvasMediaResources
+          ) {
+            return cached.flowNode;
+          }
+        }
+        const built = buildBasicCanvasNode({
           node,
           storyboardLibrary:
             node.kind === "storyboard"
@@ -8881,36 +9094,38 @@ function FlowHome({
                   },
                 }
               : undefined,
-          generationProgress: node.generation
-            ? liveArtifactProgress.get(node.generation.requestId)
-            : undefined,
-          onSelect: (id) => {
-            flowApiRef.current?.activateNode(id);
-          },
-          onFocus: (id) => {
-            flowApiRef.current?.focusNode(id);
-          },
-          onPatch: patchBasicNode,
-          onSpawnDerivedNode: spawnDerivedBasicNode,
-          onRemoveReference: (targetId, sourceId) =>
-            history.run(() =>
-              setEdges((current) =>
-                current.filter((edge) => edge.target !== targetId || edge.source !== sourceId),
-              ),
-            ),
-          onRemove: removeBasicNode,
-          onDuplicate: duplicateBasicNode,
-          onPickImage: (id, file) => {
-            void pickImageForBasicNode(id, file);
-          },
-          onUploadReference: uploadImageFile,
+          generationProgress,
+          onSelect: basicNodeCallbacks.onSelect,
+          onFocus: basicNodeCallbacks.onFocus,
+          onPatch: basicNodeCallbacks.onPatch,
+          onSpawnDerivedNode: basicNodeCallbacks.onSpawnDerivedNode,
+          onRemoveReference: basicNodeCallbacks.onRemoveReference,
+          onRemove: basicNodeCallbacks.onRemove,
+          onDuplicate: basicNodeCallbacks.onDuplicate,
+          onPickImage: basicNodeCallbacks.onPickImage,
+          onUploadReference: basicNodeCallbacks.onUploadReference,
           canvasMediaResources,
-          onAddConnectedNode: addConnectedNode,
-          onAddUpstreamTextNode: addUpstreamTextNode,
-          onSendStoryboardToTimeline: sendStoryboardToTimeline,
-          workflowStepBadge: workflowFlowRuns.nativeBadgeByCanvasId.get(node.id),
-        }),
-      );
+          onAddConnectedNode: basicNodeCallbacks.onAddConnectedNode,
+          onAddUpstreamTextNode: basicNodeCallbacks.onAddUpstreamTextNode,
+          onSendStoryboardToTimeline: basicNodeCallbacks.onSendStoryboardToTimeline,
+          workflowStepBadge,
+        });
+        if (node.kind !== "storyboard") {
+          basicFlowNodeCache.set(node.id, {
+            node,
+            generationProgress,
+            workflowStepBadge,
+            canvasMediaResources,
+            flowNode: built,
+          });
+        } else {
+          basicFlowNodeCache.delete(node.id);
+        }
+        return built;
+      });
+    for (const cachedId of basicFlowNodeCache.keys()) {
+      if (!seenBasicIds.has(cachedId)) basicFlowNodeCache.delete(cachedId);
+    }
 
     const regenerationPendings = Object.values(pendingWorkflowGenerations).map((pending) =>
       buildWorkflowPendingNode({
@@ -9154,6 +9369,7 @@ function FlowHome({
     feedback,
     sendingId,
     cardCallbacks,
+    basicNodeCallbacks,
     imageCallbacks,
     primaryImageActions,
     sharedVisualResources,

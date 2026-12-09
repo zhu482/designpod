@@ -77,6 +77,8 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "loom_use_library_asset",
   "loom_design_system",
   "loom_inspiration",
+  "loom_web_design_kit",
+  "loom_whiteboard",
   "loom_save_workflow",
   "loom_browser",
   "loom_user_chrome",

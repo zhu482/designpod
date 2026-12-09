@@ -73,9 +73,7 @@ describe("app content security policy", () => {
     expect(contentSecurityPolicyFor("/windcraft/editor/slide-view.html")).toBe(
       "frame-ancestors 'self'",
     );
-    expect(contentSecurityPolicyFor("/opencut/index.html")).toBe("frame-ancestors 'self'");
     expect(contentSecurityPolicyFor("/windcraft-other")).toBe(APP_CONTENT_SECURITY_POLICY);
-    expect(contentSecurityPolicyFor("/opencut-other")).toBe(APP_CONTENT_SECURITY_POLICY);
   });
 
   it("applies an injected screen policy only to embedded screen paths", () => {

@@ -573,11 +573,17 @@ function buildResolved(
     `- 降级纪律：${recipe.fallbackDiscipline}`,
     `- Fallback discipline: ${recipe.fallbackDiscipline}`,
   );
+  const engineeringGuardLine = pickLoomText(
+    locale,
+    "- 动效工程避坑（强制）：全页锁 1 套定制指数减速曲线 `cubic-bezier(0.22, 1, 0.36, 1)`（离场换加速曲线且短 35%）；禁 `transition: all`；跨纵横比缩放用等比微缩+`clip-path` 禁非等比 `scale(sx,sy)`；弹层离场用 `transitionend` 禁裸 `setTimeout` 并支持 `Esc` + 焦点归还；滚入动画必须在首帧预隐（禁已可见元素闪灭重播）；`@media (prefers-reduced-motion: reduce)` 剥离位移缩放保留柔和透明度淡入。",
+    "- Motion engineering guardrails (mandatory): lock 1 signature exponential easing `cubic-bezier(0.22, 1, 0.36, 1)` (exit 35% faster with ease-in); avoid `transition: all`; use `clip-path` instead of non-uniform `scale(sx,sy)`; close overlays via `transitionend` with `Escape` + focus restore; pre-hide scroll reveals to avoid flash-replay; honor `prefers-reduced-motion: reduce` by removing motion while keeping gentle opacity fade.",
+  );
   const promptBlock = [
     header,
     tierLine,
     paletteLine,
     body,
+    engineeringGuardLine,
     fallbackLine,
   ].join("\n");
 

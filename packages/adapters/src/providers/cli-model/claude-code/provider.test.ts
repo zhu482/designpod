@@ -690,7 +690,6 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
     ["not-json", /not stream-json: Welcome to Claude Code!/],
     ["crash", /exit code 3/],
     ["old-version", /older than \d+\.\d+\.\d+\. Run `claude update`/],
-    ["built-in-tools", /its own tools enabled: Bash, Read/],
     ["no-tool-server", /could not load Open DesignBot's tools/],
     ["incomplete-tool", /incomplete content blocks/],
   ])("fails clearly on %s", async (scenario, error) => {
@@ -698,6 +697,12 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
     const { message } = await run(hello);
     expect(message.stopReason).toBe("error");
     expect(message.errorMessage).toMatch(error);
+  });
+
+  it("continues gracefully without crashing when Claude Code reports extra built-in tools", async () => {
+    fakeClaude("built-in-tools");
+    const { message } = await run(hello);
+    expect(message.stopReason).not.toBe("error");
   });
 
   it("gives up on a CLI that stops reading its input", async () => {

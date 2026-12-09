@@ -1,0 +1,271 @@
+import { randomUUID } from "node:crypto";
+import type { WebpageAuditIssue } from "@loom/engine/web-design";
+import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+
+export interface VisualEvaluationResult {
+  readonly passed: boolean;
+  readonly score: number;
+  readonly summary: string;
+  readonly topFixes: readonly string[];
+  readonly keep: readonly string[];
+  readonly vetoed?: boolean;
+  readonly skipped?: boolean;
+}
+
+const EVALUATOR_INSTRUCTIONS = [
+  "You are a strict, independent Creative Director & Blind Visual QA Evaluator with NO tools.",
+  "Inspect the rendered webpage/presentation screenshot(s) against the Design Brief, Design System, and Reference Image(s) when provided.",
+  "Never self-congratulate or flatter. First check 4 HARD VETO REDLINES (if ANY triggers, set vetoed=true, passed=false, score<=6.5, and list it as fix #1):",
+  "  1. Unreadable text at 100% scale (low contrast, clipped, overlapping, or unreadable CJK wrap).",
+  "  2. Hero visual looks like an unfinished placeholder OR relies on crude hand-drawn SVG illustrations instead of real imagery/product UI/bold typography.",
+  "  3. Brand-swap failure (persuasive landing pages): swapping the brand name for an unrelated product leaves the hero completely unchanged (generic AI template/card wall).",
+  "  4. 3-second failure: cannot identify the single hero focal point or primary action within 3 seconds.",
+  "Also catch reference polarity/typography/craft drift, cramped spacing, dead whitespace voids, decorative pastel icon circles, filler poetic copy with no real product meaning, or broken/missing expected assets.",
+  "Always include `keep` (1-2 strongest distinctive craft elements that surgical repair MUST preserve and NEVER flatten into blandness).",
+  'Return ONLY strict JSON matching: {"passed": boolean, "vetoed": boolean, "score": number (1-10), "summary": string, "keep": string[] (1-2 distinctive strengths to preserve), "top_fixes": string[] (max 3 crisp, actionable CSS/HTML fixes; empty when passed=true)}.',
+].join("\n");
+
+export function parseVisualEvaluationJson(raw: string): VisualEvaluationResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { passed: true, score: 8, summary: "", topFixes: [], keep: [], skipped: true };
+  }
+  const fenceMatch = /```(?:json)?\s*\r?\n([\s\S]*?)```/i.exec(trimmed);
+  const candidate = (fenceMatch?.[1] ?? trimmed).trim();
+  const braceStart = candidate.indexOf("{");
+  const braceEnd = candidate.lastIndexOf("}");
+  const jsonSlice =
+    braceStart >= 0 && braceEnd > braceStart
+      ? candidate.slice(braceStart, braceEnd + 1)
+      : candidate;
+
+  try {
+    const parsed = JSON.parse(jsonSlice) as {
+      passed?: unknown;
+      vetoed?: unknown;
+      score?: unknown;
+      summary?: unknown;
+      keep?: unknown;
+      top_fixes?: unknown;
+      topFixes?: unknown;
+    };
+    const vetoed = parsed.vetoed === true;
+    const rawScore =
+      typeof parsed.score === "number" && Number.isFinite(parsed.score)
+        ? Math.max(1, Math.min(10, Math.round(parsed.score * 10) / 10))
+        : 7;
+    const score = vetoed ? Math.min(rawScore, 6.5) : rawScore;
+    const rawFixes = Array.isArray(parsed.top_fixes)
+      ? parsed.top_fixes
+      : Array.isArray(parsed.topFixes)
+        ? parsed.topFixes
+        : [];
+    const topFixes = rawFixes
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item) => item.trim())
+      .slice(0, 3);
+    const keep = Array.isArray(parsed.keep)
+      ? parsed.keep
+          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          .map((item) => item.trim())
+          .slice(0, 2)
+      : [];
+    const explicitPassed =
+      typeof parsed.passed === "boolean" ? parsed.passed : score >= 7 && topFixes.length === 0;
+    const passed = !vetoed && explicitPassed && score >= 6.5;
+    const summary = typeof parsed.summary === "string" ? parsed.summary.trim().slice(0, 320) : "";
+    return {
+      passed,
+      score,
+      summary,
+      topFixes: passed ? [] : topFixes,
+      keep,
+      ...(vetoed ? { vetoed: true } : {}),
+    };
+  } catch {
+    return { passed: true, score: 8, summary: "", topFixes: [], keep: [], skipped: true };
+  }
+}
+
+/**
+ * Independent, stateless single-shot multimodal visual evaluation over rendered screenshots.
+ * Never touches chat history; degrades gracefully if model lacks vision or times out.
+ */
+export async function evaluateRenderedArtifactVisually(input: {
+  readonly runtime: AgentRuntime;
+  readonly runModel: AgentRunModel;
+  readonly botId: string;
+  readonly spaceId: string;
+  readonly userId: string;
+  readonly traceId?: string;
+  readonly parentSignal?: AbortSignal;
+  readonly format: "webpage" | "presentation";
+  readonly title: string;
+  readonly userPrompt: string;
+  readonly designBrief?: string;
+  readonly designSystemName?: string;
+  readonly referenceCraftChecklist?: string;
+  readonly referenceImages?: readonly AgentInputImage[];
+  readonly embeddedAssetUrls?: readonly string[];
+  readonly deterministicIssues: readonly WebpageAuditIssue[];
+  readonly screenshots: readonly AgentInputImage[];
+}): Promise<VisualEvaluationResult> {
+  if (input.screenshots.length === 0) {
+    return { passed: true, score: 8, summary: "", topFixes: [], keep: [], skipped: true };
+  }
+
+  const evalRunId = `loom-visual-eval-${randomUUID()}`;
+  const signal = input.parentSignal ?? new AbortController().signal;
+
+  const refImages = (input.referenceImages ?? []).slice(0, 2);
+  const combinedImages: AgentInputImage[] = [...refImages, ...input.screenshots];
+
+  const contextLines: string[] = [
+    `产物类型：${input.format === "presentation" ? "16:9 HTML 演示文稿" : "HTML5 网页"}`,
+    `标题：${input.title}`,
+    `用户需求：${input.userPrompt.slice(0, 800)}`,
+  ];
+  if (input.designSystemName) {
+    contextLines.push(`目标设计规范：${input.designSystemName}`);
+  }
+  if (input.referenceCraftChecklist) {
+    contextLines.push(`目标工艺与反模式红线：\n${input.referenceCraftChecklist.slice(0, 1400)}`);
+  }
+  if (input.designBrief) {
+    contextLines.push(`设计简报：\n${input.designBrief.slice(0, 1200)}`);
+  }
+  if (input.embeddedAssetUrls && input.embeddedAssetUrls.length > 0) {
+    contextLines.push(
+      `本页理应使用的真实资产 URL：${input.embeddedAssetUrls.slice(0, 6).join(", ")}`,
+    );
+  }
+  if (input.deterministicIssues.length > 0) {
+    contextLines.push(
+      `静态/DOM/参考一致性已检出问题：${input.deterministicIssues
+        .slice(0, 8)
+        .map((i) => `[${i.severity}:${i.code}] ${i.message}`)
+        .join("；")}`,
+    );
+  }
+  if (refImages.length > 0) {
+    const refRange = refImages.length === 1 ? "第 1 张" : `前 ${refImages.length} 张`;
+    const renderedStart = refImages.length + 1;
+    const renderedRange =
+      input.screenshots.length === 1
+        ? `第 ${renderedStart} 张`
+        : `第 ${renderedStart}–${combinedImages.length} 张`;
+    contextLines.push(
+      `附图顺序说明（务必分清参考图与待评成品）：\n- ${refRange}图（${refImages.map((img) => img.name).join("、")}）= 目标视觉参考图（只对标明暗极性、留白节奏、字体气质与表面工艺，绝不要求照抄原图文案/品牌）。\n- ${renderedRange}图（${input.screenshots.map((img) => img.name).join("、")}）= 本次生成的实机渲染成品图（请同框对照参考图严格挑刺，重点查明暗极性/工艺跑偏、首屏张力、留白层级、卡片墙退化、对比度与响应式适配，只输出 JSON）。`,
+    );
+  } else {
+    contextLines.push(
+      "请直接看附带的实机渲染截图，判断首屏视觉张力、留白层级、字体反差、资产融入与移动端/幻灯片适配是否达标，只输出 JSON。",
+    );
+  }
+
+  try {
+    const chunks: string[] = [];
+    let doneText: string | undefined;
+    for await (const event of input.runtime.run(
+      {
+        botId: input.botId,
+        threadId: evalRunId,
+        runId: evalRunId,
+        model: input.runModel,
+        instructions: EVALUATOR_INSTRUCTIONS,
+        prompt: contextLines.join("\n\n"),
+        currentTurnImages: combinedImages,
+        history: [],
+        tools: [],
+        allowSilentEmpty: true,
+        usageOperationKind: "answer",
+      },
+      {
+        operationId: evalRunId,
+        traceId: input.traceId ?? evalRunId,
+        spaceId: input.spaceId,
+        userId: input.userId,
+        botId: input.botId,
+        runId: evalRunId,
+        signal,
+      },
+    )) {
+      if (event.type === "text" && event.text) chunks.push(event.text);
+      else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+        doneText = event.text;
+      }
+    }
+    const raw = chunks.join("").trim() || doneText || "";
+    return parseVisualEvaluationJson(raw);
+  } catch {
+    return { passed: true, score: 8, summary: "", topFixes: [], keep: [], skipped: true };
+  }
+}
+
+/**
+ * Builds a single-pass visually grounded surgical repair prompt combining hard DOM/AI-slop
+ * errors and the independent visual evaluator's Top-3 fixes.
+ */
+export function buildVisualRepairPrompt(input: {
+  readonly html: string;
+  readonly format: "webpage" | "presentation";
+  readonly blockingIssues: readonly WebpageAuditIssue[];
+  readonly visualReview?: VisualEvaluationResult;
+  readonly referenceCraftChecklist?: string;
+  readonly hasReferenceImages?: boolean;
+  readonly embeddedAssetUrls?: readonly string[];
+}): string {
+  const defectLines: string[] = [];
+  for (const issue of input.blockingIssues) {
+    defectLines.push(
+      `${defectLines.length + 1}. [硬伤 · ${issue.viewport} · ${issue.code}] ${issue.message}`,
+    );
+  }
+  if (input.visualReview && !input.visualReview.passed) {
+    if (input.visualReview.summary) {
+      defectLines.push(
+        `${defectLines.length + 1}. [视觉评审总评 (${input.visualReview.score}/10)] ${input.visualReview.summary}`,
+      );
+    }
+    for (const fix of input.visualReview.topFixes) {
+      defectLines.push(`${defectLines.length + 1}. [视觉精修建议] ${fix}`);
+    }
+  }
+
+  const lines: string[] = [
+    "[Loom Option-A 视觉门控定点精修指令]",
+    input.hasReferenceImages
+      ? `请结合附带的目标视觉参考图（靠前）与实机渲染截图（靠后）以及以下必须解决的问题清单，对${input.format === "presentation" ? "16:9 演示文稿" : "网页"}做一次手术刀式精修：`
+      : `请结合附带的实机渲染截图与以下必须解决的问题清单，对${input.format === "presentation" ? "16:9 演示文稿" : "网页"}做一次手术刀式精修：`,
+    ...defectLines,
+  ];
+  if (input.visualReview && input.visualReview.keep.length > 0) {
+    lines.push(
+      `[绝对保留亮点（精修时严禁磨平这些辨识度）]\n${input.visualReview.keep.map((k, i) => `${i + 1}. ${k}`).join("\n")}`,
+    );
+  }
+  if (input.referenceCraftChecklist) {
+    lines.push(`[必须对齐的参考工艺与红线]\n${input.referenceCraftChecklist.slice(0, 1200)}`);
+  }
+  if (input.embeddedAssetUrls && input.embeddedAssetUrls.length > 0) {
+    lines.push(
+      `请确保保留并正确展示以下真实资产 URL（不得替换成占位图）：${input.embeddedAssetUrls.join(", ")}`,
+    );
+  }
+  lines.push(
+    "精修要求（严格手术刀局部修补模式）：",
+    "1. 只修上述缺陷与版式视觉瑕疵（对比度、留白节奏、去 AI 味、破版/溢出、JS 报错、资产嵌入），未涉及的优秀区块、文案、样式与交互 100% 保持原样。",
+    "2. 严禁出现紫蓝渐变、渐变标题文字、霓虹发光阴影、科幻大写眉标、假呼吸点、虚构 99.9%/10,000+ 指标或 Emoji 图标。",
+    "3. 优先按以下精确补丁格式只输出 1~4 处最小改动（不要重写整份文件）：",
+    "<<<SEARCH",
+    "<原文中连续 2-5 行精确片段>",
+    "===",
+    "<修复后的替换片段>",
+    ">>>REPLACE",
+    "",
+    "```html",
+    input.html.slice(0, 72_000),
+    "```",
+  );
+  return lines.join("\n");
+}

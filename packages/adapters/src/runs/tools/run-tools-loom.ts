@@ -1,5 +1,5 @@
-import { pickLoomText } from "@loom/engine";
 import type { LoomMediaGenerateInput, LoomMediaVideoMode } from "@loom/contracts/ipc";
+import { pickLoomText } from "@loom/engine";
 import type { SearchableLibraryAssetKind } from "@loom/engine/agent-tools/library-assets";
 import {
   LIBRARY_ASSET_KINDS,
@@ -9,28 +9,36 @@ import {
 import { readConfirmedLoomBotHabitDefaults } from "@loom/engine/bot-habits";
 import type { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { getLoomMediaModelsCatalog } from "@loom/engine/media/models";
+import { LoomNotificationChannelStore } from "@loom/engine/notification-channels";
 import { hydrateLoomIconsInHtml } from "@loom/engine/web-design";
-import type { RunContext } from "../assembly/run-context.js";
-import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
-import { loomArtifactToolHandlers } from "./run-tools-loom-artifact.js";
-import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
-import { loomClipToolHandlers } from "./run-tools-loom-clip.js";
-import { loomCollabToolHandlers } from "./run-tools-loom-collab.js";
-import { loomEditToolHandlers } from "./run-tools-loom-edit.js";
-import { loomExportToolHandlers } from "./run-tools-loom-export.js";
-import { loomDesignSystemToolHandlers } from "./run-tools-loom-design-systems.js";
-import { loomFigmaToolHandlers } from "./run-tools-loom-figma.js";
-import { loomInspirationToolHandlers } from "./run-tools-loom-inspiration.js";
-import { loomLibraryToolHandlers } from "./run-tools-loom-library.js";
-import { loomSkillsToolHandlers } from "./run-tools-loom-skills.js";
-import { loomWebDesignToolHandlers } from "./run-tools-loom-web-design.js";
 import {
   readWorkspaceBotDefaults,
   readWorkspaceBrowserProfiles,
   readWorkspaceMediaOverrides,
 } from "@loom/engine/workspace-settings-reader";
-import { LoomNotificationChannelStore } from "@loom/engine/notification-channels";
 import { resolveEncryptionKey } from "@opendesignbot/core/node/secrets-guard";
+import type { MultiToolImageInput } from "../../media/tool-result-image.js";
+import { multiImageToolResult } from "../../media/tool-result-image.js";
+import type { RunContext } from "../assembly/run-context.js";
+import {
+  enrichWebpageMediaPrompt,
+  extractDesignSystemMediaDna,
+} from "./loom-design/brand-media-director.js";
+import { stageReferenceImageToWorkspace } from "./loom-design/design-packet.js";
+import { loadProjectConstitution } from "./loom-design/project-constitution.js";
+import { loadPersonalAssetPreview } from "./loom-design/visual-tool-results.js";
+import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
+import { loomArtifactToolHandlers } from "./run-tools-loom-artifact.js";
+import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
+import { loomClipToolHandlers } from "./run-tools-loom-clip.js";
+import { loomCollabToolHandlers } from "./run-tools-loom-collab.js";
+import { loomDesignSystemToolHandlers } from "./run-tools-loom-design-systems.js";
+import { loomEditToolHandlers } from "./run-tools-loom-edit.js";
+import { loomExportToolHandlers } from "./run-tools-loom-export.js";
+import { loomFigmaToolHandlers } from "./run-tools-loom-figma.js";
+import { loomInspirationToolHandlers } from "./run-tools-loom-inspiration.js";
+import { loomLibraryToolHandlers } from "./run-tools-loom-library.js";
+import type { LoomCanvasDeltaPayload } from "./run-tools-loom-shared.js";
 import {
   applyCanvasOpOnProject,
   claimPrecreatedCanvasCard,
@@ -38,7 +46,6 @@ import {
   defaultGeneratingStatusText,
   getLoomServices,
   inferArtifactKind,
-  type LoomCanvasDeltaPayload,
   notifyLoomCanvasUpdated,
   resolveLoomWorkspacePathForRun,
   resolveRunLocale,
@@ -47,6 +54,9 @@ import {
   scopedKeyForRun,
   upsertNodeOnCanvas,
 } from "./run-tools-loom-shared.js";
+import { loomSkillsToolHandlers } from "./run-tools-loom-skills.js";
+import { loomWebDesignToolHandlers } from "./run-tools-loom-web-design.js";
+import { loomWhiteboardToolHandlers } from "./run-tools-loom-whiteboard.js";
 import { loomWorkflowToolHandlers } from "./run-tools-loom-workflow.js";
 
 export { resolveLoomWorkspacePathForRun };
@@ -591,9 +601,14 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     return call.finish({ error: "prompt is required." });
   }
 
-  const { canvasStore, mediaService, mediaReady, getPersonalAssetStore } = getLoomServices(
-    ctx.deps.dataDir,
-  );
+  const {
+    canvasStore,
+    mediaService,
+    mediaReady,
+    getDesignSystemStore,
+    getPersonalAssetStore,
+    getInspirationService,
+  } = getLoomServices(ctx.deps.dataDir);
   await mediaReady;
 
   const placeOnCanvas = call.args.place_on_canvas !== false;
@@ -620,7 +635,13 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     mediaKind === "image" && !explicitAspectRatio
       ? readConfirmedLoomBotHabitDefaults(ctx.deps.dataDir, ctx.run.spaceId, ctx.bot.id)
       : null;
-  const aspectRatio = explicitAspectRatio ?? habitDefaults?.imageRatio ?? undefined;
+  const forWebpage = call.args.for_webpage === true;
+  const explicitDesignSystemId =
+    typeof call.args.design_system_id === "string" && call.args.design_system_id.trim()
+      ? call.args.design_system_id.trim()
+      : undefined;
+  const aspectRatio =
+    explicitAspectRatio ?? habitDefaults?.imageRatio ?? (forWebpage && mediaKind === "image" ? "16:9" : undefined);
   const videoModeRaw = typeof call.args.video_mode === "string" ? call.args.video_mode.trim() : "";
   const videoMode: LoomMediaVideoMode | undefined =
     videoModeRaw === "t2v" ||
@@ -667,33 +688,56 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     const resolvedReferenceImages: string[] = [];
     if (Array.isArray(call.args.reference_images)) {
       const personalAssetStore = getPersonalAssetStore(ctx.run.spaceId);
+      const inspirationService = getInspirationService();
       for (const rawItem of call.args.reference_images) {
         if (typeof rawItem !== "string") continue;
         const item = rawItem.trim();
         if (!item) continue;
-        const assetMatch =
-          item.match(/^personal-asset:([a-zA-Z0-9._-]+)$/) ??
-          item.match(/^\/api\/loom\/files\/personal-asset\/([a-zA-Z0-9._-]+)$/);
-        if (assetMatch?.[1]) {
-          try {
-            const { file } = await personalAssetStore.useInWorkspace(canvasStore, {
-              assetId: assetMatch[1],
-              agentId: scoped.key,
-            });
-            resolvedReferenceImages.push(file.path);
-          } catch {
-            // Skip missing personal asset reference instead of failing the generation
-          }
-        } else {
-          resolvedReferenceImages.push(item);
+        const staged = await stageReferenceImageToWorkspace({
+          rawRef: item,
+          scopedKey: scoped.key,
+          canvasStore,
+          personalAssetStore,
+          inspirationService,
+        });
+        if (staged) {
+          resolvedReferenceImages.push(staged);
         }
+      }
+    }
+
+    let effectivePrompt = prompt;
+    if (mediaKind === "image" && (forWebpage || explicitDesignSystemId)) {
+      try {
+        let dsId = explicitDesignSystemId;
+        if (!dsId && resolvedProjectId) {
+          const workspacePath = resolveLoomWorkspacePathForRun(
+            ctx.deps.dataDir,
+            ctx.run.spaceId,
+            ctx.run.botId,
+            ctx.thread?.groupId ?? null,
+          );
+          dsId = loadProjectConstitution(workspacePath, resolvedProjectId)?.designSystemId;
+        }
+        let dsMarkdown: string | undefined;
+        if (dsId) {
+          const dsStore = getDesignSystemStore(scoped.spaceKey);
+          const ds = await dsStore.getWithMirror(dsId);
+          const currentVer =
+            ds?.versions.find((v) => v.versionId === ds.currentVersionId) ?? ds?.versions[0];
+          dsMarkdown = currentVer?.markdown;
+        }
+        const dna = extractDesignSystemMediaDna(dsMarkdown, prompt);
+        effectivePrompt = enrichWebpageMediaPrompt(prompt, dna);
+      } catch {
+        // Non-blocking: fall back to raw prompt if design system lookup fails.
       }
     }
 
     const input: LoomMediaGenerateInput = {
       agentId: scoped.key,
       surface: mediaKind,
-      prompt,
+      prompt: effectivePrompt,
       ...(aspectRatio ? { aspect: aspectRatio } : {}),
       ...(typeof call.args.resolution === "string" && call.args.resolution.trim()
         ? { resolution: call.args.resolution.trim() }
@@ -822,7 +866,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
     };
 
     if (shouldWait) {
-      let finalTask;
+      let finalTask: Awaited<ReturnType<typeof mediaService.waitForTask>>;
       try {
         finalTask = await mediaService.waitForTask(
           task.taskId,
@@ -942,13 +986,23 @@ async function loomSearchLibraryAssets(ctx: RunContext, call: ToolCall) {
     : undefined;
   const folderId = typeof call.args.folder_id === "string" ? call.args.folder_id.trim() : "";
   const spaceId = typeof call.args.space_id === "string" ? call.args.space_id.trim() : "";
+  const extraQueries = Array.isArray(call.args.queries)
+    ? call.args.queries
+        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+        .map((item) => item.trim())
+    : [];
+  const mergedLibraryQuery = [
+    typeof call.args.query === "string" ? call.args.query.trim() : "",
+    ...extraQueries,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
   try {
     const result = await searchLibraryAssets(
       scoped.agentId,
       {
-        ...(typeof call.args.query === "string" && call.args.query.trim()
-          ? { query: call.args.query.trim() }
-          : {}),
+        ...(mergedLibraryQuery ? { query: mergedLibraryQuery } : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),
         ...(kind ? { kind } : {}),
         ...(folderId ? { folder_id: folderId } : {}),
@@ -966,7 +1020,30 @@ async function loomSearchLibraryAssets(ctx: RunContext, call: ToolCall) {
         }),
       },
     );
-    return call.finish({ ok: true, ...result });
+    const modelSeesImages = Boolean(ctx.computer?.modelSeesImages);
+    const previewImages: MultiToolImageInput[] = [];
+    const enrichedHits = result.hits.map((hit) => {
+      const preview = loadPersonalAssetPreview(store, hit.assetId);
+      if (preview.bytes && previewImages.length < 3) {
+        previewImages.push({
+          label: `${hit.name} (personal-asset:${hit.assetId})`,
+          bytes: preview.bytes,
+        });
+      }
+      return {
+        ...hit,
+        assetRef: `personal-asset:${hit.assetId}`,
+        previewUrl: `/api/loom/files/personal-asset/${encodeURIComponent(hit.assetId)}`,
+        ...(preview.textExcerpt ? { contentExcerpt: preview.textExcerpt } : {}),
+      };
+    });
+    const payload = await multiImageToolResult(
+      previewImages,
+      { ok: true, ...result, hits: enrichedHits },
+      modelSeesImages,
+      { maxImages: 3, maxEdge: 1024 },
+    );
+    return call.finish(payload);
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
   }
@@ -1011,7 +1088,23 @@ async function loomUseLibraryAsset(ctx: RunContext, call: ToolCall) {
         },
       },
     );
-    return call.finish({ ok: true, ...result });
+    const preview = loadPersonalAssetPreview(store, assetId);
+    const enrichedDetails: Record<string, unknown> = {
+      ok: true,
+      ...result,
+      assetRef: `personal-asset:${assetId}`,
+      previewUrl: `/api/loom/files/personal-asset/${encodeURIComponent(assetId)}`,
+      ...(preview.textExcerpt ? { contentExcerpt: preview.textExcerpt } : {}),
+    };
+    const payload = preview.bytes
+      ? await multiImageToolResult(
+          [{ label: `${result.name} (personal-asset:${assetId})`, bytes: preview.bytes }],
+          enrichedDetails,
+          Boolean(ctx.computer?.modelSeesImages),
+          { maxImages: 1, maxEdge: 1280 },
+        )
+      : enrichedDetails;
+    return call.finish(payload);
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
   }
@@ -1096,8 +1189,7 @@ async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
   await mediaReady;
 
   const taskId = typeof call.args.task_id === "string" ? call.args.task_id.trim() : "";
-  const action =
-    call.args.action === "get" || (!call.args.action && taskId) ? "get" : "list";
+  const action = call.args.action === "get" || (!call.args.action && taskId) ? "get" : "list";
 
   try {
     if (action === "get") {
@@ -1110,8 +1202,7 @@ async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
         includeDone: true,
       });
       const snap = mediaService.getTaskSnapshot(taskId);
-      const task =
-        listed.tasks[0] ?? (snap && snap.agentId === scoped.key ? snap : undefined);
+      const task = listed.tasks[0] ?? (snap && snap.agentId === scoped.key ? snap : undefined);
       if (!task) {
         return call.finish({ error: `Media task "${taskId}" not found.` });
       }
@@ -1125,9 +1216,7 @@ async function loomMediaTasks(ctx: RunContext, call: ToolCall) {
         ? call.args.surface
         : "all";
     const statusFilter =
-      call.args.status === "running" ||
-      call.args.status === "done" ||
-      call.args.status === "failed"
+      call.args.status === "running" || call.args.status === "done" || call.args.status === "failed"
         ? call.args.status
         : "all";
     const includeDone = call.args.include_done !== false && statusFilter !== "running";
@@ -1201,5 +1290,6 @@ export const loomToolHandlers: ToolHandlers = {
   ...loomInspirationToolHandlers,
   ...loomSkillsToolHandlers,
   ...loomWebDesignToolHandlers,
+  ...loomWhiteboardToolHandlers,
   ...loomWorkflowToolHandlers,
 };

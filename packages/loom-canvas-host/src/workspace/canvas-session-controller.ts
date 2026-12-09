@@ -5,7 +5,6 @@ import type {
   LoomPersonalAssetKind,
   LoomPersonalAssetPatchInput,
 } from "@loom/contracts/ipc";
-import { isReasoningFilePath } from "../blocksuite";
 import { isZhLocale, pickLocaleText } from "../locale-utils";
 import { getDefaultNewPresentationHtml } from "../presentation";
 import type {
@@ -15,6 +14,7 @@ import type {
   LoomTextGenerationBinding,
 } from "../types";
 import { getDefaultNewWebpageHtml } from "../webpage";
+import { isReasoningFilePath } from "../whiteboard";
 
 export interface PendingCanvasTextTask {
   binding: LoomTextGenerationBinding;
@@ -59,10 +59,15 @@ const PENDING_TEXT_STORAGE_PREFIX = "loom:pending-canvas-text:";
 const PENDING_ARTIFACT_STORAGE_PREFIX = "loom:pending-canvas-artifact:";
 const PENDING_TEXT_TTL_MS = 30 * 60 * 1000;
 
-export function readPersistedPendingArtifacts(agentId: string, projectId: string): PendingCanvasArtifactTask[] {
+export function readPersistedPendingArtifacts(
+  agentId: string,
+  projectId: string,
+): PendingCanvasArtifactTask[] {
   if (!agentId || !projectId) return [];
   try {
-    const raw = window.sessionStorage.getItem(`${PENDING_ARTIFACT_STORAGE_PREFIX}${agentId}:${projectId}`);
+    const raw = window.sessionStorage.getItem(
+      `${PENDING_ARTIFACT_STORAGE_PREFIX}${agentId}:${projectId}`,
+    );
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -119,10 +124,15 @@ export function writePersistedPendingArtifacts(
   }
 }
 
-export function readPersistedPendingTexts(agentId: string, projectId: string): PendingCanvasTextTask[] {
+export function readPersistedPendingTexts(
+  agentId: string,
+  projectId: string,
+): PendingCanvasTextTask[] {
   if (!agentId || !projectId) return [];
   try {
-    const raw = window.sessionStorage.getItem(`${PENDING_TEXT_STORAGE_PREFIX}${agentId}:${projectId}`);
+    const raw = window.sessionStorage.getItem(
+      `${PENDING_TEXT_STORAGE_PREFIX}${agentId}:${projectId}`,
+    );
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -133,12 +143,19 @@ export function readPersistedPendingTexts(agentId: string, projectId: string): P
       const rec = item as { createdAt?: unknown; binding?: unknown; baselineIds?: unknown };
       const createdAt = typeof rec.createdAt === "number" ? rec.createdAt : 0;
       if (now - createdAt > PENDING_TEXT_TTL_MS) continue;
-      if (typeof rec.binding !== "object" || rec.binding === null || !Array.isArray(rec.baselineIds)) continue;
+      if (
+        typeof rec.binding !== "object" ||
+        rec.binding === null ||
+        !Array.isArray(rec.baselineIds)
+      )
+        continue;
       const binding = rec.binding as LoomTextGenerationBinding;
       if (typeof binding.requestId !== "string" || typeof binding.nodeId !== "string") continue;
       tasks.push({
         binding,
-        baselineIds: new Set(rec.baselineIds.filter((id: unknown): id is string => typeof id === "string")),
+        baselineIds: new Set(
+          rec.baselineIds.filter((id: unknown): id is string => typeof id === "string"),
+        ),
         createdAt,
         sawWorking: false,
       });
@@ -173,7 +190,13 @@ export function writePersistedPendingTexts(
 }
 
 export function reconcilePendingTextTasks<
-  TMessage extends { id: string; author: string; body: string; kind?: string | undefined; streaming?: boolean },
+  TMessage extends {
+    id: string;
+    author: string;
+    body: string;
+    kind?: string | undefined;
+    streaming?: boolean;
+  },
 >(input: {
   tasks: PendingCanvasTextTask[];
   messages: readonly TMessage[];
@@ -198,7 +221,9 @@ export function reconcilePendingTextTasks<
           binding: task.binding,
           assistantMessageId: reply.id,
           status: "failed",
-          error: reply.body.trim() || pickLocaleText(input.locale, "生成失败，请重试", "Generation failed, please retry"),
+          error:
+            reply.body.trim() ||
+            pickLocaleText(input.locale, "生成失败，请重试", "Generation failed, please retry"),
         });
       } else {
         resolved.push({
@@ -254,7 +279,8 @@ export async function pollPendingArtifactTasks(input: {
     if (input.working) item.sawWorking = true;
     const outputPath = item.binding.outputPath;
     const turnFinished =
-      !input.working && (item.sawWorking === true || (item.createdAt !== undefined && now - item.createdAt > 15_000));
+      !input.working &&
+      (item.sawWorking === true || (item.createdAt !== undefined && now - item.createdAt > 15_000));
     if (!outputPath) {
       if (turnFinished || (!input.working && item.createdAt === undefined)) {
         settledResults.push({
@@ -270,7 +296,12 @@ export async function pollPendingArtifactTasks(input: {
 
     const stat = await input.statFile(outputPath).catch(() => null);
     if (input.isAborted?.()) {
-      return { aborted: true, remaining: [...input.tasks], progressUpdates: [], settledResults: [] };
+      return {
+        aborted: true,
+        remaining: [...input.tasks],
+        progressUpdates: [],
+        settledResults: [],
+      };
     }
 
     if (stat?.exists) {
@@ -346,7 +377,12 @@ export function toCanvasFileKind(
   if (isReasoningFilePath(latestName) || /\.(?:reasoning|sketch)\.json$/i.test(latestName)) {
     return "sketch";
   }
-  if (asset.kind === "image" || asset.kind === "video" || asset.kind === "audio" || asset.kind === "text") {
+  if (
+    asset.kind === "image" ||
+    asset.kind === "video" ||
+    asset.kind === "audio" ||
+    asset.kind === "text"
+  ) {
     return asset.kind;
   }
   if (asset.kind === "webpage") return "html";
@@ -434,7 +470,12 @@ export function buildInitialDraftPersonalAsset(
   };
 }
 
-export type NewWorkspaceArtifactKind = "document" | "reasoning" | "webpage" | "presentation" | "clip";
+export type NewWorkspaceArtifactKind =
+  | "document"
+  | "reasoning"
+  | "webpage"
+  | "presentation"
+  | "clip";
 
 export async function createUniqueWorkspaceArtifactFile(input: {
   kind: NewWorkspaceArtifactKind;

@@ -1004,7 +1004,8 @@ export interface ToolHost {
   foundConnectorTools?: Map<string, string>;
 }
 
-export const MAX_CONSECUTIVE_IDENTICAL_TOOL_FAILURES = 4;
+/** Aligned with `MAX_CONSECUTIVE_IDENTICAL_TOOL_CALLS = 6` in tool-loop.ts to avoid premature aborts. */
+export const MAX_CONSECUTIVE_IDENTICAL_TOOL_FAILURES = 6;
 
 export function repeatedToolFailureMessage(toolName: string, count: number): string {
   return `Stopped after ${toolName} failed ${count} times in a row with the same arguments. Ask me to try a different approach or check the tool setup.`;

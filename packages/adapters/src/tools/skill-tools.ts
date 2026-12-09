@@ -1,3 +1,6 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { SkillRecord, SkillSource } from "@opendesignbot/core";
 import {
   buildSkillMd,
@@ -242,6 +245,57 @@ async function findPersonalSkillName(prisma: PrismaClient, owner: SkillOwner, na
   return findSkillByName(mergeBuiltinSkills<SkillKey>(builtinAgentSkillRecords(), rows), name);
 }
 
+const BUILTIN_SKILL_REF_DIRS: Readonly<Record<string, string>> = {
+  "ODB Web Design": "skills/loom-web-design/references",
+  "ODB UI Craft": "skills/loom-web-design/references",
+  "ODB Motion Craft": "skills/loom-web-design/references",
+  "ODB SVG Craft": "skills/loom-web-design/references",
+  "ODB Design Review": "skills/loom-web-review/references",
+  "ODB Web QA": "skills/loom-web-review/references",
+};
+
+const builtinSkillFilesCache = new Map<string, Record<string, string>>();
+
+function resolveRepoRootForBuiltinRefs(): string | undefined {
+  const startDirs = [dirname(fileURLToPath(import.meta.url)), process.cwd()];
+  for (const start of startDirs) {
+    let cur = resolve(start);
+    for (let i = 0; i < 8; i += 1) {
+      if (existsSync(join(cur, "skills", "loom-web-design", "references"))) {
+        return cur;
+      }
+      const parent = dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+  }
+  return undefined;
+}
+
+/** Loads on-demand `references/*.md` files bundled with a built-in ODB skill so `skill_read({ name, file })` works out of the box. */
+export function loadBuiltinSkillReferenceFiles(skillName: string): Record<string, string> {
+  const relDir = BUILTIN_SKILL_REF_DIRS[skillName];
+  if (!relDir) return {};
+  const cached = builtinSkillFilesCache.get(skillName);
+  if (cached) return cached;
+  const repoRoot = resolveRepoRootForBuiltinRefs();
+  if (!repoRoot) return {};
+  const absDir = join(repoRoot, relDir);
+  if (!existsSync(absDir)) return {};
+  const files: Record<string, string> = {};
+  try {
+    for (const entry of readdirSync(absDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      const key = `references/${entry.name}`;
+      files[key] = readFileSync(join(absDir, entry.name), "utf8");
+    }
+  } catch {
+    return {};
+  }
+  builtinSkillFilesCache.set(skillName, files);
+  return files;
+}
+
 /** The text files stored beside a skill's SKILL.md, keyed by relative path. */
 export function skillFiles(value: unknown): Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -290,7 +344,9 @@ export async function skillReadFromTool(
       });
   const skill = builtin ?? (row && toRecord(row));
   if (!skill) return { error: "Skill not found." };
-  const files = skillFiles(row?.files);
+  const files = builtin
+    ? loadBuiltinSkillReferenceFiles(builtin.name)
+    : skillFiles(row?.files);
   const paths = Object.keys(files).sort();
   const wanted = input.file?.trim().replace(/^\.\//, "");
   if (wanted) {

@@ -24,6 +24,7 @@ export * from './api/execution-snapshot.js';
 export * from './canvas-bindings.js';
 export * from './canvas-card-meta.js';
 export * from './canvas-layout.js';
+export * from './asset-taxonomy.js';
 export * from './design-system.js';
 export * from './inspiration.js';
 export * from './ipc.js';

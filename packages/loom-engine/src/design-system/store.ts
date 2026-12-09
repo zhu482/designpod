@@ -198,6 +198,7 @@ export function summarizeAsset(asset: DesignSystemAsset): DesignSystemAssetSumma
     tags: asset.tags,
     ...(asset.tagsEn && asset.tagsEn.length > 0 ? { tagsEn: asset.tagsEn } : {}),
     ...(resolvedFacets ? { facets: resolvedFacets } : {}),
+    ...(asset.taxonomy ? { taxonomy: asset.taxonomy } : {}),
     ...(resolvedMotionTier !== undefined ? { motionTier: resolvedMotionTier } : {}),
     isPreset: asset.isPreset,
     currentVersionId: asset.currentVersionId,

@@ -1,26 +1,15 @@
-import { Button } from "@loom/components";
-import { FolderOpen, Send, Sparkles, Workflow } from "lucide-react";
 import React from "react";
-import {
-  type BlocksuiteReasoningHandle,
-  mountBlocksuiteReasoningEditor,
-  reasoningDisplayName,
-  registerActiveReasoningHandle,
-  setBlocksuiteLocale,
-} from "../blocksuite";
-import { isZhLocale, pickLocaleText } from "../locale-utils";
+import { pickLocaleText } from "../locale-utils";
+import type { WhiteboardHandle } from "../whiteboard";
+import { PlaitWhiteboard } from "../whiteboard";
 import { formatReasoningChatTag } from "../workspace/chat-tags";
+import type { LoomWorkspaceFileSyncPort } from "../workspace/live-focus-sync";
 import {
-  type LoomWorkspaceFileSyncPort,
   publishLoomLiveFocusWith,
   startExternalFileWatcherWith,
 } from "../workspace/live-focus-sync";
-import {
-  createReactPanelMount,
-  type LoomPanelMountHandle,
-  type LoomPanelToastAdapter,
-  resolveSaveStatusLabel,
-} from "./shared";
+import type { LoomPanelMountHandle, LoomPanelToastAdapter } from "./shared";
+import { createReactPanelMount } from "./shared";
 
 export interface LoomReasoningWritePort extends LoomWorkspaceFileSyncPort {
   writeBase64File(input: {
@@ -31,142 +20,69 @@ export interface LoomReasoningWritePort extends LoomWorkspaceFileSyncPort {
   }): Promise<unknown>;
 }
 
+export interface LoomReasoningSelectionContext {
+  tag: string;
+  path: string;
+  label: string;
+  text: string;
+  html: string;
+}
+
 export interface LoomReasoningDetailWorkspaceProps {
   agentId: string;
   serverId?: string | undefined;
   readOnly?: boolean | undefined;
+  isActive?: boolean | undefined;
   filePath: string;
   initialRawContent: string;
   locale?: string | undefined;
   fileSyncPort: LoomReasoningWritePort;
   onReveal?: (() => void) | undefined;
   onStageText: (text: string) => void;
+  onAttachSelection?: ((selection: LoomReasoningSelectionContext) => void) | undefined;
+  onRegisterFlushSave?: ((flush: (() => Promise<void>) | null) => void) | undefined;
   onSaved?: (() => void) | undefined;
   toast?: LoomPanelToastAdapter | undefined;
 }
 
 export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspaceProps) {
-  const isEn = !isZhLocale(props.locale);
+  const isZh = props.locale ? !props.locale.toLowerCase().startsWith("en") : true;
+  const isEn = !isZh;
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [selectionCount, setSelectionCount] = React.useState(0);
   const [sendingToAi, setSendingToAi] = React.useState(false);
+  const [externalReload, setExternalReload] = React.useState<
+    { version: number; rawContent: string } | undefined
+  >(undefined);
 
-  const mountRef = React.useRef<HTMLDivElement | null>(null);
-  const handleRef = React.useRef<BlocksuiteReasoningHandle | null>(null);
-  const unregisterRef = React.useRef<(() => void) | null>(null);
-  const mountedKeyRef = React.useRef("");
+  const handleRef = React.useRef<WhiteboardHandle | null>(null);
   const lastSelfWriteAtRef = React.useRef(0);
   const currentRawRef = React.useRef(props.initialRawContent);
   const busyRef = React.useRef(false);
+  const notifiedProjectRefreshRef = React.useRef(false);
   const propsRef = React.useRef(props);
   propsRef.current = props;
   busyRef.current = saveState === "saving" || sendingToAi;
 
   React.useEffect(() => {
-    setBlocksuiteLocale(props.locale);
-  }, [props.locale]);
-
-  const mountBoard = React.useCallback((agentId: string, filePath: string, initialRawContent: string) => {
-    const el = mountRef.current;
-    if (!el) return;
-    unregisterRef.current?.();
-    unregisterRef.current = null;
-    handleRef.current?.unmount();
-    handleRef.current = null;
-    mountedKeyRef.current = `${agentId}::${filePath}`;
-    currentRawRef.current = initialRawContent;
+    currentRawRef.current = props.initialRawContent;
+    notifiedProjectRefreshRef.current = false;
     setSaveState("idle");
-    setSelectionCount(0);
-
-    let notifiedProjectRefresh = false;
-    const nextHandle = mountBlocksuiteReasoningEditor(el, {
-      agentId,
-      filePath,
-      initialRawContent,
-      locale: propsRef.current.locale,
-      onWriteTextFile: async (path, text) => {
-        const latest = propsRef.current;
-        if (latest.readOnly) {
-          latest.toast?.error?.(
-            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享白板", "Read-only permission: cannot modify shared whiteboard"),
-          );
-          throw new Error("read-only");
-        }
-        if (path === filePath) {
-          lastSelfWriteAtRef.current = Date.now();
-          currentRawRef.current = text;
-        }
-        await latest.fileSyncPort.writeFile({
-          agentId,
-          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
-          path,
-          text,
-        });
-        if (!notifiedProjectRefresh && path === filePath) {
-          notifiedProjectRefresh = true;
-          latest.onSaved?.();
-        }
-      },
-      onWriteBase64File: async (path, base64) => {
-        const latest = propsRef.current;
-        if (latest.readOnly) {
-          latest.toast?.error?.(
-            pickLocaleText(latest.locale, "当前为只读权限，无法修改共享白板", "Read-only permission: cannot modify shared whiteboard"),
-          );
-          throw new Error("read-only");
-        }
-        await latest.fileSyncPort.writeBase64File({
-          agentId,
-          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
-          path,
-          base64,
-        });
-      },
-      onSaveStateChange: (next) => setSaveState(next),
-      onSelectionCountChange: (count) => setSelectionCount(count),
-    });
-
-    handleRef.current = nextHandle;
-    unregisterRef.current = registerActiveReasoningHandle(agentId, filePath, nextHandle);
-  }, []);
+    setExternalReload(undefined);
+  }, [props.agentId, props.filePath, props.initialRawContent]);
 
   React.useEffect(() => {
-    mountBoard(propsRef.current.agentId, propsRef.current.filePath, propsRef.current.initialRawContent);
-    publishLoomLiveFocusWith(propsRef.current.fileSyncPort, {
-      agentId: propsRef.current.agentId,
-      serverId: propsRef.current.serverId,
-      readOnly: propsRef.current.readOnly,
-      activeView: "file",
-      activeFilePath: propsRef.current.filePath,
-      activeFileKind: "reasoning",
+    const register = props.onRegisterFlushSave;
+    if (!register) return;
+    register(async () => {
+      await handleRef.current?.flushSave();
     });
-
-    const stopWatch = startExternalFileWatcherWith(propsRef.current.fileSyncPort, {
-      agentId: () => propsRef.current.agentId,
-      serverId: () => propsRef.current.serverId,
-      filePath: () => propsRef.current.filePath,
-      isLocallyBusy: () => busyRef.current,
-      getLastSelfWriteAt: () => lastSelfWriteAtRef.current,
-      getCurrentContent: () => currentRawRef.current,
-      onExternalContent: (nextContent) => {
-        mountBoard(propsRef.current.agentId, propsRef.current.filePath, nextContent);
-        propsRef.current.toast?.success?.(
-          pickLocaleText(propsRef.current.locale, "思考白板已同步 AI 最新修改", "Synced latest AI changes to whiteboard"),
-        );
-      },
-    });
-
     return () => {
-      stopWatch();
-      unregisterRef.current?.();
-      unregisterRef.current = null;
-      handleRef.current?.unmount();
-      handleRef.current = null;
-      mountedKeyRef.current = "";
+      register(null);
     };
-  }, [mountBoard]);
+  }, [props.onRegisterFlushSave]);
 
   React.useEffect(() => {
+    if (props.isActive === false) return;
     publishLoomLiveFocusWith(props.fileSyncPort, {
       agentId: props.agentId,
       serverId: props.serverId,
@@ -175,10 +91,88 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
       activeFilePath: props.filePath,
       activeFileKind: "reasoning",
     });
-    const nextKey = `${props.agentId}::${props.filePath}`;
-    if (!mountRef.current || nextKey === mountedKeyRef.current) return;
-    mountBoard(props.agentId, props.filePath, props.initialRawContent);
-  }, [mountBoard, props.agentId, props.filePath, props.fileSyncPort, props.initialRawContent, props.readOnly, props.serverId]);
+  }, [
+    props.agentId,
+    props.filePath,
+    props.fileSyncPort,
+    props.isActive,
+    props.readOnly,
+    props.serverId,
+  ]);
+
+  React.useEffect(() => {
+    const stopWatch = startExternalFileWatcherWith(propsRef.current.fileSyncPort, {
+      agentId: () => propsRef.current.agentId,
+      serverId: () => propsRef.current.serverId,
+      filePath: () => propsRef.current.filePath,
+      isLocallyBusy: () => busyRef.current,
+      getLastSelfWriteAt: () => lastSelfWriteAtRef.current,
+      getCurrentContent: () => currentRawRef.current,
+      onExternalContent: (nextContent) => {
+        currentRawRef.current = nextContent;
+        setExternalReload((prev) => ({
+          version: (prev?.version ?? 0) + 1,
+          rawContent: nextContent,
+        }));
+        propsRef.current.toast?.success?.(
+          pickLocaleText(
+            propsRef.current.locale,
+            "思考白板已同步 AI 最新修改",
+            "Synced latest AI changes to whiteboard",
+          ),
+        );
+      },
+    });
+    return () => stopWatch();
+  }, [props.agentId, props.filePath]);
+
+  const handleWriteTextFile = React.useCallback(async (path: string, text: string) => {
+    const latest = propsRef.current;
+    if (latest.readOnly) {
+      latest.toast?.error?.(
+        pickLocaleText(
+          latest.locale,
+          "当前为只读权限，无法修改共享白板",
+          "Read-only permission: cannot modify shared whiteboard",
+        ),
+      );
+      throw new Error("read-only");
+    }
+    if (path === latest.filePath) {
+      lastSelfWriteAtRef.current = Date.now();
+      currentRawRef.current = text;
+    }
+    await latest.fileSyncPort.writeFile({
+      agentId: latest.agentId,
+      ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
+      path,
+      text,
+    });
+    if (!notifiedProjectRefreshRef.current && path === latest.filePath) {
+      notifiedProjectRefreshRef.current = true;
+      latest.onSaved?.();
+    }
+  }, []);
+
+  const handleWriteBase64File = React.useCallback(async (path: string, base64: string) => {
+    const latest = propsRef.current;
+    if (latest.readOnly) {
+      latest.toast?.error?.(
+        pickLocaleText(
+          latest.locale,
+          "当前为只读权限，无法修改共享白板",
+          "Read-only permission: cannot modify shared whiteboard",
+        ),
+      );
+      throw new Error("read-only");
+    }
+    await latest.fileSyncPort.writeBase64File({
+      agentId: latest.agentId,
+      ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
+      path,
+      base64,
+    });
+  }, []);
 
   const handleSendToAi = async (scope: "all" | "selection") => {
     if (!handleRef.current || sendingToAi) return;
@@ -190,6 +184,35 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
           ? `${exported.title} (${exported.selectedCount})`
           : `${exported.title} · 已选${exported.selectedCount}项`
         : exported.title;
+      if (props.onAttachSelection && exported.selectedOnly) {
+        props.onAttachSelection({
+          tag: "whiteboard",
+          path: `wb-selection:${exported.tagRefId}`,
+          label: isEn
+            ? `Selected (${exported.selectedCount})`
+            : `白板选区 (${exported.selectedCount}项)`,
+          text: exported.markdown,
+          html: "",
+        });
+        props.toast?.success?.(
+          isEn ? "Selected items attached to composer" : "已将所选内容带入底部输入框",
+        );
+        return;
+      }
+      if (props.onAttachSelection && !exported.selectedOnly) {
+        const composerInput = document.querySelector<HTMLElement>(
+          '[data-testid="composer-bar"] [data-composer-input="true"], [data-testid="composer-bar"] [data-testid="composer-input"], [data-testid="composer-bar"] textarea',
+        );
+        if (composerInput) {
+          composerInput.focus();
+          props.toast?.success?.(
+            isEn
+              ? "Whiteboard synced — type below to ask AI"
+              : "白板已同步，直接在底部输入指令即可",
+          );
+          return;
+        }
+      }
       window.dispatchEvent(
         new CustomEvent("loom:stage-composer-context", {
           detail: {
@@ -217,78 +240,31 @@ export function LoomReasoningDetailWorkspace(props: LoomReasoningDetailWorkspace
     }
   };
 
-  const displayTitle = reasoningDisplayName(props.filePath, props.locale);
-  const statusLabel = resolveSaveStatusLabel(saveState, undefined, isEn);
+  const handleSendSelectionToAi = React.useCallback(() => {
+    void handleSendToAi("selection");
+  }, [isEn, props.locale, props.toast, sendingToAi]);
 
   return (
-    <>
-      <header className="loom-detail-header">
-        <div className="loom-detail-header-left">
-          <span className="loom-detail-kind-icon" aria-hidden="true">
-            <Workflow size={15} />
-          </span>
-          <h2 className="loom-detail-title" title={props.filePath}>
-            {displayTitle}
-          </h2>
-          {statusLabel ? (
-            <span
-              className="loom-detail-status"
-              style={{
-                fontSize: "11.5px",
-                color: saveState === "error" ? "var(--loom-danger, #dc2626)" : "var(--loom-muted, #6b7280)",
-              }}
-            >
-              {statusLabel}
-            </span>
-          ) : null}
-        </div>
-
-        <div className="loom-detail-header-actions">
-          {selectionCount > 0 ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="xs"
-              className="loom-detail-ai-btn"
-              disabled={sendingToAi}
-              onClick={() => void handleSendToAi("selection")}
-            >
-              <Sparkles size={13} aria-hidden="true" />
-              <span>{isEn ? `Send Selection (${selectionCount})` : `发所选 (${selectionCount}) 给 AI`}</span>
-            </Button>
-          ) : null}
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="xs"
-            className="loom-detail-ai-btn"
-            disabled={sendingToAi}
-            onClick={() => void handleSendToAi("all")}
-          >
-            <Send size={13} aria-hidden="true" />
-            <span>{isEn ? "Send to AI" : "发给 AI"}</span>
-          </Button>
-
-          {props.onReveal ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              title={isEn ? "Reveal in Finder" : "在访达中显示"}
-              aria-label={isEn ? "Reveal in Finder" : "在访达中显示"}
-              onClick={props.onReveal}
-            >
-              <FolderOpen size={14} aria-hidden="true" />
-            </Button>
-          ) : null}
-        </div>
-      </header>
-
-      <div className="loom-detail-body loom-reasoning-body">
-        <div className="loom-detail-editor-mount" ref={mountRef} />
-      </div>
-    </>
+    <div className="loom-detail-body loom-reasoning-body" data-save-state={saveState}>
+      <PlaitWhiteboard
+        key={`${props.agentId}::${props.filePath}`}
+        agentId={props.agentId}
+        filePath={props.filePath}
+        initialRawContent={props.initialRawContent}
+        externalReload={externalReload}
+        isActive={props.isActive}
+        readOnly={props.readOnly}
+        locale={props.locale}
+        sendingToAi={sendingToAi}
+        onSendSelectionToAi={handleSendSelectionToAi}
+        onWriteTextFile={handleWriteTextFile}
+        onWriteBase64File={handleWriteBase64File}
+        onSaveStateChange={setSaveState}
+        onHandleReady={(nextHandle) => {
+          handleRef.current = nextHandle;
+        }}
+      />
+    </div>
   );
 }
 

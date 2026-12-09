@@ -1,4 +1,14 @@
 import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
+import type {
+  LoomInspirationFetchImageInput,
+  LoomInspirationImageDataResult,
+  PromptGalleryFacetsInput,
+  PromptGalleryFacetsResponse,
+  PromptGallerySearchInput,
+  PromptGallerySearchResponse,
+  WebInspirationQueryInput,
+  WebInspirationResponse,
+} from "@loom/contracts/inspiration";
 
 export type LoomCanvasJsonPrimitive = string | number | boolean | null;
 
@@ -266,6 +276,51 @@ export interface LoomCanvasBackend {
   readonly collectorBrowserSendInput?: (event: Record<string, unknown>) => Promise<boolean>;
   readonly collectorBrowserStreamUrl?: string;
   readonly subscribeCollectorBrowserEvent?: (listener: (event: LoomCollectorBrowserEvent) => void) => () => void;
+  readonly getInspirationCapabilities?: () => Promise<{
+    readonly ok: boolean;
+    readonly visualGalleryEnabled: boolean;
+  }>;
+  readonly searchInspirationGallery?: (
+    input?: PromptGallerySearchInput,
+  ) => Promise<PromptGallerySearchResponse>;
+  readonly getInspirationGalleryFacets?: (
+    input?: PromptGalleryFacetsInput,
+  ) => Promise<PromptGalleryFacetsResponse>;
+  readonly searchWebInspiration?: (
+    input?: WebInspirationQueryInput,
+  ) => Promise<WebInspirationResponse>;
+  readonly searchBrandInspiration?: (
+    input?: WebInspirationQueryInput,
+  ) => Promise<WebInspirationResponse>;
+  readonly addInspirationToCanvas?: (input: {
+    readonly agentId: string;
+    readonly projectId?: string | null | undefined;
+    readonly url: string;
+    readonly fallbackUrl?: string | undefined;
+    readonly cardKind?: "image" | "browser" | undefined;
+    readonly browserUrl?: string | undefined;
+    readonly itemId?: string | undefined;
+    readonly itemType?: number | undefined;
+    readonly title: string;
+    readonly prompt?: string | undefined;
+    readonly source?: string | undefined;
+    readonly x?: number | undefined;
+    readonly y?: number | undefined;
+  }) => Promise<{
+    readonly cardId: string;
+    readonly cardKind?: "image" | "browser" | undefined;
+    readonly browserUrl?: string | undefined;
+    readonly relPath?: string | undefined;
+    readonly src?: string | undefined;
+    readonly width?: number | undefined;
+    readonly height?: number | undefined;
+    readonly contentType?: string | undefined;
+  }>;
+  readonly fetchInspirationOriginalImage?: (
+    input: LoomInspirationFetchImageInput,
+  ) => Promise<LoomInspirationImageDataResult>;
+  readonly resolveInspirationImageUrl?: (raw: string | null | undefined) => string;
+  readonly resolveInspirationVideoUrl?: (rawUrl?: string | null) => string | undefined;
 }
 
 export interface LoomTextGenerationBinding {
@@ -459,6 +514,7 @@ export interface LoomCanvasHostProps {
   onOpenArtifact?: (resource: LoomArtifactResource) => void | Promise<void>;
   onRevealFile?: (relativePath?: string) => Promise<boolean> | boolean;
   onFilesMutated?: () => void;
+  onOpenInspiration?: () => void;
   textDocumentChange?: LoomTextDocumentChange | null;
   textGenerationResults?: LoomCanvasTextGenerationResult[];
   artifactGenerationResults?: LoomCanvasArtifactGenerationResult[];

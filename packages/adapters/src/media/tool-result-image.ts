@@ -22,10 +22,33 @@ const JPEG_FALLBACK_QUALITIES = [85, 70, 55, 40] as const;
 // Refuse decompression bombs before their pixels are decoded.
 const MAX_INPUT_PIXELS = 50_000_000;
 
-/** Tools whose pictures are files or pages the bot read, not screenshots to keep with the reply. */
-export const PICTURE_READING_TOOLS = new Set(["read_file", "web_fetch"]);
+/** Tools whose pictures are files, library/inspiration references, or QA captures read by the model, not screenshots to keep with the reply. */
+export const PICTURE_READING_TOOLS = new Set([
+  "read_file",
+  "web_fetch",
+  "loom_search_library_assets",
+  "loom_use_library_asset",
+  "loom_inspiration",
+  "loom_design_system",
+  "loom_web_design_kit",
+]);
 
 type ToolResultImage = Extract<AgentToolResultContent, { type: "image" }>;
+
+const DEFAULT_MULTI_IMAGE_MAX = 4;
+const DEFAULT_MULTI_IMAGE_MAX_EDGE = 1024;
+
+export interface MultiToolImageInput {
+  readonly label: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface EncodedToolImagePreview {
+  readonly index: number;
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+}
 
 /** Whether these bytes are a picture a tool can show the model (PNG, JPEG, GIF or WebP). */
 export function isToolImage(bytes: Uint8Array): boolean {
@@ -65,6 +88,53 @@ export async function imageToolResult(
 }
 
 /**
+ * A tool result that hands the model multiple reference/inspection pictures alongside JSON `details`.
+ * Falls back cleanly to plain `details` if the model cannot see images or no valid images decode.
+ */
+export async function multiImageToolResult(
+  images: readonly MultiToolImageInput[],
+  details: Record<string, unknown>,
+  modelSeesImages: boolean,
+  options?: { readonly maxImages?: number; readonly maxEdge?: number },
+): Promise<AgentToolExecutionResult | Record<string, unknown>> {
+  if (!modelSeesImages || images.length === 0) return details;
+  const maxImages = Math.max(1, Math.min(6, options?.maxImages ?? DEFAULT_MULTI_IMAGE_MAX));
+  const maxEdge = Math.max(
+    256,
+    Math.min(TOOL_IMAGE_MAX_EDGE, options?.maxEdge ?? DEFAULT_MULTI_IMAGE_MAX_EDGE),
+  );
+  const encodedParts: ToolResultImage[] = [];
+  const visualPreviews: EncodedToolImagePreview[] = [];
+
+  for (const item of images) {
+    if (encodedParts.length >= maxImages) break;
+    const format = detectImageMimeType(item.bytes);
+    if (!format) continue;
+    const encoded = await encodeForModel(item.bytes, format, maxEdge);
+    if (!encoded) continue;
+    encodedParts.push({
+      type: "image",
+      data: encoded.data.toString("base64"),
+      mimeType: encoded.mimeType,
+    });
+    visualPreviews.push({
+      index: encodedParts.length,
+      label: item.label,
+      width: encoded.width,
+      height: encoded.height,
+    });
+  }
+
+  if (encodedParts.length === 0) return details;
+  const described = { ...details, visualPreviews };
+  return {
+    kind: "agent_tool_result",
+    content: [{ type: "text", text: JSON.stringify(described) }, ...encodedParts],
+    details: described,
+  };
+}
+
+/**
  * Prepare a stored image attachment or screenshot for a model turn. Images that already fit
  * within MODEL_IMAGE_MAX_BASE64_BYTES pass through unchanged (with magic-byte MIME detection);
  * larger images are scaled and re-encoded through encodeForModel, and an oversized image that
@@ -93,6 +163,7 @@ export async function prepareImageForModel(
 async function encodeForModel(
   bytes: Uint8Array,
   format: string,
+  maxEdge: number = TOOL_IMAGE_MAX_EDGE,
 ): Promise<
   | {
       data: Buffer;
@@ -116,7 +187,7 @@ async function encodeForModel(
     const width = (swapped ? metadata.height : metadata.width) ?? 0;
     const height = (swapped ? metadata.width : metadata.height) ?? 0;
     if (width < 1 || height < 1) return undefined;
-    const resized = source.resize(TOOL_IMAGE_MAX_EDGE, TOOL_IMAGE_MAX_EDGE, {
+    const resized = source.resize(maxEdge, maxEdge, {
       fit: "inside",
       withoutEnlargement: true,
     });

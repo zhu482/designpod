@@ -359,7 +359,22 @@ export async function appendLibraryItemsToCanvas(input: {
             relPath = `assets/library-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.${ext}`;
             await backend.writeFile({ agentId: input.agentId, path: relPath, base64: uint8ToBase64(buf) });
           }
-          textBody = (await extractMarkdownFromBytes(buf, item.name, item.mimeType)).slice(0, 40_000);
+          const docxMediaPrefix = `docx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          let docxImgSeq = 0;
+          textBody = (
+            await extractMarkdownFromBytes(buf, item.name, item.mimeType, {
+              resolveImageUrl: async (img) => {
+                const imgExt = img.fileName.split(".").pop()?.toLowerCase() || "png";
+                const imgPath = `assets/docx-media/${docxMediaPrefix}-${++docxImgSeq}.${imgExt}`;
+                await backend.writeFile({
+                  agentId: input.agentId,
+                  path: imgPath,
+                  base64: uint8ToBase64(img.bytes),
+                });
+                return buildLoomFileUrl(input.agentId, imgPath);
+              },
+            })
+          ).slice(0, 120_000);
         }
       } catch {
         // Ignore

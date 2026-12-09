@@ -12,9 +12,8 @@ export const HTML_VIEWER_PATH = "/html-viewer.html";
 /** Static shell for MCP app cards; see `MCP_APP_SHELL_HTML` in core. Framed only by the app. */
 export const MCP_APP_VIEWER_PATH = "/mcp-app-viewer.html";
 
-/** Static embedded visual editor shells (Windcraft for webpages/presentations, OpenCut for video). Framed only by the app. */
+/** Static embedded visual editor shells (Windcraft for webpages/presentations). Framed only by the app. */
 export const WINDCRAFT_EDITOR_PREFIX = "/windcraft/";
-export const OPENCUT_EDITOR_PREFIX = "/opencut/";
 
 /** Embedded computer screen and its local runtime assets. */
 export const COMPUTER_SCREEN_PATH = "/computer-screen/screen.html";
@@ -124,8 +123,8 @@ export function parseContentSecuritySources(setting: string, value: string | und
 export function appContentSecurityPolicy(extensions: ContentSecurityPolicyExtensions = {}) {
   const directives: Record<string, string[]> = {
     ...APP_DIRECTIVES,
-    "script-src": [...APP_DIRECTIVES["script-src"], ...(extensions.scriptSrc ?? [])],
-    "connect-src": [...APP_DIRECTIVES["connect-src"], ...(extensions.connectSrc ?? [])],
+    "script-src": [...(APP_DIRECTIVES["script-src"] ?? []), ...(extensions.scriptSrc ?? [])],
+    "connect-src": [...(APP_DIRECTIVES["connect-src"] ?? []), ...(extensions.connectSrc ?? [])],
   };
   if (extensions.crisp) {
     for (const [name, sources] of Object.entries(CRISP_DIRECTIVES)) {
@@ -156,8 +155,7 @@ export function contentSecurityPolicyFor(
   if (
     pathname === HTML_VIEWER_PATH ||
     pathname === MCP_APP_VIEWER_PATH ||
-    pathname.startsWith(WINDCRAFT_EDITOR_PREFIX) ||
-    pathname.startsWith(OPENCUT_EDITOR_PREFIX)
+    pathname.startsWith(WINDCRAFT_EDITOR_PREFIX)
   )
     return HTML_VIEWER_CONTENT_SECURITY_POLICY;
   // The nested runtime has an opaque ancestor, which cannot match 'self'. Its sandbox

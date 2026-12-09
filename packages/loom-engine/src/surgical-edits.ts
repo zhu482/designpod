@@ -1,4 +1,10 @@
 import { randomUUID } from "node:crypto";
+import type { WhiteboardDirection, WhiteboardMindmapInput } from "./whiteboard-engine.js";
+import {
+  addWhiteboardElements,
+  drawWhiteboardFlowchart,
+  drawWhiteboardMindmap,
+} from "./whiteboard-engine.js";
 
 export interface PresentationSlideSpan {
   index: number;
@@ -325,12 +331,24 @@ export interface ReasoningWhiteboardEdgeInput {
   label?: string | undefined;
 }
 
+export interface ReasoningWhiteboardMindmapInput {
+  topic: string;
+  layout?: "right" | "standard" | "downward" | undefined;
+  children?: readonly (string | ReasoningWhiteboardMindmapInput)[] | undefined;
+}
+
 export interface UpdateReasoningWhiteboardInput {
   addNote?: string | undefined;
   markdown?: string | undefined;
   title?: string | undefined;
+  mermaid?: string | undefined;
+  direction?: WhiteboardDirection | undefined;
   nodes?: readonly ReasoningWhiteboardNodeInput[] | undefined;
   edges?: readonly ReasoningWhiteboardEdgeInput[] | undefined;
+  mindmap?: ReasoningWhiteboardMindmapInput | undefined;
+  appendToTopic?: string | undefined;
+  branches?: readonly (string | ReasoningWhiteboardMindmapInput)[] | undefined;
+  replaceBoard?: boolean | undefined;
 }
 
 export interface UpdateReasoningWhiteboardResult {
@@ -338,137 +356,122 @@ export interface UpdateReasoningWhiteboardResult {
   notesCount: number;
   nodeCount: number;
   edgeCount: number;
+  elementCount: number;
 }
 
 export function updateReasoningWhiteboard(
   rawJson: string,
   input: UpdateReasoningWhiteboardInput,
 ): UpdateReasoningWhiteboardResult {
-  let doc: Record<string, unknown> = {};
-  if (rawJson.trim()) {
-    try {
-      const parsed: unknown = JSON.parse(rawJson);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        doc = { ...(parsed as Record<string, unknown>) };
-      }
-    } catch {
-      doc = {};
-    }
-  }
+  let currentJson = rawJson;
+  let replacePending = input.replaceBoard === true;
+  let lastResult = {
+    json: currentJson,
+    notesCount: 0,
+    nodeCount: 0,
+    edgeCount: 0,
+    elementCount: 0,
+  };
 
-  const existingNotes = Array.isArray(doc.aiAddedNotes) ? [...doc.aiAddedNotes] : [];
-  const existingMd = typeof doc.aiContextMarkdown === "string" ? doc.aiContextMarkdown : "";
+  // 1. Optional note card (preserves aiAddedNotes history for backward compatibility)
   const noteText = input.addNote?.trim() ?? "";
-
   if (noteText) {
+    let doc: Record<string, unknown> = {};
+    if (currentJson.trim()) {
+      try {
+        const parsed: unknown = JSON.parse(currentJson);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          doc = { ...(parsed as Record<string, unknown>) };
+        }
+      } catch {
+        doc = {};
+      }
+    }
+    const existingNotes = Array.isArray(doc.aiAddedNotes) ? [...doc.aiAddedNotes] : [];
     existingNotes.push({
       id: `note-${randomUUID().slice(0, 8)}`,
       text: noteText,
       createdAt: new Date().toISOString(),
     });
     doc.aiAddedNotes = existingNotes;
+    const existingMd = typeof doc.aiContextMarkdown === "string" ? doc.aiContextMarkdown : "";
     const heading = input.title?.trim() || "思考白板";
     doc.aiContextMarkdown = existingMd
       ? `${existingMd}\n- ${noteText}`
       : `# ${heading}\n\n- ${noteText}`;
+
+    const res = addWhiteboardElements(JSON.stringify(doc), [{ kind: "note", text: noteText }], {
+      title: input.title,
+      replaceBoard: replacePending,
+    });
+    currentJson = res.json;
+    replacePending = false;
+    lastResult = res;
   }
 
-  let normalizedNodes: Array<{
-    id: string;
-    label: string;
-    kind: string;
-    x: number;
-    y: number;
-    note?: string;
-  }> = [];
-  let normalizedEdges: Array<{ from: string; to: string; label?: string }> = [];
-
-  if (doc.aiGraph && typeof doc.aiGraph === "object" && !Array.isArray(doc.aiGraph)) {
-    const graphObj = doc.aiGraph as { nodes?: unknown; edges?: unknown };
-    if (Array.isArray(graphObj.nodes)) {
-      normalizedNodes = graphObj.nodes
-        .filter((n): n is Record<string, unknown> => Boolean(n && typeof n === "object"))
-        .map((n, idx) => ({
-          id: typeof n.id === "string" && n.id.trim() ? n.id.trim() : `node-${idx + 1}`,
-          label: typeof n.label === "string" ? n.label : `节点 ${idx + 1}`,
-          kind: typeof n.kind === "string" && n.kind.trim() ? n.kind.trim() : "concept",
-          x: typeof n.x === "number" && Number.isFinite(n.x) ? n.x : (idx % 4) * 260,
-          y: typeof n.y === "number" && Number.isFinite(n.y) ? n.y : Math.floor(idx / 4) * 160,
-          ...(typeof n.note === "string" && n.note.trim() ? { note: n.note.trim() } : {}),
-        }));
-    }
-    if (Array.isArray(graphObj.edges)) {
-      normalizedEdges = graphObj.edges
-        .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
-        .map((e) => ({
-          from: String(e.from ?? "").trim(),
-          to: String(e.to ?? "").trim(),
-          ...(typeof e.label === "string" && e.label.trim() ? { label: e.label.trim() } : {}),
-        }))
-        .filter((e) => e.from.length > 0 && e.to.length > 0);
-    }
+  // 2. Optional mindmap creation / branch expansion
+  if (
+    input.mindmap ||
+    input.appendToTopic?.trim() ||
+    (input.branches && input.branches.length > 0)
+  ) {
+    const res = drawWhiteboardMindmap(currentJson, {
+      title: input.title,
+      mindmap: input.mindmap as WhiteboardMindmapInput | undefined,
+      appendToTopic: input.appendToTopic,
+      branches: input.branches as Array<string | WhiteboardMindmapInput> | undefined,
+      replaceBoard: replacePending,
+      markdown: input.markdown,
+    });
+    currentJson = res.json;
+    replacePending = false;
+    lastResult = res;
   }
 
-  if (Array.isArray(input.nodes)) {
-    normalizedNodes = input.nodes.map((node, idx) => ({
-      id: node.id?.trim() || `node-${idx + 1}`,
-      label: node.label.trim() || `节点 ${idx + 1}`,
-      kind: node.kind?.trim() || "concept",
-      x: typeof node.x === "number" && Number.isFinite(node.x) ? node.x : (idx % 4) * 260,
-      y: typeof node.y === "number" && Number.isFinite(node.y) ? node.y : Math.floor(idx / 4) * 160,
-      ...(node.note?.trim() ? { note: node.note.trim() } : {}),
-    }));
+  // 3. Optional flowchart / Mermaid / structured nodes & edges (auto-laid out with zero overflow)
+  if (input.mermaid?.trim() || Array.isArray(input.nodes) || Array.isArray(input.edges)) {
+    const res = drawWhiteboardFlowchart(currentJson, {
+      title: input.title,
+      mermaid: input.mermaid,
+      direction: input.direction,
+      nodes: input.nodes ? [...input.nodes] : undefined,
+      edges: input.edges ? [...input.edges] : undefined,
+      autoLayout: true,
+      replaceBoard: replacePending,
+      markdown: input.markdown,
+    });
+    currentJson = res.json;
+    replacePending = false;
+    lastResult = res;
   }
 
-  if (Array.isArray(input.edges)) {
-    normalizedEdges = input.edges
-      .map((edge) => ({
-        from: edge.from.trim(),
-        to: edge.to.trim(),
-        ...(edge.label?.trim() ? { label: edge.label.trim() } : {}),
-      }))
-      .filter((edge) => edge.from.length > 0 && edge.to.length > 0);
-  }
-
-  if (Array.isArray(input.nodes) || Array.isArray(input.edges)) {
-    doc.aiGraph = {
-      nodes: normalizedNodes,
-      edges: normalizedEdges,
-    };
-    if (input.markdown === undefined) {
-      const heading = input.title?.trim() || "思维白板";
-      const lines: string[] = [`# ${heading}`];
-      if (normalizedNodes.length > 0) {
-        lines.push("", "## 核心节点");
-        for (const node of normalizedNodes) {
-          lines.push(
-            `- **${node.label}** (\`${node.id}\` · ${node.kind})${node.note ? `：${node.note}` : ""}`,
-          );
-        }
-      }
-      if (normalizedEdges.length > 0) {
-        lines.push("", "## 逻辑关系");
-        const byId = new Map(normalizedNodes.map((n) => [n.id, n.label]));
-        for (const edge of normalizedEdges) {
-          const fromLabel = byId.get(edge.from) ?? edge.from;
-          const toLabel = byId.get(edge.to) ?? edge.to;
-          lines.push(`- ${fromLabel} → ${toLabel}${edge.label ? `（${edge.label}）` : ""}`);
-        }
-      }
-      doc.aiContextMarkdown = lines.join("\n");
-    }
+  // 4. Explicit markdown/title-only update when no structural op ran
+  if (currentJson === rawJson) {
+    const res = addWhiteboardElements(currentJson, [], {
+      title: input.title,
+      replaceBoard: replacePending,
+    });
+    currentJson = res.json;
+    lastResult = res;
   }
 
   if (input.markdown !== undefined) {
-    doc.aiContextMarkdown = input.markdown;
+    try {
+      const parsed = JSON.parse(currentJson) as Record<string, unknown>;
+      parsed.aiContextMarkdown = input.markdown;
+      currentJson = `${JSON.stringify(parsed, null, 2)}\n`;
+      lastResult = { ...lastResult, json: currentJson };
+    } catch {
+      // ignore
+    }
   }
 
-  doc.updatedAt = new Date().toISOString();
   return {
-    json: `${JSON.stringify(doc, null, 2)}\n`,
-    notesCount: existingNotes.length,
-    nodeCount: normalizedNodes.length,
-    edgeCount: normalizedEdges.length,
+    json: currentJson,
+    notesCount: lastResult.notesCount,
+    nodeCount: lastResult.nodeCount,
+    edgeCount: lastResult.edgeCount,
+    elementCount: lastResult.elementCount,
   };
 }
 

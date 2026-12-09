@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   formatCleanModelLabel,
   extractModelLabelChannel,
@@ -13,8 +15,11 @@ import {
   parseVideoOmniRichValue,
   serializeInlineAttachmentsPrompt,
   serializeVideoOmniRichValue,
+  useInlineAttachmentEditor,
   type VideoOmniTokenDescriptor,
 } from "./useInlineCanvasTokens";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("rich-inline engine & canvas token helpers", () => {
   it("inserts, shifts, syncs, and removes atomic inline tokens without losing surrounding text", () => {
@@ -186,5 +191,92 @@ describe("rich-inline engine & canvas token helpers", () => {
     expect(formatCleanModelLabel("Seedance 2.0（豆包）")).toBe("Seedance 2.0");
     expect(extractModelLabelChannel("gpt-image-2 (Codex CLI)")).toBe("Codex CLI");
     expect(extractModelLabelChannel("Runway Gen-4 Turbo")).toBeUndefined();
+  });
+
+  describe("commitDebounceMs & flushPendingTextChange", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("commits empty-to-non-empty immediately, debounces keystrokes, and flushes synchronously", () => {
+      vi.useFakeTimers();
+      const onTextChange = vi.fn();
+      let api: ReturnType<typeof useInlineAttachmentEditor> | null = null;
+
+      function Harness({ externalText }: { externalText: string }) {
+        api = useInlineAttachmentEditor({
+          ownerKey: "node-1",
+          externalText,
+          items: [],
+          onTextChange,
+          commitDebounceMs: 160,
+        });
+        return null;
+      }
+
+      const container = document.createElement("div");
+      const root: Root = createRoot(container);
+      act(() => {
+        root.render(React.createElement(Harness, { externalText: "" }));
+      });
+
+      // Empty -> non-empty commits immediately so submit button enables right away.
+      act(() => {
+        api!.handleEditorChange("a", {
+          tokens: [],
+          removedTokenIds: [],
+          selectionStart: 1,
+          selectionEnd: 1,
+          isComposing: false,
+        });
+      });
+      expect(onTextChange).toHaveBeenCalledTimes(1);
+      expect(onTextChange).toHaveBeenLastCalledWith("a");
+
+      // Subsequent typing is debounced.
+      act(() => {
+        api!.handleEditorChange("ab", {
+          tokens: [],
+          removedTokenIds: [],
+          selectionStart: 2,
+          selectionEnd: 2,
+          isComposing: false,
+        });
+        api!.handleEditorChange("abc", {
+          tokens: [],
+          removedTokenIds: [],
+          selectionStart: 3,
+          selectionEnd: 3,
+          isComposing: false,
+        });
+      });
+      expect(onTextChange).toHaveBeenCalledTimes(1);
+
+      // Synchronous flush returns latest text and emits immediately.
+      let flushed = "";
+      act(() => {
+        flushed = api!.flushPendingTextChange();
+      });
+      expect(flushed).toBe("abc");
+      expect(onTextChange).toHaveBeenCalledTimes(2);
+      expect(onTextChange).toHaveBeenLastCalledWith("abc");
+
+      // Unmount flushes any remaining pending edit.
+      act(() => {
+        api!.handleEditorChange("abcd", {
+          tokens: [],
+          removedTokenIds: [],
+          selectionStart: 4,
+          selectionEnd: 4,
+          isComposing: false,
+        });
+      });
+      expect(onTextChange).toHaveBeenCalledTimes(2);
+      act(() => {
+        root.unmount();
+      });
+      expect(onTextChange).toHaveBeenCalledTimes(3);
+      expect(onTextChange).toHaveBeenLastCalledWith("abcd");
+    });
   });
 });

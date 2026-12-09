@@ -69,7 +69,7 @@ export function classifyLibraryModality(
     kind === "script" ||
     lowerMime.startsWith("video/") ||
     /\.(mp4|mov|webm|m4v|mkv)$/i.test(lower) ||
-    /\.(timeline|opencut|storyboard)\.json$/i.test(lower)
+    /\.(timeline|video-edit|storyboard)\.json$/i.test(lower)
   ) {
     return "video";
   }
@@ -111,7 +111,7 @@ export function classifyLibrarySubkind(
   kind?: LoomPersonalAssetKind,
 ): "clip" | "storyboard" | undefined {
   const lower = (name || "").toLowerCase();
-  if (/\.(timeline|opencut)\.json$/i.test(lower)) return "clip";
+  if (/\.(timeline|video-edit)\.json$/i.test(lower)) return "clip";
   if (/\.storyboard\.json$/i.test(lower) || kind === "script") return "storyboard";
   return undefined;
 }

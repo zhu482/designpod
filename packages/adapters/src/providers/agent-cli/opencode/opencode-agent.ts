@@ -57,6 +57,7 @@ export const openCodeAgent: AcpAgentDescriptor = {
   acceptsImages: true,
   instructionsBakedAtLaunch: true,
   allowedOwnTools: ["websearch", "webfetch"],
+  abortOnOwnTool: false,
   notInstalled:
     "OpenCode is not installed on this server. Install it for the user that runs the Open DesignBot worker.",
   async launch({ files, instructions, toolServer, env }) {

@@ -37,6 +37,14 @@ import {
 } from "./LoomAssetPreviewModal";
 
 const SOURCE_DISPLAY: Record<string, MessageDescriptor> = {
+  "odb-curated": msg`Curated`,
+  cosmos: msg`Cosmos`,
+  savee: msg`Savee`,
+  arena: msg`Are.na`,
+  same_energy: msg`Same Energy`,
+  designspiration: msg`Designspiration`,
+  huaban: msg`Huaban`,
+  pinterest: msg`Pinterest`,
   "sref-archive": msg`Sref Archive`,
   designhint: msg`DesignHint`,
   kajimelo: msg`Kajimelo`,

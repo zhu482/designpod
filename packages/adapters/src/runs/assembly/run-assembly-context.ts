@@ -26,6 +26,10 @@ import { builtinAgentSkillRecords } from "../../tools/skill-tools.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { buildApprovalContinuation } from "../lifecycle/run-effects.js";
 import { createReplyState, recordActivatedSkill } from "../lifecycle/run-progress.js";
+import {
+  buildDesignDirectorProtocol,
+  detectDesignIntent,
+} from "../tools/loom-design/design-director-protocol.js";
 import { resolveLoomWorkspacePathForRun } from "../tools/run-tools-loom.js";
 import { getLoomServices, sanitizeSegment } from "../tools/run-tools-loom-shared.js";
 import { offlineUserComputerCalls } from "../tools/run-tools-user-computer.js";
@@ -490,6 +494,9 @@ export async function buildTurnPrompt(
         maxVisualImages: focusedImageBudget,
       })
     : { focusedImages: [] };
+  const designDirectorProtocol = loomTurnEnabled
+    ? buildDesignDirectorProtocol(detectDesignIntent(taskPrompt))
+    : undefined;
   const prompt = [
     replyContext,
     parts.meetingContext,
@@ -515,6 +522,7 @@ export async function buildTurnPrompt(
     loomTurn.browserPreference,
     loomTurn.projectMetaNote,
     loomTurn.workflowHint,
+    designDirectorProtocol,
     lateRoutineNote,
     sharedSpaceNote,
   ]

@@ -8,7 +8,10 @@ export function CanvasTextToolbar({ container, children }: { container: HTMLElem
     const toolbar = ref.current;
     const canvas = container.closest('.xy-flow-host');
     if (!toolbar || !canvas) return;
-    const update = () => {
+    let rafId: number | null = null;
+    let lastMaxWidth = '';
+    let lastInset = '';
+    const updateNow = () => {
       // Reset before measuring so repeated pan/resize events cannot accumulate offsets.
       toolbar.style.transform = '';
       const bounds = canvas.getBoundingClientRect();
@@ -24,19 +27,40 @@ export function CanvasTextToolbar({ container, children }: { container: HTMLElem
       const top = Math.max(topEdge, Math.min(preferredTop, bottomEdge - rect.height));
       const dy = top - rect.top;
       const overlapsBody = top < card.bottom && top + rect.height > card.top;
-      container.style.setProperty('--text-toolbar-inset', overlapsBody ? `${Math.max(0, top + rect.height - card.top + 8) / zoom}px` : '0px');
+      const nextInset = overlapsBody ? `${Math.max(0, top + rect.height - card.top + 8) / zoom}px` : '0px';
+      const nextMaxWidth = `${Math.max(0, bounds.width - 16) / zoom}px`;
+      if (nextInset !== lastInset) {
+        lastInset = nextInset;
+        container.style.setProperty('--text-toolbar-inset', nextInset);
+      }
+      if (nextMaxWidth !== lastMaxWidth) {
+        lastMaxWidth = nextMaxWidth;
+        toolbar.style.maxWidth = nextMaxWidth;
+      }
       toolbar.style.transform = `translate(${dx / zoom}px, ${dy / zoom}px)`;
-      toolbar.style.maxWidth = `${Math.max(0, bounds.width - 16) / zoom}px`;
     };
-    update();
-    const resize = new ResizeObserver(update);
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updateNow();
+      });
+    };
+    updateNow();
+    const resize = new ResizeObserver(scheduleUpdate);
     [canvas, container, toolbar].forEach(element => resize.observe(element));
-    const movement = new MutationObserver(update);
+    const movement = new MutationObserver(scheduleUpdate);
     for (const element of [container.closest('.react-flow__viewport'), container.closest('.react-flow__node')]) {
       if (element) movement.observe(element, { attributes: true, attributeFilter: ['style'] });
     }
-    window.addEventListener('resize', update);
-    return () => { resize.disconnect(); movement.disconnect(); window.removeEventListener('resize', update); container.style.removeProperty('--text-toolbar-inset'); };
+    window.addEventListener('resize', scheduleUpdate);
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      resize.disconnect();
+      movement.disconnect();
+      window.removeEventListener('resize', scheduleUpdate);
+      container.style.removeProperty('--text-toolbar-inset');
+    };
   }, [container]);
   return <div ref={ref} className={`basic-text-floating-toolbar-host nodrag nopan nowheel ${styles.toolbar}`}>{children}</div>;
 }

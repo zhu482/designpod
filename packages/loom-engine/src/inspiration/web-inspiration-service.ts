@@ -2,6 +2,11 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
+import {
+  computeAestheticScoreBoost,
+  countMatchedTaxonomyAxes,
+  taxonomyToSearchTerms,
+} from "@loom/contracts/asset-taxonomy";
 import type {
   PromptGalleryFacetValue,
   WebInspirationItem,
@@ -14,7 +19,17 @@ import type {
   WebInspirationWebScope,
 } from "@loom/contracts/inspiration";
 import { resolveWebInspirationMirrorBase } from "../cloud-mirror.js";
+import {
+  diversifyRankedCandidates,
+  scoreDesignCandidate,
+  tokenizeAndExpandDesignQuery,
+} from "../design-query-engine.js";
 import { isLoomZhLocale } from "../locale-utils.js";
+import {
+  applyWebFineFiltersWithSoftFallback,
+  buildWebAntiRepeatPoolKey,
+  buildWebDiversityStyleKey,
+} from "./web-grounding-core.js";
 
 const WEB_IMAGE_FILE_RE = /^[a-f0-9]{10,64}\.(?:webp|png|jpe?g|avif|gif)$/i;
 const WEB_IMAGE_MAX_BYTES = 6 * 1024 * 1024;
@@ -810,8 +825,12 @@ export class WebInspirationService {
   private readonly canonicalModuleCategories: readonly string[];
   private readonly disableInlineFallback: boolean;
   private inflight: Promise<void> | null = null;
-  private fileCache: { mtimeMs: number; size: number; data: StoredWebInspirationFile } | null =
-    null;
+  private fileCache: {
+    mtimeMs: number;
+    size: number;
+    data: StoredWebInspirationFile;
+    fallbackUrlByFilename: Map<string, string>;
+  } | null = null;
   private imageMem = new Map<string, { contentType: string; body: Buffer }>();
   private imageMemBytes = 0;
   private imageInflight = new Map<string, Promise<{ contentType: string; body: Buffer } | null>>();
@@ -920,12 +939,9 @@ export class WebInspirationService {
     if (mirrorBase) {
       candidates.push(`${mirrorBase}/images/${encodeURIComponent(filename)}`);
     }
-    const stored = this.readFile();
-    const matched = stored?.items.find(
-      (it) => extractMirrorImageFilename(it.imagePath) === filename,
-    );
-    if (matched?.thumbnailUrl && /^https?:\/\//i.test(matched.thumbnailUrl)) {
-      candidates.push(matched.thumbnailUrl);
+    const fallbackUrl = this.readFileWithIndex()?.fallbackUrlByFilename.get(filename);
+    if (fallbackUrl) {
+      candidates.push(fallbackUrl);
     }
 
     for (const url of candidates) {
@@ -965,7 +981,21 @@ export class WebInspirationService {
     return null;
   }
 
-  private readFile(): StoredWebInspirationFile | null {
+  private buildFallbackUrlIndex(items: readonly WebInspirationItem[]): Map<string, string> {
+    const map = new Map<string, string>();
+    for (const it of items) {
+      const fn = extractMirrorImageFilename(it.imagePath);
+      if (fn && it.thumbnailUrl && /^https?:\/\//i.test(it.thumbnailUrl) && !map.has(fn)) {
+        map.set(fn, it.thumbnailUrl);
+      }
+    }
+    return map;
+  }
+
+  private readFileWithIndex(): {
+    data: StoredWebInspirationFile;
+    fallbackUrlByFilename: Map<string, string>;
+  } | null {
     try {
       const info = fs.statSync(this.filePath);
       if (
@@ -973,16 +1003,29 @@ export class WebInspirationService {
         this.fileCache.mtimeMs === info.mtimeMs &&
         this.fileCache.size === info.size
       ) {
-        return this.fileCache.data;
+        return {
+          data: this.fileCache.data,
+          fallbackUrlByFilename: this.fileCache.fallbackUrlByFilename,
+        };
       }
       const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8")) as StoredWebInspirationFile;
       if (!parsed || !Array.isArray(parsed.items)) return null;
-      this.fileCache = { mtimeMs: info.mtimeMs, size: info.size, data: parsed };
-      return parsed;
+      const fallbackUrlByFilename = this.buildFallbackUrlIndex(parsed.items);
+      this.fileCache = {
+        mtimeMs: info.mtimeMs,
+        size: info.size,
+        data: parsed,
+        fallbackUrlByFilename,
+      };
+      return { data: parsed, fallbackUrlByFilename };
     } catch {
       this.fileCache = null;
       return null;
     }
+  }
+
+  private readFile(): StoredWebInspirationFile | null {
+    return this.readFileWithIndex()?.data ?? null;
   }
 
   private writeFile(data: StoredWebInspirationFile): void {
@@ -992,7 +1035,12 @@ export class WebInspirationService {
     fs.renameSync(tmp, this.filePath);
     try {
       const info = fs.statSync(this.filePath);
-      this.fileCache = { mtimeMs: info.mtimeMs, size: info.size, data };
+      this.fileCache = {
+        mtimeMs: info.mtimeMs,
+        size: info.size,
+        data,
+        fallbackUrlByFilename: this.buildFallbackUrlIndex(data.items),
+      };
     } catch {
       this.fileCache = null;
     }
@@ -1087,9 +1135,28 @@ export class WebInspirationService {
     });
   }
 
+  getItemById(id: string): WebInspirationItem | null {
+    const cleanId = id.trim();
+    if (!cleanId) return null;
+    const stored = this.readFile();
+    const hit = stored?.items.find((item) => item.id === cleanId);
+    if (!hit) return null;
+    const filename = extractMirrorImageFilename(hit.imagePath);
+    return {
+      ...hit,
+      ...(filename
+        ? { thumbnailUrl: `${this.imageApiPrefix}/${encodeURIComponent(filename)}` }
+        : {}),
+    };
+  }
+
   search(
     query: WebInspirationQueryInput & { readonly locale?: string | null } = {},
-    options: { triggerAutoRefresh?: boolean; locale?: string | null } = {},
+    options: {
+      triggerAutoRefresh?: boolean;
+      locale?: string | null;
+      diversify?: boolean;
+    } = {},
   ): WebInspirationResponse {
     const locale = options.locale ?? query.locale;
     const isZh = isLoomZhLocale(locale);
@@ -1288,43 +1355,134 @@ export class WebInspirationService {
       const sid = query.sourceId.trim();
       filtered = filtered.filter((i) => i.sourceId === sid);
     }
+    let scoredEntries: Array<{ readonly item: WebInspirationItem; readonly score: number }> | null =
+      null;
     if (query.q?.trim()) {
-      const q = query.q.trim().toLowerCase();
-      filtered = filtered.filter((i) => {
+      const qLower = query.q.trim().toLowerCase();
+      const expanded = tokenizeAndExpandDesignQuery(query.q);
+      const exactScored: Array<{ readonly item: WebInspirationItem; readonly score: number }> = [];
+      const softScored: Array<{ readonly item: WebInspirationItem; readonly score: number }> = [];
+      for (const i of filtered) {
         const raw = i as WebInspirationItem & {
           readonly titleEn?: string;
           readonly descriptionEn?: string;
         };
-        const hay = [
+        const titleText = [
           i.title,
           raw.titleEn,
           localizeWebInspirationTitle(i.title, "en", raw.titleEn),
-          i.description,
-          raw.descriptionEn,
-          localizeWebInspirationDescription(i.description, "en", raw.descriptionEn),
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const taxonomyTerms = taxonomyToSearchTerms(i.taxonomy);
+        const facetText = [
           i.category,
           localizeWebInspirationLabel(i.category, "en"),
           i.industry,
           i.industry ? localizeWebInspirationLabel(i.industry, "en") : undefined,
-          i.sourceName,
           ...i.styles,
           ...i.styles.map((s) => localizeWebInspirationLabel(s, "en")),
           ...i.tags,
           ...i.tags.map((t) => localizeWebInspirationLabel(t, "en")),
-          i.liveUrl,
+          ...taxonomyTerms,
         ]
           .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        return hay.includes(q);
-      });
+          .join(" ");
+        const descText = [
+          i.taxonomy?.visualSummary,
+          i.taxonomy?.visualSummaryEn,
+          i.description,
+          raw.descriptionEn,
+          localizeWebInspirationDescription(i.description, "en", raw.descriptionEn),
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const metaText = [i.sourceName, i.liveUrl].filter(Boolean).join(" ");
+        const combinedLower = `${titleText} ${facetText} ${descText} ${metaText}`.toLowerCase();
+        const isExact = combinedLower.includes(qLower);
+
+        const hit = scoreDesignCandidate(expanded, [
+          { text: titleText, weight: 10 },
+          { text: facetText, weight: 7 },
+          { text: descText, weight: 5 },
+          { text: metaText, weight: 3 },
+        ]);
+        const axisHits = countMatchedTaxonomyAxes(query.q, i.taxonomy);
+        if (!isExact && hit.score <= 0 && axisHits <= 0) continue;
+
+        let finalScore =
+          hit.score + (isExact ? 6 : 0) + axisHits * 6 + computeAestheticScoreBoost(i.taxonomy);
+        const tone = i.taxonomy?.tone ?? resolveTone(i);
+        if (expanded.wantsDark) finalScore += tone === "dark" ? 4 : -3;
+        if (expanded.wantsLight) finalScore += tone === "light" ? 4 : -3;
+        if (i.liveUrl) finalScore += 1.5;
+        const entry = { item: i, score: finalScore };
+        if (isExact) exactScored.push(entry);
+        softScored.push(entry);
+      }
+      const chosen = !options.diversify && exactScored.length > 0 ? exactScored : softScored;
+      chosen.sort((a, b) => b.score - a.score);
+      scoredEntries = chosen;
+      filtered = chosen.map((entry) => entry.item);
     }
 
-    const ordered =
-      query.sort === "random" ? seededShuffle(filtered, query.seed ?? Date.now()) : filtered;
+    // Apply structured 13-dim fine filters AFTER query.q relevance matching so soft-fallback
+    // relaxation always preserves query-relevant candidates instead of relaxing on unrelated items.
+    const fineFilterRes = applyWebFineFiltersWithSoftFallback(filtered, {
+      pageType: query.pageType,
+      heroMedium: query.heroMedium,
+      surfaceCraft: query.surfaceCraft,
+      layout: query.layout,
+      fontStyle: query.fontStyle,
+      density: query.density,
+      minScore: query.minScore,
+    });
+    filtered = [...fineFilterRes.items];
+    if (scoredEntries) {
+      const allowedIds = new Set(filtered.map((item) => item.id));
+      scoredEntries = scoredEntries.filter((entry) => allowedIds.has(entry.item.id));
+    }
 
     const offset = Math.max(0, Math.floor(query.offset ?? 0));
     const limit = Math.min(300, Math.max(1, Math.floor(query.limit ?? 120)));
+
+    let ordered: WebInspirationItem[];
+    if (query.sort === "random") {
+      ordered = seededShuffle(filtered, query.seed ?? Date.now());
+    } else if (options.diversify && offset === 0 && filtered.length > 1) {
+      const poolEntries =
+        scoredEntries ??
+        filtered.map((item, idx) => ({
+          item,
+          score:
+            Math.max(1, 20 - idx * 0.01) +
+            (item.liveUrl ? 2 : 0) +
+            computeAestheticScoreBoost(item.taxonomy),
+        }));
+      const diversified = diversifyRankedCandidates(poolEntries, {
+        limit: Math.min(limit, poolEntries.length),
+        getId: (entry) => entry.item.id,
+        getScore: (entry) => entry.score,
+        getGroupKey: (entry) =>
+          entry.item.title
+            .split(/[·|—–-]/)[0]
+            ?.trim()
+            .toLowerCase() || entry.item.sourceId,
+        getStyleKey: (entry) => buildWebDiversityStyleKey(entry.item),
+        poolKey: buildWebAntiRepeatPoolKey(this.imageApiPrefix, {
+          platform: query.platform,
+          webScope: query.webScope,
+          scope: query.scope,
+        }),
+        candidatePoolCap: Math.max(48, limit * 4),
+        recordRecent: !process.env.VITEST,
+        ...(process.env.VITEST ? { seed: 1 } : {}),
+      });
+      ordered = diversified.map((entry) => entry.item);
+    } else {
+      ordered = filtered;
+    }
+
     const resolvedItems = ordered.slice(offset, offset + limit).map((item) => {
       const filename = extractMirrorImageFilename(item.imagePath);
       const rawItem = item as WebInspirationItem & {
@@ -1360,6 +1518,10 @@ export class WebInspirationService {
     return {
       items: resolvedItems,
       total: ordered.length,
+      ...(fineFilterRes.relaxedFilters.length > 0
+        ? { relaxedFilters: fineFilterRes.relaxedFilters }
+        : {}),
+      ...(fineFilterRes.note ? { filterNote: fineFilterRes.note } : {}),
       scopeCounts: {
         all: allItems.length,
         fullSite: fullSiteItems.length,

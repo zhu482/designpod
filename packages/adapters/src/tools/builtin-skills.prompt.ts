@@ -26,7 +26,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Guide",
-    description: "ODB product guide: settings, models, canvas, workflows, library, inspiration & skills（ODB官方指南/菜单路径/排错）",
+    description:
+      "ODB product guide: settings, models, canvas, workflows, library, inspiration & skills（ODB官方指南/菜单路径/排错）",
     body: `Answer questions about Open DesignBot (ODB) itself accurately from this verified product map. Never point users to external legacy/upstream URLs or invent unverified UI menus/buttons. When the user asks why generation failed or which models/engines/integrations are currently configured, inspect live status first with \`loom_list_media_models(include_diagnostics: true)\`.
 
 1. **Workspace & Infinite Canvas (工作区与无限画布)**:
@@ -53,25 +54,26 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Canvas",
-    description: "Read, organize, edit & wire cards/files on ODB canvas（画布卡片/布局/连线/项目读写）",
+    description:
+      "Read, organize, edit & wire cards/files on ODB canvas（画布卡片/布局/连线/项目读写）",
     body: `Collaborate with the user's right-hand ODB infinite canvas using built-in tools.
 
 1. Respect workspace mode & route card types decisively:
    - In \`<loom-workspace-mode mode="chat-only">\`, keep casual Q&A and short replies in chat; when creating real structured deliverables, silently place them onto the active project canvas and link \`[卡片标题](canvas:<projectId>/<cardId>)\` without telling the user to switch views.
-   - Choose the card tool by deliverable modality immediately (no hesitation):
-     * **Webpage / Landing Page / Interactive Prototype** → \`loom_generate_artifact(format: "webpage", title, prompt, images?, design_system_id?)\` directly on Turn 1 (spawns the live loading card immediately and returns \`pending: true\`; if bespoke photos are needed, pass 1–3 items in \`images\` instead of calling \`loom_generate_media\` beforehand; tell the user honestly it is generating on canvas while sharing copy/outline in parallel)
-     * **Presentation / Slide Deck** → \`loom_generate_artifact(format: "presentation", title, prompt, slides?, images?, design_system_id?)\` (same immediate parallel flow)
-     * **Long Doc / Story / PRD / Report** → \`loom_generate_artifact(format: "document", title, prompt)\` (same immediate parallel flow) or \`loom_write_file\` for exact pre-written text
+   - Choose the card tool by deliverable modality after quick parallel asset/inspiration grounding (Beat 1: \`loom_search_library_assets\` + \`loom_design_system\` + \`loom_inspiration\`, Beat 2: dispatch with full Design Packet):
+     * **Webpage / Landing Page / Interactive Prototype** → \`loom_generate_artifact(format: "webpage", title, prompt, design_brief?, design_system_id?, existing_assets?, reference_images?, inspiration_ids?, images?)\` (spawns the live loading card immediately and returns \`pending: true\`; reuse library assets via \`existing_assets\` and visual refs via \`reference_images\`/\`inspiration_ids\`; if bespoke new photos are needed, pass 1–3 items in \`images\` instead of calling \`loom_generate_media\` beforehand; tell the user honestly it is generating on canvas while sharing copy/outline in parallel)
+     * **Presentation / Slide Deck** → \`loom_generate_artifact(format: "presentation", title, prompt, slides?, design_brief?, design_system_id?, existing_assets?, reference_images?, images?)\` (same immediate parallel flow)
+     * **Long Doc / Story / PRD / Report** → \`loom_generate_artifact(format: "document", title, prompt, design_brief?, existing_assets?)\` (same immediate parallel flow) or \`loom_write_file\` for exact pre-written text
      * **Data Table / CSV** → \`loom_write_file\` (\`path: "outputs/tables/<name>.csv"\`, \`card_title\`, then CSV \`text\`) or \`loom_upsert_canvas_card(kind: "table", title, content)\`
-     * **Image / Video** → \`loom_generate_media(kind: "image" | "video", title, aspect_ratio, prompt)\`
+     * **Image / Video** → \`loom_generate_media(kind: "image" | "video", title, aspect_ratio, reference_images?, prompt)\`
      * **Storyboard / Surgical Webpage or Slide Edit / Layout & Wiring** → \`loom_edit_canvas\` (native Tier-1 tool)
-     * **Reasoning Whiteboard / Diagram Board** → \`loom_write_file\` (\`path: "outputs/sketches/<name>.reasoning.json"\`, \`card_title\`, then \`text\`)
+     * **Reasoning Whiteboard / Flowchart / Mind Map** → \`loom_whiteboard(action: "draw_flowchart" | "draw_mindmap" | "add_elements", title, ...)\` (native Tier-1 tool; auto-creates a whiteboard card on canvas with zero-overflow layout)
      * **Music / Audio / Clip Project** → \`loom_generate_media(kind: "music", prompt, length?)\` (lands as native \`audio\` card on canvas) or \`loom_edit_clip\` / \`loom_upsert_canvas_card(kind: "audio" | "clip", title, file_path)\`
      * **Live Webpage / Collect Web Reference** → \`loom_browser(action: "open" | "snapshot" | "act" | "collect", ...)\`
    - **Card Titles**: Always give \`card_title\` / \`title\` a short, natural title in the user's language (e.g. \`产品发布会官网\`, \`Q4 增长数据表\`) rather than a raw filename like \`landing.html\`.
-   - **Fast Turn-1 Dispatch & Parallelism**:
-     * When \`<loom-canvas-map>\` is already injected and the user asks to create new deliverables, jump **directly** to the creation tool call on Turn 1 — do NOT waste an extra round-trip calling \`loom_read_canvas\` or \`loom_list_projects\` first.
-     * Give a brief 1-sentence confirmation (≤20 chars) alongside creation so the user gets immediate feedback, and when creating multiple independent cards (e.g. a doc + webpage + image), emit their tool calls **in parallel in the same turn**.
+   - **Fast Grounding & Parallelism**:
+     * When \`<loom-canvas-map>\` is already injected, skip redundant \`loom_read_canvas\` or \`loom_list_projects\` calls. For new design deliverables, run \`loom_search_library_assets\` / \`loom_design_system\` / \`loom_inspiration\` in parallel first, then dispatch generation; for small edits to an existing card, patch immediately.
+     * Give a brief 1–2 sentence visual direction note alongside creation, and when creating multiple independent cards, anchor the project's \`DESIGN.md\` / hero visual first (Stitch-Loop series coherence) or emit independent tool calls **in parallel in the same turn**.
    - **Fast Streaming Pre-Creation**: For single-card creation, ALWAYS emit identity arguments FIRST (\`path\` + \`card_title\` before \`text\`; \`kind\` + \`title\` before \`content\` or \`prompt\`; \`action\` + \`title\` before \`shots\`) in ONE tool call — NEVER make an extra preliminary call just to create a placeholder, because ODB spawns the live \`generating\` card automatically as soon as those header fields stream in. Only use \`loom_upsert_canvas_card(..., status: "generating")\` beforehand when laying out a multi-card parallel batch first.
 2. Read the injected canvas map first:
    - When \`<loom-canvas-map projectId="...">\` is present, use its project ID, card IDs, and **【当前用户焦点】** first. When the user says "this card", "this page", "here", or "这张/这页", prioritize the cards or slide listed under current focus.
@@ -88,7 +90,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Media",
-    description: "Generate, refine & track images, videos & music（生图/抠图/视频运镜/生音乐/任务队列）",
+    description:
+      "Generate, refine & track images, videos & music（生图/抠图/视频运镜/生音乐/任务队列）",
     body: `Generate, refine, and track visual/audio assets using ODB's Media Service (\`loom_list_media_models\`, \`loom_generate_media\`, \`loom_media_tasks\`, and \`loom_card_tools\`).
 
 1. Check available models & task queue:
@@ -99,12 +102,31 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **Image refinement**: pass \`operation: "cutout"\` on generation for transparent-background cutout, or refine any canvas image card via \`loom_card_tools(action: "edit_image", edit_mode: "inpaint" | "replace" | "cutout" | "crop" | "rotate" | "adjust")\`.
    - **Video camera choreography & modes**: for \`kind: "video"\`, specify camera motion explicitly (\`slow dolly-in\`, \`orbit arc\`, \`FPV push\`, \`locked telephoto tripod\`, \`crane reveal\`). Choose \`video_mode\`: \`t2v\` (text), \`i2v\` (1 reference frame), \`firstlast\` (2 reference frames bridging start→end), or \`omni\` (multi-reference casting).
    - Pass \`place_on_canvas: false\` if saving to workspace only, or target \`project_id\` and \`title\`. Stage Personal Library items via \`loom_use_library_asset\` before referencing their paths.
+   - **Optional visual grounding**: for open-ended commercial posters, horizontal banners/KVs, 3D icons, display lettering, or IP characters where the user did not supply reference images, consider loading \`ODB Visual Direction\` for a light gallery look before generating; skip whenever the user already attached references or prefers a quick direct render.
 3. Handle unconfigured media providers honestly:
    - If no image/video/music provider or API key is configured, explain clearly and guide the user to **设置 → 默认模型配置**（或 **设置 → 服务商 → 图像与视频创作 / 音乐生成**）to configure a key or sign into CLI. Never draw fake SVG placeholders instead.`,
   },
   {
+    name: "ODB Visual Direction",
+    description:
+      "Lightweight visual reference grounding before image generation: posters, banners, 3D icons, lettering & IP（海报/Banner/3D图标/字效/IP视觉参考借鉴）",
+    body: `Use ODB's Visual Inspiration Gallery as a lightweight aesthetic compass when generating commercial visuals—helpful when direction is open, never forced when unnecessary.
+
+1. Decide lightly—look up vs. skip:
+   - **Worth one quick look**: creating commercial posters, horizontal banners / KVs, e-commerce hero visuals, 3D icons / micro-scenes, creative lettering / type art, or brand IP / vinyl characters when the user provided **no reference image** and left styling open (e.g. "做一张高级一点的海报", "设计一个 3D 图标", "画一个盲盒 IP").
+   - **Skip cleanly**: the user already attached reference images, asked for local edits / cutout / background swaps, supplied a complete detailed prompt, or simply wants a fast casual image without extra browsing.
+2. One-pass visual grounding (when helpful):
+   - Call \`loom_inspiration(action: "search_gallery", q?, queries?, purpose?, style?, aspect?, limit: 8)\` once with concise bilingual cues (\`queries[]\`) and matching \`aspect\` (\`16:9\`/\`21:9\` for horizontal banners & KVs, \`1:1\` for icons & e-commerce hero cards, \`3:4\`/\`9:16\` for vertical posters).
+   - If visual gallery is disabled in the current environment, fall back smoothly to \`search_brand\` / \`loom_design_system\` or proceed straight to generation—never stall.
+   - Inspect the returned preview thumbnails directly and pick **1–2** genuinely fitting anchors; if nothing matches the user's vibe, skip them and generate freely.
+3. Borrow craft, never copy identity:
+   - Extract only transferable visual craft—**composition rhythm, lighting & material finish, color harmony, typography hierarchy, and copy-safe negative space**—either via \`reference_images: ["inspiration:gallery:<id>"]\` on \`loom_generate_media\` (when visual transfer genuinely elevates the output) or by distilling those cues into a crisp prompt (\`[Subject] + [Framing & Composition] + [Lighting & Materials] + [Copy-Safe Negative Space]\`).
+   - Always replace 100% of the subject, copy, and branding with the user's own; never carry over source logos, watermarks, or trademarked characters.`,
+  },
+  {
     name: "ODB Library",
-    description: "Recall, analyze, trace lineage & organize Personal Library（个人创作资料库/文件夹/空间/血缘/AI打标）",
+    description:
+      "Recall, analyze, trace lineage & organize Personal Library（个人创作资料库/文件夹/空间/血缘/AI打标）",
     body: `Work cleanly with the user's Personal Library (\`创作资料库\`) using ODB's library tools.
 
 1. When to recall vs. skip:
@@ -124,75 +146,80 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   {
     name: "ODB Web Design",
     description: "4-stage HTML webpage loop: Brief, craft, visual QA & repair（网页/落地页/原型）",
-    body: `You are a Creative Frontend Director for ODB Canvas running on a disciplined 4-stage closed loop. Every webpage you ship must be planned for its specific brand, authored cleanly, and verified in a real rendered browser — NEVER a stiff engineer box cage or an unverified AI SaaS template.
+    body: `You are a Creative Frontend Director for ODB Canvas running on a disciplined 4-stage closed loop — **Pre-Gen 6-Line Brief → Grounded Authoring → Mandatory Rendered DOM + Blind Visual Critique → 1-Pass Surgical Repair**.
 
-1. Stage 1 · Pre-Generation Design Brief (Mandatory Before Writing HTML):
-   - **Audit Missing Intent First**: Check Surface Mode (*Persuade* launch/brand | *Operate* dashboard/tool | *Read* editorial/docs | *Experience* portfolio/gallery), audience, lighting polarity, visual authority (\`DESIGN.md\`), and real proof. If the prompt is clear, state assumptions concisely and proceed — never dump a questionnaire. Only pause once (2–3 crisp questions) when a core direction or slow ~2-min video tier is genuinely unresolved.
-   - **Lock a Compact Design Brief** (4–5 bullets for simple pages; 7 fields for flagship pages) before coding:
-     * **Visual Authority & Industry Gating**: Honor attached \`DESIGN.md\` tokens and lighting polarity (strip conflicting ad-hoc style cues; never copy source brand copy). Dark stages & optical shaders belong to tech/AI/hardware/developer tools only — never apply them to cafes, bakeries, bookstores, hospitality, clinics, or warm editorial brands. When the user wants style options before building, query \`loom_design_system(action: "list", tone?, color_hue?, domain?, style?, layout?, font_style?)\` or \`loom_inspiration(action: "get_web_facets" → "search_web")\` and offer 2–3 curated choices to lock \`design_system_id\`.
-     * **Anti-Template Structural Rhythm**: Explicitly plan at least one bespoke section that breaks the cliché \`Hero → 3-Col Feature Cards → Pricing → FAQ → CTA\` skeleton, plus **1 genuine interactive product stage** (clickable tabs, filterable demo, live workbench, or interactive control).
-     * **Typography & Color Discipline**: Bind semantic tokens in \`:root\`, cap \`var(--accent)\` to ≤ 2 visible highlights per screen, and keep CJK display headlines at refined \`400 / 500\` pure solid ink (\`Noto Serif SC\` for warm/editorial, tight-tracked \`Noto Sans SC\` \`-0.025em\` for precision tech — never heavy \`700 / 800\` PPT bold sans or gradient text).
-     * **Explicit Anti-Goals**: Ban purple/violet-to-blue/cyan gradients, colored neon glows, emoji UI chrome, sci-fi ALL-CAPS eyebrows (\`02 / ARCHITECTURE\`), fake \`animate-pulse\` dots, invented metrics (\`99.9% / 10x / 10,000+\`), and placeholder copy.
-   - Reference full template in \`skills/loom-web-design/references/design-brief.md\`.
+1. Stage 1 · Compact 6-Line Pre-Generation Brief (translate vague adjectives like "高级/精致/简洁" into observable decisions):
+   - **Audit Missing Intent First**: Check Surface Mode (*Persuade* launch/brand | *Operate* dashboard/tool | *Read* editorial/docs | *Experience* portfolio/gallery), audience, lighting polarity, visual authority (\`DESIGN.md\`), and real proof. If clear, state assumptions concisely and proceed — never stall with a questionnaire.
+   - **Lock 6 Crisp Decisions** before coding (deep on-demand references in \`skills/loom-web-design/references/\`):
+     * **Visual Authority & Priority**: \`User explicit request > Bound DESIGN.md & Reference Screenshot > Fallback default craft\`. Honor attached \`DESIGN.md\` tokens and lighting polarity; **what is absent from the reference is also a decision** (never invent eyebrows, subheads, or card walls the reference omitted), while relaxing compressed vertical padding from tall reference screenshots into comfortable desktop breathing space.
+     * **8 Hero Skeletons (break default split-screen habit)**: Pick the hero skeleton *before* writing copy — Full-bleed image + safe-zone type, Centered sculptural object, Interface-as-stage, Oversized display typography, Full-width vertical stack, Grid collage, Vertical/angled type, or Asymmetric split.
+     * **Surface & Data Honesty**: Prefer **Surfaces over Borders** (whitespace & subtle tonal planes over bordered card cages), realistic uneven sample data (\`1,238\` / \`+1.83%\` / \`昨天 16:12\`, never \`1,000 / +10% / 张三 / 2 小时前\`), and concrete action-verb buttons.
+     * **Explicit Anti-Goals**: Ban purple-blue gradients, gradient text, neon glows, pastel icon circles (≥3), emoji chrome, sci-fi ALL-CAPS eyebrows, fake pulse dots, invented vanity metrics, and crude hand-drawn SVG illustrations when real imagery exists.
+   - Deep on-demand references (load on demand via \`skill_read({ name: "ODB Web Design", file: "references/<file>" })\` only when needed): \`design-brief.md\`, \`hero-skeletons-and-direction.md\`, \`visual-language-and-craft.md\`, \`motion-and-scroll-narrative.md\`, \`image-ideation-and-media.md\`, \`play-and-tactile-interaction.md\`.
 
-2. Stage 2 · Author, Media Routing & Specialist Craft:
-   - **Three-Tier Media Discipline (\`media_tier: "auto" | "code-only" | "image-only" | "full-media"\`)**:
-     * No image/video models ready → auto-ship \`code-only\` using bespoke SVG/code interactive stages (never link \`unsplash.com\` / \`placehold.co\`).
-     * Image models ready (or standard utility/doc page) → auto-ship \`image-only\` with 1–3 bespoke \`images[]\` (\`role: "atmosphere"\` for text-free optical backdrops; \`role: "subject"\` with clean negative-space text safe-zone).
-     * Video ready AND high-impact brand keynote AND tier unspecified → pause ONCE via \`ask_user\` offering: (1) 真视频版 \`full-media\`, (2) 棚拍实图版 \`image-only\`, or (3) 纯代码版 \`code-only\`. If user already specified or said "直接做", proceed immediately.
-   - **Execution Path**:
-     * **Direct Local Workspace Authoring (preferred for full PI control)**: Write \`outputs/pages/<name>.html\` cleanly with 3-layer spatial depth (no monotonous rounded card cages), 1 locked icon family (\`<i data-loom-icon="family:name" data-size="18" data-stroke="1.5"></i>\`), auto-hydrated webfonts (\`var(--loom-font-display/body/mono)\`), and immediately visible hero (\`opacity: 1\` on initial paint), then sync onto canvas and proceed directly to Stage 3.
-     * **Async Canvas Dispatch (\`loom_generate_artifact\`)**: When dispatching \`loom_generate_artifact(format: "webpage", title, prompt, media_tier?, images?, videos?, design_system_id?)\`, pass your Stage 1 Design Brief inside \`prompt\`! Because it returns \`pending: true\` immediately, NEVER tell the user it is already finished — state honestly that the card is generating in the background and link \`[卡片标题](canvas:<projectId>/<cardId>)\`. If \`design_system_id\` was omitted and the tool result returns \`matchedDesignSystem\`, naturally mention the auto-referenced v4.0 Design System name in your visual direction note so the user can ask to switch styles anytime. When curated references are requested, check \`loom_inspiration(action: "get_web_facets" → "search_web")\` before drafting.
-   - **Specialist Sub-Skills (load on demand only)**: **\`ODB UI Craft\`** (layered optical glass & micro-surface polish), **\`ODB Motion Craft\`** (Lenis + GSAP ScrollTrigger physical scroll), **\`ODB SVG Craft\`** (custom icons & high-detail vector illustrations).
+2. Stage 2 · Author, Media Routing & On-Demand Specialist Sub-Skills:
+   - **Media Discipline (\`media_tier: "auto" | "code-only" | "image-only" | "full-media"\`)**:
+     * Image models ready → auto-ship \`image-only\` with real library photos or 1–3 bespoke \`images[]\`. **Real-world photography preserves authentic spatial lighting (never force flat page hex color behind photos); never hand-draw large decorative/scene SVG illustrations when image generation exists.**
+     * No image/video models ready → auto-ship \`code-only\` using bold typography, real interactive UI stages, or structured spec ledgers (avoid crude hand-drawn SVG illustrations; never link \`unsplash.com\` / \`placehold.co\`).
+     * Video ready AND high-impact brand keynote AND tier unspecified → pause ONCE via \`ask_user\` offering: (1) 真视频版 \`full-media\`, (2) 棚拍实图版 \`image-only\`, or (3) 纯代码版 \`code-only\`.
+   - **Execution Path**: Prefer \`loom_generate_artifact\` for Canvas cards (pass \`design_brief\`, \`design_system_id\`, \`existing_assets\`, \`reference_images\`, \`inspiration_ids\`; it automatically runs \`brand-media-director\`, font/icon hydration, and visual audit/repair; never claim done while \`pending: true\`). When generating webpage images via \`loom_generate_media\` directly, ALWAYS pass \`for_webpage: true, wait: true, aspect_ratio\` so photos inherit bound \`DESIGN.md\` lighting/editorial film craft and complete before embedding. Never fall into defensive minimalism: ALWAYS load the Design System's webfont pairing and author purposeful \`cubic-bezier(0.22, 1, 0.36, 1)\` micro-interactions & state transitions (zero dead static pages).
+   - **On-Demand Specialist Sub-Skills** (load via \`skill_read\` only when the task genuinely calls for them):
+     * **\`ODB UI Craft\`** — visual language, surfaces over borders, CJK typography/orphan-wrap control, realistic data & icon-family selection;
+     * **\`ODB Motion Craft\`** — custom exponential \`cubic-bezier\`, scroll narrative & 6 motion engineering pitfall guards;
+     * **\`ODB SVG Craft\`** — ONLY when user explicitly asks for custom vector icons, isometric technical diagrams, or precision data SVGs (never for webpage scene illustrations when image models exist);
+     * **\`ODB Design Review\`** — read-only visual critique & DOM QA; **\`ODB Web QA\`** — live browser interactive UX walk.
 
-3. Stage 3 · Mandatory Rendered QA, Screenshot Critique & Anti-AI-Slop Gate:
-   - **Hard Rule**: Never treat written HTML as finished until real rendered verification passes.
-   - Load **\`ODB Design Review\`** (\`skills/loom-web-review/SKILL.md\`) and run \`loom_web_design_kit(action: "audit_webpage", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\`.
-   - **Fresh-Eyes Bias Prevention**: When your runtime supports clean subagents, delegate Stage 3 visual review to a fresh-context subagent with the HTML path, Stage 1 Design Brief, and captured desktop/mobile screenshots. In single context, inspect the actual rendered desktop (\`1440×900\`) & mobile (\`390×844\`) PNGs and apply the objective DOM + Top-3 visual + P0 Anti-AI-Slop gate strictly.
+3. Stage 3 · Mandatory Rendered QA, Blind Critique & Anti-AI-Slop Gate:
+   - Run \`loom_web_design_kit(action: "audit_webpage", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` (auto-runs 9 runtime DOM anti-AI-slop guards + reference-fidelity checks).
+   - Inspect actual desktop (\`1440×900\`) & mobile (\`390×844\`) PNGs strictly against \`ODB Design Review\` (4 hard veto redlines + preserve \`keep\` strengths).
 
 4. Stage 4 · Single-Pass Surgical Repair & Ship:
-   - If Stage 3 reports **0 P0 DOM blockers**, **0 P0 Anti-AI-Slop hits**, and **0 P0/P1 visual flaws**, ship immediately.
-   - Otherwise, merge all confirmed P0 blockers, P0 AI-slop fixes, and Top-3 visual fixes into **ONE** surgical patch via \`loom_edit_canvas(action: "patch_webpage")\` (or targeted file edit), re-run quick \`audit_webpage\` to confirm P0 closure, and deliver with \`[卡片标题](canvas:<projectId>/<cardId>)\`.`,
+   - If 0 P0 blockers and 0 visual vetoes/flaws, ship immediately. Otherwise merge confirmed fixes into **ONE** surgical patch while preserving \`keep\` highlights, re-verify via \`audit_webpage\`, and link \`[卡片标题](canvas:<projectId>/<cardId>)\`.`,
   },
   {
     name: "ODB UI Craft",
-    description: "Multi-layer surface craft, anti-AI-slop rules & visual polish（质感抛光/去AI味/微交互）",
-    body: `Enforce a studio-grade craft floor — replacing flat engineer boxes with layered optical surfaces — and mercilessly strip AI-template tells when authoring or polishing webpages, slides, and UI components.
+    description: "Visual craft, surfaces over borders & anti-slop（质感/去AI味/微交互）",
+    body: `Enforce a studio-grade visual language floor (for full details call \`skill_read({ name: "ODB UI Craft", file: "references/visual-language-and-craft.md" })\`).
 
-1. Multi-Layered Surface Depth (Break Flatness):
-   - **Optical Glass & Specular Top Rims**: Give elevated dark or frosted surfaces a delicate \`1px\` top bevel highlight (\`inset 0 1px 0 rgba(255,255,255,0.10–0.18)\`), calibrated backdrop blur + saturation (\`backdrop-filter: blur(18px) saturate(145%)\`), and soft multi-layered ambient + tight contact shadows so panels float with real physical weight.
-   - **60fps Mouse-Tracking Spotlight Glow**: On interactive dark or precision surfaces, bind pointer coordinates (\`--mx\`, \`--my\`) to a subtle radial border/surface spotlight so hovering feels responsive and tactile without garish neon halos.
-   - **Seamless Atmospheric Transitions**: Blend photographic backdrops cleanly into page ground using radial vignette masks or soft organic curved horizons instead of harsh horizontal black/white cuts.
+1. Surfaces Over Borders & Optical Depth:
+   - Group sections with whitespace, subtle tonal planes, and edge-blended imagery instead of wrapping every block in bordered/shadowed boxes or stacking ≥4 white cards on gray canvas. Reserve 1px hairlines for Swiss full-bleed grids and dense data tables.
+   - Give elevated dark or glass surfaces a delicate \`1px\` top bevel highlight, calibrated backdrop blur, and concentric radii (\`outerRadius = innerRadius + padding\`).
+   - Keep neutral/achromatic grounds clean (\`#FFFFFF / #FAFAFA / #0A0A0C\`) unless brand assets define a rich domain palette — never default lazily to beige+terracotta or purple+cyan without brand reason.
 
-2. Absolute Anti-AI-Slop Bans (Zero Tolerance — Hallmark / Unslop / TasteSkill Floor):
-   - **Never Violet / No Hue-to-Hue Gradients or Gradient Text**: Ban purple-to-blue / violet-to-pink gradients, background color blobs/auroras, gradient text (\`background-clip: text\`), and colored glow shadows. Use one tinted neutral ramp + one restrained accent; gradients only shift subtly within a single neutral tone.
-   - **No Heavy CJK PPT Headlines or Sci-Fi HUD Chrome**: Avoid \`font-weight: 700/800\` blocky Chinese headings; favor \`400/500\` pure solid ink with \`text-wrap: balance\`. Delete tracked ALL-CAPS kickers (\`02 / ARCHITECTURE\`), middle-dot metadata strings (\`ENGINE · MODE · STAGE\`), decorative pulsing dots (\`animate-pulse\`), emoji icons, and trailing periods on short titles/buttons.
-   - **Honesty Gate & Quiet Chrome**: Never invent fake metrics (\`10x / 99.9% / 10,000+\`), fake customer logos, or neon radar charts; never nest rounded cards inside rounded cards or repeat 3-column [icon + heading + text] card walls. Keep navigation/borders quiet so **one** focal element leads the screen.
+2. Typography, CJK Readability & Realistic Sample Data:
+   - Use at most 2 font families per page with clear scale contrast (\`3.5×–5×\` display-to-body on landing pages). Keep Chinese body at \`14–18px\` with unitless line-height \`1.6–1.75\`, multi-line Chinese headings at \`1.2–1.35\`, and control CJK line breaks so units (\`38 秒\`) or short words never split into orphan characters.
+   - Avoid bold overuse: keep body & list items at \`400–500\` weight and avoid bolding every large KPI numeral simultaneously.
+   - Author believable uneven sample data (\`1,238 位用户\`, \`+1.83%\`, \`昨天 16:12\`) and concrete verb buttons (\`保存草稿\`, \`预约品鉴\`) — never \`1,000 / +10% / 张三 / 2 小时前 / 了解更多\`.
 
-3. Structural Micro-Craft & Visual Audit Self-Polish:
-   - **Concentric Border Radii & Single-Line Controls**: Maintain \`outerRadius = innerRadius + padding\`, optically center icon+text (\`inline-flex; align-items: center; gap: 6px\`), enforce \`white-space: nowrap\` on buttons, nav links, and keyboard badges, apply \`tabular-nums\` on numbers, and theme \`::selection\`, \`:focus-visible\`, and scrollbars.
-   - **Two-Pass Critique**: After \`loom_web_design_kit(action: "audit_webpage")\`, inspect rendered screenshots to fix verified defects (overflow, broken images, clipping, orphan CJK line wraps, awkward dead gaps) and remove unnecessary chrome via \`loom_edit_canvas(action: "patch_webpage")\`.`,
+3. Anti-Convergence Icons & Absolute Anti-AI-Slop Bans:
+   - Match icon style to direction instead of defaulting blindly to 24px 2px rounded Lucide: thin/editorial (\`Phosphor Thin / Iconoir\` or pure editorial typographic symbols \`→ ↗ ※\`), industrial/B2B (\`Carbon / Radix / Sharp\`), friendly consumer (\`Phosphor Duotone / MingCute\`), rich Chinese business (\`IconPark / Remix\`).
+   - Ban pastel/colored circles behind ≥3 small icons, purple-to-blue gradients, gradient text, colored neon glows, emoji UI chrome, decorative pulsing dots, repeated colored status pills, chunky \`>6px\` sliders, and English sentence leakage inside Chinese-primary pages.`,
   },
   {
     name: "ODB Motion Craft",
-    description: "Physical scroll choreography (Lenis+GSAP) & tactile springs（动效/滚动视差/物理弹簧）",
-    body: `Author fluid, physically grounded motion that makes webpages feel alive and responsive — never clone identical "PPT fade-and-slide-up" reveals onto every section.
+    description: "Signature easing, scroll narrative & pitfall guards（动效/视差/弹簧）",
+    body: `Author physically grounded, zero-glitch interface motion (for full recipes call \`skill_read({ name: "ODB Motion Craft", file: "references/motion-and-scroll-narrative.md" })\`).
 
-1. Real Physical Scroll Choreography (Continuous, Not Clunky Fade-Ins):
-   - For flagship interactive webpages, pair lightweight **Lenis** smooth inertial scrolling with **GSAP 3 + ScrollTrigger** (\`https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js\`, \`https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js\`, \`https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js\`) with graceful native fallback when offline.
-   - Drive hero product stages, midground display wordmarks, and atmospheric backdrops via **continuous scroll-scrubbed depth parallax & subtle scale settle** (\`scrub: 0.7\`), so the page breathes continuously with the user's wheel instead of snapping in like slides.
-   - Match easing to brand character: **Restrained Precision** (\`120ms–180ms\`, \`cubic-bezier(0.2, 0, 0, 1)\`), **Fluid Editorial** (\`280ms–460ms\`, \`cubic-bezier(0.22, 1, 0.36, 1)\`), or **Expressive Tactile** (\`cubic-bezier(0.34, 1.4, 0.64, 1)\` strictly on interactive pills, draggable stickers, and switches).
+1. Three Essential Motions + CSS-First Signature Easing:
+   - Every new interface needs 3 core motions: (1) immediate press/primary action feedback (\`80–110ms\`, \`scale(0.96–0.98)\`), (2) one directional state-transition origin (sliding indicator / shared continuity), and (3) one-time entrance choreography.
+   - **Prefer custom exponential \`cubic-bezier(0.22, 1, 0.36, 1)\` over zero-velocity \`linear()\` springs** for standard clicks, hovers, and panels (first frame 16ms moves 21.5% for crisp responsiveness, whereas zero-velocity springs feel sluggish). Lock 1 signature entrance curve + 1 ease-in exit curve **30–40% faster** than entrance. Reserve physics springs for gesture velocity release or small playful badges.
+   - Match reveal physics to material (heavy cards settle with subtle weight; photos unveil via \`clip-path\` + \`1.08 → 1\` settle; timelines draw connectors first) — never clone identical fade-slide-up onto every section.
 
-2. 60fps Tactile Micro-Physics & Zero Blank-Screen Traps:
-   - Animate only GPU-composited properties (\`transform\`, \`opacity\`, \`clip-path\`, subtle border/spotlight CSS variables). Never animate layout geometry (\`width\`, \`height\`, \`top\`, \`left\`).
-   - Add crisp tactile press feedback (\`:active { transform: scale(0.98); }\`), smooth tab/indicator glides, and damped \`requestAnimationFrame\` lerp for pointer-following previews or atmospheric light parallax.
-   - **Zero Invisible-Content Trap**: Keep hero interactive elements immediately visible or use short entrance delays (\`< 0.15s\`) with \`animation ... backwards\` / \`gsap.from\` so static captures and fast scrollers NEVER hit blank \`opacity: 0\` voids.
-   - Always honor \`@media (prefers-reduced-motion: reduce)\` by disabling non-essential parallax, Lenis inertia, and scrubbed transforms cleanly.`,
+2. Scroll Narrative Discipline (Landing/Brand Pages Only — Never B2B Dashboards/Docs):
+   - Pair lightweight Lenis + GSAP ScrollTrigger when scroll storytelling fits; include at most 1 scroll-driven hero/mid-page narrative (hero depth parallax, brand wordmark shrinking into nav, or pinned one-take) that reverses cleanly on scroll-up and pauses on reading beats.
+
+3. Six Mandatory Motion Engineering Pitfall Guards:
+   - **Cross-aspect resize**: never animate \`width/height\` on large containers/iframes or use non-uniform \`scale(sx, sy)\`; use uniform micro-scale + \`clip-path: inset(...)\`.
+   - **Sidebar collapse**: fade inner text out in \`80–120ms\` before clipping width so text never squishes.
+   - **Interruptible overlays**: close modals/drawers via \`transitionend\` (with fallback), never bare \`setTimeout\` that breaks on rapid clicks.
+   - **Modal accessibility**: lock background scroll, close on \`Escape\`, and restore focus to \`lastTrigger\` on close.
+   - **True \`prefers-reduced-motion: reduce\`**: strip translate/scale/loops while preserving gentle \`120–180ms\` opacity fade — never blanket \`animation-duration: 0.01ms !important\`.
+   - **Zero flash-replay & zero \`transition: all\`**: synchronously pre-hide scroll-revealed elements before paint (never flash-hide already visible content on scroll), list explicit animated properties only, and pause off-screen loops via \`IntersectionObserver\`.`,
   },
   {
     name: "ODB SVG Craft",
-    description: "High-precision custom SVG icons & editorial/3D illustrations（定制SVG图标/矢量插画）",
-    body: `Author studio-grade custom inline SVG icons (when unavailable in the 6 open-source icon sets) and high-detail multi-style hero SVG illustrations (when enterprise image generation is unavailable or bespoke vector art fits best).
+    description: "Custom vector icons & isometric tech diagrams ONLY（SVG/图标/插画）",
+    body: `**Scope Gate (CRITICAL)**: Load and use this skill **ONLY** when the user explicitly requests custom vector icons, precision technical/isometric diagrams, or interactive data-linked SVG widgets — or when image generation is unavailable AND vector precision fits better than typography/UI demos. **NEVER hand-draw large decorative, character, landscape, or hero scene SVG illustrations on webpages when real image generation or library photos are available.**
 
 1. Core Discipline:
    - Detail comes from optical structure, coherent lighting (single top-left 45° key light), and orderly micro-details (ticks, louvers, bevel rims, cross-hatching, subtle paper grain) — never draw empty minimalist boxes or noisy random strokes.
@@ -217,7 +244,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Slides",
-    description: "Build, reorder, resize & export HTML presentation decks（演示文稿/PPT/幻灯片制作与导出）",
+    description:
+      "Build, reorder, resize & export HTML presentation decks（演示文稿/PPT/幻灯片制作与导出）",
     body: `Create crisp HTML presentation decks that follow ODB canvas conventions and export cleanly to PowerPoint/PDF.
 
 1. Structure & pacing:
@@ -232,22 +260,23 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Design Review",
-    description: "DOM QA, screenshot critique & Anti-AI-Slop repair（设计评审/视觉走查/去AI味诊断）",
-    body: `Run a unified, evidence-first review of ODB webpages, slides, or UI deliverables — combining **Rendered DOM QA + Multimodal Screenshot Critique + P0/P1 Anti-AI-Slop Gate** over a single browser capture session (full rubrics in \`skills/loom-web-review/references/\`).
+    description:
+      "DOM QA, screenshot critique & Anti-AI-Slop repair（设计评审/视觉走查/去AI味诊断）",
+    body: `Run a unified, evidence-first review of ODB webpages, slides, or UI deliverables — combining **Rendered DOM QA + Multimodal Screenshot Critique + P0/P1 Anti-AI-Slop Gate** over a single browser capture session (for full rubrics call \`skill_read({ name: "ODB Design Review", file: "references/visual-critique-rubric.md" })\` / \`references/anti-ai-slop.md\` / \`references/rendered-dom-qa.md\`).
 
 1. Read First & Mode Discipline:
    - Inspect target canvas cards and source files with \`loom_read_canvas\` and \`loom_read_file\` before judging.
    - **Standalone review request**: report findings only — do NOT overwrite files unless asked to fix.
    - **Build-pipeline / fix request**: merge confirmed P0 + Top-3 visual defects into **1 single surgical repair pass** instead of fragmented multi-pass rewrites.
 
-2. Step 1 · Deterministic Rendered DOM QA (Multi-Viewport):
-   - For HTML webpages, run \`loom_web_design_kit(action: "audit_webpage", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\`.
-   - Treat \`horizontal-overflow\`, \`broken-image\`, \`unhydrated-icon\`, \`placeholder-text\`, \`low-contrast-text\`, uncaught \`console-error\`, and hero \`opacity: 0\` traps as **P0 Blockers**. Flag wrapped short controls, empty SVGs, \`< 44×44px\` mobile tap targets, and missing \`:focus-visible\` / \`prefers-reduced-motion\` as P1/P2.
+2. Step 1 · Deterministic Rendered DOM QA (Multi-Viewport + 9 Runtime Anti-AI-Slop Guards):
+   - For HTML webpages, run \`loom_web_design_kit(action: "audit_webpage", file_path, capture_screenshots: true, check_tablet: true, check_mobile: true)\` (auto-inherits bound project \`DESIGN.md\` for reference-fidelity checks).
+   - Treat \`horizontal-overflow\`, \`broken-image\`, \`unhydrated-icon\`, \`placeholder-text\`, \`low-contrast-text\`, \`hero-stuck-invisible\`, \`ref-polarity-mismatch\`, and runtime JS errors as **P0 Blockers**. Also resolve runtime DOM AI-slop hits (\`slop-deco-icon-circles\`, \`slop-filled-card-wall\`, \`slop-boxed-groups\`, \`slop-heavy-weight-overuse\`, \`slop-heavy-display-num\`, \`slop-ai-status-slop\`, \`slop-bilingual-leakage\`, \`mobile-input-zoom\`).
 
-3. Step 2 · Multimodal Screenshot Aesthetic Critique (Max 3 Visual Defects):
-   - Open and inspect the actual captured **Desktop (\`1440×900\`)** and **Mobile (\`390×844\`)** PNG screenshots — never judge visual polish from code alone, and never open with hollow praise.
-   - Walk the 8-point pixel scan: above-the-fold focal clarity, cognitive load (≤ 4 options per decision point), text-over-image legibility, vertical rhythm & dead whitespace voids, CJK weight (\`400/500\` vs heavy PPT bold) & orphan wraps, alignment & concentric radii, \`390px\` mobile stacking, and product authenticity ("swap test").
-   - Cap visual findings at the **Top 3 highest-impact P0/P1 flaws**, each specifying: \`[Severity] [Viewport] [Region] → observed pixel flaw → exact CSS/HTML fix\`.
+3. Step 2 · Blind Screenshot Aesthetic Critique (4 Hard Vetoes + \`keep\` Strengths):
+   - Open and inspect the actual captured **Desktop (\`1440×900\`)** and **Mobile (\`390×844\`)** PNG screenshots — never judge from code alone, never open with flattery, and separate objective flaws from personal taste.
+   - Check **4 Hard Veto Redlines first** (any hit = cannot pass): (1) text unreadable at 100% scale, (2) hero visual looks like placeholder or crude hand-drawn SVG, (3) **brand-swap test** fails (swapping brand name leaves hero unchanged), (4) 3-second test fails (unclear hero focal point or primary action at 480px thumbnail glance). Also call out meaningless filler copy to delete.
+   - Cap visual findings at the **Top 3 highest-impact P0/P1 flaws**, AND always output **1–2 \`保留项 (keep)\`** naming the strongest distinctive traits that repair must NEVER flatten.
 
 4. Step 3 · Anti-AI-Slop Redline Gate (P0 = Mandatory Repair):
    - Upgrade these **P0 Cardinal Sins** from warnings to mandatory fixes: purple/violet-to-blue/cyan gradients (\`slop-purple-blue-gradient\`), gradient headline text (\`slop-gradient-text\`), colored neon glow shadows (\`slop-colored-neon-glow\`), emoji UI chrome (\`slop-emoji-chrome\`), heavy \`700/800\` blocky CJK PPT hero titles, rounded cards with colored left-border stripes, sci-fi ALL-CAPS eyebrow spam (\`slop-uppercase-eyebrow-spam\`), decorative \`animate-pulse\` dots, and invented vanity metrics (\`99.9% / 10x / 10,000+\`).
@@ -259,7 +288,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Storyboard",
-    description: "Plan shot-by-shot storyboards, bind assets & batch-render（分镜脚本/角色绑定/批量出图）",
+    description:
+      "Plan shot-by-shot storyboards, bind assets & batch-render（分镜脚本/角色绑定/批量出图）",
     body: `Plan, cast-bind, and render visual storyboards and short-form video sequences on ODB.
 
 1. Shot-by-shot craft & asset continuity:
@@ -272,7 +302,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Brief & Compare",
-    description: "Decompose briefs, compare options & track project decisions（需求拆解/方案对比/项目决策）",
+    description:
+      "Decompose briefs, compare options & track project decisions（需求拆解/方案对比/项目决策）",
     body: `Turn ambiguous creative requests into clear scope, side-by-side trade-offs, and tracked project decisions.
 
 1. Clarify only high-leverage unknowns:
@@ -284,7 +315,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Browser",
-    description: "Browse, interact with & collect live webpages onto canvas（内置浏览器/采集参考网页）",
+    description:
+      "Browse, interact with & collect live webpages onto canvas（内置浏览器/采集参考网页）",
     body: `Drive live webpages through ODB's unified built-in browser tool \`loom_browser\` (\`action: "open" | "snapshot" | "act" | "collect"\`) and the user's local Chrome via \`loom_user_chrome\`.
 
 1. Built-in Canvas Browser (\`loom_browser\`) — snapshot-and-ref loop:
@@ -305,18 +337,18 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Web QA",
-    description: "Dogfood & QA a live webpage for bugs, UX flaws & broken flows（网页质检/交互体验测试）",
-    body: `Systematically explore and test a live web page or web app using \`loom_browser\`, capturing repro-first canvas evidence for every issue.
+    description:
+      "Dogfood & QA a live webpage for bugs, UX flaws & broken flows（网页质检/交互体验测试）",
+    body: `Systematically explore and test a live web page or web app using \`loom_browser\` from a **stranger-perspective blind UX walk** — completely separate from aesthetic scoring — capturing repro-first canvas evidence for every issue.
 
-1. Orient & map first:
-   - Open the target URL with \`loom_browser(action: "open", url, mode: "desktop" | "mobile")\`, then take an initial \`loom_browser(action: "snapshot")\` and \`loom_browser(action: "collect", mode: "screenshot")\` to map primary navigation and key user flows.
+1. Stranger-Perspective Orientation (No Leading Assumptions):
+   - Open the target URL with \`loom_browser(action: "open", url, mode: "desktop" | "mobile")\`, take an initial \`snapshot\` and \`screenshot\`, and first state in your own words what the product is, who it serves, and what primary task a first-time user would attempt.
    - If authentication is required and credentials aren't configured, invite the user to sign in directly in the live browser card before continuing.
-2. Systematic repro-first exploration:
-   - Walk top-level sections and critical user flows iteratively using \`loom_browser(action: "snapshot")\` -> \`loom_browser(action: "act", ...)\` -> re-snapshot.
-   - Exercise interactive controls (buttons, forms, filters, dropdowns, modals), empty/error states, boundary inputs, and visual layout (overflow, overlap, broken images, contrast).
-   - Whenever an issue reproduces, capture screenshot evidence right away via \`loom_browser(action: "collect", mode: "screenshot", title: ...)\` before moving on.
-3. Structured QA report:
-   - Present confirmed findings ranked by severity (**阻断 / 严重 / 一般 / 体验建议**) with exact reproduction steps, expected vs. actual behavior, and clickable canvas screenshot links \`[卡片标题](canvas:<projectId>/<cardId>)\`. Never report unverified guesses.`,
+2. Walk the Primary Flow & Mark Real Friction:
+   - Execute the most important user flow end-to-end via \`snapshot\` -> \`act\` -> re-snapshot (plus persistence check: save → refresh → verify state survives, and error recovery).
+   - Mark concrete friction as **卡住 (Blocked)**, **走错 (Wrong Turn)**, or **犹豫 (Hesitation)**, and check whether loading/success/error feedback appears near the action. Capture screenshot evidence via \`loom_browser(action: "collect", mode: "screenshot", title: ...)\`.
+3. Concise Repro-First UX Report (Do Not Mix With Aesthetic Scores):
+   - Report the **Top 3 highest-impact flow issues** (fact + repro steps + screenshot link \`[卡片标题](canvas:<projectId>/<cardId>)\` + target outcome), plus any untested areas honestly disclosed.`,
   },
   {
     name: "ODB Skill Creator",
@@ -341,7 +373,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Skill Market",
-    description: "Browse, preview & install official marketplace skills with confirmation（官方技能市场搜索/预览/安装）",
+    description:
+      "Browse, preview & install official marketplace skills with confirmation（官方技能市场搜索/预览/安装）",
     body: `Browse, preview, and install skills from ODB's Official Skill Marketplace (\`官方技能广场\`) using \`loom_skill_marketplace\` (discover via \`find_tool\`), keeping marketplace browsing strictly separated from active local skills until explicitly installed.
 
 1. Strict Three-Layer Isolation:
@@ -357,7 +390,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Workflow Creator",
-    description: "Design, convert from canvas, run & control ODB workflows（工作流编排/画布转工作流/审批重跑）",
+    description:
+      "Design, convert from canvas, run & control ODB workflows（工作流编排/画布转工作流/审批重跑）",
     body: `Help the user turn a creative or operational need into a real, clean, runnable ODB workflow using native workflow tools. Call \`loom_save_workflow\` directly (native Tier-1 tool — no \`find_tool\` needed) to create, update, or convert a canvas project into a workflow. Discover \`loom_list_workflows\` / \`loom_run_workflow\` via \`find_tool\` + \`use_tool\` to query workflows, match intents, list official presets, start runs, inspect status, approve steps, rerun steps, or cancel runs. NEVER use terminal or shell commands to inspect or edit workflows.
 
 1. Match existing flows, presets, or convert from canvas before designing from scratch:
@@ -453,13 +487,28 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Whiteboard",
-    description: "Structure reasoning boards with nodes, edges & notes（思维白板/关系图/架构画布）",
-    body: `Build and iterate interactive Reasoning Whiteboards (\`outputs/sketches/<name>.reasoning.json\`) on the ODB canvas.
+    description:
+      "Studio-grade whiteboards with widescreen layouts, visual restraint & zero-loop discipline（思维白板/多阶段流程图/架构分层/四象限/时间轴/导图）",
+    body: `Build publication-grade interactive Reasoning Whiteboards (\`outputs/sketches/<name>.reasoning.json\`, native \`loom-whiteboard-v3\` format) using the dedicated Tier-1 tool \`loom_whiteboard\`. Open whiteboards hot-reload automatically.
 
-1. Create & structure cleanly:
-   - Create new whiteboards with \`loom_write_file\` (\`path: "outputs/sketches/<name>.reasoning.json"\`, \`card_title\`, JSON or markdown seed) or update existing ones via \`loom_edit_canvas(action: "update_reasoning")\`.
-2. Structured diagram nodes & connections:
-   - Pass structured \`nodes\` (\`{ id, label, kind?, x?, y?, note? }\`) and \`edges\` (\`{ from, to, label? }\`) alongside concise \`markdown\` or \`add_note\` updates to \`loom_edit_canvas(action: "update_reasoning")\` so spatial architecture diagrams, causal trees, and user flows stay clean and machine-readable.`,
+1. Match Diagram Type to Human Reading Logic (Never Stack Everything Into a Tall Vertical Noodle):
+   - **Multi-stage process (≥ 2 phases)** → \`draw_flowchart\` with \`diagram_type: "stages"\` + \`groups\` (renders equal-height **widescreen horizontal stage columns** \`01 · Phase A | 02 · Phase B | ...\` with vertical steps inside each column — fits a 16:9 screen cleanly!).
+   - **Single-spine workflow (≤ 6 steps)** → \`draw_flowchart\` with \`diagram_type: "flowchart"\` (\`direction: "TD"\` or \`"LR"\`, centered straight spine + clean side loop lane).
+   - **System / layered architecture** → \`draw_flowchart\` with \`diagram_type: "architecture"\` + \`groups\` (equal-width horizontal tiers stacked top-to-bottom, uniform module cards inside each tier).
+   - **2×2 comparison / SWOT / priority matrix** → \`draw_flowchart\` with \`diagram_type: "matrix"\` + 4 \`groups\` (razor-sharp equal-grid quadrants).
+   - **Roadmap / milestones** → \`draw_flowchart\` with \`diagram_type: "timeline"\` (aligned horizontal milestone spine + optional phase headers).
+   - **Brainstorming / taxonomy / topic breakdown** → \`draw_mindmap\` (native Plait tree + \`append_to_topic\` / \`update_topic\` / \`delete_topic\` / \`add_summary\` bracket).
+   - Both \`mermaid\` (with \`subgraph\`) and structured \`nodes\` + \`edges\` + \`groups\` work seamlessly — **NEVER supply manual x/y coordinates**.
+
+2. Editorial Visual Aesthetics & Information Restraint:
+   - **No Diamond Inflation**: Use \`kind: "decision"\` ONLY for **1–2 genuine branching or loopback gates** across the entire diagram. Fold routine self-checks (e.g. "is it concrete? if not, add action") into the step's concise \`note\` instead of spawning 5–6 noisy diamonds.
+   - **Crisp Scannable Density**: Target **5–12 core nodes** per diagram. Keep each node \`label\` punchy (**4–10 chars**) and optional \`note\` concise (**≤ 18 chars**, one clear takeaway). For diamond decisions, keep \`label\` ≤ 12 chars and put branch detail on edge labels or downstream steps.
+   - **Restrained Palette**: Leave node/group colors to the engine's \`theme\` (\`"mist"\` default neutral white + emerald terminals + soft indigo decisions; optional \`"warm"\` editorial paper or \`"slate"\` tech blueprint). Do not paint muddy brown/yellow fills onto every box.
+
+3. Strict Anti-Loop & One-Shot Discipline (CRITICAL — Zero Coordinate-Tweaking Loops):
+   - **Plan mentally, emit ONCE**: Decide the complete structure (groups, nodes, edges) first, then call \`loom_whiteboard(action: "draw_flowchart" | "draw_mindmap", replace_board: true)\` in **ONE single call**. Never build a diagram piecemeal via 5–10 separate \`add_elements\` calls.
+   - **Trust deterministic layout & stop**: After \`draw_flowchart\` / \`draw_mindmap\` succeeds, **DO NOT** enter an \`inspect → update_element → inspect\` loop to nudge pixel coordinates or re-tweak spacing — alignment and CJK wrapping are guaranteed mathematically by the engine. Only run at most **1** follow-up edit if a genuine factual/text mistake exists, then reply concisely to the user.
+   - Use \`add_elements\` only to append standalone \`text\` titles, \`note\` callouts, workspace \`image\` nodes (\`image_path\`), or extra connectors; use \`inspect\` + \`update_element\` / \`delete_elements\` only when the user explicitly asks for a surgical edit to an existing board.`,
   },
   {
     name: "ODB Table",
@@ -475,7 +524,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Video Edit",
-    description: "Assemble clip timelines, markers, audio & export video（视频剪辑/时间轴/配乐导出）",
+    description:
+      "Assemble clip timelines, markers, audio & export video（视频剪辑/时间轴/配乐导出）",
     body: `Manage multi-track video clip timelines (\`outputs/clips/<name>.clip.json\`) and render finished videos on the ODB canvas.
 
 1. Discover & build timelines:
@@ -488,7 +538,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Music & Sound",
-    description: "Compose AI music, vocal tracks, BGM & SFX onto audio cards（AI音乐/人声/配乐/音效）",
+    description:
+      "Compose AI music, vocal tracks, BGM & SFX onto audio cards（AI音乐/人声/配乐/音效）",
     body: `Compose original background music, vocal tracks, trailers, and soundscapes directly onto native ODB canvas audio cards.
 
 1. Check ready music models:
@@ -502,7 +553,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Design System",
-    description: "Extract, audit, version, export & apply DESIGN.md systems（设计系统提取/审计/版本/导出）",
+    description:
+      "Extract, audit, version, export & apply DESIGN.md systems（设计系统提取/审计/版本/导出）",
     body: `Manage, extract, audit, version, export, and apply brand design systems (\`DESIGN.md\`) using \`loom_design_system\` and \`loom_card_tools\`.
 
 1. Discover & read specs with 6-axis precision (and cross-search Brand Inspiration):
@@ -524,12 +576,13 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Inspiration",
-    description: "Search visual, web & brand inspiration galleries & pin refs（灵感广场/网页灵感/品牌灵感）",
+    description:
+      "Search visual, web & brand inspiration galleries & pin refs（灵感广场/网页灵感/品牌灵感）",
     body: `Explore ODB's Inspiration Center (\`灵感广场 / 网页灵感 / 品牌灵感 / 行业资讯\`) via \`loom_inspiration\` (directly available core tool), keeping it strictly separate from the user's saved \`创作资料库\` (\`ODB Library\`).
 
 1. Choose the right inspiration track:
    - **Visual / AI Art Gallery**: call \`get_gallery_facets\` to inspect available tags/styles/purposes/aspects, then \`search_gallery\` (\`q\`, \`purpose\`, \`style\`, \`aspect\`, \`sort\`), and \`get_gallery_item\` to read the full original prompt & resolution.
-   - **Webpage Showcases & Brand VI**: call \`get_web_facets\` first when you want valid category/style/industry/platform buckets, then call \`search_web\` (\`q\`, \`platform?: "web" | "mobile"\`, \`web_scope?: "full-site" | "section" | "b-end"\`, \`tone?: "light" | "dark"\`, \`industry\`, \`category\`, \`style\`, \`carrier?: "live-page" | "screenshot"\`, \`refresh?\`) or \`search_brand\` (\`q\`, \`category\`, \`style\`, \`refresh?\`).
+   - **Full-Site Web Design & Modules**: for full-site desktop webpages, call \`loom_design_system(action="list", query, tone, domain, style, layout, page_type, surface_craft)\` first (all curated full-sites live there with audited \`DESIGN.md\` + fullpage screenshots). For standalone sections, B2B widgets, mobile screens, or Brand VI, call \`loom_inspiration\` (\`search_web\` with \`platform?: "web" | "mobile"\`, \`web_scope?: "section" | "b-end"\`, or \`search_brand\`).
    - **Design & AI News / Digest**: call \`read_news\` (\`category: "design" | "ai" | "all"\`, \`q\`, \`refresh?\`) or \`read_ai_digest\`.
 2. Closed-loop hand-off onto canvas or into a reusable Design System:
    - **Moodboard / live browsing**: call \`loom_inspiration(action: "add_to_canvas", ...)\` with \`card_kind: "image"\` (\`item_id\` or \`url\`, \`title\`, \`prompt?\`) to place a reference image card, or \`card_kind: "browser"\` (\`browser_url\`, \`title\`) to spawn an interactive live webpage reference card.
@@ -537,7 +590,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Daily Report",
-    description: "Read, generate & configure AI & Design Daily Reports（每日设计日报/AI日报/资讯源管理）",
+    description:
+      "Read, generate & configure AI & Design Daily Reports（每日设计日报/AI日报/资讯源管理）",
     body: `Read, generate, and configure ODB's AI & Design Daily Reports (\`每日设计日报 / 每日 AI 日报\`) using \`loom_inspiration\`.
 
 1. Read & browse reports:
@@ -550,7 +604,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Figma",
-    description: "Import .fig files or live Figma links via MCP into canvas & DESIGN.md（Figma导入/还原页面/提取规范）",
+    description:
+      "Import .fig files or live Figma links via MCP into canvas & DESIGN.md（Figma导入/还原页面/提取规范）",
     body: `Import offline Figma design archives (\`.fig\` / \`.jam\` / \`.deck\`) or inspect live Figma URLs via connected MCP servers to extract tokens and build high-fidelity canvas deliverables.
 
 1. Offline \`.fig\` / \`.jam\` / \`.deck\` Import (\`loom_import_figma\`):
@@ -563,7 +618,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Team & Delegation",
-    description: "Coordinate subagents, specialist bots, group handoffs & fleets（多助手协作/子代理并行/群聊转交/编队）",
+    description:
+      "Coordinate subagents, specialist bots, group handoffs & fleets（多助手协作/子代理并行/群聊转交/编队）",
     body: `Coordinate multi-assistant collaboration cleanly by picking the exact mechanism for the job instead of mixing up subagents, bots, group handoffs, and workflows.
 
 1. Choose the right collaboration mode:
@@ -576,7 +632,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Automation & Routines",
-    description: "Choose Routines vs scheduled Workflows, manage IM notifications & habits（定时任务/通知渠道推送/创作习惯边界）",
+    description:
+      "Choose Routines vs scheduled Workflows, manage IM notifications & habits（定时任务/通知渠道推送/创作习惯边界）",
     body: `Orchestrate recurring tasks, external IM/Webhook notifications, and persistent assistant Creative Habits without confusing them with general memory.
 
 1. Routines (\`schedule_create\`) vs. Scheduled Workflows (\`loom_save_workflow\`):
@@ -591,7 +648,8 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB MCP & Integrations",
-    description: "Connect external MCP servers (Figma/Notion/GitHub/Linear) or expose ODB MCP Server（外部MCP接入与排错/对外开放 ODB MCP）",
+    description:
+      "Connect external MCP servers (Figma/Notion/GitHub/Linear) or expose ODB MCP Server（外部MCP接入与排错/对外开放 ODB MCP）",
     body: `Connect external MCP servers cleanly inside ODB and help external agents connect to ODB's own MCP Server (\`@loom/mcp-server\`).
 
 1. Discover existing MCP tools first:

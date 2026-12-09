@@ -26,6 +26,7 @@ describe("agent-clis native system prompt & tool allowlists", () => {
     expect(grok?.injectInstructionsInPrompt).toBe(false);
     expect(grok?.instructionsBakedAtLaunch).toBe(true);
     expect(grok?.allowOwnTools).toBeUndefined();
+    expect(grok?.abortOnOwnTool).toBe(false);
     expect(grok?.allowedOwnTools).toEqual(
       expect.arrayContaining(["web_search", "web_fetch", "x_keyword_search", "x_semantic_search"]),
     );
@@ -47,8 +48,15 @@ describe("agent-clis native system prompt & tool allowlists", () => {
     const profilePath = launched.args[profileIdx + 1]!;
     const profileBody = readFileSync(profilePath, "utf8");
     expect(profileBody).toContain("name: loom-bot");
+    expect(profileBody).toContain("disallowedTools:");
+    expect(profileBody).toContain("  - write");
+    expect(profileBody).toContain("  - search_replace");
+    expect(profileBody).toContain("  - run_terminal_cmd");
     expect(profileBody).toContain("You are Chief inside Loom.");
     expect(launched.env.GROK_SUBAGENTS).toBe("0");
+    expect(launched.env.GROK_WRITE_FILE).toBe("0");
+    expect(launched.env.GROK_ASK_USER_QUESTION).toBe("0");
+    expect(launched.env.GROK_LSP_TOOLS).toBe("0");
   });
 
   it("launches kimi-cli with --agent-file override:true, disallowedTools, and Loom instructions", async () => {

@@ -10,8 +10,15 @@ const BLOCKED_CONTAINER_SELECTOR = [
   '.composer-editor-surface',
   '.rk-chat-composer',
   '.rk-loom-detail-pane',
-  '.loom-bs-root',
+  '.loom-doc-editor-root',
 ].join(', ');
+
+/** Returns true when a canvas host/root element is actually visible in the viewport. */
+export function isCanvasElementVisible(el: HTMLElement | null): el is HTMLElement {
+  if (!el || el.offsetParent === null) return false;
+  if (el.closest('[hidden], [aria-hidden="true"]')) return false;
+  return getComputedStyle(el).visibility !== 'hidden';
+}
 
 /** Returns true when a keyboard event originates from text entry or a blocking overlay. */
 export function isCanvasShortcutBlockedElement(

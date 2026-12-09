@@ -105,6 +105,7 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       "loom_search_library_assets",
       "loom_use_library_asset",
       "loom_design_system",
+      "loom_web_design_kit",
       "loom_save_workflow",
       "loom_browser",
     ]) {
@@ -117,7 +118,6 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       "loom_list_projects",
       "loom_manage_project",
       "loom_manage_library",
-      "loom_web_design_kit",
       "loom_list_workflows",
       "loom_run_workflow",
       "loom_browser_open",
@@ -271,7 +271,13 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     const created = await runTool(
       "loom_generate_artifact",
       ctx,
-      { format: "presentation", title: "Q4 增长复盘", slides: 6, prompt: "做一份 6 页复盘 PPT", wait: true },
+      {
+        format: "presentation",
+        title: "Q4 增长复盘",
+        slides: 6,
+        prompt: "做一份 6 页复盘 PPT",
+        wait: true,
+      },
       execId,
     );
     expect(created.ok).toBe(true);
@@ -341,7 +347,10 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       async *run(req): AsyncIterable<AgentRuntimeEvent> {
         await new Promise((r) => setTimeout(r, 90));
         if (req.prompt.includes("故事")) {
-          yield { type: "text", text: "# 凌晨两点半的面馆\n\n雨落在招牌上，老板多加了一个溏心蛋。" };
+          yield {
+            type: "text",
+            text: "# 凌晨两点半的面馆\n\n雨落在招牌上，老板多加了一个溏心蛋。",
+          };
         } else if (req.prompt.includes("16:9")) {
           yield {
             type: "text",
@@ -422,9 +431,9 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       status: "running",
       prompt: "极简手冲咖啡海报",
     } as never);
-    const waitSpy = vi.spyOn(mediaService, "waitForTask").mockImplementation(
-      () => mediaDonePromise as never,
-    );
+    const waitSpy = vi
+      .spyOn(mediaService, "waitForTask")
+      .mockImplementation(() => mediaDonePromise as never);
 
     try {
       const t0 = Date.now();
@@ -526,8 +535,16 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
         title: "威尔士柯基简史",
         prompt: "做一个精致的柯基历史编辑向网页",
         images: [
-          { slot: "hero", prompt: "Welsh Corgi herding sheep in misty green hills", aspect_ratio: "16:9" },
-          { slot: "royal", prompt: "Pembroke Corgi sitting beside vintage oak door", aspect_ratio: "4:3" },
+          {
+            slot: "hero",
+            prompt: "Welsh Corgi herding sheep in misty green hills",
+            aspect_ratio: "16:9",
+          },
+          {
+            slot: "royal",
+            prompt: "Pembroke Corgi sitting beside vintage oak door",
+            aspect_ratio: "4:3",
+          },
         ],
       });
       const dispatchMs = Date.now() - t0;
@@ -550,7 +567,9 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
       const streamEvents = events
         .map((e) => (e.payload as { loomCanvas?: Record<string, unknown> })?.loomCanvas)
         .filter((c) => c && c.phase === "streaming");
-      expect(streamEvents.some((c) => Boolean((c?.streamPatch as { html?: string })?.html))).toBe(true);
+      expect(streamEvents.some((c) => Boolean((c?.streamPatch as { html?: string })?.html))).toBe(
+        true,
+      );
       expect(
         streamEvents.some(
           (c) => (c?.streamPatch as { imageSlot?: { slot?: string } })?.imageSlot?.slot === "hero",
@@ -559,8 +578,9 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
 
       // Card flipped cleanly to done, final HTML has BOTH real spliced image URLs + hydrated SVG icon!
       const canvas = await runTool("loom_read_canvas", ctx, {});
-      const node = (canvas.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
-        .workbenchBasicNodes.find((n) => n.id === res.nodeId);
+      const node = (
+        canvas.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
+      ).workbenchBasicNodes.find((n) => n.id === res.nodeId);
       expect(node?.generation).toBeUndefined();
       expect(node?.title).toBe("威尔士柯基简史");
       const savedHtml = await runTool("loom_read_file", ctx, { path: String(res.filePath) });
@@ -665,7 +685,9 @@ describe("P0 Tier-1 Native Tool Architecture & Scenarios", () => {
     const missingUrl = await runTool("loom_browser", ctx, { action: "open" });
     expect(String(missingUrl.error)).toContain("url is required");
 
-    expect(extractGeneratedArtifactHtml("<main><h1>Fragment</h1></main>")).toContain("<!DOCTYPE html>");
+    expect(extractGeneratedArtifactHtml("<main><h1>Fragment</h1></main>")).toContain(
+      "<!DOCTYPE html>",
+    );
     expect(extractGeneratedArtifactHtml("plain prose only")).toBeNull();
   });
 

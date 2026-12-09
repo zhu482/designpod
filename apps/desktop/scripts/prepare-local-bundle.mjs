@@ -8,7 +8,17 @@
 //   node scripts/prepare-local-bundle.mjs [--postgres-only | --server-only] [--force]
 import { execFileSync } from "node:child_process";
 import { createWriteStream, existsSync } from "node:fs";
-import { chmod, lstat, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -66,7 +76,9 @@ async function downloadTarball(spec, destFile) {
   for (const base of registries()) {
     const url = `${base}/${spec.scope}/${spec.pkg}/-/${spec.pkg}-${spec.version}.tgz`;
     try {
-      process.stdout.write(`Downloading embedded PostgreSQL (${spec.pkg}@${spec.version}) from ${base}...\n`);
+      process.stdout.write(
+        `Downloading embedded PostgreSQL (${spec.pkg}@${spec.version}) from ${base}...\n`,
+      );
       const response = await fetch(url, { redirect: "follow" });
       if (!response.ok || !response.body) {
         errors.push(`${url}: HTTP ${response.status}`);
@@ -273,7 +285,9 @@ async function prepareEmbeddedPostgres() {
 }
 
 async function prepareServerBundle() {
-  const version = JSON.parse(await readFile(path.join(desktopRoot, "package.json"), "utf8")).version;
+  const version = JSON.parse(
+    await readFile(path.join(desktopRoot, "package.json"), "utf8"),
+  ).version;
   const unpackedDir = path.join(buildRoot, "odb-server");
   const topDescriptorPath = path.join(buildRoot, "server-bundle.json");
 
@@ -327,6 +341,7 @@ const MIRROR_ENV_KEYS = [
   "LOOM_WEB_INSPIRATION_CDN_BASE",
   "LOOM_BRAND_INSPIRATION_CDN_BASE",
   "LOOM_OFFICIAL_SKILLS_CDN_BASE",
+  "LOOM_ASSISTANTS_CDN_BASE",
   "LOOM_PLUGIN_MARKETPLACE_CDN_BASE",
 ];
 
@@ -340,10 +355,7 @@ async function prepareStackEnvTemplate() {
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim();
     let val = line.slice(eq + 1).trim();
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1);
     }
     dotEnvMap.set(key, val);

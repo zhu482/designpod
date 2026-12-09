@@ -64,6 +64,8 @@ import { ComposerReplyPreview } from "../chat/chat-context";
 import type { PendingAttachment } from "../chat/chat-shared";
 import { previewMessageText } from "../chat/chat-shared";
 import { isApplePlatform, isEditableTarget, primaryModifier } from "../shell-shortcuts";
+import type { ContextStripItem } from "./composer-context-strip";
+import { ComposerContextStrip } from "./composer-context-strip";
 import { ComposerError } from "./composer-error";
 import { ComposerChip, InlineAttachmentLeadingChip } from "./composer-mentions";
 import { ComposerActions, MentionPicker, SlashPicker } from "./composer-parts";
@@ -98,30 +100,6 @@ export const LARGE_PASTE_THRESHOLD = 4_000;
 const ATTACHMENT_ACCEPT = attachmentPickerAccept(navigator.userAgent);
 const COMPOSER_TEXT =
   "loom-no-scrollbar whitespace-pre-wrap break-words pt-[7px] pb-[3px] pl-[3px] pr-[7px] text-[14px] leading-[22px]";
-function FocusChipThumbnail({ src, alt }: { src: string; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-  if (failed) {
-    return (
-      <ImageIcon
-        size={14}
-        strokeWidth={1.6}
-        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
-        aria-hidden="true"
-      />
-    );
-  }
-  return (
-    <img
-      src={src}
-      alt={alt}
-      onError={() => setFailed(true)}
-      className="size-[18px] shrink-0 rounded-[4px] bg-muted object-cover ring-1 ring-black/10 dark:ring-white/15"
-    />
-  );
-}
 
 const ComposerBody = memo(function Composer({
   artifactTarget,
@@ -1540,7 +1518,58 @@ const ComposerBody = memo(function Composer({
     }
   }, [replyTarget, replyName, t]);
 
-  const hasTopTray = Boolean(focusedProject) || (contextChips?.length ?? 0) > 0;
+  const topStripItems = useMemo<ContextStripItem[]>(() => {
+    const items: ContextStripItem[] = [];
+    if (focusedProject) {
+      items.push({
+        id: `project:${focusedProject.id}`,
+        testId: "focused-project-chip",
+        prefix: t`Focused project`,
+        icon: (
+          <Layers
+            size={14}
+            strokeWidth={1.6}
+            className="shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        ),
+        label: focusedProject.title,
+        removeLabel: t`Unfocus project`,
+        onRemove: onDismissFocusedProject,
+      });
+    }
+    for (const chip of contextChips ?? []) {
+      const chipTestId =
+        chip.testId ?? (chip.onRemove ? "detail-selection-chip" : "detail-scope-chip");
+      const isCardFocus = chip.testId === "focused-card-chip";
+      items.push({
+        id: chip.id,
+        testId: chipTestId,
+        icon:
+          chip.icon ??
+          (isCardFocus ? (
+            <ImageIcon
+              size={14}
+              strokeWidth={1.6}
+              className="shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          ) : (
+            <Layers
+              size={14}
+              strokeWidth={1.6}
+              className="shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          )),
+        previewUrl: chip.previewUrl,
+        label: chip.label,
+        removeLabel: chip.removeLabel,
+        onRemove: chip.onRemove,
+      });
+    }
+    return items;
+  }, [contextChips, focusedProject, onDismissFocusedProject, t]);
 
   return (
     <fieldset
@@ -1651,68 +1680,7 @@ const ComposerBody = memo(function Composer({
             ) : null}
           </div>
         ) : null}
-        {hasTopTray ? (
-          <div
-            data-testid="composer-top-strip"
-            className="mb-2 flex flex-wrap items-center gap-1.5 px-1"
-          >
-            {focusedProject ? (
-              <ComposerChip
-                data-testid="focused-project-chip"
-                variant="focus"
-                prefix={t`Focused project`}
-                icon={
-                  <Layers
-                    size={14}
-                    strokeWidth={1.6}
-                    className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                }
-                label={focusedProject.title}
-                removeLabel={t`Unfocus project`}
-                onRemove={onDismissFocusedProject}
-              />
-            ) : null}
-            {contextChips?.map((chip) => {
-              const chipTestId =
-                chip.testId ?? (chip.onRemove ? "detail-selection-chip" : "detail-scope-chip");
-              const isCardFocus = chip.testId === "focused-card-chip";
-              return (
-                <ComposerChip
-                  key={chip.id}
-                  variant="focus"
-                  data-testid={chipTestId}
-                  prefix={isCardFocus ? t`Focused card` : undefined}
-                  icon={
-                    chip.previewUrl ? (
-                      <FocusChipThumbnail src={chip.previewUrl} alt={chip.label} />
-                    ) : chip.icon ? (
-                      chip.icon
-                    ) : isCardFocus ? (
-                      <ImageIcon
-                        size={14}
-                        strokeWidth={1.6}
-                        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Layers
-                        size={14}
-                        strokeWidth={1.6}
-                        className="shrink-0 text-[#5B5E66] dark:text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    )
-                  }
-                  label={chip.label}
-                  removeLabel={chip.removeLabel}
-                  onRemove={chip.onRemove}
-                />
-              );
-            })}
-          </div>
-        ) : null}
+        {topStripItems.length > 0 ? <ComposerContextStrip items={topStripItems} /> : null}
         {queueSlot ? (
           <div data-testid="composer-queue-overlay" className="relative z-20">
             {queueSlot}

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
+import type { LoomLocale } from "@loom/engine";
+import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
 import {
   LOOM_PROJECT_STAGE_LABELS,
@@ -9,7 +11,6 @@ import {
 } from "@loom/engine/project-meta";
 import type { Actor } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
-import { type LoomLocale, pickLoomText, resolveRequestLocale } from "@loom/engine";
 
 const RESTART_ERROR_ZH = "后台服务已重启，请点击重新生成";
 const RESTART_ERROR_EN = "Background service restarted; please click to regenerate";
@@ -192,6 +193,7 @@ export interface CanvasTextGenerationRequest {
   readonly cleanAgent: string;
   readonly prompt: string;
   readonly outputKind: "text" | "storyboard";
+  readonly projectId?: string;
   readonly rawImages: readonly unknown[];
   readonly runPersonalAssetPrompt: NonNullable<
     MountLoomCanvasTextJobRoutesDeps["runPersonalAssetPrompt"]
@@ -225,14 +227,16 @@ function buildTextJobContextPrefix(req: CanvasTextGenerationRequest): string {
   try {
     const spaceSeg = sanitizeSegment(req.actor.spaceId) ?? "default";
     const workspaceRoot = join(dataDir, "loom-workspaces", spaceSeg, req.cleanAgent);
-    let projectId = "default";
-    const projectsIdx = join(workspaceRoot, ".loom", "projects.json");
-    if (existsSync(projectsIdx)) {
-      const idxParsed = JSON.parse(readFileSync(projectsIdx, "utf8")) as {
-        activeProjectId?: unknown;
-      };
-      if (typeof idxParsed?.activeProjectId === "string" && idxParsed.activeProjectId.trim()) {
-        projectId = idxParsed.activeProjectId.trim();
+    let projectId = req.projectId ? sanitizeSegment(req.projectId) || "default" : "default";
+    if (!req.projectId) {
+      const projectsIdx = join(workspaceRoot, ".loom", "projects.json");
+      if (existsSync(projectsIdx)) {
+        const idxParsed = JSON.parse(readFileSync(projectsIdx, "utf8")) as {
+          activeProjectId?: unknown;
+        };
+        if (typeof idxParsed?.activeProjectId === "string" && idxParsed.activeProjectId.trim()) {
+          projectId = idxParsed.activeProjectId.trim();
+        }
       }
     }
     const metaPath = projectMetaFilePath(workspaceRoot, projectId);
@@ -241,7 +245,12 @@ function buildTextJobContextPrefix(req: CanvasTextGenerationRequest): string {
       const meta = normalizeProjectMeta(raw, projectId);
       const stageLabel = LOOM_PROJECT_STAGE_LABELS[meta.stage] ?? meta.stage;
       const metaLines: string[] = [];
-      if (meta.stage !== "brief" || meta.brief.goal || meta.brief.audience || meta.brief.styleNotes) {
+      if (
+        meta.stage !== "brief" ||
+        meta.brief.goal ||
+        meta.brief.audience ||
+        meta.brief.styleNotes
+      ) {
         metaLines.push(`阶段：${stageLabel}`);
       }
       if (meta.brief.goal) metaLines.push(`目标：${meta.brief.goal}`);
@@ -358,6 +367,10 @@ export function mountLoomCanvasTextJobRoutes(
 
     const prompt = body.prompt.trim();
     const outputKind = body.outputKind === "storyboard" ? "storyboard" : "text";
+    const requestedProjectId =
+      typeof body.projectId === "string" && body.projectId.trim()
+        ? (sanitizeSegment(body.projectId) ?? undefined)
+        : undefined;
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
 
     const jobId = randomUUID();
@@ -385,6 +398,7 @@ export function mountLoomCanvasTextJobRoutes(
           cleanAgent,
           prompt,
           outputKind,
+          ...(requestedProjectId ? { projectId: requestedProjectId } : {}),
           rawImages,
           runPersonalAssetPrompt: runner,
           tempFolderId: jobId,

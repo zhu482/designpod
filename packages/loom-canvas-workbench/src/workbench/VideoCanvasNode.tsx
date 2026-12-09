@@ -514,6 +514,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
     onTextChange: handleVideoTextChange,
     onRemoveItem: handleRemoveInlineItem,
     indexPrefix: vn().labels.imageRefPrefix,
+    commitDebounceMs: 160,
   });
 
   const inlineImageOrder = React.useMemo(() => {
@@ -668,15 +669,20 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
   }, [busy, item.id, task?.id]);
 
   async function generate(retrieve = false, cascadeRefresh = false) {
+    const flushedText = videoInlineEditor.flushPendingTextChange();
+    const effectiveData = flushedText === data.node.text
+      ? data
+      : { ...data, node: { ...data.node, text: flushedText } };
+    const effectiveHasPromptSource = Boolean(flushedText.trim() || textSources.length);
     if (!retrieve && !selectedProviderReady) { setNote(vn().errors.configureModel); return; }
-    if (submittingRef.current || disabled || !hasPromptSource || !supportsCurrentMode || !hasRequiredImages) return;
+    if (submittingRef.current || disabled || !effectiveHasPromptSource || !supportsCurrentMode || !hasRequiredImages) return;
     submittingRef.current = true;
     setSubmitting(true);
     setNote(retrieve ? vn().status.retrieving : vn().status.submitting);
     let targetNodeId = item.id;
     let shouldSpawnDerived = false;
     try {
-      const prompt = await generationPrompt(data);
+      const prompt = await generationPrompt(effectiveData);
       // Reading linked references can outlive deletion/navigation. Before
       // acceptance there is no provider job to recover, so do not start one.
       if (!mountedRef.current || latestNodeRef.current.id !== item.id) return;
@@ -691,7 +697,7 @@ function EnabledVideoCanvasNode({ data, selected }: { data: BasicCanvasNodeData;
             videoResults: undefined,
             activeVideoResultId: undefined,
             videoTask: undefined,
-            text: item.text,
+            text: flushedText,
             videoReferenceFrames: item.videoReferenceFrames,
             videoReferenceMedia: item.videoReferenceMedia,
           }) ?? item.id)

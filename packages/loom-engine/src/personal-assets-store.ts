@@ -9,6 +9,7 @@ import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { PersonalAssetTaxonomy } from "@loom/contracts/asset-taxonomy";
 import type {
   LoomCanvasFileEntry,
   LoomPersonalAsset,
@@ -26,6 +27,7 @@ import type {
 import { matchesLoomBotId } from "./atomic-fs.js";
 import type { LoomCanvasStore } from "./canvas-store.js";
 import { pickLoomText } from "./locale-utils.js";
+import { inlineLocalHtmlAssets } from "./web-design/inline-html-assets.js";
 import { cleanDisplayFileName, extractFileTitleAndExcerpt } from "./workspace-file-meta.js";
 
 export const DEFAULT_PERSONAL_ASSET_SPACE_ID = "default";
@@ -109,7 +111,7 @@ export function inferPersonalAssetKind(filename: string, mime: string): LoomPers
   if (
     m.startsWith("video/") ||
     /\.(mp4|webm|mov|m4v)$/i.test(lower) ||
-    /\.(timeline|opencut)\.json$/i.test(lower)
+    /\.(timeline|video-edit)\.json$/i.test(lower)
   ) {
     return "video";
   }
@@ -572,6 +574,7 @@ export class LoomPersonalAssetStore {
       ...(input.style ? { style: input.style.slice(0, 4000) } : {}),
       ...(input.usage ? { usage: input.usage.slice(0, 4000) } : {}),
       tags: normalizeTags(input.tags),
+      ...(input.taxonomy ? { taxonomy: input.taxonomy } : {}),
       favorite: false,
       ...(rating !== undefined ? { rating } : {}),
       source: input.source ? { ...input.source } : {},
@@ -589,11 +592,7 @@ export class LoomPersonalAssetStore {
     return asset;
   }
 
-  patch(
-    id: string,
-    patch: LoomPersonalAssetPatchInput,
-    locale?: string | null,
-  ): LoomPersonalAsset {
+  patch(id: string, patch: LoomPersonalAssetPatchInput, locale?: string | null): LoomPersonalAsset {
     const current = this.read(id, locale);
     if (patch.revision !== undefined && patch.revision !== current.revision) {
       throw new Error(
@@ -780,6 +779,7 @@ export class LoomPersonalAssetStore {
       usage?: string | undefined;
       aiTags?: readonly string[] | undefined;
       ocrText?: string | undefined;
+      taxonomy?: PersonalAssetTaxonomy | undefined;
     },
   ): LoomPersonalAsset | null {
     let current: LoomPersonalAsset;
@@ -814,6 +814,7 @@ export class LoomPersonalAssetStore {
       !current.ocrText?.trim() && result.ocrText?.trim()
         ? result.ocrText.trim().slice(0, 8000)
         : current.ocrText;
+    const nextTaxonomy = result.taxonomy ?? current.taxonomy;
 
     const updated: LoomPersonalAsset = {
       ...current,
@@ -822,6 +823,7 @@ export class LoomPersonalAssetStore {
       ...(nextUsage !== undefined ? { usage: nextUsage } : {}),
       ...(incomingAiTags.length > 0 ? { aiTags: incomingAiTags } : {}),
       ...(nextOcrText !== undefined ? { ocrText: nextOcrText } : {}),
+      ...(nextTaxonomy !== undefined ? { taxonomy: nextTaxonomy } : {}),
       updatedAt: Date.now(),
       revision: current.revision + 1,
     };
@@ -1081,16 +1083,18 @@ export class LoomPersonalAssetStore {
       : asset.versions.at(-1);
     if (!version) {
       throw new Error(
-        pickLoomText(locale, "该资料没有可用的文件内容", "This asset has no available file content"),
+        pickLoomText(
+          locale,
+          "该资料没有可用的文件内容",
+          "This asset has no available file content",
+        ),
       );
     }
     const row = this.#db
       .prepare("SELECT bytes FROM personal_asset_blobs WHERE hash = ?")
       .get(version.hash) as { bytes: Uint8Array } | undefined;
     if (!row) {
-      throw new Error(
-        pickLoomText(locale, "资料文件内容缺失", "Asset file content is missing"),
-      );
+      throw new Error(pickLoomText(locale, "资料文件内容缺失", "Asset file content is missing"));
     }
     return { asset, version, bytes: Buffer.from(row.bytes) };
   }
@@ -1107,11 +1111,29 @@ export class LoomPersonalAssetStore {
     locale?: string | null,
   ): Promise<{ asset: LoomPersonalAsset; contentChanged: boolean }> {
     const absPath = await loomCanvas.resolveSafeFilePath(input.agentId, input.path);
-    const bytes = await readFile(absPath);
+    const rawBytes = await readFile(absPath);
     const files = await loomCanvas.listFiles(input.agentId);
     const matched = files.find((item) => item.path === input.path);
     const mime = matched?.mimeType || "application/octet-stream";
     const baseName = input.path.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) || "asset";
+    const isHtmlFile = mime.startsWith("text/html") || /\.html?$/i.test(baseName);
+    let bytes = rawBytes;
+    if (isHtmlFile) {
+      const sepIdx = input.agentId.indexOf("::");
+      const spacePrefix = sepIdx >= 0 ? input.agentId.slice(0, sepIdx) : null;
+      const defaultRawAgent = sepIdx >= 0 ? input.agentId.slice(sepIdx + 2) : input.agentId;
+      const inlined = await inlineLocalHtmlAssets(rawBytes.toString("utf8"), {
+        htmlRelPath: input.path,
+        defaultAgentId: defaultRawAgent,
+        resolveFile: async ({ agentId: refAgentId, relPath }) => {
+          const targetKey = spacePrefix !== null ? `${spacePrefix}::${refAgentId}` : refAgentId;
+          return loomCanvas.resolveSafeFilePath(targetKey, relPath);
+        },
+      });
+      if (inlined.inlinedCount > 0) {
+        bytes = Buffer.from(inlined.html, "utf8");
+      }
+    }
     const existing = this.findByCanvasSource(input.agentId, {
       nodeId: input.nodeId,
       filename: input.path,
