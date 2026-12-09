@@ -84,7 +84,6 @@ import {
   RotateCcw,
   Scissors,
   SlidersHorizontal,
-  Sparkles,
   Table2,
   Undo2,
   Video,
@@ -876,7 +875,7 @@ const CanvasBottomHudCapsule = memo(function CanvasBottomHudCapsule({
     <div
       data-loom-hud-popover
       className={`pointer-events-auto absolute bottom-4 start-4 inline-flex h-8 items-center gap-0.5 rounded-full border border-black/[0.06] bg-card/95 px-1.5 text-muted-foreground shadow-[0_2px_10px_rgba(20,21,24,0.05)] transition-colors duration-150 hover:bg-card hover:text-foreground hover:shadow-[0_4px_16px_rgba(20,21,24,0.08)] dark:border-border ${
-        settingsMenuOpen ? "z-50 bg-card text-foreground" : "z-30"
+        settingsMenuOpen ? "z-[60] bg-card text-foreground" : "z-30"
       }`}
     >
       <button
@@ -912,6 +911,19 @@ const CanvasBottomHudCapsule = memo(function CanvasBottomHudCapsule({
         <Maximize2 className="size-3" />
       </button>
 
+      <button
+        type="button"
+        onClick={() => {
+          onCloseSettingsMenu();
+          dispatchViewAction({ action: "tidy-connections" });
+        }}
+        aria-label={t`Arrange Canvas`}
+        title={`${t`Arrange Canvas`} (⌥⇧F)`}
+        className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+      >
+        <LayoutGrid className="size-3.5" />
+      </button>
+
       <span className="mx-0.5 h-3.5 w-px bg-border/70" aria-hidden="true" />
 
       <button
@@ -941,8 +953,8 @@ const CanvasBottomHudCapsule = memo(function CanvasBottomHudCapsule({
       <button
         type="button"
         onClick={onToggleSettingsMenu}
-        aria-label={t`Canvas layout & appearance`}
-        title={t`Canvas layout & appearance`}
+        aria-label={t`Appearance`}
+        title={t`Appearance`}
         className={`flex size-6 items-center justify-center rounded-full transition-colors ${
           settingsMenuOpen
             ? "bg-primary text-primary-foreground"
@@ -953,37 +965,7 @@ const CanvasBottomHudCapsule = memo(function CanvasBottomHudCapsule({
       </button>
 
       {settingsMenuOpen ? (
-        <div className="rk-hud-pop-up absolute bottom-10 start-0 z-50 flex w-[216px] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.14),0_2px_6px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card">
-          <div className="flex flex-col gap-0.5">
-            <span className="px-2 pb-1 text-caption font-medium tracking-wide text-muted-foreground/80">
-              {t`Arrange Canvas`}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                dispatchViewAction({ action: "tidy-connections" });
-                onCloseSettingsMenu();
-              }}
-              className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-body-sm font-normal text-foreground transition-colors hover:bg-muted/70"
-            >
-              <Sparkles className="size-3.5 text-muted-foreground" />
-              <span>{t`Arrange by connections`}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                dispatchViewAction({ action: "tidy-task-type" });
-                onCloseSettingsMenu();
-              }}
-              className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-body-sm font-normal text-foreground transition-colors hover:bg-muted/70"
-            >
-              <LayoutGrid className="size-3.5 text-muted-foreground" />
-              <span>{t`Group by type`}</span>
-            </button>
-          </div>
-
-          <span className="h-px w-full bg-border/60" aria-hidden="true" />
-
+        <div className="rk-hud-pop-up absolute bottom-10 start-0 z-[60] flex w-[216px] flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-2.5 shadow-[0_14px_36px_rgba(20,21,24,0.14),0_2px_6px_rgba(20,21,24,0.05)] dark:border-border dark:bg-card">
           <div className="flex flex-col gap-1.5 px-1">
             <span className="text-caption font-medium tracking-wide text-muted-foreground/80">
               {t`Background Style`}

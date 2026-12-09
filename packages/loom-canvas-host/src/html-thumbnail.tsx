@@ -157,6 +157,62 @@ function toAbsoluteUrl(url: string): string {
   }
 }
 
+const AGENT_HTML_FILE_PATH_RE = /\/api\/loom\/files\/agent\/([^/?#]+)\/([^?#]+)$/i;
+
+/**
+ * Derives the server-rendered cached thumbnail URL (`/api/loom/agents/:agentId/thumbnails/render`)
+ * for any agent workspace HTML file URL so browser-only sessions (without Electron's offscreen
+ * `captureHtml` bridge) and desktop fallback paths render real webpage/presentation thumbnails.
+ */
+export function deriveServerHtmlThumbnailUrl(
+  sourceUrl: string,
+  options?: {
+    isPresentation?: boolean;
+    fullPage?: boolean;
+    viewportWidth?: number;
+    cacheKey?: string;
+  },
+): string | null {
+  const clean = sourceUrl.trim();
+  if (!clean) return null;
+  let pathname = clean;
+  let queryRev = "";
+  try {
+    const parsed = new URL(clean, "http://localhost");
+    pathname = parsed.pathname;
+    queryRev =
+      parsed.searchParams.get("v") ??
+      parsed.searchParams.get("rev") ??
+      parsed.searchParams.get("ver") ??
+      parsed.searchParams.get("live") ??
+      "";
+  } catch {
+    // Keep raw path fallback.
+  }
+  const match = AGENT_HTML_FILE_PATH_RE.exec(pathname);
+  if (!match?.[1] || !match[2]) return null;
+  let relPath: string;
+  try {
+    relPath = match[2]
+      .split("/")
+      .map((seg) => decodeURIComponent(seg))
+      .join("/")
+      .replace(/^\/+/, "");
+  } catch {
+    relPath = match[2].replace(/^\/+/, "");
+  }
+  if (!/\.html?$/i.test(relPath)) return null;
+  const mode = options?.isPresentation ? "presentation" : options?.fullPage ? "canvas" : "hero";
+  const w = Math.max(360, Math.min(1920, Math.round(options?.viewportWidth ?? 1280)));
+  const cacheRev =
+    queryRev ||
+    (options?.cacheKey?.includes("@")
+      ? options.cacheKey.slice(options.cacheKey.lastIndexOf("@") + 1)
+      : "");
+  const revParam = cacheRev && cacheRev !== "0" ? `&rev=${encodeURIComponent(cacheRev)}` : "";
+  return `/api/loom/agents/${match[1]}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${mode}&w=${w}${revParam}`;
+}
+
 export function requestStaticHtmlThumbnail(options: {
   cacheKey: string;
   sourceUrl: string;
@@ -173,8 +229,18 @@ export function requestStaticHtmlThumbnail(options: {
   const existing = htmlThumbInFlight.get(options.cacheKey);
   if (existing) return existing;
 
+  const serverFallbackUrl = deriveServerHtmlThumbnailUrl(options.sourceUrl, {
+    isPresentation: options.isPresentation,
+    fullPage: options.fullPage,
+    viewportWidth: options.viewportWidth,
+    cacheKey: options.cacheKey,
+  });
   const bridge = getDesktopThumbnailBridge();
   if (!bridge?.captureHtml) {
+    if (serverFallbackUrl) {
+      setMemoryCache(options.cacheKey, serverFallbackUrl);
+      return Promise.resolve(serverFallbackUrl);
+    }
     return Promise.resolve(null);
   }
 
@@ -204,9 +270,19 @@ export function requestStaticHtmlThumbnail(options: {
           resolve(result.dataUrl);
           return;
         }
+        if (serverFallbackUrl) {
+          setMemoryCache(options.cacheKey, serverFallbackUrl);
+          resolve(serverFallbackUrl);
+          return;
+        }
         setMemoryCache(options.cacheKey, null);
         resolve(null);
       } catch {
+        if (serverFallbackUrl) {
+          setMemoryCache(options.cacheKey, serverFallbackUrl);
+          resolve(serverFallbackUrl);
+          return;
+        }
         setMemoryCache(options.cacheKey, null);
         resolve(null);
       } finally {

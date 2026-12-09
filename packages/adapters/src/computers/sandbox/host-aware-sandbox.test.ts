@@ -246,6 +246,22 @@ describe("host-aware sandbox", () => {
     ]);
     await sandbox.destroy(computer, ctx);
   });
+
+  it("forwards isAvailable to the active isolated or host provider", async () => {
+    let useHost = false;
+    const isolated: SandboxProvider = Object.assign(new FakeSandboxProvider(), {
+      isAvailable: vi.fn(async () => false),
+    });
+    const host: SandboxProvider = Object.assign(new DesktopSandboxProvider(), {
+      isAvailable: vi.fn(async () => true),
+    });
+    const sandbox = new HostAwareSandbox(isolated, host, async () => useHost);
+    await expect(sandbox.isAvailable("bot-1")).resolves.toBe(false);
+    expect(isolated.isAvailable).toHaveBeenCalledWith("bot-1");
+    useHost = true;
+    await expect(sandbox.isAvailable("bot-1")).resolves.toBe(true);
+    expect(host.isAvailable).toHaveBeenCalledWith("bot-1");
+  });
 });
 
 it("starts even when the saved computer settings cannot be read", async () => {

@@ -27,6 +27,7 @@ export interface ToolServer {
     nextTools: readonly ToolServerTool[],
     nextCall: (tool: string, args: Record<string, unknown>) => Promise<CallToolResult>,
   ): void;
+  stats(): { requestCount: number; listToolsCount: number };
   close(): Promise<void>;
 }
 
@@ -42,6 +43,8 @@ export async function startToolServer(
 ): Promise<ToolServer> {
   let activeTools: readonly ToolServerTool[] = tools;
   let activeCall = call;
+  let requestCount = 0;
+  let listToolsCount = 0;
   const token = randomBytes(32).toString("base64url");
   const expected = Buffer.from(`Bearer ${token}`);
   const authorized = (header: string | undefined) => {
@@ -50,7 +53,10 @@ export async function startToolServer(
   };
   const protocol = () => {
     const server = new Server({ name, version: "1.0.0" }, { capabilities: { tools: {} } });
-    server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...activeTools] }));
+    server.setRequestHandler(ListToolsRequestSchema, () => {
+      listToolsCount += 1;
+      return { tools: [...activeTools] };
+    });
     server.setRequestHandler(CallToolRequestSchema, (request) =>
       activeCall(request.params.name, request.params.arguments ?? {}),
     );
@@ -65,6 +71,7 @@ export async function startToolServer(
         .end();
     // Stateless: each POST is a whole exchange, and there is no stream to open.
     if (request.method !== "POST") return void response.writeHead(405, { allow: "POST" }).end();
+    requestCount += 1;
     const server = protocol();
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
@@ -102,6 +109,7 @@ export async function startToolServer(
       activeTools = nextTools;
       activeCall = nextCall;
     },
+    stats: () => ({ requestCount, listToolsCount }),
     close: () =>
       new Promise<void>((resolve) => {
         http.closeAllConnections();

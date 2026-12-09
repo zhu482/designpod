@@ -14,7 +14,6 @@ import {
   computeCreationZonePosition,
   computeMoodboardPosition,
   estimateImageDisplaySize,
-  MODALITY_LANE_GAP_X,
   MOODBOARD_BUFFER_TO_CREATION,
   MOODBOARD_ORIGIN_Y,
   MOODBOARD_RIGHT_EDGE,
@@ -274,9 +273,27 @@ describe("chat-canvas-sync-layout", () => {
         id: "m-multi",
         role: "bot",
         blocks: [
-          { kind: "file", artifactId: "a-svg", name: "logo.svg", mimeType: "image/svg+xml", size: 100 },
-          { kind: "file", artifactId: "a-pdf", name: "deck.pdf", mimeType: "application/pdf", size: 100 },
-          { kind: "file", artifactId: "a-mp3", name: "voice.mp3", mimeType: "audio/mpeg", size: 100 },
+          {
+            kind: "file",
+            artifactId: "a-svg",
+            name: "logo.svg",
+            mimeType: "image/svg+xml",
+            size: 100,
+          },
+          {
+            kind: "file",
+            artifactId: "a-pdf",
+            name: "deck.pdf",
+            mimeType: "application/pdf",
+            size: 100,
+          },
+          {
+            kind: "file",
+            artifactId: "a-mp3",
+            name: "voice.mp3",
+            mimeType: "audio/mpeg",
+            size: 100,
+          },
           { kind: "file", artifactId: "a-csv", name: "data.csv", mimeType: "text/csv", size: 100 },
         ],
       }),
@@ -382,7 +399,7 @@ describe("chat-canvas-sync-layout", () => {
     expect(pos2).toEqual({ x: -808 - MOODBOARD_STRIDE_X, y: 80 });
   });
 
-  it("separates AI artifacts into distinct modality lanes and places upstream/downstream children beside parent", () => {
+  it("keeps same-project standalone outputs cohesive (no 6-lane scattering), stacks upstream children vertically, and never backfills historical holes", () => {
     const images: ExistingCanvasImageLike[] = [
       { id: "ai-img-1", x: 80, y: 80, width: 320, height: 320, chatSyncZone: "creation" },
     ];
@@ -390,7 +407,7 @@ describe("chat-canvas-sync-layout", () => {
       {
         id: "ai-vid-1",
         kind: "video",
-        x: 1260,
+        x: 432,
         y: 80,
         width: 480,
         height: 320,
@@ -398,34 +415,25 @@ describe("chat-canvas-sync-layout", () => {
       },
     ];
 
-    // Another standalone AI image stays inside the image lane beside ai-img-1
-    const nextImg = computeCreationZonePosition(
-      images,
-      basicNodes,
-      { width: 320, height: 320 },
-      { artifactGroup: "image" },
-    );
-    expect(nextImg).toEqual({ x: 80 + 320 + 32, y: 80 });
-
-    // First webpage card starts a fresh page lane cleanly separated from image & video lanes
+    // Webpage joins the cohesive frontier beside existing cards instead of scattering thousands of px away
     const firstPage = computeCreationZonePosition(
       images,
       basicNodes,
       { width: 640, height: 400 },
       { artifactGroup: "page" },
     );
-    expect(firstPage.y).toBe(80);
-    expect(firstPage.x).toBeGreaterThanOrEqual(1260 + 992 + MODALITY_LANE_GAP_X);
+    expect(firstPage).toEqual({ x: 432 + 480 + 32, y: 80 });
 
-    // Downstream video generated from ai-img-1 sits directly right of ai-img-1 instead of jumping to video lane
+    // Downstream video generated from ai-img-1 sits directly right of ai-img-1 (drops below ai-vid-1 cleanly in the same column, never overlapping)
     const downstreamVid1 = computeCreationZonePlacement(
       { images, basicNodes },
       { width: 480, height: 320 },
       { artifactGroup: "video", upstreamNodeId: "ai-img-1" },
     );
-    expect(downstreamVid1).toEqual({ x: 80 + 320 + 96, y: 80 });
+    expect(downstreamVid1.x).toBe(80 + 320 + 96);
+    expect(downstreamVid1.y).toBe(80 + 320 + CANVAS_GAP_Y);
 
-    // Second sibling child of ai-img-1 stacks cleanly below downstreamVid1 without overlap
+    // Second sibling child of ai-img-1 stacks cleanly below downstreamVid1 with identical left edge
     const edges = [{ source: "ai-img-1", target: "downstream-vid-1" }];
     const withChild = [
       ...basicNodes,
@@ -449,13 +457,33 @@ describe("chat-canvas-sync-layout", () => {
       y: downstreamVid1.y + 320 + CANVAS_GAP_Y,
     });
 
-    // Cross-modality downstream child does NOT pull independent video lane back leftward
-    const nextIndependentVid = computeCreationZonePlacement(
-      { images, basicNodes: withChild, edges },
-      { width: 480, height: 320 },
-      { artifactGroup: "video" },
+    // Historical hole in Row 1 (card at x=80 deleted while Row 2 exists at y=500) must NEVER be backfilled
+    const holeSceneNodes = [
+      {
+        id: "row1-right",
+        kind: "text",
+        x: 560,
+        y: 80,
+        width: 420,
+        height: 320,
+        chatSyncZone: "creation" as const,
+      },
+      {
+        id: "row2-first",
+        kind: "text",
+        x: 80,
+        y: 500,
+        width: 420,
+        height: 320,
+        chatSyncZone: "creation" as const,
+      },
+    ];
+    const nextAfterHole = computeCreationZonePlacement(
+      { basicNodes: holeSceneNodes },
+      { width: 420, height: 320 },
+      { artifactGroup: "text" },
     );
-    expect(nextIndependentVid).toEqual({ x: 1260 + 480 + 32, y: 80 });
+    expect(nextAfterHole).toEqual({ x: 80 + 420 + 32, y: 500 });
   });
 
   it("prefers natural aspect dimensions over stale 320x240 image boxes so tall images never overlap", () => {

@@ -252,7 +252,8 @@ export const loomTools: ConnectorTool[] = [
         },
         place_on_canvas: {
           type: "boolean",
-          description: "Place card on canvas (default true).",
+          description:
+            "Place card on canvas (default true for standalone image/video/music; set false when generating internal webpage assets meant only to embed/replace inside an HTML page).",
         },
         wait: {
           type: "boolean",

@@ -31,5 +31,17 @@ describe("cliEnv PATH precedence", () => {
     expect(env.ALL_PROXY).toBe("socks5://127.0.0.1:7890");
     expect(env.all_proxy).toBe("socks5://127.0.0.1:7890");
     expect(env.UNRELATED_SECRET).toBeUndefined();
+    expect(env.NO_PROXY).toBe("127.0.0.1,localhost,::1");
+    expect(env.no_proxy).toBe("127.0.0.1,localhost,::1");
+  });
+
+  it("preserves existing NO_PROXY entries and deduplicates loopback hosts case-insensitively", () => {
+    const env = cliEnv({
+      HOME: "/Users/tester",
+      NO_PROXY: ".internal.local, LOCALHOST, 10.0.0.0/8",
+      no_proxy: "127.0.0.1,.corp.local",
+    });
+    expect(env.NO_PROXY).toBe(".internal.local,LOCALHOST,10.0.0.0/8,127.0.0.1,.corp.local,::1");
+    expect(env.no_proxy).toBe(".internal.local,LOCALHOST,10.0.0.0/8,127.0.0.1,.corp.local,::1");
   });
 });

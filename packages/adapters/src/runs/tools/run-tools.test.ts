@@ -289,6 +289,22 @@ describe("dispatchTool audit outcomes", () => {
       },
     ]);
   });
+
+  it("refuses sandbox-only tools cleanly at runtime when sandboxAvailable is false", async () => {
+    const base = dispatchContext(true);
+    const getComputer = vi.fn();
+    const ctx = {
+      ...base,
+      computer: { sandboxAvailable: false, get: getComputer },
+    };
+    for (const toolName of ["list_files", "read_file", "shell", "render_plot"]) {
+      const result = await applyTool(ctx as never, toolName, {}, `call-${toolName}`);
+      expect(result).toEqual({
+        error: expect.stringContaining("requires a computer sandbox which is unavailable"),
+      });
+    }
+    expect(getComputer).not.toHaveBeenCalled();
+  });
 });
 
 describe("isToolError", () => {

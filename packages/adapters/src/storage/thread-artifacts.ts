@@ -22,6 +22,7 @@ import {
   attachmentStoredName,
   inferAttachmentMimeType,
   messageBlockForArtifact,
+  redactSecrets,
   validateAttachmentMimeType,
 } from "@opendesignbot/core";
 import type { Artifact, Prisma, PrismaClient, ThreadEvents } from "@opendesignbot/db";
@@ -39,6 +40,104 @@ export type MaterializedThreadFile = {
   size: number;
   path: string;
 };
+
+export type InlineTurnAttachment =
+  | {
+      kind: "text";
+      name: string;
+      mimeType: string;
+      size: number;
+      content: string;
+      truncated: boolean;
+    }
+  | {
+      kind: "binary" | "image";
+      name: string;
+      mimeType: string;
+      size: number;
+    };
+
+export const INLINE_TEXT_ATTACHMENT_MAX_BYTES = 64 * 1024;
+export const INLINE_TEXT_ATTACHMENT_TOTAL_MAX_BYTES = 160 * 1024;
+
+const INLINE_TEXT_MIME_TYPES = new Set([
+  "application/json",
+  "application/ld+json",
+  "application/xml",
+  "application/xhtml+xml",
+  "application/javascript",
+  "application/typescript",
+  "application/x-javascript",
+  "application/x-typescript",
+  "application/yaml",
+  "application/x-yaml",
+  "application/toml",
+  "application/sql",
+  "application/x-sh",
+  "image/svg+xml",
+]);
+
+const INLINE_TEXT_EXTENSIONS = new Set([
+  ".txt",
+  ".md",
+  ".markdown",
+  ".csv",
+  ".tsv",
+  ".json",
+  ".jsonl",
+  ".yaml",
+  ".yml",
+  ".xml",
+  ".html",
+  ".htm",
+  ".css",
+  ".scss",
+  ".less",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".ts",
+  ".tsx",
+  ".jsx",
+  ".py",
+  ".rb",
+  ".go",
+  ".rs",
+  ".java",
+  ".kt",
+  ".swift",
+  ".c",
+  ".h",
+  ".cpp",
+  ".hpp",
+  ".sql",
+  ".sh",
+  ".bash",
+  ".zsh",
+  ".toml",
+  ".ini",
+  ".cfg",
+  ".conf",
+  ".svg",
+  ".log",
+]);
+
+export function isInlineReadableTextAttachment(mimeType: string, name: string): boolean {
+  const normalizedMime = mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (normalizedMime.startsWith("text/")) return true;
+  if (INLINE_TEXT_MIME_TYPES.has(normalizedMime)) return true;
+  if (normalizedMime.startsWith("image/")) return false;
+  const ext = path.posix.extname(name.trim().toLowerCase());
+  return INLINE_TEXT_EXTENSIONS.has(ext);
+}
+
+function hasBinaryNulBytes(bytes: Uint8Array): boolean {
+  const checkLength = Math.min(bytes.byteLength, 4096);
+  for (let index = 0; index < checkLength; index += 1) {
+    if (bytes[index] === 0) return true;
+  }
+  return false;
+}
 
 export async function attachWorkspaceFileToThread(
   deps: {
@@ -397,6 +496,116 @@ function recentAttachmentBlocks(
     }
   }
   return [...selected.values()];
+}
+
+/**
+ * Reads user-attached files directly from artifact storage when no computer sandbox is available.
+ * Raster images are already passed as visual input; UTF-8 text/code/data attachments are decoded
+ * inline within byte caps, and unsupported binary files are reported honestly without booting a VM.
+ */
+export async function loadInlineTurnAttachments(
+  deps: { prisma: PrismaClient; artifacts?: ArtifactStore },
+  blocks: MessageBlock[] | undefined,
+  context: AdapterContext,
+  options?: {
+    secrets?: readonly string[];
+    maxBytesPerFile?: number;
+    maxTotalBytes?: number;
+    excludeArtifactIds?: ReadonlySet<string>;
+  },
+): Promise<InlineTurnAttachment[]> {
+  const attached = attachmentBlocks(blocks).filter(
+    (block) => !options?.excludeArtifactIds?.has(block.artifactId),
+  );
+  if (!attached.length) return [];
+  const byId = await attachedArtifacts(deps.prisma, attached, context);
+  const maxBytesPerFile = options?.maxBytesPerFile ?? INLINE_TEXT_ATTACHMENT_MAX_BYTES;
+  let remainingTotalBytes = options?.maxTotalBytes ?? INLINE_TEXT_ATTACHMENT_TOTAL_MAX_BYTES;
+  const decoder = new TextDecoder("utf-8");
+  const results: InlineTurnAttachment[] = [];
+
+  for (const block of attached) {
+    const row = byId.get(block.artifactId);
+    if (!row) continue;
+    const isRasterImage =
+      block.kind === "image" ||
+      (row.mimeType.toLowerCase().startsWith("image/") &&
+        row.mimeType.toLowerCase() !== "image/svg+xml");
+    if (isRasterImage) {
+      results.push({ kind: "image", name: row.name, mimeType: row.mimeType, size: row.size });
+      continue;
+    }
+    if (!deps.artifacts || !isInlineReadableTextAttachment(row.mimeType, row.name)) {
+      results.push({ kind: "binary", name: row.name, mimeType: row.mimeType, size: row.size });
+      continue;
+    }
+    if (remainingTotalBytes <= 0) {
+      results.push({
+        kind: "text",
+        name: row.name,
+        mimeType: row.mimeType,
+        size: row.size,
+        content: "",
+        truncated: true,
+      });
+      continue;
+    }
+    try {
+      const bytes = await deps.artifacts.get(row.storageKey, context);
+      if (hasBinaryNulBytes(bytes)) {
+        results.push({ kind: "binary", name: row.name, mimeType: row.mimeType, size: row.size });
+        continue;
+      }
+      const allowedBytes = Math.min(maxBytesPerFile, remainingTotalBytes);
+      const truncated = bytes.byteLength > allowedBytes;
+      const slice = truncated ? bytes.subarray(0, allowedBytes) : bytes;
+      remainingTotalBytes = Math.max(0, remainingTotalBytes - slice.byteLength);
+      const decoded = decoder.decode(slice);
+      const content = options?.secrets?.length ? redactSecrets(decoded, options.secrets) : decoded;
+      results.push({
+        kind: "text",
+        name: row.name,
+        mimeType: row.mimeType,
+        size: row.size,
+        content,
+        truncated,
+      });
+    } catch (error) {
+      if (context.signal.aborted) throw error;
+      getLogger().warn("inline thread attachment could not be read", {
+        artifactId: row.id,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+      results.push({ kind: "binary", name: row.name, mimeType: row.mimeType, size: row.size });
+    }
+  }
+
+  return results;
+}
+
+/** Reads recent non-image attachments from earlier user turns directly without a sandbox. */
+export async function loadInlineRecentThreadAttachments(
+  deps: { prisma: PrismaClient; artifacts?: ArtifactStore; maxAttachmentsPerMessage?: number },
+  history: ReadonlyArray<{ id?: string; role: string }>,
+  messages: ReadonlyArray<{ id: string; blocks: MessageBlock[] }>,
+  input: {
+    context: AdapterContext;
+    skipMessageId?: string | null;
+    maxTurns: number;
+  },
+  options?: {
+    secrets?: readonly string[];
+    maxBytesPerFile?: number;
+    maxTotalBytes?: number;
+    excludeArtifactIds?: ReadonlySet<string>;
+  },
+): Promise<InlineTurnAttachment[]> {
+  const blocks = recentAttachmentBlocks(history, messages, input).slice(
+    0,
+    attachmentMaxCount(deps),
+  );
+  if (!blocks.length) return [];
+  return loadInlineTurnAttachments(deps, blocks, input.context, options);
 }
 
 type HiddenArtifactOwner = {

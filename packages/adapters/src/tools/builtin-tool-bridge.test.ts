@@ -112,6 +112,7 @@ describe("built-in tool bridge", () => {
       "shell",
       "read_file",
       "write_file",
+      "render_plot",
       "list_files",
       "attach_file",
       "open_path",

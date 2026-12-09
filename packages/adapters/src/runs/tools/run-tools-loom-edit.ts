@@ -321,8 +321,13 @@ function buildQueuedCanvasOp(args: Record<string, unknown>): LoomCanvasRecord {
       return { type: "align", ids, mode };
     }
 
-    case "auto_layout":
-      return { type: "auto-layout" };
+    case "auto_layout": {
+      const requestedMode = optString(args.layout_mode) ?? optString(args.mode);
+      return {
+        type: "auto-layout",
+        ...(requestedMode === "type" ? { mode: "type" } : { mode: "flow" }),
+      };
+    }
 
     case "group": {
       const memberIds = stringList(args.card_ids);

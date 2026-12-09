@@ -105,13 +105,15 @@ export function loadProjectConstitution(
 }
 
 /**
- * Persists a locked or auto-matched DESIGN.md onto the project constitution if the project
- * has not yet bound a designSystemId, keeping subsequent cards visually cohesive.
+ * Persists a locked or auto-matched DESIGN.md onto the project constitution so subsequent cards
+ * stay visually cohesive. By default only writes when unset; pass `{ overwrite: true }` when the
+ * user/agent explicitly binds a new Design System so stale previous-topic anchors are cleared.
  */
 export function persistProjectDesignSystemIfUnset(
   workspacePath: string | null | undefined,
   projectId: string,
   ds: { readonly id: string; readonly name: string },
+  options?: { readonly overwrite?: boolean },
 ): boolean {
   if (!workspacePath || !ds.id.trim()) return false;
   const metaPath = projectMetaFilePath(workspacePath, projectId);
@@ -125,15 +127,21 @@ export function persistProjectDesignSystemIfUnset(
     } else {
       rawObj = createDefaultProjectMeta(projectId) as unknown as Record<string, unknown>;
     }
-    if (cleanString(rawObj.designSystemId)) {
+    const existingDsId = cleanString(rawObj.designSystemId);
+    const nextDsId = ds.id.trim();
+    if (existingDsId && !options?.overwrite) {
       return false;
     }
+    const switchingDs = Boolean(existingDsId && existingDsId !== nextDsId);
     const nextObj: Record<string, unknown> = {
       ...rawObj,
-      designSystemId: ds.id.trim(),
-      designSystemName: ds.name.trim() || ds.id.trim(),
+      designSystemId: nextDsId,
+      designSystemName: ds.name.trim() || nextDsId,
       updatedAt: new Date().toISOString(),
     };
+    if (switchingDs) {
+      delete nextObj.anchorPreview;
+    }
     const dir = dirname(metaPath);
     mkdirSync(dir, { recursive: true });
     const tmp = `${metaPath}.${randomUUID().slice(0, 8)}.tmp`;

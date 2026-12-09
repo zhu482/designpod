@@ -11,13 +11,16 @@ import { describe, expect, it, vi } from "vitest";
 import {
   attachWorkspaceFileToThread,
   createEarlierFileQueue,
+  isInlineReadableTextAttachment,
   listRecentThreadFiles,
+  loadInlineTurnAttachments,
   materializeCurrentTurnFiles,
   materializeEarlierFiles,
   materializeRecentThreadFiles,
 } from "./thread-artifacts.js";
 import {
   currentTurnFilesInstruction,
+  inlineTurnAttachmentsInstruction,
   recentThreadFilesInstruction,
 } from "./thread-artifacts.prompt.js";
 
@@ -856,5 +859,124 @@ describe("earlier file queue", () => {
     queue.computerStarted();
     queue.add([file("a")]);
     expect(queue.take().map((f) => f.artifactId)).toEqual(["a"]);
+  });
+});
+
+describe("inline turn attachments without sandbox", () => {
+  const ctx: AdapterContext = {
+    operationId: "op-1",
+    traceId: "trace-1",
+    spaceId: "space-1",
+    userId: "user-1",
+    botId: "bot-1",
+    signal: new AbortController().signal,
+  };
+
+  it("recognizes text/code formats and rejects binary/raster images", () => {
+    expect(isInlineReadableTextAttachment("text/markdown", "prd.md")).toBe(true);
+    expect(isInlineReadableTextAttachment("application/json", "tokens.json")).toBe(true);
+    expect(isInlineReadableTextAttachment("application/octet-stream", "brief.csv")).toBe(true);
+    expect(isInlineReadableTextAttachment("image/png", "photo.png")).toBe(false);
+    expect(isInlineReadableTextAttachment("application/pdf", "deck.pdf")).toBe(false);
+  });
+
+  it("reads text attachments inline with secret redaction, skips raster images, and flags binary files", async () => {
+    const encoder = new TextEncoder();
+    const stored = new Map<string, Uint8Array>([
+      ["k-md", encoder.encode("# Launch PRD\nAPI key: super-secret-value\nHero copy here.")],
+      ["k-bin", new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x00, 0x01])],
+    ]);
+    const prisma = {
+      artifact: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "a-md",
+            name: "prd.md",
+            mimeType: "text/markdown",
+            size: 55,
+            storageKey: "k-md",
+          },
+          {
+            id: "a-img",
+            name: "ref.png",
+            mimeType: "image/png",
+            size: 120,
+            storageKey: "k-img",
+          },
+          {
+            id: "a-bin",
+            name: "spec.pdf",
+            mimeType: "application/pdf",
+            size: 6,
+            storageKey: "k-bin",
+          },
+        ]),
+      },
+    } as unknown as PrismaClient;
+    const artifacts = {
+      get: vi.fn(async (key: string) => {
+        const bytes = stored.get(key);
+        if (!bytes) throw new Error("missing");
+        return bytes;
+      }),
+    } as unknown as ArtifactStore;
+    const blocks: MessageBlock[] = [
+      { kind: "file", artifactId: "a-md", name: "prd.md", mimeType: "text/markdown", size: 55 },
+      { kind: "image", artifactId: "a-img", name: "ref.png", mimeType: "image/png" },
+      {
+        kind: "file",
+        artifactId: "a-bin",
+        name: "spec.pdf",
+        mimeType: "application/pdf",
+        size: 6,
+      },
+    ];
+    const items = await loadInlineTurnAttachments({ prisma, artifacts }, blocks, ctx, {
+      secrets: ["super-secret-value"],
+    });
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({
+      kind: "text",
+      name: "prd.md",
+      truncated: false,
+    });
+    if (items[0]?.kind === "text") {
+      expect(items[0].content).toContain("# Launch PRD");
+      expect(items[0].content).not.toContain("super-secret-value");
+    }
+    expect(items[1]).toMatchObject({ kind: "image", name: "ref.png" });
+    expect(items[2]).toMatchObject({ kind: "binary", name: "spec.pdf" });
+    expect(artifacts.get).toHaveBeenCalledTimes(1);
+
+    const prompt = inlineTurnAttachmentsInstruction(items);
+    expect(prompt).toContain('<attached-file name="prd.md" mime="text/markdown" bytes="55">');
+    expect(prompt).toContain("# Launch PRD");
+    expect(prompt).not.toContain("ref.png");
+    expect(prompt).toContain('"spec.pdf" (application/pdf, 6 bytes): binary attachment');
+  });
+
+  it("treats text-named files containing NUL bytes as binary", async () => {
+    const prisma = {
+      artifact: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: "a-fake",
+            name: "fake.txt",
+            mimeType: "text/plain",
+            size: 4,
+            storageKey: "k-fake",
+          },
+        ]),
+      },
+    } as unknown as PrismaClient;
+    const artifacts = {
+      get: vi.fn(async () => new Uint8Array([0x50, 0x4b, 0x00, 0x03])),
+    } as unknown as ArtifactStore;
+    const items = await loadInlineTurnAttachments(
+      { prisma, artifacts },
+      [{ kind: "file", artifactId: "a-fake", name: "fake.txt", mimeType: "text/plain", size: 4 }],
+      ctx,
+    );
+    expect(items).toEqual([{ kind: "binary", name: "fake.txt", mimeType: "text/plain", size: 4 }]);
   });
 });

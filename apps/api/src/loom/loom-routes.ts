@@ -1731,18 +1731,37 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     if (!key) return c.text("Invalid agentId", 400);
     const relPath = (c.req.query("path") ?? "").trim();
     if (!relPath || !/\.html?$/i.test(relPath)) return c.text("Invalid HTML path", 400);
-    const mode = c.req.query("mode") === "presentation" ? "presentation" : c.req.query("mode") === "hero" ? "hero" : "canvas";
+    const mode =
+      c.req.query("mode") === "presentation"
+        ? "presentation"
+        : c.req.query("mode") === "hero"
+          ? "hero"
+          : "canvas";
     const parsedWidth = Number.parseInt(c.req.query("w") ?? "1280", 10);
     const viewportWidth = Number.isFinite(parsedWidth)
       ? Math.max(360, Math.min(1920, parsedWidth))
       : 1280;
     const variant =
-      mode === "canvas" ? `canvas-${viewportWidth}` : mode === "presentation" ? "presentation" : undefined;
+      mode === "canvas"
+        ? `canvas-${viewportWidth}`
+        : mode === "presentation"
+          ? "presentation"
+          : undefined;
     try {
       const absPath = await canvasStore.resolveSafeFilePath(key, relPath);
       const info = await stat(absPath);
       if (!info.isFile()) return c.text("Not Found", 404);
       const fileName = canvasStore.getThumbnailFileName(relPath, info.mtimeMs, variant);
+      const etag = `"${fileName}"`;
+      if (c.req.header("if-none-match") === etag) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            etag,
+            "cache-control": "no-cache",
+          },
+        });
+      }
       const cached = await canvasStore.readThumbnail(key, fileName);
       if (cached) {
         return new Response(new Uint8Array(cached), {
@@ -1750,7 +1769,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           headers: {
             "content-type": inferThumbnailMime(cached),
             "content-length": String(cached.byteLength),
-            "cache-control": "private, max-age=3600",
+            etag,
+            "cache-control": "no-cache",
           },
         });
       }
@@ -1785,7 +1805,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         headers: {
           "content-type": inferThumbnailMime(renderedBytes),
           "content-length": String(renderedBytes.byteLength),
-          "cache-control": "private, max-age=3600",
+          etag,
+          "cache-control": "no-cache",
         },
       });
     } catch (error) {

@@ -44,15 +44,15 @@ export function detectDesignIntent(promptText: string): DesignIntentCategory | n
 }
 
 const SHARED_DESIGN_DIRECTOR_LOOP = [
-  "1. **先定场景与受众**：明确产物用途（品牌说服 / B端高效操作 / 叙事展示 / 视觉传播），拒绝盲套万能模板。",
-  "2. **真图勘察（Beat 1）**：先并行查 `loom_search_library_assets`（复用意图内的真产品图/Logo/历史资产）、`loom_design_system`（`DESIGN.md`）与 `loom_inspiration`（网页/品牌/画廊视觉标杆），直接看返回图做判断。",
-  "3. **先立视觉锚点再展开**：锁定项目 `DESIGN.md`（色板 = 中性基底 + 唯一克制强调色）、主焦点与信息节奏，复杂系列先出 1 张锚点主卡定调，再延展后续卡片。",
-  "4. **全量交接 + 看图验收（Beat 2）**：生成时把 `design_brief`、`design_system_id`、`existing_assets`、`reference_images` 与 `inspiration_ids` 一次性传透；网页/PPT 会经过无头渲染截图与独立视觉评审，后续修改也先调 `loom_web_design_kit` 看图再改。",
+  "1. **先用设计师视角破题**：先定谁看、第一眼记住什么、唯一主动作是什么，以及该删掉什么噪音；若缺少决定大方向的核心前提（如受众、品牌气质、单页还是多卡），先反问 1–2 个高杠杆问题并附默认推荐；方向够清直接先出强 v1。",
+  "2. **真图勘察（Beat 1）**：并行查缺口——`loom_search_library_assets`（复用个人库真产品图/Logo）、`loom_design_system`（绑定或检索 `DESIGN.md`）与 `loom_inspiration`（网页/品牌/画廊视觉标杆），直接看图定调，不瞎猜风格。",
+  "3. **Stitch 4 段结构化蓝图再发单**：绝不把用户的一句大白话直接丢进生成器；调 `loom_generate_artifact` 前把 `design_brief` 收敛为 4 段：(a) 平台与页面形态；(b) 视觉锚点（`DESIGN.md` / 极性 / 主底色与唯一强调色 / 真实视觉介质，清洗冲突随口形容词）；(c) 编号区块清单（`1. 顶栏 → 2. 首屏主角骨架 → 3..N 核心区块 → 页脚`）；(d) 关键交互态与禁区。",
+  "4. **全量交接 + 看图验收（Beat 2）**：一次性传透 `design_brief`、`design_system_id`、`existing_assets`、`reference_images` 与 `inspiration_ids`；后续修改先看实机图，保住已认可结构只做定点精修。",
 ].join("\n");
 
 const CATEGORY_CRAFT_GUIDANCE: Readonly<Record<DesignIntentCategory, string>> = {
   webpage:
-    "**网页专项工艺**：优先开放式编辑排版、非对称栅格与真实留白反差（避免满屏同款圆角边框小卡片墙与僵尸 3 KPI 条）；中文主标题多用 400/500 纯色字（禁渐变字/紫蓝霓虹/假指标），有个人库真图优先 via `existing_assets` 直接嵌入，至少包含 1 个真实可交互区。",
+    "**网页专项工艺**：优先用块不用框（留白与微明度分层，禁满屏圆角卡片墙与僵尸 3 KPI 条）；中文主标题多用 400/500 纯色字（禁渐变字/紫蓝霓虹/假指标/大尺寸手绘 SVG）；个人库真图走 `existing_assets`，新配图交由 HTML 流式按区块声明（不提前盲传通用 `images[]`），至少含 1 处真实可操作交互。",
   presentation:
     "**演示文稿专项工艺**：按「钩子 → 问题 → 洞察 → 证据 → 下一步」组织叙事弧线，每页只讲 1 个核心观点、严禁连续两页套同款三列卡片；16:9 画幅留足呼吸感，严禁文字溢出或被裁切，风格锁定同一套 `DESIGN.md`。",
   "visual-media":

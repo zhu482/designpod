@@ -1,9 +1,14 @@
 import type { Edge, Node } from '@xyflow/react';
 import {
+  ALL_CANVAS_MODALITIES,
   CANVAS_GAP_X,
   CANVAS_GAP_Y,
+  CREATION_MAX_ROW_WIDTH,
   CREATION_ORIGIN_X,
   CREATION_ORIGIN_Y,
+  FLOW_BAND_GAP_Y,
+  FLOW_STANDALONE_GAP_X,
+  FLOW_STANDALONE_MAX_PER_ROW,
   MODALITY_LANE_GAP_X,
   MODALITY_LANE_WIDTHS,
   MOODBOARD_COLS,
@@ -24,17 +29,10 @@ import type {
   WorkbenchCardData,
 } from './canvas-domain';
 
-const MODALITY_ORDER: readonly CanvasArtifactGroup[] = [
-  'image',
-  'video',
-  'page',
-  'text',
-  'storyboard',
-  'sketch',
-];
+const MODALITY_ORDER: readonly CanvasArtifactGroup[] = ALL_CANVAS_MODALITIES;
 
-const WORKFLOW_LANE_GAP = 112;
-const CROSS_WORKFLOW_TOP_GAP = 140;
+const WORKFLOW_LANE_GAP = FLOW_BAND_GAP_Y;
+const CROSS_WORKFLOW_TOP_GAP = FLOW_BAND_GAP_Y;
 
 export function tidyNodeSize(node: Node): { w: number; h: number } {
   const size = layoutNodeSize(node);
@@ -137,6 +135,9 @@ function classifyNodeArtifactGroup(node: Node): CanvasArtifactGroup {
     if (basic?.kind === 'page') return 'page';
     if (basic?.kind === 'storyboard') return 'storyboard';
     if (basic?.kind === 'sketch') return 'sketch';
+    if (basic?.kind === 'table') return 'table';
+    if (basic?.kind === 'chart') return 'chart';
+    if (basic?.kind === 'audio') return 'audio';
     return 'text';
   }
   return 'text';
@@ -307,11 +308,46 @@ function collectRawSubsetForUnitIds(allNodes: Node[], rootIds: ReadonlySet<strin
   return allNodes.filter(node => rootIds.has(node.id) || rootIds.has(rootOf(node.id)));
 }
 
+function layoutStandaloneRows(
+  aiNodes: Node[],
+  startY: number,
+  originX: number = CREATION_ORIGIN_X,
+): { positions: CanvasLayoutPosition[]; maxBottom: number } {
+  if (!aiNodes.length) return { positions: [], maxBottom: startY };
+
+  const sorted = [...aiNodes].sort(stableCompare);
+  const positions: CanvasLayoutPosition[] = [];
+  let x = Math.round(originX);
+  let y = Math.round(startY);
+  let rowHeight = 0;
+  let countInRow = 0;
+  let maxBottom = y;
+
+  for (const node of sorted) {
+    const size = tidyNodeSize(node);
+    const exceedsWidth = x > originX && x + size.w > originX + CREATION_MAX_ROW_WIDTH;
+    const exceedsCount = countInRow >= FLOW_STANDALONE_MAX_PER_ROW;
+    if (countInRow > 0 && (exceedsWidth || exceedsCount)) {
+      x = Math.round(originX);
+      y += rowHeight + CANVAS_GAP_Y;
+      rowHeight = 0;
+      countInRow = 0;
+    }
+    positions.push({ id: node.id, x, y });
+    maxBottom = Math.max(maxBottom, y + size.h);
+    x += size.w + FLOW_STANDALONE_GAP_X;
+    rowHeight = Math.max(rowHeight, size.h);
+    countInRow += 1;
+  }
+
+  return { positions, maxBottom };
+}
+
 /**
- * 1. 按连线流向整理：
- * - 左侧固定留出情绪版（独立用户素材按右向 3 列整齐排列，保持 >=420px 隔离带）
- * - 右侧上方保留真实有上下游连线/派生关系的流程链，按左→右拓扑展开
- * - 右侧下方对独立 AI 产物按图/视频/网页/文档/分镜/白板分块网格整理
+ * 1. 统一单按钮「整理画布」（统一左基准线三段式流程带矩阵）：
+ * - 上段：有上下游连线/派生关系的流程带，按左→右拓扑展开、上沿齐平、分支左齐、自动消交叉（含分镜 T 型结构）
+ * - 中段：无连线的 AI 独立成品，对齐统一左基准线排成方正横排（上沿齐平、满 4 张或超宽自动折行）
+ * - 下段：未连线的参考/灵感素材，留出清晰行道隔开，同样对齐左基准线排成方正横排（不再甩去左负坐标拉宽视野）
  */
 export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayoutPosition[] {
   const compact = compactStoryboardGroups(nodes);
@@ -333,10 +369,8 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
     }
   }
 
-  const moodboardPositions = layoutMoodboardPack(standaloneMoodboard);
-
   let connectedPositions: CanvasLayoutPosition[] = [];
-  let standaloneAiStartY = CREATION_ORIGIN_Y;
+  let cursorY = CREATION_ORIGIN_Y;
 
   if (connectedRootIds.size > 0) {
     const subsetNodes = collectRawSubsetForUnitIds(compactNodes, connectedRootIds);
@@ -350,17 +384,96 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
       maxFlowBottom = Math.max(maxFlowBottom, pos.y + tidyNodeSize(n).h);
     }
     if (connectedPositions.length > 0) {
-      standaloneAiStartY = Math.round(maxFlowBottom + WORKFLOW_LANE_GAP);
+      cursorY = Math.round(maxFlowBottom + WORKFLOW_LANE_GAP);
     }
   }
 
-  const aiBlocks = layoutModalityBlocks(standaloneAi, standaloneAiStartY);
+  const aiRows = layoutStandaloneRows(standaloneAi, cursorY);
+  if (standaloneAi.length > 0) {
+    cursorY = Math.round(aiRows.maxBottom + WORKFLOW_LANE_GAP);
+  }
+
+  const referenceRows = layoutStandaloneRows(standaloneMoodboard, cursorY);
 
   return [
-    ...moodboardPositions,
     ...connectedPositions,
-    ...aiBlocks.positions,
+    ...aiRows.positions,
+    ...referenceRows.positions,
     ...compact.positions,
+  ];
+}
+
+/**
+ * 局部框选整理：当用户框选 2 张及以上卡片时，只原地整理选中的这几张（以最左上角为锚点），
+ * 画布上其余卡片保持纹丝不动。
+ */
+export function computeSelectionTidyPositions(
+  nodes: Node[],
+  edges: Edge[],
+  selectedIds: ReadonlySet<string>,
+): CanvasLayoutPosition[] {
+  if (selectedIds.size < 2) return [];
+  const compact = compactStoryboardGroups(nodes);
+  const compactNodes = compact.nodes;
+  const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
+  const selectedUnits = unitNodes.filter(node => selectedIds.has(node.id));
+  if (selectedUnits.length < 2) return [];
+
+  const anchorX = Math.round(Math.min(...selectedUnits.map(node => node.position.x)));
+  const anchorY = Math.round(Math.min(...selectedUnits.map(node => node.position.y)));
+  const selectedUnitIds = new Set(selectedUnits.map(node => node.id));
+  const internalEdges = projectedEdges.filter(
+    edge => selectedUnitIds.has(edge.source) && selectedUnitIds.has(edge.target),
+  );
+  const { components } = extractConnectedComponents(selectedUnits, internalEdges);
+
+  const connectedRootIds = new Set<string>();
+  const standaloneSelected: Node[] = [];
+  for (const comp of components) {
+    if (comp.length > 1) {
+      for (const n of comp) connectedRootIds.add(n.id);
+    } else if (comp[0]) {
+      standaloneSelected.push(comp[0]);
+    }
+  }
+
+  const rawSubset = collectRawSubsetForUnitIds(compactNodes, selectedUnitIds);
+  const rawSubsetIds = new Set(rawSubset.map(n => n.id));
+  let connectedPositions: CanvasLayoutPosition[] = [];
+  let cursorY = anchorY;
+
+  if (connectedRootIds.size > 0) {
+    const flowNodes = collectRawSubsetForUnitIds(compactNodes, connectedRootIds);
+    const flowEdges = edges.filter(
+      edge => rawSubsetIds.has(edge.source) && rawSubsetIds.has(edge.target),
+    );
+    const rawPositions = computeFlowTopologyPositions(flowNodes, flowEdges);
+    const flowById = new Map(flowNodes.map(n => [n.id, n]));
+    const shiftX = anchorX - CREATION_ORIGIN_X;
+    const shiftY = anchorY - CREATION_ORIGIN_Y;
+    connectedPositions = rawPositions.map(pos => ({
+      id: pos.id,
+      x: Math.round(pos.x + shiftX),
+      y: Math.round(pos.y + shiftY),
+    }));
+    let maxFlowBottom = anchorY;
+    for (const pos of connectedPositions) {
+      const n = flowById.get(pos.id);
+      if (!n || n.parentId) continue;
+      maxFlowBottom = Math.max(maxFlowBottom, pos.y + tidyNodeSize(n).h);
+    }
+    if (connectedPositions.length > 0) {
+      cursorY = Math.round(maxFlowBottom + WORKFLOW_LANE_GAP);
+    }
+  }
+
+  const standaloneRows = layoutStandaloneRows(standaloneSelected, cursorY, anchorX);
+  const selectedCompactPositions = compact.positions.filter(pos => rawSubsetIds.has(pos.id));
+
+  return [
+    ...connectedPositions,
+    ...standaloneRows.positions,
+    ...selectedCompactPositions,
   ];
 }
 

@@ -27,6 +27,7 @@ import { prepareToolRequest, resolveToolRequest } from "./run-tool-request.js";
 import {
   BUILTIN_AGENT_TOOL_NAMES,
   PAGE_BROWSER_TOOL_NAMES,
+  SANDBOX_COMPUTER_TOOL_NAMES,
   SUBAGENT_HIDDEN_TOOLS,
 } from "./run-tool-selection.js";
 import { computerTools, pageBrowserTool } from "./run-tools-computer.js";
@@ -271,6 +272,14 @@ async function dispatchTool(
   if (Object.hasOwn(memoryTools, name) && !ctx.tools.offered.some((tool) => tool.name === name)) {
     return refuse(
       refusal("memory_tool_unavailable", "This memory tool is unavailable in this run."),
+    );
+  }
+  if (SANDBOX_COMPUTER_TOOL_NAMES.has(name) && ctx.computer.sandboxAvailable === false) {
+    return refuse(
+      refusal(
+        "sandbox_unavailable",
+        `${name} requires a computer sandbox which is unavailable in this environment. Use Loom workspace tools (loom_read_file, loom_write_file, loom_read_canvas, loom_generate_media, loom_web_design_kit) or web tools instead.`,
+      ),
     );
   }
   if (PAGE_BROWSER_TOOL_NAMES.has(name) && !ctx.computer.pageBrowserAllowed) {

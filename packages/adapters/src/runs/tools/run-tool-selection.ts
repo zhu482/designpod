@@ -89,11 +89,12 @@ const EMAIL_INBOX_TOOL_NAMES = new Set(["read_email", "delete_email"]);
 const PURCHASE_TOOL_NAMES = new Set(["request_purchase", "purchase_status", "paid_request"]);
 
 /** Tools that require a working bot sandbox container/VM (omitted when sandbox is unavailable). */
-const SANDBOX_COMPUTER_TOOL_NAMES = new Set([
+export const SANDBOX_COMPUTER_TOOL_NAMES = new Set([
   "shell",
   "list_files",
   "read_file",
   "write_file",
+  "render_plot",
   "attach_file",
   "open_path",
   "launch_app",

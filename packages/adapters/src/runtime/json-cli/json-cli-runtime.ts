@@ -227,8 +227,27 @@ export function jsonCliAgentRuntime(
     const toolBudget = toolCallBudgetFor(request.runId, 0);
     let toolServer: ToolServer | undefined;
     let abortedByTool = false;
+    let spawnError: Error | undefined;
     let toolsRunning = 0;
     let lastActivityAt = Date.now();
+    const warnIfMcpNeverConnected = (activeServer: ToolServer) => {
+      if (abortedByTool || turnAbort.signal.aborted || spawnError) return;
+      const mcpStats = activeServer.stats();
+      if (mcpStats.requestCount === 0) {
+        getLogger().warn("JSON CLI completed without connecting to local ODB MCP tool server", {
+          agent: descriptor.id,
+          url: activeServer.entry.url,
+          hasProxy: Boolean(
+            baseEnv.HTTP_PROXY ||
+              baseEnv.HTTPS_PROXY ||
+              baseEnv.ALL_PROXY ||
+              baseEnv.http_proxy ||
+              baseEnv.https_proxy ||
+              baseEnv.all_proxy,
+          ),
+        });
+      }
+    };
     try {
       if (descriptor.supportsMcpTools && request.tools.length > 0 && request.executeTool) {
         const host = createJsonCliToolHost(
@@ -332,7 +351,6 @@ export function jsonCliAgentRuntime(
       let parsedError: string | undefined;
       let exitedWithError: Error | undefined;
       let idleTimedOut = false;
-      let spawnError: Error | undefined;
       let sawFinal = false;
       let postFinalTimer: ReturnType<typeof setTimeout> | undefined;
       lastActivityAt = Date.now();
@@ -418,6 +436,7 @@ export function jsonCliAgentRuntime(
             if (toolServer) {
               const activeServer = toolServer;
               toolServer = undefined;
+              warnIfMcpNeverConnected(activeServer);
               void bestEffort("Close JSON CLI tool server after final event", activeServer.close());
             }
             if (!postFinalTimer && !closed) {
@@ -563,6 +582,7 @@ export function jsonCliAgentRuntime(
     } finally {
       releaseToolCallBudget(request.runId, false);
       if (toolServer) {
+        warnIfMcpNeverConnected(toolServer);
         await bestEffort("Close JSON CLI tool server", toolServer.close());
       }
     }

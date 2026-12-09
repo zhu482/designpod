@@ -818,13 +818,14 @@ export class LoomMediaService {
       );
       const modelSpec = candidateChain[0]!;
 
+      const uniqueStamp = `${Date.now()}-${taskId.replace(/[^a-zA-Z0-9]/g, "").slice(-8) || randomUUID().slice(0, 8)}`;
       const requestedOutput = input.output
         ? sanitizeWorkspaceRelativePath(input.output)
         : surface === "music"
-          ? `outputs/music/${Date.now()}-${slugPrompt(input.prompt, "music")}.mp3`
+          ? `outputs/music/${uniqueStamp}-${slugPrompt(input.prompt, "music")}.mp3`
           : surface === "video"
-            ? `outputs/videos/${Date.now()}-${slugPrompt(input.prompt, "video")}.mp4`
-            : `outputs/images/${Date.now()}-${slugPrompt(input.prompt, "image")}.png`;
+            ? `outputs/videos/${uniqueStamp}-${slugPrompt(input.prompt, "video")}.mp4`
+            : `outputs/images/${uniqueStamp}-${slugPrompt(input.prompt, "image")}.png`;
       if (!requestedOutput) {
         throw new Error(
           pickLoomText(

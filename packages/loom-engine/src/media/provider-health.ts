@@ -160,7 +160,12 @@ export class LoomMediaProviderHealthTracker {
       if (task.status === "failed" && task.error) {
         const kind = classifyMediaErrorKind(task.error);
         if (kind === "auth" || kind === "network") {
-          this.recordFailure(provider, task.error, nowMs);
+          const taskUpdatedMs = Date.parse(task.updatedAt || task.createdAt || "");
+          const failureAtMs = Number.isFinite(taskUpdatedMs) ? taskUpdatedMs : nowMs;
+          const ttlMs = kind === "auth" ? AUTH_TTL_MS : NETWORK_TTL_MS;
+          if (failureAtMs + ttlMs > nowMs) {
+            this.recordFailure(provider, task.error, failureAtMs);
+          }
         }
       }
     }

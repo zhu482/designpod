@@ -1,6 +1,7 @@
 /**
- * Shared Loom infinite-canvas placement engine used across backend AI tools,
- * HTTP routes, frontend library/inspiration insertion, and chat-to-canvas sync.
+ * Shared Loom infinite-canvas placement & Flow-Band Matrix layout engine used across
+ * backend AI tools, HTTP routes, frontend library/inspiration insertion,
+ * chat-to-canvas sync, and frontend/backend auto-layout.
  *
  * Pure TypeScript only — safe for Node, browser, workers, and tests.
  */
@@ -35,7 +36,10 @@ export interface CanvasViewportHint {
 export interface CreationPlacementOptions {
   readonly artifactGroup?: CanvasArtifactGroup | undefined;
   readonly upstreamNodeId?: string | undefined;
+  readonly upstreamNodeIds?: readonly string[] | undefined;
   readonly viewport?: CanvasViewportHint | undefined;
+  /** When true, avoids landing above any existing obstacle so dynamic vertical growth never covers cards below. */
+  readonly preserveBottomClearance?: boolean | undefined;
 }
 
 export function extractCanvasViewportHint(raw: unknown): CanvasViewportHint | undefined {
@@ -173,6 +177,62 @@ export function resolveCanvasCardDefaultSize(
   return { ...CANVAS_CARD_DEFAULT_SIZES.image };
 }
 
+const IMAGE_ASPECT_DISPLAY_SIZES: Readonly<Record<string, { width: number; height: number }>> = {
+  "1:1": { width: 340, height: 340 },
+  "16:9": { width: 462, height: 260 },
+  "9:16": { width: 203, height: 360 },
+  "4:3": { width: 440, height: 330 },
+  "3:4": { width: 270, height: 360 },
+  "3:2": { width: 462, height: 308 },
+  "2:3": { width: 240, height: 360 },
+  "4:5": { width: 288, height: 360 },
+  "5:4": { width: 440, height: 352 },
+  "21:9": { width: 462, height: 198 },
+};
+
+const VIDEO_ASPECT_DISPLAY_SIZES: Readonly<Record<string, { width: number; height: number }>> = {
+  "16:9": { width: 534, height: 300 },
+  "9:16": { width: 270, height: 480 },
+  "4:3": { width: 460, height: 345 },
+  "3:4": { width: 330, height: 440 },
+  "1:1": { width: 360, height: 360 },
+  "21:9": { width: 560, height: 240 },
+};
+
+export function resolveImageAspectSize(
+  aspectRatio?: string,
+): { width: number; height: number } | undefined {
+  if (!aspectRatio) return undefined;
+  const trimmed = aspectRatio.trim();
+  const preset = IMAGE_ASPECT_DISPLAY_SIZES[trimmed];
+  if (preset) return { ...preset };
+  const match = /^(\d+(?:\.\d+)?)\s*[:/xX]\s*(\d+(?:\.\d+)?)$/.exec(trimmed);
+  if (!match) return undefined;
+  const rw = Number(match[1]);
+  const rh = Number(match[2]);
+  if (!Number.isFinite(rw) || !Number.isFinite(rh) || rw <= 0 || rh <= 0) return undefined;
+  return estimateCanvasImageDisplaySize(rw * 1000, rh * 1000);
+}
+
+export function resolveVideoAspectSize(aspectRatio?: string): { width: number; height: number } {
+  if (!aspectRatio) return { ...CANVAS_CARD_DEFAULT_SIZES.video };
+  const trimmed = aspectRatio.trim();
+  const preset = VIDEO_ASPECT_DISPLAY_SIZES[trimmed];
+  if (preset) return { ...preset };
+  const match = /^(\d+(?:\.\d+)?)\s*[:/xX]\s*(\d+(?:\.\d+)?)$/.exec(trimmed);
+  if (!match) return { ...CANVAS_CARD_DEFAULT_SIZES.video };
+  const rw = Number(match[1]);
+  const rh = Number(match[2]);
+  if (!Number.isFinite(rw) || !Number.isFinite(rh) || rw <= 0 || rh <= 0) {
+    return { ...CANVAS_CARD_DEFAULT_SIZES.video };
+  }
+  const scale = Math.min(560 / rw, 480 / rh);
+  return {
+    width: Math.max(220, Math.round(rw * scale)),
+    height: Math.max(180, Math.round(rh * scale)),
+  };
+}
+
 export const CANVAS_GAP_X = 32;
 export const CANVAS_GAP_Y = 64;
 export const CREATION_ORIGIN_X = 80;
@@ -180,6 +240,14 @@ export const CREATION_ORIGIN_Y = 80;
 export const CREATION_MAX_ROW_WIDTH = 1680;
 export const MODALITY_LANE_GAP_X = 220;
 export const UPSTREAM_CHILD_GAP_X = 96;
+
+/** Flow-Band Matrix spacing constants (Stitch-grade boxy rhythm + zero-crossing DAG edges). */
+export const FLOW_COLUMN_GAP_X = 96;
+export const FLOW_BRANCH_GAP_Y = 48;
+export const FLOW_BAND_GAP_Y = 120;
+export const FLOW_STANDALONE_GAP_X = 48;
+export const FLOW_STANDALONE_MAX_PER_ROW = 4;
+export const DEFAULT_CHAT_DOCK_WIDTH = 420;
 
 export const MODALITY_LANE_WIDTHS: Record<CanvasArtifactGroup, number> = {
   image: 960,
@@ -192,6 +260,18 @@ export const MODALITY_LANE_WIDTHS: Record<CanvasArtifactGroup, number> = {
   chart: 960,
   audio: 720,
 };
+
+export const ALL_CANVAS_MODALITIES: readonly CanvasArtifactGroup[] = [
+  "image",
+  "video",
+  "page",
+  "text",
+  "storyboard",
+  "sketch",
+  "table",
+  "chart",
+  "audio",
+];
 
 export const MOODBOARD_COLS = 3;
 export const MOODBOARD_COL_WIDTH = 468;
@@ -213,9 +293,11 @@ function asFiniteNumber(value: unknown, fallback: number): number {
 
 export function inferArtifactGroupFromNodeKind(kind?: unknown): CanvasArtifactGroup {
   if (kind === "video" || kind === "clip") return "video";
-  if (kind === "page") return "page";
+  if (kind === "page" || kind === "webpage" || kind === "html" || kind === "presentation") {
+    return "page";
+  }
   if (kind === "storyboard") return "storyboard";
-  if (kind === "sketch") return "sketch";
+  if (kind === "sketch" || kind === "reasoning") return "sketch";
   if (kind === "image") return "image";
   if (kind === "table") return "table";
   if (kind === "chart") return "chart";
@@ -351,66 +433,20 @@ function findFirstBlocker(
   return leftmostBlocker;
 }
 
-function shelfPackWithinBounds(
-  originX: number,
-  maxRowWidth: number,
-  anchorBoxes: readonly CanvasLayoutBox[],
-  allObstacles: readonly CanvasLayoutBox[],
+function hasObstacleDirectlyBelow(
+  x: number,
+  y: number,
   width: number,
-  height: number,
-): { x: number; y: number } {
-  const rawYs = [
-    CREATION_ORIGIN_Y,
-    ...anchorBoxes.map((box) => Math.max(CREATION_ORIGIN_Y, Math.round(box.y))),
-  ];
-  rawYs.sort((a, b) => a - b);
-  const shelfYs: number[] = [];
-  for (const y of rawYs) {
-    const prev = shelfYs.at(-1);
-    if (prev === undefined || y - prev > 24) {
-      shelfYs.push(y);
+  obstacles: readonly CanvasLayoutBox[],
+  gapX: number,
+): boolean {
+  for (const obs of obstacles) {
+    const overlapsX = x < obs.x + obs.width + gapX && x + width + gapX > obs.x;
+    if (overlapsX && obs.y >= y) {
+      return true;
     }
   }
-
-  const maxRightX = originX + maxRowWidth;
-  for (const shelfY of shelfYs) {
-    let x = originX;
-    for (let guard = 0; guard < 120; guard += 1) {
-      if (x > originX && x + width > maxRightX) break;
-      const blocker = findFirstBlocker(
-        { x, y: shelfY, width, height },
-        allObstacles,
-        CANVAS_GAP_X,
-        CANVAS_GAP_Y,
-      );
-      if (!blocker) {
-        return { x, y: shelfY };
-      }
-      x = Math.max(x + CANVAS_GAP_X, Math.round(blocker.x + blocker.width + CANVAS_GAP_X));
-    }
-  }
-
-  let maxBottom = CREATION_ORIGIN_Y;
-  for (const obs of anchorBoxes) {
-    const bottom = Math.round(obs.y + obs.height + CANVAS_GAP_Y);
-    if (bottom > maxBottom) maxBottom = bottom;
-  }
-
-  let rowY = maxBottom;
-  for (let rowGuard = 0; rowGuard < 60; rowGuard += 1) {
-    const blocker = findFirstBlocker(
-      { x: originX, y: rowY, width, height },
-      allObstacles,
-      CANVAS_GAP_X,
-      CANVAS_GAP_Y,
-    );
-    if (!blocker) {
-      return { x: originX, y: rowY };
-    }
-    rowY = Math.max(rowY + CANVAS_GAP_Y, Math.round(blocker.y + blocker.height + CANVAS_GAP_Y));
-  }
-
-  return { x: originX, y: maxBottom };
+  return false;
 }
 
 function computeVisibleViewportRect(viewport: CanvasViewportHint): {
@@ -424,13 +460,17 @@ function computeVisibleViewportRect(viewport: CanvasViewportHint): {
   const scale = Math.max(0.1, Math.min(4, viewport.scale ?? viewport.zoom ?? 1));
   const vw = Math.max(400, viewport.width ?? 1440);
   const vh = Math.max(300, viewport.height ?? 900);
-  const padX = Math.min(72, vw * 0.1);
+  const padLeft = Math.min(72, vw * 0.08);
+  // When backend uses the full default window width (no explicit narrowed pane width),
+  // reserve room for the docked right-hand chat sidebar so cards never spawn behind it.
+  const chatReserve = viewport.width === undefined && vw >= 1100 ? DEFAULT_CHAT_DOCK_WIDTH : 0;
+  const padRight = Math.min(vw * 0.42, Math.min(72, vw * 0.08) + chatReserve);
   const padTop = Math.min(96, vh * 0.12);
   const padBottom = Math.min(140, vh * 0.18);
-  const left = (padX - viewport.x) / scale;
+  const left = (padLeft - viewport.x) / scale;
   const top = (padTop - viewport.y) / scale;
-  const right = (vw - padX - viewport.x) / scale;
-  const bottom = (vh - padBottom - viewport.y) / scale;
+  const right = Math.max(left + 320, (vw - padRight - viewport.x) / scale);
+  const bottom = Math.max(top + 240, (vh - padBottom - viewport.y) / scale);
   return {
     left,
     top,
@@ -452,123 +492,126 @@ function isRectVisibleInViewport(
   return cx >= vis.left && cx <= vis.right && cy >= vis.top && cy <= vis.bottom;
 }
 
-function placeInsideViewportFreeSpace(
-  vis: { left: number; top: number; right: number; bottom: number; centerX: number; centerY: number },
-  width: number,
-  height: number,
-  allObstacles: readonly CanvasLayoutBox[],
-  targetGroup?: CanvasArtifactGroup,
-): { x: number; y: number } {
-  const visWidth = Math.max(width, vis.right - vis.left);
-  const visibleObstacles = allObstacles.filter(
-    (box) =>
-      box.x + box.width >= vis.left &&
-      box.x <= vis.right &&
-      box.y + box.height >= vis.top &&
-      box.y <= vis.bottom,
-  );
+/**
+ * Forward-only Flow-Band frontier placement (NEVER backfills holes in older rows,
+ * NEVER scatters across invisible modality lanes, NEVER spirals into middle of clusters).
+ */
+function placeAtBandFrontier(params: {
+  readonly baselineX: number;
+  readonly originY: number;
+  readonly maxRowWidth: number;
+  readonly anchorBoxes: readonly CanvasLayoutBox[];
+  readonly allObstacles: readonly CanvasLayoutBox[];
+  readonly connectedIds: ReadonlySet<string>;
+  readonly width: number;
+  readonly height: number;
+  readonly preserveBottomClearance: boolean;
+}): { x: number; y: number } {
+  const {
+    baselineX,
+    originY,
+    maxRowWidth,
+    anchorBoxes,
+    allObstacles,
+    connectedIds,
+    width,
+    height,
+    preserveBottomClearance,
+  } = params;
 
-  // If the user already has creation cards of this modality inside the viewport,
-  // place cleanly adjacent within the viewport shelf before falling back to center spiral.
-  if (targetGroup) {
-    const visibleSameGroup = visibleObstacles.filter(
-      (box) => box.chatSyncZone !== "moodboard" && box.artifactGroup === targetGroup,
-    );
-    if (visibleSameGroup.length > 0) {
-      const anchorOriginX = Math.max(
-        Math.round(vis.left),
-        Math.min(...visibleSameGroup.map((box) => Math.round(box.x))),
-      );
-      const localLaneWidth = Math.max(
-        width,
-        Math.min(MODALITY_LANE_WIDTHS[targetGroup], Math.round(vis.right - anchorOriginX)),
-      );
-      const shelfCandidate = shelfPackWithinBounds(
-        anchorOriginX,
-        localLaneWidth,
-        visibleSameGroup,
+  const findCleanRowBelow = (startY: number): { x: number; y: number } => {
+    let rowY = Math.round(startY);
+    for (let guard = 0; guard < 120; guard += 1) {
+      const blocker = findFirstBlocker(
+        { x: baselineX, y: rowY, width, height },
         allObstacles,
-        width,
-        height,
+        CANVAS_GAP_X,
+        CANVAS_GAP_Y,
       );
-      if (isRectVisibleInViewport(shelfCandidate, width, height, vis)) {
-        return shelfCandidate;
+      if (!blocker) {
+        if (
+          !preserveBottomClearance ||
+          !hasObstacleDirectlyBelow(baselineX, rowY, width, allObstacles, CANVAS_GAP_X)
+        ) {
+          return { x: baselineX, y: rowY };
+        }
+        // Push below the deepest obstacle in this column so growing cards have an unobstructed runway.
+        let deepest = rowY;
+        for (const obs of allObstacles) {
+          const overlapsX =
+            baselineX < obs.x + obs.width + CANVAS_GAP_X &&
+            baselineX + width + CANVAS_GAP_X > obs.x;
+          if (overlapsX && obs.y >= rowY) {
+            deepest = Math.max(deepest, Math.round(obs.y + obs.height + CANVAS_GAP_Y));
+          }
+        }
+        rowY = Math.max(rowY + CANVAS_GAP_Y, deepest);
+        continue;
       }
+      rowY = Math.max(rowY + CANVAS_GAP_Y, Math.round(blocker.y + blocker.height + CANVAS_GAP_Y));
     }
-  }
-
-  // Spiral outward from viewport center so unparented AI cards always appear in front of the user.
-  const minX = Math.round(vis.left);
-  const minY = Math.round(vis.top);
-  const maxX = Math.max(minX, Math.round(vis.right - width));
-  const maxY = Math.max(minY, Math.round(vis.bottom - height));
-  const clampVal = (val: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, val));
-  const originX = clampVal(Math.round(vis.centerX - width / 2), minX, maxX);
-  const originY = clampVal(Math.round(vis.centerY - height / 2), minY, maxY);
-
-  const step = Math.max(64, Math.min(120, Math.round(visWidth / 14)));
-  const maxRings = 16;
-  const seen = new Set<string>();
-  const tryPos = (rawX: number, rawY: number): { x: number; y: number } | null => {
-    const x = clampVal(Math.round(rawX), minX, maxX);
-    const y = clampVal(Math.round(rawY), minY, maxY);
-    const key = `${x}:${y}`;
-    if (seen.has(key)) return null;
-    seen.add(key);
-    const blocker = findFirstBlocker(
-      { x, y, width, height },
-      allObstacles,
-      CANVAS_GAP_X,
-      CANVAS_GAP_Y,
-    );
-    return blocker ? null : { x, y };
+    return { x: baselineX, y: rowY };
   };
 
-  const centerHit = tryPos(originX, originY);
-  if (centerHit) return centerHit;
+  if (anchorBoxes.length === 0) {
+    return findCleanRowBelow(originY);
+  }
 
-  for (let ring = 1; ring <= maxRings; ring += 1) {
-    for (let offset = -ring; offset <= ring; offset += 1) {
-      const candidates: Array<[number, number]> = [
-        [originX + offset * step, originY - ring * step],
-        [originX + offset * step, originY + ring * step],
-        [originX - ring * step, originY + offset * step],
-        [originX + ring * step, originY + offset * step],
-      ];
-      for (const [cx, cy] of candidates) {
-        const hit = tryPos(cx, cy);
-        if (hit) return hit;
+  // Only inspect the bottom-most (latest) row — never jump backwards into historical holes.
+  const latestBandY = Math.round(Math.max(...anchorBoxes.map((box) => box.y)));
+  const latestRowBoxes = anchorBoxes.filter((box) => Math.abs(box.y - latestBandY) <= 40);
+  const latestRowTopY = Math.round(Math.min(...latestRowBoxes.map((box) => box.y)));
+  const latestRowIsConnectedWorkflow = latestRowBoxes.some((box) => connectedIds.has(box.id));
+
+  // Standalone cards can extend the latest standalone row horizontally (top-aligned, Stitch-like),
+  // as long as the row isn't a connected workflow band, hasn't hit max row count/width, and stays clear.
+  if (!latestRowIsConnectedWorkflow && latestRowBoxes.length < FLOW_STANDALONE_MAX_PER_ROW) {
+    const rightmostEdge = Math.max(...latestRowBoxes.map((box) => Math.round(box.x + box.width)));
+    const candidateX = Math.round(rightmostEdge + CANVAS_GAP_X);
+    const fitsRowWidth = candidateX + width <= baselineX + maxRowWidth;
+    if (fitsRowWidth) {
+      const blocker = findFirstBlocker(
+        { x: candidateX, y: latestRowTopY, width, height },
+        allObstacles,
+        CANVAS_GAP_X,
+        CANVAS_GAP_Y,
+      );
+      const bottomClear =
+        !preserveBottomClearance ||
+        !hasObstacleDirectlyBelow(candidateX, latestRowTopY, width, allObstacles, CANVAS_GAP_X);
+      if (!blocker && bottomClear) {
+        return { x: candidateX, y: latestRowTopY };
       }
     }
   }
 
-  // Viewport is packed wall-to-wall: anchor neatly right beside the rightmost visible card.
-  const rightEdge = visibleObstacles.length
-    ? Math.max(...visibleObstacles.map((box) => Math.round(box.x + box.width)))
-    : Math.round(vis.right);
-  const sideX = rightEdge + UPSTREAM_CHILD_GAP_X;
-  let sideY = minY;
-  for (let guard = 0; guard < 40; guard += 1) {
-    const blocker = findFirstBlocker(
-      { x: sideX, y: sideY, width, height },
-      allObstacles,
-      CANVAS_GAP_X,
-      CANVAS_GAP_Y,
-    );
-    if (!blocker) return { x: sideX, y: sideY };
-    sideY = Math.max(sideY + CANVAS_GAP_Y, Math.round(blocker.y + blocker.height + CANVAS_GAP_Y));
+  // Otherwise start a fresh Flow Band aligned cleanly to baselineX below the entire working set.
+  let maxBottom = originY;
+  for (const box of anchorBoxes) {
+    const bottom = Math.round(box.y + box.height);
+    if (bottom > maxBottom) maxBottom = bottom;
   }
-  return { x: sideX, y: sideY };
+  const bandGap = latestRowIsConnectedWorkflow ? FLOW_BAND_GAP_Y : CANVAS_GAP_Y;
+  return findCleanRowBelow(maxBottom + bandGap);
 }
 
 /**
- * Dynamic shelf-packing placement for the main right-hand Creation Zone (`x >= 80`).
- * Supports:
- * - Upstream/downstream placement directly to the right of `upstreamNodeId` (vertical column, wraps after 4 rows).
- * - Viewport-aware placement when `options.viewport` is provided and the default modality lane is off-screen.
- * - Modality-separated horizontal lanes (`image`, `video`, `page`, `text`, `storyboard`, `sketch`)
- *   separated by `MODALITY_LANE_GAP_X` (220px).
- * - Compact left-to-right shelf packing within each modality lane (`32px x 64px` gaps).
+ * Flow-Band Matrix live placement for the Creation Zone (`x >= 80`).
+ *
+ * Rules:
+ * 1. Upstream/downstream cards (`upstreamNodeId` / `upstreamNodeIds`):
+ *    - Placed directly to the right (`+96px`) of the rightmost upstream, top-aligned with the topmost upstream.
+ *    - Sibling derivatives from the same upstream stack vertically in the same column (knife-edge left aligned).
+ *    - If the immediate right slot is blocked (e.g., deriving from the middle card of a horizontal row),
+ *      drops cleanly down the same column below the blocker so edges curve through the gutter without crossing cards.
+ *    - Guaranteed collision-free (never returns an unverified overlapping fallback).
+ * 2. Standalone cards (no upstream):
+ *    - Forward-only Flow-Band frontier: extends the bottom-most standalone row horizontally (top-aligned)
+ *      or opens a new left-aligned band below. Never backfills holes inside older card piles and never
+ *      scatters one project's doc + images + webpage across invisible modality lanes.
+ *    - Webpage cards (`artifactGroup === "page"`) always claim an unobstructed bottom runway so streaming
+ *      height growth never covers cards underneath.
+ *    - Respects panned viewports (deducting right-hand chat dock space) without center-spiral diving.
  */
 export function computeCreationZonePlacement(
   input: CanvasPlacementInput,
@@ -579,48 +622,105 @@ export function computeCreationZonePlacement(
   const height = Math.max(80, Math.round(size.height));
   const allObstacles = extractCanvasObstacleBoxes(input);
 
-  // Exception: downstream cards with an explicit upstream source sit right beside their parent.
-  if (options?.upstreamNodeId) {
-    let resolvedUpstreamId = options.upstreamNodeId;
-    const embeddedSource = (input.images ?? []).find(
-      (img) =>
-        img.id === resolvedUpstreamId &&
-        img.embeddedInSource === true &&
-        typeof img.sourceInstanceId === "string" &&
-        img.sourceInstanceId,
-    );
-    if (embeddedSource && typeof embeddedSource.sourceInstanceId === "string") {
-      resolvedUpstreamId = embeddedSource.sourceInstanceId;
-    }
-    const parent = allObstacles.find((box) => box.id === resolvedUpstreamId);
-    if (parent) {
-      const baseX = Math.round(parent.x + parent.width + UPSTREAM_CHILD_GAP_X);
-      const baseY = Math.round(parent.y);
-      const colStep = Math.max(width, 280) + Math.max(UPSTREAM_CHILD_GAP_X * 0.5, 48);
-      let fallback = { x: baseX, y: baseY };
-      for (let col = 0; col < 12; col += 1) {
-        const childX = Math.round(baseX + col * colStep);
-        let childY = baseY;
-        for (let row = 0; row < 4; row += 1) {
-          const blocker = findFirstBlocker(
-            { x: childX, y: childY, width, height },
-            allObstacles,
-            CANVAS_GAP_X,
-            CANVAS_GAP_Y,
-          );
-          if (!blocker) {
-            return { x: childX, y: childY };
-          }
-          childY = Math.max(
-            childY + height + CANVAS_GAP_Y,
-            Math.round(blocker.y + blocker.height + CANVAS_GAP_Y),
-          );
+  // Rule 1: Upstream-linked derivative card (1->1 straight right, 1->N vertical branches, N->1 merge right).
+  const rawUpstreamIds: string[] = [];
+  if (options?.upstreamNodeId) rawUpstreamIds.push(options.upstreamNodeId);
+  for (const id of options?.upstreamNodeIds ?? []) {
+    if (id && !rawUpstreamIds.includes(id)) rawUpstreamIds.push(id);
+  }
+
+  if (rawUpstreamIds.length > 0) {
+    const resolvedUpstreamIds = rawUpstreamIds.map((rawId) => {
+      const embeddedSource = (input.images ?? []).find(
+        (img) =>
+          img.id === rawId &&
+          img.embeddedInSource === true &&
+          typeof img.sourceInstanceId === "string" &&
+          img.sourceInstanceId,
+      );
+      return embeddedSource && typeof embeddedSource.sourceInstanceId === "string"
+        ? embeddedSource.sourceInstanceId
+        : rawId;
+    });
+
+    const parentSet = new Set(resolvedUpstreamIds);
+    const parents = allObstacles.filter((box) => parentSet.has(box.id));
+    if (parents.length > 0) {
+      const targetX = Math.round(
+        Math.max(...parents.map((p) => p.x + p.width)) + UPSTREAM_CHILD_GAP_X,
+      );
+      const targetY = Math.round(Math.min(...parents.map((p) => p.y)));
+
+      // Detect existing sibling derivatives already stacked in the target right column.
+      const siblingIds = new Set<string>();
+      for (const edge of input.edges ?? []) {
+        if (
+          typeof edge.source === "string" &&
+          typeof edge.target === "string" &&
+          parentSet.has(edge.source)
+        ) {
+          siblingIds.add(edge.target);
         }
-        fallback = { x: childX, y: childY };
       }
-      return fallback;
+      const existingSiblings = allObstacles.filter(
+        (box) => siblingIds.has(box.id) && box.x >= targetX - 64 && box.x <= targetX + 180,
+      );
+
+      const colX =
+        existingSiblings.length > 0
+          ? Math.round(Math.min(...existingSiblings.map((s) => s.x)))
+          : targetX;
+      let childY =
+        existingSiblings.length > 0
+          ? Math.round(Math.max(...existingSiblings.map((s) => s.y + s.height)) + CANVAS_GAP_Y)
+          : targetY;
+
+      // Scan downward strictly along colX until collision-free (never overwrite & never cross cards).
+      for (let guard = 0; guard < 120; guard += 1) {
+        const blocker = findFirstBlocker(
+          { x: colX, y: childY, width, height },
+          allObstacles,
+          CANVAS_GAP_X,
+          CANVAS_GAP_Y,
+        );
+        if (!blocker) {
+          return { x: colX, y: childY };
+        }
+        childY = Math.max(
+          childY + CANVAS_GAP_Y,
+          Math.round(blocker.y + blocker.height + CANVAS_GAP_Y),
+        );
+      }
+
+      // Extreme fallback: place below the lowest obstacle in this column cleanly.
+      let maxBottom = childY;
+      for (const obs of allObstacles) {
+        if (colX < obs.x + obs.width + CANVAS_GAP_X && colX + width + CANVAS_GAP_X > obs.x) {
+          maxBottom = Math.max(maxBottom, Math.round(obs.y + obs.height + CANVAS_GAP_Y));
+        }
+      }
+      return { x: colX, y: maxBottom };
     }
   }
+
+  // Rule 2: Standalone creation card -> forward-only Flow-Band frontier (cohesive, no 6-lane split, no hole backfilling).
+  const connectedIds = new Set<string>();
+  const boxIdSet = new Set(allObstacles.map((box) => box.id));
+  for (const edge of input.edges ?? []) {
+    if (
+      typeof edge.source === "string" &&
+      typeof edge.target === "string" &&
+      edge.source !== edge.target &&
+      boxIdSet.has(edge.source) &&
+      boxIdSet.has(edge.target)
+    ) {
+      connectedIds.add(edge.source);
+      connectedIds.add(edge.target);
+    }
+  }
+
+  const preserveBottomClearance =
+    options?.preserveBottomClearance ?? options?.artifactGroup === "page";
 
   const creationObstacles = allObstacles.filter(
     (box) =>
@@ -629,93 +729,567 @@ export function computeCreationZonePlacement(
       box.x + box.width > CREATION_ORIGIN_X - 40,
   );
 
-  const boxById = new Map(allObstacles.map((box) => [box.id, box]));
-  const crossModalityDownstreamIds = new Set<string>();
-  for (const edge of input.edges ?? []) {
-    if (typeof edge.source !== "string" || typeof edge.target !== "string") continue;
-    const src = boxById.get(edge.source);
-    const dst = boxById.get(edge.target);
-    if (src && dst && src.artifactGroup !== dst.artifactGroup) {
-      crossModalityDownstreamIds.add(dst.id);
-    }
-  }
+  const globalPos = placeAtBandFrontier({
+    baselineX: CREATION_ORIGIN_X,
+    originY: CREATION_ORIGIN_Y,
+    maxRowWidth: Math.max(CREATION_MAX_ROW_WIDTH, width),
+    anchorBoxes: creationObstacles,
+    allObstacles,
+    connectedIds,
+    width,
+    height,
+    preserveBottomClearance,
+  });
 
-  const laneAnchors = creationObstacles.filter((box) => !crossModalityDownstreamIds.has(box.id));
-  const targetGroup = options?.artifactGroup;
-
-  const computeDefaultLanePosition = (): { x: number; y: number } => {
-    if (!targetGroup) {
-      return shelfPackWithinBounds(
-        CREATION_ORIGIN_X,
-        CREATION_MAX_ROW_WIDTH,
-        laneAnchors,
-        allObstacles,
-        width,
-        height,
-      );
-    }
-
-    const sameGroupBoxes = laneAnchors.filter((box) => box.artifactGroup === targetGroup);
-    if (sameGroupBoxes.length > 0) {
-      const laneOriginX = Math.max(
-        CREATION_ORIGIN_X,
-        Math.min(...sameGroupBoxes.map((box) => Math.round(box.x))),
-      );
-      const laneWidth = Math.max(MODALITY_LANE_WIDTHS[targetGroup], width);
-      return shelfPackWithinBounds(
-        laneOriginX,
-        laneWidth,
-        sameGroupBoxes,
-        allObstacles,
-        width,
-        height,
-      );
-    }
-
-    let laneOriginX = CREATION_ORIGIN_X;
-    if (laneAnchors.length > 0) {
-      const groups = new Map<CanvasArtifactGroup, CanvasLayoutBox[]>();
-      for (const box of laneAnchors) {
-        const list = groups.get(box.artifactGroup);
-        if (list) list.push(box);
-        else groups.set(box.artifactGroup, [box]);
-      }
-      let maxReservedRight = CREATION_ORIGIN_X;
-      for (const [groupKey, groupBoxes] of groups) {
-        const gOriginX = Math.max(
-          CREATION_ORIGIN_X,
-          Math.min(...groupBoxes.map((box) => Math.round(box.x))),
-        );
-        const gMaxRight = Math.max(...groupBoxes.map((box) => Math.round(box.x + box.width)));
-        const gReservedRight = Math.max(gMaxRight, gOriginX + MODALITY_LANE_WIDTHS[groupKey]);
-        if (gReservedRight > maxReservedRight) {
-          maxReservedRight = gReservedRight;
-        }
-      }
-      laneOriginX = Math.round(maxReservedRight + MODALITY_LANE_GAP_X);
-    }
-
-    return shelfPackWithinBounds(
-      laneOriginX,
-      Math.max(MODALITY_LANE_WIDTHS[targetGroup], width),
-      [],
-      allObstacles,
-      width,
-      height,
-    );
-  };
-
-  const lanePos = computeDefaultLanePosition();
   if (!options?.viewport) {
-    return lanePos;
+    return globalPos;
   }
 
   const vis = computeVisibleViewportRect(options.viewport);
-  if (isRectVisibleInViewport(lanePos, width, height, vis)) {
-    return lanePos;
+  if (isRectVisibleInViewport(globalPos, width, height, vis)) {
+    return globalPos;
   }
 
-  return placeInsideViewportFreeSpace(vis, width, height, allObstacles, targetGroup);
+  // User panned to a distant region of the infinite canvas: extend the frontier of visible cards there
+  // instead of jumping off-screen or spiral-diving into a cluster center.
+  const visibleCreation = allObstacles.filter(
+    (box) =>
+      box.chatSyncZone !== "moodboard" &&
+      box.x + box.width >= vis.left &&
+      box.x <= vis.right &&
+      box.y + box.height >= vis.top &&
+      box.y <= vis.bottom,
+  );
+
+  if (visibleCreation.length > 0) {
+    const localBaselineX = Math.round(Math.min(...visibleCreation.map((box) => box.x)));
+    const localMaxRowWidth = Math.max(
+      width,
+      Math.min(CREATION_MAX_ROW_WIDTH, Math.round(vis.right - localBaselineX)),
+    );
+    return placeAtBandFrontier({
+      baselineX: localBaselineX,
+      originY: Math.round(Math.min(...visibleCreation.map((box) => box.y))),
+      maxRowWidth: localMaxRowWidth,
+      anchorBoxes: visibleCreation,
+      allObstacles,
+      connectedIds,
+      width,
+      height,
+      preserveBottomClearance,
+    });
+  }
+
+  // Panned into clean open space: start a crisp Flow Band at top-left of the usable visible viewport.
+  const openX = Math.round(vis.left + 40);
+  const openY = Math.round(vis.top + 40);
+  return placeAtBandFrontier({
+    baselineX: openX,
+    originY: openY,
+    maxRowWidth: Math.max(width, Math.round(vis.right - openX)),
+    anchorBoxes: [],
+    allObstacles,
+    connectedIds,
+    width,
+    height,
+    preserveBottomClearance,
+  });
+}
+
+/**
+ * Elastic downward push-down when an existing card grows vertically (e.g., streaming webpage
+ * expanding from 400px to 2600px) or a new branch expands below its band.
+ *
+ * Shifts only bands/cards strictly below the expanded card in its horizontal corridor,
+ * keeping connected workflow components intact so edges are never torn apart.
+ */
+export function computeDownwardPushShifts(input: {
+  readonly expandedBox: {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly chatSyncZone?: CanvasPlacementZone | undefined;
+  };
+  readonly obstacles: readonly CanvasLayoutBox[];
+  readonly edges?: readonly ExistingCanvasEdgeLike[] | undefined;
+  readonly gapY?: number | undefined;
+}): Array<{ id: string; deltaY: number }> {
+  const { expandedBox, obstacles } = input;
+  const gapY = input.gapY ?? CANVAS_GAP_Y;
+  const isMoodboard = expandedBox.chatSyncZone === "moodboard";
+
+  // Build undirected adjacency across other obstacles so whole connected bands move together.
+  const otherBoxes = obstacles.filter(
+    (box) =>
+      box.id !== expandedBox.id &&
+      (isMoodboard ? box.chatSyncZone === "moodboard" : box.chatSyncZone !== "moodboard"),
+  );
+  if (otherBoxes.length === 0) return [];
+
+  const byId = new Map(otherBoxes.map((box) => [box.id, box]));
+  const adj = new Map<string, Set<string>>(otherBoxes.map((box) => [box.id, new Set()]));
+  for (const edge of input.edges ?? []) {
+    if (typeof edge.source !== "string" || typeof edge.target !== "string") continue;
+    if (!byId.has(edge.source) || !byId.has(edge.target) || edge.source === edge.target) continue;
+    adj.get(edge.source)!.add(edge.target);
+    adj.get(edge.target)!.add(edge.source);
+  }
+
+  // Group into connected components (with cached bounding boxes).
+  const compOf = new Map<string, number>();
+  const comps: CanvasLayoutBox[][] = [];
+  for (const box of otherBoxes) {
+    if (compOf.has(box.id)) continue;
+    const compIndex = comps.length;
+    const members: CanvasLayoutBox[] = [];
+    const stack = [box.id];
+    compOf.set(box.id, compIndex);
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      const member = byId.get(id);
+      if (member) members.push(member);
+      for (const nextId of adj.get(id) ?? []) {
+        if (compOf.has(nextId)) continue;
+        compOf.set(nextId, compIndex);
+        stack.push(nextId);
+      }
+    }
+    comps.push(members);
+  }
+
+  // Track cumulative deltaY per component; cascade smoothly top-to-bottom.
+  const compShift = new Array<number>(comps.length).fill(0);
+  const activeZones: Array<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    compIdx: number;
+  }> = [
+    {
+      x: expandedBox.x,
+      y: expandedBox.y,
+      width: expandedBox.width,
+      height: expandedBox.height,
+      compIdx: -1,
+    },
+  ];
+
+  // Process pushing zones in BFS order (bounded to avoid pathological loops).
+  for (let i = 0; i < activeZones.length && i < 200; i += 1) {
+    const pusher = activeZones[i]!;
+    const pusherBottomWithGap = pusher.y + pusher.height + gapY;
+
+    for (let compIdx = 0; compIdx < comps.length; compIdx += 1) {
+      if (compIdx === pusher.compIdx) continue;
+      const members = comps[compIdx]!;
+      const currentShift = compShift[compIdx]!;
+
+      let requiredAdditionalShift = 0;
+      for (const member of members) {
+        const curY = member.y + currentShift;
+        // Only push cards whose top sits strictly below the pusher's top (never push siblings/ancestors above).
+        if (curY <= pusher.y + 16) continue;
+        const overlapsX =
+          pusher.x < member.x + member.width + CANVAS_GAP_X &&
+          pusher.x + pusher.width + CANVAS_GAP_X > member.x;
+        if (!overlapsX) continue;
+        if (curY < pusherBottomWithGap) {
+          requiredAdditionalShift = Math.max(
+            requiredAdditionalShift,
+            Math.round(pusherBottomWithGap - curY),
+          );
+        }
+      }
+
+      if (requiredAdditionalShift > 0) {
+        compShift[compIdx] = currentShift + requiredAdditionalShift;
+        for (const member of members) {
+          activeZones.push({
+            x: member.x,
+            y: member.y + compShift[compIdx]!,
+            width: member.width,
+            height: member.height,
+            compIdx,
+          });
+        }
+      }
+    }
+  }
+
+  const shifts: Array<{ id: string; deltaY: number }> = [];
+  for (let compIdx = 0; compIdx < comps.length; compIdx += 1) {
+    const deltaY = compShift[compIdx]!;
+    if (deltaY <= 0) continue;
+    for (const member of comps[compIdx]!) {
+      shifts.push({ id: member.id, deltaY });
+    }
+  }
+  return shifts;
+}
+
+export interface FlowBandLayoutNode {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly artifactGroup?: CanvasArtifactGroup | undefined;
+  readonly chatSyncZone?: CanvasPlacementZone | undefined;
+}
+
+export interface FlowBandLayoutPosition {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface FlowBandMatrixOptions {
+  readonly mode?: "flow" | "type" | undefined;
+  readonly originX?: number | undefined;
+  readonly originY?: number | undefined;
+  readonly columnGap?: number | undefined;
+  readonly branchGap?: number | undefined;
+  readonly bandGap?: number | undefined;
+  readonly standaloneGapX?: number | undefined;
+  readonly standaloneGapY?: number | undefined;
+  readonly maxStandalonePerRow?: number | undefined;
+}
+
+function stableBoxCompare(
+  a: { x: number; y: number; id: string },
+  b: { x: number; y: number; id: string },
+): number {
+  return a.y - b.y || a.x - b.x || a.id.localeCompare(b.id);
+}
+
+/**
+ * Pure Flow-Band Matrix layout engine shared by backend `auto-layout` and frontend organize tools.
+ *
+ * Guarantees:
+ * - Left moodboard items stay neatly packed left of `MOODBOARD_RIGHT_EDGE` (`>=420px` buffer).
+ * - Connected workflows form horizontal Left->Right Flow Bands stacked top-to-bottom,
+ *   all aligned to the same left baseline, top-aligned spine per column, left-edge aligned
+ *   vertical branches, and barycenter ordering to eliminate crossed edges.
+ * - Mode `"flow"`: connected workflows on top, standalone creation cards in crisp top-aligned
+ *   rows below (Stitch-like boxy matrix).
+ * - Mode `"type"`: standalone/single-modality cards separated into modality blocks (all 9
+ *   modalities including table/chart/audio), cross-modality workflows kept intact below.
+ */
+export function computeFlowBandMatrixLayout(
+  nodes: readonly FlowBandLayoutNode[],
+  edges: readonly ExistingCanvasEdgeLike[],
+  options?: FlowBandMatrixOptions,
+): FlowBandLayoutPosition[] {
+  if (nodes.length === 0) return [];
+
+  const mode = options?.mode ?? "flow";
+  const originX = options?.originX ?? CREATION_ORIGIN_X;
+  const originY = options?.originY ?? CREATION_ORIGIN_Y;
+  const columnGap = options?.columnGap ?? FLOW_COLUMN_GAP_X;
+  const branchGap = options?.branchGap ?? FLOW_BRANCH_GAP_Y;
+  const bandGap = options?.bandGap ?? FLOW_BAND_GAP_Y;
+  const standaloneGapX = options?.standaloneGapX ?? FLOW_STANDALONE_GAP_X;
+  const standaloneGapY = options?.standaloneGapY ?? CANVAS_GAP_Y;
+  const maxStandalonePerRow = options?.maxStandalonePerRow ?? FLOW_STANDALONE_MAX_PER_ROW;
+
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const outgoing = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set()]));
+  const incoming = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set()]));
+  const neighbours = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set()]));
+
+  for (const edge of edges) {
+    if (typeof edge.source !== "string" || typeof edge.target !== "string") continue;
+    if (edge.source === edge.target || !byId.has(edge.source) || !byId.has(edge.target)) continue;
+    outgoing.get(edge.source)!.add(edge.target);
+    incoming.get(edge.target)!.add(edge.source);
+    neighbours.get(edge.source)!.add(edge.target);
+    neighbours.get(edge.target)!.add(edge.source);
+  }
+
+  // Extract connected components deterministically.
+  const components: FlowBandLayoutNode[][] = [];
+  const seen = new Set<string>();
+  for (const start of [...nodes].sort(stableBoxCompare)) {
+    if (seen.has(start.id)) continue;
+    const stack = [start.id];
+    const comp: FlowBandLayoutNode[] = [];
+    seen.add(start.id);
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      const item = byId.get(id);
+      if (item) comp.push(item);
+      for (const nextId of neighbours.get(id) ?? []) {
+        if (seen.has(nextId)) continue;
+        seen.add(nextId);
+        stack.push(nextId);
+      }
+    }
+    components.push(comp.sort(stableBoxCompare));
+  }
+
+  const componentAnchor = (comp: readonly FlowBandLayoutNode[]) => {
+    const ids = new Set(comp.map((n) => n.id));
+    return (
+      comp
+        .filter((n) => ![...(incoming.get(n.id) ?? [])].some((src) => ids.has(src)))
+        .sort(stableBoxCompare)[0] ?? [...comp].sort(stableBoxCompare)[0]!
+    );
+  };
+
+  const layoutConnectedBands = (
+    bands: readonly FlowBandLayoutNode[][],
+    startY: number,
+  ): { positions: FlowBandLayoutPosition[]; nextY: number } => {
+    const positions: FlowBandLayoutPosition[] = [];
+    let bandTop = Math.round(startY);
+
+    const sortedBands = [...bands].sort((a, b) =>
+      stableBoxCompare(componentAnchor(a), componentAnchor(b)),
+    );
+
+    for (const comp of sortedBands) {
+      const ids = new Set(comp.map((n) => n.id));
+      const indegree = new Map(
+        comp.map((n) => [
+          n.id,
+          [...(incoming.get(n.id) ?? [])].filter((src) => ids.has(src)).length,
+        ]),
+      );
+      const rank = new Map(comp.map((n) => [n.id, 0]));
+      const ready = comp.filter((n) => indegree.get(n.id) === 0).sort(stableBoxCompare);
+      const processed = new Set<string>();
+
+      while (ready.length > 0) {
+        const cur = ready.shift()!;
+        processed.add(cur.id);
+        for (const dstId of outgoing.get(cur.id) ?? []) {
+          if (!ids.has(dstId)) continue;
+          rank.set(dstId, Math.max(rank.get(dstId) ?? 0, (rank.get(cur.id) ?? 0) + 1));
+          const nextIn = (indegree.get(dstId) ?? 0) - 1;
+          indegree.set(dstId, nextIn);
+          if (nextIn === 0) {
+            ready.push(byId.get(dstId)!);
+            ready.sort(stableBoxCompare);
+          }
+        }
+      }
+
+      // Cycle-safe placement for user-created back edges.
+      const cyclic = comp
+        .filter((n) => !processed.has(n.id))
+        .sort((a, b) => a.x - b.x || stableBoxCompare(a, b));
+      let cycleRank = Math.max(0, ...rank.values());
+      for (const node of cyclic) {
+        cycleRank += 1;
+        rank.set(node.id, cycleRank);
+      }
+
+      const layers = new Map<number, FlowBandLayoutNode[]>();
+      for (const node of comp) {
+        const layer = rank.get(node.id) ?? 0;
+        const list = layers.get(layer) ?? [];
+        list.push(node);
+        layers.set(layer, list);
+      }
+
+      const orderedLayers = [...layers.keys()].sort((a, b) => a - b);
+      const placedY = new Map<string, number>();
+      let colX = Math.round(originX);
+      let bandMaxHeight = 0;
+
+      for (const layer of orderedLayers) {
+        const group = layers.get(layer)!;
+        // Barycenter ordering: sort nodes in layer >= 1 by their parents' average placed Y to uncross edges.
+        if (layer === orderedLayers[0]) {
+          group.sort(stableBoxCompare);
+        } else {
+          const barycenter = (node: FlowBandLayoutNode): number => {
+            const parentYs: number[] = [];
+            for (const srcId of incoming.get(node.id) ?? []) {
+              const py = placedY.get(srcId);
+              if (py !== undefined) parentYs.push(py);
+            }
+            if (parentYs.length === 0) return Number.POSITIVE_INFINITY;
+            return parentYs.reduce((acc, v) => acc + v, 0) / parentYs.length;
+          };
+          group.sort((a, b) => barycenter(a) - barycenter(b) || stableBoxCompare(a, b));
+        }
+
+        const colWidth = Math.max(...group.map((n) => Math.max(120, Math.round(n.width))));
+        // Strict top-aligned spine + left-edge column alignment (boxy Stitch discipline).
+        let cursorY = bandTop;
+        for (const node of group) {
+          const h = Math.max(80, Math.round(node.height));
+          positions.push({ id: node.id, x: colX, y: cursorY });
+          placedY.set(node.id, cursorY + h / 2);
+          cursorY += h + branchGap;
+        }
+        const colHeight = group.length > 0 ? cursorY - branchGap - bandTop : 0;
+        bandMaxHeight = Math.max(bandMaxHeight, colHeight);
+        colX += colWidth + columnGap;
+      }
+
+      bandTop += bandMaxHeight + bandGap;
+    }
+
+    return { positions, nextY: bandTop };
+  };
+
+  const layoutMoodboard = (items: readonly FlowBandLayoutNode[]): FlowBandLayoutPosition[] => {
+    if (items.length === 0) return [];
+    const colBottoms = new Array<number>(MOODBOARD_COLS).fill(MOODBOARD_ORIGIN_Y);
+    const positions: FlowBandLayoutPosition[] = [];
+    for (const node of [...items].sort(stableBoxCompare)) {
+      const w = Math.max(80, Math.round(node.width));
+      const h = Math.max(60, Math.round(node.height));
+      let bestCol = MOODBOARD_COLS - 1;
+      for (let col = MOODBOARD_COLS - 2; col >= 0; col -= 1) {
+        if (colBottoms[col]! < colBottoms[bestCol]!) bestCol = col;
+      }
+      const x = Math.min(
+        MOODBOARD_ORIGIN_X + bestCol * MOODBOARD_STRIDE_X,
+        MOODBOARD_RIGHT_EDGE - w,
+      );
+      const y = colBottoms[bestCol]!;
+      positions.push({ id: node.id, x, y });
+      colBottoms[bestCol] = Math.round(y + h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE);
+    }
+    return positions;
+  };
+
+  if (mode === "type") {
+    const moodboardNodes: FlowBandLayoutNode[] = [];
+    const singleModalityNodes: FlowBandLayoutNode[] = [];
+    const crossWorkflows: FlowBandLayoutNode[][] = [];
+
+    for (const comp of components) {
+      if (comp.length > 1) {
+        const hasMoodboard = comp.some((n) => n.chatSyncZone === "moodboard");
+        const hasCreation = comp.some((n) => n.chatSyncZone !== "moodboard");
+        const modalities = new Set(comp.map((n) => n.artifactGroup ?? "text"));
+        if ((hasMoodboard && hasCreation) || modalities.size > 1) {
+          crossWorkflows.push(comp);
+          continue;
+        }
+      }
+      for (const node of comp) {
+        if (node.chatSyncZone === "moodboard") moodboardNodes.push(node);
+        else singleModalityNodes.push(node);
+      }
+    }
+
+    const moodboardPositions = layoutMoodboard(moodboardNodes);
+    const buckets = new Map<CanvasArtifactGroup, FlowBandLayoutNode[]>(
+      ALL_CANVAS_MODALITIES.map((group) => [group, []]),
+    );
+    for (const node of singleModalityNodes) {
+      const group = node.artifactGroup ?? "text";
+      buckets.get(group)!.push(node);
+    }
+
+    const typePositions: FlowBandLayoutPosition[] = [];
+    let laneX = Math.round(originX);
+    let maxBottom = Math.round(originY);
+
+    for (const group of ALL_CANVAS_MODALITIES) {
+      const items = buckets.get(group)!;
+      if (items.length === 0) continue;
+      items.sort(stableBoxCompare);
+      const widest = Math.max(...items.map((n) => Math.max(120, Math.round(n.width))));
+      const laneMaxWidth = Math.max(MODALITY_LANE_WIDTHS[group], widest);
+      let x = laneX;
+      let y = Math.round(originY);
+      let rowHeight = 0;
+      let laneMaxRight = laneX;
+
+      for (const node of items) {
+        const w = Math.max(120, Math.round(node.width));
+        const h = Math.max(80, Math.round(node.height));
+        if (x > laneX && x + w > laneX + laneMaxWidth) {
+          x = laneX;
+          y += rowHeight + standaloneGapY;
+          rowHeight = 0;
+        }
+        typePositions.push({ id: node.id, x, y });
+        laneMaxRight = Math.max(laneMaxRight, x + w);
+        maxBottom = Math.max(maxBottom, y + h);
+        x += w + CANVAS_GAP_X;
+        rowHeight = Math.max(rowHeight, h);
+      }
+
+      laneX = Math.max(laneMaxRight, laneX + MODALITY_LANE_WIDTHS[group]) + MODALITY_LANE_GAP_X;
+    }
+
+    const crossStartY = singleModalityNodes.length > 0 ? maxBottom + bandGap : originY;
+    const crossResult = layoutConnectedBands(crossWorkflows, crossStartY);
+
+    return [...moodboardPositions, ...typePositions, ...crossResult.positions];
+  }
+
+  // Default mode: "flow" — Unified Single-Baseline 3-Band Flow-Band Matrix:
+  // Band 1: Connected workflows (Left->Right, top-aligned spine, barycenter uncrossing)
+  // Band 2: Standalone creation outputs (boxy top-aligned rows, max 4 per row)
+  // Band 3: Unconnected reference / moodboard items (boxy top-aligned rows, cleanly separated below)
+  const connectedBands: FlowBandLayoutNode[][] = [];
+  const standaloneMoodboard: FlowBandLayoutNode[] = [];
+  const standaloneCreation: FlowBandLayoutNode[] = [];
+
+  for (const comp of components) {
+    if (comp.length > 1) {
+      connectedBands.push(comp);
+    } else if (comp[0]) {
+      if (comp[0].chatSyncZone === "moodboard") standaloneMoodboard.push(comp[0]);
+      else standaloneCreation.push(comp[0]);
+    }
+  }
+
+  const bandResult = layoutConnectedBands(connectedBands, originY);
+
+  const layoutBoxyRows = (
+    items: readonly FlowBandLayoutNode[],
+    startY: number,
+  ): { positions: FlowBandLayoutPosition[]; maxBottom: number } => {
+    if (items.length === 0) return { positions: [], maxBottom: startY };
+    const sorted = [...items].sort(stableBoxCompare);
+    const rows: FlowBandLayoutPosition[] = [];
+    let x = Math.round(originX);
+    let y = Math.round(startY);
+    let rowHeight = 0;
+    let countInRow = 0;
+    let maxBottom = y;
+
+    for (const node of sorted) {
+      const w = Math.max(120, Math.round(node.width));
+      const h = Math.max(80, Math.round(node.height));
+      const exceedsWidth = x > originX && x + w > originX + CREATION_MAX_ROW_WIDTH;
+      const exceedsCount = countInRow >= maxStandalonePerRow;
+      if (countInRow > 0 && (exceedsWidth || exceedsCount)) {
+        x = Math.round(originX);
+        y += rowHeight + standaloneGapY;
+        rowHeight = 0;
+        countInRow = 0;
+      }
+      rows.push({ id: node.id, x, y });
+      maxBottom = Math.max(maxBottom, y + h);
+      x += w + standaloneGapX;
+      rowHeight = Math.max(rowHeight, h);
+      countInRow += 1;
+    }
+
+    return { positions: rows, maxBottom };
+  };
+
+  let cursorY = connectedBands.length > 0 ? bandResult.nextY : originY;
+  const creationRows = layoutBoxyRows(standaloneCreation, cursorY);
+  if (standaloneCreation.length > 0) {
+    cursorY = Math.round(creationRows.maxBottom + bandGap);
+  }
+  const referenceRows = layoutBoxyRows(standaloneMoodboard, cursorY);
+
+  return [...bandResult.positions, ...creationRows.positions, ...referenceRows.positions];
 }
 
 /**

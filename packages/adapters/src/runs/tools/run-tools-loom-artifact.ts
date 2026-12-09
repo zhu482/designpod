@@ -1042,7 +1042,14 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       queryText: `${initialTitle} ${prompt}`,
     });
     const effectiveDesignSystemId = designPacket.designSystemId ?? requestedDesignSystemId;
-    const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
+    const explicitlySwitchedDesignSystem = Boolean(
+      requestedDesignSystemId &&
+        projectConstitution?.designSystemId &&
+        requestedDesignSystemId !== projectConstitution.designSystemId,
+    );
+    const projectConstitutionBlock = explicitlySwitchedDesignSystem
+      ? undefined
+      : formatProjectConstitutionPromptBlock(projectConstitution);
 
     let designSystem: { readonly name: string; readonly markdown: string } | undefined;
     let designSystemAsset: DesignSystemAsset | undefined;
@@ -1428,7 +1435,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     }
 
     // Priority 2: Project Flagship Anchor Card screenshot (true Stitch-Loop visual baton across cards)
+    // Skip stale anchor from a different Design System when the caller explicitly switched systems.
     if (
+      !explicitlySwitchedDesignSystem &&
       projectConstitution?.anchorPreview &&
       projectConstitution.anchorPreview.cardId !== cardIdForJob
     ) {
@@ -1960,13 +1969,17 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ).html
           : withMediaBody;
 
-      // Persist locked or auto-matched DESIGN.md onto the Project Constitution (Stitch Loop baton)
+      // Persist locked or auto-matched DESIGN.md onto the Project Constitution (Stitch Loop baton).
+      // When the caller explicitly bound a new Design System, overwrite the project's old system
+      // and clear its stale anchor screenshot so new pages adopt the fresh visual identity.
       if (format !== "document" && workspacePath) {
         const lockedDs = designSystemAsset
           ? { id: designSystemAsset.id, name: designSystemAsset.name }
           : autoMatchedDesignSystem;
         if (lockedDs) {
-          persistProjectDesignSystemIfUnset(workspacePath, projectId, lockedDs);
+          persistProjectDesignSystemIfUnset(workspacePath, projectId, lockedDs, {
+            overwrite: Boolean(requestedDesignSystemId),
+          });
         }
       }
 

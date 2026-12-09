@@ -190,6 +190,12 @@ export class HostAwareSandbox implements SandboxProvider {
     return provider.describe().id;
   }
 
+  async isAvailable(homeKey?: string): Promise<boolean> {
+    const provider = (await this.hostEnabled()) ? this.host : this.isolated;
+    if (provider.describe().id === "none") return false;
+    return provider.isAvailable ? provider.isAvailable(homeKey) : true;
+  }
+
   async provision(
     request: {
       botId: string;

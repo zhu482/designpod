@@ -157,6 +157,8 @@ import {
   workflowResultSupportsSurface,
 } from "@loom/contracts";
 import {
+  computeDownwardPushShifts,
+  extractCanvasObstacleBoxes,
   placeBatchCardsInGrid,
   resolveCanvasCardDefaultSize,
 } from "@loom/contracts/canvas-layout";
@@ -3561,16 +3563,81 @@ function FlowHome({
 
   function patchBasicNode(id: string, patch: Partial<CanvasBasicNode>) {
     const apply = () => {
+      const prevNode = basicNodesRef.current.find((item) => item.id === id);
       const safePatch = canvasTextPatchWithCopyOnWrite(basicNodesRef.current, id, patch);
       let editedDoc: { path: string; text: string } | null = null;
+      let expandedNode: CanvasBasicNode | null = null;
       const next = basicNodesRef.current.map((item) => {
         if (item.id !== id) return item;
         const merged = { ...item, ...safePatch };
         if (merged.kind === "text" && typeof patch.text === "string" && merged.projectFilePath) {
           editedDoc = { path: merged.projectFilePath, text: patch.text };
         }
+        const defaultSize = resolveCanvasCardDefaultSize(merged.kind);
+        const prevH = item.height || defaultSize.height;
+        const nextH = merged.height || defaultSize.height;
+        if (
+          typeof patch.height === "number" &&
+          patch.y === undefined &&
+          prevNode &&
+          nextH > prevH + 8
+        ) {
+          expandedNode = merged;
+        }
         return merged;
       });
+
+      if (expandedNode) {
+        const grown: CanvasBasicNode = expandedNode;
+        const defaultSize = resolveCanvasCardDefaultSize(grown.kind);
+        const obstacles = extractCanvasObstacleBoxes({
+          basicNodes: next,
+          images: imagesRef.current,
+          instances: instancesRef.current,
+        });
+        const shifts = computeDownwardPushShifts({
+          expandedBox: {
+            id: grown.id,
+            x: grown.x,
+            y: grown.y,
+            width: grown.width || defaultSize.width,
+            height: grown.height || defaultSize.height,
+            chatSyncZone: grown.chatSyncZone === "moodboard" ? "moodboard" : "creation",
+          },
+          obstacles,
+          edges: edgesRef.current,
+        });
+        if (shifts.length > 0) {
+          const shiftMap = new Map(shifts.map((entry) => [entry.id, entry.deltaY]));
+          const shiftedBasic = next.map((item) => {
+            const deltaY = shiftMap.get(item.id);
+            return deltaY ? { ...item, y: Math.round(item.y + deltaY) } : item;
+          });
+          basicNodesRef.current = shiftedBasic;
+          setBasicNodes(shiftedBasic);
+          if (imagesRef.current.some((img) => shiftMap.has(img.id))) {
+            const shiftedImages = imagesRef.current.map((img) => {
+              const deltaY = shiftMap.get(img.id);
+              return deltaY ? { ...img, y: Math.round(img.y + deltaY) } : img;
+            });
+            imagesRef.current = shiftedImages;
+            setImages(shiftedImages);
+          }
+          if (instancesRef.current.some((inst) => shiftMap.has(inst.id))) {
+            const shiftedInstances = instancesRef.current.map((inst) => {
+              const deltaY = shiftMap.get(inst.id);
+              return deltaY ? { ...inst, y: Math.round(inst.y + deltaY) } : inst;
+            });
+            instancesRef.current = shiftedInstances;
+            setInstances(shiftedInstances);
+          }
+          if (editedDoc) {
+            emitLoomCanvasEvent("loom:canvas-text-card-edited", editedDoc);
+          }
+          return;
+        }
+      }
+
       basicNodesRef.current = next;
       setBasicNodes(next);
       if (editedDoc) {

@@ -211,7 +211,12 @@ import { WorkflowStageCard } from "./WorkflowStageCard";
 export type { WorkflowStageInteraction } from "./WorkflowStageCard";
 export { workflowResultItemHandleId } from "./WorkflowStageCard";
 
-import { computeTidyPositions, computeTypePositions, tidyNodeSize } from "./model/canvas-layout";
+import {
+  computeSelectionTidyPositions,
+  computeTidyPositions,
+  computeTypePositions,
+  tidyNodeSize,
+} from "./model/canvas-layout";
 import {
   normalizedProjectFilePath,
   projectFileNodeIds,
@@ -220,7 +225,11 @@ import {
 import { focusedNodeViewport } from "./viewport-card-placement";
 
 export { pickLatestEvaluation } from "./model/canvas-data";
-export { computeTidyPositions, computeTypePositions } from "./model/canvas-layout";
+export {
+  computeSelectionTidyPositions,
+  computeTidyPositions,
+  computeTypePositions,
+} from "./model/canvas-layout";
 export {
   articleNodeId,
   type BuildCardNodeArgs,
@@ -3021,15 +3030,35 @@ function CanvasSurface({
 
   const sortByTaskType = React.useCallback(() => {
     applyLayout(computeTypePositions(nodes, edges));
-    setTidyReviewVisible(true);
     window.setTimeout(() => {
       void fitView({ padding: 0.16, minZoom: 0.02, maxZoom: 1, duration: 220 });
     }, 60);
   }, [applyLayout, edges, fitView, nodes]);
 
   const sortByConnectionsAction = React.useCallback(() => {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const selectedRootIds = new Set<string>();
+    for (const node of nodes) {
+      if (!node.selected || node.hidden || node.type === "promptCard") continue;
+      let rootId = node.id;
+      const visited = new Set<string>();
+      while (byId.get(rootId)?.parentId && byId.has(byId.get(rootId)!.parentId!)) {
+        if (visited.has(rootId)) break;
+        visited.add(rootId);
+        rootId = byId.get(rootId)!.parentId!;
+      }
+      selectedRootIds.add(rootId);
+    }
+
+    if (selectedRootIds.size >= 2) {
+      const partial = computeSelectionTidyPositions(nodes, edges, selectedRootIds);
+      if (partial.length > 0) {
+        applyLayout(partial);
+        return;
+      }
+    }
+
     applyLayout(computeTidyPositions(nodes, edges));
-    setTidyReviewVisible(true);
     window.setTimeout(() => {
       void fitView({ padding: 0.16, minZoom: 0.02, maxZoom: 1, duration: 220 });
     }, 60);

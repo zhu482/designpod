@@ -430,7 +430,9 @@ describe("LoomCanvasCardInlinePreview", () => {
     );
 
     const cards = await vi.waitFor(() => {
-      const els = [...container.querySelectorAll<HTMLElement>('[data-testid="loom-canvas-inline-card"]')];
+      const els = [
+        ...container.querySelectorAll<HTMLElement>('[data-testid="loom-canvas-inline-card"]'),
+      ];
       if (els.length < 2) throw new Error("waiting for cards");
       return els;
     });
@@ -522,7 +524,10 @@ describe("LoomCanvasCardInlinePreview", () => {
           this.cb = cb;
         }
         observe(target: Element) {
-          this.cb([{ isIntersecting: true, target } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+          this.cb(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
         }
         disconnect() {}
         unobserve() {}
@@ -566,7 +571,9 @@ describe("LoomCanvasCardInlinePreview", () => {
       );
 
       const img = await vi.waitFor(() => {
-        const el = container.querySelector<HTMLImageElement>('img[src="data:image/png;base64,iVBORw0KGgo="]');
+        const el = container.querySelector<HTMLImageElement>(
+          'img[src="data:image/png;base64,iVBORw0KGgo="]',
+        );
         if (!el) throw new Error("waiting for backfilled thumbnail img");
         return el;
       });
@@ -583,5 +590,91 @@ describe("LoomCanvasCardInlinePreview", () => {
       if (originalIo) vi.stubGlobal("IntersectionObserver", originalIo);
       else Reflect.deleteProperty(globalThis, "IntersectionObserver");
     }
+  });
+
+  it("falls back to server-rendered hero thumbnail for webpage cards when desktop bridge is absent", async () => {
+    const originalIo = globalThis.IntersectionObserver;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        private cb: IntersectionObserverCallback;
+        constructor(cb: IntersectionObserverCallback) {
+          this.cb = cb;
+        }
+        observe() {
+          this.cb(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+        }
+        disconnect() {}
+      },
+    );
+    try {
+      vi.spyOn(loomProjectsApi, "getCanvasState").mockResolvedValue({
+        revision: 1,
+        state: {
+          workbenchBasicNodes: [
+            {
+              id: "web-ready-browser",
+              kind: "page",
+              artifactFormat: "webpage",
+              title: "AI 发展史",
+              projectFilePath: "outputs/pages/ai-history.html",
+              updatedAt: 987654,
+            },
+          ],
+        },
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      act(() =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <LoomCanvasNavigationProvider
+              agentId="bot-chief"
+              activeProjectId="proj-1"
+              onOpenCanvasCard={vi.fn()}
+            >
+              <LoomCanvasCardInlinePreview
+                cardRef={{ projectId: "proj-1", cardId: "web-ready-browser" }}
+                label="AI 发展史"
+              />
+            </LoomCanvasNavigationProvider>
+          </QueryClientProvider>,
+        ),
+      );
+
+      const img = await vi.waitFor(() => {
+        const el = container.querySelector<HTMLImageElement>(
+          'img[src="/api/loom/agents/bot-chief/thumbnails/render?path=outputs%2Fpages%2Fai-history.html&mode=hero&w=1280&rev=987654"]',
+        );
+        if (!el) throw new Error("waiting for server-rendered webpage thumbnail");
+        return el;
+      });
+      expect(img).toBeTruthy();
+    } finally {
+      if (originalIo) vi.stubGlobal("IntersectionObserver", originalIo);
+      else Reflect.deleteProperty(globalThis, "IntersectionObserver");
+    }
+  });
+
+  it("resolves first rendered shot thumbnail for storyboard inline cards", () => {
+    const state = {
+      workbenchBasicNodes: [
+        {
+          id: "sb-with-shot",
+          kind: "storyboard",
+          title: "品牌短片分镜",
+          storyboardShots: [
+            { id: "shot-1", imagePath: "outputs/images/shot-1.png" },
+            { id: "shot-2" },
+          ],
+        },
+      ],
+    };
+    expect(resolveCanvasCardPreview(state, "sb-with-shot", "bot-1")).toMatchObject({
+      kind: "storyboard",
+      thumbnailUrl: "/api/loom/files/agent/bot-1/outputs/images/shot-1.png",
+    });
   });
 });

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { CANVAS_GAP_X, CANVAS_GAP_Y } from "@loom/contracts/canvas-layout";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
 import { describe, expect, it } from "vitest";
-import { LoomCanvasStore, applyQueuedOp } from "./canvas-store.js";
+import { applyQueuedOp, LoomCanvasStore } from "./canvas-store.js";
 
 describe("applyQueuedOp add-image layout", () => {
   it("sizes consecutive tall portrait images using natural dimensions and preserves non-overlapping gaps", () => {
@@ -80,13 +80,21 @@ describe("applyQueuedOp add-image layout", () => {
               id: "basic-page-stale",
               kind: "page",
               title: "旧中断网页",
-              generation: { requestId: "ai-basic-page-stale", status: "running", startedAt: staleAt },
+              generation: {
+                requestId: "ai-basic-page-stale",
+                status: "running",
+                startedAt: staleAt,
+              },
             },
             {
               id: "basic-page-fresh",
               kind: "page",
               title: "正在生成的网页",
-              generation: { requestId: "ai-basic-page-fresh", status: "running", startedAt: freshAt },
+              generation: {
+                requestId: "ai-basic-page-fresh",
+                status: "running",
+                startedAt: freshAt,
+              },
             },
           ],
         },
@@ -96,8 +104,12 @@ describe("applyQueuedOp add-image layout", () => {
 
       const snap = await store.getCanvasState("space::bot", "default");
       const nodes = snap.state.workbenchBasicNodes as Array<Record<string, unknown>>;
-      expect((nodes.find((n) => n.id === "basic-page-stale")?.generation as { status?: string })?.status).toBe("failed");
-      expect((nodes.find((n) => n.id === "basic-page-fresh")?.generation as { status?: string })?.status).toBe("running");
+      expect(
+        (nodes.find((n) => n.id === "basic-page-stale")?.generation as { status?: string })?.status,
+      ).toBe("failed");
+      expect(
+        (nodes.find((n) => n.id === "basic-page-fresh")?.generation as { status?: string })?.status,
+      ).toBe("running");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -166,5 +178,126 @@ describe("applyQueuedOp add-image layout", () => {
     expect(generatedImages.find((img) => img.id === "gen-img-1")?.prompt).toBe(
       "Modern courtyard photography, daylight",
     );
+  });
+
+  it("sizes portrait videos accurately by aspectRatio, pushes lower bands down when a webpage grows, and preserves workflow edges in auto-layout", () => {
+    // 1. Portrait 9:16 video reserves vertical aspect dimensions immediately
+    const withVideo = applyQueuedOp(
+      { workbenchBasicNodes: [], workbenchImages: [], workbenchEdges: [] },
+      { type: "add-video", id: "vid-portrait", file: "outputs/v.mp4", aspectRatio: "9:16" },
+    );
+    const vidNode = ((withVideo?.workbenchBasicNodes ?? []) as Array<Record<string, unknown>>)[0];
+    expect(vidNode?.width).toBe(270);
+    expect(vidNode?.height).toBe(480);
+
+    // 2. Webpage height expansion via update-card pushes colliding lower flow band intact downward
+    const twoBandState: LoomCanvasRecord = {
+      workbenchBasicNodes: [
+        {
+          id: "page-1",
+          kind: "page",
+          x: 80,
+          y: 80,
+          width: 640,
+          height: 400,
+          chatSyncZone: "creation",
+        },
+        {
+          id: "band2-a",
+          kind: "text",
+          x: 80,
+          y: 580,
+          width: 420,
+          height: 300,
+          chatSyncZone: "creation",
+        },
+        {
+          id: "band2-b",
+          kind: "text",
+          x: 596,
+          y: 580,
+          width: 420,
+          height: 300,
+          chatSyncZone: "creation",
+        },
+      ],
+      workbenchImages: [],
+      workbenchInstances: [],
+      workbenchEdges: [{ id: "e-b2", source: "band2-a", target: "band2-b" }],
+    };
+    const expanded = applyQueuedOp(twoBandState, {
+      type: "update-card",
+      id: "page-1",
+      height: 1600,
+    });
+    const expandedNodes = (expanded?.workbenchBasicNodes ?? []) as Array<{
+      id: string;
+      x: number;
+      y: number;
+      height: number;
+    }>;
+    const band2A = expandedNodes.find((n) => n.id === "band2-a")!;
+    const band2B = expandedNodes.find((n) => n.id === "band2-b")!;
+    // Both cards in Band 2 move down together keeping their horizontal alignment and clearing page-1 + gap
+    expect(band2A.y).toBeGreaterThanOrEqual(80 + 1600 + CANVAS_GAP_Y);
+    expect(band2B.y).toBe(band2A.y);
+
+    // 3. Backend auto-layout uses Flow-Band Matrix: preserves Left->Right edges & top-aligned spine
+    const messyFlow: LoomCanvasRecord = {
+      workbenchBasicNodes: [
+        {
+          id: "brief",
+          kind: "text",
+          x: 900,
+          y: 600,
+          width: 460,
+          height: 320,
+          chatSyncZone: "creation",
+        },
+        {
+          id: "web-final",
+          kind: "page",
+          x: 100,
+          y: 100,
+          width: 640,
+          height: 1400,
+          chatSyncZone: "creation",
+        },
+      ],
+      workbenchImages: [
+        { id: "poster-1", x: 1200, y: 80, width: 320, height: 320, chatSyncZone: "creation" },
+        { id: "poster-2", x: 1200, y: 500, width: 320, height: 320, chatSyncZone: "creation" },
+      ],
+      workbenchInstances: [],
+      workbenchEdges: [
+        { id: "e1", source: "brief", target: "poster-1" },
+        { id: "e2", source: "brief", target: "poster-2" },
+        { id: "e3", source: "poster-1", target: "web-final" },
+        { id: "e4", source: "poster-2", target: "web-final" },
+      ],
+    };
+    const laidOut = applyQueuedOp(messyFlow, { type: "auto-layout" });
+    const laidBasic = (laidOut?.workbenchBasicNodes ?? []) as Array<{
+      id: string;
+      x: number;
+      y: number;
+    }>;
+    const laidImages = (laidOut?.workbenchImages ?? []) as Array<{
+      id: string;
+      x: number;
+      y: number;
+    }>;
+    const briefPos = laidBasic.find((n) => n.id === "brief")!;
+    const p1Pos = laidImages.find((n) => n.id === "poster-1")!;
+    const p2Pos = laidImages.find((n) => n.id === "poster-2")!;
+    const webPos = laidBasic.find((n) => n.id === "web-final")!;
+
+    expect(briefPos.x).toBeLessThan(p1Pos.x);
+    expect(p1Pos.x).toBe(p2Pos.x);
+    expect(p1Pos.y).toBeLessThan(p2Pos.y);
+    expect(p1Pos.x).toBeLessThan(webPos.x);
+    // Strict top-aligned spine across all three workflow stages
+    expect(briefPos.y).toBe(p1Pos.y);
+    expect(p1Pos.y).toBe(webPos.y);
   });
 });

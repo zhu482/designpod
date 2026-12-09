@@ -577,3 +577,15 @@ it("keeps routing on the last settings read while the store is unreadable, never
     vi.useRealTimers();
   }
 });
+
+it("forwards isAvailable through ConfiguredSandbox to the resolved primary provider", async () => {
+  const primary = Object.assign(new FakeSandboxProvider(), {
+    isAvailable: vi.fn(async () => false),
+  });
+  const sandbox = new ConfiguredSandbox(primary, async () => ({
+    provider: "default",
+    settings: null,
+  }));
+  await expect(sandbox.isAvailable("bot-1")).resolves.toBe(false);
+  expect(primary.isAvailable).toHaveBeenCalledWith("bot-1");
+});

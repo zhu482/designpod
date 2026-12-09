@@ -64,6 +64,38 @@ const PASSTHROUGH_ENV = new Set([
   "PROGRAMDATA",
 ]);
 
+const LOOPBACK_NO_PROXY_HOSTS = ["127.0.0.1", "localhost", "::1"] as const;
+
+/**
+ * Ensures CLI subprocesses always bypass HTTP(S)/ALL proxies (both env and OS system proxies)
+ * for loopback addresses so local ODB MCP tool servers remain reachable.
+ */
+export function ensureLoopbackNoProxy(env: Record<string, string>): void {
+  const seen = new Set<string>();
+  const entries: string[] = [];
+  for (const raw of [env.NO_PROXY, env.no_proxy]) {
+    if (!raw) continue;
+    for (const part of raw.split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(trimmed);
+    }
+  }
+  for (const host of LOOPBACK_NO_PROXY_HOSTS) {
+    const key = host.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      entries.push(host);
+    }
+  }
+  const merged = entries.join(",");
+  env.NO_PROXY = merged;
+  env.no_proxy = merged;
+}
+
 /**
  * A CLI's whole environment, built from an allowlist. API keys, OAuth tokens and every other
  * server secret stay out, so the CLI can only use the sign-in its operator made.
@@ -102,6 +134,7 @@ export function cliEnv(
         : [...current, ...userBinPaths, ...systemBinPaths];
     env.PATH = [...new Set(ordered)].join(delimiter);
   }
+  ensureLoopbackNoProxy(env);
   return env;
 }
 

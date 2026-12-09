@@ -12,11 +12,22 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import type { CanvasArtifactGroup, CanvasViewportHint } from "@loom/contracts/canvas-layout";
+import type {
+  CanvasArtifactGroup,
+  CanvasViewportHint,
+  FlowBandLayoutNode,
+} from "@loom/contracts/canvas-layout";
 import {
   computeCreationZonePlacement,
+  computeDownwardPushShifts,
+  computeFlowBandMatrixLayout,
   estimateCanvasImageDisplaySize,
+  extractCanvasObstacleBoxes,
   extractCanvasViewportHint,
+  inferArtifactGroupFromNodeKind,
+  resolveCanvasCardDefaultSize,
+  resolveImageAspectSize,
+  resolveVideoAspectSize,
 } from "@loom/contracts/canvas-layout";
 import type {
   LoomCanvasFileEntry,
@@ -1687,6 +1698,7 @@ function computeNextGridPosition(
     artifactGroup?: CanvasArtifactGroup;
     upstreamNodeId?: string;
     viewport?: CanvasViewportHint;
+    preserveBottomClearance?: boolean;
   } = {},
 ) {
   return computeCreationZonePlacement(
@@ -1703,8 +1715,63 @@ function computeNextGridPosition(
       artifactGroup: options.artifactGroup,
       upstreamNodeId: options.upstreamNodeId,
       viewport: options.viewport,
+      ...(options.preserveBottomClearance !== undefined
+        ? { preserveBottomClearance: options.preserveBottomClearance }
+        : {}),
     },
   );
+}
+
+function applyDownwardPushToCanvasState(
+  state: LoomCanvasRecord,
+  expanded: {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly chatSyncZone?: "creation" | "moodboard" | undefined;
+  },
+): LoomCanvasRecord {
+  const basicNodes = asNodeList(state.workbenchBasicNodes);
+  const images = asNodeList(state.workbenchImages);
+  const instances = asNodeList(state.workbenchInstances);
+  const organizationGroups = asNodeList(state.workbenchOrganizationGroups);
+  const imageGroups = asNodeList(state.workbenchImageGroups);
+  const edges = asNodeList(state.workbenchEdges);
+
+  const obstacles = extractCanvasObstacleBoxes({
+    basicNodes,
+    images,
+    instances,
+    organizationGroups,
+    imageGroups,
+  });
+  const shifts = computeDownwardPushShifts({
+    expandedBox: expanded,
+    obstacles,
+    edges,
+  });
+  if (shifts.length === 0) return state;
+
+  const shiftMap = new Map(shifts.map((entry) => [entry.id, entry.deltaY]));
+  const shiftRecord = (item: LoomCanvasRecord): LoomCanvasRecord => {
+    const id = typeof item.id === "string" ? item.id : "";
+    const deltaY = shiftMap.get(id);
+    if (!deltaY) return item;
+    return { ...item, y: Math.round(finiteNumber(item.y, 0) + deltaY) };
+  };
+
+  return {
+    ...state,
+    workbenchBasicNodes: basicNodes.map(shiftRecord),
+    workbenchImages: images.map(shiftRecord),
+    workbenchInstances: instances.map(shiftRecord),
+    ...(organizationGroups.length > 0
+      ? { workbenchOrganizationGroups: organizationGroups.map(shiftRecord) }
+      : {}),
+    ...(imageGroups.length > 0 ? { workbenchImageGroups: imageGroups.map(shiftRecord) } : {}),
+  };
 }
 
 function resolveUpstreamNodeId(rawOp: LoomCanvasRecord): string | undefined {
@@ -2335,7 +2402,27 @@ export function applyQueuedOp(
       }
       return updated;
     });
-    if (changed) return stampAiTouched({ ...state, workbenchBasicNodes: nextNodes }, [id], phase);
+    if (changed) {
+      let nextState: LoomCanvasRecord = { ...state, workbenchBasicNodes: nextNodes };
+      const prevNode = basicNodes.find((item) => item.id === id);
+      const updatedNode = nextNodes.find((item) => item.id === id);
+      if (prevNode && updatedNode) {
+        const defaultSize = resolveCanvasCardDefaultSize(updatedNode.kind);
+        const prevH = finiteNumber(prevNode.height, defaultSize.height);
+        const nextH = finiteNumber(updatedNode.height, defaultSize.height);
+        if (nextH > prevH) {
+          nextState = applyDownwardPushToCanvasState(nextState, {
+            id,
+            x: finiteNumber(updatedNode.x, 0),
+            y: finiteNumber(updatedNode.y, 0),
+            width: finiteNumber(updatedNode.width, defaultSize.width),
+            height: nextH,
+            chatSyncZone: updatedNode.chatSyncZone === "moodboard" ? "moodboard" : "creation",
+          });
+        }
+      }
+      return stampAiTouched(nextState, [id], phase);
+    }
 
     const nextImages = images.map((item) => {
       if (item.id !== id) return item;
@@ -2377,7 +2464,26 @@ export function applyQueuedOp(
       }
       return nextImage;
     });
-    if (changed) return stampAiTouched({ ...state, workbenchImages: nextImages }, [id], phase);
+    if (changed) {
+      let nextState: LoomCanvasRecord = { ...state, workbenchImages: nextImages };
+      const prevImage = images.find((item) => item.id === id);
+      const updatedImage = nextImages.find((item) => item.id === id);
+      if (prevImage && updatedImage) {
+        const prevH = finiteNumber(prevImage.height, 240);
+        const nextH = finiteNumber(updatedImage.height, 240);
+        if (nextH > prevH) {
+          nextState = applyDownwardPushToCanvasState(nextState, {
+            id,
+            x: finiteNumber(updatedImage.x, 0),
+            y: finiteNumber(updatedImage.y, 0),
+            width: finiteNumber(updatedImage.width, 320),
+            height: nextH,
+            chatSyncZone: updatedImage.chatSyncZone === "moodboard" ? "moodboard" : "creation",
+          });
+        }
+      }
+      return stampAiTouched(nextState, [id], phase);
+    }
 
     const nextInstances = instances.map((item) => {
       if (item.id !== id) return item;
@@ -2426,6 +2532,7 @@ export function applyQueuedOp(
         artifactGroup: "page",
         upstreamNodeId,
         viewport,
+        preserveBottomClearance: format !== "presentation",
       },
     );
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
@@ -2842,7 +2949,9 @@ export function applyQueuedOp(
         : typeof rawOp.ratio === "string"
           ? rawOp.ratio.trim()
           : "";
-    const ratioSize = ratioRaw ? IMAGE_ASPECT_SIZES[ratioRaw] : undefined;
+    const ratioSize = ratioRaw
+      ? (IMAGE_ASPECT_SIZES[ratioRaw] ?? resolveImageAspectSize(ratioRaw))
+      : undefined;
     const naturalWidth =
       typeof rawOp.naturalWidth === "number" &&
       Number.isFinite(rawOp.naturalWidth) &&
@@ -2919,8 +3028,11 @@ export function applyQueuedOp(
       typeof rawOp.id === "string" && rawOp.id
         ? rawOp.id
         : `basic-video-${randomUUID().slice(0, 8)}`;
-    const width = finiteNumber(rawOp.width, 480);
-    const height = finiteNumber(rawOp.height, 320);
+    const aspectRaw = typeof rawOp.aspectRatio === "string" ? rawOp.aspectRatio.trim() : "";
+    const validAspect = VALID_VIDEO_ASPECTS.has(aspectRaw) ? aspectRaw : "16:9";
+    const aspectSize = resolveVideoAspectSize(aspectRaw || validAspect);
+    const width = finiteNumber(rawOp.width, aspectSize.width);
+    const height = finiteNumber(rawOp.height, aspectSize.height);
     const upstreamNodeId = resolveUpstreamNodeId(rawOp);
     const fallback = computeNextGridPosition(
       basicNodes,
@@ -2940,8 +3052,6 @@ export function applyQueuedOp(
         ? rawOp.title
         : pickLoomText(locale, "视频成果", "Video");
     const promptStr = typeof rawOp.prompt === "string" ? rawOp.prompt : titleStr;
-    const aspectRaw = typeof rawOp.aspectRatio === "string" ? rawOp.aspectRatio.trim() : "";
-    const validAspect = VALID_VIDEO_ASPECTS.has(aspectRaw) ? aspectRaw : "16:9";
     const statusText = typeof rawOp.statusText === "string" ? rawOp.statusText : undefined;
     const errorText = typeof rawOp.error === "string" ? rawOp.error : undefined;
     const taskId = typeof rawOp.taskId === "string" && rawOp.taskId ? rawOp.taskId : `ai-vid-${id}`;
@@ -3891,91 +4001,74 @@ export function applyQueuedOp(
         }
       }
     }
-    const bucketOrder = [
-      "text",
-      "sketch",
-      "image",
-      "video",
-      "page",
-      "presentation",
-      "storyboard",
-      "other",
-    ];
-    const resolveBucket = (item: LoomCanvasRecord, isImage: boolean): string => {
-      if (isImage) return "image";
-      if (item.format === "presentation" || item.artifactFormat === "presentation")
-        return "presentation";
-      const kind = typeof item.kind === "string" ? item.kind : "other";
-      return bucketOrder.includes(kind) ? kind : "other";
-    };
-    const buckets = new Map<
-      string,
-      Array<{ id: string; isImage: boolean; width: number; height: number }>
-    >();
+
+    const layoutMode: "flow" | "type" = rawOp.mode === "type" ? "type" : "flow";
+    const layoutNodes: FlowBandLayoutNode[] = [];
+    const resolveZone = (rec: LoomCanvasRecord): "creation" | "moodboard" | undefined =>
+      rec.chatSyncZone === "moodboard"
+        ? "moodboard"
+        : rec.chatSyncZone === "creation"
+          ? "creation"
+          : undefined;
+
     for (const node of basicNodes) {
       const id = typeof node.id === "string" ? node.id : "";
       if (!id || groupedIds.has(id)) continue;
-      const bucket = resolveBucket(node, false);
-      const list = buckets.get(bucket) ?? [];
-      list.push({
+      const defaultSize = resolveCanvasCardDefaultSize(node.kind);
+      layoutNodes.push({
         id,
-        isImage: false,
-        width: finiteNumber(node.width, 400),
-        height: finiteNumber(node.height, 280),
+        x: finiteNumber(node.x, 0),
+        y: finiteNumber(node.y, 0),
+        width: Math.max(120, finiteNumber(node.width, defaultSize.width)),
+        height: Math.max(80, finiteNumber(node.height, defaultSize.height)),
+        artifactGroup: inferArtifactGroupFromNodeKind(node.kind),
+        chatSyncZone: resolveZone(node),
       });
-      buckets.set(bucket, list);
     }
     for (const inst of instances) {
       const id = typeof inst.id === "string" ? inst.id : "";
       if (!id || groupedIds.has(id)) continue;
-      const bucket = inst.kind === "video" ? "video" : "image";
-      const list = buckets.get(bucket) ?? [];
-      list.push({
+      layoutNodes.push({
         id,
-        isImage: false,
-        width: finiteNumber(inst.width, 360),
-        height: finiteNumber(inst.height, 340),
+        x: finiteNumber(inst.x, 0),
+        y: finiteNumber(inst.y, 0),
+        width: Math.max(120, finiteNumber(inst.width, 360)),
+        height: Math.max(80, finiteNumber(inst.height, 340)),
+        artifactGroup: inst.kind === "video" ? "video" : "image",
+        chatSyncZone: resolveZone(inst),
       });
-      buckets.set(bucket, list);
     }
     for (const img of images) {
       const id = typeof img.id === "string" ? img.id : "";
       if (!id || groupedIds.has(id) || img.embeddedInSource === true) continue;
-      const list = buckets.get("image") ?? [];
-      list.push({
+      const naturalW =
+        typeof img.naturalWidth === "number" && img.naturalWidth > 0 ? img.naturalWidth : undefined;
+      const naturalH =
+        typeof img.naturalHeight === "number" && img.naturalHeight > 0
+          ? img.naturalHeight
+          : undefined;
+      const estimated = estimateCanvasImageDisplaySize(naturalW, naturalH);
+      layoutNodes.push({
         id,
-        isImage: true,
-        width: finiteNumber(img.width, 320),
-        height: finiteNumber(img.height, 260),
+        x: finiteNumber(img.x, 0),
+        y: finiteNumber(img.y, 0),
+        width: Math.max(
+          80,
+          naturalW && naturalH ? estimated.width : finiteNumber(img.width, estimated.width),
+        ),
+        height: Math.max(
+          60,
+          naturalW && naturalH ? estimated.height : finiteNumber(img.height, estimated.height),
+        ),
+        artifactGroup: "image",
+        chatSyncZone: resolveZone(img),
       });
-      buckets.set("image", list);
     }
-    const positions = new Map<string, { x: number; y: number }>();
-    let cursorY = 120;
-    const gapX = 56;
-    const gapY = 64;
-    const maxCols = 3;
-    for (const bucket of bucketOrder) {
-      const items = buckets.get(bucket);
-      if (!items || items.length === 0) continue;
-      let cursorX = 120;
-      let rowHeight = 0;
-      let col = 0;
-      for (const item of items) {
-        if (col >= maxCols) {
-          cursorY += rowHeight + gapY;
-          cursorX = 120;
-          rowHeight = 0;
-          col = 0;
-        }
-        positions.set(item.id, { x: Math.round(cursorX), y: Math.round(cursorY) });
-        cursorX += item.width + gapX;
-        rowHeight = Math.max(rowHeight, item.height);
-        col += 1;
-      }
-      cursorY += rowHeight + gapY + 24;
-    }
-    if (positions.size === 0) return null;
+
+    const planned = computeFlowBandMatrixLayout(layoutNodes, edges, { mode: layoutMode });
+    if (planned.length === 0) return null;
+    const positions = new Map(planned.map((entry) => [entry.id, entry]));
+
     const nextNodes = basicNodes.map((node) => {
       const id = typeof node.id === "string" ? node.id : "";
       const pos = positions.get(id);

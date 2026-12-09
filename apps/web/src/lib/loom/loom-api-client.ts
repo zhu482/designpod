@@ -372,11 +372,16 @@ export const loomMediaApi = {
     emitLoomCanvasEvent("loom:media-config-saved");
     return next;
   },
-  testProvider(input: LoomMediaTestInput): Promise<LoomMediaTestResult> {
-    return loomJsonFetch("/api/loom/media/test", {
+  async testProvider(input: LoomMediaTestInput): Promise<LoomMediaTestResult> {
+    const result = await loomJsonFetch<LoomMediaTestResult>("/api/loom/media/test", {
       method: "POST",
       body: JSON.stringify(input),
     });
+    if (result.ok) {
+      invalidateLoomCache("mediaCatalog");
+      emitLoomCanvasEvent("loom:media-config-saved");
+    }
+    return result;
   },
 };
 

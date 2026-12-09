@@ -1032,6 +1032,28 @@ export class NativeStackController extends StackLifecycle {
       const value = this.deps.env[name];
       if (value) env[name] = value;
     }
+    const seen = new Set<string>();
+    const noProxyEntries: string[] = [];
+    for (const raw of [env.NO_PROXY, env.no_proxy]) {
+      if (!raw) continue;
+      for (const part of raw.split(",")) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        noProxyEntries.push(trimmed);
+      }
+    }
+    for (const host of ["127.0.0.1", "localhost", "::1"]) {
+      if (!seen.has(host)) {
+        seen.add(host);
+        noProxyEntries.push(host);
+      }
+    }
+    const mergedNoProxy = noProxyEntries.join(",");
+    env.NO_PROXY = mergedNoProxy;
+    env.no_proxy = mergedNoProxy;
     return env;
   }
 

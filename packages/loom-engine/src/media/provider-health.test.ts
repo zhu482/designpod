@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LoomCanvasStore } from "../canvas-store.js";
 import type { LoomMediaSecretCipher } from "./config-store.js";
+import { LoomMediaConfigStore } from "./config-store.js";
 import { LoomMediaService } from "./media-service.js";
 import {
   classifyMediaErrorKind,
@@ -108,6 +109,99 @@ describe("LoomMediaProviderHealthTracker", () => {
     expect(tracker.isDegraded("nanobanana", now)).toBe(true);
     // Codex had a later success, so it remains healthy.
     expect(tracker.isDegraded("codex", now)).toBe(false);
+  });
+
+  it("ignores expired historical auth/network failures instead of resetting their TTL on restart", () => {
+    const tracker = new LoomMediaProviderHealthTracker();
+    const now = Date.now();
+    const fourDaysAgo = now - 4 * 24 * 60 * 60_000;
+    const twentyMinutesAgo = now - 20 * 60_000;
+
+    tracker.seedFromTasks(
+      [
+        {
+          taskId: "old-auth",
+          agentId: "a1",
+          surface: "image",
+          status: "failed",
+          model: "gemini-3.1-flash-image-preview",
+          provider: "nanobanana",
+          createdAt: new Date(fourDaysAgo).toISOString(),
+          updatedAt: new Date(fourDaysAgo).toISOString(),
+          error: "nano-banana HTTP 400: API_KEY_INVALID",
+        },
+        {
+          taskId: "recent-auth",
+          agentId: "a1",
+          surface: "image",
+          status: "failed",
+          model: "fal-ai/nano-banana-2",
+          provider: "fal",
+          createdAt: new Date(twentyMinutesAgo).toISOString(),
+          updatedAt: new Date(twentyMinutesAgo).toISOString(),
+          error: "HTTP 401 unauthorized",
+        },
+      ],
+      now,
+    );
+
+    expect(tracker.isDegraded("nanobanana", now)).toBe(false);
+    expect(tracker.isDegraded("fal", now)).toBe(true);
+    // Remaining TTL is ~10m from failureAtMs (20m ago + 30m TTL), not 30m from restart.
+    expect(tracker.isDegraded("fal", now + 11 * 60_000)).toBe(false);
+  });
+});
+
+describe("LoomMediaConfigStore credential priority", () => {
+  it("prioritizes UI vault and Model Settings external credentials over env vars and avoids env baseUrl hijacking", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "loom-media-creds-")));
+    try {
+      const store = new LoomMediaConfigStore(join(root, "media-config.json"), noopCipher, {
+        registerSecretValue: () => undefined,
+      });
+      await store.load();
+
+      const env = {
+        GEMINI_API_KEY: "env-gemini-key",
+        GOOGLE_GEMINI_BASE_URL: "https://relay.example.invalid/gemini",
+      };
+
+      // 1. Env fallback works when no UI config exists.
+      expect(store.resolveCredentials("nanobanana", env)).toMatchObject({
+        apiKey: "env-gemini-key",
+        baseUrl: "https://relay.example.invalid/gemini",
+        source: "env",
+      });
+
+      // 2. External UI credentials (Model Settings) override env key and ignore env relay baseUrl.
+      store.setExternalCredentials({
+        nanobanana: { apiKey: "ui-google-key" },
+      });
+      const fromExternal = store.resolveCredentials("nanobanana", env);
+      expect(fromExternal).toMatchObject({
+        apiKey: "ui-google-key",
+        source: "vault",
+      });
+      expect(fromExternal.baseUrl).not.toBe("https://relay.example.invalid/gemini");
+
+      // 3. Creative Engine vault credentials override both external and env.
+      await store.save(
+        {
+          providers: {
+            nanobanana: { apiKey: "vault-nanobanana-key" },
+          },
+        },
+        { codex: { available: false, message: "off" }, grok: { available: false, message: "off" } },
+      );
+      const fromVault = store.resolveCredentials("nanobanana", env);
+      expect(fromVault).toMatchObject({
+        apiKey: "vault-nanobanana-key",
+        source: "vault",
+      });
+      expect(fromVault.baseUrl).not.toBe("https://relay.example.invalid/gemini");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

@@ -417,6 +417,12 @@ export class ConfiguredSandbox implements SandboxProvider {
     return Boolean(await this.ownSettings(homeKey));
   }
 
+  async isAvailable(homeKey?: string): Promise<boolean> {
+    const provider = await this.target(homeKey);
+    if (provider.describe().id === "none") return false;
+    return provider.isAvailable ? provider.isAvailable(homeKey) : true;
+  }
+
   async provisionKind(homeKey?: string): Promise<ComputerRef["kind"]> {
     const target = await this.target(homeKey);
     if (target !== this.primary) return target.describe().id;

@@ -32,7 +32,11 @@ import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { completeRun } from "../lifecycle/run-complete.js";
 import { failRun, handoffEndedTurn, requeueRunAfterDatabaseOutage } from "../lifecycle/run-fail.js";
 import { searchRunTools } from "../tools/run-tool-search.js";
-import { followUpsOffered, offeredFleetTools } from "../tools/run-tool-selection.js";
+import {
+  followUpsOffered,
+  offeredFleetTools,
+  SANDBOX_COMPUTER_TOOL_NAMES,
+} from "../tools/run-tool-selection.js";
 import { applyTool } from "../tools/run-tools.js";
 import { consumeRunEvents } from "./run-turn.js";
 import { claimRunSteering } from "./run-turn-images.js";
@@ -139,6 +143,7 @@ function modelTurnRequest(
     ownerStartedRun,
     pageBrowserAllowed,
     replyMode,
+    sandboxAvailable,
     sourceMessage,
     userComputer,
   } = turn.capabilities;
@@ -269,7 +274,9 @@ function modelTurnRequest(
                 .map((tool) => tool.name)
                 .filter((name) => !strategicBuiltins.some((tool) => tool.name === name)),
             )
-          : disabledBuiltinTools,
+          : sandboxAvailable
+            ? disabledBuiltinTools
+            : new Set([...disabledBuiltinTools, ...SANDBOX_COMPUTER_TOOL_NAMES]),
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
       backgroundHelpersAllowed: backgroundHelpersAllowed({
@@ -415,6 +422,8 @@ function modelTurnRequest(
           messageId: currentTurnMessage?.id,
           hasImages: Boolean(currentTurnImages?.length),
           resumeAnswerReplyContexts,
+          sandboxAvailable,
+          secrets: runSecrets,
         },
       ),
   };

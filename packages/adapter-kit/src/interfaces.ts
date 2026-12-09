@@ -166,6 +166,12 @@ export interface SandboxProvider {
    * choice can depend on whose it is.
    */
   provisionKind?(homeKey?: string): Promise<ComputerRef["kind"]>;
+  /**
+   * Read-only probe reporting whether this provider can provision or run a sandbox right now
+   * (for example, whether a local Docker computer image is built and ready). Omit when always
+   * available; callers treat an absent method as available.
+   */
+  isAvailable?(homeKey?: string): Promise<boolean>;
   /** Whether provision() would start this home on a provider account its owner connected. */
   ownConnection?(homeKey: string): Promise<boolean>;
   /**

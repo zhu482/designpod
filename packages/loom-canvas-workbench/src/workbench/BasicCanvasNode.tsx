@@ -146,7 +146,7 @@ import {
   HtmlHistoryStack,
   imageSrcToUploadFile,
   matchClosestImageRatio,
-  replaceHtmlImageBySelector,
+  replaceHtmlImageBySelectorOrSrc,
   serializeDocumentHtml,
   WEBPAGE_FOLD_HEIGHTS,
   WEBPAGE_LONG_PAGE_THRESHOLD,
@@ -267,6 +267,7 @@ export type CanvasBasicNode = {
   webpageImageBindings?: Array<{
     imageNodeId: string;
     selector: string;
+    originalSrc?: string;
     appliedImagePath?: string;
   }>;
   presentationOptions?: ArtifactPresentationOptions & {
@@ -2120,7 +2121,9 @@ function PageBody({
   const previewSrc = previewUrl.startsWith("blob:")
     ? previewUrl
     : previewUrl
-      ? `${previewUrl}${previewUrl.includes("?") ? "&" : "?"}live=${filePreviewRevision}`
+      ? `${previewUrl}${previewUrl.includes("?") ? "&" : "?"}live=${filePreviewRevision}${
+          node.activeVersionId ? `&ver=${encodeURIComponent(node.activeVersionId)}` : ""
+        }`
       : "";
   const completedSlides = Math.max(0, Math.min(totalSlides, previewRevision - 1));
   const progressDetail =
@@ -2696,7 +2699,11 @@ function PageBody({
         const existing = node.webpageImageBindings ?? [];
         const nextBindings = [
           ...existing.filter((item) => item.imageNodeId !== imageNodeId),
-          { imageNodeId, selector: anchor.selector },
+          {
+            imageNodeId,
+            selector: anchor.selector,
+            ...(anchor.imageSrc ? { originalSrc: anchor.imageSrc } : {}),
+          },
         ];
         onPatch({ webpageImageBindings: nextBindings });
         onSelect?.(imageNodeId);
@@ -2748,36 +2755,55 @@ function PageBody({
           // Always resolve via canonical projectFileUrl(path) so the iframe can load the image on the same route.
           const nextSrc = produced.path ? projectFileUrl(produced.path) : produced.src || "";
           const doc = previewFrameRef.current?.contentDocument;
+          const liveEl = doc?.querySelector(binding.selector) ?? null;
+          const liveImgSrc =
+            liveEl instanceof HTMLImageElement
+              ? liveEl.getAttribute("src") || liveEl.src || undefined
+              : undefined;
+          const effectiveOriginalSrc = binding.originalSrc || liveImgSrc;
           let updatedHtml: string | null = null;
           let updatedSelector = binding.selector;
-          if (doc) {
-            const targetEl = doc.querySelector(binding.selector);
-            const parentEl = targetEl?.parentElement;
-            const childIndex =
-              targetEl && parentEl ? Array.from(parentEl.children).indexOf(targetEl) : -1;
-            if (targetEl && applyImageReplace(targetEl, nextSrc, produced.name)) {
+
+          // Prefer patching canonical raw HTML first so JS-rendered images (`<script>` asset maps)
+          // update cleanly without baking live-DOM mutations back into static HTML.
+          if (previewUrl) {
+            const rawHtml = await fetch(previewUrl, { cache: "no-store" })
+              .then((res) => (res.ok ? res.text() : ""))
+              .catch(() => "");
+            if (rawHtml) {
+              updatedHtml = replaceHtmlImageBySelectorOrSrc(rawHtml, {
+                selector: binding.selector,
+                originalSrc: effectiveOriginalSrc,
+                nextSrc,
+              });
+            }
+          }
+          if (!updatedHtml && doc && liveEl) {
+            const parentEl = liveEl.parentElement;
+            const childIndex = parentEl ? Array.from(parentEl.children).indexOf(liveEl) : -1;
+            if (applyImageReplace(liveEl, nextSrc, produced.name)) {
               const replacement =
-                parentEl && childIndex >= 0 ? parentEl.children[childIndex] : targetEl;
-              if (replacement && replacement !== targetEl) {
+                parentEl && childIndex >= 0 ? parentEl.children[childIndex] : liveEl;
+              if (replacement && replacement !== liveEl) {
                 replacement.setAttribute("data-loom-slot", binding.imageNodeId);
                 updatedSelector = `[data-loom-slot="${binding.imageNodeId}"]`;
               }
               updatedHtml = serializeDocumentHtml(doc);
             }
           }
-          if (!updatedHtml && previewUrl) {
-            const rawHtml = await fetch(previewUrl, { cache: "no-store" })
-              .then((res) => (res.ok ? res.text() : ""))
-              .catch(() => "");
-            if (rawHtml) {
-              updatedHtml = replaceHtmlImageBySelector(rawHtml, binding.selector, nextSrc);
-            }
-          }
           if (updatedHtml && !cancelled) {
+            if (doc && liveEl) {
+              applyImageReplace(liveEl, nextSrc, produced.name);
+            }
             await uiHost.writeWebPageFile!({ path: previewPath, html: updatedHtml, notify: true });
             nextBindings = nextBindings.map((item) =>
               item.imageNodeId === binding.imageNodeId
-                ? { ...item, selector: updatedSelector, appliedImagePath: produced.path }
+                ? {
+                    ...item,
+                    selector: updatedSelector,
+                    originalSrc: nextSrc,
+                    appliedImagePath: produced.path,
+                  }
                 : item,
             );
             mutated = true;

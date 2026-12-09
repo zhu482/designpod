@@ -340,24 +340,25 @@ export class LoomMediaConfigStore {
     }
     const stored = this.#data.providers[provider];
     const vaultKey = this.#decryptedKeys.get(provider);
-    const envKey = vaultKey
-      ? undefined
-      : resolveEnvFromCandidates(ENV_KEY_CANDIDATES[provider], env, this.#rememberSecret);
     const scopedExternal = this.#requestExternalCredentials.getStore();
-    const external =
-      vaultKey || envKey
+    const external = vaultKey
+      ? undefined
+      : scopedExternal !== undefined
+        ? scopedExternal.get(provider)
+        : this.#externalCredentials.get(provider);
+    const envKey =
+      vaultKey || external?.apiKey
         ? undefined
-        : scopedExternal !== undefined
-          ? scopedExternal.get(provider)
-          : this.#externalCredentials.get(provider);
-    const apiKey = vaultKey ?? envKey ?? external?.apiKey;
+        : resolveEnvFromCandidates(ENV_KEY_CANDIDATES[provider], env, this.#rememberSecret);
+    const apiKey = vaultKey ?? external?.apiKey ?? envKey;
     const vaultSecret = this.#decryptedSecretKeys.get(provider);
     const envSecret = vaultSecret
       ? undefined
       : resolveEnvFromCandidates(ENV_SECRET_KEY_CANDIDATES[provider], env, this.#rememberSecret);
     const secretKey = vaultSecret ?? envSecret;
+    const hasUiCredentials = Boolean(vaultKey || external?.apiKey);
     const envBaseUrl =
-      stored?.baseUrl?.trim() || external?.baseUrl
+      stored?.baseUrl?.trim() || external?.baseUrl || hasUiCredentials
         ? undefined
         : resolveEnvBaseUrl(ENV_BASE_URL_CANDIDATES[provider], env);
     const baseUrl =

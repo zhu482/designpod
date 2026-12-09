@@ -516,12 +516,11 @@ export async function resolveRunCapabilities(
     deps.runtime.describe().capabilities.scripted ||
     modelSeesImages ||
     Boolean(computerModel || checkpointModelResolver);
-  const sandboxProbe = deps.sandbox as { isAvailable?: () => Promise<boolean> };
   const sandboxAvailable =
     deps.sandbox.describe().id === "none"
       ? false
-      : typeof sandboxProbe.isAvailable === "function"
-        ? await sandboxProbe.isAvailable().catch(() => false)
+      : typeof deps.sandbox.isAvailable === "function"
+        ? await deps.sandbox.isAvailable(parts.computer.storedComputer.homeKey).catch(() => false)
         : true;
   const graphicalToolsAllowed = sandboxAvailable && graphical && acceptsImages && !heldForTakeover;
   const pageBrowserAllowed =
@@ -880,8 +879,15 @@ export async function loadComputerInstructions(
   const { bot } = parts.records;
   const { context } = parts.connected;
   const { computerKind, computerMode, graphical, runComputer, storedComputer } = parts.computer;
-  const { disabledBuiltinTools, graphicalToolsAllowed } = parts.capabilities;
+  const { disabledBuiltinTools, graphicalToolsAllowed, sandboxAvailable } = parts.capabilities;
   const { tools } = parts.tools;
+  if (!sandboxAvailable) {
+    return {
+      hostEnvironment: undefined,
+      computerInstruction: "",
+      workspaceInstruction: "",
+    };
+  }
   const baseComputerInstruction = persistentComputerInstruction({
     heldForTakeover,
     graphicalToolsAllowed,

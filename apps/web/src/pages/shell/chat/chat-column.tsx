@@ -27,8 +27,8 @@ const FLOATING_DRAWER_RIGHT_OFFSET_KEY = "loom.canvas.floatingChatRightOffset";
 const FLOATING_CHAT_PLACEMENT_KEY = "loom.canvas.floatingChatPlacement";
 const DEFAULT_FLOATING_DRAWER_HEIGHT = 340;
 const MIN_FLOATING_DRAWER_HEIGHT = 160;
-const DEFAULT_RIGHT_PANEL_WIDTH = 420;
-const MIN_RIGHT_PANEL_WIDTH = 340;
+const DEFAULT_RIGHT_PANEL_WIDTH = 350;
+const MIN_RIGHT_PANEL_WIDTH = 320;
 const MAX_RIGHT_PANEL_WIDTH = 620;
 const MIN_RIGHT_PANEL_HEIGHT = 320;
 /** Top bar (56) + top safe gap (24) + bottom gap (16) + drawer header (44) + composer (~120). */
@@ -774,7 +774,7 @@ export function FloatingCanvasDock({
             isRightFloating
               ? ({
                   "--floating-right-width": `${rightWidth}px`,
-                  width: "min(var(--floating-right-width, 420px), calc(100vw - 40px))",
+                  width: "min(var(--floating-right-width, 350px), calc(100vw - 40px))",
                   ...(rightHeight !== null ? { height: `${rightHeight}px` } : {}),
                   transform: `translate3d(${rightOffset.x}px, ${rightOffset.y}px, 0)`,
                   willChange: draggingPosition || resizing ? "transform, width, height" : undefined,

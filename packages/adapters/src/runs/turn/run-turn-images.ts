@@ -7,8 +7,11 @@ import {
 } from "@opendesignbot/contracts";
 import { blocksToAgentHistoryText } from "@opendesignbot/core";
 import { MODEL_IMAGE_MAX_RAW_BYTES, prepareImageForModel } from "../../media/tool-result-image.js";
-import { listCurrentTurnFiles } from "../../storage/thread-artifacts.js";
-import { currentTurnFilesInstruction } from "../../storage/thread-artifacts.prompt.js";
+import { listCurrentTurnFiles, loadInlineTurnAttachments } from "../../storage/thread-artifacts.js";
+import {
+  currentTurnFilesInstruction,
+  inlineTurnAttachmentsInstruction,
+} from "../../storage/thread-artifacts.prompt.js";
 import { loadReplyContext } from "../assembly/reply-context.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import {
@@ -376,19 +379,32 @@ export async function claimRunSteering(
     messageId?: string;
     hasImages: boolean;
     resumeAnswerReplyContexts?: ReadonlyMap<string, string>;
+    sandboxAvailable?: boolean;
+    secrets?: readonly string[];
   },
 ): Promise<AgentSteeringMessage[]> {
   const steering = await deps.events.claimSteering({ ...lease, seenIds });
+  const useSandbox = currentTurn.sandboxAvailable !== false;
   return Promise.all(
     steering.map(async (item) => {
       const { images, files, unavailableInstruction } = await settleSteeringAttachmentLoads(
         loadCurrentTurnImages(deps, item.blocks, context),
-        deps.artifacts ? listCurrentTurnFiles(deps, item.blocks, context) : Promise.resolve([]),
+        deps.artifacts && useSandbox
+          ? listCurrentTurnFiles(deps, item.blocks, context)
+          : Promise.resolve([]),
         item.blocks,
         context.signal,
       );
-      if (files.length) pendingTurnFiles.push(item.blocks);
-      const filesInstruction = currentTurnFilesInstruction(files);
+      if (useSandbox && files.length) pendingTurnFiles.push(item.blocks);
+      const filesInstruction = useSandbox
+        ? currentTurnFilesInstruction(files)
+        : deps.artifacts
+          ? inlineTurnAttachmentsInstruction(
+              await loadInlineTurnAttachments(deps, item.blocks, context, {
+                secrets: currentTurn.secrets,
+              }),
+            )
+          : "";
       const answerReplyContext = currentTurn.resumeAnswerReplyContexts?.get(item.messageId);
       return {
         id: item.id,

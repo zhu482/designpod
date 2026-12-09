@@ -1,13 +1,24 @@
 import type { Edge, Node } from '@xyflow/react';
+import {
+  CANVAS_GAP_Y,
+  CREATION_MAX_ROW_WIDTH,
+  CREATION_ORIGIN_X,
+  CREATION_ORIGIN_Y,
+  FLOW_BAND_GAP_Y,
+  FLOW_BRANCH_GAP_Y,
+  FLOW_COLUMN_GAP_X,
+  FLOW_STANDALONE_GAP_X,
+  FLOW_STANDALONE_MAX_PER_ROW,
+} from '@loom/contracts/canvas-layout';
 
 export type FlowLayoutPosition = { id: string; x: number; y: number };
 
-const ORIGIN_X = 80;
-const ORIGIN_Y = 80;
-const COLUMN_GAP = 96;
-const LANE_GAP = 112;
-const SIBLING_GAP = 56;
-const ORPHAN_GAP = 48;
+const ORIGIN_X = CREATION_ORIGIN_X;
+const ORIGIN_Y = CREATION_ORIGIN_Y;
+const COLUMN_GAP = FLOW_COLUMN_GAP_X;
+const LANE_GAP = FLOW_BAND_GAP_Y;
+const SIBLING_GAP = FLOW_BRANCH_GAP_Y;
+const ORPHAN_GAP = FLOW_STANDALONE_GAP_X;
 const FALLBACK_WIDTH = 420;
 const FALLBACK_HEIGHT = 260;
 
@@ -207,13 +218,13 @@ export function computeFlowTopologyPositions(nodes: Node[], edges: Edge[]): Flow
   }
   const projectedNodes = nodes.filter(node => !owner.has(node.id)).map(node => bundles.get(node.id) || node);
   const projectedEdges = edges.map(edge => ({ ...edge, source: owner.get(edge.source) || edge.source, target: owner.get(edge.target) || edge.target }));
-  return computeUnitTopologyPositions(projectedNodes, projectedEdges, bundles.size > 0).flatMap(position => {
+  return computeUnitTopologyPositions(projectedNodes, projectedEdges).flatMap(position => {
     const members = offsets.get(position.id);
     return members ? members.map(member => ({ id: member.id, x: position.x + member.x, y: position.y + member.y })) : [position];
   });
 }
 
-function computeUnitTopologyPositions(nodes: Node[], edges: Edge[], topAlignSpine = false): FlowLayoutPosition[] {
+function computeUnitTopologyPositions(nodes: Node[], edges: Edge[]): FlowLayoutPosition[] {
   const allById = new Map(nodes.map(node => [node.id, node]));
   const visible = nodes.filter(node => (
     node.type !== 'promptCard'
@@ -324,29 +335,40 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[], topAlignSpin
       group.push(node);
       layers.set(layer, group);
     }
-    for (const group of layers.values()) group.sort(stableNodeCompare);
     const orderedLayers = [...layers.keys()].sort((a, b) => a - b);
-    const layerWidths = new Map(orderedLayers.map(layer => [
-      layer,
-      Math.max(...layers.get(layer)!.map(node => sizeOf(node).width)),
-    ]));
-    const layerHeights = new Map(orderedLayers.map(layer => [
-      layer,
-      layers.get(layer)!.reduce((sum, node, index) => (
-        sum + sizeOf(node).height + (index > 0 ? SIBLING_GAP : 0)
-      ), 0),
-    ]));
-    const laneHeight = Math.max(...layerHeights.values());
+    const placedCenterY = new Map<string, number>();
     let x = ORIGIN_X;
+    let laneHeight = 0;
+
     for (const layer of orderedLayers) {
       const group = layers.get(layer)!;
-      const width = layerWidths.get(layer)!;
-      let y = topAlignSpine ? laneTop : laneTop + (laneHeight - layerHeights.get(layer)!) / 2;
+      // Barycenter ordering: order nodes in layer >= 1 by parents' average placed Y to uncross edges.
+      if (layer === orderedLayers[0]) {
+        group.sort(stableNodeCompare);
+      } else {
+        const barycenter = (node: Node): number => {
+          const parentYs: number[] = [];
+          for (const srcId of incoming.get(node.id) || []) {
+            const py = placedCenterY.get(srcId);
+            if (py !== undefined) parentYs.push(py);
+          }
+          if (!parentYs.length) return Number.POSITIVE_INFINITY;
+          return parentYs.reduce((acc, v) => acc + v, 0) / parentYs.length;
+        };
+        group.sort((a, b) => barycenter(a) - barycenter(b) || stableNodeCompare(a, b));
+      }
+
+      const width = Math.max(...group.map(node => sizeOf(node).width));
+      // Strict top-aligned spine + left-edge column alignment (Flow-Band Matrix discipline).
+      let y = laneTop;
       for (const node of group) {
         const size = sizeOf(node);
-        positions.push({ id: node.id, x: topAlignSpine ? x : x + (width - size.width) / 2, y });
+        positions.push({ id: node.id, x, y });
+        placedCenterY.set(node.id, y + size.height / 2);
         y += size.height + SIBLING_GAP;
       }
+      const colHeight = group.length > 0 ? y - SIBLING_GAP - laneTop : 0;
+      laneHeight = Math.max(laneHeight, colHeight);
       x += width + COLUMN_GAP;
     }
     widestLane = Math.max(widestLane, x - COLUMN_GAP - ORIGIN_X);
@@ -357,16 +379,20 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[], topAlignSpin
     let x = ORIGIN_X;
     let y = laneTop;
     let rowHeight = 0;
+    let countInRow = 0;
+    const maxRowWidth = Math.max(CREATION_MAX_ROW_WIDTH, widestLane);
     for (const node of orphans.sort(stableNodeCompare)) {
       const size = sizeOf(node);
-      if (x > ORIGIN_X && x + size.width > ORIGIN_X + widestLane) {
+      if (countInRow > 0 && (countInRow >= FLOW_STANDALONE_MAX_PER_ROW || x + size.width > ORIGIN_X + maxRowWidth)) {
         x = ORIGIN_X;
-        y += rowHeight + ORPHAN_GAP;
+        y += rowHeight + CANVAS_GAP_Y;
         rowHeight = 0;
+        countInRow = 0;
       }
       positions.push({ id: node.id, x, y });
       x += size.width + ORPHAN_GAP;
       rowHeight = Math.max(rowHeight, size.height);
+      countInRow += 1;
     }
   }
 

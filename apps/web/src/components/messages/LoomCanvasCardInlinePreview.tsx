@@ -237,7 +237,37 @@ export function resolveCanvasCardPreview(
 
     const rawTextBody = nonEmptyString(matchedBasic.text) ?? nonEmptyString(matchedBasic.content);
     const extractedTextImage = kind === "text" ? extractFirstEmbeddedImage(rawTextBody) : undefined;
-    const thumbnailCandidate = matchedBasic.previewPngPath ?? extractedTextImage;
+    let storyboardFirstShotImage: string | undefined;
+    if (kind === "storyboard" && Array.isArray(matchedBasic.storyboardShots)) {
+      for (const rawShot of matchedBasic.storyboardShots) {
+        const shot = asRecord(rawShot);
+        if (!shot) continue;
+        const direct =
+          nonEmptyString(shot.imagePath) ??
+          nonEmptyString(shot.imageUrl) ??
+          nonEmptyString(shot.previewUrl) ??
+          nonEmptyString(shot.resultPath) ??
+          nonEmptyString(shot.path);
+        if (direct) {
+          storyboardFirstShotImage = direct;
+          break;
+        }
+        const linkedImageId = nonEmptyString(shot.imageNodeId);
+        if (linkedImageId) {
+          const linked = images.find((img) => nonEmptyString(img.id) === linkedImageId);
+          const linkedPath =
+            nonEmptyString(linked?.dataUrl) ??
+            nonEmptyString(linked?.url) ??
+            nonEmptyString(linked?.path);
+          if (linkedPath) {
+            storyboardFirstShotImage = linkedPath;
+            break;
+          }
+        }
+      }
+    }
+    const thumbnailCandidate =
+      matchedBasic.previewPngPath ?? extractedTextImage ?? storyboardFirstShotImage;
 
     return {
       cardId,
@@ -933,11 +963,11 @@ export function LoomCanvasCardInlinePreview({
   const showStaticHtmlThumb =
     (resolved.kind === "webpage" || resolved.kind === "presentation") && Boolean(mediaUrl);
   const showSketchThumb = resolved.kind === "sketch" && Boolean(mediaUrl || resolved.thumbnailUrl);
-  const showTextImageThumb =
-    resolved.kind === "text" &&
+  const showDirectImageThumb =
+    (resolved.kind === "text" || resolved.kind === "storyboard") &&
     Boolean(resolved.thumbnailUrl) &&
     failedMediaUrl !== resolved.thumbnailUrl;
-  const showTextPaperThumb = resolved.kind === "text" && !showTextImageThumb;
+  const showTextPaperThumb = resolved.kind === "text" && !showDirectImageThumb;
 
   return (
     <button
@@ -952,6 +982,7 @@ export function LoomCanvasCardInlinePreview({
         <StaticHtmlThumb
           cacheKey={`chat:${effectiveAgentId ?? ""}:${cardRef.cardId}:${mediaUrl}@${resolved.cacheVersion ?? "0"}`}
           sourceUrl={mediaUrl}
+          cachedThumbnailUrl={resolved.thumbnailUrl}
           isPresentation={resolved.kind === "presentation"}
           className={`block size-14 shrink-0 overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-foreground/5 [&_img]:size-full [&_img]:object-cover ${
             resolved.kind === "presentation" ? "[&_img]:object-center" : "[&_img]:object-top"
@@ -971,7 +1002,7 @@ export function LoomCanvasCardInlinePreview({
           alt={accessibleTitle}
           fallback={<KindIcon className="size-5" aria-hidden="true" />}
         />
-      ) : showTextImageThumb && resolved.thumbnailUrl ? (
+      ) : showDirectImageThumb && resolved.thumbnailUrl ? (
         <span className="block size-14 shrink-0 overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-foreground/5">
           <img
             src={resolved.thumbnailUrl}
