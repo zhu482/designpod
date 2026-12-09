@@ -1021,6 +1021,12 @@ export interface LoomCanvasArtifactJob {
   readonly phase?: "planning" | "generating" | "saving" | "done" | "failed";
   readonly detail?: string;
   readonly error?: string;
+  readonly streamRevision?: number;
+  readonly streamHtml?: string;
+  readonly streamImageSlots?: Readonly<Record<string, string>>;
+  readonly polishPhase?: "working" | "done" | "clear";
+  readonly polishDetail?: string;
+  readonly polishRevised?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -1195,13 +1201,14 @@ export const loomCanvasAiApi = {
       maxConsecutiveErrors?: number;
       signal?: AbortSignal;
     },
-  ): Promise<{ outputPath: string }> => {
-    const pollIntervalMs = options?.pollIntervalMs ?? 1_500;
+  ): Promise<{ outputPath: string; job: LoomCanvasArtifactJob }> => {
+    const pollIntervalMs = options?.pollIntervalMs ?? 450;
     const maxWaitMs = options?.maxWaitMs ?? 600_000;
     const maxConsecutiveErrors = options?.maxConsecutiveErrors ?? 5;
     const deadline = Date.now() + maxWaitMs;
     let consecutiveErrors = 0;
     let lastDetail: string | undefined;
+    let lastStreamRevision: number | undefined;
 
     while (Date.now() < deadline) {
       if (options?.signal?.aborted) {
@@ -1211,12 +1218,16 @@ export const loomCanvasAiApi = {
         const { job } = await loomCanvasAiApi.getGenerateArtifactJob(agentId, jobId);
         consecutiveErrors = 0;
         if (job.status === "running") {
-          if (job.detail && job.detail !== lastDetail) {
-            lastDetail = job.detail;
+          const detailChanged = Boolean(job.detail && job.detail !== lastDetail);
+          const streamChanged =
+            job.streamRevision !== undefined && job.streamRevision !== lastStreamRevision;
+          if (detailChanged || streamChanged) {
+            if (job.detail) lastDetail = job.detail;
+            if (job.streamRevision !== undefined) lastStreamRevision = job.streamRevision;
             options?.onProgress?.(job);
           }
         } else if (job.status === "succeeded") {
-          return { outputPath: job.outputPath };
+          return { outputPath: job.outputPath, job };
         } else if (job.status === "failed") {
           throw new Error(job.error || t`Generation failed. Try again.`);
         }

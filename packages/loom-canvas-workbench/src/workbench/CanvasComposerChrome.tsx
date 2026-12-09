@@ -78,6 +78,23 @@ export function openCanvasProjectAssets() {
   emitLoomCanvasEvent('loom:toggle-project-assets');
 }
 
+/**
+ * Returns true when this card is the sole active canvas selection owner
+ * (or when rendered standalone without CanvasComposerFocusProvider).
+ */
+export function useIsCanvasComposerOwner(ownerId: string): boolean {
+  const focusStore = React.useContext(CanvasComposerFocusContext);
+  const subscribeOwner = React.useCallback(
+    (notify: () => void) => (focusStore ? focusStore.subscribe(ownerId, notify) : () => {}),
+    [focusStore, ownerId],
+  );
+  return React.useSyncExternalStore(
+    subscribeOwner,
+    () => !focusStore || focusStore.activeOwnerId === ownerId,
+    () => true,
+  );
+}
+
 export function CanvasComposerShell({
   expanded,
   className = '',
@@ -90,16 +107,7 @@ export function CanvasComposerShell({
   onSubmit,
   ...props
 }: CanvasComposerShellProps) {
-  const focusStore = React.useContext(CanvasComposerFocusContext);
-  const subscribeOwner = React.useCallback(
-    (notify: () => void) => (focusStore ? focusStore.subscribe(ownerId, notify) : () => {}),
-    [focusStore, ownerId],
-  );
-  const isOwnerActive = React.useSyncExternalStore(
-    subscribeOwner,
-    () => !focusStore || focusStore.activeOwnerId === ownerId,
-    () => true,
-  );
+  const isOwnerActive = useIsCanvasComposerOwner(ownerId);
   // The composer belongs to the node's canvas coordinates. CSS anchors it
   // below its owner; viewport clamping would move it over the card at edges.
   if (!isOwnerActive) return null;

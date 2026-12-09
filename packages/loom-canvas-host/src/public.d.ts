@@ -162,6 +162,8 @@ export interface LoomWebSavedDetail {
   agentId: string;
   path: string;
   savedAt: number;
+  mtimeMs?: number;
+  reloadIframe?: boolean;
 }
 
 export interface LoomWebSelectionContext {
@@ -244,6 +246,8 @@ export interface LoomPresentationSavedDetail {
   agentId: string;
   path: string;
   savedAt: number;
+  mtimeMs?: number;
+  reloadIframe?: boolean;
 }
 
 export interface LoomPresentationSlide {

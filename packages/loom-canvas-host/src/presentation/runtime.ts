@@ -24,6 +24,8 @@ export interface LoomPresentationSavedDetail {
   agentId: string;
   path: string;
   savedAt: number;
+  mtimeMs?: number;
+  reloadIframe?: boolean;
 }
 
 export function dispatchPresentationSaved(detail: LoomPresentationSavedDetail): void {

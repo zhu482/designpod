@@ -1676,6 +1676,94 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         writePersistedPendingArtifactJobs(targetAgentId, targetProjectId, remaining);
       };
 
+      const cardId = entry.binding.nodeId;
+      const seenSlots = new Set<string>();
+      let lastStreamedHtml = "";
+
+      const watchAsyncPolish = (outputPath: string, initialPolishDetail?: string) => {
+        if (!cardId) return;
+        emitLoomCanvasEvent("loom:canvas-refresh-now", {
+          phase: "streaming",
+          nodeIds: [cardId],
+          streamPatch: {
+            cardId,
+            polishPhase: "working",
+            statusText: initialPolishDetail || t`Polishing visual details…`,
+          },
+        });
+        void (async () => {
+          const maxTicks = 45; // ~90s upper bound, completely non-blocking after v1 is already live
+          for (let tick = 0; tick < maxTicks; tick += 1) {
+            await new Promise<void>((r) => setTimeout(r, 2_000));
+            try {
+              const { job } = await loomCanvasAiApi.getGenerateArtifactJob(
+                targetAgentId,
+                entry.jobId,
+              );
+              if (job.polishPhase === "working") {
+                if (job.polishDetail) {
+                  emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                    phase: "streaming",
+                    nodeIds: [cardId],
+                    streamPatch: {
+                      cardId,
+                      polishPhase: "working",
+                      statusText: job.polishDetail,
+                    },
+                  });
+                }
+                continue;
+              }
+              if (job.polishPhase === "done" && job.polishRevised) {
+                emitLoomCanvasEvent(
+                  entry.binding.format === "presentation"
+                    ? "loom:presentation-saved"
+                    : "loom:webpage-saved",
+                  { agentId: targetAgentId, path: outputPath },
+                );
+                emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                  phase: "streaming",
+                  nodeIds: [cardId],
+                  streamPatch: {
+                    cardId,
+                    polishPhase: "done",
+                    statusText: job.polishDetail || t`Visual details polished`,
+                  },
+                });
+              } else {
+                emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                  phase: "streaming",
+                  nodeIds: [cardId],
+                  streamPatch: {
+                    cardId,
+                    polishPhase: "clear",
+                  },
+                });
+              }
+              return;
+            } catch {
+              emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                phase: "streaming",
+                nodeIds: [cardId],
+                streamPatch: {
+                  cardId,
+                  polishPhase: "clear",
+                },
+              });
+              return;
+            }
+          }
+          emitLoomCanvasEvent("loom:canvas-refresh-now", {
+            phase: "streaming",
+            nodeIds: [cardId],
+            streamPatch: {
+              cardId,
+              polishPhase: "clear",
+            },
+          });
+        })();
+      };
+
       void loomCanvasAiApi
         .pollGenerateArtifactJob(targetAgentId, entry.jobId, {
           onProgress: (job) => {
@@ -1688,9 +1776,37 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                 detail: job.detail || initialDetail,
               },
             ]);
+            if (cardId) {
+              if (job.streamHtml && job.streamHtml !== lastStreamedHtml) {
+                lastStreamedHtml = job.streamHtml;
+                emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                  phase: "streaming",
+                  nodeIds: [cardId],
+                  streamPatch: {
+                    cardId,
+                    html: job.streamHtml,
+                    statusText: job.detail || initialDetail,
+                  },
+                });
+              }
+              if (job.streamImageSlots) {
+                for (const [slot, url] of Object.entries(job.streamImageSlots)) {
+                  if (!url || seenSlots.has(slot)) continue;
+                  seenSlots.add(slot);
+                  emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                    phase: "streaming",
+                    nodeIds: [cardId],
+                    streamPatch: {
+                      cardId,
+                      imageSlot: { slot, url },
+                    },
+                  });
+                }
+              }
+            }
           },
         })
-        .then(({ outputPath }) => {
+        .then(({ outputPath, job }) => {
           clearPersisted();
           setArtifactGenerationProgress((prev) =>
             prev.filter((item) => item.binding.requestId !== entry.binding.requestId),
@@ -1704,18 +1820,33 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
               outputPath,
             },
           ]);
+          if (cardId) {
+            emitLoomCanvasEvent("loom:canvas-refresh-now", {
+              phase: "updated",
+              nodeIds: [cardId],
+            });
+          }
           emitLoomCanvasEvent(
             entry.binding.format === "presentation"
               ? "loom:presentation-saved"
               : "loom:webpage-saved",
-            { path: outputPath },
+            { agentId: targetAgentId, path: outputPath },
           );
+          if (job.polishPhase === "working") {
+            watchAsyncPolish(outputPath, job.polishDetail);
+          }
           onProjectsMutatedRef.current?.();
         })
         .catch((err) => {
           clearPersisted();
           const message =
             err instanceof Error ? err.message : t`Background generation failed. Please retry.`;
+          if (cardId) {
+            emitLoomCanvasEvent("loom:canvas-refresh-now", {
+              phase: "failed",
+              nodeIds: [cardId],
+            });
+          }
           setArtifactGenerationProgress((prev) =>
             prev.filter((item) => item.binding.requestId !== entry.binding.requestId),
           );

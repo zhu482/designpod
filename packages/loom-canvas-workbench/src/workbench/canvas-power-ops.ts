@@ -35,6 +35,12 @@ export interface SmartSnapResult {
   readonly guides: CanvasAlignmentGuide[];
 }
 
+export interface GroupSmartSnapResult {
+  readonly dx: number;
+  readonly dy: number;
+  readonly guides: CanvasAlignmentGuide[];
+}
+
 export interface LineageHighlightResult {
   readonly upstreamNodeIds: ReadonlySet<string>;
   readonly downstreamNodeIds: ReadonlySet<string>;
@@ -274,6 +280,43 @@ export function computeSmartAlignmentGuides(
   }
 
   return { snappedX, snappedY, guides };
+}
+
+/**
+ * Computes magnetic alignment guides and uniform `(dx, dy)` delta for one or more moving cards
+ * using their union bounding box against unselected neighbors.
+ */
+export function computeGroupSmartAlignmentGuides(
+  movingBoxes: readonly CanvasNodeBox[],
+  otherBoxes: readonly CanvasNodeBox[],
+  threshold = 7,
+): GroupSmartSnapResult {
+  if (movingBoxes.length === 0 || otherBoxes.length === 0) {
+    return { dx: 0, dy: 0, guides: [] };
+  }
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const box of movingBoxes) {
+    if (box.x < minX) minX = box.x;
+    if (box.y < minY) minY = box.y;
+    if (box.x + box.width > maxX) maxX = box.x + box.width;
+    if (box.y + box.height > maxY) maxY = box.y + box.height;
+  }
+  const groupBox: CanvasNodeBox = {
+    id: '__selection_group__',
+    x: minX,
+    y: minY,
+    width: Math.max(0, maxX - minX),
+    height: Math.max(0, maxY - minY),
+  };
+  const snap = computeSmartAlignmentGuides(groupBox, otherBoxes, threshold);
+  return {
+    dx: snap.snappedX - groupBox.x,
+    dy: snap.snappedY - groupBox.y,
+    guides: snap.guides,
+  };
 }
 
 export function computeLineageHighlight(

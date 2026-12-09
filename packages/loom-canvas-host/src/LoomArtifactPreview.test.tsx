@@ -13,6 +13,7 @@ vi.mock("./whiteboard", () => ({
   renderWhiteboardEnvelopeFallbackDataUrl: () => null,
 }));
 
+import { dispatchWebPageSaved } from "./webpage";
 import { createLoomCanvasUiHost } from "./LoomCanvasUiHost";
 import type { LoomCanvasBackend } from "./types";
 
@@ -74,18 +75,25 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       });
     };
 
-    // 1. Unselected card at zoomed-in detail=true mounts static <img> and ZERO <iframe>s
+    // 1. Unselected card at zoomed-in detail=true mounts static <img> (top-left full-width, never cropped) and ZERO <iframe>s
     renderWith({ active: false, detail: true, nearby: true });
-    expect(hostEl?.querySelector("img")).not.toBeNull();
+    const staticImg = hostEl?.querySelector("img");
+    expect(staticImg).not.toBeNull();
+    expect(staticImg?.style.width).toBe("100%");
+    expect(staticImg?.style.height).toBe("auto");
+    expect(staticImg?.style.objectFit).not.toBe("cover");
     expect(hostEl?.querySelector("iframe")).toBeNull();
 
-    // 2. Selecting the card wakes the live <iframe> after the 160ms drag-settle delay
+    // 2. Selecting the card wakes the live <iframe> after the 160ms drag-settle delay with 1440x900 desktop viewport
     renderWith({ active: true, detail: true, nearby: true });
     expect(hostEl?.querySelector("iframe")).toBeNull();
     act(() => {
       vi.advanceTimersByTime(180);
     });
-    expect(hostEl?.querySelector("iframe")).not.toBeNull();
+    const liveIframe = hostEl?.querySelector("iframe");
+    expect(liveIframe).not.toBeNull();
+    expect(liveIframe?.style.width).toBe("1440px");
+    expect(liveIframe?.style.height).toBe("900px");
     // Static image stays underneath until iframe onLoad to prevent white flash
     expect(hostEl?.querySelector("img")).not.toBeNull();
 
@@ -100,5 +108,231 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
       img?.dispatchEvent(new Event("error"));
     });
     expect(hostEl?.querySelector("iframe")).not.toBeNull();
+  });
+
+  it("reveals the live iframe immediately (opacity 1) when static screenshot has not finished rendering yet, preventing post-generation white screens", () => {
+    const clientWidthSpy = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(600);
+    const clientHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockReturnValue(800);
+
+    try {
+      const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+        agentId: "bot-1",
+        locale: "zh-CN",
+      });
+      const renderPreview = uiHost.renderArtifactPreview!;
+
+      const renderCard = (props: { active: boolean; src: string }) => {
+        act(() => {
+          root?.render(
+            <div style={{ width: 600, height: 800 }}>
+              {renderPreview({
+                src: props.src,
+                title: "Fresh Webpage",
+                presentation: false,
+                detail: true,
+                nearby: true,
+                active: props.active,
+                viewportWidth: 1440,
+                allowPointerEvents: false,
+                onFrameReady: vi.fn(),
+              })}
+            </div>,
+          );
+        });
+      };
+
+      // Case A: Brand-new webpage just finished generating — server thumbnail <img> has NOT loaded yet.
+      renderCard({
+        active: true,
+        src: "/api/loom/files/agent/bot-1/outputs/pages/fresh-page.html?v=1",
+      });
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+      const freshIframe = hostEl?.querySelector("iframe");
+      expect(freshIframe).not.toBeNull();
+      // Even before iframe.onLoad fires, iframe MUST be opacity 1 so user sees progressive HTML paint instead of a white box.
+      expect(freshIframe?.style.opacity).toBe("1");
+
+      // If the background thumbnail finishes loading mid-flight, the already-visible iframe MUST NOT flicker back to opacity 0.
+      const bgImg = hostEl?.querySelector("img");
+      act(() => {
+        bgImg?.dispatchEvent(new Event("load"));
+      });
+      expect(hostEl?.querySelector("iframe")?.style.opacity).toBe("1");
+
+      // Case B: Existing card whose static screenshot HAS already decoded stays smoothly cross-faded until iframe.onLoad.
+      renderCard({
+        active: false,
+        src: "/api/loom/files/agent/bot-1/outputs/pages/cached-page.html?v=1",
+      });
+      const cachedImg = hostEl?.querySelector("img");
+      expect(cachedImg).not.toBeNull();
+      act(() => {
+        cachedImg?.dispatchEvent(new Event("load"));
+      });
+      renderCard({
+        active: true,
+        src: "/api/loom/files/agent/bot-1/outputs/pages/cached-page.html?v=1",
+      });
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+      const cachedIframe = hostEl?.querySelector("iframe");
+      expect(cachedIframe).not.toBeNull();
+      expect(cachedIframe?.style.opacity).toBe("0");
+      act(() => {
+        cachedIframe?.dispatchEvent(new Event("load"));
+      });
+      expect(hostEl?.querySelector("iframe")?.style.opacity).toBe("1");
+    } finally {
+      clientWidthSpy.mockRestore();
+      clientHeightSpy.mockRestore();
+    }
+  });
+
+  it("double-buffers thumbnail updates on LOOM_WEB_SAVED_EVENT (reloadIframe=false keeps live iframe intact and swaps seamlessly)", () => {
+    const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+      agentId: "bot-1",
+      locale: "zh-CN",
+    });
+    const renderPreview = uiHost.renderArtifactPreview!;
+
+    const renderCard = (active: boolean) => {
+      act(() => {
+        root?.render(
+          <div style={{ width: 600, height: 800 }}>
+            {renderPreview({
+              src: "/api/loom/files/agent/bot-1/outputs/pages/live-edit.html?live=1",
+              title: "Live Edit Page",
+              presentation: false,
+              detail: true,
+              nearby: true,
+              active,
+              viewportWidth: 1440,
+              allowPointerEvents: false,
+              onFrameReady: vi.fn(),
+            })}
+          </div>,
+        );
+      });
+    };
+
+    // 1. Initial unselected load completes
+    renderCard(false);
+    const initialImg = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+    expect(initialImg).not.toBeNull();
+    const initialThumbSrc = initialImg?.getAttribute("src") ?? "";
+    expect(initialThumbSrc).toContain("rev=0");
+    act(() => {
+      initialImg?.dispatchEvent(new Event("load"));
+    });
+
+    // 2. User selects card -> wakes live iframe
+    renderCard(true);
+    act(() => {
+      vi.advanceTimersByTime(180);
+    });
+    const iframe = hostEl?.querySelector("iframe");
+    expect(iframe).not.toBeNull();
+    const iframeSrcBefore = iframe?.getAttribute("src");
+    act(() => {
+      iframe?.dispatchEvent(new Event("load"));
+    });
+
+    // 3. Inline DOM edit saves HTML (reloadIframe: false)
+    act(() => {
+      dispatchWebPageSaved({
+        agentId: "bot-1",
+        path: "outputs/pages/live-edit.html",
+        savedAt: Date.now(),
+        mtimeMs: 1796812000123,
+        reloadIframe: false,
+      });
+    });
+
+    // Live iframe URL must NOT reload when reloadIframe=false!
+    expect(hostEl?.querySelector("iframe")?.getAttribute("src")).toBe(iframeSrcBefore);
+
+    // Hidden preload image immediately requests updated mtime thumbnail while card is still selected
+    const preloadImg = hostEl?.querySelector<HTMLImageElement>('img[data-thumb-preload="true"]');
+    expect(preloadImg).not.toBeNull();
+    const nextThumbSrc = preloadImg?.getAttribute("src") ?? "";
+    expect(nextThumbSrc).not.toBe(initialThumbSrc);
+    expect(nextThumbSrc).toContain("m=1796812000123");
+
+    // Deselect before preload finishes -> previous thumbnail stays displayed with zero fallback cover flash!
+    renderCard(false);
+    expect(hostEl?.querySelector(".canvas-artifact-cover")).toBeNull();
+    expect(
+      hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])")?.getAttribute("src"),
+    ).toBe(initialThumbSrc);
+
+    // Preload finishes -> primary image seamlessly swaps to updated thumbnail
+    const stillPreloading = hostEl?.querySelector<HTMLImageElement>('img[data-thumb-preload="true"]');
+    expect(stillPreloading).not.toBeNull();
+    act(() => {
+      stillPreloading?.dispatchEvent(new Event("load"));
+    });
+    expect(
+      hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])")?.getAttribute("src"),
+    ).toBe(nextThumbSrc);
+    expect(hostEl?.querySelector('img[data-thumb-preload="true"]')).toBeNull();
+  });
+
+  it("retries initial thumbnail load with backoff without permanent null poisoning", () => {
+    const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+      agentId: "bot-1",
+      locale: "zh-CN",
+    });
+    const renderPreview = uiHost.renderArtifactPreview!;
+
+    act(() => {
+      root?.render(
+        <div style={{ width: 600, height: 800 }}>
+          {renderPreview({
+            src: "/api/loom/files/agent/bot-1/outputs/pages/retry-page.html?live=1",
+            title: "Retry Page",
+            presentation: false,
+            detail: false,
+            nearby: true,
+            active: false,
+            viewportWidth: 1440,
+            allowPointerEvents: false,
+            onFrameReady: vi.fn(),
+          })}
+        </div>,
+      );
+    });
+
+    const firstImg = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+    expect(firstImg).not.toBeNull();
+    expect(firstImg?.getAttribute("src")).not.toContain("try=");
+
+    // Transient 503/error -> cover appears temporarily while retry timer ticks
+    act(() => {
+      firstImg?.dispatchEvent(new Event("error"));
+    });
+    expect(hostEl?.querySelector(".canvas-artifact-cover")).not.toBeNull();
+
+    // After 1500ms backoff -> self-heals with try=1
+    act(() => {
+      vi.advanceTimersByTime(1550);
+    });
+    const retryImg = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+    expect(retryImg).not.toBeNull();
+    expect(retryImg?.getAttribute("src")).toContain("try=1");
+
+    act(() => {
+      retryImg?.dispatchEvent(new Event("load"));
+    });
+    expect(hostEl?.querySelector(".canvas-artifact-cover")).toBeNull();
+    expect(
+      hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])")?.style.opacity,
+    ).toBe("1");
   });
 });

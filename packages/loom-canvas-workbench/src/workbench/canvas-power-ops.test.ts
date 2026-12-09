@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeAlignedNodePositions, type CanvasNodeBox } from "./canvas-power-ops";
+import type { CanvasNodeBox } from "./canvas-power-ops";
+import { computeAlignedNodePositions, computeGroupSmartAlignmentGuides } from "./canvas-power-ops";
 
 describe("computeAlignedNodePositions arrange modes (grid / row / column)", () => {
   const boxes: CanvasNodeBox[] = [
@@ -36,5 +37,48 @@ describe("computeAlignedNodePositions arrange modes (grid / row / column)", () =
       { id: "a", x: 100, y: 304 },
       { id: "c", x: 100, y: 478 },
     ]);
+  });
+});
+
+describe("computeGroupSmartAlignmentGuides", () => {
+  it("snaps a multi-selection union bounding box to nearby neighbors and produces alignment guides", () => {
+    const moving: CanvasNodeBox[] = [
+      { id: "m1", x: 204, y: 100, width: 100, height: 80 },
+      { id: "m2", x: 340, y: 203, width: 120, height: 100 },
+    ];
+    // Union box of moving: x=204..460 (w=256), y=100..303 (h=203)
+    const others: CanvasNodeBox[] = [
+      { id: "o1", x: 200, y: 420, width: 180, height: 100 }, // left x=200 (dx=-4)
+      { id: "o2", x: 600, y: 105, width: 160, height: 120 }, // top y=105 (dy=+5)
+    ];
+
+    const snap = computeGroupSmartAlignmentGuides(moving, others, 7);
+    expect(snap.dx).toBe(-4);
+    expect(snap.dy).toBe(5);
+    expect(snap.guides).toHaveLength(2);
+    expect(snap.guides.map((g) => g.orientation)).toEqual(["vertical", "horizontal"]);
+  });
+
+  it("handles single box snap and returns zero delta when outside threshold or neighbors are empty", () => {
+    const single: CanvasNodeBox[] = [{ id: "m1", x: 103, y: 200, width: 100, height: 100 }];
+    const neighbor: CanvasNodeBox[] = [{ id: "o1", x: 100, y: 400, width: 100, height: 100 }];
+    expect(computeGroupSmartAlignmentGuides(single, neighbor, 7)).toMatchObject({
+      dx: -3,
+      dy: 0,
+    });
+
+    expect(
+      computeGroupSmartAlignmentGuides(
+        [{ id: "m1", x: 900, y: 900, width: 100, height: 100 }],
+        neighbor,
+        7,
+      ),
+    ).toEqual({ dx: 0, dy: 0, guides: [] });
+
+    expect(computeGroupSmartAlignmentGuides(single, [], 7)).toEqual({
+      dx: 0,
+      dy: 0,
+      guides: [],
+    });
   });
 });

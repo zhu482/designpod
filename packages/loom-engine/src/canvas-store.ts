@@ -4112,8 +4112,20 @@ export class LoomCanvasStore {
       sourceClientId?: string;
     }) => void
   >();
+  private readonly fileWrittenListeners = new Set<
+    (event: { agentId: string; path: string; mtimeMs: number; size: number }) => void
+  >();
 
   constructor(private readonly resolveWorkspacePath: (agentId: string) => string | null) {}
+
+  onFileWritten(
+    listener: (event: { agentId: string; path: string; mtimeMs: number; size: number }) => void,
+  ): () => void {
+    this.fileWrittenListeners.add(listener);
+    return () => {
+      this.fileWrittenListeners.delete(listener);
+    };
+  }
 
   onChanged(
     listener: (event: {
@@ -4687,7 +4699,7 @@ export class LoomCanvasStore {
   getThumbnailFileName(relPath: string, mtimeMs: number, variant?: string): string {
     const clean = sanitizeWorkspaceRelativePath(relPath) ?? relPath.replaceAll("\\", "/");
     const cleanVariant = variant?.trim() ? `::${variant.trim()}` : "";
-    const hash = createHash("sha1").update(`${clean}${cleanVariant}`).digest("hex").slice(0, 16);
+    const hash = createHash("sha1").update(`v2::${clean}${cleanVariant}`).digest("hex").slice(0, 16);
     const stamp = Math.max(0, Math.floor(Number.isFinite(mtimeMs) ? mtimeMs : 0));
     return `${hash}-${stamp}.jpg`;
   }
@@ -4807,6 +4819,21 @@ export class LoomCanvasStore {
     await rename(tmp, target);
     const info = await stat(target);
     this.notifyChanged(input.agentId);
+    if (this.fileWrittenListeners.size > 0) {
+      const event = {
+        agentId: input.agentId,
+        path: cleanRel,
+        mtimeMs: info.mtimeMs,
+        size: info.size,
+      };
+      for (const listener of this.fileWrittenListeners) {
+        try {
+          listener(event);
+        } catch {
+          // Listener errors must never break file persistence.
+        }
+      }
+    }
     return {
       path: cleanRel,
       size: info.size,

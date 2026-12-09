@@ -26,6 +26,9 @@ export interface LoomWebSavedDetail {
   agentId: string;
   path: string;
   savedAt: number;
+  mtimeMs?: number;
+  /** Defaults to `true`. Set `false` for in-canvas DOM edits that already mutated the live iframe. */
+  reloadIframe?: boolean;
 }
 
 export function dispatchWebPageSaved(detail: LoomWebSavedDetail): void {

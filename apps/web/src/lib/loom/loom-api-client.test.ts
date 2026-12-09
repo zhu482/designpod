@@ -205,11 +205,96 @@ describe("loomCanvasAiApi.generateText", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     const result = await pending;
 
-    expect(result).toEqual({ outputPath: "outputs/pages/canvas-web-1.html" });
+    expect(result).toMatchObject({ outputPath: "outputs/pages/canvas-web-1.html" });
+    expect(result.job.status).toBe("succeeded");
     expect(onProgress).toHaveBeenCalledWith(
       expect.objectContaining({ detail: "正在编写网页布局与交互代码…" }),
     );
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("invokes onProgress on every streamRevision change even when detail text is unchanged", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            job: {
+              id: "art-stream-1",
+              agentId: "agent-1",
+              format: "html",
+              outputPath: "outputs/pages/stream-1.html",
+              status: "running",
+              phase: "generating",
+              detail: "正在设计生成…",
+              streamRevision: 1,
+              streamHtml:
+                "<!DOCTYPE html><html><head><style>body{}</style></head><body><h1>Step 1</h1>",
+              createdAt: "2026-12-02T10:00:00.000Z",
+              updatedAt: "2026-12-02T10:00:01.000Z",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            job: {
+              id: "art-stream-1",
+              agentId: "agent-1",
+              format: "html",
+              outputPath: "outputs/pages/stream-1.html",
+              status: "running",
+              phase: "generating",
+              detail: "正在设计生成…",
+              streamRevision: 2,
+              streamHtml:
+                "<!DOCTYPE html><html><head><style>body{}</style></head><body><h1>Step 1</h1><section>Step 2</section>",
+              streamImageSlots: { "stream-slot-1": "/api/loom/files/agent/agent-1/img.png" },
+              createdAt: "2026-12-02T10:00:00.000Z",
+              updatedAt: "2026-12-02T10:00:02.000Z",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            job: {
+              id: "art-stream-1",
+              agentId: "agent-1",
+              format: "html",
+              outputPath: "outputs/pages/stream-1.html",
+              status: "succeeded",
+              phase: "done",
+              polishPhase: "working",
+              polishDetail: "正在视觉自检…",
+              createdAt: "2026-12-02T10:00:00.000Z",
+              updatedAt: "2026-12-02T10:00:03.000Z",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const progressUpdates: Array<{ streamRevision?: number; streamHtml?: string }> = [];
+    const pending = loomCanvasAiApi.pollGenerateArtifactJob("agent-1", "art-stream-1", {
+      onProgress: (j) =>
+        progressUpdates.push({ streamRevision: j.streamRevision, streamHtml: j.streamHtml }),
+    });
+    await vi.advanceTimersByTimeAsync(1_500);
+    const result = await pending;
+
+    expect(result.outputPath).toBe("outputs/pages/stream-1.html");
+    expect(result.job.polishPhase).toBe("working");
+    expect(progressUpdates).toHaveLength(2);
+    expect(progressUpdates[0]?.streamRevision).toBe(1);
+    expect(progressUpdates[1]?.streamRevision).toBe(2);
+    expect(progressUpdates[1]?.streamHtml).toContain("Step 2");
   });
 
   it("surfaces backend artifact job errors cleanly", async () => {

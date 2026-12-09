@@ -92,6 +92,50 @@ function rgbToHex(color: string): string {
   return `#${toHex(match[1]!)}${toHex(match[2]!)}${toHex(match[3]!)}`.toUpperCase();
 }
 
+export type OverlayFrameTransform = {
+  offsetX: number;
+  offsetY: number;
+  localScale: number;
+  frameRect: DOMRect | { left: number; top: number; width: number; height: number } | null;
+  frameScale: number;
+};
+
+/**
+ * Computes the coordinate transform between the editor's overlay div (card coordinates)
+ * and the scaled preview `<iframe>` inside `.basic-output-frame`.
+ * Measuring both rects at runtime absorbs frame border offsets (1px), canvas zoom,
+ * and stale `node.width` props so hit-testing and highlight boxes stay exact inverses.
+ */
+export function computeOverlayFrameTransform(
+  overlayEl: Pick<HTMLElement, "getBoundingClientRect" | "clientWidth" | "clientHeight"> | null,
+  frameEl: Pick<HTMLIFrameElement, "getBoundingClientRect" | "clientWidth"> | null,
+  viewportWidth: number,
+  fallbackCardWidth: number,
+): OverlayFrameTransform {
+  const safeViewportWidth = Math.max(1, viewportWidth);
+  if (overlayEl && frameEl && overlayEl.clientWidth > 0 && overlayEl.clientHeight > 0) {
+    const overlayRect = overlayEl.getBoundingClientRect();
+    const frameRect = frameEl.getBoundingClientRect();
+    if (overlayRect.width > 0 && overlayRect.height > 0 && frameRect.width > 0) {
+      const zoomX = overlayRect.width / overlayEl.clientWidth;
+      const zoomY = overlayRect.height / overlayEl.clientHeight;
+      const iframeCssWidth = frameEl.clientWidth > 0 ? frameEl.clientWidth : safeViewportWidth;
+      const frameScale = frameRect.width / Math.max(1, iframeCssWidth);
+      const localScale = frameScale / Math.max(1e-6, zoomX);
+      const offsetX = (frameRect.left - overlayRect.left) / Math.max(1e-6, zoomX);
+      const offsetY = (frameRect.top - overlayRect.top) / Math.max(1e-6, zoomY);
+      return { offsetX, offsetY, localScale, frameRect, frameScale };
+    }
+  }
+  return {
+    offsetX: 0,
+    offsetY: 0,
+    localScale: fallbackCardWidth / safeViewportWidth,
+    frameRect: null,
+    frameScale: 0,
+  };
+}
+
 export function WebpageDirectEditor({
   active,
   mode,
@@ -145,8 +189,6 @@ export function WebpageDirectEditor({
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const scale = cardWidth / Math.max(1, viewportWidth);
-
   const setEditingTextState = React.useCallback(
     (next: boolean) => {
       setEditingText(next);
@@ -155,17 +197,29 @@ export function WebpageDirectEditor({
     [onEditingTextChange],
   );
 
+  const getFrameTransform = React.useCallback(
+    () =>
+      computeOverlayFrameTransform(
+        overlayRef.current,
+        frameRef.current,
+        viewportWidth,
+        cardWidth,
+      ),
+    [cardWidth, frameRef, viewportWidth],
+  );
+
   const measureBox = React.useCallback(
     (el: Element): ElementBox => {
       const rect = el.getBoundingClientRect();
+      const tx = getFrameTransform();
       return {
-        left: rect.left * scale,
-        top: rect.top * scale,
-        width: rect.width * scale,
-        height: rect.height * scale,
+        left: tx.offsetX + rect.left * tx.localScale,
+        top: tx.offsetY + rect.top * tx.localScale,
+        width: rect.width * tx.localScale,
+        height: rect.height * tx.localScale,
       };
     },
-    [scale],
+    [getFrameTransform],
   );
 
   const hitTestElement = React.useCallback(
@@ -174,15 +228,23 @@ export function WebpageDirectEditor({
       const doc = frameRef.current?.contentDocument;
       if (!overlay || !doc) return null;
       ensureEditorStyleTag(doc);
-      const rect = overlay.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
-      const ratio = viewportWidth / rect.width;
-      const iframeX = (clientX - rect.left) * ratio;
-      const iframeY = (clientY - rect.top) * ratio;
+      const tx = getFrameTransform();
+      let iframeX: number;
+      let iframeY: number;
+      if (tx.frameRect && tx.frameScale > 0) {
+        iframeX = (clientX - tx.frameRect.left) / tx.frameScale;
+        iframeY = (clientY - tx.frameRect.top) / tx.frameScale;
+      } else {
+        const rect = overlay.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        const ratio = viewportWidth / rect.width;
+        iframeX = (clientX - rect.left) * ratio;
+        iframeY = (clientY - rect.top) * ratio;
+      }
       const raw = doc.elementFromPoint(iframeX, iframeY);
       return pickSelectableElement(raw, doc);
     },
-    [frameRef, viewportWidth],
+    [frameRef, getFrameTransform, viewportWidth],
   );
 
   const flashToast = React.useCallback(
@@ -363,6 +425,50 @@ export function WebpageDirectEditor({
     };
   }, [active, mode, editingText, clearSelection, handleDeleteSelected]);
 
+  // Re-measure highlight boxes when card resizes, frame loads, or iframe fonts settle.
+  React.useEffect(() => {
+    if (!active || mode !== "select") return;
+    let cancelled = false;
+    const syncOverlayBoxes = () => {
+      if (cancelled) return;
+      const selectedEl = selectedElRef.current;
+      if (selectedEl && selectedEl.isConnected) {
+        const nextBox = measureBox(selectedEl);
+        setSelected((current) => (current ? { ...current, box: nextBox } : current));
+      }
+      const hoveredEl = hoveredElRef.current;
+      if (hoveredEl && hoveredEl.isConnected) {
+        const nextBox = measureBox(hoveredEl);
+        setHovered((current) => (current ? { ...current, box: nextBox } : current));
+      }
+    };
+
+    syncOverlayBoxes();
+    const overlayEl = overlayRef.current;
+    let observer: ResizeObserver | null = null;
+    if (overlayEl && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(syncOverlayBoxes);
+      observer.observe(overlayEl);
+    }
+
+    const frameEl = frameRef.current;
+    frameEl?.addEventListener("load", syncOverlayBoxes);
+    try {
+      const fontsReady = frameEl?.contentDocument?.fonts?.ready;
+      if (fontsReady) {
+        void fontsReady.then(syncOverlayBoxes).catch(() => undefined);
+      }
+    } catch {
+      /* ignore cross-origin fonts access */
+    }
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      frameEl?.removeEventListener("load", syncOverlayBoxes);
+    };
+  }, [active, mode, cardWidth, cardHeight, viewportWidth, frameRef, measureBox]);
+
   if (!active || mode !== "select") return null;
 
   const elementKindLabel = (kind: WebpageElementAnchor["kind"]) =>
@@ -523,9 +629,10 @@ export function WebpageDirectEditor({
     }
   };
 
+  const effectiveCardHeight = overlayRef.current?.clientHeight || cardHeight;
   const bubbleLeft = selected ? selected.box.left + selected.box.width / 2 : 0;
   const preferAbove = selected
-    ? selected.box.top + selected.box.height + 64 > cardHeight && selected.box.top > 72
+    ? selected.box.top + selected.box.height + 64 > effectiveCardHeight && selected.box.top > 72
     : false;
   const bubbleTop = selected
     ? preferAbove

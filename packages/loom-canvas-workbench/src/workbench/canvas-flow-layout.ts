@@ -9,6 +9,8 @@ import {
   FLOW_COLUMN_GAP_X,
   FLOW_STANDALONE_GAP_X,
   FLOW_STANDALONE_MAX_PER_ROW,
+  packWidescreenBlocks,
+  TALL_MONOLITH_HEIGHT,
 } from '@loom/contracts/canvas-layout';
 
 export type FlowLayoutPosition = { id: string; x: number; y: number };
@@ -64,10 +66,26 @@ export function layoutUnits(nodes: Node[], edges: Edge[]): { nodes: Node[]; edge
       if (gallery.kind === 'shot' || gallery.kind === 'video') add(gallery.storyboardId, node.id);
       else add(node.id, gallery.storyboardId);
     }
-    const data = node.data as { parentId?: string; image?: { parentImageId?: string; parentGroupId?: string; sourceInstanceId?: string } };
+    const data = node.data as {
+      parentId?: string;
+      node?: { storyboardVideoSource?: { storyboardId?: string } };
+      image?: {
+        parentImageId?: string;
+        parentGroupId?: string;
+        sourceInstanceId?: string;
+        cutoutSourceImageId?: string;
+      };
+    };
     add(data?.parentId, node.id);
+    add(data?.node?.storyboardVideoSource?.storyboardId, node.id);
     const image = data?.image;
-    add(image?.parentImageId || image?.parentGroupId || image?.sourceInstanceId, node.id);
+    add(
+      image?.parentImageId
+      || image?.parentGroupId
+      || image?.sourceInstanceId
+      || image?.cutoutSourceImageId,
+      node.id,
+    );
   }
   // Account for unmeasured containers and members extending beyond their frame.
   const units = visible.map(root => {
@@ -247,15 +265,24 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[]): FlowLayoutP
   for (const node of visible) {
     const data = node.data as {
       parentId?: string;
+      node?: { storyboardVideoSource?: { storyboardId?: string } };
       image?: {
         sourceInstanceId?: string | null;
         parentImageId?: string | null;
         parentGroupId?: string | null;
+        cutoutSourceImageId?: string | null;
       };
     } | undefined;
     addArc(data?.parentId, node.id);
+    addArc(data?.node?.storyboardVideoSource?.storyboardId, node.id);
     if (node.type === 'imageAsset') {
-      addArc(data?.image?.parentImageId || data?.image?.parentGroupId || data?.image?.sourceInstanceId, node.id);
+      addArc(
+        data?.image?.parentImageId
+        || data?.image?.parentGroupId
+        || data?.image?.sourceInstanceId
+        || data?.image?.cutoutSourceImageId,
+        node.id,
+      );
     }
   }
 
@@ -289,11 +316,17 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[]): FlowLayoutP
     .filter(component => component.length > 1)
     .sort((a, b) => stableNodeCompare(componentAnchor(a), componentAnchor(b)));
   const orphans = components.flatMap(component => component.length === 1 ? component : []);
-  const positions: FlowLayoutPosition[] = [];
-  let laneTop = ORIGIN_Y;
-  let widestLane = FALLBACK_WIDTH * 3;
 
-  for (const component of connected) {
+  type LocalFlowBlock = {
+    readonly id: string;
+    readonly width: number;
+    readonly height: number;
+    readonly positions: FlowLayoutPosition[];
+  };
+  const blocks: LocalFlowBlock[] = [];
+
+  for (let compIdx = 0; compIdx < connected.length; compIdx += 1) {
+    const component = connected[compIdx]!;
     const ids = new Set(component.map(node => node.id));
     const indegree = new Map(component.map(node => [
       node.id,
@@ -337,62 +370,124 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[]): FlowLayoutP
     }
     const orderedLayers = [...layers.keys()].sort((a, b) => a - b);
     const placedCenterY = new Map<string, number>();
-    let x = ORIGIN_X;
+    const localPositions: FlowLayoutPosition[] = [];
+    let x = 0;
     let laneHeight = 0;
 
     for (const layer of orderedLayers) {
       const group = layers.get(layer)!;
-      // Barycenter ordering: order nodes in layer >= 1 by parents' average placed Y to uncross edges.
-      if (layer === orderedLayers[0]) {
-        group.sort(stableNodeCompare);
-      } else {
-        const barycenter = (node: Node): number => {
-          const parentYs: number[] = [];
-          for (const srcId of incoming.get(node.id) || []) {
-            const py = placedCenterY.get(srcId);
-            if (py !== undefined) parentYs.push(py);
-          }
-          if (!parentYs.length) return Number.POSITIVE_INFINITY;
-          return parentYs.reduce((acc, v) => acc + v, 0) / parentYs.length;
-        };
-        group.sort((a, b) => barycenter(a) - barycenter(b) || stableNodeCompare(a, b));
-      }
+      const isFirstLayer = layer === orderedLayers[0];
+      const monoliths = group.filter(node => sizeOf(node).height >= TALL_MONOLITH_HEIGHT);
+      const compacts = group.filter(node => sizeOf(node).height < TALL_MONOLITH_HEIGHT);
 
-      const width = Math.max(...group.map(node => sizeOf(node).width));
-      // Strict top-aligned spine + left-edge column alignment (Flow-Band Matrix discipline).
-      let y = laneTop;
-      for (const node of group) {
-        const size = sizeOf(node);
-        positions.push({ id: node.id, x, y });
-        placedCenterY.set(node.id, y + size.height / 2);
-        y += size.height + SIBLING_GAP;
+      const sortSubset = (subset: Node[]) => {
+        if (isFirstLayer) {
+          subset.sort(stableNodeCompare);
+        } else {
+          const barycenter = (node: Node): number => {
+            const parentYs: number[] = [];
+            for (const srcId of incoming.get(node.id) || []) {
+              const py = placedCenterY.get(srcId);
+              if (py !== undefined) parentYs.push(py);
+            }
+            if (!parentYs.length) return Number.POSITIVE_INFINITY;
+            return parentYs.reduce((acc, v) => acc + v, 0) / parentYs.length;
+          };
+          subset.sort((a, b) => barycenter(a) - barycenter(b) || stableNodeCompare(a, b));
+        }
+      };
+
+      sortSubset(monoliths);
+      sortSubset(compacts);
+
+      // When a layer mixes tall monoliths (e.g. 10,000px webpages) and compact cards,
+      // split them into side-by-side TOP-ALIGNED sub-columns so the webpage stays top-aligned
+      // at y=0 and compact cards sit cleanly to its right instead of buried underneath.
+      const subColumns: Node[][] =
+        monoliths.length > 0 && compacts.length > 0
+          ? isFirstLayer
+            ? [monoliths, compacts]
+            : [compacts, monoliths]
+          : [monoliths.length > 0 ? monoliths : compacts];
+
+      for (const subCol of subColumns) {
+        const colWidth = Math.max(...subCol.map(node => sizeOf(node).width));
+        let y = 0;
+        for (const node of subCol) {
+          const size = sizeOf(node);
+          localPositions.push({ id: node.id, x, y });
+          placedCenterY.set(node.id, y + size.height / 2);
+          y += size.height + SIBLING_GAP;
+        }
+        const colHeight = subCol.length > 0 ? y - SIBLING_GAP : 0;
+        laneHeight = Math.max(laneHeight, colHeight);
+        x += colWidth + COLUMN_GAP;
       }
-      const colHeight = group.length > 0 ? y - SIBLING_GAP - laneTop : 0;
-      laneHeight = Math.max(laneHeight, colHeight);
-      x += width + COLUMN_GAP;
     }
-    widestLane = Math.max(widestLane, x - COLUMN_GAP - ORIGIN_X);
-    laneTop += laneHeight + LANE_GAP;
+
+    blocks.push({
+      id: `flow-${compIdx}`,
+      width: Math.max(FALLBACK_WIDTH, x - COLUMN_GAP),
+      height: Math.max(FALLBACK_HEIGHT, laneHeight),
+      positions: localPositions,
+    });
   }
 
   if (orphans.length) {
-    let x = ORIGIN_X;
-    let y = laneTop;
+    const localOrphans: FlowLayoutPosition[] = [];
+    const sortedOrphans = orphans.sort(stableNodeCompare);
+    const maxItemWidth = Math.max(...sortedOrphans.map(node => sizeOf(node).width));
+    const maxRowWidth =
+      maxItemWidth >= 900
+        ? Math.max(CREATION_MAX_ROW_WIDTH, maxItemWidth * 2 + ORPHAN_GAP)
+        : CREATION_MAX_ROW_WIDTH;
+    let x = 0;
+    let y = 0;
     let rowHeight = 0;
     let countInRow = 0;
-    const maxRowWidth = Math.max(CREATION_MAX_ROW_WIDTH, widestLane);
-    for (const node of orphans.sort(stableNodeCompare)) {
+    let maxRight = 0;
+    let maxBottom = 0;
+    for (const node of sortedOrphans) {
       const size = sizeOf(node);
-      if (countInRow > 0 && (countInRow >= FLOW_STANDALONE_MAX_PER_ROW || x + size.width > ORIGIN_X + maxRowWidth)) {
-        x = ORIGIN_X;
+      if (countInRow > 0 && (countInRow >= FLOW_STANDALONE_MAX_PER_ROW || x + size.width > maxRowWidth)) {
+        x = 0;
         y += rowHeight + CANVAS_GAP_Y;
         rowHeight = 0;
         countInRow = 0;
       }
-      positions.push({ id: node.id, x, y });
+      localOrphans.push({ id: node.id, x, y });
+      maxRight = Math.max(maxRight, x + size.width);
+      maxBottom = Math.max(maxBottom, y + size.height);
       x += size.width + ORPHAN_GAP;
       rowHeight = Math.max(rowHeight, size.height);
       countInRow += 1;
+    }
+    blocks.push({
+      id: 'orphans',
+      width: maxRight,
+      height: maxBottom,
+      positions: localOrphans,
+    });
+  }
+
+  const blockOffsets = new Map(
+    packWidescreenBlocks(blocks, {
+      originX: ORIGIN_X,
+      originY: ORIGIN_Y,
+      gapY: LANE_GAP,
+    }).map(entry => [entry.id, entry]),
+  );
+
+  const positions: FlowLayoutPosition[] = [];
+  for (const block of blocks) {
+    const offset = blockOffsets.get(block.id);
+    if (!offset) continue;
+    for (const pos of block.positions) {
+      positions.push({
+        id: pos.id,
+        x: Math.round(offset.x + pos.x),
+        y: Math.round(offset.y + pos.y),
+      });
     }
   }
 

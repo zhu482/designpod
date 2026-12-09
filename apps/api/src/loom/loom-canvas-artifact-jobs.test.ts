@@ -355,7 +355,7 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
 
     const passedPrompt = String(runPersonalAssetPrompt.mock.calls[0]?.[1] ?? "");
     expect(passedPrompt).toContain(
-      "[必须严格遵循的设计规范：Ethereal Mist & Sculpted Obsidian Studio]",
+      "[必须严格遵循的用户设计系统规范：Ethereal Mist & Sculpted Obsidian Studio]",
     );
     expect(passedPrompt).toContain("## Materials & Surface Craft");
   });
@@ -367,8 +367,8 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
       outputPath: "outputs/pages/hardware.html",
     });
 
-    expect(prompt).toContain("去 AI 模板化");
-    expect(prompt).toContain("4.5:1");
+    expect(prompt).toMatch(/去 AI 模板化|去 AI 味底线/);
+    expect(prompt).toContain("高对比度");
     expect(prompt).toContain("var(--loom-font-display)");
     expect(prompt).toContain("data-loom-icon");
     expect(prompt).toContain("390px");
@@ -469,8 +469,154 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
 
     const secondPrompt = String(runPersonalAssetPrompt.mock.calls[1]?.[1] ?? "");
     expect(secondPrompt).toContain(
-      "[必须严格遵循的设计规范：Ethereal Mist & Sculpted Obsidian Studio]",
+      "[必须严格遵循的用户设计系统规范：Ethereal Mist & Sculpted Obsidian Studio]",
     );
     expect(secondPrompt).toContain("锁定设计系统");
+  });
+
+  it("runs through the shared streaming kernel with live streamHtml, concurrent image slots, immediate v1 completion, and non-blocking async polish", async () => {
+    const dataDir = makeDataDir();
+    let releaseTail!: () => void;
+    const tailGate = new Promise<void>((resolve) => {
+      releaseTail = resolve;
+    });
+    let releasePolish!: (val: { repaired: boolean; html: string; defectCount: number }) => void;
+    const polishGate = new Promise<{ repaired: boolean; html: string; defectCount: number }>(
+      (resolve) => {
+        releasePolish = resolve;
+      },
+    );
+
+    const runtimeRunMock = vi.fn(async function* () {
+      yield {
+        type: "text" as const,
+        text: [
+          "<!DOCTYPE html><html lang='zh-CN'><head><style>body{margin:0;background:#fff;color:#111;}</style></head><body>",
+          "<header><h1>Streamed Obsidian Hardware</h1></header>",
+          '<section><img data-loom-image-prompt="minimal studio product photo of matte black headphones" data-loom-aspect="16:9" alt="Hero" /><p>Crafted acoustic design with precision anodized aluminum chassis.</p></section>',
+        ].join(""),
+      };
+      await tailGate;
+      yield {
+        type: "text" as const,
+        text: "<footer><p>Footer v1</p></footer></body></html>",
+      };
+      yield { type: "done" as const, text: "" };
+    });
+
+    const generateMock = vi.fn(async () => ({ taskId: "img-task-1" }));
+    const waitForTaskMock = vi.fn(async () => ({
+      status: "done",
+      file: { name: "outputs/images/slot-hero.png" },
+    }));
+
+    const app = new Hono();
+    mountLoomCanvasArtifactJobRoutes(app, {
+      dataDir,
+      sessionActor: async () => ACTOR_A,
+      runtime: { run: runtimeRunMock } as never,
+      resolveModel: async () =>
+        ({
+          provider: "openai",
+          modelId: "gpt-5.4",
+          apiKey: "test-key",
+        }) as never,
+      mediaService: {
+        generate: generateMock,
+        waitForTask: waitForTaskMock,
+        getConfig: async () => ({
+          providers: {
+            openai: { enabled: true, configured: true },
+          },
+        }),
+      } as never,
+      mediaReady: Promise.resolve(),
+      enableStreamSlotsInTests: true,
+      runAsyncPolishOverride: async ({ onPhase }) => {
+        onPhase("polishing");
+        return await polishGate;
+      },
+    });
+
+    const startRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: "生成一个高端声学耳机官网首页",
+        format: "html",
+        outputPath: "outputs/pages/stream-unified.html",
+        cardId: "card-stream-1",
+        title: "声学耳机官网",
+      }),
+    });
+    expect(startRes.status).toBe(202);
+    const { job } = (await startRes.json()) as { job: { id: string } };
+
+    // Mid-stream: streamHtml & concurrent image slot URL MUST be exposed while still running!
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
+      );
+      const body = (await poll.json()) as {
+        job: {
+          status: string;
+          streamRevision?: number;
+          streamHtml?: string;
+          streamImageSlots?: Record<string, string>;
+        };
+      };
+      expect(body.job.status).toBe("running");
+      expect(body.job.streamRevision).toBeGreaterThanOrEqual(1);
+      expect(body.job.streamHtml).toContain("Streamed Obsidian Hardware");
+      expect(body.job.streamImageSlots?.["stream-slot-1"]).toBe(
+        "/api/loom/files/agent/chief/outputs/images/slot-hero.png",
+      );
+    });
+
+    // Release HTML stream tail while polishGate is STILL unresolved:
+    // Job MUST succeed immediately with v1 on disk + polishPhase === "working"!
+    releaseTail();
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
+      );
+      const body = (await poll.json()) as {
+        job: { status: string; phase: string; polishPhase?: string };
+      };
+      expect(body.job.status).toBe("succeeded");
+      expect(body.job.phase).toBe("done");
+      expect(body.job.polishPhase).toBe("working");
+    });
+
+    const writtenFile = join(
+      dataDir,
+      "loom-workspaces",
+      "space-a",
+      "chief",
+      "outputs/pages/stream-unified.html",
+    );
+    const v1Content = readFileSync(writtenFile, "utf8");
+    expect(v1Content).toContain("Streamed Obsidian Hardware");
+    expect(v1Content).toContain("/api/loom/files/agent/chief/outputs/images/slot-hero.png");
+    expect(v1Content).toContain("Footer v1");
+
+    // Now resolve non-blocking async polish: v2 overwrites outputPath & flags polishRevised!
+    releasePolish({
+      repaired: true,
+      html: "<!DOCTYPE html><html><body><h1>Polished v2</h1></body></html>",
+      defectCount: 2,
+    });
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${job.id}`,
+      );
+      const body = (await poll.json()) as {
+        job: { polishPhase?: string; polishRevised?: boolean; polishDetail?: string };
+      };
+      expect(body.job.polishPhase).toBe("done");
+      expect(body.job.polishRevised).toBe(true);
+      expect(body.job.polishDetail).toContain("2");
+    });
+    expect(readFileSync(writtenFile, "utf8")).toContain("Polished v2");
   });
 });

@@ -422,6 +422,8 @@ export type FlowCanvasApi = {
   fitView: () => void;
   /** Selects one node and makes it the sole composer owner once mounted; never moves the viewport. */
   activateNode: (nodeId: string) => boolean;
+  /** Selects one or more nodes once mounted without moving the viewport. */
+  activateNodes: (nodeIds: readonly string[]) => boolean;
   focusNode: (nodeId: string) => boolean;
   focusNodes: (nodeIds: string[]) => boolean;
   sortByConnections: () => void;

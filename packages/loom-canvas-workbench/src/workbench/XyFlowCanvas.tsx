@@ -135,9 +135,9 @@ import { excludedCanvasDownstreamKinds } from "./canvas-node-catalog";
 import type { CanvasAlignMode, CanvasAlignmentGuide, CanvasNodeBox } from "./canvas-power-ops";
 import {
   computeAlignedNodePositions,
+  computeGroupSmartAlignmentGuides,
   computeLineageHighlight,
   computeNudgedPositions,
-  computeSmartAlignmentGuides,
 } from "./canvas-power-ops";
 import { countSourceCardImageTasks } from "./image-generation-lineage";
 import { didParentRebase, fitStoryboardDragBounds } from "./storyboard-drag";
@@ -174,10 +174,14 @@ import {
 } from "./canvas-gpu-drag";
 import type { GroupMemberGeometry } from "./canvas-group-operations";
 import {
+  collectRestoredNodeIds,
   computeLayeredZIndices,
   getNextCycledNodeId,
   isCanvasElementVisible,
   isCanvasShortcutBlockedElement,
+  normalizeNodeIdList,
+  partitionDeletableNodes,
+  resolvePendingActivationIds,
 } from "./canvas-shortcuts";
 import CropEditor from "./crop/CropEditor";
 import ImageAdjustOverlay from "./ImageAdjustOverlay";
@@ -1869,9 +1873,39 @@ function CanvasSurface({
     alignmentGuidesStoreRef.current = createAlignmentGuidesStore();
   }
   const dragOtherBoxesCacheRef = React.useRef<{
-    dragNodeId: string;
+    dragKey: string;
     boxes: CanvasNodeBox[];
   } | null>(null);
+  const resolveDragOtherBoxes = React.useCallback(
+    (nodesSnapshot: readonly Node[], movingIds: ReadonlySet<string>): CanvasNodeBox[] => {
+      const dragKey = [...movingIds].sort().join(",");
+      if (dragOtherBoxesCacheRef.current?.dragKey === dragKey) {
+        return dragOtherBoxesCacheRef.current.boxes;
+      }
+      const otherBoxes: CanvasNodeBox[] = [];
+      for (const candidate of nodesSnapshot) {
+        if (
+          movingIds.has(candidate.id) ||
+          candidate.hidden ||
+          candidate.parentId ||
+          candidate.type === "promptCard"
+        ) {
+          continue;
+        }
+        const size = tidyNodeSize(candidate);
+        otherBoxes.push({
+          id: candidate.id,
+          x: candidate.position.x,
+          y: candidate.position.y,
+          width: size.w,
+          height: size.h,
+        });
+      }
+      dragOtherBoxesCacheRef.current = { dragKey, boxes: otherBoxes };
+      return otherBoxes;
+    },
+    [],
+  );
   const gpuDragSessionRef = React.useRef<GpuDragSession | null>(null);
   const lastCommittedGpuDragPositionsRef = React.useRef<Map<string, { x: number; y: number }> | null>(
     null,
@@ -1960,6 +1994,10 @@ function CanvasSurface({
     const timer = window.setTimeout(() => setConnectionNotice(""), 3500);
     return () => window.clearTimeout(timer);
   }, [connectionNotice, isConnecting]);
+  const isChineseLocale = useCanvasLocale() !== "en";
+  const showQuickNotice = React.useCallback((message: string) => {
+    setConnectionNotice(message);
+  }, []);
   const emptySelectedNodesRef = React.useRef<Node[]>([]);
 
   const [isMarqueeSelecting, setIsMarqueeSelecting] = React.useState(false);
@@ -1996,7 +2034,8 @@ function CanvasSurface({
   );
   const selectedNodeIdsRef = React.useRef<Set<string>>(new Set());
   const pointerSelectionRef = React.useRef<Set<string> | null>(null);
-  const pendingActivationNodeIdRef = React.useRef<string | null>(null);
+  const pendingActivationNodeIdsRef = React.useRef<string[] | null>(null);
+  const pendingHistorySelectUntilRef = React.useRef<number>(0);
   // Selection is the only owner of composer visibility. No second focus state
   // may keep a composer alive after multiselect, deselection or node removal.
   const activeComposerOwnerId = React.useMemo(() => {
@@ -2116,41 +2155,54 @@ function CanvasSurface({
     [fitView, flowHeight, flowWidth, setViewport],
   );
 
-  const activateNodeById = React.useCallback(
-    (nodeId: string) => {
-      const target = liveDragNodes.current.find((node) => node.id === nodeId);
-      if (!target) {
-        pendingActivationNodeIdRef.current = nodeId;
+  const activateNodesByIds = React.useCallback(
+    (rawIds: readonly string[]) => {
+      const ids = normalizeNodeIdList(rawIds);
+      if (ids.length === 0) return false;
+      const currentIds = new Set(liveDragNodes.current.map((node) => node.id));
+      if (!ids.every((id) => currentIds.has(id))) {
+        pendingActivationNodeIdsRef.current = ids;
         return false;
       }
-      pendingActivationNodeIdRef.current = null;
-      selectedNodeIdsRef.current = new Set([nodeId]);
+      pendingActivationNodeIdsRef.current = null;
+      pendingHistorySelectUntilRef.current = 0;
+      const wanted = new Set(ids);
+      selectedNodeIdsRef.current = wanted;
       setEdges((current) =>
         current.some((edge) => edge.selected)
           ? current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge))
           : current,
       );
       const active = document.activeElement;
+      const singleId = ids.length === 1 ? ids[0] : null;
       if (
+        !singleId ||
         !(active instanceof HTMLElement) ||
-        active.closest(".react-flow__node")?.getAttribute("data-id") !== nodeId
+        active.closest(".react-flow__node")?.getAttribute("data-id") !== singleId
       ) {
         canvasRootRef.current?.focus({ preventScroll: true });
       }
       setNodes((current) =>
         current.map((node) =>
-          node.selected === (node.id === nodeId) ? node : { ...node, selected: node.id === nodeId },
+          node.selected === wanted.has(node.id)
+            ? node
+            : { ...node, selected: wanted.has(node.id) },
         ),
       );
       return true;
     },
-    [setNodes],
+    [setEdges, setNodes],
+  );
+
+  const activateNodeById = React.useCallback(
+    (nodeId: string) => activateNodesByIds([nodeId]),
+    [activateNodesByIds],
   );
 
   React.useEffect(() => {
-    const pendingNodeId = pendingActivationNodeIdRef.current;
-    if (pendingNodeId) activateNodeById(pendingNodeId);
-  }, [activateNodeById, nodes]);
+    const pendingIds = pendingActivationNodeIdsRef.current;
+    if (pendingIds && pendingIds.length > 0) activateNodesByIds(pendingIds);
+  }, [activateNodesByIds, nodes]);
 
   // interactionMode 由上层注入：可含「空格按住」的临时抓手
   const isHandMode = interactionMode === "hand";
@@ -2732,21 +2784,40 @@ function CanvasSurface({
     desiredNodePositionsRef.current = new Map(
       desiredNodes.map((node) => [node.id, { x: node.position.x, y: node.position.y }]),
     );
-    const pendingActivationId = pendingActivationNodeIdRef.current;
-    const shouldActivatePending =
-      Boolean(pendingActivationId) && desiredNodes.some((node) => node.id === pendingActivationId);
-    if (shouldActivatePending && pendingActivationId) {
-      pendingActivationNodeIdRef.current = null;
-      selectedNodeIdsRef.current = new Set([pendingActivationId]);
+    const desiredIdSet = new Set(desiredNodes.map((node) => node.id));
+    for (const id of [...selectedNodeIdsRef.current]) {
+      if (!desiredIdSet.has(id)) selectedNodeIdsRef.current.delete(id);
+    }
+    const { matchedIds: pendingMatchedIds, remainingPending } = resolvePendingActivationIds(
+      pendingActivationNodeIdsRef.current,
+      desiredIdSet,
+    );
+    pendingActivationNodeIdsRef.current = remainingPending;
+    let forcedSelectionIds: string[] = pendingMatchedIds;
+    if (forcedSelectionIds.length > 0) {
+      pendingHistorySelectUntilRef.current = 0;
+    } else if (pendingHistorySelectUntilRef.current > performance.now()) {
+      const previousLiveIds = new Set(liveDragNodes.current.map((node) => node.id));
+      const restored = collectRestoredNodeIds(desiredNodes, previousLiveIds);
+      pendingHistorySelectUntilRef.current = 0;
+      if (restored.length > 0) {
+        forcedSelectionIds = restored;
+      }
+    }
+    const forcedSelectionSet = forcedSelectionIds.length > 0 ? new Set(forcedSelectionIds) : null;
+    if (forcedSelectionSet) {
+      selectedNodeIdsRef.current = new Set(forcedSelectionSet);
       setEdges((current) =>
         current.some((edge) => edge.selected)
           ? current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge))
           : current,
       );
       const active = document.activeElement;
+      const singleId = forcedSelectionSet.size === 1 ? [...forcedSelectionSet][0] : null;
       if (
+        !singleId ||
         !(active instanceof HTMLElement) ||
-        active.closest(".react-flow__node")?.getAttribute("data-id") !== pendingActivationId
+        active.closest(".react-flow__node")?.getAttribute("data-id") !== singleId
       ) {
         canvasRootRef.current?.focus({ preventScroll: true });
       }
@@ -2758,8 +2829,8 @@ function CanvasSurface({
         const existing = currentById.get(desired.id);
         if (!existing) {
           changed = true;
-          return shouldActivatePending
-            ? { ...desired, selected: desired.id === pendingActivationId }
+          return forcedSelectionSet
+            ? { ...desired, selected: forcedSelectionSet.has(desired.id) }
             : desired;
         }
         const previousDesiredPosition = previousDesiredPositions.get(desired.id);
@@ -2779,8 +2850,8 @@ function CanvasSurface({
           positionChangedUpstream || parentRebased || existing.parentId !== desired.parentId
             ? desired
             : { ...desired, position: existing.position };
-        const nextSelected = shouldActivatePending
-          ? desired.id === pendingActivationId
+        const nextSelected = forcedSelectionSet
+          ? forcedSelectionSet.has(desired.id)
           : (reconciledDesired.selected ?? existing.selected);
         if (
           sameNode(existing, reconciledDesired) &&
@@ -3113,6 +3184,7 @@ function CanvasSurface({
         void fitView({ padding: 0.16, minZoom: 0.1, maxZoom: 1, duration: 220 });
       },
       activateNode: activateNodeById,
+      activateNodes: activateNodesByIds,
       focusNode: (nodeId) => focusNodesById([nodeId]),
       focusNodes: focusNodesById,
       screenToFlow: (clientX, clientY) => screenToFlowPosition({ x: clientX, y: clientY }),
@@ -3137,6 +3209,7 @@ function CanvasSurface({
     };
   }, [
     activateNodeById,
+    activateNodesByIds,
     apiRef,
     applyLayout,
     edges,
@@ -3293,48 +3366,35 @@ function CanvasSurface({
             positionsById.set(c.id, { x: c.position!.x, y: c.position!.y });
           }
 
-          if (unlockedPosChanges.length === 1 && session.rootIds.size === 1 && !altKeyDownRef.current) {
-            const moveChange = unlockedPosChanges[0]!;
+          if (unlockedPosChanges.length >= 1 && !altKeyDownRef.current) {
             const current = liveDragNodes.current;
-            const movingNode = current.find((n) => n.id === moveChange.id);
-            if (movingNode && !movingNode.parentId && moveChange.position) {
-              const movingSize = tidyNodeSize(movingNode);
-              const movingBox: CanvasNodeBox = {
-                id: movingNode.id,
-                x: moveChange.position.x,
-                y: moveChange.position.y,
-                width: movingSize.w,
-                height: movingSize.h,
-              };
-              let otherBoxes: CanvasNodeBox[];
-              if (dragOtherBoxesCacheRef.current?.dragNodeId === movingNode.id) {
-                otherBoxes = dragOtherBoxesCacheRef.current.boxes;
-              } else {
-                otherBoxes = [];
-                for (const candidate of current) {
-                  if (
-                    candidate.id === movingNode.id ||
-                    candidate.hidden ||
-                    candidate.parentId ||
-                    candidate.type === "promptCard"
-                  )
-                    continue;
-                  const size = tidyNodeSize(candidate);
-                  otherBoxes.push({
-                    id: candidate.id,
-                    x: candidate.position.x,
-                    y: candidate.position.y,
-                    width: size.w,
-                    height: size.h,
-                  });
-                }
-                dragOtherBoxesCacheRef.current = { dragNodeId: movingNode.id, boxes: otherBoxes };
+            const byId = new Map(current.map((n) => [n.id, n]));
+            const movingBoxes: CanvasNodeBox[] = [];
+            for (const moveChange of unlockedPosChanges) {
+              const movingNode = byId.get(moveChange.id);
+              if (movingNode && !movingNode.parentId && moveChange.position) {
+                const movingSize = tidyNodeSize(movingNode);
+                movingBoxes.push({
+                  id: movingNode.id,
+                  x: moveChange.position.x,
+                  y: moveChange.position.y,
+                  width: movingSize.w,
+                  height: movingSize.h,
+                });
               }
-              const snap = computeSmartAlignmentGuides(movingBox, otherBoxes, 7);
+            }
+            if (movingBoxes.length > 0) {
+              const movingIds = new Set(movingBoxes.map((b) => b.id));
+              const otherBoxes = resolveDragOtherBoxes(current, movingIds);
+              const snap = computeGroupSmartAlignmentGuides(movingBoxes, otherBoxes, 7);
               alignmentGuidesStoreRef.current?.set(snap.guides);
-              if (snap.snappedX !== movingBox.x || snap.snappedY !== movingBox.y) {
-                positionsById.set(movingNode.id, { x: snap.snappedX, y: snap.snappedY });
+              if (snap.dx !== 0 || snap.dy !== 0) {
+                for (const [id, pos] of positionsById.entries()) {
+                  positionsById.set(id, { x: pos.x + snap.dx, y: pos.y + snap.dy });
+                }
               }
+            } else {
+              alignmentGuidesStoreRef.current?.set([]);
             }
           } else {
             alignmentGuidesStoreRef.current?.set([]);
@@ -3387,54 +3447,46 @@ function CanvasSurface({
         );
         if (moving.size && !dragBaseline.current) dragBaseline.current = current;
 
-        // Magnetic smart alignment guides when dragging a single top-level unlocked card (Alt bypasses snap)
+        // Magnetic smart alignment guides when dragging one or more top-level unlocked cards (Alt bypasses snap)
         let adjustedChanges = safe;
         const activePosChanges = safe.filter(
           (c): c is Extract<typeof c, { type: "position" }> =>
             c.type === "position" && c.dragging === true && Boolean(c.position),
         );
-        if (activePosChanges.length === 1 && !altKeyDownRef.current) {
-          const moveChange = activePosChanges[0]!;
-          const movingNode = current.find((n) => n.id === moveChange.id);
-          if (movingNode && !movingNode.parentId && moveChange.position) {
-            const movingSize = tidyNodeSize(movingNode);
-            const movingBox: CanvasNodeBox = {
-              id: movingNode.id,
-              x: moveChange.position.x,
-              y: moveChange.position.y,
-              width: movingSize.w,
-              height: movingSize.h,
-            };
-            let otherBoxes: CanvasNodeBox[];
-            if (dragOtherBoxesCacheRef.current?.dragNodeId === movingNode.id) {
-              otherBoxes = dragOtherBoxesCacheRef.current.boxes;
-            } else {
-              otherBoxes = [];
-              for (const candidate of current) {
-                if (
-                  candidate.id === movingNode.id ||
-                  candidate.hidden ||
-                  candidate.parentId ||
-                  candidate.type === "promptCard"
-                )
-                  continue;
-                const size = tidyNodeSize(candidate);
-                otherBoxes.push({
-                  id: candidate.id,
-                  x: candidate.position.x,
-                  y: candidate.position.y,
-                  width: size.w,
-                  height: size.h,
-                });
-              }
-              dragOtherBoxesCacheRef.current = { dragNodeId: movingNode.id, boxes: otherBoxes };
+        if (activePosChanges.length >= 1 && !altKeyDownRef.current) {
+          const byId = new Map(current.map((n) => [n.id, n]));
+          const movingBoxes: CanvasNodeBox[] = [];
+          for (const moveChange of activePosChanges) {
+            const movingNode = byId.get(moveChange.id);
+            if (movingNode && !movingNode.parentId && moveChange.position) {
+              const movingSize = tidyNodeSize(movingNode);
+              movingBoxes.push({
+                id: movingNode.id,
+                x: moveChange.position.x,
+                y: moveChange.position.y,
+                width: movingSize.w,
+                height: movingSize.h,
+              });
             }
-            const snap = computeSmartAlignmentGuides(movingBox, otherBoxes, 7);
+          }
+          if (movingBoxes.length > 0) {
+            const movingIds = new Set(movingBoxes.map((b) => b.id));
+            const otherBoxes = resolveDragOtherBoxes(current, movingIds);
+            const snap = computeGroupSmartAlignmentGuides(movingBoxes, otherBoxes, 7);
             guidesBox.value = snap.guides;
-            if (snap.snappedX !== movingBox.x || snap.snappedY !== movingBox.y) {
+            if (snap.dx !== 0 || snap.dy !== 0) {
+              const activeSet = new Set(activePosChanges);
               adjustedChanges = safe.map((change) =>
-                change === moveChange
-                  ? { ...change, position: { x: snap.snappedX, y: snap.snappedY } }
+                activeSet.has(change as typeof activePosChanges[number]) &&
+                change.type === "position" &&
+                change.position
+                  ? {
+                      ...change,
+                      position: {
+                        x: change.position.x + snap.dx,
+                        y: change.position.y + snap.dy,
+                      },
+                    }
                   : change,
               );
             }
@@ -3496,7 +3548,7 @@ function CanvasSurface({
         }, 0);
       }
     },
-    [flushGpuDragSession, setNodes, syncInteractionActivity],
+    [flushGpuDragSession, resolveDragOtherBoxes, setNodes, syncInteractionActivity],
   );
 
   /**
@@ -3583,6 +3635,9 @@ function CanvasSurface({
    */
   const persistNodeDeletion = React.useCallback(
     (deletedNodes: Node[]) => {
+      for (const node of deletedNodes) {
+        selectedNodeIdsRef.current.delete(node.id);
+      }
       canvasRootRef.current?.focus({ preventScroll: true });
       history.run(() => {
         executeCanvasNodeDeletion(deletedNodes);
@@ -3633,14 +3688,27 @@ function CanvasSurface({
         }
         return;
       }
-      const deletableNodes = selectedList.filter(isCanvasDeletableNode);
-      if (!deletableNodes.length) return;
+      const { toDelete, blockedByLock } = partitionDeletableNodes(
+        selectedList,
+        lockedNodeIdsRef.current,
+        isCanvasDeletableNode,
+      );
+      if (blockedByLock) {
+        event.preventDefault();
+        showQuickNotice(
+          isChineseLocale
+            ? "所选卡片已锁定，请先解锁再删除"
+            : "Selected cards are locked — unlock first",
+        );
+        return;
+      }
+      if (!toDelete.length) return;
       event.preventDefault();
-      persistNodeDeletion(deletableNodes);
+      persistNodeDeletion(toDelete);
     };
     window.addEventListener("keydown", handleDeleteKey);
     return () => window.removeEventListener("keydown", handleDeleteKey);
-  }, [history, nodes, onEdgesChangePersist, persistNodeDeletion, setEdges]);
+  }, [history, isChineseLocale, nodes, onEdgesChangePersist, persistNodeDeletion, setEdges, showQuickNotice]);
 
   const persistEdges = React.useCallback(
     (next: Edge[]) => {
@@ -4231,7 +4299,7 @@ function CanvasSurface({
   }
 
   const clearCanvasSelection = React.useCallback(() => {
-    pendingActivationNodeIdRef.current = null;
+    pendingActivationNodeIdsRef.current = null;
     selectedNodeIdsRef.current = new Set();
     setNodes((current) =>
       current.map((node) => (node.selected ? { ...node, selected: false } : node)),
@@ -4275,7 +4343,7 @@ function CanvasSurface({
       // commit a selection change. Make click selection explicit so keyboard
       // actions have one reliable target. Shift keeps the existing multi-select
       // behavior and toggles the clicked node.
-      pendingActivationNodeIdRef.current = null;
+      pendingActivationNodeIdsRef.current = null;
       // Use the gesture's original selection, not React Flow's keyboard-store
       // timing. Modifier clicks must toggle identically for every node surface.
       const additive = event.shiftKey || event.metaKey || event.ctrlKey;
@@ -4333,11 +4401,6 @@ function CanvasSurface({
     [activateNodeById, focusNodesById],
   );
 
-  const isChineseLocale = useCanvasLocale() !== "en";
-  const showQuickNotice = React.useCallback((message: string) => {
-    setConnectionNotice(message);
-  }, []);
-
   React.useEffect(() => {
     return onLoomCanvasEvent("loom:canvas-history-applied", (detail) => {
       if (!detail) return;
@@ -4349,10 +4412,8 @@ function CanvasSurface({
         );
         return;
       }
-      if (detail.kind === "redo") {
-        showQuickNotice(isChineseLocale ? "已重做" : "Redone");
-      } else if (detail.kind === "undo") {
-        showQuickNotice(isChineseLocale ? "已撤回" : "Undone");
+      if (detail.status === "applied" && (detail.kind === "undo" || detail.kind === "redo")) {
+        pendingHistorySelectUntilRef.current = performance.now() + 1200;
       }
     });
   }, [isChineseLocale, showQuickNotice]);
@@ -4601,17 +4662,8 @@ function CanvasSurface({
         else next.add(id);
       }
       persistLockedSet(next);
-      showQuickNotice(
-        allLocked
-          ? isChineseLocale
-            ? `已解锁 ${targetIds.length} 张卡片`
-            : `Unlocked ${targetIds.length}`
-          : isChineseLocale
-            ? `已锁定 ${targetIds.length} 张卡片`
-            : `Locked ${targetIds.length}`,
-      );
     },
-    [isChineseLocale, persistLockedSet, showQuickNotice],
+    [persistLockedSet],
   );
 
   const duplicateNodes = React.useCallback(
@@ -4626,29 +4678,15 @@ function CanvasSurface({
         if (snapshot && snapshot.entries.length > 0) {
           const result = onPasteClipboard(snapshot);
           if (result && result.createdIds.length > 0) {
-            const edgeCount = snapshot.edges?.length ?? 0;
-            showQuickNotice(
-              isChineseLocale
-                ? edgeCount > 0
-                  ? `已复制 ${result.createdIds.length} 张卡片（保留 ${edgeCount} 条连线）`
-                  : `已复制 ${result.createdIds.length} 张卡片`
-                : `Duplicated ${result.createdIds.length}`,
-            );
             return;
           }
         }
       }
-      let duplicated = 0;
       history.run(() => {
-        duplicated = executeCanvasNodeDuplication(targetNodes);
+        executeCanvasNodeDuplication(targetNodes);
       });
-      if (duplicated > 0) {
-        showQuickNotice(
-          isChineseLocale ? `已复制 ${duplicated} 张卡片` : `Duplicated ${duplicated}`,
-        );
-      }
     },
-    [edges, getTaskDraft, history, isChineseLocale, nodes, onPasteClipboard, showQuickNotice],
+    [edges, getTaskDraft, history, nodes, onPasteClipboard],
   );
 
   const copySelectedNodes = React.useCallback(
@@ -4666,16 +4704,8 @@ function CanvasSurface({
       } catch {
         // Clipboard write may require secure context
       }
-      const edgeCount = snapshot.edges?.length ?? 0;
-      showQuickNotice(
-        isChineseLocale
-          ? edgeCount > 0
-            ? `已复制 ${snapshot.entries.length} 张卡片与 ${edgeCount} 条连线，按 ⌘V 粘贴`
-            : `已复制 ${snapshot.entries.length} 张卡片，按 ⌘V 粘贴`
-          : `Copied ${snapshot.entries.length} cards`,
-      );
     },
-    [edges, getTaskDraft, isChineseLocale, nodes, showQuickNotice],
+    [edges, getTaskDraft, nodes],
   );
 
   const onNodeDragStart: OnNodeDrag<Node> = React.useCallback(
@@ -4703,16 +4733,9 @@ function CanvasSurface({
       });
       if (!snapshot || snapshot.entries.length === 0) return;
       altDragClonedRef.current = true;
-      const result = onPasteClipboard(snapshot, { cascadeStep: 0, suppressFocus: true });
-      if (result && result.createdIds.length > 0) {
-        showQuickNotice(
-          isChineseLocale
-            ? `已克隆 ${result.createdIds.length} 张卡片`
-            : `Cloned ${result.createdIds.length} card(s)`,
-        );
-      }
+      onPasteClipboard(snapshot, { cascadeStep: 0, suppressFocus: true });
     },
-    [edges, getTaskDraft, isChineseLocale, nodes, onPasteClipboard, showQuickNotice],
+    [edges, getTaskDraft, nodes, onPasteClipboard],
   );
 
   const alignSelectedNodes = React.useCallback(
@@ -4788,10 +4811,7 @@ function CanvasSurface({
         return node.selected === nextSel ? node : { ...node, selected: nextSel };
       }),
     );
-    showQuickNotice(
-      isChineseLocale ? `已全选 ${allIds.size} 张卡片` : `Selected ${allIds.size} cards`,
-    );
-  }, [isChineseLocale, nodes, setNodes, showQuickNotice]);
+  }, [nodes, setNodes]);
 
   const cutSelectedNodes = React.useCallback(
     (targetNodes: Node[]) => {
@@ -4821,12 +4841,6 @@ function CanvasSurface({
         }
       }
       persistNodeDeletion(deletable);
-      const count = snapshot ? snapshot.entries.length : deletable.length;
-      showQuickNotice(
-        isChineseLocale
-          ? `已剪切 ${count} 张卡片，按 ⌘V 粘贴`
-          : `Cut ${count} cards`,
-      );
     },
     [edges, getTaskDraft, isChineseLocale, nodes, persistNodeDeletion, showQuickNotice],
   );
@@ -4839,11 +4853,6 @@ function CanvasSurface({
         const result = onPasteClipboard(snapshot, anchor ? { anchor } : undefined);
         if (result && result.createdIds.length > 0) {
           clipboardSnapshotRef.current = result.nextSnapshot;
-          showQuickNotice(
-            isChineseLocale
-              ? `已粘贴 ${result.createdIds.length} 张卡片`
-              : `Pasted ${result.createdIds.length} cards`,
-          );
           return true;
         }
         return false;
@@ -4857,7 +4866,7 @@ function CanvasSurface({
       }
       return false;
     },
-    [duplicateNodes, isChineseLocale, nodes, onPasteClipboard, showQuickNotice],
+    [duplicateNodes, nodes, onPasteClipboard],
   );
 
   const ungroupSelection = React.useCallback(() => {
@@ -4866,7 +4875,6 @@ function CanvasSurface({
       history.run(() => {
         executeCanvasNodeUngroup(groupNodes);
       });
-      showQuickNotice(isChineseLocale ? "已取消成组" : "Ungrouped");
       return;
     }
     if (onRemoveGroupMembers) {
@@ -4879,10 +4887,9 @@ function CanvasSurface({
         .map((node) => node.id);
       if (groupedMemberIds.length > 0) {
         onRemoveGroupMembers(groupedMemberIds);
-        showQuickNotice(isChineseLocale ? "已从分组移出" : "Removed from group");
       }
     }
-  }, [history, isChineseLocale, nodes, onRemoveGroupMembers, selectedNodes, showQuickNotice]);
+  }, [history, nodes, onRemoveGroupMembers, selectedNodes]);
 
   const layerSelectedNodes = React.useCallback(
     (direction: "front" | "back") => {
@@ -4895,17 +4902,8 @@ function CanvasSurface({
       }));
       const nextMap = computeLayeredZIndices(layerInput, selectedSet, direction);
       history.run(() => setNodeZIndices(nextMap));
-      showQuickNotice(
-        direction === "front"
-          ? isChineseLocale
-            ? "已置于顶层"
-            : "Brought to front"
-          : isChineseLocale
-            ? "已置于底层"
-            : "Sent to back",
-      );
     },
-    [history, isChineseLocale, nodeZIndices, nodes, selectedNodes, setNodeZIndices, showQuickNotice],
+    [history, nodeZIndices, nodes, selectedNodes, setNodeZIndices],
   );
 
   const cycleSelection = React.useCallback(
@@ -5000,11 +4998,6 @@ function CanvasSurface({
       if (imageFiles.length > 0 && onFilesDrop) {
         event.preventDefault();
         onFilesDrop(imageFiles, resolvePasteFlowPoint());
-        showQuickNotice(
-          isChineseLocale
-            ? `已粘贴 ${imageFiles.length} 张图片到画布`
-            : `Pasted ${imageFiles.length} image(s)`,
-        );
         return;
       }
 
@@ -5022,18 +5015,15 @@ function CanvasSurface({
       if (text.trim() && onPasteText) {
         event.preventDefault();
         onPasteText(text, resolvePasteFlowPoint());
-        showQuickNotice(isChineseLocale ? "已将剪贴板文字粘贴为文本卡" : "Pasted text card");
       }
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
   }, [
-    isChineseLocale,
     onFilesDrop,
     onPasteText,
     pasteClipboardSnapshot,
     resolvePasteFlowPoint,
-    showQuickNotice,
   ]);
 
   // Global designer keyboard shortcut handler (Figma / Miro / Lovart / LibTV muscle memory)

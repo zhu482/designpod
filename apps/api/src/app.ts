@@ -1028,6 +1028,8 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       runAsTenant({ userId: scope.userId, spaceId: scope.spaceId }, () =>
         executor.resolveModel(scope),
       ),
+    mediaService: loomHandles.mediaService,
+    mediaReady: loomHandles.mediaReady,
   });
   mountRoutineExtrasRoutes(app, {
     prisma,

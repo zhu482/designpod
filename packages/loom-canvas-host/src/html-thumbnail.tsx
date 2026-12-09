@@ -275,7 +275,6 @@ export function requestStaticHtmlThumbnail(options: {
           resolve(serverFallbackUrl);
           return;
         }
-        setMemoryCache(options.cacheKey, null);
         resolve(null);
       } catch {
         if (serverFallbackUrl) {
@@ -283,7 +282,6 @@ export function requestStaticHtmlThumbnail(options: {
           resolve(serverFallbackUrl);
           return;
         }
-        setMemoryCache(options.cacheKey, null);
         resolve(null);
       } finally {
         htmlThumbInFlight.delete(options.cacheKey);

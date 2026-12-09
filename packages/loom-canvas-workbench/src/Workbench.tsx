@@ -3905,9 +3905,8 @@ function FlowHome({
         ]);
       }
     });
-    if (!options?.suppressFocus) {
-      const focusId = materialized.createdIds[materialized.createdIds.length - 1];
-      if (focusId) flowApiRef.current?.activateNode(focusId);
+    if (!options?.suppressFocus && materialized.createdIds.length > 0) {
+      flowApiRef.current?.activateNodes(materialized.createdIds);
     }
     return {
       createdIds: materialized.createdIds,

@@ -159,6 +159,10 @@ export interface MountedLoomHandles {
   readonly close: () => void;
   /** Handles HTTP upgrade requests for real-time Loom canvas collaboration sockets. Returns true if claimed. */
   readonly handleUpgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
+  /** Shared media generation service for canvas artifact streaming image slots. */
+  readonly mediaService: LoomMediaService;
+  /** Resolves once the shared media service has initialized its provider config. */
+  readonly mediaReady: Promise<void>;
   /** Starts a workflow run using the full-capability API WorkflowRunner (shared by routine handoffs). */
   readonly startWorkflowRun: (input: {
     spaceId: string;
@@ -1693,6 +1697,91 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       ? "image/png"
       : "image/jpeg";
   const inFlightThumbnailRenders = new Map<string, Promise<Buffer | null>>();
+  const thumbnailPrewarmTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  const renderAndCacheHtmlThumbnail = async (params: {
+    key: string;
+    relPath: string;
+    absPath: string;
+    mtimeMs: number;
+    mode: "canvas" | "presentation" | "hero";
+    viewportWidth: number;
+    variant: string | undefined;
+  }): Promise<Buffer | null> => {
+    const fileName = canvasStore.getThumbnailFileName(params.relPath, params.mtimeMs, params.variant);
+    const existing = await canvasStore.readThumbnail(params.key, fileName);
+    if (existing) return existing;
+
+    const dedupeKey = `${params.key}::${fileName}`;
+    let pending = inFlightThumbnailRenders.get(dedupeKey);
+    if (!pending) {
+      pending = (async () => {
+        const html = await readFile(params.absPath, "utf8");
+        const rendered = await renderHtmlThumbnailToBuffer(html, {
+          absPath: params.absPath,
+          workspaceDir: canvasStore.getAgentWorkspaceRoot(params.key),
+          viewportWidth: params.viewportWidth,
+          fullPage: params.mode === "canvas",
+          isPresentation: params.mode === "presentation",
+        });
+        if (rendered) {
+          await canvasStore.writeThumbnail(
+            params.key,
+            params.relPath,
+            params.mtimeMs,
+            rendered,
+            params.variant,
+          );
+        }
+        return rendered;
+      })().finally(() => {
+        inFlightThumbnailRenders.delete(dedupeKey);
+      });
+      inFlightThumbnailRenders.set(dedupeKey, pending);
+    }
+    return pending;
+  };
+
+  const stopFilePrewarm =
+    !process.env.VITEST && process.env.NODE_ENV !== "test"
+      ? canvasStore.onFileWritten(({ agentId: key, path: relPath, mtimeMs }) => {
+          if (!/\.html?$/i.test(relPath) || relPath.startsWith(".loom/")) return;
+          const timerKey = `${key}::${relPath}`;
+          const prev = thumbnailPrewarmTimers.get(timerKey);
+          if (prev) clearTimeout(prev);
+          const timer = setTimeout(() => {
+            thumbnailPrewarmTimers.delete(timerKey);
+            void (async () => {
+              try {
+                const absPath = await canvasStore.resolveSafeFilePath(key, relPath);
+                const info = await stat(absPath);
+                if (!info.isFile()) return;
+                const latestMtime = info.mtimeMs || mtimeMs;
+                const lower = relPath.toLowerCase();
+                const isPresentation =
+                  lower.startsWith("outputs/presentations/") ||
+                  /(?:^|\/)canvas-ppt-/i.test(lower) ||
+                  /\.(?:deck|slides)\.html?$/i.test(lower);
+                const mode = isPresentation ? "presentation" : "canvas";
+                const viewportWidth = isPresentation ? 1280 : 1440;
+                const variant = isPresentation ? "presentation" : "canvas-1440";
+                await renderAndCacheHtmlThumbnail({
+                  key,
+                  relPath,
+                  absPath,
+                  mtimeMs: latestMtime,
+                  mode,
+                  viewportWidth,
+                  variant,
+                });
+              } catch {
+                // Best-effort background prewarm; on-demand request handles retries cleanly.
+              }
+            })();
+          }, 300);
+          thumbnailPrewarmTimers.set(timerKey, timer);
+        })
+      : () => undefined;
 
   app.get("/api/loom/agents/:agentId/files", async (c) => {
     const actor = await requireActor(c);
@@ -1777,29 +1866,21 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       if (c.req.query("cacheOnly") === "1") {
         return c.text("Not Found", 404);
       }
-      const dedupeKey = `${key}::${fileName}`;
-      let pending = inFlightThumbnailRenders.get(dedupeKey);
-      if (!pending) {
-        pending = (async () => {
-          const html = await readFile(absPath, "utf8");
-          const rendered = await renderHtmlThumbnailToBuffer(html, {
-            absPath,
-            workspaceDir: canvasStore.getAgentWorkspaceRoot(key),
-            viewportWidth,
-            fullPage: mode === "canvas",
-            isPresentation: mode === "presentation",
-          });
-          if (rendered) {
-            await canvasStore.writeThumbnail(key, relPath, info.mtimeMs, rendered, variant);
-          }
-          return rendered;
-        })().finally(() => {
-          inFlightThumbnailRenders.delete(dedupeKey);
+      const renderedBytes = await renderAndCacheHtmlThumbnail({
+        key,
+        relPath,
+        absPath,
+        mtimeMs: info.mtimeMs,
+        mode,
+        viewportWidth,
+        variant,
+      });
+      if (!renderedBytes) {
+        return c.text("Thumbnail render unavailable", 503, {
+          "retry-after": "2",
+          "cache-control": "no-store",
         });
-        inFlightThumbnailRenders.set(dedupeKey, pending);
       }
-      const renderedBytes = await pending;
-      if (!renderedBytes) return c.text("Thumbnail render unavailable", 404);
       return new Response(new Uint8Array(renderedBytes), {
         status: 200,
         headers: {
@@ -5248,6 +5329,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
 
   return {
     handleUpgrade: handleCollabUpgrade,
+    mediaService,
+    mediaReady,
     startWorkflowRun: (input) => {
       const spaceKey = sanitizeSegment(input.spaceId) ?? "default";
       const store = getWorkflowStore(input.spaceId);
@@ -5263,6 +5346,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       return { id: wfRun.id };
     },
     close: () => {
+      stopFilePrewarm();
+      for (const timer of thumbnailPrewarmTimers.values()) {
+        clearTimeout(timer);
+      }
+      thumbnailPrewarmTimers.clear();
       for (const client of collabWss.clients) {
         client.terminate();
       }

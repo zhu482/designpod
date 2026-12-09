@@ -3,21 +3,22 @@ import {
   ALL_CANVAS_MODALITIES,
   CANVAS_GAP_X,
   CANVAS_GAP_Y,
-  CREATION_MAX_ROW_WIDTH,
   CREATION_ORIGIN_X,
   CREATION_ORIGIN_Y,
   FLOW_BAND_GAP_Y,
   FLOW_STANDALONE_GAP_X,
+  FLOW_STANDALONE_GAP_Y,
   FLOW_STANDALONE_MAX_PER_ROW,
   MODALITY_LANE_GAP_X,
   MODALITY_LANE_WIDTHS,
+  MOODBOARD_COL_GAP,
   MOODBOARD_COLS,
   MOODBOARD_LABEL_CLEARANCE,
-  MOODBOARD_ORIGIN_X,
   MOODBOARD_ORIGIN_Y,
   MOODBOARD_RIGHT_EDGE,
   MOODBOARD_ROW_GAP,
-  MOODBOARD_STRIDE_X,
+  packWidescreenBlocks,
+  WIDESCREEN_BLOCK_GAP_X,
   type CanvasArtifactGroup,
 } from '@loom/contracts/canvas-layout';
 import type { BasicCanvasNodeData } from '../BasicCanvasNode';
@@ -143,28 +144,44 @@ function classifyNodeArtifactGroup(node: Node): CanvasArtifactGroup {
   return 'text';
 }
 
+/**
+ * Tight actual-width right-aligned moodboard columns (48px horizontal & vertical gap,
+ * 200px clean channel to Creation Zone) — eliminates wide dead holes between portrait cards.
+ */
 function layoutMoodboardPack(moodboardNodes: Node[]): CanvasLayoutPosition[] {
   if (!moodboardNodes.length) return [];
-  const colBottoms = new Array<number>(MOODBOARD_COLS).fill(MOODBOARD_ORIGIN_Y);
   const sorted = [...moodboardNodes].sort(stableCompare);
-  const positions: CanvasLayoutPosition[] = [];
+  const colCount = Math.min(MOODBOARD_COLS, sorted.length);
+  const colItems: Node[][] = Array.from({ length: colCount }, () => []);
+  const colHeights = new Array<number>(colCount).fill(0);
 
+  // col 0 is rightmost (closest to the 200px channel), filling right-to-left evenly.
   for (const node of sorted) {
-    const size = tidyNodeSize(node);
-    // Prefer rightmost column first (adjacent to the 420px separation channel).
-    let bestCol = MOODBOARD_COLS - 1;
-    for (let col = MOODBOARD_COLS - 2; col >= 0; col -= 1) {
-      if (colBottoms[col]! < colBottoms[bestCol]!) {
-        bestCol = col;
-      }
+    let bestCol = 0;
+    for (let c = 1; c < colCount; c += 1) {
+      if (colHeights[c]! < colHeights[bestCol]!) bestCol = c;
     }
-    const x = Math.min(
-      MOODBOARD_ORIGIN_X + bestCol * MOODBOARD_STRIDE_X,
-      MOODBOARD_RIGHT_EDGE - size.w,
-    );
-    const y = colBottoms[bestCol]!;
-    positions.push({ id: node.id, x, y });
-    colBottoms[bestCol] = Math.round(y + size.h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE);
+    colItems[bestCol]!.push(node);
+    const size = tidyNodeSize(node);
+    colHeights[bestCol] = colHeights[bestCol]! + size.h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE;
+  }
+
+  const colWidths = colItems.map(list =>
+    Math.max(80, ...list.map(node => Math.round(tidyNodeSize(node).w))),
+  );
+  const positions: CanvasLayoutPosition[] = [];
+  let cursorRight = MOODBOARD_RIGHT_EDGE;
+
+  for (let c = 0; c < colCount; c += 1) {
+    const colWidth = colWidths[c]!;
+    const colLeft = Math.round(cursorRight - colWidth);
+    let y = MOODBOARD_ORIGIN_Y;
+    for (const node of colItems[c]!) {
+      const size = tidyNodeSize(node);
+      positions.push({ id: node.id, x: colLeft + Math.max(0, colWidth - Math.round(size.w)), y });
+      y += Math.round(size.h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE);
+    }
+    cursorRight = colLeft - MOODBOARD_COL_GAP;
   }
 
   return positions;
@@ -247,15 +264,24 @@ function extractConnectedComponents(
   for (const node of unitNodes) {
     const data = node.data as {
       parentId?: string;
+      node?: { storyboardVideoSource?: { storyboardId?: string } };
       image?: {
         sourceInstanceId?: string | null;
         parentImageId?: string | null;
         parentGroupId?: string | null;
+        cutoutSourceImageId?: string | null;
       };
     } | undefined;
     addArc(data?.parentId, node.id);
+    addArc(data?.node?.storyboardVideoSource?.storyboardId, node.id);
     if (node.type === 'imageAsset') {
-      addArc(data?.image?.parentImageId || data?.image?.parentGroupId || data?.image?.sourceInstanceId, node.id);
+      addArc(
+        data?.image?.parentImageId
+        || data?.image?.parentGroupId
+        || data?.image?.sourceInstanceId
+        || data?.image?.cutoutSourceImageId,
+        node.id,
+      );
     }
   }
 
@@ -308,46 +334,136 @@ function collectRawSubsetForUnitIds(allNodes: Node[], rootIds: ReadonlySet<strin
   return allNodes.filter(node => rootIds.has(node.id) || rootIds.has(rootOf(node.id)));
 }
 
-function layoutStandaloneRows(
-  aiNodes: Node[],
-  startY: number,
-  originX: number = CREATION_ORIGIN_X,
-): { positions: CanvasLayoutPosition[]; maxBottom: number } {
-  if (!aiNodes.length) return { positions: [], maxBottom: startY };
-
-  const sorted = [...aiNodes].sort(stableCompare);
-  const positions: CanvasLayoutPosition[] = [];
-  let x = Math.round(originX);
-  let y = Math.round(startY);
-  let rowHeight = 0;
-  let countInRow = 0;
-  let maxBottom = y;
-
-  for (const node of sorted) {
-    const size = tidyNodeSize(node);
-    const exceedsWidth = x > originX && x + size.w > originX + CREATION_MAX_ROW_WIDTH;
-    const exceedsCount = countInRow >= FLOW_STANDALONE_MAX_PER_ROW;
-    if (countInRow > 0 && (exceedsWidth || exceedsCount)) {
-      x = Math.round(originX);
-      y += rowHeight + CANVAS_GAP_Y;
-      rowHeight = 0;
-      countInRow = 0;
+function extractTopicAffinityKey(node: Node): string | null {
+  if (node.type === 'imageAsset') {
+    const img = (node.data as ImageAssetData | undefined)?.image;
+    if (img?.taskId) return `task:${img.taskId}`;
+    if (img?.lastGeneratedInputsHash) return `hash:${img.lastGeneratedInputsHash}`;
+    const rawName = (img?.name || '').trim();
+    const prefix = rawName.split(/[·—|：:]|\s+-\s+/)[0]?.trim();
+    if (prefix && prefix.length >= 2 && prefix.length < rawName.length) {
+      return `topic:${prefix.toLowerCase()}`;
     }
-    positions.push({ id: node.id, x, y });
-    maxBottom = Math.max(maxBottom, y + size.h);
-    x += size.w + FLOW_STANDALONE_GAP_X;
-    rowHeight = Math.max(rowHeight, size.h);
-    countInRow += 1;
+    return null;
   }
-
-  return { positions, maxBottom };
+  if (node.type === 'basicCanvas') {
+    const basic = (node.data as BasicCanvasNodeData | undefined)?.node;
+    if (basic?.designSystemId) return `ds:${basic.designSystemId}`;
+    const rawTitle = (basic?.title || '').trim();
+    const prefix = rawTitle.split(/[·—|：:]|\s+-\s+/)[0]?.trim();
+    if (prefix && prefix.length >= 2 && prefix.length < rawTitle.length) {
+      return `topic:${prefix.toLowerCase()}`;
+    }
+    return null;
+  }
+  return null;
 }
 
 /**
- * 1. 统一单按钮「整理画布」（统一左基准线三段式流程带矩阵）：
- * - 上段：有上下游连线/派生关系的流程带，按左→右拓扑展开、上沿齐平、分支左齐、自动消交叉（含分镜 T 型结构）
- * - 中段：无连线的 AI 独立成品，对齐统一左基准线排成方正横排（上沿齐平、满 4 张或超宽自动折行）
- * - 下段：未连线的参考/灵感素材，留出清晰行道隔开，同样对齐左基准线排成方正横排（不再甩去左负坐标拉宽视野）
+ * Keep related cards (same batch/design-system/topic prefix) contiguous inside their modality block
+ * while preserving natural top-left reading order between clusters.
+ */
+function orderByTopicCohesion(items: readonly Node[]): Node[] {
+  const baseSorted = [...items].sort(stableCompare);
+  const keyCounts = new Map<string, number>();
+  const keyOf = new Map<string, string>();
+  for (const node of baseSorted) {
+    const key = extractTopicAffinityKey(node);
+    if (key) {
+      keyOf.set(node.id, key);
+      keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
+    }
+  }
+
+  const emitted = new Set<string>();
+  const ordered: Node[] = [];
+  for (const node of baseSorted) {
+    if (emitted.has(node.id)) continue;
+    const key = keyOf.get(node.id);
+    if (key && (keyCounts.get(key) ?? 0) >= 2) {
+      for (const peer of baseSorted) {
+        if (!emitted.has(peer.id) && keyOf.get(peer.id) === key) {
+          emitted.add(peer.id);
+          ordered.push(peer);
+        }
+      }
+    } else {
+      emitted.add(node.id);
+      ordered.push(node);
+    }
+  }
+  return ordered;
+}
+
+/**
+ * Column-aligned boxy grid for a standalone modality block:
+ * - Uniform column widths so vertical seams between Row 1 and Row 2 stay laser-straight.
+ * - Strict 48px horizontal & vertical intra-group spacing.
+ */
+function layoutColumnAlignedGridLocal(
+  items: Node[],
+): { positions: CanvasLayoutPosition[]; width: number; height: number } {
+  if (!items.length) return { positions: [], width: 0, height: 0 };
+
+  const sorted = orderByTopicCohesion(items);
+  const maxItemWidth = Math.max(...sorted.map(node => Math.round(tidyNodeSize(node).w)));
+  const cols =
+    maxItemWidth >= 900
+      ? Math.min(2, sorted.length)
+      : sorted.length <= 3
+        ? sorted.length
+        : sorted.length <= 6
+          ? 3
+          : Math.min(FLOW_STANDALONE_MAX_PER_ROW, 4);
+
+  const rowCount = Math.ceil(sorted.length / cols);
+  const colWidths = new Array<number>(cols).fill(0);
+  const rowHeights = new Array<number>(rowCount).fill(0);
+
+  for (let idx = 0; idx < sorted.length; idx += 1) {
+    const size = tidyNodeSize(sorted[idx]!);
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    colWidths[col] = Math.max(colWidths[col]!, Math.round(size.w));
+    rowHeights[row] = Math.max(rowHeights[row]!, Math.round(size.h));
+  }
+
+  const colXs: number[] = [];
+  let curX = 0;
+  for (let col = 0; col < cols; col += 1) {
+    colXs.push(curX);
+    curX += colWidths[col]! + FLOW_STANDALONE_GAP_X;
+  }
+
+  const rowYs: number[] = [];
+  let curY = 0;
+  for (let row = 0; row < rowCount; row += 1) {
+    rowYs.push(curY);
+    curY += rowHeights[row]! + FLOW_STANDALONE_GAP_Y;
+  }
+
+  const positions: CanvasLayoutPosition[] = [];
+  for (let idx = 0; idx < sorted.length; idx += 1) {
+    const node = sorted[idx]!;
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    positions.push({ id: node.id, x: colXs[col]!, y: rowYs[row]! });
+  }
+
+  return {
+    positions,
+    width: cols > 0 ? curX - FLOW_STANDALONE_GAP_X : 0,
+    height: rowCount > 0 ? curY - FLOW_STANDALONE_GAP_Y : 0,
+  };
+}
+
+/**
+ * 1. 统一单按钮「整理画布」（48 / 96 / 200 间距节奏 + 按产物分类 + 同项目聚拢）：
+ * - 左独立参考区：未连线参考/灵感图按实际列宽紧排（48px 列距、200px 通道隔离），顶对齐 y=80
+ * - 主创作区：
+ *   - 有连线的每个流程链各成独立展板（96px 列距、48px 分支距、超长网页并排顶对齐、自动消交叉）
+ *   - 无连线的独立成品按产物类型（图片/网页/视频/文档等）各自成整齐列对齐方阵（48px 均匀网格、同主题聚拢），HTML 不再混进图片堆
+ *   - 各大区块之间统一 200px 横向隔离，横屏均衡排布、全员顶对齐
  */
 export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayoutPosition[] {
   const compact = compactStoryboardGroups(nodes);
@@ -355,13 +471,13 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
   const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
   const { components } = extractConnectedComponents(unitNodes, projectedEdges);
 
-  const connectedRootIds = new Set<string>();
+  const connectedComponents: Node[][] = [];
   const standaloneMoodboard: Node[] = [];
   const standaloneAi: Node[] = [];
 
   for (const comp of components) {
     if (comp.length > 1) {
-      for (const n of comp) connectedRootIds.add(n.id);
+      connectedComponents.push(comp);
     } else if (comp[0]) {
       const single = comp[0];
       if (isMoodboardNode(single)) standaloneMoodboard.push(single);
@@ -369,38 +485,83 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
     }
   }
 
-  let connectedPositions: CanvasLayoutPosition[] = [];
-  let cursorY = CREATION_ORIGIN_Y;
+  type LocalBlock = {
+    readonly id: string;
+    readonly width: number;
+    readonly height: number;
+    readonly positions: CanvasLayoutPosition[];
+  };
+  const blocks: LocalBlock[] = [];
 
-  if (connectedRootIds.size > 0) {
-    const subsetNodes = collectRawSubsetForUnitIds(compactNodes, connectedRootIds);
+  for (let i = 0; i < connectedComponents.length; i += 1) {
+    const comp = connectedComponents[i]!;
+    const compRootIds = new Set(comp.map(n => n.id));
+    const subsetNodes = collectRawSubsetForUnitIds(compactNodes, compRootIds);
     const subsetById = new Map(subsetNodes.map(n => [n.id, n]));
-    connectedPositions = computeFlowTopologyPositions(subsetNodes, edges);
+    const raw = computeFlowTopologyPositions(subsetNodes, edges);
+    if (!raw.length) continue;
 
-    let maxFlowBottom = CREATION_ORIGIN_Y;
-    for (const pos of connectedPositions) {
+    const minX = Math.min(...raw.map(p => p.x));
+    const minY = Math.min(...raw.map(p => p.y));
+    const localPos = raw.map(p => ({ id: p.id, x: p.x - minX, y: p.y - minY }));
+    let width = 0;
+    let height = 0;
+    for (const pos of localPos) {
       const n = subsetById.get(pos.id);
       if (!n || n.parentId) continue;
-      maxFlowBottom = Math.max(maxFlowBottom, pos.y + tidyNodeSize(n).h);
+      const size = tidyNodeSize(n);
+      width = Math.max(width, pos.x + size.w);
+      height = Math.max(height, pos.y + size.h);
     }
-    if (connectedPositions.length > 0) {
-      cursorY = Math.round(maxFlowBottom + WORKFLOW_LANE_GAP);
-    }
+    blocks.push({ id: `flow-${i}`, width, height, positions: localPos });
   }
 
-  const aiRows = layoutStandaloneRows(standaloneAi, cursorY);
   if (standaloneAi.length > 0) {
-    cursorY = Math.round(aiRows.maxBottom + WORKFLOW_LANE_GAP);
+    const byModality = new Map<CanvasArtifactGroup, Node[]>();
+    for (const node of standaloneAi) {
+      const group = classifyNodeArtifactGroup(node);
+      const list = byModality.get(group) ?? [];
+      list.push(node);
+      byModality.set(group, list);
+    }
+    for (const group of MODALITY_ORDER) {
+      const groupItems = byModality.get(group);
+      if (!groupItems || !groupItems.length) continue;
+      const aiBlock = layoutColumnAlignedGridLocal(groupItems);
+      blocks.push({
+        id: `standalone-ai-${group}`,
+        width: aiBlock.width,
+        height: aiBlock.height,
+        positions: aiBlock.positions,
+      });
+    }
   }
 
-  const referenceRows = layoutStandaloneRows(standaloneMoodboard, cursorY);
+  const moodboardPositions = layoutMoodboardPack(standaloneMoodboard);
 
-  return [
-    ...connectedPositions,
-    ...aiRows.positions,
-    ...referenceRows.positions,
-    ...compact.positions,
-  ];
+  const blockOffsets = new Map(
+    packWidescreenBlocks(blocks, {
+      originX: CREATION_ORIGIN_X,
+      originY: CREATION_ORIGIN_Y,
+      gapX: WIDESCREEN_BLOCK_GAP_X,
+      gapY: WORKFLOW_LANE_GAP,
+    }).map(entry => [entry.id, entry]),
+  );
+
+  const arranged: CanvasLayoutPosition[] = [];
+  for (const block of blocks) {
+    const offset = blockOffsets.get(block.id);
+    if (!offset) continue;
+    for (const pos of block.positions) {
+      arranged.push({
+        id: pos.id,
+        x: Math.round(offset.x + pos.x),
+        y: Math.round(offset.y + pos.y),
+      });
+    }
+  }
+
+  return [...moodboardPositions, ...arranged, ...compact.positions];
 }
 
 /**
@@ -427,54 +588,82 @@ export function computeSelectionTidyPositions(
   );
   const { components } = extractConnectedComponents(selectedUnits, internalEdges);
 
-  const connectedRootIds = new Set<string>();
+  const connectedComponents: Node[][] = [];
   const standaloneSelected: Node[] = [];
   for (const comp of components) {
-    if (comp.length > 1) {
-      for (const n of comp) connectedRootIds.add(n.id);
-    } else if (comp[0]) {
-      standaloneSelected.push(comp[0]);
-    }
+    if (comp.length > 1) connectedComponents.push(comp);
+    else if (comp[0]) standaloneSelected.push(comp[0]);
   }
 
   const rawSubset = collectRawSubsetForUnitIds(compactNodes, selectedUnitIds);
   const rawSubsetIds = new Set(rawSubset.map(n => n.id));
-  let connectedPositions: CanvasLayoutPosition[] = [];
-  let cursorY = anchorY;
+  type LocalBlock = {
+    readonly id: string;
+    readonly width: number;
+    readonly height: number;
+    readonly positions: CanvasLayoutPosition[];
+  };
+  const blocks: LocalBlock[] = [];
 
-  if (connectedRootIds.size > 0) {
-    const flowNodes = collectRawSubsetForUnitIds(compactNodes, connectedRootIds);
+  for (let i = 0; i < connectedComponents.length; i += 1) {
+    const comp = connectedComponents[i]!;
+    const compRootIds = new Set(comp.map(n => n.id));
+    const flowNodes = collectRawSubsetForUnitIds(compactNodes, compRootIds);
+    const flowById = new Map(flowNodes.map(n => [n.id, n]));
     const flowEdges = edges.filter(
       edge => rawSubsetIds.has(edge.source) && rawSubsetIds.has(edge.target),
     );
-    const rawPositions = computeFlowTopologyPositions(flowNodes, flowEdges);
-    const flowById = new Map(flowNodes.map(n => [n.id, n]));
-    const shiftX = anchorX - CREATION_ORIGIN_X;
-    const shiftY = anchorY - CREATION_ORIGIN_Y;
-    connectedPositions = rawPositions.map(pos => ({
-      id: pos.id,
-      x: Math.round(pos.x + shiftX),
-      y: Math.round(pos.y + shiftY),
-    }));
-    let maxFlowBottom = anchorY;
-    for (const pos of connectedPositions) {
+    const raw = computeFlowTopologyPositions(flowNodes, flowEdges);
+    if (!raw.length) continue;
+    const minX = Math.min(...raw.map(p => p.x));
+    const minY = Math.min(...raw.map(p => p.y));
+    const localPos = raw.map(p => ({ id: p.id, x: p.x - minX, y: p.y - minY }));
+    let width = 0;
+    let height = 0;
+    for (const pos of localPos) {
       const n = flowById.get(pos.id);
       if (!n || n.parentId) continue;
-      maxFlowBottom = Math.max(maxFlowBottom, pos.y + tidyNodeSize(n).h);
+      const size = tidyNodeSize(n);
+      width = Math.max(width, pos.x + size.w);
+      height = Math.max(height, pos.y + size.h);
     }
-    if (connectedPositions.length > 0) {
-      cursorY = Math.round(maxFlowBottom + WORKFLOW_LANE_GAP);
+    blocks.push({ id: `sel-flow-${i}`, width, height, positions: localPos });
+  }
+
+  if (standaloneSelected.length > 0) {
+    const standaloneBlock = layoutColumnAlignedGridLocal(standaloneSelected);
+    blocks.push({
+      id: 'sel-standalone',
+      width: standaloneBlock.width,
+      height: standaloneBlock.height,
+      positions: standaloneBlock.positions,
+    });
+  }
+
+  const blockOffsets = new Map(
+    packWidescreenBlocks(blocks, {
+      originX: anchorX,
+      originY: anchorY,
+      gapX: WIDESCREEN_BLOCK_GAP_X,
+      gapY: WORKFLOW_LANE_GAP,
+    }).map(entry => [entry.id, entry]),
+  );
+
+  const arranged: CanvasLayoutPosition[] = [];
+  for (const block of blocks) {
+    const offset = blockOffsets.get(block.id);
+    if (!offset) continue;
+    for (const pos of block.positions) {
+      arranged.push({
+        id: pos.id,
+        x: Math.round(offset.x + pos.x),
+        y: Math.round(offset.y + pos.y),
+      });
     }
   }
 
-  const standaloneRows = layoutStandaloneRows(standaloneSelected, cursorY, anchorX);
   const selectedCompactPositions = compact.positions.filter(pos => rawSubsetIds.has(pos.id));
-
-  return [
-    ...connectedPositions,
-    ...standaloneRows.positions,
-    ...selectedCompactPositions,
-  ];
+  return [...arranged, ...selectedCompactPositions];
 }
 
 /**

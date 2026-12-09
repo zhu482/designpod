@@ -187,7 +187,15 @@ async function runSingleCapture(
   const viewportWidth = isPresentation
     ? 1280
     : Math.max(360, Math.min(1920, Math.round(input.viewportWidth ?? 1280)));
-  const initialHeight = isPresentation ? 720 : fullPage ? 900 : 800;
+  const initialHeight = isPresentation
+    ? 720
+    : fullPage
+      ? viewportWidth <= 420
+        ? 844
+        : viewportWidth <= 900
+          ? 1024
+          : 900
+      : 800;
   const maxHeight = Math.max(800, Math.min(6400, Math.round(input.maxHeight ?? 5600)));
   const outputWidth = Math.max(
     240,
@@ -257,6 +265,50 @@ async function runSingleCapture(
       } catch {
         // Fall back to initial viewport height if DOM measurement fails.
       }
+    }
+
+    // Force eager decoding of all images and wait for layout/fonts before capturing.
+    try {
+      await win.webContents.executeJavaScript(
+        `(async () => {
+          const imgs = Array.from(document.images);
+          for (const img of imgs) {
+            img.loading = "eager";
+            img.decoding = "sync";
+          }
+          const waitImages = Promise.all(
+            imgs.map(async (img) => {
+              if (!img.complete) {
+                await new Promise((resolve) => {
+                  const done = () => {
+                    img.removeEventListener("load", done);
+                    img.removeEventListener("error", done);
+                    resolve(undefined);
+                  };
+                  img.addEventListener("load", done, { once: true });
+                  img.addEventListener("error", done, { once: true });
+                });
+              }
+              if (typeof img.decode === "function") {
+                await img.decode().catch(() => undefined);
+              }
+            }),
+          );
+          await Promise.race([waitImages, new Promise((r) => setTimeout(r, 3500))]);
+          if (document.fonts && document.fonts.ready) {
+            await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
+          }
+          await new Promise((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))),
+          );
+        })()`,
+        true,
+      );
+      if (win.isDestroyed()) {
+        return { ok: false, error: "Capture window destroyed" };
+      }
+    } catch {
+      // Proceed with capture if settle script fails.
     }
 
     const captured = await win.webContents.capturePage();

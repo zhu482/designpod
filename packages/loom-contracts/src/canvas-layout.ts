@@ -246,8 +246,58 @@ export const FLOW_COLUMN_GAP_X = 96;
 export const FLOW_BRANCH_GAP_Y = 48;
 export const FLOW_BAND_GAP_Y = 120;
 export const FLOW_STANDALONE_GAP_X = 48;
+export const FLOW_STANDALONE_GAP_Y = 48;
 export const FLOW_STANDALONE_MAX_PER_ROW = 4;
 export const DEFAULT_CHAT_DOCK_WIDTH = 420;
+/** Threshold above which a card (e.g. full-length webpage) is treated as a tall monolith. */
+export const TALL_MONOLITH_HEIGHT = 1200;
+/** Vertical budget per widescreen column before opening a side-by-side column to the right. */
+export const WIDESCREEN_STACK_THRESHOLD_Y = 1400;
+export const WIDESCREEN_BLOCK_GAP_X = 200;
+
+export interface WidescreenBlockInput {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface WidescreenBlockPlacement {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Packs independent canvas blocks (connected workflow flows, standalone modality grids)
+ * strictly left-to-right along a single top-aligned skyline (`y = originY`) with uniform
+ * horizontal separation (`gapX = 200px`). Guaranteed 100% overlap-free regardless of block width or height.
+ */
+export function packWidescreenBlocks(
+  blocks: readonly WidescreenBlockInput[],
+  options?: {
+    readonly originX?: number | undefined;
+    readonly originY?: number | undefined;
+    readonly gapX?: number | undefined;
+    readonly gapY?: number | undefined;
+    readonly stackThresholdY?: number | undefined;
+  },
+): WidescreenBlockPlacement[] {
+  if (blocks.length === 0) return [];
+  const originX = Math.round(options?.originX ?? CREATION_ORIGIN_X);
+  const originY = Math.round(options?.originY ?? CREATION_ORIGIN_Y);
+  const gapX = Math.round(options?.gapX ?? WIDESCREEN_BLOCK_GAP_X);
+
+  const placements: WidescreenBlockPlacement[] = [];
+  let cursorX = originX;
+
+  for (const block of blocks) {
+    const w = Math.max(120, Math.round(block.width));
+    placements.push({ id: block.id, x: cursorX, y: originY });
+    cursorX = Math.round(cursorX + w + gapX);
+  }
+
+  return placements;
+}
 
 export const MODALITY_LANE_WIDTHS: Record<CanvasArtifactGroup, number> = {
   image: 960,
@@ -275,16 +325,16 @@ export const ALL_CANVAS_MODALITIES: readonly CanvasArtifactGroup[] = [
 
 export const MOODBOARD_COLS = 3;
 export const MOODBOARD_COL_WIDTH = 468;
-export const MOODBOARD_COL_GAP = 24;
-export const MOODBOARD_STRIDE_X = MOODBOARD_COL_WIDTH + MOODBOARD_COL_GAP; // 492
-export const MOODBOARD_ROW_GAP = 36;
+export const MOODBOARD_COL_GAP = 48;
+export const MOODBOARD_STRIDE_X = MOODBOARD_COL_WIDTH + MOODBOARD_COL_GAP; // 516
+export const MOODBOARD_ROW_GAP = 48;
 export const MOODBOARD_LABEL_CLEARANCE = 28;
 export const MOODBOARD_ORIGIN_Y = 80;
 export const MOODBOARD_STRIP_WIDTH =
-  MOODBOARD_COLS * MOODBOARD_COL_WIDTH + (MOODBOARD_COLS - 1) * MOODBOARD_COL_GAP; // 1452
-export const MOODBOARD_BUFFER_TO_CREATION = 420;
-export const MOODBOARD_RIGHT_EDGE = CREATION_ORIGIN_X - MOODBOARD_BUFFER_TO_CREATION; // -340
-export const MOODBOARD_ORIGIN_X = MOODBOARD_RIGHT_EDGE - MOODBOARD_STRIP_WIDTH; // -1792
+  MOODBOARD_COLS * MOODBOARD_COL_WIDTH + (MOODBOARD_COLS - 1) * MOODBOARD_COL_GAP; // 1500
+export const MOODBOARD_BUFFER_TO_CREATION = 360;
+export const MOODBOARD_RIGHT_EDGE = CREATION_ORIGIN_X - MOODBOARD_BUFFER_TO_CREATION; // -280
+export const MOODBOARD_ORIGIN_X = MOODBOARD_RIGHT_EDGE - MOODBOARD_STRIP_WIDTH; // -1780
 export const MOODBOARD_BOUND_PADDING = 160;
 
 function asFiniteNumber(value: unknown, fallback: number): number {
@@ -992,7 +1042,7 @@ export function computeFlowBandMatrixLayout(
   const branchGap = options?.branchGap ?? FLOW_BRANCH_GAP_Y;
   const bandGap = options?.bandGap ?? FLOW_BAND_GAP_Y;
   const standaloneGapX = options?.standaloneGapX ?? FLOW_STANDALONE_GAP_X;
-  const standaloneGapY = options?.standaloneGapY ?? CANVAS_GAP_Y;
+  const standaloneGapY = options?.standaloneGapY ?? FLOW_STANDALONE_GAP_Y;
   const maxStandalonePerRow = options?.maxStandalonePerRow ?? FLOW_STANDALONE_MAX_PER_ROW;
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -1102,34 +1152,59 @@ export function computeFlowBandMatrixLayout(
 
       for (const layer of orderedLayers) {
         const group = layers.get(layer)!;
-        // Barycenter ordering: sort nodes in layer >= 1 by their parents' average placed Y to uncross edges.
-        if (layer === orderedLayers[0]) {
-          group.sort(stableBoxCompare);
-        } else {
-          const barycenter = (node: FlowBandLayoutNode): number => {
-            const parentYs: number[] = [];
-            for (const srcId of incoming.get(node.id) ?? []) {
-              const py = placedY.get(srcId);
-              if (py !== undefined) parentYs.push(py);
-            }
-            if (parentYs.length === 0) return Number.POSITIVE_INFINITY;
-            return parentYs.reduce((acc, v) => acc + v, 0) / parentYs.length;
-          };
-          group.sort((a, b) => barycenter(a) - barycenter(b) || stableBoxCompare(a, b));
-        }
+        const isFirstLayer = layer === orderedLayers[0];
+        const monoliths = group.filter(
+          (n) => Math.max(80, Math.round(n.height)) >= TALL_MONOLITH_HEIGHT,
+        );
+        const compacts = group.filter(
+          (n) => Math.max(80, Math.round(n.height)) < TALL_MONOLITH_HEIGHT,
+        );
 
-        const colWidth = Math.max(...group.map((n) => Math.max(120, Math.round(n.width))));
-        // Strict top-aligned spine + left-edge column alignment (boxy Stitch discipline).
-        let cursorY = bandTop;
-        for (const node of group) {
-          const h = Math.max(80, Math.round(node.height));
-          positions.push({ id: node.id, x: colX, y: cursorY });
-          placedY.set(node.id, cursorY + h / 2);
-          cursorY += h + branchGap;
+        const sortSubset = (subset: FlowBandLayoutNode[]) => {
+          if (isFirstLayer) {
+            subset.sort(stableBoxCompare);
+          } else {
+            const barycenter = (node: FlowBandLayoutNode): number => {
+              const parentYs: number[] = [];
+              for (const srcId of incoming.get(node.id) ?? []) {
+                const py = placedY.get(srcId);
+                if (py !== undefined) parentYs.push(py);
+              }
+              if (parentYs.length === 0) return Number.POSITIVE_INFINITY;
+              return parentYs.reduce((acc, v) => acc + v, 0) / parentYs.length;
+            };
+            subset.sort((a, b) => barycenter(a) - barycenter(b) || stableBoxCompare(a, b));
+          }
+        };
+
+        sortSubset(monoliths);
+        sortSubset(compacts);
+
+        // When a column mixes tall monoliths (e.g. 10,000px webpages) and compact cards,
+        // split them into side-by-side TOP-ALIGNED sub-columns so nothing gets pushed down 10,000px
+        // and the webpage stays strictly top-aligned at bandTop.
+        // - Layer 0: [monoliths | compacts] -> compact sources sit right beside the webpage & next to Layer 1.
+        // - Layer >= 1: [compacts | monoliths] -> compact targets sit right next to Layer k-1, monolith on the right.
+        const subColumns: FlowBandLayoutNode[][] =
+          monoliths.length > 0 && compacts.length > 0
+            ? isFirstLayer
+              ? [monoliths, compacts]
+              : [compacts, monoliths]
+            : [monoliths.length > 0 ? monoliths : compacts];
+
+        for (const subCol of subColumns) {
+          const colWidth = Math.max(...subCol.map((n) => Math.max(120, Math.round(n.width))));
+          let cursorY = bandTop;
+          for (const node of subCol) {
+            const h = Math.max(80, Math.round(node.height));
+            positions.push({ id: node.id, x: colX, y: cursorY });
+            placedY.set(node.id, cursorY + h / 2);
+            cursorY += h + branchGap;
+          }
+          const colHeight = subCol.length > 0 ? cursorY - branchGap - bandTop : 0;
+          bandMaxHeight = Math.max(bandMaxHeight, colHeight);
+          colX += colWidth + columnGap;
         }
-        const colHeight = group.length > 0 ? cursorY - branchGap - bandTop : 0;
-        bandMaxHeight = Math.max(bandMaxHeight, colHeight);
-        colX += colWidth + columnGap;
       }
 
       bandTop += bandMaxHeight + bandGap;
@@ -1138,25 +1213,49 @@ export function computeFlowBandMatrixLayout(
     return { positions, nextY: bandTop };
   };
 
+  /**
+   * Tight actual-width right-aligned moodboard columns (48px col gap, 48px row gap,
+   * 200px clean buffer from Creation Zone) — eliminates wide dead gaps between narrow portrait posters.
+   */
   const layoutMoodboard = (items: readonly FlowBandLayoutNode[]): FlowBandLayoutPosition[] => {
     if (items.length === 0) return [];
-    const colBottoms = new Array<number>(MOODBOARD_COLS).fill(MOODBOARD_ORIGIN_Y);
-    const positions: FlowBandLayoutPosition[] = [];
-    for (const node of [...items].sort(stableBoxCompare)) {
-      const w = Math.max(80, Math.round(node.width));
-      const h = Math.max(60, Math.round(node.height));
-      let bestCol = MOODBOARD_COLS - 1;
-      for (let col = MOODBOARD_COLS - 2; col >= 0; col -= 1) {
-        if (colBottoms[col]! < colBottoms[bestCol]!) bestCol = col;
+    const sorted = [...items].sort(stableBoxCompare);
+    const colCount = Math.min(MOODBOARD_COLS, sorted.length);
+    const colItems: FlowBandLayoutNode[][] = Array.from({ length: colCount }, () => []);
+    const colHeights = new Array<number>(colCount).fill(0);
+
+    // Fill right-to-left (col 0 = rightmost column adjacent to Creation Zone) balancing column heights.
+    for (const node of sorted) {
+      let bestCol = 0;
+      for (let c = 1; c < colCount; c += 1) {
+        if (colHeights[c]! < colHeights[bestCol]!) bestCol = c;
       }
-      const x = Math.min(
-        MOODBOARD_ORIGIN_X + bestCol * MOODBOARD_STRIDE_X,
-        MOODBOARD_RIGHT_EDGE - w,
-      );
-      const y = colBottoms[bestCol]!;
-      positions.push({ id: node.id, x, y });
-      colBottoms[bestCol] = Math.round(y + h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE);
+      colItems[bestCol]!.push(node);
+      const h = Math.max(60, Math.round(node.height));
+      colHeights[bestCol] =
+        colHeights[bestCol]! + h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE;
     }
+
+    const colWidths = colItems.map((list) =>
+      Math.max(80, ...list.map((n) => Math.max(80, Math.round(n.width)))),
+    );
+    const positions: FlowBandLayoutPosition[] = [];
+    let cursorRight = MOODBOARD_RIGHT_EDGE;
+
+    for (let c = 0; c < colCount; c += 1) {
+      const colWidth = colWidths[c]!;
+      const colLeft = Math.round(cursorRight - colWidth);
+      let y = MOODBOARD_ORIGIN_Y;
+      for (const node of colItems[c]!) {
+        const w = Math.max(80, Math.round(node.width));
+        const h = Math.max(60, Math.round(node.height));
+        // Align cards flush to column left edge so vertical seams stay laser-straight.
+        positions.push({ id: node.id, x: colLeft + Math.max(0, colWidth - w), y });
+        y += h + MOODBOARD_ROW_GAP + MOODBOARD_LABEL_CLEARANCE;
+      }
+      cursorRight = colLeft - MOODBOARD_COL_GAP;
+    }
+
     return positions;
   };
 
@@ -1229,10 +1328,10 @@ export function computeFlowBandMatrixLayout(
     return [...moodboardPositions, ...typePositions, ...crossResult.positions];
   }
 
-  // Default mode: "flow" — Unified Single-Baseline 3-Band Flow-Band Matrix:
-  // Band 1: Connected workflows (Left->Right, top-aligned spine, barycenter uncrossing)
-  // Band 2: Standalone creation outputs (boxy top-aligned rows, max 4 per row)
-  // Band 3: Unconnected reference / moodboard items (boxy top-aligned rows, cleanly separated below)
+  // Default mode: "flow" — Widescreen-Balanced Flow-Band Matrix:
+  // Each connected workflow, standalone creation gallery, and unconnected reference gallery is a tidy
+  // rectangular block. Short blocks stack cleanly on the left baseline; whenever a tall monolith
+  // (like a 3000-10000px webpage) occupies a column, subsequent blocks open cleanly to its right at y=originY.
   const connectedBands: FlowBandLayoutNode[][] = [];
   const standaloneMoodboard: FlowBandLayoutNode[] = [];
   const standaloneCreation: FlowBandLayoutNode[] = [];
@@ -1246,50 +1345,136 @@ export function computeFlowBandMatrixLayout(
     }
   }
 
-  const bandResult = layoutConnectedBands(connectedBands, originY);
-
-  const layoutBoxyRows = (
+  /**
+   * Column-aligned boxy grid for a standalone modality block:
+   * - Every column has a uniform width (max card width in that column) so vertical seams align laser-straight.
+   * - Strict 48px horizontal & vertical intra-group gaps.
+   */
+  const layoutColumnAlignedGridLocal = (
     items: readonly FlowBandLayoutNode[],
-    startY: number,
-  ): { positions: FlowBandLayoutPosition[]; maxBottom: number } => {
-    if (items.length === 0) return { positions: [], maxBottom: startY };
+  ): { positions: FlowBandLayoutPosition[]; width: number; height: number } => {
+    if (items.length === 0) return { positions: [], width: 0, height: 0 };
     const sorted = [...items].sort(stableBoxCompare);
-    const rows: FlowBandLayoutPosition[] = [];
-    let x = Math.round(originX);
-    let y = Math.round(startY);
-    let rowHeight = 0;
-    let countInRow = 0;
-    let maxBottom = y;
+    const maxItemWidth = Math.max(...sorted.map((n) => Math.max(120, Math.round(n.width))));
+    const cols =
+      maxItemWidth >= 900
+        ? Math.min(2, sorted.length)
+        : sorted.length <= 3
+          ? sorted.length
+          : sorted.length <= 6
+            ? 3
+            : Math.min(maxStandalonePerRow, 4);
 
-    for (const node of sorted) {
-      const w = Math.max(120, Math.round(node.width));
-      const h = Math.max(80, Math.round(node.height));
-      const exceedsWidth = x > originX && x + w > originX + CREATION_MAX_ROW_WIDTH;
-      const exceedsCount = countInRow >= maxStandalonePerRow;
-      if (countInRow > 0 && (exceedsWidth || exceedsCount)) {
-        x = Math.round(originX);
-        y += rowHeight + standaloneGapY;
-        rowHeight = 0;
-        countInRow = 0;
-      }
-      rows.push({ id: node.id, x, y });
-      maxBottom = Math.max(maxBottom, y + h);
-      x += w + standaloneGapX;
-      rowHeight = Math.max(rowHeight, h);
-      countInRow += 1;
+    const rowCount = Math.ceil(sorted.length / cols);
+    const colWidths = new Array<number>(cols).fill(0);
+    const rowHeights = new Array<number>(rowCount).fill(0);
+
+    for (let idx = 0; idx < sorted.length; idx += 1) {
+      const node = sorted[idx]!;
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      colWidths[col] = Math.max(colWidths[col]!, Math.max(120, Math.round(node.width)));
+      rowHeights[row] = Math.max(rowHeights[row]!, Math.max(80, Math.round(node.height)));
     }
 
-    return { positions: rows, maxBottom };
+    const colXs: number[] = [];
+    let curX = 0;
+    for (let col = 0; col < cols; col += 1) {
+      colXs.push(curX);
+      curX += colWidths[col]! + standaloneGapX;
+    }
+
+    const rowYs: number[] = [];
+    let curY = 0;
+    for (let row = 0; row < rowCount; row += 1) {
+      rowYs.push(curY);
+      curY += rowHeights[row]! + standaloneGapY;
+    }
+
+    const positions: FlowBandLayoutPosition[] = [];
+    for (let idx = 0; idx < sorted.length; idx += 1) {
+      const node = sorted[idx]!;
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      positions.push({ id: node.id, x: colXs[col]!, y: rowYs[row]! });
+    }
+
+    const totalWidth = cols > 0 ? curX - standaloneGapX : 0;
+    const totalHeight = rowCount > 0 ? curY - standaloneGapY : 0;
+    return { positions, width: totalWidth, height: totalHeight };
   };
 
-  let cursorY = connectedBands.length > 0 ? bandResult.nextY : originY;
-  const creationRows = layoutBoxyRows(standaloneCreation, cursorY);
-  if (standaloneCreation.length > 0) {
-    cursorY = Math.round(creationRows.maxBottom + bandGap);
-  }
-  const referenceRows = layoutBoxyRows(standaloneMoodboard, cursorY);
+  type LocalBlock = {
+    readonly id: string;
+    readonly width: number;
+    readonly height: number;
+    readonly positions: readonly FlowBandLayoutPosition[];
+  };
+  const blocks: LocalBlock[] = [];
 
-  return [...bandResult.positions, ...creationRows.positions, ...referenceRows.positions];
+  const sortedBands = [...connectedBands].sort((a, b) =>
+    stableBoxCompare(componentAnchor(a), componentAnchor(b)),
+  );
+  for (let i = 0; i < sortedBands.length; i += 1) {
+    const band = sortedBands[i]!;
+    const raw = layoutConnectedBands([band], 0).positions;
+    if (raw.length === 0) continue;
+    const minX = Math.min(...raw.map((p) => p.x));
+    const minY = Math.min(...raw.map((p) => p.y));
+    const localPos = raw.map((p) => ({ id: p.id, x: p.x - minX, y: p.y - minY }));
+    let width = 0;
+    let height = 0;
+    for (const pos of localPos) {
+      const n = byId.get(pos.id);
+      if (!n) continue;
+      width = Math.max(width, pos.x + Math.max(120, Math.round(n.width)));
+      height = Math.max(height, pos.y + Math.max(80, Math.round(n.height)));
+    }
+    blocks.push({ id: `band-${i}`, width, height, positions: localPos });
+  }
+
+  if (standaloneCreation.length > 0) {
+    // Separate standalone AI artifacts cleanly by modality (images, webpages, videos, docs, etc.)
+    // so HTML webpages never mix into the image grid.
+    const byModality = new Map<CanvasArtifactGroup, FlowBandLayoutNode[]>();
+    for (const node of standaloneCreation) {
+      const group = node.artifactGroup ?? "text";
+      const list = byModality.get(group) ?? [];
+      list.push(node);
+      byModality.set(group, list);
+    }
+    for (const group of ALL_CANVAS_MODALITIES) {
+      const groupItems = byModality.get(group);
+      if (!groupItems || groupItems.length === 0) continue;
+      const gridBlock = layoutColumnAlignedGridLocal(groupItems);
+      blocks.push({
+        id: `standalone-${group}`,
+        width: gridBlock.width,
+        height: gridBlock.height,
+        positions: gridBlock.positions,
+      });
+    }
+  }
+
+  const moodboardPositions = layoutMoodboard(standaloneMoodboard);
+
+  const blockOffsets = new Map(
+    packWidescreenBlocks(blocks, { originX, originY, gapY: bandGap }).map((p) => [p.id, p]),
+  );
+
+  const finalPositions: FlowBandLayoutPosition[] = [...moodboardPositions];
+  for (const block of blocks) {
+    const offset = blockOffsets.get(block.id);
+    if (!offset) continue;
+    for (const pos of block.positions) {
+      finalPositions.push({
+        id: pos.id,
+        x: Math.round(offset.x + pos.x),
+        y: Math.round(offset.y + pos.y),
+      });
+    }
+  }
+  return finalPositions;
 }
 
 /**

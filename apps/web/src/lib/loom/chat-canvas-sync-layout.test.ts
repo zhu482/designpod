@@ -2,6 +2,7 @@ import {
   CANVAS_GAP_Y,
   computeCreationZonePlacement,
   extractCanvasObstacleBoxes,
+  MOODBOARD_ORIGIN_X,
 } from "@loom/contracts/canvas-layout";
 import type { ThreadMessage } from "@opendesignbot/contracts";
 import { describe, expect, it } from "vitest";
@@ -378,8 +379,9 @@ describe("chat-canvas-sync-layout", () => {
     const strayLeftCard: ExistingCanvasImageLike[] = [
       { id: "unmarked-left", x: -4784, y: 80, naturalWidth: 270, naturalHeight: 480 },
     ];
+    const rightmostColX = MOODBOARD_ORIGIN_X + 2 * MOODBOARD_STRIDE_X;
     const pos1 = computeMoodboardPosition(strayLeftCard, [], { width: 203, height: 360 });
-    expect(pos1).toEqual({ x: -808, y: 80 });
+    expect(pos1).toEqual({ x: rightmostColX, y: 80 });
 
     const pos2 = computeMoodboardPosition(
       [
@@ -396,7 +398,7 @@ describe("chat-canvas-sync-layout", () => {
       [],
       { width: 203, height: 360 },
     );
-    expect(pos2).toEqual({ x: -808 - MOODBOARD_STRIDE_X, y: 80 });
+    expect(pos2).toEqual({ x: rightmostColX - MOODBOARD_STRIDE_X, y: 80 });
   });
 
   it("keeps same-project standalone outputs cohesive (no 6-lane scattering), stacks upstream children vertically, and never backfills historical holes", () => {

@@ -36,8 +36,14 @@ import {
   renderWhiteboardEnvelopeFallbackDataUrl,
 } from "./whiteboard";
 
-const WEB_VIEWPORT = { designWidth: 1920, designHeight: 1080 };
+const WEB_VIEWPORT = { designWidth: 1440, designHeight: 900 };
 const DECK_VIEWPORT = { designWidth: 1280, designHeight: 720 };
+
+function defaultWebViewportHeight(viewportWidth: number): number {
+  if (viewportWidth <= 420) return 844;
+  if (viewportWidth <= 900) return 1024;
+  return WEB_VIEWPORT.designHeight;
+}
 
 function computePreviewFit(
   canvas: { width: number; height: number } | null,
@@ -507,6 +513,8 @@ function extractAgentRelPathFromFileUrl(baseSrc: string): string | null {
   }
 }
 
+const THUMB_RETRY_DELAYS_MS = [1500, 4000, 10_000] as const;
+
 function LoomArtifactPreview({
   src,
   title,
@@ -542,20 +550,33 @@ function LoomArtifactPreview({
   const frameRef = React.useRef<HTMLIFrameElement>(null);
   const bodyObserverRef = React.useRef<ResizeObserver | null>(null);
   const heightDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const baseSrc = src.split("?")[0] ?? src;
   const relPath = React.useMemo(() => extractAgentRelPathFromFileUrl(baseSrc), [baseSrc]);
   const [size, setSize] = React.useState<{ width: number; height: number } | null>(null);
-  const [savedRevision, setSavedRevision] = React.useState(0);
+  const [iframeRevision, setIframeRevision] = React.useState(0);
+  const [thumbRevision, setThumbRevision] = React.useState(0);
+  const [savedMtimeMs, setSavedMtimeMs] = React.useState(0);
+  const [retryAttempt, setRetryAttempt] = React.useState(0);
   const effectiveWebWidth = viewportWidth ?? WEB_VIEWPORT.designWidth;
-  const [webHeight, setWebHeight] = React.useState<number>(WEB_VIEWPORT.designHeight);
+  const defaultWebHeight = defaultWebViewportHeight(effectiveWebWidth);
+  const [webHeight, setWebHeight] = React.useState<number>(() => defaultWebHeight);
   const thumbVariant = presentation ? "presentation" : `canvas-${effectiveWebWidth}`;
   const srcQueryKey = src.includes("?") ? src.slice(src.indexOf("?") + 1) : "";
-  const thumbCacheKey = `canvas:${agentId}:${baseSrc}:${srcQueryKey}:${thumbVariant}:r${savedRevision}`;
-  const [thumbSrc, setThumbSrc] = React.useState<string | null>(
+  const thumbIdentityKey = `canvas:v2:${agentId}:${baseSrc}:${thumbVariant}`;
+  const thumbCacheKey = `${thumbIdentityKey}:${srcQueryKey}:r${thumbRevision}:m${Math.floor(savedMtimeMs)}`;
+  const [requestedThumbSrc, setRequestedThumbSrc] = React.useState<string | null>(
     () => getCachedStaticHtmlThumbnail(thumbCacheKey) ?? null,
   );
+  const [displayedThumbSrc, setDisplayedThumbSrc] = React.useState<string | null>(
+    () => getCachedStaticHtmlThumbnail(thumbCacheKey) ?? null,
+  );
+  const displayedThumbSrcRef = React.useRef<string | null>(displayedThumbSrc);
+  displayedThumbSrcRef.current = displayedThumbSrc;
+  const [thumbLoaded, setThumbLoaded] = React.useState(false);
   const [thumbFailed, setThumbFailed] = React.useState(false);
   const [frameLoaded, setFrameLoaded] = React.useState(false);
+  const [hideFrameBehindThumb, setHideFrameBehindThumb] = React.useState(false);
   const [settledActive, setSettledActive] = React.useState(Boolean(active || allowPointerEvents));
   const readyRef = React.useRef(onFrameReady);
   readyRef.current = onFrameReady;
@@ -565,19 +586,43 @@ function LoomArtifactPreview({
     ? DECK_VIEWPORT
     : { designWidth: effectiveWebWidth, designHeight: webHeight };
 
+  const clearRetryTimer = React.useCallback(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleThumbRetry = React.useCallback(
+    (attempt: number, resetInitialFailed: boolean) => {
+      if (attempt >= THUMB_RETRY_DELAYS_MS.length) return;
+      clearRetryTimer();
+      const delay = THUMB_RETRY_DELAYS_MS[attempt]!;
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
+        if (resetInitialFailed) {
+          setThumbFailed(false);
+        }
+        setRetryAttempt(attempt + 1);
+      }, delay);
+    },
+    [clearRetryTimer],
+  );
+
   React.useEffect(() => {
     if (!presentation) {
-      setWebHeight(WEB_VIEWPORT.designHeight);
+      setWebHeight(defaultWebHeight);
     }
-  }, [presentation, effectiveWebWidth, baseSrc]);
+  }, [presentation, defaultWebHeight, baseSrc]);
 
   React.useEffect(
     () => () => {
       bodyObserverRef.current?.disconnect();
       bodyObserverRef.current = null;
       if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
+      clearRetryTimer();
     },
-    [],
+    [clearRetryTimer],
   );
 
   React.useEffect(() => {
@@ -585,12 +630,19 @@ function LoomArtifactPreview({
       if (!(event instanceof CustomEvent)) return;
       const raw = event.detail;
       if (!raw || typeof raw !== "object") return;
-      const agentId = Object.getOwnPropertyDescriptor(raw, "agentId")?.value;
-      const path = Object.getOwnPropertyDescriptor(raw, "path")?.value;
-      if (typeof agentId !== "string" || typeof path !== "string") return;
-      const expectedBase = buildLoomFileUrl(agentId, path, serverId);
-      if (expectedBase === baseSrc) {
-        setSavedRevision((prev) => prev + 1);
+      const evAgentId = Object.getOwnPropertyDescriptor(raw, "agentId")?.value;
+      const evPath = Object.getOwnPropertyDescriptor(raw, "path")?.value;
+      if (typeof evAgentId !== "string" || typeof evPath !== "string") return;
+      const expectedBase = buildLoomFileUrl(evAgentId, evPath, serverId);
+      if (expectedBase !== baseSrc) return;
+      const evMtime = Object.getOwnPropertyDescriptor(raw, "mtimeMs")?.value;
+      const evReload = Object.getOwnPropertyDescriptor(raw, "reloadIframe")?.value;
+      setThumbRevision((prev) => prev + 1);
+      if (typeof evMtime === "number" && Number.isFinite(evMtime) && evMtime > 0) {
+        setSavedMtimeMs(evMtime);
+      }
+      if (evReload !== false) {
+        setIframeRevision((prev) => prev + 1);
       }
     };
     window.addEventListener(LOOM_WEB_SAVED_EVENT, handleSaved);
@@ -630,14 +682,14 @@ function LoomArtifactPreview({
       try {
         const doc = target.contentDocument;
         if (!doc) return;
-        const measured = measureLiveWebDocumentHeight(doc, WEB_VIEWPORT.designHeight);
+        const measured = measureLiveWebDocumentHeight(doc, defaultWebHeight);
         setWebHeight((prev) => (Math.abs(prev - measured) <= 4 ? prev : measured));
         heightRef.current?.(measured);
       } catch {
         /* cross-origin fallback */
       }
     },
-    [presentation],
+    [presentation, defaultWebHeight],
   );
 
   const scheduleSyncWebHeight = React.useCallback(
@@ -656,31 +708,60 @@ function LoomArtifactPreview({
     return { scale, left: 0, top: 0 };
   }, [size, design, presentation]);
   const resolvedSrc =
-    savedRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${savedRevision}` : src;
+    iframeRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${iframeRevision}` : src;
 
+  // Reset visible thumbnail only when the file identity or viewport preset changes;
+  // content revisions keep the previous screenshot visible while preloading the new one.
+  const prevIdentityRef = React.useRef(thumbIdentityKey);
   React.useEffect(() => {
+    if (prevIdentityRef.current === thumbIdentityKey) return;
+    prevIdentityRef.current = thumbIdentityKey;
+    clearRetryTimer();
+    const initialCached = getCachedStaticHtmlThumbnail(thumbCacheKey) ?? null;
+    setDisplayedThumbSrc(initialCached);
+    setRequestedThumbSrc(initialCached);
+    setThumbLoaded(false);
     setThumbFailed(false);
-    const cached = getCachedStaticHtmlThumbnail(thumbCacheKey);
-    if (cached !== undefined) {
-      setThumbSrc(cached);
-      if (cached === null) setThumbFailed(true);
-    } else {
-      setThumbSrc(null);
-    }
-  }, [thumbCacheKey]);
+    setRetryAttempt(0);
+  }, [thumbIdentityKey, thumbCacheKey, clearRetryTimer]);
 
   React.useEffect(() => {
-    if (!nearby || !relPath || thumbSrc) return;
-    const cached = getCachedStaticHtmlThumbnail(thumbCacheKey);
-    if (cached === null) {
-      setThumbFailed(true);
+    clearRetryTimer();
+    setRetryAttempt(0);
+    setThumbFailed(false);
+  }, [thumbCacheKey, clearRetryTimer]);
+
+  // If a card re-enters viewport after retries were exhausted, allow a fresh recovery cycle.
+  const prevNearbyRef = React.useRef(nearby);
+  React.useEffect(() => {
+    const wasNearby = prevNearbyRef.current;
+    prevNearbyRef.current = nearby;
+    if (!wasNearby && nearby && thumbFailed) {
+      clearRetryTimer();
+      setThumbFailed(false);
+      setRetryAttempt(0);
+    }
+  }, [nearby, thumbFailed, clearRetryTimer]);
+
+  React.useEffect(() => {
+    if (!nearby) return;
+    if (!relPath) {
+      setRequestedThumbSrc(null);
       return;
     }
     let cancelled = false;
     const renderMode = presentation ? "presentation" : "canvas";
-    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${effectiveWebWidth}&rev=${savedRevision}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}`;
+    const retrySuffix = retryAttempt > 0 ? `&try=${retryAttempt}` : "";
+    const mtimeSuffix = savedMtimeMs > 0 ? `&m=${Math.floor(savedMtimeMs)}` : "";
+    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${effectiveWebWidth}&v=2&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`;
 
     if (hasDesktopThumbnailBridge()) {
+      const attemptCacheKey = retryAttempt > 0 ? `${thumbCacheKey}:try${retryAttempt}` : thumbCacheKey;
+      const cached = getCachedStaticHtmlThumbnail(attemptCacheKey);
+      if (typeof cached === "string" && cached) {
+        setRequestedThumbSrc(cached);
+        return;
+      }
       void (async () => {
         try {
           const check = await fetch(`${renderUrl}&cacheOnly=1`, {
@@ -688,8 +769,8 @@ function LoomArtifactPreview({
             credentials: "include",
           });
           if (!cancelled && check.ok) {
-            setCachedStaticHtmlThumbnail(thumbCacheKey, renderUrl);
-            setThumbSrc(renderUrl);
+            setCachedStaticHtmlThumbnail(attemptCacheKey, renderUrl);
+            setRequestedThumbSrc(renderUrl);
             return;
           }
         } catch {
@@ -697,7 +778,7 @@ function LoomArtifactPreview({
         }
         if (cancelled) return;
         const captured = await requestStaticHtmlThumbnail({
-          cacheKey: thumbCacheKey,
+          cacheKey: attemptCacheKey,
           sourceUrl: resolvedSrc,
           isPresentation: presentation,
           fullPage: !presentation,
@@ -709,7 +790,7 @@ function LoomArtifactPreview({
                 backend.saveWorkspaceThumbnail!({
                   agentId,
                   path: relPath,
-                  mtimeMs: 0,
+                  mtimeMs: savedMtimeMs,
                   dataUrl,
                   variant: thumbVariant,
                 })
@@ -717,15 +798,18 @@ function LoomArtifactPreview({
         });
         if (!cancelled) {
           if (captured) {
-            setThumbSrc(captured);
-          } else {
+            setRequestedThumbSrc(captured);
+          } else if (!displayedThumbSrcRef.current) {
             setThumbFailed(true);
+            scheduleThumbRetry(retryAttempt, true);
+          } else {
+            scheduleThumbRetry(retryAttempt, false);
           }
         }
       })();
     } else {
       setCachedStaticHtmlThumbnail(thumbCacheKey, renderUrl);
-      setThumbSrc(renderUrl);
+      setRequestedThumbSrc(renderUrl);
     }
     return () => {
       cancelled = true;
@@ -738,14 +822,24 @@ function LoomArtifactPreview({
     presentation,
     relPath,
     resolvedSrc,
-    savedRevision,
+    retryAttempt,
+    savedMtimeMs,
+    scheduleThumbRetry,
     srcQueryKey,
     thumbCacheKey,
-    thumbSrc,
+    thumbRevision,
     thumbVariant,
   ]);
 
-  const showStaticThumb = Boolean(thumbSrc && !thumbFailed);
+  const activePrimarySrc = displayedThumbSrc ?? (!thumbFailed ? requestedThumbSrc : null);
+  const showStaticThumb = Boolean(activePrimarySrc);
+  const hasLoadedStaticThumb = Boolean(displayedThumbSrc || (showStaticThumb && thumbLoaded));
+  const preloadThumbSrc =
+    displayedThumbSrc && requestedThumbSrc && requestedThumbSrc !== displayedThumbSrc
+      ? requestedThumbSrc
+      : null;
+  const hasLoadedStaticThumbRef = React.useRef(hasLoadedStaticThumb);
+  hasLoadedStaticThumbRef.current = hasLoadedStaticThumb;
 
   // Keep canvas pan/zoom at 120fps: unselected webpage cards stay on crisp static screenshots
   // (0 live iframes). Only wake a single live iframe when this card is actively selected/focused
@@ -777,9 +871,14 @@ function LoomArtifactPreview({
   React.useEffect(() => {
     if (live) {
       setFrameLoaded(false);
+      // Only mask the waking iframe behind the static screenshot if that screenshot has
+      // ACTUALLY finished decoding. If the server thumbnail is still rendering (brand-new
+      // artifact), reveal the iframe immediately so it paints progressively with zero white screen.
+      setHideFrameBehindThumb(hasLoadedStaticThumbRef.current);
       return;
     }
     setFrameLoaded(false);
+    setHideFrameBehindThumb(false);
     bodyObserverRef.current?.disconnect();
     bodyObserverRef.current = null;
     if (heightDebounceRef.current) {
@@ -787,6 +886,8 @@ function LoomArtifactPreview({
       heightDebounceRef.current = null;
     }
   }, [live, resolvedSrc]);
+
+  const iframeOpaque = Boolean(fit && (frameLoaded || !hideFrameBehindThumb));
 
   return (
     <div
@@ -799,23 +900,71 @@ function LoomArtifactPreview({
         contain: "layout paint",
       }}
     >
-      {showStaticThumb && (!live || !frameLoaded) ? (
-        <img
-          src={thumbSrc!}
-          alt={title}
-          draggable={false}
-          decoding="async"
+      {!live && !hasLoadedStaticThumb && !thumbFailed && Boolean(requestedThumbSrc) ? (
+        <div
+          aria-hidden="true"
           style={{
             position: "absolute",
             inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            objectPosition: "top center",
-            display: "block",
+            background:
+              "linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+            padding: 24,
             pointerEvents: "none",
           }}
+        >
+          <div style={{ width: "42%", height: 14, borderRadius: 7, background: "#e2e8f0" }} />
+          <div style={{ width: "100%", height: "38%", borderRadius: 12, background: "#e8edf3" }} />
+          <div style={{ width: "78%", height: 10, borderRadius: 5, background: "#e2e8f0" }} />
+          <div style={{ width: "60%", height: 10, borderRadius: 5, background: "#eaf0f6" }} />
+        </div>
+      ) : null}
+      {showStaticThumb && (!live || !frameLoaded) ? (
+        <img
+          ref={(el) => {
+            if (el && el.complete && el.naturalWidth > 0 && (!thumbLoaded || !displayedThumbSrc)) {
+              setThumbLoaded(true);
+              if (activePrimarySrc) setDisplayedThumbSrc(activePrimarySrc);
+            }
+          }}
+          src={activePrimarySrc!}
+          alt={title}
+          draggable={false}
+          decoding="async"
+          style={
+            presentation
+              ? {
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "contain",
+                  objectPosition: "center",
+                  display: "block",
+                  pointerEvents: "none",
+                  opacity: hasLoadedStaticThumb ? 1 : 0,
+                }
+              : {
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "auto",
+                  display: "block",
+                  pointerEvents: "none",
+                  opacity: hasLoadedStaticThumb ? 1 : 0,
+                }
+          }
           onLoad={(event) => {
+            clearRetryTimer();
+            setThumbLoaded(true);
+            setThumbFailed(false);
+            setRetryAttempt(0);
+            if (activePrimarySrc) {
+              setDisplayedThumbSrc(activePrimarySrc);
+            }
             if (presentation) return;
             const el = event.currentTarget;
             if (el.naturalWidth > 0 && el.naturalHeight > 0) {
@@ -828,8 +977,44 @@ function LoomArtifactPreview({
             }
           }}
           onError={() => {
-            setCachedStaticHtmlThumbnail(thumbCacheKey, null);
-            setThumbFailed(true);
+            setThumbLoaded(false);
+            if (!displayedThumbSrc) {
+              setThumbFailed(true);
+              scheduleThumbRetry(retryAttempt, true);
+            } else {
+              scheduleThumbRetry(retryAttempt, false);
+            }
+          }}
+        />
+      ) : null}
+      {preloadThumbSrc ? (
+        <img
+          key={preloadThumbSrc}
+          data-thumb-preload="true"
+          aria-hidden="true"
+          alt=""
+          src={preloadThumbSrc}
+          style={{ display: "none" }}
+          onLoad={(event) => {
+            clearRetryTimer();
+            setCachedStaticHtmlThumbnail(thumbCacheKey, preloadThumbSrc);
+            setDisplayedThumbSrc(preloadThumbSrc);
+            setThumbLoaded(true);
+            setThumbFailed(false);
+            setRetryAttempt(0);
+            if (presentation) return;
+            const el = event.currentTarget;
+            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+              const inferredHeight = Math.round(
+                (el.naturalHeight / el.naturalWidth) * effectiveWebWidth,
+              );
+              if (inferredHeight >= 400) {
+                heightRef.current?.(inferredHeight);
+              }
+            }
+          }}
+          onError={() => {
+            scheduleThumbRetry(retryAttempt, false);
           }}
         />
       ) : null}
@@ -851,7 +1036,7 @@ function LoomArtifactPreview({
             top: 0,
             transform: `translate3d(${fit?.left ?? 0}px, ${fit?.top ?? 0}px, 0) scale(${fit?.scale ?? 1})`,
             transformOrigin: "top left",
-            opacity: fit && (frameLoaded || !showStaticThumb) ? 1 : 0,
+            opacity: iframeOpaque ? 1 : 0,
             pointerEvents: allowPointerEvents ? "auto" : "none",
           }}
           onLoad={async (event) => {
@@ -1252,9 +1437,13 @@ export function createLoomCanvasUiHost(
         backend,
         baseUrl: buildLoomFileUrl(options.agentId, path, options.serverId),
       });
-      if (notify) {
-        dispatchWebPageSaved({ agentId: options.agentId, path, savedAt: Date.now() });
-      }
+      dispatchWebPageSaved({
+        agentId: options.agentId,
+        path,
+        savedAt: Date.now(),
+        mtimeMs: written.mtimeMs,
+        reloadIframe: Boolean(notify),
+      });
     },
     createPresentationFile: async ({ path, title }) => {
       const stat = await backend.statFile(options.agentId, path).catch(() => ({ exists: false }));

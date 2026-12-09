@@ -64,6 +64,7 @@ import {
 import { CanvasCardComposer } from "./CanvasCardComposer";
 import { CanvasCardMoreMenu } from "./CanvasCardMoreMenu";
 import { CanvasEditableTitle, handleCanvasCardKeyDown } from "./CanvasCardPrimitives";
+import { useIsCanvasComposerOwner } from "./CanvasComposerChrome";
 import { CanvasFailedState } from "./CanvasFailedState";
 import { CanvasGeneratingWave } from "./CanvasGeneratingWave";
 import { CanvasNodeActions } from "./CanvasNodeActions";
@@ -815,14 +816,16 @@ function TextArtifactNode({
   const isZh = useCanvasLocale() === "zh-CN";
   const textUiHost = useCanvasUiHost();
   const selectText = () => data.onSelect?.(item.id);
+  const isComposerOwner = useIsCanvasComposerOwner(item.id);
+  const isSoleSelected = Boolean(selected && isComposerOwner);
   const [editingInline, setEditingInline] = React.useState(false);
   const [editorFocused, setEditorFocused] = React.useState(false);
   React.useEffect(() => {
-    if (!selected) {
+    if (!isSoleSelected) {
       setEditingInline(false);
       setEditorFocused(false);
     }
-  }, [selected]);
+  }, [isSoleSelected]);
   const [toolbarContainer, setToolbarContainer] = React.useState<HTMLElement | null>(null);
   const [composerExpanded, setComposerExpanded] = React.useState(false);
   const [draggingAttachmentPath, setDraggingAttachmentPath] = React.useState<string | null>(null);
@@ -1261,7 +1264,7 @@ function TextArtifactNode({
         actions={undefined}
       />
       {!getCanvasHostContext().preview &&
-        selected &&
+        isSoleSelected &&
         isEmpty &&
         !editorFocused &&
         !running &&
@@ -1290,7 +1293,7 @@ function TextArtifactNode({
             />
           </div>
         )}
-      {!getCanvasHostContext().preview && selected && !isEmpty && !editorFocused && !running && (
+      {!getCanvasHostContext().preview && isSoleSelected && !isEmpty && !editorFocused && !running && (
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
@@ -1817,6 +1820,26 @@ function OutputIcon({ format, size = 15 }: { format: "html" | "presentation"; si
   );
 }
 
+/**
+ * Resolves the rendered canvas width for an HTML/Presentation page node so `PageBody`
+ * and ReactFlow's outer node wrapper always agree (even for legacy nodes whose saved width < 534).
+ */
+export function resolveHtmlPageCardWidth(
+  node: Pick<CanvasBasicNode, "width" | "artifactFormat" | "viewportPreset" | "projectFilePath">,
+): number {
+  if (node.artifactFormat === "presentation") {
+    return Math.max(node.width || 0, HTML_PAGE_CARD_SIZE.width);
+  }
+  const isEmptyPage = !node.projectFilePath;
+  if (isEmptyPage && node.width === 640) {
+    return HTML_PAGE_CARD_SIZE.width;
+  }
+  if (node.viewportPreset === "mobile" || node.viewportPreset === "tablet") {
+    return Math.max(node.width || 0, 360);
+  }
+  return Math.max(node.width || 0, HTML_PAGE_CARD_SIZE.width);
+}
+
 function PageBody({
   node,
   selected,
@@ -1872,6 +1895,8 @@ function PageBody({
   const uiHost = useCanvasUiHost();
   const isZh = useCanvasLocale() === "zh-CN";
   const { detail, nearby, active } = useCanvasRenderDetail();
+  const isComposerOwner = useIsCanvasComposerOwner(node.id);
+  const isSoleSelected = Boolean(selected && isComposerOwner);
   const isCanvasInteractionActive = useCanvasInteractionStatus();
   const [value, setValue] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -1891,17 +1916,17 @@ function PageBody({
   const cancelReference = React.useRef<(() => void) | void>(undefined);
   React.useEffect(() => () => cancelReference.current?.(), [selected, node.id]);
   React.useEffect(() => {
-    if (!selected) {
+    if (!isSoleSelected) {
       setInteractionMode("select");
       setInlineTextEditing(false);
       setVersionMenuOpen(false);
     }
-  }, [selected]);
+  }, [isSoleSelected]);
   const format = node.artifactFormat ?? "html";
   const isPresentation = format === "presentation";
   const viewportPreset: WebpageViewportPreset = node.viewportPreset ?? "desktop";
   const viewportWidth = WEBPAGE_VIEWPORT_WIDTHS[viewportPreset];
-  const cardWidth = Math.max(node.width || HTML_PAGE_CARD_SIZE.width, 320);
+  const cardWidth = resolveHtmlPageCardWidth(node);
   const cardHeight = Math.max(node.height || HTML_PAGE_CARD_SIZE.height, 240);
   const presentationOptions: NonNullable<CanvasBasicNode["presentationOptions"]> =
     node.presentationOptions ?? {
@@ -2177,15 +2202,26 @@ function PageBody({
       }
     };
     void probe();
+    let refreshTimer: number | null = null;
     const unsubCanvasUpdate = onLoomCanvasEvent("loom:canvas-refresh-now", (detailEvent) => {
       if (disposed || detailEvent?.phase === "streaming") return;
-      if (Array.isArray(detailEvent?.nodeIds) && detailEvent.nodeIds.includes(node.id)) {
-        void probe();
+      if (Array.isArray(detailEvent?.nodeIds)) {
+        if (detailEvent.nodeIds.includes(node.id)) {
+          void probe();
+        }
+        return;
       }
+      if (document.visibilityState !== "visible") return;
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = null;
+        if (!disposed) void probe();
+      }, 200);
     });
     if (!running) {
       return () => {
         disposed = true;
+        if (refreshTimer !== null) window.clearTimeout(refreshTimer);
         unsubCanvasUpdate();
       };
     }
@@ -2194,15 +2230,17 @@ function PageBody({
     }, 1_000);
     return () => {
       disposed = true;
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
       unsubCanvasUpdate();
       window.clearInterval(timer);
     };
-  }, [previewUrl, running, node.id, isCanvasInteractionActive]);
+  }, [previewUrl, running, node.id, polishingStatus?.phase, isCanvasInteractionActive]);
   React.useEffect(() => {
     if (!previewPath) return;
     const normalizedPreviewPath = previewPath.replace(/\\/g, "/").replace(/^\/+/, "");
     const eventName = isPresentation ? "loom:presentation-saved" : "loom:webpage-saved";
     return onLoomCanvasEvent(eventName, (detailEvent) => {
+      if (detailEvent?.reloadIframe === false) return;
       const savedPath =
         typeof detailEvent?.path === "string"
           ? detailEvent.path.replace(/\\/g, "/").replace(/^\/+/, "")
@@ -2565,7 +2603,7 @@ function PageBody({
         const html = await res.text();
         if (!html.trim()) return;
         if (uiHost?.writeWebPageFile) {
-          await uiHost.writeWebPageFile({ path: previewPath, html, notify: false });
+          await uiHost.writeWebPageFile({ path: previewPath, html, notify: true });
         } else {
           await projectFetch("/files", {
             method: "POST",
@@ -2834,7 +2872,7 @@ function PageBody({
   // so wheel/trackpad panning over the card flows natively to the canvas in select mode.
   const allowWebPointerEvents =
     !isPresentation &&
-    selected &&
+    isSoleSelected &&
     previewReady &&
     (interactionMode === "interact" || inlineTextEditing);
   const isLongWebpage =
@@ -2856,7 +2894,7 @@ function PageBody({
             }
             return;
           }
-          if (!isPresentation && selected && previewReady) return;
+          if (!isPresentation && isSoleSelected && previewReady) return;
           event.stopPropagation();
           void openHtmlDetail(isPresentation ? "presentation" : "web");
         }}
@@ -2957,7 +2995,7 @@ function PageBody({
                   <Check size={12.5} strokeWidth={2.2} aria-hidden="true" />
                   <span>{isZh ? "已生成" : "Ready"}</span>
                 </div>
-              ) : selected && isLongWebpage ? (
+              ) : isSoleSelected && isLongWebpage ? (
                 <button
                   type="button"
                   className="basic-output-fold-toggle nodrag nopan"
@@ -2976,7 +3014,7 @@ function PageBody({
                   </span>
                 </button>
               ) : null}
-              {isPresentation && selected && (
+              {isPresentation && isSoleSelected && (
                 <div
                   className="basic-output-preview-nav nodrag nopan"
                   aria-label={bn().panels.pptPager}
@@ -3043,7 +3081,7 @@ function PageBody({
       </div>
       {!isPresentation && previewPath && (
         <WebpageDirectEditor
-          active={Boolean(selected && previewReady && !running)}
+          active={Boolean(isSoleSelected && previewReady && !running)}
           mode={interactionMode}
           frameRef={previewFrameRef}
           previewPath={previewPath}
@@ -3062,7 +3100,7 @@ function PageBody({
           onExtractImageToCanvas={handleExtractImageToCanvas}
         />
       )}
-      {selected && (previewReady || (!running && !failed)) && (
+      {isSoleSelected && (previewReady || (!running && !failed)) && (
         <div
           className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
           role="group"
@@ -4507,9 +4545,7 @@ export function buildBasicCanvasNode(args: {
       : isBrowser
         ? Math.max(args.node.width || 0, BROWSER_CARD_DEFAULT_WIDTH)
         : isHtmlPage
-          ? isEmptyPage && args.node.width === 640
-            ? HTML_PAGE_CARD_SIZE.width
-            : Math.max(args.node.width || 0, HTML_PAGE_CARD_SIZE.width)
+          ? resolveHtmlPageCardWidth(args.node)
           : isSketch
             ? isEmptySketch && (!args.node.width || args.node.width === 420)
               ? 460
