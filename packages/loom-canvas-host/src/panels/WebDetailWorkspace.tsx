@@ -1,4 +1,4 @@
-import { Monitor, PanelLeft, PanelRight, Smartphone, Tablet } from "lucide-react";
+import { Eye, Monitor, PanelLeft, PanelRight, Smartphone, Tablet } from "lucide-react";
 import React from "react";
 import { isZhLocale, pickLocaleText } from "../locale-utils";
 import type {
@@ -394,12 +394,32 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
               <Smartphone size={13} aria-hidden="true" />
               <span className="loom-web-vp-label">{isEn ? "Mobile" : "手机"}</span>
             </button>
+            <span className="loom-web-header-sep" aria-hidden="true" />
+            <button
+              type="button"
+              className="loom-web-hud-vp"
+              title={
+                editorUi.previewMode
+                  ? isEn
+                    ? "Exit preview and resume editing"
+                    : "退出预览，回到编辑模式"
+                  : isEn
+                    ? "Pure preview mode (interactive page without edit overlays)"
+                    : "纯预览模式（隐藏编辑面板与选框，可正常点击页面交互）"
+              }
+              aria-label={isEn ? "Preview mode" : "预览模式"}
+              aria-pressed={editorUi.previewMode}
+              onClick={() => handleRef.current?.setPreviewMode(!editorUi.previewMode)}
+            >
+              <Eye size={13} aria-hidden="true" />
+              <span className="loom-web-vp-label">{isEn ? "Preview" : "预览"}</span>
+            </button>
           </div>
         ) : null}
       </header>
 
       <div className="loom-detail-body" hidden={rawMode}>
-        {!editorUi.leftOpen ? (
+        {!editorUi.previewMode && !editorUi.leftOpen ? (
           <button
             type="button"
             className="loom-web-float-toggle loom-web-float-toggle--left"
@@ -411,7 +431,7 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
           </button>
         ) : null}
 
-        {!editorUi.panelOpen ? (
+        {!editorUi.previewMode && !editorUi.panelOpen ? (
           <button
             type="button"
             className="loom-web-float-toggle loom-web-float-toggle--right"

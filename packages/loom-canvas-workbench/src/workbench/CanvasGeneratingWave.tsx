@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-export type CanvasGeneratingWaveVariant = 'create' | 'revise';
+export type CanvasGeneratingWaveVariant = "create" | "revise";
 
 export interface CanvasGeneratingWaveProps {
   /**
@@ -16,8 +16,14 @@ export interface CanvasGeneratingWaveProps {
 /**
  * Unified Stitch-inspired iridescent generating surface shared across all canvas cards.
  */
-export function CanvasGeneratingWave({ variant, label, className = '' }: CanvasGeneratingWaveProps) {
-  const rootClassName = className ? `canvas-generating-wave ${className}` : 'canvas-generating-wave';
+export function CanvasGeneratingWave({
+  variant,
+  label,
+  className = "",
+}: CanvasGeneratingWaveProps) {
+  const rootClassName = className
+    ? `canvas-generating-wave ${className}`
+    : "canvas-generating-wave";
 
   return (
     <div
@@ -27,7 +33,7 @@ export function CanvasGeneratingWave({ variant, label, className = '' }: CanvasG
       aria-live="polite"
       aria-label={label}
     >
-      {variant === 'create' ? (
+      {variant === "create" ? (
         <>
           <span className="canvas-wave-create-ribbon" aria-hidden="true" />
           <span className="canvas-wave-create-sheen" aria-hidden="true" />
@@ -37,8 +43,12 @@ export function CanvasGeneratingWave({ variant, label, className = '' }: CanvasG
         </>
       ) : (
         <>
-          <span className="canvas-wave-revise-field" aria-hidden="true">
-            <span className="canvas-wave-revise-rotor" />
+          <span className="canvas-wave-revise-glow-clip" aria-hidden="true">
+            <span className="canvas-wave-revise-glow-blur">
+              <span className="canvas-wave-revise-glow-ring">
+                <span className="canvas-wave-revise-rotor" />
+              </span>
+            </span>
           </span>
           <span className="canvas-wave-revise-rim" aria-hidden="true">
             <span className="canvas-wave-revise-rim-rotor" />

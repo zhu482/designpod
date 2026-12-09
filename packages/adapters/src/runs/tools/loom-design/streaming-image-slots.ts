@@ -1,0 +1,298 @@
+import { createHash } from "node:crypto";
+import type { LoomImageRole, LoomImageSafeZone } from "@loom/engine/web-design";
+import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+
+export interface StreamingHtmlImageSlot {
+  readonly slot: string;
+  readonly prompt: string;
+  readonly aspectRatio: string;
+  readonly safeZone?: LoomImageSafeZone | undefined;
+  readonly role?: LoomImageRole | undefined;
+  readonly cutout: boolean;
+  readonly bgHex?: string | undefined;
+  readonly index: number;
+}
+
+const VALID_SAFE_ZONES = new Set<LoomImageSafeZone>([
+  "left-50",
+  "right-50",
+  "center-clear",
+  "top-40",
+  "bottom-40",
+  "edge-frame",
+  "full-bleed-clean",
+  "atmosphere-backdrop",
+]);
+
+const VALID_ASPECT_RATIOS = new Set([
+  "1:1",
+  "2:3",
+  "3:2",
+  "3:4",
+  "4:3",
+  "4:5",
+  "5:4",
+  "9:16",
+  "16:9",
+  "21:9",
+]);
+
+/**
+ * Matches completed `<img ... data-loom-image-prompt="..." ...>` or container tags
+ * (`div|figure|aside|picture`) declaring `data-loom-image-prompt`. Only matches tags whose
+ * opening `>` has already streamed in so partial tokens are never parsed prematurely.
+ */
+const STREAM_DECLARED_SLOT_TAG_RE =
+  /<(img|div|figure|aside|picture)\b([^>]*?\bdata-loom-image-prompt\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*)>/gi;
+
+function readHtmlAttr(attrs: string, name: string): string | undefined {
+  const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(attrs);
+  const val = m ? (m[1] ?? m[2]) : undefined;
+  return val?.trim() || undefined;
+}
+
+function escapeAttrValue(raw: string): string {
+  return raw
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+export function normalizeImageAspectRatio(raw?: string): string {
+  if (!raw) return "16:9";
+  const normalized = raw.trim().replace("/", ":");
+  if (VALID_ASPECT_RATIOS.has(normalized)) return normalized;
+  const parts = normalized.split(":").map((n) => Number.parseFloat(n));
+  if (
+    parts.length === 2 &&
+    Number.isFinite(parts[0]) &&
+    Number.isFinite(parts[1]) &&
+    parts[1]! > 0
+  ) {
+    const ratio = parts[0]! / parts[1]!;
+    if (ratio >= 2.1) return "21:9";
+    if (ratio >= 1.6) return "16:9";
+    if (ratio >= 1.4) return "3:2";
+    if (ratio >= 1.2) return "4:3";
+    if (ratio >= 0.9) return "1:1";
+    if (ratio >= 0.72) return "3:4";
+    if (ratio >= 0.62) return "2:3";
+    return "9:16";
+  }
+  return "16:9";
+}
+
+/**
+ * Deterministically scans completed HTML tags (safe on partial streaming HTML) and extracts
+ * up to `maxSlots` layout-authored image slots (`data-loom-image-prompt="..."`).
+ */
+export function extractDeclaredImageSlotsFromHtml(
+  html: string,
+  maxSlots = 4,
+): readonly StreamingHtmlImageSlot[] {
+  if (!html?.includes("data-loom-image-prompt")) return [];
+  const cap = Math.max(1, Math.min(6, Math.round(maxSlots)));
+  const slots: StreamingHtmlImageSlot[] = [];
+  const seenIds = new Set<string>();
+
+  for (const match of html.matchAll(STREAM_DECLARED_SLOT_TAG_RE)) {
+    if (slots.length >= cap) break;
+    const attrs = match[2] ?? "";
+    const prompt = (match[3] ?? match[4] ?? "").trim();
+    if (!prompt) continue;
+
+    // Skip slots that already have a real non-empty http/api/data src
+    const existingSrc = readHtmlAttr(attrs, "src");
+    if (existingSrc && /^(?:https?:|\/api\/|data:image\/)/i.test(existingSrc)) continue;
+
+    const existingSlotId = readHtmlAttr(attrs, "data-loom-img-slot");
+    let slotId = existingSlotId || `stream-slot-${slots.length + 1}`;
+    while (seenIds.has(slotId)) {
+      slotId = `stream-slot-${slots.length + 1}-${seenIds.size + 1}`;
+    }
+    seenIds.add(slotId);
+
+    const aspectRatio = normalizeImageAspectRatio(readHtmlAttr(attrs, "data-loom-aspect"));
+    const rawSafe = readHtmlAttr(attrs, "data-loom-safe-zone") as LoomImageSafeZone | undefined;
+    const safeZone = rawSafe && VALID_SAFE_ZONES.has(rawSafe) ? rawSafe : undefined;
+    const rawRole = readHtmlAttr(attrs, "data-loom-image-role");
+    const role: LoomImageRole | undefined =
+      rawRole === "atmosphere" || rawRole === "subject" ? rawRole : undefined;
+    const cutout = readHtmlAttr(attrs, "data-loom-cutout") === "true";
+    const rawBg = readHtmlAttr(attrs, "data-loom-bg-hex");
+    const bgHex = rawBg && /^#[0-9a-fA-F]{6}$/.test(rawBg) ? rawBg.toUpperCase() : undefined;
+
+    slots.push({
+      slot: slotId,
+      prompt,
+      aspectRatio,
+      ...(safeZone ? { safeZone } : {}),
+      ...(role ? { role } : {}),
+      cutout,
+      ...(bgHex ? { bgHex } : {}),
+      index: slots.length,
+    });
+  }
+
+  return slots;
+}
+
+/**
+ * Stamps deterministic `data-loom-img-slot="stream-slot-N"` (and an aspect-ratio fallback style)
+ * onto declared `data-loom-image-prompt` tags so the live progressive preview iframe and late
+ * image-backfill pipeline can target each slot without DOM reloads.
+ */
+export function stampStreamingImageSlotIds(html: string, maxSlots = 4): string {
+  if (!html?.includes("data-loom-image-prompt")) return html;
+  const cap = Math.max(1, Math.min(6, Math.round(maxSlots)));
+  let cursor = 0;
+  const seenIds = new Set<string>();
+
+  return html.replace(
+    STREAM_DECLARED_SLOT_TAG_RE,
+    (full, tag: string, attrs: string, dqPrompt?: string, sqPrompt?: string) => {
+      const prompt = (dqPrompt ?? sqPrompt ?? "").trim();
+      if (!prompt || cursor >= cap) return full;
+      const existingSrc = readHtmlAttr(attrs, "src");
+      if (existingSrc && /^(?:https?:|\/api\/|data:image\/)/i.test(existingSrc)) return full;
+
+      cursor += 1;
+      const existingSlotId = readHtmlAttr(attrs, "data-loom-img-slot");
+      let slotId = existingSlotId || `stream-slot-${cursor}`;
+      while (seenIds.has(slotId)) {
+        slotId = `stream-slot-${cursor}-${seenIds.size + 1}`;
+      }
+      seenIds.add(slotId);
+
+      const isSelfClosing = /\/\s*>$/.test(full);
+      const rawAttrs = isSelfClosing ? attrs.replace(/\/\s*$/, "") : attrs;
+      let nextAttrs = rawAttrs;
+      if (!existingSlotId) {
+        nextAttrs = `${nextAttrs} data-loom-img-slot="${escapeAttrValue(slotId)}"`;
+      }
+      const aspectRatio = normalizeImageAspectRatio(readHtmlAttr(rawAttrs, "data-loom-aspect"));
+      const ratioCss = aspectRatio.replace(":", "/");
+      if (!/\baspect-ratio\s*:/i.test(nextAttrs)) {
+        if (/\bstyle\s*=\s*"([^"]*)"/i.test(nextAttrs)) {
+          nextAttrs = nextAttrs.replace(
+            /\bstyle\s*=\s*"([^"]*)"/i,
+            (_m, s: string) => `style="${s.trim().replace(/;?$/, ";")}aspect-ratio:${ratioCss};"`,
+          );
+        } else {
+          nextAttrs = `${nextAttrs} style="aspect-ratio:${ratioCss};width:100%;object-fit:cover;display:block;"`;
+        }
+      }
+      return `<${tag}${nextAttrs}${isSelfClosing ? " />" : ">"}`;
+    },
+  );
+}
+
+/**
+ * Strips `data-loom-image-prompt` art-direction attributes once a slot's real image URL has been
+ * resolved, turning it into a clean hydrated `<img>`. Unresolved in-flight slots keep their
+ * `data-loom-img-slot` ID so late-backfill watchers can splice them in seamlessly.
+ */
+export function finalizeDeclaredImageSlotsInHtml(
+  html: string,
+  resolvedImages: ReadonlyMap<string, string>,
+  maxSlots = 4,
+): string {
+  const stamped = stampStreamingImageSlotIds(html, maxSlots);
+  if (resolvedImages.size === 0) return stamped;
+
+  return stamped.replace(STREAM_DECLARED_SLOT_TAG_RE, (full, tag: string, attrs: string) => {
+    const slotId = readHtmlAttr(attrs, "data-loom-img-slot");
+    if (!slotId) return full;
+    const url = resolvedImages.get(slotId);
+    if (!url) return full;
+    const safeUrl = escapeAttrValue(url);
+    const isSelfClosing = /\/\s*>$/.test(full);
+    const cleanedAttrs = (isSelfClosing ? attrs.replace(/\/\s*$/, "") : attrs)
+      .replace(/\s*\bdata-loom-image-prompt\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-aspect\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-safe-zone\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-image-role\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-cutout\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bdata-loom-bg-hex\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .replace(/\s*\bsrc\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+      .trim();
+
+    if (tag.toLowerCase() === "img") {
+      return `<img src="${safeUrl}" data-loom-image-hydrated="true"${cleanedAttrs ? ` ${cleanedAttrs}` : ""} />`;
+    }
+    return `<${tag}${cleanedAttrs ? ` ${cleanedAttrs}` : ""}>`;
+  });
+}
+
+/**
+ * Combines user brand/product photos (highest priority) with the bound reference website's
+ * visual style cover (up to 2 total reference paths) so generated webpage images inherit both
+ * real brand products AND the reference website's exact art direction.
+ */
+export function composeMediaReferencePaths(
+  brandImageRefs: readonly string[],
+  styleReferencePath?: string,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const primaryBrand = brandImageRefs[0]?.trim();
+  if (primaryBrand) {
+    out.push(primaryBrand);
+    seen.add(primaryBrand);
+  }
+  const cleanStyle = styleReferencePath?.trim();
+  if (cleanStyle && !seen.has(cleanStyle)) {
+    out.push(cleanStyle);
+    seen.add(cleanStyle);
+  }
+  for (const extra of brandImageRefs.slice(1)) {
+    if (out.length >= 2) break;
+    const clean = extra.trim();
+    if (clean && !seen.has(clean)) {
+      out.push(clean);
+      seen.add(clean);
+    }
+  }
+  return out.slice(0, 2);
+}
+
+/**
+ * Stages a reference website screenshot (`AgentInputImage`) into the agent's workspace under
+ * `inputs/references/style-ref-<hash>.<ext>` so `mediaService.generate({ images })` can pass it
+ * as a real visual style reference.
+ */
+export async function stageStyleReferenceImageForMedia(input: {
+  readonly image: AgentInputImage | undefined;
+  readonly scopedKey: string;
+  readonly writeFile: (args: {
+    readonly agentId: string;
+    readonly path: string;
+    readonly base64: string;
+  }) => Promise<unknown>;
+}): Promise<string | undefined> {
+  const img = input.image;
+  if (!img || img.data.byteLength === 0 || img.data.byteLength > 10 * 1024 * 1024) {
+    return undefined;
+  }
+  const ext =
+    img.mimeType === "image/jpeg"
+      ? "jpg"
+      : img.mimeType === "image/webp"
+        ? "webp"
+        : img.mimeType === "image/gif"
+          ? "gif"
+          : "png";
+  const hash = createHash("sha256").update(img.data).digest("hex").slice(0, 12);
+  const relPath = `inputs/references/style-ref-${hash}.${ext}`;
+  try {
+    await input.writeFile({
+      agentId: input.scopedKey,
+      path: relPath,
+      base64: Buffer.from(img.data).toString("base64"),
+    });
+    return relPath;
+  } catch {
+    return undefined;
+  }
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applySurgicalPatches,
   buildSurgicalPatchPrompt,
+  extractPreservedImageUrlsFromHtml,
   parseSurgicalPatchBlocks,
   shouldUseSurgicalPatch,
 } from "./surgical-patch.js";
@@ -152,5 +153,30 @@ describe("surgical-patch", () => {
     expect(prompt).toContain("后续附图为目标设计系统/视觉参考图");
     expect(prompt).toContain("画布极性：light");
     expect(prompt).toContain("# Warm Editorial");
+  });
+
+  it("extracts preserved local/workspace image URLs and injects them into surgical patch prompts", () => {
+    const htmlWithImages = `<!doctype html><html><head><style>.bg{background-image:url('../images/tea.png')}</style></head><body>
+      <img src="/api/loom/files/agent/bot1/outputs/images/cat.png" alt="cat" />
+      <img src="https://example.com/external.png" alt="external" />
+      <img src="data:image/svg+xml;base64,abc" alt="inline" />
+      <script>const imgs = ['../images/dog.webp', '/api/loom/files/agent/bot1/outputs/images/cat.png'];</script>
+    </body></html>`;
+    const urls = extractPreservedImageUrlsFromHtml(htmlWithImages);
+    expect(urls).toEqual([
+      "/api/loom/files/agent/bot1/outputs/images/cat.png",
+      "../images/tea.png",
+      "../images/dog.webp",
+    ]);
+
+    const prompt = buildSurgicalPatchPrompt({
+      format: "webpage",
+      existingContent: htmlWithImages,
+      prompt: "把排版改成更克制的摄影集风格",
+      preservedImageUrls: urls,
+    });
+    expect(prompt).toContain("[原页面已有真实图片路径");
+    expect(prompt).toContain("/api/loom/files/agent/bot1/outputs/images/cat.png");
+    expect(prompt).toContain("../images/dog.webp");
   });
 });

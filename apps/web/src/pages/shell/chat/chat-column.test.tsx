@@ -13,6 +13,7 @@ describe("ChatColumn floating canvas composer", () => {
 
   beforeEach(() => {
     window.localStorage.removeItem("loom.canvas.floatingChatHeight");
+    window.localStorage.removeItem("loom.canvas.floatingChatPlacement");
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     container = document.createElement("div");
     document.body.append(container);
@@ -23,6 +24,7 @@ describe("ChatColumn floating canvas composer", () => {
     act(() => root.unmount());
     container.remove();
     window.localStorage.removeItem("loom.canvas.floatingChatHeight");
+    window.localStorage.removeItem("loom.canvas.floatingChatPlacement");
     vi.unstubAllGlobals();
   });
 
@@ -52,6 +54,7 @@ describe("ChatColumn floating canvas composer", () => {
           drawerOpen={false}
           covered={false}
           floatingComposer
+          floatingPlacement="bottom"
           floatingDrawerOpen={false}
           onFloatingComposerInteract={onInteract}
           findOpen={false}
@@ -103,6 +106,7 @@ describe("ChatColumn floating canvas composer", () => {
           drawerOpen={false}
           covered={false}
           floatingComposer
+          floatingPlacement="bottom"
           floatingDrawerOpen
           floatingDrawer={<div>Mini transcript</div>}
           findOpen={false}
@@ -147,6 +151,7 @@ describe("ChatColumn floating canvas composer", () => {
           drawerOpen={false}
           covered={false}
           floatingComposer
+          floatingPlacement="bottom"
           floatingDrawerOpen={floatingDrawerOpen}
           floatingDrawer={<div>Mini transcript</div>}
           onFloatingComposerInteract={onInteract}
@@ -184,6 +189,7 @@ describe("ChatColumn floating canvas composer", () => {
           drawerOpen={false}
           covered={false}
           floatingComposer
+          floatingPlacement="bottom"
           floatingDrawerOpen={false}
           onFloatingComposerInteract={onInteract}
           findOpen={false}
@@ -231,12 +237,13 @@ describe("ChatColumn floating canvas composer", () => {
       return <textarea aria-label="Message" />;
     }
 
-    const renderMode = (floatingComposer: boolean) =>
+    const renderMode = (floatingComposer: boolean, floatingPlacement?: "bottom" | "right") =>
       root.render(
         <ChatColumn
           drawerOpen={false}
           covered={false}
           floatingComposer={floatingComposer}
+          floatingPlacement={floatingPlacement}
           floatingDrawerOpen={false}
           findOpen={false}
           findInputRef={createRef<HTMLInputElement>()}
@@ -252,7 +259,10 @@ describe("ChatColumn floating canvas composer", () => {
     expect(mountCount).toBe(1);
     expect(unmountCount).toBe(0);
 
+    // Default floating placement ("right"), then switch to "bottom", then back to chat
     act(() => renderMode(true));
+    act(() => renderMode(true, "bottom"));
+    act(() => renderMode(true, "right"));
     act(() => renderMode(false));
     expect(mountCount).toBe(1);
     expect(unmountCount).toBe(0);

@@ -296,7 +296,10 @@ import {
   type WorkflowResultPosition,
 } from "./workbench/workflow-result-layout";
 import { materializedWorkflowArtifactLineage } from "./workbench/workflow-artifact-lineage";
-import { placeCardInViewport } from "./workbench/viewport-card-placement";
+import {
+  isCardInsideViewportBounds,
+  placeCardInViewport,
+} from "./workbench/viewport-card-placement";
 import {
   collectVisibleCanvasObstacles,
   placeChildCardBesideParent,
@@ -1554,6 +1557,7 @@ function FlowHome({
       storyboardGalleries: storyboardGalleriesRef.current,
       drafts: safeTaskDraftsRef.current,
       videoSize: getVideoFrameSize(),
+      measuredSizes: flowApiRef.current?.getMeasuredSizes?.(),
     };
   }
 
@@ -2526,20 +2530,39 @@ function FlowHome({
     return placed;
   }
 
-  function currentViewportPlacement(width: number, height: number) {
+  function currentViewportPlacementWithVisibility(width: number, height: number) {
     const rect = canvasHostRef.current?.getBoundingClientRect();
     if (!rect) return null;
     const padding = 24;
     const topLeft = toFlowPoint(rect.left + padding, rect.top + padding);
     const bottomRight = toFlowPoint(rect.right - padding, rect.bottom - padding);
+    const bounds = { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
     const occupied = collectVisibleCanvasObstacles(buildChildPlacementScene());
-    return placeCardInViewport({
-      bounds: { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y },
+    const pos = placeCardInViewport({
+      bounds,
       center: toFlowPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
       width,
       height,
       occupied,
     });
+    return {
+      x: pos.x,
+      y: pos.y,
+      inViewport: isCardInsideViewportBounds(pos, width, height, bounds),
+    };
+  }
+
+  function currentViewportPlacement(width: number, height: number) {
+    const res = currentViewportPlacementWithVisibility(width, height);
+    return res ? { x: res.x, y: res.y } : null;
+  }
+
+  function revealCardIfOutOfView(id: string, inViewport: boolean | undefined) {
+    if (inViewport === false) {
+      requestAnimationFrame(() => {
+        flowApiRef.current?.focusNode(id);
+      });
+    }
   }
 
   function toFlowPoint(clientX: number, clientY: number) {
@@ -2588,11 +2611,11 @@ function FlowHome({
     const instanceSize = resolveCanvasCardDefaultSize("instance");
     const visiblePlacement =
       clientX == null && clientY == null && mode === "center"
-        ? currentViewportPlacement(instanceSize.width, instanceSize.height)
+        ? currentViewportPlacementWithVisibility(instanceSize.width, instanceSize.height)
         : null;
     const placed =
       requestedPosition ??
-      visiblePlacement ??
+      (visiblePlacement ? { x: visiblePlacement.x, y: visiblePlacement.y } : null) ??
       placeWithoutOverlap(
         mode === "ghost" ? world.x : world.x - instanceSize.width / 2,
         mode === "ghost" ? world.y : world.y - instanceSize.height / 2,
@@ -2608,6 +2631,7 @@ function FlowHome({
       // 建档由可选业务模块负责，画布只持久化返回的绑定。
     };
     persistInstances([...instancesRef.current, instance]);
+    revealCardIfOutOfView(instance.id, visiblePlacement?.inViewport);
     return instance.id;
   }
 
@@ -2632,7 +2656,9 @@ function FlowHome({
     const title = canvasNodeDefaultTitle(canvasLocale, kind, artifactFormat);
     const defaultVideoFrame = getVideoFrameSize();
     const { width, height } = resolveCanvasCardDefaultSize(kind, { videoSize: defaultVideoFrame });
-    const visiblePlacement = requestedPosition ? null : currentViewportPlacement(width, height);
+    const visiblePlacement = requestedPosition
+      ? null
+      : currentViewportPlacementWithVisibility(width, height);
     let x = requestedPosition?.x ?? visiblePlacement?.x ?? world.x - width / 2;
     let y = requestedPosition?.y ?? visiblePlacement?.y ?? world.y - height / 2;
     if (requestedPosition && collisionDirection !== "none") {
@@ -2675,6 +2701,7 @@ function FlowHome({
     setBasicNodes((current) => [...(Array.isArray(current) ? current : []), item]);
     basicNodesRef.current = [...basicNodesRef.current, item];
     flowApiRef.current?.activateNode(id);
+    revealCardIfOutOfView(id, visiblePlacement?.inViewport);
     return id;
   }
 
@@ -4205,6 +4232,7 @@ function FlowHome({
         origin: flowPosition,
         items: staged.map((entry) => entry.display),
         obstacles: collectVisibleCanvasObstacles(buildChildPlacementScene()),
+        avoidSingleOverlap: true,
       });
       const created: WorkbenchImage[] = staged.map((entry, index) => ({
         id: `img-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -4589,6 +4617,7 @@ function FlowHome({
     flowPosition: { x: number; y: number },
     referenceTargetId?: string,
     shouldApply: () => boolean = () => true,
+    autoPlace = false,
   ) {
     if (file.projectId !== getCanvasHostContext().projectId) {
       dispatchLoomToast({ tone: "error", message: shell.errors.onlyProjectFiles });
@@ -4598,9 +4627,22 @@ function FlowHome({
       shouldApply() &&
       (!referenceTargetId || basicNodesRef.current.some((node) => node.id === referenceTargetId));
     if (!targetExists()) return false;
-    const finish = (sourceId: string) => {
+    const resolveCardSlot = (
+      width: number,
+      height: number,
+      fallbackX: number,
+      fallbackY: number,
+    ): { x: number; y: number; inViewport?: boolean } => {
+      if (autoPlace && !referenceTargetId) {
+        const slot = currentViewportPlacementWithVisibility(width, height);
+        if (slot) return slot;
+      }
+      return { x: fallbackX, y: fallbackY };
+    };
+    const finish = (sourceId: string, inViewport?: boolean) => {
       if (!referenceTargetId) {
         flowApiRef.current?.activateNode(sourceId);
+        revealCardIfOutOfView(sourceId, inViewport);
         return;
       }
       setEdges((current) => {
@@ -4670,12 +4712,15 @@ function FlowHome({
           if (!response.ok) throw new Error(shell.errors.readStoryboardFailed);
           storyboard = parseSavedStoryboardPlan(await response.text());
         }
+        const slotW = script ? 560 : 480;
+        const slotH = script ? 380 : 300;
+        const slot = resolveCardSlot(slotW, slotH, flowPosition.x - 240, flowPosition.y - 80);
         const node: CanvasBasicNode = {
           id: `basic-${script ? "storyboard" : "video"}-${crypto.randomUUID()}`,
           kind: script ? "storyboard" : "video",
           title,
-          x: flowPosition.x - 240,
-          y: flowPosition.y - 80,
+          x: slot.x,
+          y: slot.y,
           projectFilePath: file.name,
           sourceMime: file.mime,
           ...(storyboard
@@ -4694,16 +4739,22 @@ function FlowHome({
         history.run(() => {
           basicNodesRef.current = [...basicNodesRef.current, node];
           setBasicNodes(basicNodesRef.current);
-          finish(node.id);
+          finish(node.id, slot.inViewport);
         });
         return true;
       }
       if (file.kind === "pdf" || file.mime === "application/pdf" || /\.pdf$/i.test(file.name)) {
+        const slot = resolveCardSlot(
+          TEXT_CARD_DEFAULT_WIDTH,
+          TEXT_CARD_DEFAULT_HEIGHT,
+          flowPosition.x - TEXT_CARD_DEFAULT_WIDTH / 2,
+          flowPosition.y - 60,
+        );
         const node: CanvasBasicNode = {
           id: `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           kind: "text",
-          x: flowPosition.x - TEXT_CARD_DEFAULT_WIDTH / 2,
-          y: flowPosition.y - 60,
+          x: slot.x,
+          y: slot.y,
           width: TEXT_CARD_DEFAULT_WIDTH,
           height: TEXT_CARD_DEFAULT_HEIGHT,
           title: title.replace(/\.pdf$/i, "").trim() || (canvasLocale === "en" ? "PDF Document" : "PDF 文档"),
@@ -4715,7 +4766,7 @@ function FlowHome({
         history.run(() => {
           basicNodesRef.current = [...basicNodesRef.current, node];
           setBasicNodes(basicNodesRef.current);
-          finish(node.id);
+          finish(node.id, slot.inViewport);
         });
         return true;
       }
@@ -4736,11 +4787,12 @@ function FlowHome({
         const wideTable = tableData.columns.length >= 4 || (tableData.sheets?.length ?? 0) > 1;
         const w = wideTable ? 520 : 460;
         const h = wideTable ? 360 : 320;
+        const slot = resolveCardSlot(w, h, flowPosition.x - w / 2, flowPosition.y - h / 2);
         const node: CanvasBasicNode = {
           id: `basic-table-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           kind: "table",
-          x: flowPosition.x - w / 2,
-          y: flowPosition.y - h / 2,
+          x: slot.x,
+          y: slot.y,
           width: w,
           height: h,
           title:
@@ -4760,7 +4812,7 @@ function FlowHome({
         history.run(() => {
           basicNodesRef.current = [...basicNodesRef.current, node];
           setBasicNodes(basicNodesRef.current);
-          finish(node.id);
+          finish(node.id, slot.inViewport);
         });
         return true;
       }
@@ -4782,11 +4834,17 @@ function FlowHome({
             return projectFileUrl(uploaded.path, context);
           },
         });
+        const slot = resolveCardSlot(
+          TEXT_CARD_DEFAULT_WIDTH,
+          TEXT_CARD_DEFAULT_HEIGHT,
+          flowPosition.x - TEXT_CARD_DEFAULT_WIDTH / 2,
+          flowPosition.y - 60,
+        );
         const node: CanvasBasicNode = {
           id: `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           kind: "text",
-          x: flowPosition.x - TEXT_CARD_DEFAULT_WIDTH / 2,
-          y: flowPosition.y - 60,
+          x: slot.x,
+          y: slot.y,
           width: TEXT_CARD_DEFAULT_WIDTH,
           height: TEXT_CARD_DEFAULT_HEIGHT,
           title:
@@ -4806,7 +4864,7 @@ function FlowHome({
         history.run(() => {
           basicNodesRef.current = [...basicNodesRef.current, node];
           setBasicNodes(basicNodesRef.current);
-          finish(node.id);
+          finish(node.id, slot.inViewport);
         });
         return true;
       }
@@ -4815,11 +4873,12 @@ function FlowHome({
         /^audio\//i.test(file.mime) ||
         /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(file.name)
       ) {
+        const slot = resolveCardSlot(340, 168, flowPosition.x - 170, flowPosition.y - 84);
         const node: CanvasBasicNode = {
           id: `basic-audio-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           kind: "audio",
-          x: flowPosition.x - 170,
-          y: flowPosition.y - 84,
+          x: slot.x,
+          y: slot.y,
           width: 340,
           height: 168,
           title:
@@ -4831,17 +4890,28 @@ function FlowHome({
         history.run(() => {
           basicNodesRef.current = [...basicNodesRef.current, node];
           setBasicNodes(basicNodesRef.current);
-          finish(node.id);
+          finish(node.id, slot.inViewport);
         });
         return true;
       }
       if (isCanvasArtifactFile(file)) {
+        const artifactDesc = {
+          ...projectFileArtifactDescriptor(getCanvasHostContext().projectId, file),
+          title,
+        };
+        const slot = resolveCardSlot(
+          HTML_PAGE_CARD_SIZE.width,
+          HTML_PAGE_CARD_SIZE.height,
+          flowPosition.x - HTML_PAGE_CARD_SIZE.width / 2,
+          flowPosition.y - HTML_PAGE_CARD_SIZE.height / 2,
+        );
         history.run(() =>
           finish(
-            addArtifactToCanvasImpl(
-              { ...projectFileArtifactDescriptor(getCanvasHostContext().projectId, file), title },
-              flowPosition,
-            ),
+            addArtifactToCanvasImpl(artifactDesc, {
+              x: slot.x + HTML_PAGE_CARD_SIZE.width / 2,
+              y: slot.y + HTML_PAGE_CARD_SIZE.height / 2,
+            }),
+            slot.inViewport,
           ),
         );
         return true;
@@ -4849,20 +4919,22 @@ function FlowHome({
       if (file.kind === "image") {
         const src = imageFileUrl(file.name);
         const size = await probeImageSize(src);
+        const display = getImageDisplaySize(size.width, size.height);
+        const slot = resolveCardSlot(display.width, display.height, flowPosition.x, flowPosition.y);
         const image: WorkbenchImage = {
           id: `img-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           src,
           path: file.name,
           name: title,
-          x: flowPosition.x,
-          y: flowPosition.y,
+          x: slot.x,
+          y: slot.y,
           naturalWidth: size.width,
           naturalHeight: size.height,
         };
         if (!targetExists()) return false;
         history.run(() => {
           setImages((current) => [...(Array.isArray(current) ? current : []), image]);
-          finish(image.id);
+          finish(image.id, slot.inViewport);
         });
         return true;
       }
@@ -4870,20 +4942,21 @@ function FlowHome({
       if (file.kind === "sketch") {
         const cleanSketchTitle =
           title.replace(/\.(?:reasoning|sketch)(?:\.json)?$/i, "").trim() || shell.workflow.sketch;
+        const slot = resolveCardSlot(460, 300, flowPosition.x - 230, flowPosition.y - 150);
         const node: CanvasBasicNode = {
           id: `basic-sketch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           kind: "sketch",
           title: cleanSketchTitle,
           projectFilePath: file.name,
-          x: flowPosition.x - 230,
-          y: flowPosition.y - 150,
+          x: slot.x,
+          y: slot.y,
           width: 460,
           height: 300,
         };
         history.run(() => {
           basicNodesRef.current = [...basicNodesRef.current, node];
           setBasicNodes(basicNodesRef.current);
-          finish(node.id);
+          finish(node.id, slot.inViewport);
         });
         return true;
       }
@@ -4907,15 +4980,21 @@ function FlowHome({
         text = shell.content.projectFileRef(file);
       }
       const kind: CanvasBasicNodeKind = file.kind === "html" ? "page" : "text";
+      const nodeW = kind === "text" ? TEXT_CARD_DEFAULT_WIDTH : HTML_PAGE_CARD_SIZE.width;
+      const nodeH = kind === "text" ? TEXT_CARD_DEFAULT_HEIGHT : HTML_PAGE_CARD_SIZE.height;
+      const slot = resolveCardSlot(
+        nodeW,
+        nodeH,
+        flowPosition.x - nodeW / 2,
+        flowPosition.y - (kind === "text" ? 60 : nodeH / 2),
+      );
       const node: CanvasBasicNode = {
         id: `basic-${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
         kind,
-        x:
-          flowPosition.x -
-          (kind === "text" ? TEXT_CARD_DEFAULT_WIDTH / 2 : HTML_PAGE_CARD_SIZE.width / 2),
-        y: flowPosition.y - (kind === "text" ? 60 : HTML_PAGE_CARD_SIZE.height / 2),
-        width: kind === "text" ? TEXT_CARD_DEFAULT_WIDTH : HTML_PAGE_CARD_SIZE.width,
-        height: kind === "text" ? TEXT_CARD_DEFAULT_HEIGHT : HTML_PAGE_CARD_SIZE.height,
+        x: slot.x,
+        y: slot.y,
+        width: nodeW,
+        height: nodeH,
         title,
         text,
         projectFilePath: file.name,
@@ -4925,7 +5004,7 @@ function FlowHome({
       history.run(() => {
         basicNodesRef.current = [...basicNodesRef.current, node];
         setBasicNodes(basicNodesRef.current);
-        finish(node.id);
+        finish(node.id, slot.inViewport);
       });
       return true;
     } catch (error) {
@@ -5140,14 +5219,9 @@ function FlowHome({
         basicNodesRef.current.find((node) => node.id === drop.referenceTargetId);
       const position = target
         ? { x: target.x - TEXT_CARD_DEFAULT_WIDTH / 2 - 80, y: target.y + 60 }
-        : hasDropPoint
-          ? toFlowPoint(x, y)
-          : (() => {
-              const slot = currentViewportPlacement(420, 340);
-              return slot ? { x: slot.x + 210, y: slot.y + 170 } : toFlowPoint(x, y);
-            })();
+        : toFlowPoint(x, y);
       void addCollectedFileRef
-        .current(file, position, drop.referenceTargetId, drop.shouldApply)
+        .current(file, position, drop.referenceTargetId, drop.shouldApply, !hasDropPoint && !target)
         .then((success) => drop.onComplete?.(success));
     };
     window.addEventListener(PROJECT_FILE_ADD_TO_CANVAS_EVENT, addFile);
@@ -5192,7 +5266,19 @@ function FlowHome({
   const consumeArtifactLaunch = useEffectEvent((request: CanvasArtifactLaunchRequest) => {
     if (consumedArtifactLaunchNonceRef.current === request.nonce) return;
     consumedArtifactLaunchNonceRef.current = request.nonce;
-    addArtifactToCanvas(request.artifact, request.position ?? { x: 360, y: 240 });
+    const slot = request.position
+      ? null
+      : currentViewportPlacementWithVisibility(
+          HTML_PAGE_CARD_SIZE.width,
+          HTML_PAGE_CARD_SIZE.height,
+        );
+    const pos =
+      request.position ??
+      (slot
+        ? { x: slot.x + HTML_PAGE_CARD_SIZE.width / 2, y: slot.y + HTML_PAGE_CARD_SIZE.height / 2 }
+        : { x: 360, y: 240 });
+    const createdId = addArtifactToCanvas(request.artifact, pos);
+    revealCardIfOutOfView(createdId, slot?.inViewport);
     onArtifactLaunchConsumed?.(request.nonce);
   });
 

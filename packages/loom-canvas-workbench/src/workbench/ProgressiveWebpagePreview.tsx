@@ -97,6 +97,21 @@ export function ProgressiveWebpagePreview({
     return () => observer.disconnect();
   }, []);
 
+  const measureDocumentHeight = React.useCallback((doc: Document) => {
+    try {
+      const bodyH = Math.max(
+        doc.body?.scrollHeight ?? 0,
+        doc.documentElement?.scrollHeight ?? 0,
+        DEFAULT_WEB_DESIGN_HEIGHT,
+      );
+      const clamped = Math.min(Math.max(DEFAULT_WEB_DESIGN_HEIGHT, Math.round(bodyH)), 7200);
+      setWebHeight((prev) => (Math.abs(prev - clamped) <= 16 ? prev : clamped));
+      heightCbRef.current?.(clamped);
+    } catch {
+      // Ignore measurement errors during unload.
+    }
+  }, []);
+
   React.useEffect(() => {
     if (!frameReady) return;
     const doc = frameRef.current?.contentDocument;
@@ -104,24 +119,21 @@ export function ProgressiveWebpagePreview({
     morphProgressiveDocument(doc, html, imageSlots);
 
     if (!presentation) {
-      const raf = requestAnimationFrame(() => {
-        try {
-          const bodyH = Math.max(
-            doc.body?.scrollHeight ?? 0,
-            doc.documentElement?.scrollHeight ?? 0,
-            DEFAULT_WEB_DESIGN_HEIGHT,
-          );
-          const clamped = Math.min(Math.max(DEFAULT_WEB_DESIGN_HEIGHT, Math.round(bodyH)), 7200);
-          setWebHeight((prev) => (Math.abs(prev - clamped) <= 16 ? prev : clamped));
-          heightCbRef.current?.(clamped);
-        } catch {
-          // Ignore measurement errors during unload.
-        }
-      });
+      const raf = requestAnimationFrame(() => measureDocumentHeight(doc));
       return () => cancelAnimationFrame(raf);
     }
     return undefined;
-  }, [frameReady, html, imageSlots, presentation]);
+  }, [frameReady, html, imageSlots, presentation, measureDocumentHeight]);
+
+  // Keep streaming height synced when images load or fonts settle inside the live iframe.
+  React.useEffect(() => {
+    if (!frameReady || presentation || typeof ResizeObserver === "undefined") return;
+    const doc = frameRef.current?.contentDocument;
+    if (!doc?.body) return;
+    const observer = new ResizeObserver(() => measureDocumentHeight(doc));
+    observer.observe(doc.body);
+    return () => observer.disconnect();
+  }, [frameReady, presentation, measureDocumentHeight]);
 
   const scale =
     size && size.width > 0

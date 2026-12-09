@@ -183,9 +183,16 @@ async function runSingleCapture(
   senderOrigin: string | null,
 ): Promise<OdbDesktopHtmlThumbnailResult> {
   const isPresentation = Boolean(input.isPresentation);
-  const viewportWidth = isPresentation ? 1280 : 1280;
-  const viewportHeight = isPresentation ? 720 : 800;
-  const outputWidth = Math.max(240, Math.min(800, Math.round(input.outputWidth ?? 560)));
+  const fullPage = Boolean(input.fullPage) && !isPresentation;
+  const viewportWidth = isPresentation
+    ? 1280
+    : Math.max(360, Math.min(1920, Math.round(input.viewportWidth ?? 1280)));
+  const initialHeight = isPresentation ? 720 : fullPage ? 900 : 800;
+  const maxHeight = Math.max(800, Math.min(6400, Math.round(input.maxHeight ?? 5600)));
+  const outputWidth = Math.max(
+    240,
+    Math.min(1200, Math.round(input.outputWidth ?? (fullPage ? 1080 : 560))),
+  );
 
   let targetUrl: string | null = null;
   if (typeof input.url === "string" && input.url.trim()) {
@@ -203,7 +210,10 @@ async function runSingleCapture(
         : null;
     const htmlWithBase =
       baseHref && !/<base\b/i.test(input.html)
-        ? input.html.replace(/<head([^>]*)>/i, `<head$1><base href="${baseHref.replace(/"/g, "&quot;")}">`)
+        ? input.html.replace(
+            /<head([^>]*)>/i,
+            `<head$1><base href="${baseHref.replace(/"/g, "&quot;")}">`,
+          )
         : input.html;
     targetUrl = `data:text/html;charset=utf-8,${encodeURIComponent(htmlWithBase)}`;
   } else {
@@ -211,7 +221,7 @@ async function runSingleCapture(
   }
 
   try {
-    const win = ensureCaptureWindow(callerSession, viewportWidth, viewportHeight);
+    const win = ensureCaptureWindow(callerSession, viewportWidth, initialHeight);
     await waitForPageReady(win, targetUrl);
     if (win.isDestroyed()) {
       return { ok: false, error: "Capture window destroyed" };
@@ -227,12 +237,34 @@ async function runSingleCapture(
       return { ok: false, error: "Capture window destroyed" };
     }
 
+    if (fullPage) {
+      try {
+        const measured = await win.webContents.executeJavaScript(
+          `Math.max(
+            document.documentElement ? document.documentElement.scrollHeight : 0,
+            document.body ? document.body.scrollHeight : 0
+          )`,
+          true,
+        );
+        if (typeof measured === "number" && Number.isFinite(measured) && measured > initialHeight) {
+          const targetHeight = Math.max(initialHeight, Math.min(maxHeight, Math.ceil(measured)));
+          win.setContentSize(viewportWidth, targetHeight, false);
+          await new Promise<void>((resolve) => setTimeout(resolve, 140));
+          if (win.isDestroyed()) {
+            return { ok: false, error: "Capture window destroyed" };
+          }
+        }
+      } catch {
+        // Fall back to initial viewport height if DOM measurement fails.
+      }
+    }
+
     const captured = await win.webContents.capturePage();
     if (captured.isEmpty()) {
       return { ok: false, error: "Empty snapshot" };
     }
     const resized = captured.resize({ width: outputWidth, quality: "good" });
-    const jpeg = resized.toJPEG(82);
+    const jpeg = resized.toJPEG(fullPage ? 86 : 82);
     const dataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
 
     // Release heavy page DOM/images immediately between captures.

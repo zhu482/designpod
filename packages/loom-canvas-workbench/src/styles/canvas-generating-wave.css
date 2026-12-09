@@ -25,7 +25,7 @@
 
 /* ─── 0 -> 1 Creation Wave ─────────────────────────────────────────────── */
 
-.canvas-workbench .canvas-generating-wave[data-wave-variant='create'] {
+.canvas-workbench .canvas-generating-wave[data-wave-variant="create"] {
   container-type: size;
   z-index: 2;
   background: #f4f5fa;
@@ -71,32 +71,32 @@
   animation: loomCanvasWaveSheen 3.6s ease-in-out infinite alternate;
 }
 
-[data-theme='dark'] .canvas-workbench .canvas-generating-wave[data-wave-variant='create'],
-.dark .canvas-workbench .canvas-generating-wave[data-wave-variant='create'] {
+[data-theme="dark"] .canvas-workbench .canvas-generating-wave[data-wave-variant="create"],
+.dark .canvas-workbench .canvas-generating-wave[data-wave-variant="create"] {
   background: #191c24;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-[data-theme='dark'] .canvas-workbench .canvas-wave-create-ribbon,
+[data-theme="dark"] .canvas-workbench .canvas-wave-create-ribbon,
 .dark .canvas-workbench .canvas-wave-create-ribbon {
   background: linear-gradient(
     102deg,
     rgba(146, 126, 246, 0.34) 0%,
     rgba(98, 178, 248, 0.32) 13%,
     rgba(92, 216, 198, 0.28) 25%,
-    rgba(130, 146, 246, 0.30) 37%,
+    rgba(130, 146, 246, 0.3) 37%,
     rgba(218, 136, 218, 0.28) 46%,
     rgba(146, 126, 246, 0.34) 50%,
     rgba(98, 178, 248, 0.32) 63%,
     rgba(92, 216, 198, 0.28) 75%,
-    rgba(130, 146, 246, 0.30) 87%,
+    rgba(130, 146, 246, 0.3) 87%,
     rgba(218, 136, 218, 0.28) 96%,
     rgba(146, 126, 246, 0.34) 100%
   );
   opacity: 0.96;
 }
 
-[data-theme='dark'] .canvas-workbench .canvas-wave-create-sheen,
+[data-theme="dark"] .canvas-workbench .canvas-wave-create-sheen,
 .dark .canvas-workbench .canvas-wave-create-sheen {
   background: linear-gradient(
     106deg,
@@ -107,55 +107,62 @@
   );
 }
 
-/* ─── 1 -> N Clockwise Revision Wave (Over Existing Content) ───────────── */
+/* ─── 1 -> N / Streaming Flowing Rainbow Perimeter Aura (Matches Create Palette) ─ */
 
-.canvas-workbench .canvas-generating-wave[data-wave-variant='revise'] {
+.canvas-workbench .canvas-generating-wave[data-wave-variant="revise"] {
   container-type: size;
-  background: rgba(255, 255, 255, 0.06);
+  background: transparent;
 }
 
-.canvas-workbench .canvas-wave-revise-field {
+.canvas-workbench .canvas-wave-revise-glow-clip {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
-  -webkit-mask-image: radial-gradient(
-    ellipse 72% 72% at 50% 50%,
-    rgba(0, 0, 0, 0.14) 0%,
-    rgba(0, 0, 0, 0.28) 42%,
-    rgba(0, 0, 0, 0.92) 82%,
-    #000 100%
-  );
-  mask-image: radial-gradient(
-    ellipse 72% 72% at 50% 50%,
-    rgba(0, 0, 0, 0.14) 0%,
-    rgba(0, 0, 0, 0.28) 42%,
-    rgba(0, 0, 0, 0.92) 82%,
-    #000 100%
-  );
+}
+
+.canvas-workbench .canvas-wave-revise-glow-blur {
+  position: absolute;
+  inset: -24px;
+  filter: blur(16px);
+  opacity: 0.94;
+}
+
+.canvas-workbench .canvas-wave-revise-glow-ring {
+  position: absolute;
+  inset: 24px;
+  padding: clamp(20px, 3.8cqw, 44px);
+  border-radius: inherit;
+  overflow: hidden;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
 }
 
 .canvas-workbench .canvas-wave-revise-rotor {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: max(200cqw, 200cqh);
-  height: max(200cqw, 200cqh);
-  min-width: 200%;
-  min-height: 200%;
+  width: max(220cqw, 220cqh);
+  height: max(220cqw, 220cqh);
+  min-width: 220%;
+  min-height: 220%;
   background: conic-gradient(
     from 0deg,
-    rgba(255, 255, 255, 0) 0deg,
-    rgba(166, 240, 224, 0.42) 45deg,
-    rgba(148, 208, 255, 0.54) 110deg,
-    rgba(196, 174, 255, 0.56) 185deg,
-    rgba(248, 188, 232, 0.48) 255deg,
-    rgba(255, 255, 255, 0) 325deg,
-    rgba(255, 255, 255, 0) 360deg
+    rgba(215, 198, 255, 0.88) 0deg,
+    rgba(176, 222, 255, 0.9) 72deg,
+    rgba(164, 240, 224, 0.88) 144deg,
+    rgba(196, 206, 255, 0.88) 216deg,
+    rgba(246, 194, 236, 0.9) 288deg,
+    rgba(215, 198, 255, 0.88) 360deg
   );
-  filter: blur(24px);
   will-change: transform;
-  animation: loomCanvasWaveClockwise 3.4s linear infinite;
+  animation: loomCanvasWaveClockwise 3.8s linear infinite;
 }
 
 .canvas-workbench .canvas-wave-revise-rim {
@@ -178,55 +185,56 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: max(200cqw, 200cqh);
-  height: max(200cqw, 200cqh);
-  min-width: 200%;
-  min-height: 200%;
+  width: max(220cqw, 220cqh);
+  height: max(220cqw, 220cqh);
+  min-width: 220%;
+  min-height: 220%;
   background: conic-gradient(
     from 0deg,
-    rgba(255, 255, 255, 0) 0deg,
-    rgba(146, 236, 218, 0.72) 55deg,
-    rgba(130, 196, 255, 0.85) 120deg,
-    rgba(182, 158, 255, 0.85) 195deg,
-    rgba(246, 176, 226, 0.74) 260deg,
-    rgba(255, 255, 255, 0) 330deg,
-    rgba(255, 255, 255, 0) 360deg
+    rgba(198, 174, 255, 0.94) 0deg,
+    rgba(148, 208, 255, 0.95) 72deg,
+    rgba(136, 234, 214, 0.94) 144deg,
+    rgba(176, 188, 255, 0.94) 216deg,
+    rgba(242, 174, 228, 0.95) 288deg,
+    rgba(198, 174, 255, 0.94) 360deg
   );
   will-change: transform;
-  animation: loomCanvasWaveClockwise 3.4s linear infinite;
+  animation: loomCanvasWaveClockwise 3.8s linear infinite;
 }
 
-[data-theme='dark'] .canvas-workbench .canvas-generating-wave[data-wave-variant='revise'],
-.dark .canvas-workbench .canvas-generating-wave[data-wave-variant='revise'] {
-  background: rgba(15, 18, 26, 0.14);
-  opacity: 0.84;
+[data-theme="dark"] .canvas-workbench .canvas-generating-wave[data-wave-variant="revise"],
+.dark .canvas-workbench .canvas-generating-wave[data-wave-variant="revise"] {
+  background: transparent;
 }
 
-[data-theme='dark'] .canvas-workbench .canvas-wave-revise-rotor,
+[data-theme="dark"] .canvas-workbench .canvas-wave-revise-glow-blur,
+.dark .canvas-workbench .canvas-wave-revise-glow-blur {
+  opacity: 0.86;
+}
+
+[data-theme="dark"] .canvas-workbench .canvas-wave-revise-rotor,
 .dark .canvas-workbench .canvas-wave-revise-rotor {
   background: conic-gradient(
     from 0deg,
-    rgba(20, 22, 30, 0) 0deg,
-    rgba(92, 216, 198, 0.34) 45deg,
-    rgba(98, 178, 248, 0.42) 110deg,
-    rgba(146, 126, 246, 0.44) 185deg,
-    rgba(218, 136, 218, 0.38) 255deg,
-    rgba(20, 22, 30, 0) 325deg,
-    rgba(20, 22, 30, 0) 360deg
+    rgba(146, 126, 246, 0.62) 0deg,
+    rgba(98, 178, 248, 0.62) 72deg,
+    rgba(92, 216, 198, 0.58) 144deg,
+    rgba(130, 146, 246, 0.6) 216deg,
+    rgba(218, 136, 218, 0.6) 288deg,
+    rgba(146, 126, 246, 0.62) 360deg
   );
 }
 
-[data-theme='dark'] .canvas-workbench .canvas-wave-revise-rim-rotor,
+[data-theme="dark"] .canvas-workbench .canvas-wave-revise-rim-rotor,
 .dark .canvas-workbench .canvas-wave-revise-rim-rotor {
   background: conic-gradient(
     from 0deg,
-    rgba(255, 255, 255, 0) 0deg,
-    rgba(92, 216, 198, 0.65) 55deg,
-    rgba(98, 178, 248, 0.78) 120deg,
-    rgba(156, 136, 255, 0.78) 195deg,
-    rgba(226, 146, 226, 0.68) 260deg,
-    rgba(255, 255, 255, 0) 330deg,
-    rgba(255, 255, 255, 0) 360deg
+    rgba(164, 144, 255, 0.86) 0deg,
+    rgba(112, 192, 255, 0.88) 72deg,
+    rgba(104, 228, 208, 0.84) 144deg,
+    rgba(148, 164, 255, 0.86) 216deg,
+    rgba(232, 152, 230, 0.86) 288deg,
+    rgba(164, 144, 255, 0.86) 360deg
   );
 }
 

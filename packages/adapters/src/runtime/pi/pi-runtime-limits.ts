@@ -4,7 +4,7 @@ import { sliceWellFormed } from "@opendesignbot/core";
 import { LOCAL_PROVIDER_ID } from "./models/pi-local-provider-id.js";
 
 /** Per-attempt wait for response headers; this does not cap active streaming duration. */
-export const MODEL_STREAM_TIMEOUT_MS = 120_000;
+export const MODEL_STREAM_TIMEOUT_MS = 300_000;
 /** Bound connection establishment independently of response streaming. */
 export const MODEL_CONNECT_TIMEOUT_MS = 30_000;
 /**

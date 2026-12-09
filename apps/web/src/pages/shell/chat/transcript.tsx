@@ -122,6 +122,7 @@ export const Transcript = memo(function Transcript({
   onOpenImportSetup,
   onOpenAgentImport,
   showTimelineScrubber = false,
+  isVisible = true,
   rpc,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -184,6 +185,8 @@ export const Transcript = memo(function Transcript({
   onOpenAgentImport?: () => void;
   /** Shows the whisper-quiet left timeline scrubber (Chat mode only). */
   showTimelineScrubber?: boolean;
+  /** True when this transcript pane is actively visible (not hidden behind canvas or overlays). */
+  isVisible?: boolean;
   rpc: ReturnType<typeof createSpaceRpc>;
 }) {
   const { t } = useLingui();
@@ -196,6 +199,9 @@ export const Transcript = memo(function Transcript({
   const jumpScrolling = useRef(false);
   const autoScrolling = useRef(false);
   const lastScrollTop = useRef<number | null>(null);
+  const lastScrollHeight = useRef<number>(0);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const pendingSnapFrame = useRef<number | null>(null);
   // Where the chat stood when an upward wheel started over a Page preview, until we know which
   // of the two it scrolled.
   const previewWheelTop = useRef<number | null>(null);
@@ -511,7 +517,37 @@ export const Transcript = memo(function Transcript({
     autoScrolling.current = false;
     setAtEnd(true);
     element.scrollTo({ top: element.scrollHeight, behavior: "auto" });
+    lastScrollTop.current = element.scrollTop;
+    lastScrollHeight.current = element.scrollHeight;
   }, [scrollRef]);
+
+  const scheduleFollowUpSnap = useCallback(() => {
+    if (pendingSnapFrame.current !== null) {
+      window.cancelAnimationFrame(pendingSnapFrame.current);
+    }
+    pendingSnapFrame.current = window.requestAnimationFrame(() => {
+      pendingSnapFrame.current = null;
+      const element = scrollRef.current;
+      if (!element || !following.current || jumpScrolling.current || isHeld(element, heldAt.current)) {
+        return;
+      }
+      if (element.clientHeight === 0 || element.scrollHeight === 0) return;
+      if (!transcriptIsNearEnd(element)) {
+        element.scrollTo({ top: element.scrollHeight, behavior: "auto" });
+        lastScrollTop.current = element.scrollTop;
+        lastScrollHeight.current = element.scrollHeight;
+      }
+    });
+  }, [scrollRef]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingSnapFrame.current !== null) {
+        window.cancelAnimationFrame(pendingSnapFrame.current);
+        pendingSnapFrame.current = null;
+      }
+    };
+  }, []);
 
   const jumpToLatest = useCallback(() => {
     const element = scrollRef.current;
@@ -587,8 +623,47 @@ export const Transcript = memo(function Transcript({
     followedRequest.current = followRequest;
     messagesBeforeReply.current = new Set(messages.map((message) => message.id));
     heldAt.current = null;
+    jumpScrolling.current = false;
     snapToEnd();
-  }, [followRequest, messages, snapToEnd]);
+    scheduleFollowUpSnap();
+  }, [followRequest, messages, scheduleFollowUpSnap, snapToEnd]);
+
+  // When returning to Chat view from Canvas or full-screen overlays (Library / Inspiration / etc.),
+  // restore the viewport to the latest message instead of leaving a stale mid-thread scroll position.
+  const wasVisibleRef = useRef(isVisible);
+  useLayoutEffect(() => {
+    const wasVisible = wasVisibleRef.current;
+    wasVisibleRef.current = isVisible;
+    if (!wasVisible && isVisible && !scrollRequest) {
+      heldAt.current = null;
+      messagesBeforeReply.current = null;
+      jumpScrolling.current = false;
+      snapToEnd();
+      scheduleFollowUpSnap();
+    }
+  }, [isVisible, scheduleFollowUpSnap, scrollRequest, snapToEnd]);
+
+  // Keep pinned to the latest message while following even as async images, markdown tables,
+  // inline canvas cards, or deferred tail rows expand layout height after initial paint.
+  useEffect(() => {
+    if (!isVisible || typeof ResizeObserver === "undefined") return;
+    const content = contentRef.current;
+    if (!content) return;
+    const observer = new ResizeObserver(() => {
+      const element = scrollRef.current;
+      if (!element || !following.current || jumpScrolling.current || isHeld(element, heldAt.current)) {
+        return;
+      }
+      if (element.clientHeight === 0 || element.scrollHeight === 0) return;
+      if (!transcriptIsNearEnd(element)) {
+        element.scrollTo({ top: element.scrollHeight, behavior: "auto" });
+        lastScrollTop.current = element.scrollTop;
+        lastScrollHeight.current = element.scrollHeight;
+      }
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [isVisible, scrollRef]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -699,16 +774,21 @@ export const Transcript = memo(function Transcript({
             }
           }}
           onScroll={(event) => {
-            const top = event.currentTarget.scrollTop;
-            const scrolledDown = transcriptMovedDown(lastScrollTop.current, top);
+            const el = event.currentTarget;
+            const top = el.scrollTop;
+            const prevTop = lastScrollTop.current;
+            const prevHeight = lastScrollHeight.current;
+            const curHeight = el.scrollHeight;
+            const scrolledDown = transcriptMovedDown(prevTop, top);
             const wheelTop = previewWheelTop.current;
             if (wheelTop !== null && top < wheelTop) pauseFollowing(top);
             else {
               lastScrollTop.current = top;
               previewWheelTop.current = null;
             }
-            const nearEnd = transcriptIsNearEnd(event.currentTarget);
-            const held = isHeld(event.currentTarget, heldAt.current);
+            lastScrollHeight.current = curHeight;
+            const nearEnd = transcriptIsNearEnd(el);
+            const held = isHeld(el, heldAt.current);
             setAtEnd(nearEnd && !held);
             // A jump scroll owns the viewport until its animation settles; its
             // own near-end crossings must not re-arm tail-following.
@@ -720,7 +800,19 @@ export const Transcript = memo(function Transcript({
                 setAutoScrollFallback(null);
               }
             } else if (!autoScrolling.current) {
-              following.current = false;
+              // If content height grew while we were following (e.g. deferred older rows
+              // expanding or async images/cards settling) without the user scrolling upward,
+              // stay following and re-snap instead of stranding the reader mid-thread.
+              const grewWithoutUpwardScroll =
+                following.current &&
+                prevHeight > 0 &&
+                curHeight > prevHeight + 2 &&
+                (prevTop === null || top >= prevTop - 2);
+              if (grewWithoutUpwardScroll) {
+                scheduleFollowUpSnap();
+              } else {
+                following.current = false;
+              }
             }
           }}
           className={`loom-no-scrollbar isolate flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto scroll-pt-(--chat-top-clearance) scroll-pb-16 pt-(--chat-top-clearance) pb-18 md:pb-20 ${TRANSCRIPT_CONTENT_PADDING}`}
@@ -733,6 +825,7 @@ export const Transcript = memo(function Transcript({
               : undefined
           }
         >
+          <div ref={contentRef} className="flex flex-col gap-2">
           {olderCursor != null && !showTail ? (
             <Button
               variant="ghost"
@@ -785,7 +878,7 @@ export const Transcript = memo(function Transcript({
                 <div
                   data-message-id={message.id}
                   className={peerReceipt ? "relative" : "group/message relative hover:z-[1]"}
-                  style={{ contentVisibility: "auto", containIntrinsicSize: "auto 120px", contain: "layout style" }}
+                  style={{ contain: "layout style" }}
                 >
                   <div
                     className={
@@ -899,6 +992,7 @@ export const Transcript = memo(function Transcript({
               elapsedSeconds={waitElapsedSec}
             />
           ) : null}
+          </div>
         </div>
       </ImageGalleryProvider>
       <span role="status" data-testid="reply-announcement" className="sr-only">

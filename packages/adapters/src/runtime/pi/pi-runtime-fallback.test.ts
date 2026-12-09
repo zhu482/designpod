@@ -9,7 +9,11 @@ import type {
 } from "@earendil-works/pi-ai";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
-import type { AgentRunRequest, AgentRuntimeEvent, ModelCallObserver } from "@opendesignbot/adapter-kit";
+import type {
+  AgentRunRequest,
+  AgentRuntimeEvent,
+  ModelCallObserver,
+} from "@opendesignbot/adapter-kit";
 import type * as Core from "@opendesignbot/core";
 import {
   MODEL_CONTEXT_TOO_SMALL_ERROR,
@@ -505,7 +509,8 @@ describe("Pi runtime transient model retries", () => {
 
   it("retries within the configured request budget", async () => {
     vi.useFakeTimers();
-    vi.stubEnv("MODEL_STREAM_TIMEOUT_MS", "240000");
+    const configuredBudget = MODEL_STREAM_TIMEOUT_MS * 2;
+    vi.stubEnv("MODEL_STREAM_TIMEOUT_MS", String(configuredBudget));
     const pending = new AssistantMessageEventStream();
     providerState.stream
       .mockReturnValueOnce(pending)
@@ -519,7 +524,7 @@ describe("Pi runtime transient model retries", () => {
     pending.end(failure);
     expect(await outcome).toContainEqual({ type: "text", text: "Recovered." });
     expect(providerState.stream.mock.calls[1]?.[2].timeoutMs).toBe(
-      240_000 - MODEL_STREAM_TIMEOUT_MS,
+      configuredBudget - MODEL_STREAM_TIMEOUT_MS,
     );
   });
 
@@ -553,6 +558,7 @@ describe("Pi runtime transient model retries", () => {
 
   it("does not back off when the delay would consume the remaining budget", async () => {
     vi.useFakeTimers();
+    vi.stubEnv("MODEL_STREAM_TIMEOUT_MS", "120000");
     const { abortableDelay } = await vi.importActual<typeof Core>("@opendesignbot/core");
     providerState.delay.mockImplementation(abortableDelay);
     providerState.stream.mockImplementation(() => {

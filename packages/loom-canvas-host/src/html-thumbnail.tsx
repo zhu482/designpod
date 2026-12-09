@@ -14,6 +14,9 @@ interface DesktopThumbnailBridge {
     baseUrl?: string;
     isPresentation?: boolean;
     outputWidth?: number;
+    fullPage?: boolean;
+    viewportWidth?: number;
+    maxHeight?: number;
   }) => Promise<{ ok: boolean; dataUrl?: string; error?: string }>;
 }
 
@@ -24,6 +27,18 @@ function getDesktopThumbnailBridge(): DesktopThumbnailBridge | null {
   return desktop?.thumbnail?.captureHtml ? desktop.thumbnail : null;
 }
 
+export function hasDesktopThumbnailBridge(): boolean {
+  return getDesktopThumbnailBridge() !== null;
+}
+
+export function getCachedStaticHtmlThumbnail(cacheKey: string): string | null | undefined {
+  return htmlThumbMemoryCache.get(cacheKey);
+}
+
+export function setCachedStaticHtmlThumbnail(cacheKey: string, value: string | null): void {
+  setMemoryCache(cacheKey, value);
+}
+
 const INTERNAL_SLUG_RE =
   /^(?:canvas-)?(?:basic-(?:text|sketch|page|storyboard|video|audio|table)|ppt|webpage|page|doc|clip|sketch)-[a-z0-9_-]+$/i;
 const LEADING_TIMESTAMP_RE = /^\d{10,14}[-_]+/;
@@ -31,9 +46,14 @@ const IMPORT_SUFFIX_RE = /-[a-z0-9]{7,9}-[a-z0-9]{4}(?=\.[^.]+$)/i;
 const STRIP_DISPLAY_EXT_RE =
   /\.(?:reasoning\.json|sketch\.json|storyboard\.json|timeline\.json|video-edit\.json|deck\.html?|slides\.html?|ppt\.html?|html?|markdown|md|txt)$/i;
 
-function defaultFileKindTitle(filePath: string, isPresentation: boolean | undefined, isZh: boolean): string {
+function defaultFileKindTitle(
+  filePath: string,
+  isPresentation: boolean | undefined,
+  isZh: boolean,
+): string {
   const lower = filePath.toLowerCase();
-  if (isPresentation || /(?:ppt|deck|slide)/i.test(lower)) return isZh ? "未命名演示文稿" : "Untitled Presentation";
+  if (isPresentation || /(?:ppt|deck|slide)/i.test(lower))
+    return isZh ? "未命名演示文稿" : "Untitled Presentation";
   if (/\.html?$/i.test(lower)) return isZh ? "未命名网页" : "Untitled Webpage";
   if (/\.(?:reasoning|sketch)\.json$/i.test(lower)) return isZh ? "思考白板" : "Reasoning Board";
   if (/\.storyboard\.json$/i.test(lower)) return isZh ? "分镜脚本" : "Storyboard";
@@ -141,6 +161,10 @@ export function requestStaticHtmlThumbnail(options: {
   cacheKey: string;
   sourceUrl: string;
   isPresentation?: boolean;
+  fullPage?: boolean;
+  viewportWidth?: number;
+  outputWidth?: number;
+  maxHeight?: number;
   onPersist?: (dataUrl: string) => Promise<{ thumbnailUrl: string } | null>;
 }): Promise<string | null> {
   if (htmlThumbMemoryCache.has(options.cacheKey)) {
@@ -160,7 +184,10 @@ export function requestStaticHtmlThumbnail(options: {
         const result = await bridge.captureHtml!({
           url: toAbsoluteUrl(options.sourceUrl),
           isPresentation: Boolean(options.isPresentation),
-          outputWidth: 560,
+          outputWidth: options.outputWidth ?? (options.fullPage ? 720 : 560),
+          ...(options.fullPage ? { fullPage: true } : {}),
+          ...(options.viewportWidth ? { viewportWidth: options.viewportWidth } : {}),
+          ...(options.maxHeight ? { maxHeight: options.maxHeight } : {}),
         });
         if (result?.ok && result.dataUrl) {
           setMemoryCache(options.cacheKey, result.dataUrl);
@@ -222,14 +249,12 @@ export function prewarmWorkspaceHtmlThumbnail(input: {
       if (!result?.ok || !result.dataUrl) return;
       const cacheKey = `ws:${input.agentId}:${input.path}@${Math.floor(mtimeMs)}`;
       setMemoryCache(cacheKey, result.dataUrl);
-      const saved = await input.backend
-        .saveWorkspaceThumbnail!({
-          agentId: input.agentId,
-          path: input.path,
-          mtimeMs,
-          dataUrl: result.dataUrl,
-        })
-        .catch(() => null);
+      const saved = await input.backend.saveWorkspaceThumbnail!({
+        agentId: input.agentId,
+        path: input.path,
+        mtimeMs,
+        dataUrl: result.dataUrl,
+      }).catch(() => null);
       if (saved?.thumbnailUrl) {
         setMemoryCache(cacheKey, saved.thumbnailUrl);
       }
@@ -317,7 +342,10 @@ export function StaticHtmlThumb({
   }, [cacheKey, isPresentation, onPersist, sourceUrl, src, visible]);
 
   return (
-    <span ref={hostRef} className={className ? `loom-static-html-thumb ${className}` : "loom-static-html-thumb"}>
+    <span
+      ref={hostRef}
+      className={className ? `loom-static-html-thumb ${className}` : "loom-static-html-thumb"}
+    >
       {src && !imgFailed ? (
         <img
           src={src}
@@ -389,7 +417,10 @@ export function PdfPageThumb({
   compact?: boolean;
 }) {
   const [failed, setFailed] = React.useState(false);
-  const thumbUrl = React.useMemo(() => buildPdfPageThumbUrl(fileUrl, compact ? 160 : 420), [compact, fileUrl]);
+  const thumbUrl = React.useMemo(
+    () => buildPdfPageThumbUrl(fileUrl, compact ? 160 : 420),
+    [compact, fileUrl],
+  );
 
   React.useEffect(() => {
     setFailed(false);
@@ -405,7 +436,13 @@ export function PdfPageThumb({
       draggable={false}
       loading="lazy"
       decoding="async"
-      style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center", background: "#ffffff" }}
+      style={{
+        width: "100%",
+        height: "100%",
+        objectFit: "cover",
+        objectPosition: "top center",
+        background: "#ffffff",
+      }}
       onError={() => setFailed(true)}
     />
   );

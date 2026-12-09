@@ -10,6 +10,7 @@ import type {
 } from "../../memory/memory-provider-factory.js";
 import { modelCreditOfferings } from "../../model-credits/offerings.js";
 import { resolveDeploymentModel } from "../../models/deployment-model.js";
+import { createIdleWatchdog } from "../../models/model-oneshot.js";
 import { modelBilling } from "../../models/model-secret.js";
 import {
   historyCompactionInstructions,
@@ -417,55 +418,64 @@ export async function compactHistory(
 
   let summary = "";
   let runtimeReportedFailure = false;
-  for await (const event of deps.runtime.run(
-    {
-      botId: thread.botId,
-      threadId,
-      runId: `compact:${threadId}:${fromSeqExclusive}`,
-      usageOperationKind: "compaction",
-      onUsage: async (event) => {
+  const compactionWatchdog = createIdleWatchdog(summarizeTimeoutMs(prompt.length));
+  try {
+    for await (const event of deps.runtime.run(
+      {
+        botId: thread.botId,
+        threadId,
+        runId: `compact:${threadId}:${fromSeqExclusive}`,
+        usageOperationKind: "compaction",
+        onUsage: async (event) => {
+          await recordUsage(deps.prisma, event, {
+            spaceId: thread.spaceId,
+            userId,
+            botId: thread.botId!,
+            operationId: `compact:${threadId}:${fromSeqExclusive}`,
+            operationKind: "compaction",
+          });
+        },
+        prompt,
+        instructions: historyCompactionInstructions(),
+        history: [],
+        tools: [],
+        model,
+        // An empty summarizer response must reach the retry guard below, not become Pi's
+        // user-facing fallback text and advance the cursor without preserving any history.
+        allowSilentEmpty: true,
+      },
+      {
+        operationId: `compact:${threadId}`,
+        traceId: `compact:${threadId}`,
+        spaceId: thread.spaceId,
+        userId,
+        signal: compactionWatchdog.signal,
+      },
+    )) {
+      compactionWatchdog.touch();
+      if (event.type === "usage" && !event.accounted) {
         await recordUsage(deps.prisma, event, {
           spaceId: thread.spaceId,
           userId,
-          botId: thread.botId!,
+          botId: thread.botId,
           operationId: `compact:${threadId}:${fromSeqExclusive}`,
           operationKind: "compaction",
         });
-      },
-      prompt,
-      instructions: historyCompactionInstructions(),
-      history: [],
-      tools: [],
-      model,
-      // An empty summarizer response must reach the retry guard below, not become Pi's
-      // user-facing fallback text and advance the cursor without preserving any history.
-      allowSilentEmpty: true,
-    },
-    {
-      operationId: `compact:${threadId}`,
-      traceId: `compact:${threadId}`,
-      spaceId: thread.spaceId,
-      userId,
-      signal: AbortSignal.timeout(summarizeTimeoutMs(prompt.length)),
-    },
-  )) {
-    if (event.type === "usage" && !event.accounted) {
-      await recordUsage(deps.prisma, event, {
-        spaceId: thread.spaceId,
-        userId,
-        botId: thread.botId,
-        operationId: `compact:${threadId}:${fromSeqExclusive}`,
-        operationKind: "compaction",
-      });
+      }
+      if (
+        event.type === "text" &&
+        /^(?:I hit a problem:|Unknown model )/i.test(event.text.trim())
+      ) {
+        runtimeReportedFailure = true;
+      }
+      if (event.type === "done" && event.text) {
+        const text = event.text.trim();
+        if (/^(?:I hit a problem:|Unknown model )/i.test(text)) runtimeReportedFailure = true;
+        else summary = text;
+      }
     }
-    if (event.type === "text" && /^(?:I hit a problem:|Unknown model )/i.test(event.text.trim())) {
-      runtimeReportedFailure = true;
-    }
-    if (event.type === "done" && event.text) {
-      const text = event.text.trim();
-      if (/^(?:I hit a problem:|Unknown model )/i.test(text)) runtimeReportedFailure = true;
-      else summary = text;
-    }
+  } finally {
+    compactionWatchdog.stop();
   }
   if (runtimeReportedFailure) {
     throw new Error(`history.compact summarizer failed for thread ${threadId}`);

@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  composeMediaReferencePaths,
+  extractDeclaredImageSlotsFromHtml,
+  finalizeDeclaredImageSlotsInHtml,
+  normalizeImageAspectRatio,
+  stageStyleReferenceImageForMedia,
+  stampStreamingImageSlotIds,
+} from "./streaming-image-slots.js";
+
+describe("streaming-image-slots", () => {
+  it("extracts completed data-loom-image-prompt slots incrementally while ignoring partial open tags", () => {
+    const partialStream = `<!DOCTYPE html><html><body>
+      <section class="hero">
+        <img data-loom-image-prompt="Minimal obsidian 3D hardware object on dark stone" data-loom-aspect="16:9" data-loom-safe-zone="left-50" data-loom-bg-hex="#0B0D12" alt="Hero" />
+      </section>
+      <section class="feature">
+        <img data-loom-image-prompt="Cutout ceramic pour-over dripper" data-loom-aspect="4/3" data-loom-cutout="true" />
+        <img data-loom-image-prompt="Still streaming half tag`;
+
+    const slots = extractDeclaredImageSlotsFromHtml(partialStream, 4);
+    expect(slots).toHaveLength(2);
+    expect(slots[0]).toMatchObject({
+      slot: "stream-slot-1",
+      aspectRatio: "16:9",
+      safeZone: "left-50",
+      bgHex: "#0B0D12",
+      cutout: false,
+    });
+    expect(slots[1]).toMatchObject({
+      slot: "stream-slot-2",
+      aspectRatio: "4:3",
+      cutout: true,
+    });
+  });
+
+  it("stamps deterministic slot ids & aspect-ratio styles and finalizes resolved slots cleanly", () => {
+    const html = `<section>
+      <img data-loom-image-prompt="Hero visual" data-loom-aspect="16:9" data-loom-safe-zone="center-clear" alt="Hero" />
+      <img data-loom-image-prompt="Detail shot" data-loom-aspect="3:4" alt="Detail" />
+    </section>`;
+
+    const stamped = stampStreamingImageSlotIds(html, 4);
+    expect(stamped).toContain('data-loom-img-slot="stream-slot-1"');
+    expect(stamped).toContain("aspect-ratio:16/9;");
+    expect(stamped).toContain('data-loom-img-slot="stream-slot-2"');
+    expect(stamped).toContain("aspect-ratio:3/4;");
+
+    // Resolve slot 1 now, leave slot 2 in-flight for late backfill
+    const finalized = finalizeDeclaredImageSlotsInHtml(
+      html,
+      new Map([["stream-slot-1", "/api/files/hero.png"]]),
+      4,
+    );
+    expect(finalized).toContain('<img src="/api/files/hero.png" data-loom-image-hydrated="true"');
+    expect(finalized).not.toContain('data-loom-image-prompt="Hero visual"');
+    // Unresolved slot keeps data-loom-img-slot so late backfill can splice it in
+    expect(finalized).toContain('data-loom-img-slot="stream-slot-2"');
+    expect(finalized).toContain('data-loom-image-prompt="Detail shot"');
+  });
+
+  it("normalizes non-standard aspect ratios to valid media ratios", () => {
+    expect(normalizeImageAspectRatio("16/9")).toBe("16:9");
+    expect(normalizeImageAspectRatio("2.35:1")).toBe("21:9");
+    expect(normalizeImageAspectRatio("1:1")).toBe("1:1");
+    expect(normalizeImageAspectRatio("bad")).toBe("16:9");
+  });
+
+  it("composes brand product photo + reference site style cover (capped at 2) and stages style ref", async () => {
+    expect(
+      composeMediaReferencePaths(
+        ["inputs/product.jpg", "inputs/logo.png"],
+        "inputs/references/style-ref-abc.png",
+      ),
+    ).toEqual(["inputs/product.jpg", "inputs/references/style-ref-abc.png"]);
+
+    expect(composeMediaReferencePaths([], "inputs/references/style-ref-abc.png")).toEqual([
+      "inputs/references/style-ref-abc.png",
+    ]);
+
+    const writeFile = vi.fn().mockResolvedValue(undefined);
+    const staged = await stageStyleReferenceImageForMedia({
+      image: {
+        name: "ds-cover.png",
+        mimeType: "image/png",
+        data: new Uint8Array([137, 80, 78, 71]),
+      },
+      scopedKey: "agent-1",
+      writeFile,
+    });
+    expect(staged).toMatch(/^inputs\/references\/style-ref-[0-9a-f]{12}\.png$/);
+    expect(writeFile).toHaveBeenCalledTimes(1);
+  });
+});

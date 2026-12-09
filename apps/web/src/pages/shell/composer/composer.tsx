@@ -16,7 +16,6 @@ import {
 } from "@opendesignbot/core";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@opendesignbot/ui-web";
 import {
-  CircleDot,
   FileText,
   Image as ImageIcon,
   Layers,
@@ -145,7 +144,6 @@ const ComposerBody = memo(function Composer({
   embedded = false,
   onPickDesignSystem,
   onImportFigma,
-  onTeachTask,
   placeholderOverride,
   contextChips,
   inlineContextChips,
@@ -208,7 +206,6 @@ const ComposerBody = memo(function Composer({
   embedded?: boolean;
   onPickDesignSystem?: () => void;
   onImportFigma?: () => void;
-  onTeachTask?: () => void;
   placeholderOverride?: string;
   contextChips?: ReadonlyArray<{
     id: string;
@@ -2175,19 +2172,6 @@ const ComposerBody = memo(function Composer({
                       >
                         <Layers className="size-4 shrink-0 text-muted-foreground" />
                         <span>{t`Import Figma`}</span>
-                      </button>
-                    ) : null}
-                    {onTeachTask ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPlusMenuOpen(false);
-                          onTeachTask();
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-body-sm text-foreground transition-colors hover:bg-muted"
-                      >
-                        <CircleDot className="size-4 shrink-0 text-destructive" />
-                        <span>{t`Teach a task`}</span>
                       </button>
                     ) : null}
                   </PopoverContent>

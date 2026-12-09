@@ -1870,7 +1870,7 @@ function PageBody({
 }) {
   const uiHost = useCanvasUiHost();
   const isZh = useCanvasLocale() === "zh-CN";
-  const { detail, nearby } = useCanvasRenderDetail();
+  const { detail, nearby, active } = useCanvasRenderDetail();
   const isCanvasInteractionActive = useCanvasInteractionStatus();
   const [value, setValue] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -2460,24 +2460,38 @@ function PageBody({
     }
   }
 
+  const lastStreamHeightPatchAtRef = React.useRef(0);
   const handleContentHeightChange = React.useCallback(
     (measured: number) => {
       setNaturalHeight(measured);
       onNaturalHeightChange?.(measured);
-      if (isPresentation || running) return;
+      if (isPresentation) return;
+      if (running && !showProgressiveStream) return;
       const targetHeight = computeWebpageCardHeight({
         cardWidth,
         viewportPreset,
         naturalHeight: measured,
         collapsed: node.contentCollapsed,
       });
-      if (Math.abs((node.height || HTML_PAGE_CARD_SIZE.height) - targetHeight) > 8) {
+      const currentHeight = node.height || HTML_PAGE_CARD_SIZE.height;
+      if (running) {
+        // While streaming HTML, grow the card height smoothly (monotonically, throttled) so
+        // users see every newly streamed section below the fold instead of a Hero-clipped box.
+        if (targetHeight <= currentHeight + 16) return;
+        const now = Date.now();
+        if (now - lastStreamHeightPatchAtRef.current < 260) return;
+        lastStreamHeightPatchAtRef.current = now;
+        onPatch({ height: targetHeight });
+        return;
+      }
+      if (Math.abs(currentHeight - targetHeight) > 8) {
         onPatch({ height: targetHeight });
       }
     },
     [
       isPresentation,
       running,
+      showProgressiveStream,
       cardWidth,
       viewportPreset,
       node.contentCollapsed,
@@ -2825,7 +2839,7 @@ function PageBody({
           state={running ? "generating" : failed ? "failed" : previewReady ? "preview" : "empty"}
           hasContent={previewReady && !showProgressiveStream}
           generatingLabel={progressDetail}
-          streaming={showProgressiveStream}
+          streaming={showProgressiveStream || polishingStatus?.phase === "working"}
         >
           {showProgressiveStream ? (
             <>
@@ -2864,6 +2878,7 @@ function PageBody({
                   presentation: isPresentation,
                   detail,
                   nearby,
+                  active,
                   viewportWidth: isPresentation ? undefined : viewportWidth,
                   allowPointerEvents: allowWebPointerEvents,
                   onContentHeightChange: isPresentation ? undefined : handleContentHeightChange,

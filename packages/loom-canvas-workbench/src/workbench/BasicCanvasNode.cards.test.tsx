@@ -758,7 +758,11 @@ describe("All canvas card composers & silent submissions", () => {
       await renderBasicNode(streamingPage);
       const frame = container.querySelector<HTMLElement>(".basic-output-frame");
       const pill = container.querySelector<HTMLElement>(".basic-output-stream-pill");
+      const wave = container.querySelector<HTMLElement>(
+        '.canvas-generating-wave[data-wave-variant="revise"]',
+      );
       expect(frame?.dataset.streaming).toBe("true");
+      expect(wave).not.toBeNull();
       expect(pill).not.toBeNull();
       expect(pill?.textContent?.trim().length).toBeGreaterThan(0);
     } finally {

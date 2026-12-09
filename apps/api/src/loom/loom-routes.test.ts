@@ -401,7 +401,6 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
           agentId: "bot-1",
           executionMode: "agent",
           maxTokens: 4096,
-          timeoutMs: 90_000,
         },
       );
 
@@ -427,7 +426,6 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
           agentId: undefined,
           executionMode: "model",
           maxTokens: 6000,
-          timeoutMs: 120_000,
         },
       );
       expect(seenImagePaths).toHaveLength(1);

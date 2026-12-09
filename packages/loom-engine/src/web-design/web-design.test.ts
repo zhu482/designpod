@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   auditAiSlopSignals,
   auditReferenceFidelity,
+  buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
   buildEmergencyGoldenSkeletonHtml,
   classifyWebpageTrack,
@@ -607,5 +608,58 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
     }
+  });
+
+  it("flags oversized hand-drawn inline SVGs while exempting lucide icons, small marks, and labeled charts", () => {
+    const complexSlopSvg = `
+      <section>
+        <svg viewBox="0 0 600 400" width="600" height="400">
+          <rect x="0" y="0" width="600" height="400" />
+          <path d="M10 10 L100 100" /><path d="M20 20 L120 120" /><path d="M30 30 L140 140" />
+          <circle cx="100" cy="100" r="40" /><circle cx="200" cy="150" r="30" />
+          <ellipse cx="300" cy="200" rx="50" ry="20" /><polygon points="0,0 50,50 100,0" />
+          <line x1="0" y1="0" x2="200" y2="200" />
+        </svg>
+      </section>
+    `;
+    const slopIssues = auditAiSlopSignals(complexSlopSvg);
+    expect(slopIssues.some((issue) => issue.code === "slop-large-inline-svg")).toBe(true);
+
+    // Exempt: small <=48px icon, minimal <=6-primitive brand logo, hydrated lucide icon, and labeled data chart
+    const cleanSvgs = `
+      <header>
+        <svg viewBox="0 0 24 24" width="24" height="24" data-loom-icon-hydrated="true">
+          <path d="M1 1"/><path d="M2 2"/><path d="M3 3"/><path d="M4 4"/>
+          <path d="M5 5"/><path d="M6 6"/><path d="M7 7"/><path d="M8 8"/>
+        </svg>
+        <svg viewBox="0 0 180 48" width="180" height="48">
+          <rect x="0" y="0" width="20" height="20"/><circle cx="30" cy="10" r="8"/><path d="M40 0 L60 20"/>
+        </svg>
+        <svg class="revenue-chart" viewBox="0 0 500 240" width="500" height="240">
+          <line x1="0" y1="200" x2="500" y2="200"/><rect x="10" y="100" width="30" height="100"/>
+          <rect x="60" y="80" width="30" height="120"/><rect x="110" y="60" width="30" height="140"/>
+          <rect x="160" y="90" width="30" height="110"/><rect x="210" y="40" width="30" height="160"/>
+          <rect x="260" y="70" width="30" height="130"/><rect x="310" y="50" width="30" height="150"/>
+          <text x="10" y="220">Q1 120</text><text x="60" y="220">Q2 180</text>
+          <text x="110" y="220">Q3 240</text><text x="160" y="220">Q4 310</text>
+        </svg>
+      </header>
+    `;
+    const cleanIssues = auditAiSlopSignals(cleanSvgs);
+    expect(cleanIssues.some((issue) => issue.code === "slop-large-inline-svg")).toBe(false);
+  });
+
+  it("injects per-section bgHex and style-reference alignment into art-directed image prompts", () => {
+    const prompt = buildArtDirectedImagePrompt({
+      rawPrompt: "Sculpted matte titanium speaker on obsidian plinth",
+      safeZone: "left-50",
+      bgHex: "#0B0D12",
+      hasStyleReference: true,
+      styleAnchor: "high-craft studio 3D art direction",
+    });
+    expect(prompt).toContain("#0B0D12");
+    expect(prompt).toContain("Style reference alignment");
+    expect(prompt).toContain("left 50% clean");
+    expect(prompt).toContain("high-craft studio 3D art direction");
   });
 });

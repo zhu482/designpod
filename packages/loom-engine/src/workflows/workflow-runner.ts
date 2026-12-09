@@ -139,7 +139,9 @@ function resolveWorkflowTemplate(
     if (otherNode.title && resolved.includes(`@${otherNode.title}`)) {
       resolved = resolved.replaceAll(
         `@${otherNode.title}`,
-        otherOut ? `「${otherNode.title}」产出（${otherOut.slice(0, 600)}）` : `「${otherNode.title}」`,
+        otherOut
+          ? `「${otherNode.title}」产出（${otherOut.slice(0, 600)}）`
+          : `「${otherNode.title}」`,
       );
     }
   }
@@ -435,10 +437,7 @@ export class LoomWorkflowRunner {
       startedAt: now,
     };
     this.#deps.store.saveRun(run);
-    this.#subworkflowTrails.set(
-      run.id,
-      trail ?? { depth: 0, visited: new Set([workflow.id]) },
-    );
+    this.#subworkflowTrails.set(run.id, trail ?? { depth: 0, visited: new Set([workflow.id]) });
     if (locale !== undefined) {
       this.#runLocales.set(run.id, locale);
     }
@@ -459,13 +458,21 @@ export class LoomWorkflowRunner {
     const run = this.#deps.store.getRun(runId);
     if (!run) {
       throw new Error(
-        pickLoomText(effectiveLocale, `未找到工作流运行记录：${runId}`, `Workflow run not found: ${runId}`),
+        pickLoomText(
+          effectiveLocale,
+          `未找到工作流运行记录：${runId}`,
+          `Workflow run not found: ${runId}`,
+        ),
       );
     }
     const workflow = this.#deps.store.get(run.workflowId);
     if (!workflow) {
       throw new Error(
-        pickLoomText(effectiveLocale, `未找到工作流：${run.workflowId}`, `Workflow not found: ${run.workflowId}`),
+        pickLoomText(
+          effectiveLocale,
+          `未找到工作流：${run.workflowId}`,
+          `Workflow not found: ${run.workflowId}`,
+        ),
       );
     }
     if (!workflow.nodes.some((n) => n.id === nodeId)) {
@@ -510,13 +517,21 @@ export class LoomWorkflowRunner {
     const run = this.#deps.store.getRun(runId);
     if (!run) {
       throw new Error(
-        pickLoomText(effectiveLocale, `未找到工作流运行记录：${runId}`, `Workflow run not found: ${runId}`),
+        pickLoomText(
+          effectiveLocale,
+          `未找到工作流运行记录：${runId}`,
+          `Workflow run not found: ${runId}`,
+        ),
       );
     }
     const workflow = this.#deps.store.get(run.workflowId);
     if (!workflow) {
       throw new Error(
-        pickLoomText(effectiveLocale, `未找到工作流：${run.workflowId}`, `Workflow not found: ${run.workflowId}`),
+        pickLoomText(
+          effectiveLocale,
+          `未找到工作流：${run.workflowId}`,
+          `Workflow not found: ${run.workflowId}`,
+        ),
       );
     }
     const existingStep = run.stepRuns[nodeId];
@@ -1109,7 +1124,6 @@ export class LoomWorkflowRunner {
               ...(targetAgentId ? { agentId: targetAgentId } : {}),
               ...(targetModel ? { model: targetModel } : {}),
               maxTokens: 4096,
-              timeoutMs: 90_000,
             },
           );
           if (signal.aborted) {
@@ -1177,7 +1191,11 @@ export class LoomWorkflowRunner {
               branchTaken: matched.id,
               outputText:
                 parsed?.reason?.trim() ||
-                pickLoomText(locale, `命中路线：${matched.label}`, `Matched route: ${matched.label}`),
+                pickLoomText(
+                  locale,
+                  `命中路线：${matched.label}`,
+                  `Matched route: ${matched.label}`,
+                ),
             };
           }
 
@@ -1438,7 +1456,6 @@ export class LoomWorkflowRunner {
               upstream.imagePaths.length > 0 ? upstream.imagePaths : undefined,
               {
                 maxTokens: modality === "webpage" || modality === "slides" ? 12000 : 4096,
-                timeoutMs: modality === "webpage" || modality === "slides" ? 120_000 : 90_000,
               },
             );
             if (modality === "webpage") {
@@ -1615,7 +1632,11 @@ export class LoomWorkflowRunner {
                 status: "failed",
                 startedAt,
                 finishedAt: Date.now(),
-                error: pickLoomText(locale, "请填写 Webhook 接收地址", "Please provide a Webhook URL"),
+                error: pickLoomText(
+                  locale,
+                  "请填写 Webhook 接收地址",
+                  "Please provide a Webhook URL",
+                ),
               };
             }
             const payload = {

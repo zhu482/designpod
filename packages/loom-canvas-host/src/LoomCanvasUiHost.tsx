@@ -10,7 +10,13 @@ import { useAnchoredFloatingPosition } from "@loom/components";
 import { Check, FilePenLine } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
-import { prewarmWorkspaceHtmlThumbnail } from "./html-thumbnail";
+import {
+  getCachedStaticHtmlThumbnail,
+  hasDesktopThumbnailBridge,
+  prewarmWorkspaceHtmlThumbnail,
+  requestStaticHtmlThumbnail,
+  setCachedStaticHtmlThumbnail,
+} from "./html-thumbnail";
 import { buildLoomFileUrl } from "./ipc-transport";
 import { LoomInlineTextEditor } from "./LoomInlineTextEditor";
 import { renderLoomAssetPicker } from "./LoomUnifiedResourcePicker";
@@ -488,15 +494,31 @@ function measureLiveWebDocumentHeight(doc: Document | null | undefined, fallback
   return Math.max(480, Math.min(8000, Math.ceil(raw)));
 }
 
+function extractAgentRelPathFromFileUrl(baseSrc: string): string | null {
+  const match = /\/api\/loom\/files\/agent\/[^/]+\/(.+)$/.exec(baseSrc);
+  if (!match?.[1]) return null;
+  try {
+    return match[1]
+      .split("/")
+      .map((seg) => decodeURIComponent(seg))
+      .join("/");
+  } catch {
+    return null;
+  }
+}
+
 function LoomArtifactPreview({
   src,
   title,
   presentation,
   detail,
   nearby,
+  active = false,
   viewportWidth,
   allowPointerEvents = false,
   onContentHeightChange,
+  agentId,
+  backend,
   serverId,
   locale,
   onFrameReady,
@@ -506,9 +528,12 @@ function LoomArtifactPreview({
   presentation: boolean;
   detail: boolean;
   nearby: boolean;
+  active?: boolean;
   viewportWidth?: number;
   allowPointerEvents?: boolean;
   onContentHeightChange?: (naturalHeight: number) => void;
+  agentId: string;
+  backend: Pick<LoomCanvasBackend, "saveWorkspaceThumbnail">;
   serverId?: string | undefined;
   locale?: string | null | undefined;
   onFrameReady: (frame: HTMLIFrameElement) => void;
@@ -518,10 +543,20 @@ function LoomArtifactPreview({
   const bodyObserverRef = React.useRef<ResizeObserver | null>(null);
   const heightDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const baseSrc = src.split("?")[0] ?? src;
+  const relPath = React.useMemo(() => extractAgentRelPathFromFileUrl(baseSrc), [baseSrc]);
   const [size, setSize] = React.useState<{ width: number; height: number } | null>(null);
   const [savedRevision, setSavedRevision] = React.useState(0);
   const effectiveWebWidth = viewportWidth ?? WEB_VIEWPORT.designWidth;
   const [webHeight, setWebHeight] = React.useState<number>(WEB_VIEWPORT.designHeight);
+  const thumbVariant = presentation ? "presentation" : `canvas-${effectiveWebWidth}`;
+  const srcQueryKey = src.includes("?") ? src.slice(src.indexOf("?") + 1) : "";
+  const thumbCacheKey = `canvas:${agentId}:${baseSrc}:${srcQueryKey}:${thumbVariant}:r${savedRevision}`;
+  const [thumbSrc, setThumbSrc] = React.useState<string | null>(
+    () => getCachedStaticHtmlThumbnail(thumbCacheKey) ?? null,
+  );
+  const [thumbFailed, setThumbFailed] = React.useState(false);
+  const [frameLoaded, setFrameLoaded] = React.useState(false);
+  const [settledActive, setSettledActive] = React.useState(Boolean(active || allowPointerEvents));
   const readyRef = React.useRef(onFrameReady);
   readyRef.current = onFrameReady;
   const heightRef = React.useRef(onContentHeightChange);
@@ -620,21 +655,138 @@ function LoomArtifactPreview({
     const scale = size.width / Math.max(1, design.designWidth);
     return { scale, left: 0, top: 0 };
   }, [size, design, presentation]);
-  // Hibernate heavy live iframes when zoomed out into overview or scrolled offscreen;
-  // selecting/focusing a card sets detail=true so it wakes up immediately on demand.
-  const live = (nearby && detail) || allowPointerEvents;
   const resolvedSrc =
     savedRevision > 0 ? `${src}${src.includes("?") ? "&" : "?"}rev=${savedRevision}` : src;
 
   React.useEffect(() => {
-    if (live) return;
+    setThumbFailed(false);
+    const cached = getCachedStaticHtmlThumbnail(thumbCacheKey);
+    if (cached !== undefined) {
+      setThumbSrc(cached);
+      if (cached === null) setThumbFailed(true);
+    } else {
+      setThumbSrc(null);
+    }
+  }, [thumbCacheKey]);
+
+  React.useEffect(() => {
+    if (!nearby || !relPath || thumbSrc) return;
+    const cached = getCachedStaticHtmlThumbnail(thumbCacheKey);
+    if (cached === null) {
+      setThumbFailed(true);
+      return;
+    }
+    let cancelled = false;
+    const renderMode = presentation ? "presentation" : "canvas";
+    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${effectiveWebWidth}&rev=${savedRevision}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}`;
+
+    if (hasDesktopThumbnailBridge()) {
+      void (async () => {
+        try {
+          const check = await fetch(`${renderUrl}&cacheOnly=1`, {
+            method: "GET",
+            credentials: "include",
+          });
+          if (!cancelled && check.ok) {
+            setCachedStaticHtmlThumbnail(thumbCacheKey, renderUrl);
+            setThumbSrc(renderUrl);
+            return;
+          }
+        } catch {
+          // Proceed to live desktop offscreen capture.
+        }
+        if (cancelled) return;
+        const captured = await requestStaticHtmlThumbnail({
+          cacheKey: thumbCacheKey,
+          sourceUrl: resolvedSrc,
+          isPresentation: presentation,
+          fullPage: !presentation,
+          viewportWidth: effectiveWebWidth,
+          outputWidth: presentation ? 800 : 1080,
+          maxHeight: 5600,
+          onPersist: backend.saveWorkspaceThumbnail
+            ? (dataUrl) =>
+                backend.saveWorkspaceThumbnail!({
+                  agentId,
+                  path: relPath,
+                  mtimeMs: 0,
+                  dataUrl,
+                  variant: thumbVariant,
+                })
+            : undefined,
+        });
+        if (!cancelled) {
+          if (captured) {
+            setThumbSrc(captured);
+          } else {
+            setThumbFailed(true);
+          }
+        }
+      })();
+    } else {
+      setCachedStaticHtmlThumbnail(thumbCacheKey, renderUrl);
+      setThumbSrc(renderUrl);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    agentId,
+    backend,
+    effectiveWebWidth,
+    nearby,
+    presentation,
+    relPath,
+    resolvedSrc,
+    savedRevision,
+    srcQueryKey,
+    thumbCacheKey,
+    thumbSrc,
+    thumbVariant,
+  ]);
+
+  const showStaticThumb = Boolean(thumbSrc && !thumbFailed);
+
+  // Keep canvas pan/zoom at 120fps: unselected webpage cards stay on crisp static screenshots
+  // (0 live iframes). Only wake a single live iframe when this card is actively selected/focused
+  // (after a brief settle delay so quick drags don't spawn an iframe) or explicitly interactive,
+  // or as a fallback when static thumbnail capture is unavailable.
+  React.useEffect(() => {
+    if (allowPointerEvents) {
+      setSettledActive(true);
+      return;
+    }
+    if (!active) {
+      setSettledActive(false);
+      return;
+    }
+    const delayMs = showStaticThumb ? 160 : 0;
+    if (delayMs === 0) {
+      setSettledActive(true);
+      return;
+    }
+    const timer = setTimeout(() => setSettledActive(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [active, allowPointerEvents, showStaticThumb]);
+
+  const live =
+    allowPointerEvents ||
+    (nearby && settledActive) ||
+    (nearby && detail && (!relPath || thumbFailed));
+
+  React.useEffect(() => {
+    if (live) {
+      setFrameLoaded(false);
+      return;
+    }
+    setFrameLoaded(false);
     bodyObserverRef.current?.disconnect();
     bodyObserverRef.current = null;
     if (heightDebounceRef.current) {
       clearTimeout(heightDebounceRef.current);
       heightDebounceRef.current = null;
     }
-  }, [live]);
+  }, [live, resolvedSrc]);
 
   return (
     <div
@@ -647,6 +799,40 @@ function LoomArtifactPreview({
         contain: "layout paint",
       }}
     >
+      {showStaticThumb && (!live || !frameLoaded) ? (
+        <img
+          src={thumbSrc!}
+          alt={title}
+          draggable={false}
+          decoding="async"
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            objectPosition: "top center",
+            display: "block",
+            pointerEvents: "none",
+          }}
+          onLoad={(event) => {
+            if (presentation) return;
+            const el = event.currentTarget;
+            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+              const inferredHeight = Math.round(
+                (el.naturalHeight / el.naturalWidth) * effectiveWebWidth,
+              );
+              if (inferredHeight >= 400) {
+                heightRef.current?.(inferredHeight);
+              }
+            }
+          }}
+          onError={() => {
+            setCachedStaticHtmlThumbnail(thumbCacheKey, null);
+            setThumbFailed(true);
+          }}
+        />
+      ) : null}
       {live ? (
         <iframe
           ref={frameRef}
@@ -665,12 +851,13 @@ function LoomArtifactPreview({
             top: 0,
             transform: `translate3d(${fit?.left ?? 0}px, ${fit?.top ?? 0}px, 0) scale(${fit?.scale ?? 1})`,
             transformOrigin: "top left",
-            opacity: fit ? 1 : 0,
+            opacity: fit && (frameLoaded || !showStaticThumb) ? 1 : 0,
             pointerEvents: allowPointerEvents ? "auto" : "none",
           }}
           onLoad={async (event) => {
             const target = event.currentTarget;
             if (!target || !target.isConnected) return;
+            setFrameLoaded(true);
             if (!presentation) {
               syncWebHeight(target);
               bodyObserverRef.current?.disconnect();
@@ -703,7 +890,7 @@ function LoomArtifactPreview({
             }
           }}
         />
-      ) : (
+      ) : !showStaticThumb ? (
         <div className="canvas-artifact-cover">
           <small>
             {presentation
@@ -712,7 +899,7 @@ function LoomArtifactPreview({
           </small>
           <strong>{title}</strong>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -973,6 +1160,8 @@ export function createLoomCanvasUiHost(
     renderArtifactPreview: (props) => (
       <LoomArtifactPreview
         key={props.src.split("?")[0] ?? props.src}
+        agentId={options.agentId}
+        backend={backend}
         serverId={options.serverId}
         locale={options.locale}
         {...props}

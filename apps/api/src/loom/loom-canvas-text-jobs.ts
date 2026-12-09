@@ -272,7 +272,7 @@ export async function executeCanvasTextGeneration(
 ): Promise<string> {
   const isBotAgent = req.cleanAgent !== "default" && !req.cleanAgent.startsWith("group-");
   const maxTokens = req.outputKind === "storyboard" ? 6000 : 4096;
-  const timeoutMs = req.timeoutMs ?? (req.outputKind === "storyboard" ? 180_000 : 120_000);
+  const timeoutMs = req.timeoutMs;
   let tmpDir: string | null = null;
   const imagePaths: string[] = [];
   const contextPrefix = buildTextJobContextPrefix(req);
@@ -315,7 +315,7 @@ export async function executeCanvasTextGeneration(
         agentId: isBotAgent ? req.cleanAgent : undefined,
         executionMode: isBotAgent ? "agent" : "model",
         maxTokens,
-        timeoutMs,
+        ...(typeof timeoutMs === "number" ? { timeoutMs } : {}),
       },
     );
   } finally {

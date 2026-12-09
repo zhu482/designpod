@@ -4591,9 +4591,10 @@ export class LoomCanvasStore {
     return enrichWorkspaceFiles(realRoot, results);
   }
 
-  getThumbnailFileName(relPath: string, mtimeMs: number): string {
+  getThumbnailFileName(relPath: string, mtimeMs: number, variant?: string): string {
     const clean = sanitizeWorkspaceRelativePath(relPath) ?? relPath.replaceAll("\\", "/");
-    const hash = createHash("sha1").update(clean).digest("hex").slice(0, 16);
+    const cleanVariant = variant?.trim() ? `::${variant.trim()}` : "";
+    const hash = createHash("sha1").update(`${clean}${cleanVariant}`).digest("hex").slice(0, 16);
     const stamp = Math.max(0, Math.floor(Number.isFinite(mtimeMs) ? mtimeMs : 0));
     return `${hash}-${stamp}.jpg`;
   }
@@ -4615,6 +4616,7 @@ export class LoomCanvasStore {
     relPath: string,
     mtimeMs: number,
     jpegBytes: Buffer,
+    variant?: string,
   ): Promise<string> {
     const cleanRel = sanitizeWorkspaceRelativePath(relPath);
     if (!cleanRel) throw new LoomPathForbiddenError();
@@ -4622,7 +4624,7 @@ export class LoomCanvasStore {
     const realRoot = await realpath(root).catch(() => root);
     const thumbsDir = join(realRoot, LOOM_DIR, "thumbs");
     await mkdir(thumbsDir, { recursive: true });
-    const fileName = this.getThumbnailFileName(cleanRel, mtimeMs);
+    const fileName = this.getThumbnailFileName(cleanRel, mtimeMs, variant);
     const hashPrefix = `${fileName.slice(0, 16)}-`;
     const target = join(thumbsDir, fileName);
     const tmp = join(thumbsDir, `.${fileName}.${randomUUID().slice(0, 8)}.tmp`);

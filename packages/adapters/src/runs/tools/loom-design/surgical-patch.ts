@@ -69,6 +69,55 @@ export const SURGICAL_PATCH_INSTRUCTIONS = [
   "4. Preserve all existing image URLs, design tokens, and responsive behavior unless explicitly asked to change them.",
 ].join("\n");
 
+const LOCAL_IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|avif)(?:[?#][^\s"'`)]*)?$/i;
+
+/**
+ * Extract existing local/workspace image URLs embedded in an HTML document (from `<img src>`,
+ * CSS `url(...)`, or JS string literals) so surgical edits and auto-polish never drop or break
+ * existing page photography.
+ */
+export function extractPreservedImageUrlsFromHtml(html: string): string[] {
+  if (!html) return [];
+  const seen = new Set<string>();
+  const add = (raw: string | undefined) => {
+    const val = raw?.trim();
+    if (
+      !val ||
+      val.startsWith("data:") ||
+      val.startsWith("blob:") ||
+      val.startsWith("http://") ||
+      val.startsWith("https://")
+    ) {
+      return;
+    }
+    if (
+      val.startsWith("/api/loom/files/") ||
+      (LOCAL_IMAGE_EXT_RE.test(val) &&
+        (val.startsWith("../") ||
+          val.startsWith("./") ||
+          val.startsWith("/") ||
+          val.startsWith("outputs/") ||
+          val.startsWith("inputs/") ||
+          val.startsWith("assets/")))
+    ) {
+      seen.add(val);
+    }
+  };
+
+  for (const m of html.matchAll(/\bsrc\s*=\s*["']([^"']+)["']/gi)) {
+    add(m[1]);
+  }
+  for (const m of html.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)) {
+    add(m[1]);
+  }
+  for (const m of html.matchAll(
+    /["']((?:\/api\/loom\/files\/[^"']+)|(?:\.\.?\/[^"']+\.(?:png|jpe?g|webp|gif|avif)(?:[?#][^"']*)?))["']/gi,
+  )) {
+    add(m[1]);
+  }
+  return [...seen].slice(0, 24);
+}
+
 const MAX_SURGICAL_SOURCE_CHARS = 64_000;
 
 export function buildSurgicalPatchPrompt(input: {
@@ -83,6 +132,7 @@ export function buildSurgicalPatchPrompt(input: {
   readonly hasCurrentPreviewImage?: boolean | undefined;
   readonly hasReferenceImages?: boolean | undefined;
   readonly existingAssets?: readonly StagedExistingAsset[] | undefined;
+  readonly preservedImageUrls?: readonly string[] | undefined;
 }): string {
   const lines: string[] = [];
   const fenceLang = input.format === "document" ? "markdown" : "html";
@@ -91,7 +141,9 @@ export function buildSurgicalPatchPrompt(input: {
   if (input.hasCurrentPreviewImage || input.hasReferenceImages) {
     const visualHints: string[] = [];
     if (input.hasCurrentPreviewImage) {
-      visualHints.push("第 1 张附图为当前卡片的实机渲染截图（请先对照画面定位问题与间距比例再下刀）");
+      visualHints.push(
+        "第 1 张附图为当前卡片的实机渲染截图（请先对照画面定位问题与间距比例再下刀）",
+      );
     }
     if (input.hasReferenceImages) {
       visualHints.push(
@@ -125,6 +177,12 @@ export function buildSurgicalPatchPrompt(input: {
         `${idx + 1}. [${asset.slot}] URL: \`${asset.url}\`（${asset.label}${asset.usage ? ` — ${asset.usage}` : ""}）`,
     );
     lines.push(`[可直接使用的新增/替换真实资产]\n${assetLines.join("\n")}`);
+  }
+  if (input.preservedImageUrls?.length) {
+    const keepLines = input.preservedImageUrls.map((url, idx) => `${idx + 1}. \`${url}\``);
+    lines.push(
+      `[原页面已有真实图片路径（除非用户明确要求替换，否则必须原样保留，严禁改写路径或删图）]\n${keepLines.join("\n")}`,
+    );
   }
 
   const source =

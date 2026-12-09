@@ -234,7 +234,7 @@ export function useThreadSync({
     setRoutinesBotId(null);
     // Keep the search-jump viewport; expandedHistoryThread merge still accepts live messages.
     if (
-      stickToEnd &&
+      (stickToEnd || transcriptRemounted) &&
       readerEpoch === readerScrollEpoch.current &&
       (transcriptRemounted || !scrollElement || transcriptIsNearEnd(scrollElement)) &&
       expandedHistoryThread.current !== snap.threadId
@@ -283,7 +283,7 @@ export function useThreadSync({
     commitComputer(reconciled.computer);
     cacheComputerFor(id, { computer: reconciled.computer });
     if (
-      stickToEnd &&
+      (stickToEnd || transcriptRemounted) &&
       readerEpoch === readerScrollEpoch.current &&
       (transcriptRemounted || !scrollElement || transcriptIsNearEnd(scrollElement)) &&
       expandedHistoryThread.current !== snap.threadId

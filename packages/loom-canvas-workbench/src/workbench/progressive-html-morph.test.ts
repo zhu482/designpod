@@ -177,4 +177,38 @@ describe("Idiomorph Progressive Webpage Preview", () => {
       unsub();
     }
   });
+
+  it("forces scroll-reveal sections visible during streaming and preserves hydrated img slots across ticks", () => {
+    expect(PROGRESSIVE_IFRAME_SHELL_HTML).toContain("[data-reveal]");
+    expect(PROGRESSIVE_IFRAME_SHELL_HTML).toContain(".reveal");
+    expect(PROGRESSIVE_IFRAME_SHELL_HTML).toContain("img[data-loom-image-prompt]:not([src])");
+
+    const doc = document.implementation.createHTMLDocument("stream-img-slot");
+    doc.documentElement.innerHTML = PROGRESSIVE_IFRAME_SHELL_HTML.replace(/^<!DOCTYPE html>/i, "");
+
+    morphProgressiveDocument(
+      doc,
+      `<!DOCTYPE html><html><head><style>.reveal{opacity:0;}</style></head><body><section class="reveal"><img data-loom-img-slot="stream-slot-1" data-loom-image-prompt="hero scene" /></section></body></html>`,
+      { "stream-slot-1": "/api/files/hero.png" },
+    );
+
+    const img = doc.querySelector(
+      'img[data-loom-img-slot="stream-slot-1"]',
+    ) as HTMLImageElement | null;
+    expect(img?.getAttribute("src")).toBe("/api/files/hero.png");
+    expect(img?.getAttribute("data-loom-img-loaded")).toBe("true");
+
+    // Subsequent HTML chunk where the same <img> tag still has no `src` must NOT erase the hydrated src
+    morphProgressiveDocument(
+      doc,
+      `<!DOCTYPE html><html><head><style>.reveal{opacity:0;}</style></head><body><section class="reveal"><img data-loom-img-slot="stream-slot-1" data-loom-image-prompt="hero scene" /></section><section class="reveal"><h2>Section 2</h2></section></body></html>`,
+      {},
+    );
+
+    const imgAfter = doc.querySelector(
+      'img[data-loom-img-slot="stream-slot-1"]',
+    ) as HTMLImageElement | null;
+    expect(imgAfter?.getAttribute("src")).toBe("/api/files/hero.png");
+    expect(doc.body.textContent).toContain("Section 2");
+  });
 });

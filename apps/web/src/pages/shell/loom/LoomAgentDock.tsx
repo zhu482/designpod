@@ -432,6 +432,10 @@ export function LoomDockChatPopover({
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollContentRef = useRef<HTMLDivElement>(null);
+  const followingRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  const lastScrollHeightRef = useRef(0);
   const inFlightRefreshRef = useRef(false);
 
   const meQuery = useQuery(queries.me.queryOptions());
@@ -455,12 +459,18 @@ export function LoomDockChatPopover({
     setHeaderMenuOpen(false);
   }, [botId]);
 
-  const scrollToBottom = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    requestAnimationFrame(() => {
+  const scrollToBottom = useCallback((force = false) => {
+    if (force) followingRef.current = true;
+    if (!followingRef.current) return;
+    const snap = () => {
+      const el = scrollRef.current;
+      if (!el || !followingRef.current) return;
       el.scrollTop = el.scrollHeight;
-    });
+      lastScrollTopRef.current = el.scrollTop;
+      lastScrollHeightRef.current = el.scrollHeight;
+    };
+    snap();
+    requestAnimationFrame(snap);
   }, []);
 
   const refreshThread = useCallback(
@@ -485,11 +495,15 @@ export function LoomDockChatPopover({
           next,
         );
         if (activeBotIdRef.current === targetBotId) {
+          const prevLastId = snapshotRef.current?.messages.at(-1)?.id;
           const prevLen = snapshotRef.current?.messages.length ?? 0;
           snapshotRef.current = next;
           setSnapshot(next);
           setLoadError(null);
-          if (next.messages.length > prevLen) scrollToBottom();
+          const nextLastId = next.messages.at(-1)?.id;
+          if (next.messages.length > prevLen || (nextLastId && nextLastId !== prevLastId)) {
+            scrollToBottom(false);
+          }
         }
         return next;
       } finally {
@@ -557,16 +571,17 @@ export function LoomDockChatPopover({
   useEffect(() => {
     if (!botId) return;
     const abort = new AbortController();
+    followingRef.current = true;
     const cached = queryClient.getQueryData<ThreadSnapshot>(threadQueryKey) ?? null;
     snapshotRef.current = cached;
     setSnapshot(cached);
     setLoading(!cached);
     setLoadError(null);
-    if (cached) scrollToBottom();
+    if (cached) scrollToBottom(true);
 
     void refreshThread(botId, abort.signal)
       .then(() => {
-        if (!abort.signal.aborted) scrollToBottom();
+        if (!abort.signal.aborted) scrollToBottom(true);
       })
       .catch((err) => {
         if (!abort.signal.aborted && !snapshotRef.current) {
@@ -602,9 +617,41 @@ export function LoomDockChatPopover({
     () => transcriptMessages.filter(messageVisibleInDock).slice(-40),
     [transcriptMessages],
   );
+  const dockFollowRequest = composer.transcriptProps.followRequest;
+  const dockTailKey = useMemo(() => {
+    const last = visibleMessages.at(-1);
+    if (!last) return `${botId}:0`;
+    const textLen = last.blocks.reduce(
+      (sum, block) => sum + ("text" in block && typeof block.text === "string" ? block.text.length : 0),
+      0,
+    );
+    return `${botId}:${visibleMessages.length}:${last.id}:${last.blocks.length}:${textLen}`;
+  }, [botId, visibleMessages]);
+
+  // Always snap to the latest message whenever the user sends in this dock.
+  const prevDockFollowRequestRef = useRef(dockFollowRequest);
   useEffect(() => {
-    if (visibleMessages.length > 0) scrollToBottom();
-  }, [scrollToBottom, visibleMessages.length]);
+    if (prevDockFollowRequestRef.current === dockFollowRequest) return;
+    prevDockFollowRequestRef.current = dockFollowRequest;
+    scrollToBottom(true);
+  }, [dockFollowRequest, scrollToBottom]);
+
+  // Follow new messages and streaming text growth even when >= 40 messages are loaded.
+  useEffect(() => {
+    if (visibleMessages.length > 0) scrollToBottom(false);
+  }, [dockTailKey, scrollToBottom, visibleMessages.length]);
+
+  // Keep pinned to the bottom as async images or inline previews finish laying out.
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const content = scrollContentRef.current;
+    if (!content) return;
+    const observer = new ResizeObserver(() => {
+      if (followingRef.current) scrollToBottom(false);
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [scrollToBottom]);
   const statusSubtitle = isWorking
     ? t`Thinking…`
     : bot.unread
@@ -764,8 +811,24 @@ export function LoomDockChatPopover({
             {/* Transcript */}
             <div
               ref={scrollRef}
-              className="loom-no-scrollbar relative z-10 min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3"
+              onScroll={(event) => {
+                const el = event.currentTarget;
+                const top = el.scrollTop;
+                const prevTop = lastScrollTopRef.current;
+                const prevHeight = lastScrollHeightRef.current;
+                const curHeight = el.scrollHeight;
+                lastScrollTopRef.current = top;
+                lastScrollHeightRef.current = curHeight;
+                const nearBottom = curHeight - top - el.clientHeight < 80;
+                if (nearBottom) {
+                  followingRef.current = true;
+                } else if (curHeight <= prevHeight + 2 || top < prevTop - 2) {
+                  followingRef.current = false;
+                }
+              }}
+              className="loom-no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto px-3.5 py-3"
             >
+              <div ref={scrollContentRef} className="space-y-2.5">
               {loading && !snapshot ? (
                 <div className="flex h-full flex-col items-center justify-center gap-2 text-body-sm text-muted-foreground">
                   <Spinner className="size-4" />
@@ -804,6 +867,7 @@ export function LoomDockChatPopover({
                   />
                 ))
               )}
+              </div>
             </div>
 
             {/* Shared Canvas Composer (exact same component, styling & capabilities) */}

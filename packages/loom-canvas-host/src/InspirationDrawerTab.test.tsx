@@ -263,7 +263,7 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
     expect(container.querySelector('[data-testid="inspiration-channel-brand"]')).not.toBeNull();
     expect(
       container.querySelector('[data-testid="inspiration-channel-design-system"]'),
-    ).not.toBeNull();
+    ).toBeNull();
 
     const openFullBtn = container.querySelector(
       'button[title="打开完整灵感库"]',
@@ -394,13 +394,20 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
       });
       await flushMicrotasks();
 
-      const dsChannelBtn = container.querySelector(
-        '[data-testid="inspiration-channel-design-system"]',
+      // Design Systems are integrated under UI Web -> default scope "整站规范"
+      const webChannelBtn = container.querySelector(
+        '[data-testid="inspiration-channel-web"]',
       ) as HTMLButtonElement;
       await act(async () => {
-        dsChannelBtn.click();
+        webChannelBtn.click();
       });
       await flushMicrotasks();
+
+      const scopeBtn = container.querySelector(
+        '[data-testid="inspiration-filter-web-scope"]',
+      ) as HTMLButtonElement;
+      expect(scopeBtn).not.toBeNull();
+      expect(scopeBtn.textContent).toContain("整站规范");
 
       const dsCard = container.querySelector(
         '[data-testid="inspiration-card-ds-ethereal"]',
@@ -420,6 +427,22 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
         }),
       );
       expect(focusSpy).toHaveBeenCalledWith({ designSystemId: "ds-ethereal" });
+
+      // Switching scope popover to "页面区块" queries web inspiration section scope
+      await act(async () => {
+        scopeBtn.click();
+      });
+      const sectionChip = Array.from(
+        document.body.querySelectorAll(".loom-insp-filter-chip"),
+      ).find((el) => el.textContent?.includes("页面区块")) as HTMLButtonElement;
+      expect(sectionChip).not.toBeNull();
+      await act(async () => {
+        sectionChip.click();
+      });
+      await flushMicrotasks();
+      expect(backend.searchWebInspiration).toHaveBeenCalledWith(
+        expect.objectContaining({ platform: "web", webScope: "section" }),
+      );
     } finally {
       window.removeEventListener("loom:browser-spawn-design-system", onSpawn);
       window.removeEventListener("loom:focus-design-system-card", onFocus);
@@ -611,12 +634,12 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
       expect(mediaHover?.textContent).toContain("放入画布");
       expect(mediaHover?.textContent).toContain("复制提示词");
 
-      // Switch to Design Systems & hover -> shows Design System detail hover card
-      const dsChannelBtn = container.querySelector(
-        '[data-testid="inspiration-channel-design-system"]',
+      // Switch to UI Web (defaults to 整站规范 / Design Systems) & hover -> shows Design System detail hover card
+      const webChannelBtn = container.querySelector(
+        '[data-testid="inspiration-channel-web"]',
       ) as HTMLButtonElement;
       await act(async () => {
-        dsChannelBtn.click();
+        webChannelBtn.click();
         await vi.advanceTimersByTimeAsync(50);
       });
       const dsCard = container.querySelector(

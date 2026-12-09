@@ -48,6 +48,7 @@ export interface WebpageAuditIssue {
     | "slop-fake-pulse-dot"
     | "slop-invented-metrics"
     | "slop-emoji-chrome"
+    | "slop-large-inline-svg"
     | "ref-polarity-mismatch"
     | "ref-font-family-mismatch"
     | "ref-craft-violation"
@@ -261,11 +262,104 @@ export function auditReferenceFidelity(
   return issues;
 }
 
+export interface LargeInlineSvgFinding {
+  readonly primitiveCount: number;
+  readonly approxSize: number;
+  readonly markupLength: number;
+}
+
+const SVG_BLOCK_RE = /<svg\b([^>]*)>([\s\S]*?)<\/svg>/gi;
+const SVG_PRIMITIVE_RE = /<(?:path|circle|rect|ellipse|polygon|polyline|line)\b/gi;
+const SVG_TEXT_RE = /<text\b[^>]*>([\s\S]*?)<\/text>/gi;
+
+function parseSvgNumericAttr(attrs: string, name: "width" | "height"): number | undefined {
+  const m = new RegExp(`\\b${name}\\s*=\\s*["']\\s*(\\d+(?:\\.\\d+)?)(?:px)?\\s*["']`, "i").exec(
+    attrs,
+  );
+  if (!m?.[1]) return undefined;
+  const parsed = Number.parseFloat(m[1]);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function parseSvgViewBoxMax(attrs: string): number | undefined {
+  const m =
+    /\bviewBox\s*=\s*["']\s*[-\d.]+\s+[-\d.]+\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*["']/i.exec(
+      attrs,
+    );
+  if (!m?.[1] || !m[2]) return undefined;
+  const w = Number.parseFloat(m[1]);
+  const h = Number.parseFloat(m[2]);
+  if (!Number.isFinite(w) || !Number.isFinite(h)) return undefined;
+  return Math.max(w, h);
+}
+
+/**
+ * Detects oversized, multi-primitive hand-drawn inline `<svg>` illustrations/mockups/scenes
+ * while exempting hydrated Lucide icons, small ≤48px UI icons, minimal ≤6-primitive brand marks,
+ * and genuine labeled data charts.
+ */
+export function detectLargeHandDrawnSvgs(html: string): readonly LargeInlineSvgFinding[] {
+  const findings: LargeInlineSvgFinding[] = [];
+  if (!html?.includes("<svg")) return findings;
+
+  for (const match of html.matchAll(SVG_BLOCK_RE)) {
+    const full = match[0] ?? "";
+    const attrs = match[1] ?? "";
+    const inner = match[2] ?? "";
+
+    // Exempt hydrated icons & explicit data charts
+    if (/\bdata-loom-icon-hydrated\s*=\s*["']true["']/i.test(attrs)) continue;
+    if (/\bdata-loom-chart\b/i.test(attrs)) continue;
+    if (
+      /\bclass\s*=\s*["'][^"']*(?:\blucide\b|\bchart\b|\bgraph\b|\bsparkline\b|\brecharts\b|\becharts\b)[^"']*["']/i.test(
+        attrs,
+      )
+    ) {
+      continue;
+    }
+
+    const primitiveCount = (inner.match(SVG_PRIMITIVE_RE) ?? []).length;
+    if (primitiveCount < 8) continue;
+
+    // Exempt labeled data charts (4+ text labels containing numeric values)
+    const textMatches = [...inner.matchAll(SVG_TEXT_RE)];
+    if (textMatches.length >= 4 && textMatches.some((tm) => /\d/.test(tm[1] ?? ""))) {
+      continue;
+    }
+
+    const explicitW = parseSvgNumericAttr(attrs, "width");
+    const explicitH = parseSvgNumericAttr(attrs, "height");
+    const explicitMax =
+      explicitW !== undefined || explicitH !== undefined
+        ? Math.max(explicitW ?? 0, explicitH ?? 0)
+        : undefined;
+    // Small explicit icon (<= 48px) is always allowed
+    if (explicitMax !== undefined && explicitMax <= 48) continue;
+
+    const viewBoxMax = parseSvgViewBoxMax(attrs);
+    const isResponsiveWide =
+      /\bwidth\s*=\s*["']\s*100%\s*["']/i.test(attrs) ||
+      /\bclass\s*=\s*["'][^"']*(?:\bw-full\b|\bh-full\b)[^"']*["']/i.test(attrs) ||
+      /\bstyle\s*=\s*["'][^"']*width\s*:\s*100%/i.test(attrs);
+    const approxSize = Math.round(explicitMax ?? viewBoxMax ?? (isResponsiveWide ? 320 : 0));
+
+    if (approxSize >= 120 || isResponsiveWide || (full.length >= 1800 && primitiveCount >= 10)) {
+      findings.push({
+        primitiveCount,
+        approxSize: approxSize || 200,
+        markupLength: full.length,
+      });
+    }
+  }
+
+  return findings.sort((a, b) => b.primitiveCount - a.primitiveCount);
+}
+
 /**
  * Deterministic static AI-slop detector (synthesizing Hallmark `sloplint`, TasteSkill `gate`,
  * and Unslop `signs.md`). Scans HTML/CSS in <1ms with zero browser overhead so Loom catches
  * purple-blue AI gradients, gradient text, neon glows, sci-fi HUD eyebrows, fake pulse dots,
- * and emoji chrome automatically.
+ * emoji chrome, and oversized hand-drawn inline SVGs automatically.
  */
 export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
   const issues: WebpageAuditIssue[] = [];
@@ -373,6 +467,18 @@ export function auditAiSlopSignals(html: string): readonly WebpageAuditIssue[] {
       code: "slop-emoji-chrome",
       message:
         "检测到标题/按钮/导航中使用 Emoji 充当 UI 图标；请替换为统一线宽的单家族开源图标或纯文字。",
+      viewport: "desktop",
+    });
+  }
+
+  // 7b. Large hand-drawn decorative/illustration inline <svg> (AI slop SVG scenes/mockups/portraits)
+  const largeHandDrawnSvgs = detectLargeHandDrawnSvgs(markupOnly);
+  if (largeHandDrawnSvgs.length > 0) {
+    const worst = largeHandDrawnSvgs[0]!;
+    issues.push({
+      severity: "error",
+      code: "slop-large-inline-svg",
+      message: `检测到 ${largeHandDrawnSvgs.length} 处大尺寸复杂手绘内联 SVG（最大含 ${worst.primitiveCount} 个图形路径，约 ${worst.approxSize}px）；严禁用手绘 SVG 充当插画、人物、设备或场景图，请替换为真实图片槽位或精致纯排版/交互 UI 模块（小图标限 ≤48px 用 lucide，品牌标限 ≤6 个几何图元）。`,
       viewport: "desktop",
     });
   }
@@ -519,6 +625,39 @@ const AUDIT_DOM_SCRIPT = `(() => {
       severity: "warning",
       code: "empty-svg",
       message: "存在 " + emptySvgs.length + " 个宽高为 0 的 SVG 元素",
+    });
+  }
+  const largeHandDrawnSvgs = Array.from(document.querySelectorAll("svg")).filter((s) => {
+    if (s.getAttribute("data-loom-icon-hydrated") === "true") return false;
+    if (s.hasAttribute("data-loom-chart")) return false;
+    const cls = typeof s.className === "string" ? s.className : (s.className && s.className.baseVal) || "";
+    if (/\\blucide\\b|\\bchart\\b|\\bgraph\\b|\\bsparkline\\b|\\brecharts\\b|\\becharts\\b/i.test(cls)) return false;
+    if (s.closest("[data-loom-chart], .chart, .recharts-wrapper, .echarts")) return false;
+    const r = s.getBoundingClientRect();
+    if (Math.max(r.width, r.height) < 120) return false;
+    const primitives = s.querySelectorAll("path,circle,rect,ellipse,polygon,polyline,line").length;
+    if (primitives < 8) return false;
+    const textNodes = s.querySelectorAll("text").length;
+    // Allow genuine labeled data charts (axis/tick labels)
+    if (textNodes >= 4 && /\\d/.test(s.textContent || "")) return false;
+    return true;
+  });
+  if (largeHandDrawnSvgs.length > 0) {
+    const maxDim = Math.round(
+      Math.max(...largeHandDrawnSvgs.map((s) => {
+        const r = s.getBoundingClientRect();
+        return Math.max(r.width, r.height);
+      }))
+    );
+    issues.push({
+      severity: "error",
+      code: "slop-large-inline-svg",
+      message:
+        "检测到 " +
+        largeHandDrawnSvgs.length +
+        " 处实机渲染超大复杂手绘 SVG（最大边 " +
+        maxDim +
+        "px）；请删除手绘插画/场景 SVG，改为真实图片槽位或干净的纯排版/UI 卡片。",
     });
   }
   // Real rendered color parser via 1x1 canvas (handles oklch, color-mix, hsl, rgb, rgba accurately)

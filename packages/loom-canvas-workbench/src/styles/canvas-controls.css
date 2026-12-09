@@ -4342,19 +4342,7 @@
   }
 }
 .canvas-workbench .basic-output-frame[data-streaming="true"] {
-  border-color: rgba(124, 92, 255, 0.34);
-  box-shadow: 0 0 0 1px rgba(124, 92, 255, 0.14);
-}
-.canvas-workbench .basic-output-frame[data-streaming="true"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  pointer-events: none;
-  border-radius: inherit;
-  border: 1.5px solid rgba(139, 92, 246, 0.45);
-  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.14);
-  animation: loomStreamBorderShimmer 2.1s ease-in-out infinite;
+  border-color: rgba(182, 166, 255, 0.36);
 }
 .canvas-workbench .basic-output-stream-pill {
   position: absolute;
@@ -4398,7 +4386,6 @@
   animation: loomStreamDotPulse 1.6s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .canvas-workbench .basic-output-frame[data-streaming="true"]::after,
   .canvas-workbench .basic-output-stream-dot {
     animation: none;
   }

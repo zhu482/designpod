@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { Handle, NodeResizer, Position } from '@xyflow/react';
-import { CanvasNodeOverlayPortalProvider } from '../platform/ui-host';
-import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from './ImageAssetNode';
-import { CanvasNodeSourceHandle } from './CanvasNodeSourceHandle';
-import { CanvasNodeActions } from './CanvasNodeActions';
-import { CanvasGeneratingWave } from './CanvasGeneratingWave';
-import { CanvasEditableTitle, handleCanvasCardKeyDown } from './CanvasCardPrimitives';
-import type { CanvasNodeCreationKind } from './canvas-node-catalog';
-import { cr } from '../locales/canvas-remainder';
+import { Handle, NodeResizer, Position } from "@xyflow/react";
+import React from "react";
+import { cr } from "../locales/canvas-remainder";
+import { CanvasNodeOverlayPortalProvider } from "../platform/ui-host";
+import { CanvasEditableTitle, handleCanvasCardKeyDown } from "./CanvasCardPrimitives";
+import { CanvasGeneratingWave } from "./CanvasGeneratingWave";
+import { CanvasNodeActions } from "./CanvasNodeActions";
+import { CanvasNodeSourceHandle } from "./CanvasNodeSourceHandle";
+import type { CanvasNodeCreationKind } from "./canvas-node-catalog";
+import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from "./ImageAssetNode";
 
-export type CanvasOutputState = 'empty' | 'generating' | 'failed' | 'preview';
+export type CanvasOutputState = "empty" | "generating" | "failed" | "preview";
 
 export function CanvasOutputFrame({
   children,
@@ -30,31 +30,24 @@ export function CanvasOutputFrame({
     <div
       className="basic-output-frame node-drag-surface"
       data-state={state}
-      data-has-content={hasContent ? 'true' : undefined}
-      data-streaming={streaming ? 'true' : undefined}
+      data-has-content={hasContent ? "true" : undefined}
+      data-streaming={streaming ? "true" : undefined}
     >
       {children}
-      {state === 'generating' && hasContent ? (
-        <CanvasGeneratingWave
-          variant="revise"
-          label={generatingLabel || cr().generating}
-        />
+      {(state === "generating" && hasContent) || streaming ? (
+        <CanvasGeneratingWave variant="revise" label={generatingLabel || cr().generating} />
       ) : null}
     </div>
   );
 }
 
-export function CanvasOutputStatus({
-  detail = cr().taskContinuesBg,
-}: {
-  detail?: string;
-}) {
+export function CanvasOutputStatus({ detail = cr().taskContinuesBg }: { detail?: string }) {
   return <CanvasGeneratingWave variant="create" label={detail || cr().generating} />;
 }
 
 export const CanvasOutputNode = React.memo(function CanvasOutputNode({
   children,
-  className = '',
+  className = "",
   excludedNodeKinds,
   extraActions,
   hideNodeActions = false,
@@ -104,15 +97,17 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
   upstreamUpdated?: boolean;
   onRefreshStale?: () => void;
 }) {
-  const [overlayPortalContainer, setOverlayPortalContainer] = React.useState<HTMLDivElement | null>(null);
+  const [overlayPortalContainer, setOverlayPortalContainer] = React.useState<HTMLDivElement | null>(
+    null,
+  );
 
   return (
     <CanvasNodeOverlayPortalProvider container={overlayPortalContainer}>
       <article
         data-canvas-node-surface
-        className={`basic-output-generator${className ? ` ${className}` : ''}${selected ? ' is-selected' : ''}`}
+        className={`basic-output-generator${className ? ` ${className}` : ""}${selected ? " is-selected" : ""}`}
         tabIndex={0}
-        onKeyDown={event => handleCanvasCardKeyDown(event, { onRemove })}
+        onKeyDown={(event) => handleCanvasCardKeyDown(event, { onRemove })}
       >
         <NodeResizer
           isVisible={selected}
@@ -131,14 +126,14 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
             onRename={onRenameTitle}
             className="basic-output-title-label"
           />
-          {upstreamUpdated && (
-            onRefreshStale ? (
+          {upstreamUpdated &&
+            (onRefreshStale ? (
               <button
                 type="button"
                 className="canvas-upstream-stale-badge is-clickable nodrag nopan"
                 title={cr().upstreamUpdatedHint}
-                onPointerDown={event => event.stopPropagation()}
-                onClick={event => {
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
                   event.stopPropagation();
                   onRefreshStale();
                 }}
@@ -149,8 +144,7 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
               <span className="canvas-upstream-stale-badge" title={cr().upstreamUpdatedHint}>
                 {cr().upstreamUpdated}
               </span>
-            )
-          )}
+            ))}
           {titleRight}
           {!hideNodeActions && (
             <CanvasNodeActions
@@ -168,11 +162,15 @@ export const CanvasOutputNode = React.memo(function CanvasOutputNode({
         {children}
         <div ref={setOverlayPortalContainer} className="canvas-node-overlay-portal" />
         {!hideTargetHandle ? (
-          <Handle type="target" position={Position.Left} className="basic-node-handle basic-node-handle-target" />
+          <Handle
+            type="target"
+            position={Position.Left}
+            className="basic-node-handle basic-node-handle-target"
+          />
         ) : null}
         <CanvasNodeSourceHandle
           excludedKinds={excludedNodeKinds}
-          onAddNode={kind => onAddConnectedNode(kind, sourceOrigin)}
+          onAddNode={(kind) => onAddConnectedNode(kind, sourceOrigin)}
         />
       </article>
     </CanvasNodeOverlayPortalProvider>

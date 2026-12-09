@@ -1667,6 +1667,7 @@ export function createOdbLoomBackend(options: {
               path: input.path,
               mtimeMs: input.mtimeMs,
               dataUrl: input.dataUrl,
+              ...(input.variant ? { variant: input.variant } : {}),
             }),
           },
         );

@@ -14,6 +14,7 @@ Follow this exact 4-stage closed loop. **Never jump straight to code without Sta
 ## Stage 1 · Pre-Generation 6-Line Design Brief (Mandatory Before Writing HTML)
 
 Read [references/design-brief.md](references/design-brief.md) and (when needed) the focused on-demand references below — do not preload everything on simple tasks:
+- [references/html-craft-core.md](references/html-craft-core.md) — **single source of truth** auto-injected into the HTML generator sub-model (hero skeletons, surfaces over borders, CJK typography, real sample data, SVG/image redlines & motion pitfall guards)
 - [references/hero-skeletons-and-direction.md](references/hero-skeletons-and-direction.md) — 6-line brief, fuzzy-word translation, 5-axis tone scale, 8 hero skeletons & reference-to-code rules
 - [references/visual-language-and-craft.md](references/visual-language-and-craft.md) — surfaces over borders, CJK typography & orphan wraps, realistic uneven sample data & icon-family selection
 - [references/motion-and-scroll-narrative.md](references/motion-and-scroll-narrative.md) — exponential easing, scroll narrative & 6 motion engineering pitfall guards
@@ -59,13 +60,14 @@ Build the page cleanly in the workspace (`outputs/pages/<name>.html` in Loom Can
    - Load `ODB SVG Craft` **ONLY** when the user explicitly requests custom vector icons, isometric technical diagrams, or precision data SVGs (never for normal webpage scene illustrations).
 4. **Canvas Execution Mode Discipline**:
    - When building directly in the local workspace (default CLI / PI coding-agent flow), write the HTML file cleanly and place/sync it on the canvas so you retain full control over Stage 3 & Stage 4.
-   - If you invoke an asynchronous generator (`loom_generate_artifact`) instead, pass `design_system_id` when locked, never claim the page is finished while `pending: true`, and if the result returns an auto-selected `matchedDesignSystem` (when no `design_system_id` was passed), naturally mention the referenced v4.0 Design System name in your visual direction note so the user can swap styles anytime; once the file lands, still run Stage 3 before signing off on high-stakes deliverables.
+   - If you invoke `loom_generate_artifact`, pass `card_id` (or `source_path`) BEFORE `prompt` when revising an existing card, pass `design_system_id` when locked, **avoid blind pre-specifying generic `images[]` for webpages** (let the HTML generator declare 1–4 layout-matched streaming `<img data-loom-image-prompt="..." />` slots with exact `aspect`/`safe-zone`/`bg-hex` matched to the reference site's visual medium), never claim the page is finished while `pending: true`, and if the result returns an auto-selected `matchedDesignSystem` (when no `design_system_id` was passed), naturally mention the referenced v4.0 Design System name in your visual direction note so the user can swap styles anytime.
+   - **Single-Owner QA Closure (CRITICAL — No Double Loops)**: `loom_generate_artifact` ALREADY executes Stage 3 (headless DOM + screenshot visual review) and Stage 4 (1-pass surgical auto-polish) internally. When `loom_generate_artifact` returns `visualQaCompleted: true` with `remainingBlockingErrors: 0` (or `pending: true` in background), **deliver the canvas link directly and STOP** — NEVER run a second `loom_web_design_kit(audit_webpage)` and NEVER call `loom_generate_artifact` a second time on the same card in the same turn. Only run Stage 3 + Stage 4 in the main agent when you authored the HTML directly via `loom_write_file`, or when `loom_generate_artifact` explicitly reports unresolved `remainingBlockingErrors > 0` (in which case apply at most ONE `loom_edit_canvas(action: "patch_webpage")` fix).
 
 ---
 
 ## Stage 3 · Mandatory Rendered QA, Visual Critique & Anti-AI-Slop Gate
 
-**Hard rule: Writing HTML is half-done. Never deliver a webpage without running real rendered verification.**
+**Hard rule: Writing HTML directly (`loom_write_file`) is half-done — run real rendered verification before delivering. If `loom_generate_artifact` already completed its built-in visual QA (`visualQaCompleted: true`, `remainingBlockingErrors: 0`), skip duplicating Stage 3/4 and deliver immediately.**
 
 1. Load and execute **[loom-web-review](../loom-web-review/SKILL.md)** (or built-in skill `ODB Design Review`) on the generated HTML file; for live interactive UX testing, load `ODB Web QA`.
 2. **Fresh-eyes bias prevention**:

@@ -754,6 +754,14 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     });
   }, [openScheduleRoutine]);
 
+  const isChatViewVisible =
+    workspaceMode === "chat" &&
+    !libraryOpen &&
+    !inspirationOpen &&
+    !scheduleOpen &&
+    !marketplaceOpen &&
+    !workflowsOpen;
+
   const { scrollRequest, clearScrollRequest, jumpToReplyMessage } = useMessageJump({
     rpc,
     queries,
@@ -768,6 +776,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     searchParams,
     setSearchParams,
     onOpenRoutine: openScheduleRoutine,
+    isVisible: isChatViewVisible,
   });
   const computerControls = useComputerControls({
     rpc,
@@ -1083,6 +1092,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       onOpenImportSetup={openImportSetup}
       onOpenAgentImport={openAgentImport}
       showTimelineScrubber={options?.showTimelineScrubber ?? false}
+      isVisible={isChatViewVisible}
       rpc={rpc}
     />
   );
@@ -2484,9 +2494,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       }
                       canvasCardFocusResetKey={`${loom.activeProjectId ?? ""}:${loomAgentId ?? ""}`}
                       onImportFigma={() => setFigmaImportOpen(true)}
-                      onTeachTask={
-                        !inGroup && active ? () => void openComputer(active.id, true) : undefined
-                      }
                       onStopTeaching={recordingSkill ? () => void stopTeaching() : undefined}
                       loomAgentId={loomAgentId}
                       onOpenLibrary={() => {

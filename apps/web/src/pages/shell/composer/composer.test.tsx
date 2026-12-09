@@ -2939,12 +2939,10 @@ it("preserves mixed file and text paste without offering to attach the text agai
   expect(container!.querySelector('[aria-label="Large paste"]')).toBeNull();
 });
 
-it("opens the plus capability menu without voice or side-question and wires skill picker", () => {
+it("opens the plus capability menu without voice, side-question, or teach-task and wires skill picker", () => {
   const onImportFigma = vi.fn();
-  const onTeachTask = vi.fn();
   renderComposer(async () => true, {
     onImportFigma,
-    onTeachTask,
   });
 
   const plusTrigger = container!.querySelector<HTMLButtonElement>(
@@ -2959,7 +2957,7 @@ it("opens the plus capability menu without voice or side-question and wires skil
   expect(bodyText).toContain("Attach file");
   expect(bodyText).toContain("Use skill");
   expect(bodyText).toContain("Import Figma");
-  expect(bodyText).toContain("Teach a task");
+  expect(bodyText).not.toContain("Teach a task");
   expect(bodyText).not.toContain("旁问");
   expect(bodyText).not.toContain("语音");
 

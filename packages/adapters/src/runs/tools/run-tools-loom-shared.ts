@@ -341,6 +341,54 @@ export async function resolveTargetProjectId(
   return listed.activeProjectId || "default";
 }
 
+function normalizeCanvasCardPath(raw: string | undefined): string {
+  if (typeof raw !== "string") return "";
+  return raw
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^(?:\.\/|\/)+/, "");
+}
+
+export function findExistingCardIdByPath(
+  state: LoomCanvasRecord,
+  filePath: string | undefined,
+  excludeCardId?: string,
+): string | undefined {
+  const target = normalizeCanvasCardPath(filePath);
+  if (!target) return undefined;
+  const collections = [state.workbenchBasicNodes, state.workbenchImages];
+  for (const list of collections) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      if (!entry || typeof entry !== "object") continue;
+      const rec = entry as LoomCanvasRecord;
+      const id = typeof rec.id === "string" ? rec.id : "";
+      if (!id || (excludeCardId && id === excludeCardId)) continue;
+      const artifact =
+        rec.artifact && typeof rec.artifact === "object" && !Array.isArray(rec.artifact)
+          ? (rec.artifact as LoomCanvasRecord)
+          : undefined;
+      const resource =
+        artifact?.resource &&
+        typeof artifact.resource === "object" &&
+        !Array.isArray(artifact.resource)
+          ? (artifact.resource as LoomCanvasRecord)
+          : undefined;
+      const candidates = [
+        typeof resource?.path === "string" ? resource.path : undefined,
+        typeof rec.projectFilePath === "string" ? rec.projectFilePath : undefined,
+        typeof rec.file === "string" ? rec.file : undefined,
+        typeof rec.filePath === "string" ? rec.filePath : undefined,
+        typeof rec.sourcePath === "string" ? rec.sourcePath : undefined,
+      ];
+      if (candidates.some((candidate) => normalizeCanvasCardPath(candidate) === target)) {
+        return id;
+      }
+    }
+  }
+  return undefined;
+}
+
 function hasCanvasCard(state: LoomCanvasRecord, cardId: string): boolean {
   const collections = [state.workbenchBasicNodes, state.workbenchImages, state.workbenchInstances];
   for (const list of collections) {
@@ -903,17 +951,22 @@ export async function upsertNodeOnCanvas(
   return withCanvasProjectLock(key, resolvedProjectId, async () => {
     const snapshot = await canvasStore.getCanvasState(key, resolvedProjectId);
     const state = (snapshot.state ?? {}) as LoomCanvasRecord;
-    const explicitId = effectiveOptions.cardId?.trim();
+    const explicitId =
+      effectiveOptions.cardId?.trim() || findExistingCardIdByPath(state, effectiveOptions.filePath);
     const existedBefore = Boolean(explicitId && hasCanvasCard(state, explicitId));
+    const optionsWithResolvedId =
+      explicitId && explicitId !== effectiveOptions.cardId
+        ? { ...effectiveOptions, cardId: explicitId }
+        : effectiveOptions;
     const finalOptions =
-      !existedBefore && effectiveOptions.phase === "updated"
+      !existedBefore && optionsWithResolvedId.phase === "updated"
         ? {
-            ...effectiveOptions,
-            phase: (effectiveOptions.status === "failed"
+            ...optionsWithResolvedId,
+            phase: (optionsWithResolvedId.status === "failed"
               ? "failed"
               : "creating") as LoomCanvasTouchPhase,
           }
-        : effectiveOptions;
+        : optionsWithResolvedId;
     const op = buildUpsertCanvasOp(state, finalOptions);
     const nextState = applyQueuedOp(state, op);
     if (!nextState) {
@@ -1116,6 +1169,35 @@ export async function claimPrecreatedCanvasCard(
     ctx.state.precreatedCanvasCards?.delete(executionId);
   }
   return entry;
+}
+
+/**
+ * Remove a speculative streaming placeholder card when tool execution resolves to a different
+ * existing card (e.g. `card_id` or `source_path`/`path` arrived after `title`/`prompt` during
+ * JSON streaming), so no orphan loading card stays stuck on the canvas.
+ */
+export async function discardSupersededPrecreatedCard(
+  ctx: RunContext,
+  canvasStore: LoomCanvasStore,
+  scopedKey: string,
+  pre: PrecreatedCanvasCard | undefined,
+  resolvedCardId: string | undefined,
+): Promise<void> {
+  if (!pre || pre.existedBefore || !pre.cardId) return;
+  if (resolvedCardId && pre.cardId === resolvedCardId) return;
+  const removed = await applyCanvasOpOnProject(canvasStore, scopedKey, pre.projectId, {
+    type: "delete",
+    id: pre.cardId,
+  }).catch(() => null);
+  if (removed) {
+    await notifyLoomCanvasUpdated(ctx, {
+      projectId: removed.projectId,
+      revision: removed.revision,
+      nodeIds: [],
+      phase: "updated",
+      delta: { removedNodeIds: [pre.cardId] },
+    }).catch(() => undefined);
+  }
 }
 
 /**

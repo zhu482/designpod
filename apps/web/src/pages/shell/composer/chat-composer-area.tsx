@@ -122,7 +122,6 @@ export function ChatComposerArea({
   canvasCardFocusResetKey,
   activeCanvasProject,
   onImportFigma,
-  onTeachTask,
   onStopTeaching,
   teachBusy = false,
   loomAgentId,
@@ -171,7 +170,6 @@ export function ChatComposerArea({
   canvasCardFocusResetKey?: string | undefined;
   activeCanvasProject?: { id: string; title: string } | null | undefined;
   onImportFigma?: () => void;
-  onTeachTask?: () => void;
   onStopTeaching?: () => void;
   teachBusy?: boolean;
   loomAgentId?: string | undefined;
@@ -906,7 +904,6 @@ export function ChatComposerArea({
         }
         onPickDesignSystem={workflowScope ? undefined : () => setDesignSystemPickerOpen(true)}
         onImportFigma={workflowScope ? undefined : onImportFigma}
-        onTeachTask={workflowScope ? undefined : onTeachTask}
         placeholderOverride={
           workflowScope
             ? workflowScope.selectedNode

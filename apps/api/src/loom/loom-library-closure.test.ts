@@ -305,5 +305,30 @@ describe("Loom Personal Library Full Closure (/api/loom/personal-assets/*)", () 
     const personalHtml = await personalRes.text();
     expect(personalHtml).not.toContain("/api/loom/files/agent/bot-1/outputs/images/hero.png");
     expect(personalHtml).toContain(`data:image/png;base64,${samplePngBase64}`);
+
+    // 4. Canvas zoomed-out thumbnail persistence & variant cache hit
+    const missRes = await app.request(
+      "/api/loom/agents/bot-1/thumbnails/render?path=outputs/pages/landing.html&mode=canvas&w=1440&cacheOnly=1",
+    );
+    expect(missRes.status).toBe(404);
+
+    const saveThumbRes = await app.request("/api/loom/agents/bot-1/thumbnails", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: "outputs/pages/landing.html",
+        mtimeMs: 0,
+        variant: "canvas-1440",
+        dataUrl: `data:image/png;base64,${samplePngBase64}`,
+      }),
+    });
+    expect(saveThumbRes.status).toBe(200);
+
+    const hitRes = await app.request(
+      "/api/loom/agents/bot-1/thumbnails/render?path=outputs/pages/landing.html&mode=canvas&w=1440&cacheOnly=1",
+    );
+    expect(hitRes.status).toBe(200);
+    expect(hitRes.headers.get("content-type")).toBe("image/png");
+    expect((await hitRes.arrayBuffer()).byteLength).toBeGreaterThan(0);
   });
 });

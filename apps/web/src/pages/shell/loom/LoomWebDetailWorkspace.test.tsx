@@ -6,7 +6,8 @@ import {
 } from "@loom/canvas-host/panels/webpage";
 import type { LoomWorkspaceFileSyncPort } from "@loom/canvas-host/workspace";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const FILE_SYNC_PORT: LoomWorkspaceFileSyncPort = {
@@ -35,10 +36,7 @@ describe("LoomWebDetailWorkspace streamlined layout", () => {
     vi.clearAllMocks();
   });
 
-  function mountWorkspace(
-    onStageText = vi.fn(),
-    onAttachSelection = vi.fn(),
-  ) {
+  function mountWorkspace(onStageText = vi.fn(), onAttachSelection = vi.fn()) {
     hostEl = document.createElement("div");
     document.body.appendChild(hostEl);
     root = createRoot(hostEl);
@@ -98,8 +96,10 @@ describe("LoomWebDetailWorkspace streamlined layout", () => {
 
     const header = el.querySelector("header.loom-web-unified-header");
     expect(header).not.toBeNull();
-    const headerLabels = Array.from(header?.querySelectorAll("button") ?? []).map((b) => b.textContent?.trim());
-    expect(headerLabels).toEqual(["桌面", "平板", "手机"]);
+    const headerLabels = Array.from(header?.querySelectorAll("button") ?? []).map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(headerLabels).toEqual(["桌面", "平板", "手机", "预览"]);
     expect(header?.textContent).not.toContain("canvas-web-demo.html");
     expect(header?.textContent).not.toContain("发给 AI");
 
@@ -128,12 +128,60 @@ describe("LoomWebDetailWorkspace streamlined layout", () => {
     };
 
     clickBtn("平板视口");
-    expect(postSpy).toHaveBeenLastCalledWith({ wc: "host", t: "setViewport", viewport: "768" }, "*");
+    expect(postSpy).toHaveBeenLastCalledWith(
+      { wc: "host", t: "setViewport", viewport: "768" },
+      "*",
+    );
 
     clickBtn("手机视口");
-    expect(postSpy).toHaveBeenLastCalledWith({ wc: "host", t: "setViewport", viewport: "390" }, "*");
+    expect(postSpy).toHaveBeenLastCalledWith(
+      { wc: "host", t: "setViewport", viewport: "390" },
+      "*",
+    );
 
+    clickBtn("预览模式");
+    expect(postSpy).toHaveBeenLastCalledWith(
+      { wc: "host", t: "setPreviewMode", preview: true },
+      "*",
+    );
+
+    emitFromEditor({
+      t: "uiState",
+      ui: {
+        tool: "interact",
+        viewport: "390",
+        zoom: 1,
+        canUndo: false,
+        canRedo: false,
+        leftOpen: false,
+        panelOpen: false,
+        previewMode: true,
+      },
+    });
     const body = el.querySelector(".loom-detail-body");
+    expect(body?.querySelector(".loom-web-float-toggle--left")).toBeNull();
+    expect(body?.querySelector(".loom-web-float-toggle--right")).toBeNull();
+
+    clickBtn("预览模式");
+    expect(postSpy).toHaveBeenLastCalledWith(
+      { wc: "host", t: "setPreviewMode", preview: false },
+      "*",
+    );
+
+    emitFromEditor({
+      t: "uiState",
+      ui: {
+        tool: "move",
+        viewport: "390",
+        zoom: 1,
+        canUndo: false,
+        canRedo: false,
+        leftOpen: false,
+        panelOpen: false,
+        previewMode: false,
+      },
+    });
+
     expect(body?.querySelector(".loom-web-float-toggle--left")).not.toBeNull();
     expect(body?.querySelector(".loom-web-float-toggle--right")).not.toBeNull();
     expect(body?.querySelector(".loom-web-composer")).toBeNull();

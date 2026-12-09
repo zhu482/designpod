@@ -36,7 +36,8 @@ import { createPortal } from "react-dom";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type { LoomCanvasBackend } from "./types";
 
-export type InspirationDrawerChannel = "visual" | "web" | "brand" | "design-system";
+export type InspirationDrawerChannel = "visual" | "web" | "brand";
+export type InspirationWebScope = "full-site" | "all" | "section" | "b-end" | "mobile";
 
 export interface InspirationDrawerTabProps {
   active: boolean;
@@ -332,6 +333,7 @@ export function registerInspirationDropListener(params: {
 const InspirationFilterPopover = React.memo(function InspirationFilterPopover({
   label,
   value,
+  defaultValue = "all",
   options,
   resetLabel,
   onChange,
@@ -340,6 +342,7 @@ const InspirationFilterPopover = React.memo(function InspirationFilterPopover({
 }: {
   label: string;
   value: string;
+  defaultValue?: string;
   options: readonly PillFilterOption[];
   resetLabel: string;
   onChange: (value: string) => void;
@@ -356,7 +359,7 @@ const InspirationFilterPopover = React.memo(function InspirationFilterPopover({
   const menuRef = React.useRef<HTMLDivElement>(null);
 
   const selected = options.find((opt) => opt.value === value) ?? options[0];
-  const isActive = value !== "all";
+  const isActive = value !== defaultValue;
 
   const updatePos = React.useCallback(() => {
     const el = triggerRef.current;
@@ -431,7 +434,7 @@ const InspirationFilterPopover = React.memo(function InspirationFilterPopover({
                     type="button"
                     className="loom-insp-filter-reset"
                     onClick={() => {
-                      onChange("all");
+                      onChange(defaultValue);
                       setOpen(false);
                     }}
                   >
@@ -1140,23 +1143,26 @@ export function InspirationDrawerTab({
   );
   const [channel, setChannel] = React.useState<InspirationDrawerChannel>(() => {
     if (backend.searchInspirationGallery) return "visual";
-    if (backend.searchWebInspiration) return "web";
-    if (backend.searchBrandInspiration) return "brand";
-    return "design-system";
+    if (backend.searchWebInspiration || backend.listDesignSystems) return "web";
+    return "brand";
   });
 
   const [query, setQuery] = React.useState("");
   const [debouncedQuery, setDebouncedQuery] = React.useState("");
   const [seed, setSeed] = React.useState<number>(() => Math.floor(Math.random() * 100000));
 
-  // Channel filters
+  // Channel filters — under "web", Design Systems live inside the "full-site" scope (matching outer Inspiration Hub)
+  const defaultWebScope: InspirationWebScope = backend.listDesignSystems ? "full-site" : "all";
   const [visualPurpose, setVisualPurpose] = React.useState<string>("all");
   const [visualStyle, setVisualStyle] = React.useState<string>("all");
+  const [webScope, setWebScope] = React.useState<InspirationWebScope>(defaultWebScope);
   const [webCategory, setWebCategory] = React.useState<string>("all");
   const [webStyle, setWebStyle] = React.useState<string>("all");
   const [brandCategory, setBrandCategory] = React.useState<string>("all");
   const [brandStyle, setBrandStyle] = React.useState<string>("all");
   const [dsScope, setDsScope] = React.useState<"all" | "preset" | "custom">("all");
+  const isDesignSystemMode =
+    channel === "web" && webScope === "full-site" && Boolean(backend.listDesignSystems);
 
   // Feed state
   const [items, setItems] = React.useState<UnifiedInspirationCardItem[]>([]);
@@ -1256,9 +1262,8 @@ export function InspirationDrawerTab({
         if (!enabled) {
           setChannel((cur) => {
             if (cur !== "visual") return cur;
-            if (backend.searchWebInspiration) return "web";
-            if (backend.searchBrandInspiration) return "brand";
-            return "design-system";
+            if (backend.searchWebInspiration || backend.listDesignSystems) return "web";
+            return "brand";
           });
         }
       })
@@ -1275,17 +1280,34 @@ export function InspirationDrawerTab({
     if (backend.searchInspirationGallery && visualEnabled !== false) {
       list.push({ id: "visual", label: t("视觉", "Visual") });
     }
-    if (backend.searchWebInspiration) {
+    if (backend.searchWebInspiration || backend.listDesignSystems) {
       list.push({ id: "web", label: t("UI 网页", "UI Web") });
     }
     if (backend.searchBrandInspiration) {
       list.push({ id: "brand", label: t("品牌", "Brand") });
     }
-    if (backend.listDesignSystems) {
-      list.push({ id: "design-system", label: t("设计规范", "Systems") });
-    }
     return list;
   }, [backend, t, visualEnabled]);
+
+  const webScopeOptions = React.useMemo<readonly PillFilterOption[]>(() => {
+    const opts: PillFilterOption[] = [];
+    if (backend.listDesignSystems) {
+      opts.push({
+        value: "full-site",
+        label: t("整站规范", "Full Site & Systems"),
+        count: dsLoaded ? designSystems.length : undefined,
+      });
+    }
+    if (backend.searchWebInspiration) {
+      opts.push(
+        { value: "all", label: t("全部界面", "All UI") },
+        { value: "section", label: t("页面区块", "Sections") },
+        { value: "b-end", label: t("B 端", "B2B") },
+        { value: "mobile", label: t("移动端", "Mobile") },
+      );
+    }
+    return opts;
+  }, [backend.listDesignSystems, backend.searchWebInspiration, designSystems.length, dsLoaded, t]);
 
   React.useEffect(() => {
     if (availableChannels.length === 0) return;
@@ -1321,7 +1343,7 @@ export function InspirationDrawerTab({
     async (mode: "replace" | "append") => {
       if (!active) return;
 
-      if (channel === "design-system") {
+      if (isDesignSystemMode) {
         if (!backend.listDesignSystems) return;
         if (mode === "replace" && dsLoaded) return;
         const seq = ++reqSeqRef.current;
@@ -1387,7 +1409,11 @@ export function InspirationDrawerTab({
           if (!backend.searchWebInspiration) return;
           const offset = mode === "append" ? itemsLengthRef.current : 0;
           const res = await backend.searchWebInspiration({
-            scope: "all",
+            ...(webScope === "mobile"
+              ? { platform: "mobile" as const }
+              : webScope === "section" || webScope === "b-end"
+                ? { platform: "web" as const, webScope }
+                : { scope: "all" as const }),
             ...(debouncedQuery ? { q: debouncedQuery } : {}),
             ...(webCategory !== "all" ? { category: webCategory } : {}),
             ...(webStyle !== "all" ? { style: webStyle } : {}),
@@ -1476,11 +1502,13 @@ export function InspirationDrawerTab({
       channel,
       debouncedQuery,
       dsLoaded,
+      isDesignSystemMode,
       seed,
       t,
       visualPurpose,
       visualStyle,
       webCategory,
+      webScope,
       webStyle,
     ],
   );
@@ -1500,6 +1528,7 @@ export function InspirationDrawerTab({
     debouncedQuery,
     visualPurpose,
     visualStyle,
+    webScope,
     webCategory,
     webStyle,
     brandCategory,
@@ -1511,6 +1540,7 @@ export function InspirationDrawerTab({
   const canLoadMore =
     !loading &&
     !errorMsg &&
+    !isDesignSystemMode &&
     ((channel === "visual" && Boolean(nextCursor)) ||
       ((channel === "web" || channel === "brand") && webHasMore));
 
@@ -1537,12 +1567,12 @@ export function InspirationDrawerTab({
   }, [active, canLoadMore, loadFeed, loadingMore, items.length]);
 
   const handleRefresh = React.useCallback(() => {
-    if (channel === "design-system") {
+    if (isDesignSystemMode) {
       setDsLoaded(false);
       return;
     }
     setSeed((prev) => prev + 1);
-  }, [channel]);
+  }, [isDesignSystemMode]);
 
   const handleBrokenImage = React.useCallback((id: string) => {
     setBrokenImages((prev) => {
@@ -1725,7 +1755,7 @@ export function InspirationDrawerTab({
   }, []);
 
   const filteredDesignSystems = React.useMemo(() => {
-    if (channel !== "design-system") return [];
+    if (!isDesignSystemMode) return [];
     const needle = debouncedQuery.toLocaleLowerCase();
     return designSystems.filter((ds) => {
       if (dsScope === "preset" && !ds.isPreset) return false;
@@ -1736,11 +1766,11 @@ export function InspirationDrawerTab({
         .toLocaleLowerCase()
         .includes(needle);
     });
-  }, [channel, debouncedQuery, designSystems, dsScope]);
+  }, [debouncedQuery, designSystems, dsScope, isDesignSystemMode]);
 
   const masonryColumns = React.useMemo(
-    () => (channel === "design-system" ? [] : distributeMasonryColumns(items, columnCount)),
-    [channel, columnCount, items],
+    () => (isDesignSystemMode ? [] : distributeMasonryColumns(items, columnCount)),
+    [columnCount, isDesignSystemMode, items],
   );
 
   const canSaveToLibrary = Boolean(
@@ -1748,7 +1778,7 @@ export function InspirationDrawerTab({
   );
 
   const displayCount =
-    channel === "design-system"
+    isDesignSystemMode
       ? filteredDesignSystems.length
       : totalCount !== null && totalCount > 0
         ? totalCount
@@ -1764,7 +1794,7 @@ export function InspirationDrawerTab({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
-              channel === "design-system"
+              isDesignSystemMode
                 ? t("搜索规范名称或字体…", "Search design systems…")
                 : t("搜索灵感…", "Search inspiration…")
             }
@@ -1785,14 +1815,14 @@ export function InspirationDrawerTab({
         <button
           type="button"
           className="loom-assets-refresh-btn"
-          title={channel === "design-system" ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")}
+          title={isDesignSystemMode ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")}
           aria-label={
-            channel === "design-system" ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")
+            isDesignSystemMode ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")
           }
           onClick={handleRefresh}
           disabled={loading}
         >
-          {channel === "design-system" ? (
+          {isDesignSystemMode ? (
             <RefreshCw size={14} className={loading ? "loom-assets-spin" : undefined} />
           ) : (
             <Shuffle size={14} />
@@ -1855,32 +1885,67 @@ export function InspirationDrawerTab({
           </>
         ) : channel === "web" ? (
           <>
-            <InspirationFilterPopover
-              label={t("分类", "Category")}
-              value={webCategory}
-              resetLabel={t("重置", "Reset")}
-              options={[
-                { value: "all", label: t("全部分类", "All Types") },
-                ...webCategories.map((c) => ({ value: c.value, label: c.value, count: c.count })),
-              ]}
-              onChange={setWebCategory}
-              ariaLabel={t("按分类筛选", "Filter by category")}
-              testId="inspiration-filter-category"
-            />
-            <InspirationFilterPopover
-              label={t("风格", "Style")}
-              value={webStyle}
-              resetLabel={t("重置", "Reset")}
-              options={[
-                { value: "all", label: t("全部风格", "All Styles") },
-                ...webStyles.map((s) => ({ value: s.value, label: s.value, count: s.count })),
-              ]}
-              onChange={setWebStyle}
-              ariaLabel={t("按风格筛选", "Filter by style")}
-              testId="inspiration-filter-style"
-            />
+            {webScopeOptions.length > 1 ? (
+              <InspirationFilterPopover
+                label={t("范围", "Scope")}
+                value={webScope}
+                defaultValue={defaultWebScope}
+                resetLabel={t("重置", "Reset")}
+                options={webScopeOptions}
+                onChange={(nextVal) => {
+                  const next = nextVal as InspirationWebScope;
+                  setWebScope(next);
+                  setWebCategory("all");
+                  setWebStyle("all");
+                }}
+                ariaLabel={t("按页面范围筛选", "Filter by page scope")}
+                testId="inspiration-filter-web-scope"
+              />
+            ) : null}
+            {isDesignSystemMode ? (
+              <InspirationFilterPopover
+                label={t("来源", "Source")}
+                value={dsScope}
+                resetLabel={t("重置", "Reset")}
+                options={[
+                  { value: "all", label: t("全部规范", "All Systems") },
+                  { value: "preset", label: t("官方预设", "Presets") },
+                  { value: "custom", label: t("我的提取", "Custom") },
+                ]}
+                onChange={(val) => setDsScope(val as "all" | "preset" | "custom")}
+                ariaLabel={t("按规范来源筛选", "Filter design systems")}
+                testId="inspiration-filter-scope"
+              />
+            ) : (
+              <>
+                <InspirationFilterPopover
+                  label={t("分类", "Category")}
+                  value={webCategory}
+                  resetLabel={t("重置", "Reset")}
+                  options={[
+                    { value: "all", label: t("全部分类", "All Types") },
+                    ...webCategories.map((c) => ({ value: c.value, label: c.value, count: c.count })),
+                  ]}
+                  onChange={setWebCategory}
+                  ariaLabel={t("按分类筛选", "Filter by category")}
+                  testId="inspiration-filter-category"
+                />
+                <InspirationFilterPopover
+                  label={t("风格", "Style")}
+                  value={webStyle}
+                  resetLabel={t("重置", "Reset")}
+                  options={[
+                    { value: "all", label: t("全部风格", "All Styles") },
+                    ...webStyles.map((s) => ({ value: s.value, label: s.value, count: s.count })),
+                  ]}
+                  onChange={setWebStyle}
+                  ariaLabel={t("按风格筛选", "Filter by style")}
+                  testId="inspiration-filter-style"
+                />
+              </>
+            )}
           </>
-        ) : channel === "brand" ? (
+        ) : (
           <>
             <InspirationFilterPopover
               label={t("分类", "Category")}
@@ -1907,20 +1972,6 @@ export function InspirationDrawerTab({
               testId="inspiration-filter-style"
             />
           </>
-        ) : (
-          <InspirationFilterPopover
-            label={t("来源", "Source")}
-            value={dsScope}
-            resetLabel={t("重置", "Reset")}
-            options={[
-              { value: "all", label: t("全部规范", "All Systems") },
-              { value: "preset", label: t("官方预设", "Presets") },
-              { value: "custom", label: t("我的提取", "Custom") },
-            ]}
-            onChange={(val) => setDsScope(val as "all" | "preset" | "custom")}
-            ariaLabel={t("按规范来源筛选", "Filter design systems")}
-            testId="inspiration-filter-scope"
-          />
         )}
         {!loading && displayCount > 0 ? (
           <span className="loom-assets-filter-count">
@@ -1943,7 +1994,7 @@ export function InspirationDrawerTab({
               <div key={idx} className="loom-insp-skeleton-card" />
             ))}
           </div>
-        ) : channel === "design-system" ? (
+        ) : isDesignSystemMode ? (
           filteredDesignSystems.length === 0 ? (
             <div className="loom-assets-empty">
               <span className="loom-assets-empty-glyph" aria-hidden="true">

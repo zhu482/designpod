@@ -72,6 +72,7 @@ import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
 import type { StartVideoExportInput } from "@loom/engine/video-export";
 import { FfmpegUnavailableError, LoomVideoExportManager } from "@loom/engine/video-export";
 import { inlineLocalHtmlAssets } from "@loom/engine/web-design/inline-html-assets";
+import { renderHtmlThumbnailToBuffer } from "@loom/engine/web-design/render-html-thumbnail";
 import type { LoomWorkflowRunnerDeps } from "@loom/engine/workflows/workflow-runner";
 import {
   collectWorkflowLineageFromStore,
@@ -361,7 +362,6 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       }
       return deps.runPersonalAssetPrompt!(actorCtx, prompt, undefined, {
         maxTokens: 2048,
-        timeoutMs: 45_000,
       });
     });
   }
@@ -1437,7 +1437,6 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         outputKind,
         rawImages,
         runPersonalAssetPrompt: deps.runPersonalAssetPrompt,
-        timeoutMs: outputKind === "storyboard" ? 120_000 : 90_000,
       });
       return c.json({ content });
     } catch (error) {
@@ -1682,9 +1681,18 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     const match = /^data:image\/(?:jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(raw.trim());
     if (!match?.[1]) return null;
     const buf = Buffer.from(match[1], "base64");
-    if (buf.byteLength === 0 || buf.byteLength > 2 * 1024 * 1024) return null;
+    if (buf.byteLength === 0 || buf.byteLength > 4 * 1024 * 1024) return null;
     return buf;
   };
+  const inferThumbnailMime = (bytes: Uint8Array): string =>
+    bytes.byteLength >= 4 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+      ? "image/png"
+      : "image/jpeg";
+  const inFlightThumbnailRenders = new Map<string, Promise<Buffer | null>>();
 
   app.get("/api/loom/agents/:agentId/files", async (c) => {
     const actor = await requireActor(c);
@@ -1715,6 +1723,76 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.get("/api/loom/agents/:agentId/thumbnails/render", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.text("Unauthorized", 401);
+    const rawAgentId = c.req.param("agentId") ?? "";
+    const key = scopedAgentKey(actor, rawAgentId);
+    if (!key) return c.text("Invalid agentId", 400);
+    const relPath = (c.req.query("path") ?? "").trim();
+    if (!relPath || !/\.html?$/i.test(relPath)) return c.text("Invalid HTML path", 400);
+    const mode = c.req.query("mode") === "presentation" ? "presentation" : c.req.query("mode") === "hero" ? "hero" : "canvas";
+    const parsedWidth = Number.parseInt(c.req.query("w") ?? "1280", 10);
+    const viewportWidth = Number.isFinite(parsedWidth)
+      ? Math.max(360, Math.min(1920, parsedWidth))
+      : 1280;
+    const variant =
+      mode === "canvas" ? `canvas-${viewportWidth}` : mode === "presentation" ? "presentation" : undefined;
+    try {
+      const absPath = await canvasStore.resolveSafeFilePath(key, relPath);
+      const info = await stat(absPath);
+      if (!info.isFile()) return c.text("Not Found", 404);
+      const fileName = canvasStore.getThumbnailFileName(relPath, info.mtimeMs, variant);
+      const cached = await canvasStore.readThumbnail(key, fileName);
+      if (cached) {
+        return new Response(new Uint8Array(cached), {
+          status: 200,
+          headers: {
+            "content-type": inferThumbnailMime(cached),
+            "content-length": String(cached.byteLength),
+            "cache-control": "private, max-age=3600",
+          },
+        });
+      }
+      if (c.req.query("cacheOnly") === "1") {
+        return c.text("Not Found", 404);
+      }
+      const dedupeKey = `${key}::${fileName}`;
+      let pending = inFlightThumbnailRenders.get(dedupeKey);
+      if (!pending) {
+        pending = (async () => {
+          const html = await readFile(absPath, "utf8");
+          const rendered = await renderHtmlThumbnailToBuffer(html, {
+            absPath,
+            workspaceDir: canvasStore.getAgentWorkspaceRoot(key),
+            viewportWidth,
+            fullPage: mode === "canvas",
+            isPresentation: mode === "presentation",
+          });
+          if (rendered) {
+            await canvasStore.writeThumbnail(key, relPath, info.mtimeMs, rendered, variant);
+          }
+          return rendered;
+        })().finally(() => {
+          inFlightThumbnailRenders.delete(dedupeKey);
+        });
+        inFlightThumbnailRenders.set(dedupeKey, pending);
+      }
+      const renderedBytes = await pending;
+      if (!renderedBytes) return c.text("Thumbnail render unavailable", 404);
+      return new Response(new Uint8Array(renderedBytes), {
+        status: 200,
+        headers: {
+          "content-type": inferThumbnailMime(renderedBytes),
+          "content-length": String(renderedBytes.byteLength),
+          "cache-control": "private, max-age=3600",
+        },
+      });
+    } catch (error) {
+      return c.text(error instanceof Error ? error.message : "Error", mapLoomErrorStatus(error));
+    }
+  });
+
   app.get("/api/loom/agents/:agentId/thumbnails/:filename", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.text("Unauthorized", 401);
@@ -1727,7 +1805,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       return new Response(new Uint8Array(bytes), {
         status: 200,
         headers: {
-          "content-type": "image/jpeg",
+          "content-type": inferThumbnailMime(bytes),
           "content-length": String(bytes.byteLength),
           "cache-control": "private, max-age=31536000, immutable",
         },
@@ -1757,7 +1835,11 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         if (!info.exists) return c.json({ ok: false, error: "File not found" }, 404);
         mtimeMs = info.mtimeMs;
       }
-      const fileName = await canvasStore.writeThumbnail(key, body.path, mtimeMs, bytes);
+      const variant =
+        typeof body.variant === "string" && /^[a-zA-Z0-9._-]{1,48}$/.test(body.variant.trim())
+          ? body.variant.trim()
+          : undefined;
+      const fileName = await canvasStore.writeThumbnail(key, body.path, mtimeMs, bytes, variant);
       const thumbnailUrl = `/api/loom/agents/${encodeURIComponent(rawAgentId)}/thumbnails/${fileName}`;
       return c.json({ ok: true, thumbnailUrl });
     } catch (error) {

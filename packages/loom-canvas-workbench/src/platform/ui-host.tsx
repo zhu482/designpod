@@ -1,14 +1,18 @@
-'use client';
+"use client";
 
-import React from 'react';
-import type { ExecutionSnapshot } from '@loom/contracts';
-import type { ImageReferencePickerProps, ArtifactTemplatePickerProps, CanvasDesignSystemPickerProps } from '../workbench/ImageReferenceResourcePicker';
+import type { ExecutionSnapshot } from "@loom/contracts";
+import React from "react";
+import type {
+  ArtifactTemplatePickerProps,
+  CanvasDesignSystemPickerProps,
+  ImageReferencePickerProps,
+} from "../workbench/ImageReferenceResourcePicker";
 
 /** Product data and ownership stay in the host; the canvas only describes selection. */
 export type CanvasAssetPickerProps =
-  | ({ kind: 'media' } & ImageReferencePickerProps)
-  | ({ kind: 'artifact' } & ArtifactTemplatePickerProps)
-  | ({ kind: 'design-system' } & CanvasDesignSystemPickerProps);
+  | ({ kind: "media" } & ImageReferencePickerProps)
+  | ({ kind: "artifact" } & ArtifactTemplatePickerProps)
+  | ({ kind: "design-system" } & CanvasDesignSystemPickerProps);
 export type CanvasAssetPickerRenderer = (props: CanvasAssetPickerProps) => React.ReactNode;
 
 export interface CanvasPopoverRenderProps {
@@ -19,30 +23,26 @@ export interface CanvasPopoverRenderProps {
   contentClassName: string;
   ariaLabel: string;
   wrapDomainMenu?: boolean;
-  role?: 'dialog' | 'listbox';
-  side?: 'top' | 'right' | 'bottom' | 'left';
-  align?: 'start' | 'center' | 'end';
+  role?: "dialog" | "listbox";
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
   sideOffset?: number;
   /** Keep node-local overlays inside the same transformed React Flow subtree. */
   portalContainer?: HTMLElement | null;
 }
 
-export type CanvasPopoverRenderer = (
-  props: CanvasPopoverRenderProps,
-) => React.ReactNode;
+export type CanvasPopoverRenderer = (props: CanvasPopoverRenderProps) => React.ReactNode;
 
 export interface CanvasHoverCardRenderProps {
   trigger: React.ReactElement;
   children: React.ReactNode;
   contentClassName?: string;
   ariaLabel: string;
-  side?: 'top' | 'right' | 'bottom' | 'left';
-  align?: 'start' | 'center' | 'end';
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
 }
 
-export type CanvasHoverCardRenderer = (
-  props: CanvasHoverCardRenderProps,
-) => React.ReactNode;
+export type CanvasHoverCardRenderer = (props: CanvasHoverCardRenderProps) => React.ReactNode;
 
 export interface CanvasDialogRenderProps {
   open: boolean;
@@ -52,16 +52,14 @@ export interface CanvasDialogRenderProps {
   ariaLabelledBy?: string;
   ariaLabel?: string;
   /** Resource pickers use the shared large shell; domain preserves its own geometry. */
-  surface?: 'resource' | 'domain';
+  surface?: "resource" | "domain";
   /** Host-owned content uses public primitives, without legacy canvas element resets. */
   canvasStyles?: boolean;
   /** Visual scrim only; transparent dialogs keep the same modal/focus behavior. */
-  backdrop?: 'dimmed' | 'transparent';
+  backdrop?: "dimmed" | "transparent";
 }
 
-export type CanvasDialogRenderer = (
-  props: CanvasDialogRenderProps,
-) => React.ReactNode;
+export type CanvasDialogRenderer = (props: CanvasDialogRenderProps) => React.ReactNode;
 
 export type CanvasMenuItem = {
   id: string;
@@ -69,7 +67,7 @@ export type CanvasMenuItem = {
   disabled?: boolean;
   onSelect?: () => void;
   value?: string;
-  kind?: 'item' | 'separator';
+  kind?: "item" | "separator";
   className?: string;
 };
 
@@ -85,13 +83,11 @@ export interface CanvasMenuRenderProps {
   scale?: number;
   selectedValue?: string;
   onSelectedValueChange?: (value: string) => void;
-  side?: 'top' | 'right' | 'bottom' | 'left';
-  align?: 'start' | 'center' | 'end';
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "start" | "center" | "end";
 }
 
-export type CanvasMenuRenderer = (
-  props: CanvasMenuRenderProps,
-) => React.ReactNode;
+export type CanvasMenuRenderer = (props: CanvasMenuRenderProps) => React.ReactNode;
 
 export type CanvasTabsItem = {
   value: string;
@@ -107,19 +103,17 @@ export interface CanvasTabsRenderProps {
   className?: string;
 }
 
-export type CanvasTabsRenderer = (
-  props: CanvasTabsRenderProps,
-) => React.ReactNode;
+export type CanvasTabsRenderer = (props: CanvasTabsRenderProps) => React.ReactNode;
 
 export type CanvasResourceGridItem = {
   id: string;
   name: string;
   meta: string;
   preview?: string;
-  kind?: 'image' | 'video' | 'audio';
+  kind?: "image" | "video" | "audio";
   checked: boolean;
   templatePreview?: {
-    type: 'deck' | 'prototype';
+    type: "deck" | "prototype";
     previewSrc?: string;
     videoUrl?: string;
   };
@@ -131,27 +125,30 @@ export interface CanvasResourceGridRenderProps {
   emptyState: React.ReactNode;
 }
 
-export type CanvasResourceGridRenderer = (
-  props: CanvasResourceGridRenderProps,
-) => React.ReactNode;
+export type CanvasResourceGridRenderer = (props: CanvasResourceGridRenderProps) => React.ReactNode;
 
 export interface CanvasModelIconProps {
   modelId?: string;
   provider?: string;
   label?: string;
-  kind?: 'image' | 'video' | 'music' | 'chat';
+  kind?: "image" | "video" | "music" | "chat";
   className?: string;
 }
 
 export type CanvasModelIconRenderer = (props: CanvasModelIconProps) => React.ReactNode;
 
 export interface CanvasUiHost {
-  renderWorkflowQuestion?: (snapshot: import("@loom/contracts").WorkflowCanvasRun) => React.ReactNode;
+  renderWorkflowQuestion?: (
+    snapshot: import("@loom/contracts").WorkflowCanvasRun,
+  ) => React.ReactNode;
   /** Read at submission only. Never store this result in canvas or workflow state. */
   getExecutionSnapshot?: () => ExecutionSnapshot;
   openExecutionSettings?: () => void;
   /** Request-only AI capability; host selects current API/CLI settings. */
-  expandWorkflowDescription?: (input: { workflowName: string; description: string }) => Promise<string>;
+  expandWorkflowDescription?: (input: {
+    workflowName: string;
+    description: string;
+  }) => Promise<string>;
   renderAssetPicker?: CanvasAssetPickerRenderer;
   /** Select a library resource as an incoming reference. Returns a selection cancellation callback. */
   selectTextReference?: (nodeId: string) => void | (() => void);
@@ -162,18 +159,34 @@ export interface CanvasUiHost {
     presentation: boolean;
     detail: boolean;
     nearby: boolean;
+    /** True only when this card is the single focused/selected active canvas card (never true during multi-select). */
+    active?: boolean;
     viewportWidth?: number;
     allowPointerEvents?: boolean;
     onContentHeightChange?: (naturalHeight: number) => void;
     onFrameReady: (frame: HTMLIFrameElement) => void;
   }) => React.ReactNode;
   /** Inert overview thumbnail; must never execute artifact scripts or fall back to a live iframe. */
-  renderArtifactThumbnail?: (props: { src: string; title: string; presentation: boolean }) => React.ReactNode;
+  renderArtifactThumbnail?: (props: {
+    src: string;
+    title: string;
+    presentation: boolean;
+  }) => React.ReactNode;
   cacheArtifactThumbnail?: (src: string, frame: HTMLIFrameElement) => void;
   /** A file-backed sketch preview. The host owns its existing editor and persistence. */
-  renderSketch?: (props: { path: string; selected: boolean; pending: boolean; onCreated: () => Promise<void>; onStatsChange?: (statsText: string) => void }) => React.ReactNode;
+  renderSketch?: (props: {
+    path: string;
+    selected: boolean;
+    pending: boolean;
+    onCreated: () => Promise<void>;
+    onStatsChange?: (statsText: string) => void;
+  }) => React.ReactNode;
   /** Open the file-backed reasoning/sketch board in the host detail tab. */
-  openSketch?: (props: { path: string; pending: boolean; onCreated: () => Promise<void> }) => Promise<void>;
+  openSketch?: (props: {
+    path: string;
+    pending: boolean;
+    onCreated: () => Promise<void>;
+  }) => Promise<void>;
   duplicateSketch?: (source: string, destination: string, pending: boolean) => Promise<void>;
   /** Ensure an initial HTML webpage file exists before opening detail mode. */
   createWebPageFile?: (input: { path: string; title?: string }) => Promise<void>;
@@ -182,11 +195,25 @@ export interface CanvasUiHost {
   /** Ensure an initial HTML presentation deck exists before opening detail mode. */
   createPresentationFile?: (input: { path: string; title?: string }) => Promise<void>;
   /** Host-owned library export; the canvas does not own a product asset database. */
-  saveResource?: (input: { name: string; filename: string; sourcePath?: string; nodeId?: string; mime: string; text?: string; url?: string; kind?: 'text' | 'script' | 'slides' | 'webpage' | 'motion' }) => Promise<boolean | void>;
+  saveResource?: (input: {
+    name: string;
+    filename: string;
+    sourcePath?: string;
+    nodeId?: string;
+    mime: string;
+    text?: string;
+    url?: string;
+    kind?: "text" | "script" | "slides" | "webpage" | "motion";
+  }) => Promise<boolean | void>;
   downloadResource?: (input: { url: string; fileName: string; nodeId?: string }) => Promise<void>;
   /** Product-owned image template catalogue capability. */
   imageTemplatesEnabled?: boolean;
-  renderTextEditor?: (props: { markdown: string; onChange: (value: string) => void; onOpenDetail: () => void; renderToolbar: (toolbar: React.ReactNode) => React.ReactNode }) => React.ReactNode;
+  renderTextEditor?: (props: {
+    markdown: string;
+    onChange: (value: string) => void;
+    onOpenDetail: () => void;
+    renderToolbar: (toolbar: React.ReactNode) => React.ReactNode;
+  }) => React.ReactNode;
   renderPopover: CanvasPopoverRenderer;
   renderHoverCard: CanvasHoverCardRenderer;
   renderDialog: CanvasDialogRenderer;
@@ -230,11 +257,7 @@ export function CanvasUiHostProvider({
   value: CanvasUiHost;
   children: React.ReactNode;
 }) {
-  return (
-    <CanvasUiHostContext.Provider value={value}>
-      {children}
-    </CanvasUiHostContext.Provider>
-  );
+  return <CanvasUiHostContext.Provider value={value}>{children}</CanvasUiHostContext.Provider>;
 }
 
 export function useCanvasUiHost(): CanvasUiHost | null {
@@ -248,7 +271,7 @@ export function CanvasHostedDialog({
   className,
   ariaLabelledBy,
   ariaLabel,
-  surface = 'domain',
+  surface = "domain",
   canvasStyles,
   backdrop,
 }: CanvasDialogRenderProps) {
@@ -273,7 +296,7 @@ export function requireCanvasPopoverRenderer(
 ): CanvasPopoverRenderer {
   const resolved = renderer ?? host?.renderPopover;
   if (!resolved) {
-    throw new Error('Canvas popover renderer is not configured by the host.');
+    throw new Error("Canvas popover renderer is not configured by the host.");
   }
   return resolved;
 }
@@ -284,7 +307,7 @@ export function requireCanvasHoverCardRenderer(
 ): CanvasHoverCardRenderer {
   const resolved = renderer ?? host?.renderHoverCard;
   if (!resolved) {
-    throw new Error('Canvas hover card renderer is not configured by the host.');
+    throw new Error("Canvas hover card renderer is not configured by the host.");
   }
   return resolved;
 }
@@ -295,7 +318,7 @@ export function requireCanvasDialogRenderer(
 ): CanvasDialogRenderer {
   const resolved = renderer ?? host?.renderDialog;
   if (!resolved) {
-    throw new Error('Canvas dialog renderer is not configured by the host.');
+    throw new Error("Canvas dialog renderer is not configured by the host.");
   }
   return resolved;
 }
@@ -306,7 +329,7 @@ export function requireCanvasMenuRenderer(
 ): CanvasMenuRenderer {
   const resolved = renderer ?? host?.renderMenu;
   if (!resolved) {
-    throw new Error('Canvas menu renderer is not configured by the host.');
+    throw new Error("Canvas menu renderer is not configured by the host.");
   }
   return resolved;
 }
@@ -317,7 +340,7 @@ export function requireCanvasTabsRenderer(
 ): CanvasTabsRenderer {
   const resolved = renderer ?? host?.renderTabs;
   if (!resolved) {
-    throw new Error('Canvas tabs renderer is not configured by the host.');
+    throw new Error("Canvas tabs renderer is not configured by the host.");
   }
   return resolved;
 }

@@ -1,9 +1,11 @@
+export * from "./craft-directives.js";
 export * from "./font-catalog.js";
 export * from "./icon-catalog.js";
 export * from "./image-hydrator.js";
 export * from "./inline-html-assets.js";
 export * from "./inspiration-retriever.js";
 export * from "./motion-recipes.js";
+export * from "./render-html-thumbnail.js";
 export * from "./video-hydrator.js";
 export * from "./visual-audit.js";
 

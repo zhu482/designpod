@@ -811,10 +811,12 @@ export function placeBatchCardsInGrid(input: {
   readonly maxColumns?: number;
   readonly gapX?: number;
   readonly gapY?: number;
+  /** When true, even a single item avoids overlapping existing obstacles (e.g. paste/click-add). */
+  readonly avoidSingleOverlap?: boolean;
 }): Array<{ x: number; y: number }> {
   const { origin, items } = input;
   if (items.length === 0) return [];
-  if (items.length === 1) {
+  if (items.length === 1 && !input.avoidSingleOverlap) {
     return [{ x: Math.round(origin.x), y: Math.round(origin.y) }];
   }
 

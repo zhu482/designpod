@@ -28,12 +28,13 @@ export interface LoomImageSlotRequest {
   readonly safeZone?: LoomImageSafeZone;
   readonly role?: LoomImageRole;
   readonly cutout: boolean;
+  readonly bgHex?: string;
   readonly index: number;
 }
 
-export interface LoomImageGeneratorCallback {
-  (req: LoomImageSlotRequest): Promise<{ readonly url: string } | null>;
-}
+export type LoomImageGeneratorCallback = (
+  req: LoomImageSlotRequest,
+) => Promise<{ readonly url: string } | null>;
 
 export interface HydrateImagesResult {
   readonly html: string;
@@ -92,10 +93,23 @@ export function buildArtDirectedImagePrompt(input: {
   safeZone?: LoomImageSafeZone;
   role?: LoomImageRole;
   cutout?: boolean;
+  bgHex?: string;
   designSystemText?: string;
   styleAnchor?: string;
+  hasStyleReference?: boolean;
 }): string {
   const ground = extractGroundColorHint(input.designSystemText);
+  const explicitHex =
+    input.bgHex && /^#[0-9a-fA-F]{6}$/.test(input.bgHex.trim())
+      ? input.bgHex.trim().toUpperCase()
+      : undefined;
+  const effectiveGroundHex = explicitHex ?? ground.hex;
+  const effectiveIsDark = explicitHex
+    ? 0.2126 * (Number.parseInt(explicitHex.slice(1, 3), 16) / 255) +
+        0.7152 * (Number.parseInt(explicitHex.slice(3, 5), 16) / 255) +
+        0.0722 * (Number.parseInt(explicitHex.slice(5, 7), 16) / 255) <
+      0.35
+    : ground.isDark;
   const parts: string[] = [input.rawPrompt.trim()];
   const effectiveSafeZone =
     input.safeZone ?? (input.role === "atmosphere" ? "atmosphere-backdrop" : undefined);
@@ -107,9 +121,14 @@ export function buildArtDirectedImagePrompt(input: {
     parts.push(
       "Isolated subject with clean silhouette on a pure solid background suitable for transparent cutout overlay; zero ground clutter or cut-off edges.",
     );
-  } else if (ground.hex) {
+  } else if (effectiveGroundHex) {
     parts.push(
-      `Color & lighting harmony: harmonize ambient background and shadow edges cleanly with webpage ground ${ground.hex} (${ground.isDark ? "refined dark studio lighting, no garish neon glow" : "clean natural diffused studio lighting"}).`,
+      `Color & lighting harmony: harmonize ambient background and shadow edges cleanly with webpage ground ${effectiveGroundHex} (${effectiveIsDark ? "refined dark studio lighting, no garish neon glow" : "clean natural diffused studio lighting"}).`,
+    );
+  }
+  if (input.hasStyleReference) {
+    parts.push(
+      "Style reference alignment: match the visual medium, lighting mood, color temperature, and art direction of the attached style reference image while creating original brand-new subject matter (never copy reference logos, text, or UI chrome).",
     );
   }
   if (input.styleAnchor?.trim()) {
@@ -159,12 +178,14 @@ export async function hydrateLoomImagesInHtml(
       rawRole === "atmosphere" || rawRole === "subject" ? rawRole : undefined;
     const safeZone = rawSafe && rawSafe in SAFE_ZONE_GUIDANCE ? rawSafe : undefined;
     const cutout = extractAttr(attrs, "data-loom-cutout") === "true";
+    const bgHex = extractAttr(attrs, "data-loom-bg-hex") ?? undefined;
 
     const enrichedPrompt = buildArtDirectedImagePrompt({
       rawPrompt,
       safeZone,
       role,
       cutout,
+      bgHex,
       designSystemText: options?.designSystemText,
       styleAnchor: options?.styleAnchor,
     });
@@ -178,6 +199,7 @@ export async function hydrateLoomImagesInHtml(
         safeZone,
         role,
         cutout,
+        ...(bgHex ? { bgHex } : {}),
         index: slots.length,
       },
     });
@@ -231,7 +253,9 @@ export async function hydrateLoomImagesInHtml(
         .replace(/\s*\bdata-loom-image-prompt\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
         .replace(/\s*\bdata-loom-aspect\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
         .replace(/\s*\bdata-loom-safe-zone\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+        .replace(/\s*\bdata-loom-image-role\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
         .replace(/\s*\bdata-loom-cutout\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
+        .replace(/\s*\bdata-loom-bg-hex\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
         .replace(/\s*\bsrc\s*=\s*(?:"[^"]*"|'[^']*')/gi, "")
         .trim();
       return `<img src="${escapeAttr(resolved.url)}" data-loom-image-hydrated="true"${cleanedAttrs ? ` ${cleanedAttrs}` : ""} />`;

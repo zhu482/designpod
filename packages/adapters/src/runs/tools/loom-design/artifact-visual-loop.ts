@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type {
+  LoomImageGeneratorCallback,
   ReferenceFidelityTarget,
   WebpageAuditIssue,
   WebpageTrack,
@@ -92,6 +93,8 @@ export interface AuditAndPolishArtifactInput {
   readonly referenceCraftChecklist?: string;
   readonly referenceImages?: readonly AgentInputImage[];
   readonly embeddedAssetUrls?: readonly string[];
+  readonly generateImage?: LoomImageGeneratorCallback;
+  readonly imageStyleAnchor?: string;
   readonly onPhase?: (phase: "auditing" | "polishing") => Promise<void> | void;
 }
 
@@ -214,6 +217,7 @@ export async function auditAndPolishRenderedArtifact(
   let finalHtml = input.html;
   let repaired = false;
   let finalAnchorShot = audit.desktopScreenshotPath ?? primaryShotPath;
+  let finalBlockingErrors: readonly WebpageAuditIssue[] = blockingErrors;
 
   if (needsRepair && !signal.aborted) {
     await input.onPhase?.("polishing");
@@ -287,6 +291,8 @@ export async function auditAndPolishRenderedArtifact(
               await postProcessGeneratedWebpageHtml(repairedHtml, {
                 designSystemText: input.designSystemMarkdown,
                 track: input.webpageTrack,
+                ...(input.generateImage ? { generateImage: input.generateImage } : {}),
+                ...(input.imageStyleAnchor ? { imageStyleAnchor: input.imageStyleAnchor } : {}),
               }).catch(() => ({ html: repairedHtml }))
             ).html
           : repairedHtml;
@@ -295,6 +301,7 @@ export async function auditAndPolishRenderedArtifact(
         (url) => input.html.includes(url) && !polishedBody.includes(url),
       );
       let postAuditRegressed = false;
+      let postAuditBlockingErrors: readonly WebpageAuditIssue[] | undefined;
       if (polishedBody !== input.html && !lostEmbeddedAsset) {
         const postAudit =
           input.format === "presentation"
@@ -315,18 +322,26 @@ export async function auditAndPolishRenderedArtifact(
                   ? { referenceTarget: input.referenceFidelityTarget }
                   : {}),
               }).catch(() => undefined);
-        const afterBlockingCount =
-          postAudit?.issues.filter((issue) => issue.severity === "error").length ?? 0;
+        const afterBlocking = postAudit?.issues.filter((issue) => issue.severity === "error") ?? [];
+        const afterBlockingCount = afterBlocking.length;
         if (postAudit && afterBlockingCount > blockingErrors.length) {
           postAuditRegressed = true;
-        } else if (postAudit?.desktopScreenshotPath) {
-          finalAnchorShot = postAudit.desktopScreenshotPath;
+        } else {
+          if (postAudit) {
+            postAuditBlockingErrors = afterBlocking;
+          }
+          if (postAudit?.desktopScreenshotPath) {
+            finalAnchorShot = postAudit.desktopScreenshotPath;
+          }
         }
       }
 
       if (polishedBody !== input.html && !lostEmbeddedAsset && !postAuditRegressed) {
         finalHtml = polishedBody;
         repaired = true;
+        if (postAuditBlockingErrors !== undefined) {
+          finalBlockingErrors = postAuditBlockingErrors;
+        }
       }
     }
   }
@@ -345,7 +360,7 @@ export async function auditAndPolishRenderedArtifact(
     repaired,
     passedWithoutRepair: !needsRepair,
     defectCount,
-    blockingErrors,
+    blockingErrors: finalBlockingErrors,
     visualReview,
     anchorScreenshotPath: finalAnchorShot,
   };

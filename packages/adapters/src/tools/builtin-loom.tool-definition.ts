@@ -1247,7 +1247,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_generate_artifact",
     description:
-      "Generate HTML webpages, 16:9 HTML presentations, or Markdown documents on the Loom canvas (spawns card immediately and streams in background by default).",
+      "Generate or revise HTML webpages, 16:9 HTML presentations, or Markdown documents on the Loom canvas. Built-in generator ALREADY runs rendered DOM audit, visual screenshot review, and 1-pass auto-polish internally — do NOT call this tool twice for the same card or run a duplicate audit when it returns visualQaCompleted: true. When revising an existing card, emit `card_id` (or `source_path`) BEFORE `prompt`.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1259,6 +1259,22 @@ export const loomTools: ConnectorTool[] = [
         title: {
           type: "string",
           description: "Concise card title.",
+        },
+        card_id: {
+          type: "string",
+          description: "Emit BEFORE `prompt` when revising an existing card in-place.",
+        },
+        source_path: {
+          type: "string",
+          description: "Emit BEFORE `prompt` when revising an existing workspace file in-place.",
+        },
+        output_path: {
+          type: "string",
+          description: "Custom workspace output path.",
+        },
+        project_id: {
+          type: "string",
+          description: "Project ID (default active).",
         },
         prompt: {
           type: "string",
@@ -1363,10 +1379,6 @@ export const loomTools: ConnectorTool[] = [
             additionalProperties: false,
           },
         },
-        card_id: { type: "string", description: "Existing card ID to revise in-place." },
-        source_path: { type: "string", description: "Existing file path to revise in-place." },
-        output_path: { type: "string", description: "Custom workspace output path." },
-        project_id: { type: "string", description: "Project ID (default active)." },
         wait: { type: "boolean", description: "Wait synchronously (default false)." },
       },
       required: ["format", "prompt"],

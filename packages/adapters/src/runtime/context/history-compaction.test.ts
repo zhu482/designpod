@@ -8,7 +8,12 @@ import { historyCompactJob } from "@opendesignbot/adapter-kit";
 import type { MessageBlock } from "@opendesignbot/contracts";
 import { deferred } from "@opendesignbot/core/test-async";
 import type { PrismaClient } from "@opendesignbot/db";
-import { createLogger, createTestSink, installLogger, wrapJobPayload } from "@opendesignbot/logging";
+import {
+  createLogger,
+  createTestSink,
+  installLogger,
+  wrapJobPayload,
+} from "@opendesignbot/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
   COMPACTION_BATCH_SIZE,
@@ -1409,27 +1414,23 @@ describe("compactHistory", () => {
     ).toBe(false);
   });
 
-  it("uses the short summarizer timeout for a small transcript", async () => {
-    const timeout = vi
-      .spyOn(AbortSignal, "timeout")
-      .mockImplementation(() => new AbortController().signal);
+  it("uses the short summarizer idle timeout for a small transcript", async () => {
+    const timerSpy = vi.spyOn(globalThis, "setTimeout");
     const harness = compactionHarness({ deploymentModelKey: "openrouter-key" });
 
     try {
       await compactHistory(harness.deps, "thread-1");
       const [request, context] = harness.runtime.run.mock.calls[0]!;
       expect(request.prompt.length).toBeLessThanOrEqual(SUMMARIZE_TIMEOUT_BASE_CHARS);
-      expect(timeout).toHaveBeenCalledWith(SUMMARIZE_TIMEOUT_MIN_MS);
-      expect(context?.signal).toBe(timeout.mock.results[0]?.value);
+      expect(timerSpy).toHaveBeenCalledWith(expect.any(Function), SUMMARIZE_TIMEOUT_MIN_MS);
+      expect(context?.signal).toBeInstanceOf(AbortSignal);
     } finally {
-      timeout.mockRestore();
+      timerSpy.mockRestore();
     }
   });
 
-  it("gives a large transcript a longer summarizer timeout, still within the cap", async () => {
-    const timeout = vi
-      .spyOn(AbortSignal, "timeout")
-      .mockImplementation(() => new AbortController().signal);
+  it("gives a large transcript a longer summarizer idle timeout, still within the cap", async () => {
+    const timerSpy = vi.spyOn(globalThis, "setTimeout");
     const filler = "x".repeat(1_000);
     const harness = compactionHarness({
       deploymentModelKey: "openrouter-key",
@@ -1448,9 +1449,9 @@ describe("compactHistory", () => {
       const expected = summarizeTimeoutMs(prompt.length);
       expect(expected).toBeGreaterThan(SUMMARIZE_TIMEOUT_MIN_MS);
       expect(expected).toBeLessThanOrEqual(SUMMARIZE_TIMEOUT_MAX_MS);
-      expect(timeout).toHaveBeenCalledWith(expected);
+      expect(timerSpy).toHaveBeenCalledWith(expect.any(Function), expected);
     } finally {
-      timeout.mockRestore();
+      timerSpy.mockRestore();
     }
   });
 

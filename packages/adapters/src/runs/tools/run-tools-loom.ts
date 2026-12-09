@@ -1,4 +1,8 @@
-import type { LoomMediaGenerateInput, LoomMediaVideoMode } from "@loom/contracts/ipc";
+import type {
+  LoomCanvasRecord,
+  LoomMediaGenerateInput,
+  LoomMediaVideoMode,
+} from "@loom/contracts/ipc";
 import { pickLoomText } from "@loom/engine";
 import type { SearchableLibraryAssetKind } from "@loom/engine/agent-tools/library-assets";
 import {
@@ -44,6 +48,8 @@ import {
   claimPrecreatedCanvasCard,
   createAesSecretCipher,
   defaultGeneratingStatusText,
+  discardSupersededPrecreatedCard,
+  findExistingCardIdByPath,
   getLoomServices,
   inferArtifactKind,
   notifyLoomCanvasUpdated,
@@ -151,10 +157,10 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
     typeof call.args.project_id === "string" && call.args.project_id.trim()
       ? call.args.project_id.trim()
       : pre?.projectId;
-  const cardId =
+  const explicitCardId =
     typeof call.args.card_id === "string" && call.args.card_id.trim()
       ? call.args.card_id.trim()
-      : pre?.cardId;
+      : undefined;
   const kind = inferArtifactKind(relPath, text);
   const locale = await resolveRunLocale(ctx);
   const cardTitle = resolveSmartCardTitle({
@@ -166,6 +172,25 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
   });
 
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  let cardId = explicitCardId;
+  if (!cardId) {
+    const resolvedProject = await resolveTargetProjectId(canvasStore, scoped.key, projectId).catch(
+      () => undefined,
+    );
+    if (resolvedProject) {
+      const snap = await canvasStore.getCanvasState(scoped.key, resolvedProject).catch(() => null);
+      if (snap?.state) {
+        cardId = findExistingCardIdByPath(
+          snap.state as LoomCanvasRecord,
+          relPath,
+          pre?.existedBefore ? undefined : pre?.cardId,
+        );
+      }
+    }
+  }
+  if (!cardId) {
+    cardId = pre?.cardId;
+  }
   try {
     let finalText = text;
     if (/\.html?$/i.test(relPath) && /data-(?:loom-)?icon=/i.test(text)) {
@@ -214,6 +239,7 @@ async function loomWriteFile(ctx: RunContext, call: ToolCall) {
         title: cardTitle,
         ...(canvasCard.delta ? { delta: canvasCard.delta } : {}),
       });
+      await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, canvasCard.nodeId);
     } else if (pre && !pre.existedBefore) {
       const removed = await applyCanvasOpOnProject(canvasStore, scoped.key, pre.projectId, {
         type: "delete",
@@ -326,10 +352,30 @@ async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
           : "creating";
 
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  let resolvedUpsertCardId =
+    typeof call.args.card_id === "string" && call.args.card_id.trim()
+      ? call.args.card_id.trim()
+      : undefined;
+  if (!resolvedUpsertCardId && filePath) {
+    const resolvedProject = await resolveTargetProjectId(canvasStore, scoped.key, projectId).catch(
+      () => undefined,
+    );
+    if (resolvedProject) {
+      const snap = await canvasStore.getCanvasState(scoped.key, resolvedProject).catch(() => null);
+      if (snap?.state) {
+        resolvedUpsertCardId = findExistingCardIdByPath(
+          snap.state as LoomCanvasRecord,
+          filePath,
+          pre?.existedBefore ? undefined : pre?.cardId,
+        );
+      }
+    }
+  }
+  const effectiveUpsertCardId = resolvedUpsertCardId ?? cardId;
   try {
     const result = await upsertNodeOnCanvas(canvasStore, scoped.key, {
       projectId,
-      cardId,
+      cardId: effectiveUpsertCardId,
       title,
       kind,
       content,
@@ -351,6 +397,7 @@ async function loomUpsertCanvasCard(ctx: RunContext, call: ToolCall) {
       title,
       ...(result.delta ? { delta: result.delta } : {}),
     });
+    await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, result.nodeId);
     return call.finish({ ok: true, ...result });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -576,8 +623,7 @@ async function placeMediaResultOnCanvas(
 }
 
 const CHAT_MEDIA_GRACE_WAIT_MS = 45_000;
-const BACKGROUND_IMAGE_FINALIZE_TIMEOUT_MS = 330_000;
-const BACKGROUND_VIDEO_FINALIZE_TIMEOUT_MS = 12 * 60 * 1000 + 30_000;
+// Wait briefly in-chat so fast images return directly; slower ones flip to background canvas tracking.
 
 async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
   const scoped = scopedKeyForRun(ctx);
@@ -641,7 +687,9 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       ? call.args.design_system_id.trim()
       : undefined;
   const aspectRatio =
-    explicitAspectRatio ?? habitDefaults?.imageRatio ?? (forWebpage && mediaKind === "image" ? "16:9" : undefined);
+    explicitAspectRatio ??
+    habitDefaults?.imageRatio ??
+    (forWebpage && mediaKind === "image" ? "16:9" : undefined);
   const videoModeRaw = typeof call.args.video_mode === "string" ? call.args.video_mode.trim() : "";
   const videoMode: LoomMediaVideoMode | undefined =
     videoModeRaw === "t2v" ||
@@ -791,12 +839,8 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
 
     const attachBackgroundMediaFinalizer = () => {
       if (!placeOnCanvas || !resolvedProjectId) return;
-      const backgroundTimeoutMs =
-        kind === "video"
-          ? BACKGROUND_VIDEO_FINALIZE_TIMEOUT_MS
-          : BACKGROUND_IMAGE_FINALIZE_TIMEOUT_MS;
       void mediaService
-        .waitForTask(task.taskId, backgroundTimeoutMs)
+        .waitForTask(task.taskId, 0)
         .then(async (done) => {
           if (done.status === "done" && done.file?.name) {
             const finalized = await placeMediaResultOnCanvas(
@@ -870,7 +914,7 @@ async function loomGenerateMedia(ctx: RunContext, call: ToolCall) {
       try {
         finalTask = await mediaService.waitForTask(
           task.taskId,
-          mediaKind === "music" ? BACKGROUND_IMAGE_FINALIZE_TIMEOUT_MS : CHAT_MEDIA_GRACE_WAIT_MS,
+          mediaKind === "music" ? 0 : CHAT_MEDIA_GRACE_WAIT_MS,
         );
       } catch (waitErr) {
         const liveTask = mediaService.getTaskSnapshot(task.taskId);

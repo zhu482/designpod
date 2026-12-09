@@ -31,16 +31,19 @@ import {
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
   buildEmergencyGoldenSkeletonHtml,
+  buildWebpageGeneratorInstructions,
   extractVideoPosterAndFrames,
   formatHydratedReferencePromptBlock,
   hydrateInspirationReferences,
   injectResolvedVideoSlotsIntoHtml,
+  loadOptionalWebCraftAddons,
   postProcessGeneratedWebpageHtml,
   resolveEffectiveMediaTier,
   resolveMotionRecipe,
   retrieveWebDesignReference,
 } from "@loom/engine/web-design";
 import type { AgentInputImage } from "@opendesignbot/adapter-kit";
+import { createIdleWatchdog } from "../../models/model-oneshot.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { auditAndPolishRenderedArtifact } from "./loom-design/artifact-visual-loop.js";
 import {
@@ -55,8 +58,16 @@ import {
   persistProjectDesignSystemIfUnset,
 } from "./loom-design/project-constitution.js";
 import {
+  composeMediaReferencePaths,
+  extractDeclaredImageSlotsFromHtml,
+  finalizeDeclaredImageSlotsInHtml,
+  stageStyleReferenceImageForMedia,
+  stampStreamingImageSlotIds,
+} from "./loom-design/streaming-image-slots.js";
+import {
   applySurgicalPatches,
   buildSurgicalPatchPrompt,
+  extractPreservedImageUrlsFromHtml,
   parseArtifactEditMode,
   parseSurgicalPatchBlocks,
   SURGICAL_PATCH_INSTRUCTIONS,
@@ -70,6 +81,8 @@ import {
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   claimPrecreatedCanvasCard,
+  discardSupersededPrecreatedCard,
+  findExistingCardIdByPath,
   getLoomServices,
   notifyLoomCanvasUpdated,
   resolveLoomWorkspacePathForRun,
@@ -79,12 +92,8 @@ import {
   upsertNodeOnCanvas,
 } from "./run-tools-loom-shared.js";
 
-const ARTIFACT_GEN_TIMEOUT_MS = 300_000;
-const ARTIFACT_IMAGE_WAIT_TIMEOUT_MS = 180_000;
-const ARTIFACT_LATE_IMAGE_BACKFILL_MS = 180_000;
+const ARTIFACT_IDLE_TIMEOUT_MS = 300_000;
 const ARTIFACT_VIDEO_INITIAL_WAIT_MS = 15_000;
-const ARTIFACT_VIDEO_SYNC_WAIT_MS = 360_000;
-const ARTIFACT_LATE_VIDEO_BACKFILL_MS = 420_000;
 const MAX_BACKGROUND_ARTIFACT_IMAGES = 3;
 const MAX_BACKGROUND_ARTIFACT_VIDEOS = 2;
 const EXISTING_SOURCE_MAX_CHARS = 60_000;
@@ -366,6 +375,7 @@ const HTML_GENERATOR_INSTRUCTIONS = [
   "Output ONLY one complete, self-contained HTML5 document starting with <!DOCTYPE html> and ending with </html>.",
   'STREAMING RENDER ORDER (MANDATORY): emit `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>...</title><style>...</style></head><body>` FIRST (putting ALL CSS inside `<head><style>` BEFORE `<body>`), then emit `<header>` and each semantic `<section>` strictly top-to-bottom in visual reading order, and put any inline `<script>` ONLY at the very end right before `</body>`.',
   "NEVER call any tools, NEVER read local files or skills, NEVER ask clarifying questions, NEVER include markdown prose or explanations outside the HTML.",
+  'STRICT SVG RULE: NEVER hand-draw large decorative/illustration/device/portrait/scene inline `<svg>` (>120px or ≥8 primitives). Use `<i data-loom-icon="lucide:...">` for UI icons (≤48px), keep minimal geometric brand marks to ≤6 primitives, and use real `<img data-loom-image-prompt="..." ... />` slots for hero/feature visuals.',
   "Craft rules: clear typographic hierarchy, crisp contrast, generous spacing, cohesive light or dark surface palette, responsive layout, zero broken external links or fake local file paths, zero placeholder TODO/Lorem ipsum text.",
 ].join("\n");
 
@@ -473,6 +483,10 @@ export function buildStreamingPreviewHtml(
   // Trim dangling incomplete open tag at the tail (e.g. "<div class=\"hero") so DOMParser stays crisp.
   safeHtml = safeHtml.replace(/<[^>]*$/, "");
 
+  // Stamp deterministic slot IDs & aspect-ratio shimmer styles onto streaming `data-loom-image-prompt` tags
+  // so Idiomorph can fade in each concurrently generated image in-place without flashing.
+  safeHtml = stampStreamingImageSlotIds(safeHtml, 4);
+
   if (resolvedImages && resolvedImages.size > 0) {
     safeHtml = injectResolvedImageSlotsIntoHtml(safeHtml, resolvedImages, specs);
   }
@@ -561,14 +575,16 @@ export function buildLoomArtifactPrompt(input: {
           input.designSystemHasFullPageSlices ||
           input.hydratedRefs?.length,
       );
-    const hasImageCapability = Boolean(
-      input.mediaCapabilities?.hasImage ||
-        input.generatedImages?.length ||
-        input.pendingImageSlots?.length,
-    );
+    const hasImageCapability =
+      input.preferredTier !== "code-only" &&
+      Boolean(
+        input.mediaCapabilities?.hasImage ||
+          input.generatedImages?.length ||
+          input.pendingImageSlots?.length,
+      );
     const svgMediaRule = hasImageCapability
-      ? "3. 真图优先、严禁手绘大段 SVG：当前具备真实生图/素材能力，主视觉、场景、人物、产品与插画一律使用个人库真图或配图槽位 `data-loom-img-slot`；普通图标一律用 `<i data-loom-icon>`，**严禁手绘复杂或装饰性 SVG 插画/场景图**（仅精准数据图表或极简品牌几何标允许轻量 SVG）。"
-      : "3. 纯代码无图纪律、禁丑陋手绘 SVG：当前无生图模型，严禁用粗糙简笔画/大段手绘 SVG 冒充人物、建筑、产品或风景摄影——改用强字阶排版海报、真实可交互界面演示或结构化规格档案撑场面。";
+      ? '3. 真图优先、硬禁大尺寸手绘 SVG：当前具备实时并发生图能力，主视觉、场景、人物、产品与插画一律使用个人库真图或直接声明 `<img data-loom-image-prompt="..." />` 槽位；普通图标一律用 `<i data-loom-icon>`（≤48px）；内联 `<svg>` 仅限 ≤6 个几何图元的极简品牌标或带坐标数值的数据图，**严禁手写任何 >120px 或 ≥8 个路径/图元的插画、人物、设备、产品或场景 SVG**。'
+      : "3. 纯代码无图纪律、硬禁大尺寸手绘 SVG：当前无生图模型，内联 `<svg>` 仅限 ≤48px 小图标或 ≤6 个几何图元的极简品牌标，**严禁用 >120px 或 ≥8 个图元的粗糙手绘 SVG 冒充人物、建筑、产品或风景**——改用强字阶排版海报、真实可交互界面演示或结构化规格档案撑场面。";
     const aestheticRule = hasVisualReferenceAuthority
       ? "1. 审美优先级（用户明确要求 ＞ 绑定设计系统与参考图风格 ＞ 通用兜底）：色彩极性、字重张力、按钮数量、圆角与表面工艺**完全以本次绑定的设计系统与参考图为准**；**参考图里没有的眉标、副文或装饰绝不强行补回**，但参考长图被压缩的纵向间距要在真实网页里主动舒展呼吸感（如区块 `padding-block: clamp(72px, 8vw, 128px)`）。仍须守住去 AI 味底线（禁无理由紫蓝渐变/渐变字/霓虹光晕/彩底圆壳小图标泛滥/装饰脉冲圆点/Emoji 控件/虚构整数 `99.9% · 10,000+` 指标，示范数据用不整齐的真实数值与具体动作按钮）。"
       : "1. 去 AI 模板化与反左右分栏惯性（无参考时兜底审美）：先从「满版图像压字 / 居中单一物件 / 画面即界面 / 满版巨型排字 / 通栏上下堆叠 / 网格拼贴 / 非对称图文」中选定首屏骨架再写文案，避免千篇一律的左右分栏 + 圆角卡片墙 + 彩底图标圆圈；优先「用块不用框」（留白与微明度分层）；中文主标题优先 `400/500` 纯色主字，示范数据采用不整齐真实业务数值与具体动词按钮，禁紫蓝跨色相渐变、渐变字、霓虹阴影、脉冲圆点、Emoji 图标及虚构 `99.9% / 10,000+` 指标。";
@@ -612,6 +628,7 @@ export function buildLoomArtifactPrompt(input: {
     (input.format === "webpage" &&
       (!isL1VisualRef ||
         input.preferredTier === "full-media" ||
+        input.preferredTier === "code-only" ||
         Boolean(input.pendingVideoSlots?.length)));
 
   if (shouldInjectMotionRecipe) {
@@ -643,6 +660,22 @@ export function buildLoomArtifactPrompt(input: {
     );
     lines.push(
       `[后台正在并发绘制以下真实配图，完成后系统会自动原地无刷新淡入到对应槽位。请直接在网页布局对应位置写入带 \`data-loom-img-slot\` 的占位容器（给容器配好圆角、比例与优雅底色），严禁虚构不存在的本地图片路径]\n${slotLines.join("\n")}`,
+    );
+  } else if (
+    input.format === "webpage" &&
+    input.mediaCapabilities?.hasImage &&
+    input.preferredTier !== "code-only"
+  ) {
+    lines.push(
+      [
+        "[按区块布局实时并发配图协议（流式写完即刻生图，图文严丝合缝）]",
+        "你可以在页面真正需要视觉画面的位置直接声明 **1～4 个**原生生图槽位（系统在流式读到该标签闭合时就会立刻携带参考站风格图与 DESIGN.md 视觉介质并发出图，并原地无刷新淡入）：",
+        '`<img data-loom-image-prompt="具体主体、材质、光线与景别描述（严格贴合参考站视觉介质，画内零文字/零水印/零 UI 框）" data-loom-aspect="16:9" data-loom-safe-zone="left-50" data-loom-bg-hex="#0B0D12" alt="简短中文说明" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;" />`',
+        "- `data-loom-aspect`：必须严格匹配当前容器比例（`16:9` / `4:3` / `3:2` / `1:1` / `3:4` / `2:3` / `21:9`）。",
+        "- `data-loom-safe-zone`：文字压图时必选，确保文字落在干净负空间而不遮挡主体：`left-50`（左半留白给左文右图）、`right-50`（右半留白）、`center-clear`（中间留白给居中大标题）、`top-40` / `bottom-40`、`edge-frame`（独立居中物件留呼吸边距）、`full-bleed-clean`（纯视觉展示）、`atmosphere-backdrop`（毛玻璃/大字背后柔和氛围光场）。",
+        '- `data-loom-bg-hex`：填写该区块实际底色 Hex（便于光影与暗/浅色背景自然融合）；需要悬浮透明抠图物件时加 `data-loom-cutout="true"`。',
+        "- 严禁虚构不存在的本地图片路径，也严禁改用手绘大尺寸 `<svg>` 敷衍替代真实配图。",
+      ].join("\n"),
     );
   }
 
@@ -693,6 +726,13 @@ export function buildLoomArtifactPrompt(input: {
     );
   }
 
+  if (input.format === "webpage") {
+    const optionalAddons = loadOptionalWebCraftAddons(input.prompt, input.title);
+    if (optionalAddons) {
+      lines.push(optionalAddons);
+    }
+  }
+
   if (input.existingContent?.trim()) {
     const clipped =
       input.existingContent.length > EXISTING_SOURCE_MAX_CHARS
@@ -723,7 +763,21 @@ function findExistingCardLayout(
     : [];
   const hit = nodes.find((node) => node && typeof node === "object" && node.id === cardId);
   if (!hit) return {};
-  const filePath = typeof hit.projectFilePath === "string" ? hit.projectFilePath.trim() : "";
+  const artifactRec =
+    hit.artifact && typeof hit.artifact === "object" && !Array.isArray(hit.artifact)
+      ? (hit.artifact as LoomCanvasRecord)
+      : undefined;
+  const resourceRec =
+    artifactRec?.resource &&
+    typeof artifactRec.resource === "object" &&
+    !Array.isArray(artifactRec.resource)
+      ? (artifactRec.resource as LoomCanvasRecord)
+      : undefined;
+  const filePath =
+    (typeof hit.projectFilePath === "string" && hit.projectFilePath.trim()) ||
+    (typeof resourceRec?.path === "string" && resourceRec.path.trim()) ||
+    (typeof hit.file === "string" && hit.file.trim()) ||
+    "";
   return {
     ...(filePath ? { path: filePath } : {}),
     ...(typeof hit.x === "number" && Number.isFinite(hit.x) ? { x: hit.x } : {}),
@@ -746,9 +800,14 @@ interface CompletedArtifactPayload {
   readonly existingAssetsCount?: number;
   readonly editModeUsed?: "surgical-patch" | "full";
   readonly activeVersionId?: string;
+  readonly visualQaCompleted?: boolean;
+  readonly autoPolished?: boolean;
+  readonly remainingBlockingErrors?: number;
+  readonly nextAction?: string;
   readonly visualReview?: {
     readonly score: number;
     readonly passed: boolean;
+    readonly repaired?: boolean;
     readonly summary: string;
   };
   readonly bytes: number;
@@ -786,10 +845,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     typeof call.args.project_id === "string" && call.args.project_id.trim()
       ? call.args.project_id.trim()
       : pre?.projectId;
-  const requestedCardId =
+  const explicitCardId =
     typeof call.args.card_id === "string" && call.args.card_id.trim()
       ? call.args.card_id.trim()
-      : pre?.cardId;
+      : undefined;
   const explicitTitle =
     typeof call.args.title === "string" && call.args.title.trim()
       ? call.args.title.trim()
@@ -849,13 +908,26 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     kind: format,
   });
 
-  // Resolve existing file path if revising an existing card.
+  // Resolve existing card ID (explicit card_id > existing card owning source_path/output_path > pre-created card)
+  // and existing file path when revising an existing card.
+  let requestedCardId = explicitCardId;
   let sourcePath = requestedSourcePath;
-  if (!sourcePath && requestedCardId) {
-    const snap = await canvasStore.getCanvasState(scoped.key, projectId).catch(() => null);
-    if (snap?.state) {
-      sourcePath = findExistingCardLayout(snap.state as LoomCanvasRecord, requestedCardId).path;
+  const canvasSnap = await canvasStore.getCanvasState(scoped.key, projectId).catch(() => null);
+  if (canvasSnap?.state) {
+    const stateRec = canvasSnap.state as LoomCanvasRecord;
+    if (!requestedCardId && (requestedSourcePath || requestedOutputPath)) {
+      requestedCardId = findExistingCardIdByPath(
+        stateRec,
+        requestedSourcePath ?? requestedOutputPath,
+        pre?.existedBefore ? undefined : pre?.cardId,
+      );
     }
+    if (!sourcePath && requestedCardId) {
+      sourcePath = findExistingCardLayout(stateRec, requestedCardId).path;
+    }
+  }
+  if (!requestedCardId) {
+    requestedCardId = pre?.cardId;
   }
 
   const defaultDir =
@@ -910,6 +982,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       title: initialTitle,
       ...(spawned.delta ? { delta: spawned.delta } : {}),
     });
+    await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, spawned.nodeId);
   } catch (error) {
     return call.finish({ error: error instanceof Error ? error.message : String(error) });
   }
@@ -1118,6 +1191,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           hasImageProvider: Boolean(mediaCapabilities.hasImage),
           effectiveMediaTier,
           isRevision: Boolean(existingContent) && editMode !== "rewrite",
+          preferHtmlDeclaredSlots: format === "webpage",
           dna: mediaDna,
         });
 
@@ -1148,10 +1222,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
                     projectId,
                   });
                   launchedImageTasks.push({ spec, taskId: task.taskId });
-                  const done = await services.mediaService.waitForTask(
-                    task.taskId,
-                    ARTIFACT_IMAGE_WAIT_TIMEOUT_MS,
-                  );
+                  const done = await services.mediaService.waitForTask(task.taskId, 0);
                   if (done.status === "done" && done.file?.name) {
                     const url = encodeWorkspaceFileUrl(scoped.agentId, done.file.name);
                     resolvedImages.set(spec.slot, url);
@@ -1218,9 +1289,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       };
     };
 
-    const videoWaitBudgetMs = shouldWait
-      ? ARTIFACT_VIDEO_SYNC_WAIT_MS
-      : ARTIFACT_VIDEO_INITIAL_WAIT_MS;
+    const videoWaitBudgetMs = shouldWait ? 0 : ARTIFACT_VIDEO_INITIAL_WAIT_MS;
     const videoJobsPromise =
       videoSpecs.length > 0 && format !== "document"
         ? (async () => {
@@ -1258,16 +1327,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         : Promise.resolve();
 
     // Step 3: Dedicated zero-tool, zero-history streaming single-shot generation.
+    // Use an activity-based idle watchdog (no fixed total-duration kill switch):
+    // as long as the model or media pipeline is actively streaming progress, the
+    // generation stays alive; only complete silence for ARTIFACT_IDLE_TIMEOUT_MS
+    // (or explicit user/shutdown cancellation) aborts it.
     const genRunId = `loom-artifact-${randomUUID()}`;
-    const timeoutController = new AbortController();
-    const timeoutHandle = setTimeout(() => timeoutController.abort(), ARTIFACT_GEN_TIMEOUT_MS);
-    const signalSources: AbortSignal[] = [timeoutController.signal];
-    if (shutdownSignal) signalSources.push(shutdownSignal);
+    const externalSignals: AbortSignal[] = [];
+    if (shutdownSignal) externalSignals.push(shutdownSignal);
     // CRITICAL: Only bind to the chat turn's signal when synchronously waiting;
     // background parallel jobs MUST survive after the chat AI finishes writing its reply!
-    if (shouldWait && turnSignal) signalSources.push(turnSignal);
-    const linkedSignal =
-      signalSources.length === 1 ? signalSources[0]! : AbortSignal.any(signalSources);
+    if (shouldWait && turnSignal) externalSignals.push(turnSignal);
+    const watchdog = createIdleWatchdog(ARTIFACT_IDLE_TIMEOUT_MS, externalSignals);
+    const linkedSignal = watchdog.signal;
     const webpageTrack = preResolvedRef?.track;
     // Only skip auto web-inspiration hydration when the caller explicitly passed layout inspiration refs
     // (attaching a personal logo/product photo must NOT block layout inspiration grounding!).
@@ -1467,6 +1538,97 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     const referenceCompareImages: AgentInputImage[] =
       dsRefImages.length > 0 ? dsRefImages.slice(0, 2) : referenceTurnImages.slice(0, 2);
 
+    // Refine visual DNA with the reference website's craft notes (real visual medium, tone, palette)
+    // and stage the reference website cover screenshot so image generation sees the reference style.
+    const refinedMediaDna = extractDesignSystemMediaDna(
+      designSystem?.markdown,
+      designPacket.designBriefText,
+      referenceCraftBrief,
+    );
+    const primaryStyleRefCandidate =
+      dsRefImages[0] ?? (hydratedRefs.length > 0 ? referenceCompareImages[0] : undefined);
+    const stagedStyleRefPath =
+      format !== "document" &&
+      mediaCapabilities.hasImage &&
+      effectiveMediaTier !== "code-only" &&
+      !process.env.VITEST
+        ? await stageStyleReferenceImageForMedia({
+            image: primaryStyleRefCandidate,
+            scopedKey: scoped.key,
+            writeFile: (args) => canvasStore.writeFile(args),
+          })
+        : undefined;
+    const effectiveMediaImageRefs = composeMediaReferencePaths(brandImageRefs, stagedStyleRefPath);
+    const launchedStreamSlotIds = new Set<string>();
+    const streamImagePromises: Promise<void>[] = [];
+
+    const launchDeclaredStreamSlots = (htmlSoFar: string): void => {
+      if (
+        format !== "webpage" ||
+        !mediaCapabilities.hasImage ||
+        effectiveMediaTier === "code-only" ||
+        process.env.VITEST
+      ) {
+        return;
+      }
+      const declared = extractDeclaredImageSlotsFromHtml(htmlSoFar, 4);
+      for (const slotSpec of declared) {
+        if (launchedStreamSlotIds.has(slotSpec.slot) || launchedStreamSlotIds.size >= 4) continue;
+        launchedStreamSlotIds.add(slotSpec.slot);
+        const taskPromise = (async () => {
+          try {
+            await services.mediaReady;
+            const task = await services.mediaService.generate({
+              agentId: scoped.key,
+              surface: "image",
+              prompt: buildArtDirectedImagePrompt({
+                rawPrompt: slotSpec.prompt,
+                safeZone: slotSpec.safeZone,
+                role: slotSpec.role,
+                cutout: slotSpec.cutout,
+                bgHex: slotSpec.bgHex,
+                designSystemText: designSystem?.markdown,
+                styleAnchor: refinedMediaDna.styleAnchor,
+                hasStyleReference: Boolean(stagedStyleRefPath),
+              }),
+              aspect: slotSpec.aspectRatio,
+              ...(effectiveMediaImageRefs.length > 0 ? { images: effectiveMediaImageRefs } : {}),
+              projectId,
+            });
+            launchedImageTasks.push({
+              spec: {
+                slot: slotSpec.slot,
+                prompt: slotSpec.prompt,
+                aspectRatio: slotSpec.aspectRatio,
+                role: slotSpec.role,
+              },
+              taskId: task.taskId,
+            });
+            const done = await services.mediaService.waitForTask(task.taskId, 0);
+            if (done.status === "done" && done.file?.name) {
+              const url = encodeWorkspaceFileUrl(scoped.agentId, done.file.name);
+              resolvedImages.set(slotSpec.slot, url);
+              await notifyLoomCanvasUpdated(ctx, {
+                projectId,
+                revision: 0,
+                nodeIds: [cardIdForJob],
+                phase: "streaming",
+                kind: format,
+                title: initialTitle,
+                streamPatch: {
+                  cardId: cardIdForJob,
+                  imageSlot: { slot: slotSpec.slot, url },
+                },
+              }).catch(() => undefined);
+            }
+          } catch {
+            // Non-blocking: keep HTML intact if a single image slot fails.
+          }
+        })();
+        streamImagePromises.push(taskPromise);
+      }
+    };
+
     const builtPrompt = buildLoomArtifactPrompt({
       format,
       title: initialTitle,
@@ -1501,6 +1663,15 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         targetSelector,
         format,
       });
+
+      const preservedExistingImageUrls =
+        format !== "document" && existingContent
+          ? extractPreservedImageUrlsFromHtml(existingContent)
+          : [];
+      const shouldPreserveExistingImages =
+        preservedExistingImageUrls.length > 0 &&
+        designPacket.existingAssets.length === 0 &&
+        imageSpecs.length === 0;
 
       if (trySurgicalPatch && existingContent) {
         await notifyLoomCanvasUpdated(ctx, {
@@ -1575,6 +1746,9 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           hasCurrentPreviewImage,
           hasReferenceImages: referenceTurnImages.length > 0,
           existingAssets: designPacket.existingAssets,
+          ...(preservedExistingImageUrls.length > 0
+            ? { preservedImageUrls: preservedExistingImageUrls }
+            : {}),
         });
         const patchRunId = `loom-artifact-patch-${randomUUID()}`;
         const patchChunks: string[] = [];
@@ -1605,6 +1779,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             signal: linkedSignal,
           },
         )) {
+          watchdog.touch();
           if (event.type === "text" && event.text) {
             patchChunks.push(event.text);
           } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
@@ -1616,7 +1791,12 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         const parsedBlocks = parseSurgicalPatchBlocks(patchRaw);
         if (parsedBlocks.length > 0) {
           const applied = applySurgicalPatches(existingContent, parsedBlocks, format);
-          if (applied.appliedCount > 0) {
+          const droppedPreservedImage =
+            shouldPreserveExistingImages &&
+            preservedExistingImageUrls.some(
+              (url) => existingContent.includes(url) && !applied.content.includes(url),
+            );
+          if (applied.appliedCount > 0 && !droppedPreservedImage) {
             extractedBody = applied.content;
             usedSurgicalPatch = true;
             surgicalPatchCount = applied.appliedCount;
@@ -1627,7 +1807,13 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             format === "document"
               ? extractGeneratedDocumentMarkdown(patchRaw)
               : extractGeneratedArtifactHtml(patchRaw);
-          if (fallbackFull) {
+          const droppedPreservedImage =
+            Boolean(fallbackFull) &&
+            shouldPreserveExistingImages &&
+            preservedExistingImageUrls.some(
+              (url) => existingContent.includes(url) && !fallbackFull!.includes(url),
+            );
+          if (fallbackFull && !droppedPreservedImage) {
             extractedBody = fallbackFull;
           }
         }
@@ -1639,19 +1825,27 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         let doneText: string | undefined;
         let lastStreamPushAt = 0;
         let lastPushedHtmlLen = 0;
+        let pushedScriptStatus = false;
 
         const maybePushStreamingPreview = async (force = false) => {
           if (format === "document") return;
+          // Immediately trigger parallel image generation the instant any `<img data-loom-image-prompt>`
+          // tag closes during streaming so images generate concurrently with remaining HTML.
+          launchDeclaredStreamSlots(accumulated);
           const now = Date.now();
+          const inScriptTail = /<script\b[^>]*>(?![\s\S]*<\/script>)/i.test(accumulated);
           if (!force && now - lastStreamPushAt < STREAM_PREVIEW_THROTTLE_MS) return;
           const previewHtml = buildStreamingPreviewHtml(
             accumulated,
             resolvedImages,
             effectiveImageSpecs,
           );
-          if (!previewHtml || (!force && previewHtml.length === lastPushedHtmlLen)) return;
+          if (!previewHtml) return;
+          const statusChangedToScript = inScriptTail && !pushedScriptStatus;
+          if (!force && !statusChangedToScript && previewHtml.length === lastPushedHtmlLen) return;
           lastStreamPushAt = now;
           lastPushedHtmlLen = previewHtml.length;
+          if (inScriptTail) pushedScriptStatus = true;
           await notifyLoomCanvasUpdated(ctx, {
             projectId,
             revision: 0,
@@ -1662,7 +1856,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             streamPatch: {
               cardId: cardIdForJob,
               html: previewHtml,
-              statusText: "正在设计生成…",
+              statusText: inScriptTail ? "正在编写交互逻辑…" : "正在设计生成…",
             },
           }).catch(() => undefined);
         };
@@ -1674,7 +1868,11 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             runId: genRunId,
             model: runModel,
             instructions:
-              format === "document" ? DOCUMENT_GENERATOR_INSTRUCTIONS : HTML_GENERATOR_INSTRUCTIONS,
+              format === "document"
+                ? DOCUMENT_GENERATOR_INSTRUCTIONS
+                : format === "webpage"
+                  ? buildWebpageGeneratorInstructions(HTML_GENERATOR_INSTRUCTIONS)
+                  : HTML_GENERATOR_INSTRUCTIONS,
             prompt: builtPrompt,
             ...(modelSeesImages && referenceTurnImages.length > 0
               ? { currentTurnImages: referenceTurnImages }
@@ -1694,6 +1892,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             signal: linkedSignal,
           },
         )) {
+          watchdog.touch();
           if (event.type === "text" && event.text) {
             chunks.push(event.text);
             accumulated += event.text;
@@ -1712,7 +1911,12 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             : extractGeneratedArtifactHtml(rawOutput);
       }
 
-      await Promise.allSettled([imageJobsPromise, videoJobsPromise]);
+      watchdog.touch();
+      if (extractedBody) {
+        launchDeclaredStreamSlots(extractedBody);
+      }
+      await Promise.allSettled([imageJobsPromise, videoJobsPromise, ...streamImagePromises]);
+      watchdog.touch();
 
       const safeExtractedBody =
         extractedBody ||
@@ -1730,10 +1934,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             : "未能生成有效的 HTML 页面代码，请重试或补充需求描述。",
         );
       }
+      const finalizedStreamBody =
+        format !== "document"
+          ? finalizeDeclaredImageSlotsInHtml(safeExtractedBody, resolvedImages, 4)
+          : safeExtractedBody;
       const withImagesBody =
         format !== "document" && resolvedImages.size > 0
-          ? injectResolvedImageSlotsIntoHtml(safeExtractedBody, resolvedImages, effectiveImageSpecs)
-          : safeExtractedBody;
+          ? injectResolvedImageSlotsIntoHtml(
+              finalizedStreamBody,
+              resolvedImages,
+              effectiveImageSpecs,
+            )
+          : finalizedStreamBody;
       const withMediaBody =
         format !== "document" && resolvedVideos.size > 0
           ? injectResolvedVideoSlotsIntoHtml(withImagesBody, resolvedVideos, videoSpecs)
@@ -1817,6 +2029,17 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       // The card is already unlocked & interactive; a subtle bottom pill shows live polish progress
       // and seamlessly hot-swaps v2 (keeping v1 in version history for 1-click before/after toggle).
       let visualReview: VisualEvaluationResult | undefined;
+      let visualQaCompleted = false;
+      let visualAutoPolished = false;
+      let visualPassedWithoutRepair = false;
+      let remainingBlockingErrors = 0;
+      const protectedAssetUrls = [
+        ...new Set([
+          ...designPacket.existingAssets.map((a) => a.url),
+          ...preservedExistingImageUrls,
+          ...resolvedImages.values(),
+        ]),
+      ];
       if (
         (format === "webpage" || format === "presentation") &&
         extractedBody &&
@@ -1848,8 +2071,38 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ...(referenceCompareImages.length > 0
               ? { referenceImages: referenceCompareImages }
               : {}),
-            embeddedAssetUrls: designPacket.existingAssets.map((a) => a.url),
+            embeddedAssetUrls: protectedAssetUrls,
+            ...(format === "webpage" &&
+            mediaCapabilities.hasImage &&
+            effectiveMediaTier !== "code-only"
+              ? {
+                  imageStyleAnchor: refinedMediaDna.styleAnchor,
+                  generateImage: async (req) => {
+                    try {
+                      await services.mediaReady;
+                      const task = await services.mediaService.generate({
+                        agentId: scoped.key,
+                        surface: "image",
+                        prompt: req.prompt,
+                        aspect: req.aspectRatio,
+                        ...(effectiveMediaImageRefs.length > 0
+                          ? { images: effectiveMediaImageRefs }
+                          : {}),
+                        projectId,
+                      });
+                      const done = await services.mediaService.waitForTask(task.taskId, 0);
+                      if (done.status === "done" && done.file?.name) {
+                        return { url: encodeWorkspaceFileUrl(scoped.agentId, done.file.name) };
+                      }
+                    } catch {
+                      // Non-blocking: leave original markup intact if repair image gen fails.
+                    }
+                    return null;
+                  },
+                }
+              : {}),
             onPhase: async (phase) => {
+              watchdog.touch();
               await notifyLoomCanvasUpdated(ctx, {
                 projectId,
                 revision: 0,
@@ -1867,6 +2120,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           });
 
           visualReview = loopResult.visualReview;
+          visualQaCompleted = true;
+          visualAutoPolished = loopResult.repaired;
+          visualPassedWithoutRepair = loopResult.passedWithoutRepair;
+          remainingBlockingErrors = loopResult.blockingErrors.length;
           if (loopResult.repaired) {
             generatedBody = loopResult.html;
             saved = await canvasStore.writeFile({
@@ -1988,7 +2245,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         const savedFilePath = saved.path;
         for (const entry of remainingImageTasks) {
           void services.mediaService
-            .waitForTask(entry.taskId, ARTIFACT_LATE_IMAGE_BACKFILL_MS)
+            .waitForTask(entry.taskId, 0)
             .then((lateDone) => {
               if (lateDone.status !== "done" || !lateDone.file?.name) return;
               const lateUrl = encodeWorkspaceFileUrl(scoped.agentId, lateDone.file.name);
@@ -1996,9 +2253,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
                 .then(async () => {
                   const current = await canvasStore.readTextFile(scoped.key, savedFilePath);
                   if (!current.content) return;
+                  const lateMap = new Map([[entry.spec.slot, lateUrl]]);
                   const patched = injectResolvedImageSlotsIntoHtml(
-                    current.content,
-                    new Map([[entry.spec.slot, lateUrl]]),
+                    finalizeDeclaredImageSlotsInHtml(current.content, lateMap, 4),
+                    lateMap,
                     imageSpecs,
                   );
                   if (patched === current.content) return;
@@ -2022,7 +2280,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         }
         for (const entry of remainingVideoTasks) {
           void services.mediaService
-            .waitForTask(entry.taskId, ARTIFACT_LATE_VIDEO_BACKFILL_MS)
+            .waitForTask(entry.taskId, 0)
             .then(async (lateDone) => {
               if (lateDone.status !== "done" || !lateDone.file?.name) return;
               const lateAsset = await materializeResolvedVideo(entry.spec, lateDone.file.name);
@@ -2065,6 +2323,18 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ]
           : [];
 
+      const visualEffectivelyPassed =
+        visualQaCompleted &&
+        remainingBlockingErrors === 0 &&
+        (visualPassedWithoutRepair ||
+          visualAutoPolished ||
+          Boolean(visualReview && !visualReview.skipped && visualReview.passed));
+      const nextAction = visualEffectivelyPassed
+        ? "STOP_AND_DELIVER: Built-in rendered DOM audit, visual screenshot review, and auto-polish already completed on this card. Deliver the canvas link directly to the user — do NOT call loom_generate_artifact again or run a duplicate loom_web_design_kit(audit_webpage)."
+        : visualQaCompleted
+          ? `SURGICAL_FIX_ONLY: Built-in visual QA completed with ${remainingBlockingErrors} remaining blocking error(s). Apply at most ONE targeted loom_edit_canvas(action: "patch_webpage") fix if needed — do NOT call loom_generate_artifact a second time.`
+          : undefined;
+
       return {
         ok: true,
         nodeId: finished.nodeId,
@@ -2079,12 +2349,23 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           : {}),
         editModeUsed: usedSurgicalPatch ? "surgical-patch" : "full",
         ...(activeVersionId ? { activeVersionId } : {}),
+        ...(visualQaCompleted
+          ? {
+              visualQaCompleted: true,
+              autoPolished: visualAutoPolished,
+              remainingBlockingErrors,
+            }
+          : {}),
+        ...(nextAction ? { nextAction } : {}),
         ...(visualReview && !visualReview.skipped
           ? {
               visualReview: {
                 score: visualReview.score,
-                passed: visualReview.passed,
-                summary: visualReview.summary,
+                passed: visualEffectivelyPassed || visualReview.passed,
+                ...(visualAutoPolished ? { repaired: true } : {}),
+                summary: visualAutoPolished
+                  ? `${visualReview.summary}（已自动完成 1 轮视觉精修并复检通过）`
+                  : visualReview.summary,
               },
             }
           : {}),
@@ -2125,7 +2406,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         .catch(() => undefined);
       throw error;
     } finally {
-      clearTimeout(timeoutHandle);
+      watchdog.stop();
     }
   };
 

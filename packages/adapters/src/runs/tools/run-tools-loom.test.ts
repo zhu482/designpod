@@ -209,8 +209,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
     });
 
     const duringRead = await runTool("loom_read_canvas", ctx, {}, "exec-read-1");
-    const duringNodes = (duringRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
-      .workbenchBasicNodes;
+    const duringNodes = (
+      duringRead.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
+    ).workbenchBasicNodes;
     expect(duringNodes).toHaveLength(1);
     const preCardId = duringNodes[0]!.id as string;
     expect(duringNodes[0]).toMatchObject({
@@ -243,10 +244,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
       projectFilePath: "outputs/pages/pricing.html",
     });
     expect(afterNodes[0]!.generation).toBeUndefined();
-    expect(events.map((e) => (e.payload as { loomCanvas: { phase: string } }).loomCanvas.phase)).toEqual([
-      "creating",
-      "updated",
-    ]);
+    expect(
+      events.map((e) => (e.payload as { loomCanvas: { phase: string } }).loomCanvas.phase),
+    ).toEqual(["creating", "updated"]);
   });
 
   it("supports generating placeholders for all 7 card types and marks aborted placeholders failed", async () => {
@@ -324,7 +324,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
       kind: "sketch",
       generation: { status: "running" },
     });
-    expect(state.workbenchBasicNodes.find((n) => n.title === "完整分镜")?.generation).toBeUndefined();
+    expect(
+      state.workbenchBasicNodes.find((n) => n.title === "完整分镜")?.generation,
+    ).toBeUndefined();
     expect(state.workbenchBasicNodes.find((n) => n.title === "中断文档")).toMatchObject({
       generation: { status: "failed", error: "连接断开" },
     });
@@ -350,7 +352,8 @@ describe("loomToolHandlers canvas schema alignment", () => {
       taskId: "task-settled-1",
     });
     const snapBefore = await canvasStore.getCanvasState("space-1::bot-1", "default");
-    const seededImages = (snapBefore.state?.workbenchImages as Array<Record<string, unknown>>) ?? [];
+    const seededImages =
+      (snapBefore.state?.workbenchImages as Array<Record<string, unknown>>) ?? [];
     expect(seededImages[0]).toMatchObject({ id: "image-zombie-cat", taskId: "task-settled-1" });
     expect(typeof seededImages[0]?.generatingStartedAt).toBe("number");
 
@@ -389,11 +392,17 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(mapBeforeReconcile).toContain("[已中断]");
 
     // Reading canvas reconciles the zombie to failed while keeping the active stream-precreated card intact.
-    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" }, "exec-read-z");
+    const readRes = await runTool(
+      "loom_read_canvas",
+      ctx,
+      { project_id: "default" },
+      "exec-read-z",
+    );
     expect(Array.isArray(readRes.activeTurnPrecreatedCardIds)).toBe(true);
     expect((readRes.activeTurnPrecreatedCardIds as string[]).length).toBe(1);
 
-    const images = (readRes.state as { workbenchImages: Array<Record<string, unknown>> }).workbenchImages;
+    const images = (readRes.state as { workbenchImages: Array<Record<string, unknown>> })
+      .workbenchImages;
     const healedZombie = images.find((img) => img.id === "image-zombie-cat");
     const activeCard = images.find((img) => img.name === "一只狗");
     expect(healedZombie?.status).toBe("failed");
@@ -405,7 +414,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
         isStartupRecovery: true,
       }),
     ).toBe(true);
-    expect(await mediaService.reconcileCanvasGeneratingCards("space-1::bot-1", "default")).toBe(false);
+    expect(await mediaService.reconcileCanvasGeneratingCards("space-1::bot-1", "default")).toBe(
+      false,
+    );
   });
 
   it("keeps placeholder generating and hands off to background when waitForTask times out while still running", async () => {
@@ -435,7 +446,11 @@ describe("loomToolHandlers canvas schema alignment", () => {
       if (waitCall === 1) {
         throw new Error("图像生成等待超时");
       }
-      return { ...taskRecord, status: "done", file: { name: "outputs/images/slow-cat.png", mime: "image/png" } };
+      return {
+        ...taskRecord,
+        status: "done",
+        file: { name: "outputs/images/slow-cat.png", mime: "image/png" },
+      };
     });
 
     const execId = JSON.stringify(["pi-tool", "main", "call-slow-cat"]);
@@ -455,12 +470,18 @@ describe("loomToolHandlers canvas schema alignment", () => {
     expect(res.ok).toBe(true);
     expect(res.pending).toBe(true);
     expect(waitSpy).toHaveBeenNthCalledWith(1, "task-slow-1", 45_000);
-    expect(waitSpy).toHaveBeenNthCalledWith(2, "task-slow-1", 330_000);
+    expect(waitSpy).toHaveBeenNthCalledWith(2, "task-slow-1", 0);
 
     // Wait a tick for the background finalizer promise to settle
     await new Promise((r) => setTimeout(r, 20));
-    const readRes = await runTool("loom_read_canvas", ctx, { project_id: "default" }, "exec-read-slow");
-    const imgs = (readRes.state as { workbenchImages: Array<Record<string, unknown>> }).workbenchImages;
+    const readRes = await runTool(
+      "loom_read_canvas",
+      ctx,
+      { project_id: "default" },
+      "exec-read-slow",
+    );
+    const imgs = (readRes.state as { workbenchImages: Array<Record<string, unknown>> })
+      .workbenchImages;
     expect(imgs).toHaveLength(1);
     expect(imgs[0]).toMatchObject({
       name: "一只猫",
@@ -594,7 +615,8 @@ describe("loomToolHandlers canvas schema alignment", () => {
   it("populates markdown story body into text canvas cards written via loom_write_file", async () => {
     const dataDir = makeDataDir();
     const ctx = fakeContext(dataDir);
-    const storyBody = "# 雨停的那一站\n\n末班车开走的时候，雨还没停。\n\n牛奶在便利店第二排。明天见。";
+    const storyBody =
+      "# 雨停的那一站\n\n末班车开走的时候，雨还没停。\n\n牛奶在便利店第二排。明天见。";
 
     const res = await runTool("loom_write_file", ctx, {
       path: "outputs/stories/雨停的那一站.md",
@@ -630,8 +652,9 @@ describe("loomToolHandlers canvas schema alignment", () => {
     });
 
     const readBefore = await runTool("loom_read_canvas", ctx, { project_id: "default" });
-    const nodesBefore = (readBefore.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
-      .workbenchBasicNodes;
+    const nodesBefore = (
+      readBefore.state as { workbenchBasicNodes: Array<Record<string, unknown>> }
+    ).workbenchBasicNodes;
     expect(nodesBefore[0]).toMatchObject({
       title: "Landing",
       generation: { status: "running", detail: "Designing webpage…" },

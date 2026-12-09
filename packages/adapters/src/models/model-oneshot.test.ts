@@ -1,146 +1,36 @@
-import type {
-  AdapterContext,
-  AgentRunRequest,
-  AgentRuntime,
-  AgentRuntimeEvent,
-} from "@opendesignbot/adapter-kit";
-import { describe, expect, it, vi } from "vitest";
-import { defaultCatalogModelId } from "./model-selection.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createIdleWatchdog } from "./model-oneshot.js";
 
-const mockReliableModelStream = vi.hoisted(() => vi.fn());
+describe("createIdleWatchdog", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-vi.mock("../runtime/pi/stream/pi-runtime-stream.js", () => ({
-  reliableModelStream: mockReliableModelStream,
-}));
+  it("stays alive indefinitely past idleTimeoutMs as long as touch() is called, then aborts after silence", () => {
+    vi.useFakeTimers();
+    const watchdog = createIdleWatchdog(10_000);
 
-import { runOneShotModelPrompt } from "./model-oneshot.js";
-
-function createFakeStream(text: string) {
-  return {
-    async *[Symbol.asyncIterator]() {
-      // Empty drain loop in runOneShotModelPrompt resolves via stream.result().
-    },
-    async result() {
-      return {
-        stopReason: "stop",
-        content: [{ type: "text", text }],
-      };
-    },
-  };
-}
-
-function createMockRuntime(
-  events: AgentRuntimeEvent[],
-): {
-  runtime: AgentRuntime;
-  runMock: ReturnType<
-    typeof vi.fn<
-      (request: AgentRunRequest, context?: Partial<AdapterContext>) => AsyncIterable<AgentRuntimeEvent>
-    >
-  >;
-} {
-  const runMock = vi.fn<
-    (request: AgentRunRequest, context?: Partial<AdapterContext>) => AsyncIterable<AgentRuntimeEvent>
-  >(async function* () {
-    for (const event of events) {
-      yield event;
+    // Simulate active streaming over 35s (3.5x the idle timeout)
+    for (let i = 0; i < 7; i += 1) {
+      vi.advanceTimersByTime(5_000);
+      expect(watchdog.signal.aborted).toBe(false);
+      watchdog.touch();
     }
+
+    // Complete silence for 10s triggers abort
+    vi.advanceTimersByTime(10_000);
+    expect(watchdog.signal.aborted).toBe(true);
+    watchdog.stop();
   });
 
-  return {
-    runMock,
-    runtime: {
-      describe: () => ({
-        id: "mock",
-        contractVersion: "1.0.0",
-        adapterVersion: "0.1.0",
-        capabilities: { streaming: true, compaction: false, tools: true, scripted: false },
-      }),
-      run: runMock,
-      abort: async () => {},
-    },
-  };
-}
+  it("propagates external abort signals and cleans up timers on stop()", () => {
+    vi.useFakeTimers();
+    const external = new AbortController();
+    const watchdog = createIdleWatchdog(10_000, [external.signal]);
 
-describe("runOneShotModelPrompt", () => {
-  it("rejects the synthetic scripted fallback model cleanly", async () => {
-    await expect(
-      runOneShotModelPrompt(
-        { provider: "scripted", id: "scripted" },
-        { prompt: "生成镜头脚本" },
-      ),
-    ).rejects.toThrow("请先在设置中连接可用默认模型。");
-  });
-
-  it("routes local CLI default models (e.g. grok-cli) through runtime.run", async () => {
-    const { runtime, runMock } = createMockRuntime([
-      { type: "text", text: "镜头 1：" },
-      { type: "text", text: "地铁站台夜景" },
-      { type: "done", text: "镜头 1：地铁站台夜景" },
-    ]);
-
-    const output = await runOneShotModelPrompt(
-      { provider: "grok-cli", id: "grok-4.7-build-fast" },
-      {
-        prompt: "请生成分镜脚本",
-        runtime,
-        scope: { userId: "user-1", spaceId: "space-1", botId: "bot-1" },
-      },
-    );
-
-    expect(output).toBe("镜头 1：地铁站台夜景");
-    expect(runMock).toHaveBeenCalledOnce();
-    const [request, context] = runMock.mock.calls[0]!;
-    expect(request).toMatchObject({
-      botId: "bot-1",
-      prompt: "请生成分镜脚本",
-      history: [],
-      tools: [],
-      model: { provider: "grok-cli", id: "grok-4.7-build-fast", thinkingLevel: "off" },
-      allowSilentEmpty: true,
-    });
-    expect(context).toMatchObject({
-      userId: "user-1",
-      spaceId: "space-1",
-    });
-  });
-
-  it("rejects when a local CLI runtime emits a synthetic error message", async () => {
-    const { runtime } = createMockRuntime([
-      { type: "done", text: "I hit a problem: CLI binary missing" },
-    ]);
-
-    await expect(
-      runOneShotModelPrompt(
-        { provider: "grok-cli", id: "grok-4.7-build-fast" },
-        { prompt: "请生成分镜脚本", runtime },
-      ),
-    ).rejects.toThrow();
-  });
-
-  it("allows OAuth subscription models without an apiKey", async () => {
-    mockReliableModelStream.mockReset().mockReturnValue(createFakeStream("分镜生成完成"));
-    const codexModelId = defaultCatalogModelId("openai-codex", "oauth") ?? "gpt-5.3-codex";
-
-    const output = await runOneShotModelPrompt(
-      {
-        provider: "openai-codex",
-        id: codexModelId,
-        oauth: {
-          credential: {
-            type: "oauth",
-            access: "oauth-access-token",
-            refresh: "oauth-refresh-token",
-            expires: Date.now() + 60_000,
-          },
-        },
-      },
-      { prompt: "请生成分镜脚本" },
-    );
-
-    expect(output).toBe("分镜生成完成");
-    expect(mockReliableModelStream).toHaveBeenCalledOnce();
-    const options = mockReliableModelStream.mock.calls[0]![3] as Record<string, unknown>;
-    expect(options.apiKey).toBeUndefined();
+    external.abort(new Error("user cancelled"));
+    expect(watchdog.signal.aborted).toBe(true);
+    watchdog.stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

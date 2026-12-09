@@ -46,11 +46,27 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function overlapsWithGap(candidate: CanvasRect, occupied: CanvasRect, gap: number) {
-  return candidate.x < occupied.x + occupied.width + gap
-    && candidate.x + candidate.width + gap > occupied.x
-    && candidate.y < occupied.y + occupied.height + gap
-    && candidate.y + candidate.height + gap > occupied.y;
+function overlapsWithGap(
+  candidate: CanvasRect,
+  occupied: CanvasRect,
+  gapX: number,
+  gapY: number = gapX,
+) {
+  return candidate.x < occupied.x + occupied.width + gapX
+    && candidate.x + candidate.width + gapX > occupied.x
+    && candidate.y < occupied.y + occupied.height + gapY
+    && candidate.y + candidate.height + gapY > occupied.y;
+}
+
+export function isCardInsideViewportBounds(
+  pos: { x: number; y: number },
+  width: number,
+  height: number,
+  bounds: CanvasViewportBounds,
+): boolean {
+  const cx = pos.x + width / 2;
+  const cy = pos.y + height / 2;
+  return cx >= bounds.left && cx <= bounds.right && cy >= bounds.top && cy <= bounds.bottom;
 }
 
 /**
@@ -89,8 +105,13 @@ export function focusedNodeViewport({
 }
 
 /**
- * Finds a free top-left position without allowing a newly created card to
- * drift outside the user's current canvas viewport.
+ * Finds a guaranteed non-overlapping top-left position for a newly created card.
+ *
+ * Phase 1: Prefers open space inside the user's current canvas viewport (center,
+ *   edge-snapped slots beside visible cards, and an outward spiral).
+ * Phase 2: When the viewport is packed wall-to-wall with cards, expands cleanly
+ *   outside the crowded visible cluster (to its right, then below, then outward)
+ *   so new cards NEVER get dropped on top of an existing pile of cards.
  */
 export function placeCardInViewport({
   bounds,
@@ -98,41 +119,141 @@ export function placeCardInViewport({
   width,
   height,
   occupied,
-  gap = 24,
+  gap = 32,
 }: ViewportCardPlacementInput) {
-  const minX = bounds.left;
-  const minY = bounds.top;
-  const maxX = Math.max(minX, bounds.right - width);
-  const maxY = Math.max(minY, bounds.bottom - height);
+  const gapX = Math.max(16, Math.round(gap));
+  const gapY = Math.max(gapX, 44); // leave breathing room for floating card headers
+  const minX = Math.round(bounds.left);
+  const minY = Math.round(bounds.top);
+  const maxX = Math.max(minX, Math.round(bounds.right - width));
+  const maxY = Math.max(minY, Math.round(bounds.bottom - height));
   const origin = {
-    x: clamp(center.x - width / 2, minX, maxX),
-    y: clamp(center.y - height / 2, minY, maxY),
+    x: Math.round(clamp(center.x - width / 2, minX, maxX)),
+    y: Math.round(clamp(center.y - height / 2, minY, maxY)),
   };
 
-  const STEP = 48;
-  const MAX_RINGS = 24;
+  const isFree = (x: number, y: number): boolean => {
+    const candidate = { x, y, width, height };
+    return !occupied.some((rect) => overlapsWithGap(candidate, rect, gapX, gapY));
+  };
+
+  // Fast path: viewport center is completely clear.
+  if (isFree(origin.x, origin.y)) {
+    return origin;
+  }
+
+  // Phase 1: Search inside viewport bounds — first try edge-snapped slots beside
+  // visible obstacles (finds crisp gaps cleanly), then an outward spiral.
+  const visibleObstacles = occupied.filter(
+    (rect) =>
+      rect.x + rect.width >= bounds.left &&
+      rect.x <= bounds.right &&
+      rect.y + rect.height >= bounds.top &&
+      rect.y <= bounds.bottom,
+  );
+
   const seen = new Set<string>();
-  const candidates: Array<{ x: number; y: number }> = [];
-  const addCandidate = (x: number, y: number) => {
-    const next = { x: clamp(x, minX, maxX), y: clamp(y, minY, maxY) };
+  const inViewCandidates: Array<{ x: number; y: number }> = [];
+  const addInViewCandidate = (rawX: number, rawY: number) => {
+    const next = {
+      x: Math.round(clamp(rawX, minX, maxX)),
+      y: Math.round(clamp(rawY, minY, maxY)),
+    };
     const key = `${next.x}:${next.y}`;
     if (seen.has(key)) return;
     seen.add(key);
-    candidates.push(next);
+    inViewCandidates.push(next);
   };
 
-  addCandidate(origin.x, origin.y);
+  // Edge-snapped candidates right beside visible cards, sorted closest to center.
+  const snapped: Array<{ x: number; y: number; distSq: number }> = [];
+  for (const rect of visibleObstacles) {
+    const probes: Array<[number, number]> = [
+      [rect.x + rect.width + gapX, rect.y],
+      [rect.x - width - gapX, rect.y],
+      [rect.x, rect.y + rect.height + gapY],
+      [rect.x, rect.y - height - gapY],
+    ];
+    for (const [px, py] of probes) {
+      if (px < minX || px > maxX || py < minY || py > maxY) continue;
+      const dx = px - origin.x;
+      const dy = py - origin.y;
+      snapped.push({ x: Math.round(px), y: Math.round(py), distSq: dx * dx + dy * dy });
+    }
+  }
+  snapped.sort((a, b) => a.distSq - b.distSq);
+  for (const pt of snapped) addInViewCandidate(pt.x, pt.y);
+
+  const step = Math.max(40, Math.min(64, Math.round(Math.min(width, height) / 4)));
+  const MAX_RINGS = 24;
   for (let ring = 1; ring <= MAX_RINGS; ring += 1) {
     for (let offset = -ring; offset <= ring; offset += 1) {
-      addCandidate(origin.x + offset * STEP, origin.y - ring * STEP);
-      addCandidate(origin.x + offset * STEP, origin.y + ring * STEP);
-      addCandidate(origin.x - ring * STEP, origin.y + offset * STEP);
-      addCandidate(origin.x + ring * STEP, origin.y + offset * STEP);
+      addInViewCandidate(origin.x + offset * step, origin.y - ring * step);
+      addInViewCandidate(origin.x + offset * step, origin.y + ring * step);
+      addInViewCandidate(origin.x - ring * step, origin.y + offset * step);
+      addInViewCandidate(origin.x + ring * step, origin.y + offset * step);
     }
   }
 
-  return candidates.find(position => {
-    const candidate = { ...position, width, height };
-    return !occupied.some(rect => overlapsWithGap(candidate, rect, gap));
-  }) ?? origin;
+  const inViewHit = inViewCandidates.find((pos) => isFree(pos.x, pos.y));
+  if (inViewHit) return inViewHit;
+
+  // Phase 2: Viewport is full — NEVER drop on top of the existing card pile.
+  // Anchor neatly to the right of the crowded visible cluster first, then below,
+  // stepping past any off-screen obstacles until guaranteed collision-free.
+  const cluster = visibleObstacles.length > 0 ? visibleObstacles : occupied;
+  const clusterRight = cluster.reduce(
+    (max, r) => Math.max(max, Math.round(r.x + r.width)),
+    Math.round(bounds.right),
+  );
+  const clusterTop = cluster.reduce(
+    (min, r) => Math.min(min, Math.round(r.y)),
+    minY,
+  );
+  const clusterBottom = cluster.reduce(
+    (max, r) => Math.max(max, Math.round(r.y + r.height)),
+    Math.round(bounds.bottom),
+  );
+  const clusterLeft = cluster.reduce(
+    (min, r) => Math.min(min, Math.round(r.x)),
+    minX,
+  );
+
+  // 2a. Column immediately to the right of the visible cluster (top-aligned with cluster/viewport)
+  const rightStartX = clusterRight + Math.max(gapX, 48);
+  const rightAnchorY = Math.max(minY, clusterTop);
+  for (let col = 0; col < 16; col += 1) {
+    const cx = rightStartX + col * (width + gapX);
+    let cy = rightAnchorY;
+    for (let row = 0; row < 6; row += 1) {
+      if (isFree(cx, cy)) return { x: cx, y: cy };
+      const blocker = occupied.find((rect) =>
+        overlapsWithGap({ x: cx, y: cy, width, height }, rect, gapX, gapY),
+      );
+      if (!blocker) return { x: cx, y: cy };
+      cy = Math.max(cy + height + gapY, Math.round(blocker.y + blocker.height + gapY));
+    }
+  }
+
+  // 2b. Row immediately below the visible cluster
+  const belowStartY = clusterBottom + Math.max(gapY, 48);
+  for (let row = 0; row < 16; row += 1) {
+    const cy = belowStartY + row * (height + gapY);
+    let cx = Math.max(minX, clusterLeft);
+    for (let col = 0; col < 8; col += 1) {
+      if (isFree(cx, cy)) return { x: cx, y: cy };
+      const blocker = occupied.find((rect) =>
+        overlapsWithGap({ x: cx, y: cy, width, height }, rect, gapX, gapY),
+      );
+      if (!blocker) return { x: cx, y: cy };
+      cx = Math.max(cx + width + gapX, Math.round(blocker.x + blocker.width + gapX));
+    }
+  }
+
+  // 2c. Absolute guaranteed fallback: strictly past the global rightmost obstacle
+  const globalMaxRight = occupied.reduce(
+    (max, r) => Math.max(max, Math.round(r.x + r.width)),
+    origin.x,
+  );
+  return { x: globalMaxRight + Math.max(gapX, 48), y: rightAnchorY };
 }

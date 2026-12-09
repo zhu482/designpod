@@ -33,6 +33,8 @@ export interface CanvasChildPlacementScene {
   readonly storyboardGalleries?: readonly CanvasGroupBoundsLike[];
   readonly drafts?: Readonly<Record<string, Pick<TaskDraft, "imageRatio" | "imageRatios"> | undefined>>;
   readonly videoSize?: { readonly width: number; readonly height: number };
+  /** Real DOM-measured node dimensions from ReactFlow, when available. */
+  readonly measuredSizes?: ReadonlyMap<string, { readonly width: number; readonly height: number }>;
 }
 
 function isVisualRatioKey(value: unknown): value is keyof typeof VISUAL_NODE_SIZE {
@@ -169,10 +171,18 @@ export function collectVisibleCanvasObstacles(
   const ignoreIds = options?.ignoreIds;
   const rects: CanvasRect[] = [];
 
+  const resolveMeasured = (id: string, fallbackW: number, fallbackH: number) => {
+    const m = scene.measuredSizes?.get(id);
+    const w = m && Number.isFinite(m.width) && m.width > 0 ? Math.max(fallbackW, Math.round(m.width)) : fallbackW;
+    const h = m && Number.isFinite(m.height) && m.height > 0 ? Math.max(fallbackH, Math.round(m.height)) : fallbackH;
+    return { width: w, height: h };
+  };
+
   for (const instance of scene.instances) {
     if (instance.kind === "plan") continue;
     if (ignoreIds?.has(instance.id)) continue;
-    const size = resolveVisualInstanceSize(instance, scene.images, scene.drafts);
+    const base = resolveVisualInstanceSize(instance, scene.images, scene.drafts);
+    const size = resolveMeasured(instance.id, base.width, base.height);
     rects.push({
       x: instance.x,
       y: instance.y,
@@ -184,7 +194,8 @@ export function collectVisibleCanvasObstacles(
   for (const image of scene.images) {
     if (image.embeddedInSource || image.groupId) continue;
     if (ignoreIds?.has(image.id)) continue;
-    const size = getImageDisplaySize(image.naturalWidth, image.naturalHeight);
+    const base = getImageDisplaySize(image.naturalWidth, image.naturalHeight);
+    const size = resolveMeasured(image.id, base.width, base.height);
     rects.push({
       x: image.x,
       y: image.y,
@@ -200,11 +211,14 @@ export function collectVisibleCanvasObstacles(
         ? { width: scene.videoSize.width, height: scene.videoSize.height }
         : undefined,
     });
+    const baseW = Math.max(120, node.width || fallback.width);
+    const baseH = Math.max(80, node.height || fallback.height);
+    const size = resolveMeasured(node.id, baseW, baseH);
     rects.push({
       x: node.x,
       y: node.y,
-      width: Math.max(120, node.width || fallback.width),
-      height: Math.max(80, node.height || fallback.height),
+      width: size.width,
+      height: size.height,
     });
   }
 

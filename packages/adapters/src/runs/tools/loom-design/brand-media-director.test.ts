@@ -19,7 +19,28 @@ describe("brand-media-director", () => {
     expect(dna.accentHexes).toContain("#D4AF37");
     expect(dna.styleAnchor).toContain("#D4AF37");
     expect(dna.styleAnchor).toContain("never fake flat cutout");
-    expect(dna.styleAnchor).toContain("no generic 3D glass spheres");
+    expect(dna.styleAnchor).toContain("no cliché glowing neon brains");
+  });
+
+  it("respects DESIGN.md visual medium (3D / illustration / product-studio) without forcing film photography", () => {
+    const renderDna = extractDesignSystemMediaDna(`
+# Raycast 3D Dark
+- Background: #090A0F
+- hero_medium: Sculptural 3D render with brushed metal & smoked glass
+    `);
+    expect(renderDna.visualMedium).toBe("3d-render");
+    expect(renderDna.styleAnchor).toContain("studio 3D art direction");
+    expect(renderDna.styleAnchor).not.toContain("zero CGI/3D render");
+    expect(renderDna.styleAnchor).not.toContain("medium-format editorial camera");
+
+    const illustDna = extractDesignSystemMediaDna(`
+# Paper Studio
+- Background: #FBF8F3
+- 视觉介质: 现代出版物插画与版画质感 (risograph editorial illustration)
+    `);
+    expect(illustDna.visualMedium).toBe("illustration");
+    expect(illustDna.styleAnchor).toContain("editorial illustration");
+    expect(illustDna.styleAnchor).not.toContain("medium-format editorial camera");
   });
 
   it("prioritizes non-logo product photos over logos when collecting reference paths", () => {
@@ -67,8 +88,23 @@ describe("brand-media-director", () => {
     expect(planned).toHaveLength(2);
     expect(planned[0]?.slot).toBe("hero-visual");
     expect(planned[0]?.prompt).toContain("#B85D3B");
-    expect(planned[0]?.prompt).toContain("natural daylight physical environment");
+    expect(planned[0]?.prompt).toContain("harmonized light-surface visual environment");
     expect(planned[1]?.slot).toBe("feature-visual");
+
+    // Skips blind pre-planning when streaming HTML-declared slots are enabled for webpages
+    const skippedForHtmlDeclared = planBrandCoherentImageSpecs({
+      format: "webpage",
+      prompt: "做一个精品手冲咖啡品牌官网首页",
+      title: "慢屿咖啡",
+      explicitSpecs: [],
+      existingAssets: [],
+      hasImageProvider: true,
+      effectiveMediaTier: "image-only",
+      isRevision: false,
+      preferHtmlDeclaredSlots: true,
+      dna,
+    });
+    expect(skippedForHtmlDeclared).toHaveLength(0);
 
     // Skips auto-planning when real product photo is already attached
     const skippedWithAsset = planBrandCoherentImageSpecs({

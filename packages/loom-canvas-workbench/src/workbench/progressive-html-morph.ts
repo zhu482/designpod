@@ -56,20 +56,47 @@ export const PROGRESSIVE_IFRAME_SHELL_HTML = `<!DOCTYPE html>
     [data-loom-grow="1"] {
       animation: __loomGrowIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]) {
+    /* Streaming-only visibility guard: scripts are stripped mid-stream, so keep scroll-reveal
+       blocks visible immediately instead of leaving below-the-fold sections stuck at opacity: 0. */
+    [data-reveal],
+    [data-aos],
+    [data-scroll],
+    .reveal,
+    .reveal-up,
+    .reveal-item,
+    .fade-up,
+    .fade-in,
+    .scroll-reveal,
+    .animate-on-scroll,
+    .stagger-item {
+      opacity: 1 !important;
+      transform: none !important;
+      visibility: visible !important;
+    }
+    [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]),
+    img[data-loom-img-slot]:not([src]),
+    img[data-loom-img-slot][src=""],
+    img[data-loom-image-prompt]:not([src]),
+    img[data-loom-image-prompt][src=""] {
       position: relative;
+      display: block;
+      min-height: 180px;
       overflow: hidden;
+      color: transparent;
       background: linear-gradient(110deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.34) 50%, rgba(148, 163, 184, 0.16) 75%) !important;
       background-size: 220% 100% !important;
       animation: __loomSlotShimmer 1.65s ease-in-out infinite !important;
     }
-    [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"] {
+    [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"],
+    img[data-loom-img-loaded="true"] {
       animation: __loomGrowIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @media (prefers-reduced-motion: reduce) {
       [data-loom-grow="1"],
       [data-loom-img-slot]:not([data-loom-img-loaded="true"]),
-      [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"] {
+      img[data-loom-image-prompt]:not([src]),
+      [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"],
+      img[data-loom-img-loaded="true"] {
         animation: none !important;
       }
     }
@@ -93,14 +120,37 @@ function ensureProgressiveBaseStyle(doc: Document): void {
       100% { background-position: 200% 0; }
     }
     [data-loom-grow="1"] { animation: __loomGrowIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-    [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]) {
+    [data-reveal],
+    [data-aos],
+    [data-scroll],
+    .reveal,
+    .reveal-up,
+    .reveal-item,
+    .fade-up,
+    .fade-in,
+    .scroll-reveal,
+    .animate-on-scroll,
+    .stagger-item {
+      opacity: 1 !important;
+      transform: none !important;
+      visibility: visible !important;
+    }
+    [data-loom-img-slot]:empty:not([data-loom-img-loaded="true"]),
+    img[data-loom-img-slot]:not([src]),
+    img[data-loom-img-slot][src=""],
+    img[data-loom-image-prompt]:not([src]),
+    img[data-loom-image-prompt][src=""] {
       position: relative;
+      display: block;
+      min-height: 180px;
       overflow: hidden;
+      color: transparent;
       background: linear-gradient(110deg, rgba(148, 163, 184, 0.16) 25%, rgba(148, 163, 184, 0.34) 50%, rgba(148, 163, 184, 0.16) 75%) !important;
       background-size: 220% 100% !important;
       animation: __loomSlotShimmer 1.65s ease-in-out infinite !important;
     }
-    [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"] {
+    [data-loom-img-loaded="true"] > img[data-loom-slot-img="1"],
+    img[data-loom-img-loaded="true"] {
       animation: __loomGrowIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
   `;
@@ -262,6 +312,7 @@ export function morphProgressiveDocument(
             oldNode.getAttribute("data-loom-img-loaded") === "true" &&
             newNode.nodeType === 1 &&
             (newNode as Element).hasAttribute("data-loom-img-slot") &&
+            !(newNode as Element).getAttribute("src") &&
             !(newNode as Element).querySelector("img[src]")
           ) {
             return false;

@@ -15,6 +15,8 @@ import {
   auditAiSlopSignals,
   formatHydratedReferencePromptBlock,
   hydrateInspirationReferences,
+  loadHtmlCraftCoreDirective,
+  loadOptionalWebCraftAddons,
   postProcessGeneratedWebpageHtml,
   resolveMotionRecipe,
   retrieveWebDesignReference,
@@ -247,12 +249,13 @@ export function buildBackgroundArtifactPrompt(input: {
           ]
         : [
             "输出形态：具备真实审美判断、清晰版式节奏与克制交互的响应式单页 HTML5 网页。",
-            [
-              "核心工艺底线：",
-              "1. 去 AI 模板化：严禁满屏雷同的 `rounded-2xl border` 圆角小卡片墙与僵尸首屏；善用非对称栅格、1px 细线、大留白与 `4.5×–8×` 标题正文反差，首屏只留 1 个主行动按钮。",
-              "2. 克制视觉纪律：中文主标题用 `400/500` 纯色主文字（禁渐变文字、蓝紫渐变、霓虹阴影、科幻眉标、脉冲圆点、Emoji 及虚构 99.9%/10,000+）；全页锁 2 个字重 + 1 条缓动曲线；正文对比度 ≥ `4.5:1`（禁浅底白字）；纯代码无图模式下禁简笔画 SVG 冒充建筑/人物/摄影。",
-              '3. 字体与图标：使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)` 与 `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>`；390px 移动端真重排、0px 横向溢出。',
-            ].join("\n"),
+            loadHtmlCraftCoreDirective() ??
+              [
+                "核心工艺底线：",
+                "1. 去 AI 模板化：严禁满屏雷同的 `rounded-2xl border` 圆角小卡片墙与僵尸首屏；善用非对称栅格、留白与 `3.5×–5×` 标题正文反差，首屏只留 1 个主行动按钮。",
+                "2. 克制视觉纪律：中文主标题用 `400/500` 纯色主文字（禁渐变文字、蓝紫渐变、霓虹阴影、科幻眉标、脉冲圆点、Emoji 及虚构 99.9%/10,000+）；严禁 >120px 或 ≥8 图元的手绘大尺寸 SVG。",
+                '3. 字体与图标：使用 `var(--loom-font-display)` / `var(--loom-font-body)` / `var(--loom-font-mono)` 与 `<i data-loom-icon="lucide:arrow-up-right" data-size="18" data-stroke="1.5"></i>`；390px 移动端真重排、0px 横向溢出。',
+              ].join("\n"),
           ];
 
   const refBlock = refResolution
@@ -275,6 +278,9 @@ export function buildBackgroundArtifactPrompt(input: {
       })
     : undefined;
 
+  const optionalCraftAddons =
+    input.format === "html" ? loadOptionalWebCraftAddons(input.prompt) : undefined;
+
   const sections = [
     "[后台静默产物生成指令]",
     `目标产物路径（仅作画布上下文参考）：${input.outputPath}`,
@@ -285,6 +291,7 @@ export function buildBackgroundArtifactPrompt(input: {
     `用户创作与修改需求：\n${input.prompt.trim()}`,
     ...(refBlock ? [refBlock] : []),
     ...(routedMotion ? [routedMotion.promptBlock] : []),
+    ...(optionalCraftAddons ? [optionalCraftAddons] : []),
   ];
 
   if (hasExplicitL0DesignSystem && input.designSystem?.markdown?.trim()) {
@@ -812,7 +819,6 @@ export function mountLoomCanvasArtifactJobRoutes(
             agentId: isBotAgent ? cleanAgent : undefined,
             executionMode: isBotAgent ? "agent" : "model",
             maxTokens: format === "presentation" ? 16_000 : 12_000,
-            timeoutMs: 600_000,
           },
         );
 

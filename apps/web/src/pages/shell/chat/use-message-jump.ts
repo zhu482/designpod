@@ -29,6 +29,7 @@ export function useMessageJump({
   searchParams,
   setSearchParams,
   onOpenRoutine,
+  isVisible = true,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
   queries: SpaceQueries;
@@ -43,6 +44,7 @@ export function useMessageJump({
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
   onOpenRoutine?: (routineId: string) => void;
+  isVisible?: boolean;
 }) {
   const {
     snapshot,
@@ -190,6 +192,7 @@ export function useMessageJump({
   }, [transcript]);
 
   useLayoutEffect(() => {
+    if (!isVisible) return;
     const pin = pinnedAroundRef.current;
     if (inGroup) {
       if (!groupId || !snapshot || snapshot.groupId !== groupId) return;
@@ -204,9 +207,12 @@ export function useMessageJump({
     }
     const element = messageScroll.current;
     if (!element) return;
+    // When the transcript pane is hidden (e.g. contentVisibility: hidden in Canvas mode),
+    // scrollHeight/clientHeight can be 0; wait until visible layout exists before marking scrolled.
+    if (element.clientHeight === 0 && element.scrollHeight === 0) return;
     element.scrollTop = element.scrollHeight;
     initiallyScrolledThread.current = snapshot.threadId;
-  }, [active, groupId, inGroup, snapshot?.botId, snapshot?.groupId, snapshot?.threadId]);
+  }, [active, groupId, inGroup, isVisible, snapshot?.botId, snapshot?.groupId, snapshot?.threadId]);
 
   const jumpToMessageRef = useRef(jumpToMessage);
   jumpToMessageRef.current = jumpToMessage;

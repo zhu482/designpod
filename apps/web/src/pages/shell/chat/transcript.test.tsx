@@ -676,3 +676,33 @@ it("shows immediate working feedback while an optimistic pending user message is
   expect(status).not.toBeNull();
   expect(status?.textContent).toContain("Sending and connecting to model");
 });
+
+it("snaps back to the latest message when returning from canvas/overlays (isVisible: false -> true)", () => {
+  const initial = history();
+  render({ ...baseProps(initial), isVisible: false });
+  const { transcript, size, scrollTo } = measuredTranscript({});
+  size.content = 2_400;
+  transcript.scrollTop = 600;
+  scrollTo.mockClear();
+
+  render({ ...baseProps(initial), isVisible: true });
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 2_400, behavior: "auto" });
+});
+
+it("snaps to bottom when sending (followRequest increments) even if scrolled halfway up", () => {
+  const initial = history();
+  render(baseProps(initial));
+  const { transcript, size, scrollTo } = measuredTranscript({});
+  size.content = 3_000;
+  transcript.scrollTop = 800;
+  act(() => {
+    transcript.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -120 }));
+    transcript.dispatchEvent(new Event("scroll", { bubbles: true }));
+  });
+  scrollTo.mockClear();
+
+  const sent = [...initial, textMessage("m5", "user", "新消息")];
+  size.content = 3_200;
+  render({ ...baseProps(sent), followRequest: 1 });
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 3_200, behavior: "auto" });
+});

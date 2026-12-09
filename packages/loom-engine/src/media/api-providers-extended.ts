@@ -1,12 +1,12 @@
 import { createHmac } from "node:crypto";
-import {
-  getBaseCustomMediaProviderId,
-  isCustomMediaProviderId,
-  type LoomMediaModelSpec,
-  type LoomMediaReferenceMediaItem,
-  type LoomMediaVideoMode,
+import type {
+  LoomMediaModelSpec,
+  LoomMediaReferenceMediaItem,
+  LoomMediaVideoMode,
 } from "@loom/contracts/ipc";
-import { type DynamicRecord, isDynamicRecord } from "../fs-utils.js";
+import { getBaseCustomMediaProviderId, isCustomMediaProviderId } from "@loom/contracts/ipc";
+import type { DynamicRecord } from "../fs-utils.js";
+import { isDynamicRecord } from "../fs-utils.js";
 import { pickLoomText } from "../locale-utils.js";
 import type { ResolvedProviderCredentials } from "./config-store.js";
 import { resolveImageDimensions } from "./models.js";
@@ -70,8 +70,8 @@ export interface ApiMusicRenderRequest {
 }
 
 export const IMAGE_REQUEST_TIMEOUT_MS = 300_000;
-export const VIDEO_REQUEST_TIMEOUT_MS = 180_000;
-export const MUSIC_REQUEST_TIMEOUT_MS = 180_000;
+export const VIDEO_REQUEST_TIMEOUT_MS = 300_000;
+export const MUSIC_REQUEST_TIMEOUT_MS = 300_000;
 export const DEFAULT_POLL_INTERVAL_MS = 4_000;
 export const TEST_REQUEST_TIMEOUT_MS = 15_000;
 
@@ -86,8 +86,15 @@ export function truncate(text: string, maxLen: number): string {
 }
 
 export function sniffImageExt(bytes: Buffer): ".jpg" | ".png" | ".webp" {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return ".jpg";
-  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+    return ".jpg";
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
     return ".png";
   }
   if (
@@ -120,10 +127,22 @@ export function sniffAudioExt(bytes: Buffer): ".mp3" | ".wav" | ".flac" | ".ogg"
   ) {
     return ".wav";
   }
-  if (bytes.length >= 4 && bytes[0] === 0x66 && bytes[1] === 0x4c && bytes[2] === 0x61 && bytes[3] === 0x43) {
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x66 &&
+    bytes[1] === 0x4c &&
+    bytes[2] === 0x61 &&
+    bytes[3] === 0x43
+  ) {
     return ".flac";
   }
-  if (bytes.length >= 4 && bytes[0] === 0x4f && bytes[1] === 0x67 && bytes[2] === 0x67 && bytes[3] === 0x53) {
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x4f &&
+    bytes[1] === 0x67 &&
+    bytes[2] === 0x67 &&
+    bytes[3] === 0x53
+  ) {
     return ".ogg";
   }
   return ".mp3";
@@ -166,7 +185,10 @@ export function asRecordList(value: unknown): DynamicRecord[] {
   return Array.isArray(value) ? value.filter(isDynamicRecord) : [];
 }
 
-export function asDynamicRecordField(record: DynamicRecord | undefined, key: string): DynamicRecord | undefined {
+export function asDynamicRecordField(
+  record: DynamicRecord | undefined,
+  key: string,
+): DynamicRecord | undefined {
   if (!record) return undefined;
   const val = record[key];
   return isDynamicRecord(val) ? val : undefined;
@@ -235,9 +257,7 @@ export async function downloadBinary(
   }
   const bytes = Buffer.from(await resp.arrayBuffer());
   if (bytes.length === 0) {
-    throw new Error(
-      pickLoomText(locale, `${tag} 返回了空文件`, `${tag} returned an empty file`),
-    );
+    throw new Error(pickLoomText(locale, `${tag} 返回了空文件`, `${tag} returned an empty file`));
   }
   return bytes;
 }
@@ -263,7 +283,18 @@ export function usesGoogleKeyHeader(baseUrl: string): boolean {
 }
 
 export function normalizeStandardAspect(aspect?: string, fallback = "16:9"): string {
-  const allowed = new Set(["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]);
+  const allowed = new Set([
+    "1:1",
+    "2:3",
+    "3:2",
+    "3:4",
+    "4:3",
+    "4:5",
+    "5:4",
+    "9:16",
+    "16:9",
+    "21:9",
+  ]);
   return aspect && allowed.has(aspect) ? aspect : fallback;
 }
 
@@ -438,14 +469,23 @@ async function runFalQueueTask(opts: {
     opts.locale,
   );
   const submitData = await parseJsonResponse(submitResp, "fal", opts.locale);
-  if (firstStringUrl(submitData.images) || firstStringUrl(submitData.video) || firstStringUrl(submitData.audio_file) || firstStringUrl(submitData.audio)) {
+  if (
+    firstStringUrl(submitData.images) ||
+    firstStringUrl(submitData.video) ||
+    firstStringUrl(submitData.audio_file) ||
+    firstStringUrl(submitData.audio)
+  ) {
     return submitData;
   }
   const statusUrl = typeof submitData.status_url === "string" ? submitData.status_url : "";
   const responseUrl = typeof submitData.response_url === "string" ? submitData.response_url : "";
   const requestId = typeof submitData.request_id === "string" ? submitData.request_id : "";
-  const resolvedStatusUrl = statusUrl || (requestId ? `${base}/${opts.endpoint}/requests/${encodeURIComponent(requestId)}/status` : "");
-  const resolvedResponseUrl = responseUrl || (requestId ? `${base}/${opts.endpoint}/requests/${encodeURIComponent(requestId)}` : "");
+  const resolvedStatusUrl =
+    statusUrl ||
+    (requestId ? `${base}/${opts.endpoint}/requests/${encodeURIComponent(requestId)}/status` : "");
+  const resolvedResponseUrl =
+    responseUrl ||
+    (requestId ? `${base}/${opts.endpoint}/requests/${encodeURIComponent(requestId)}` : "");
   if (!resolvedStatusUrl || !resolvedResponseUrl) {
     throw new Error(
       pickLoomText(
@@ -557,7 +597,8 @@ export async function renderFalImage(req: ApiImageRenderRequest): Promise<ApiIma
     maxMs: IMAGE_REQUEST_TIMEOUT_MS,
     locale: req.locale,
   });
-  const url = firstStringUrl(result.images) || firstStringUrl(result.image) || firstStringUrl(result.output);
+  const url =
+    firstStringUrl(result.images) || firstStringUrl(result.image) || firstStringUrl(result.output);
   if (!url) {
     throw new Error(
       pickLoomText(
@@ -567,7 +608,14 @@ export async function renderFalImage(req: ApiImageRenderRequest): Promise<ApiIma
       ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "fal-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "fal-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
   return {
     bytes,
     suggestedExt: sniffImageExt(bytes),
@@ -610,7 +658,8 @@ export async function renderFalVideo(req: ApiVideoRenderRequest): Promise<ApiIma
     onProgress: req.onProgress,
     locale: req.locale,
   });
-  const url = firstStringUrl(result.video) || firstStringUrl(result.videos) || firstStringUrl(result.output);
+  const url =
+    firstStringUrl(result.video) || firstStringUrl(result.videos) || firstStringUrl(result.output);
   if (!url) {
     throw new Error(
       pickLoomText(
@@ -620,7 +669,14 @@ export async function renderFalVideo(req: ApiVideoRenderRequest): Promise<ApiIma
       ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "fal-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "fal-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
   return {
     bytes,
     suggestedExt: ".mp4",
@@ -641,7 +697,11 @@ export async function renderFalMusic(req: ApiMusicRenderRequest): Promise<ApiIma
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = req.credentials.baseUrl || "https://queue.fal.run";
-  const rawModel = resolveProviderWireModel(req.model.id, req.credentials.model, "fal/minimax-music");
+  const rawModel = resolveProviderWireModel(
+    req.model.id,
+    req.credentials.model,
+    "fal/minimax-music",
+  );
   const endpoint = resolveFalEndpoint(rawModel, false);
   const durationSec = Math.max(10, Math.round(req.length || 30));
   const input: Record<string, unknown> = {
@@ -673,7 +733,14 @@ export async function renderFalMusic(req: ApiMusicRenderRequest): Promise<ApiIma
       ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "fal-music", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "fal-music",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
   return {
     bytes,
     suggestedExt: sniffAudioExt(bytes),
@@ -741,7 +808,9 @@ async function runReplicatePrediction(opts: {
   const urlsObj = asDynamicRecordField(submitData, "urls");
   const pollUrl =
     (typeof urlsObj?.get === "string" && urlsObj.get) ||
-    (typeof submitData.id === "string" ? `${base}/predictions/${encodeURIComponent(submitData.id)}` : "");
+    (typeof submitData.id === "string"
+      ? `${base}/predictions/${encodeURIComponent(submitData.id)}`
+      : "");
   if (!pollUrl) {
     throw new Error(
       pickLoomText(
@@ -803,7 +872,9 @@ async function runReplicatePrediction(opts: {
   });
 }
 
-export async function renderReplicateImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderReplicateImage(
+  req: ApiImageRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
@@ -838,11 +909,24 @@ export async function renderReplicateImage(req: ApiImageRenderRequest): Promise<
       pickLoomText(req.locale, "Replicate 未返回图片地址", "Replicate did not return an image URL"),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "replicate-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `replicate/${slug} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "replicate-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `replicate/${slug} · ${bytes.length} bytes`,
+  };
 }
 
-export async function renderReplicateVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderReplicateVideo(
+  req: ApiVideoRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
@@ -882,11 +966,24 @@ export async function renderReplicateVideo(req: ApiVideoRenderRequest): Promise<
       pickLoomText(req.locale, "Replicate 未返回视频地址", "Replicate did not return a video URL"),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "replicate-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: ".mp4", providerNote: `replicate/${slug} · ${durationSec}s · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "replicate-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `replicate/${slug} · ${durationSec}s · ${bytes.length} bytes`,
+  };
 }
 
-export async function renderReplicateMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderReplicateMusic(
+  req: ApiMusicRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
@@ -915,10 +1012,21 @@ export async function renderReplicateMusic(req: ApiMusicRenderRequest): Promise<
   const url = firstStringUrl(output);
   if (!url) {
     throw new Error(
-      pickLoomText(req.locale, "Replicate 未返回音乐文件地址", "Replicate did not return an audio URL"),
+      pickLoomText(
+        req.locale,
+        "Replicate 未返回音乐文件地址",
+        "Replicate did not return an audio URL",
+      ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "replicate-music", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "replicate-music",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
   return {
     bytes,
     suggestedExt: sniffAudioExt(bytes),
@@ -941,7 +1049,10 @@ export async function renderKlingImage(req: ApiImageRenderRequest): Promise<ApiI
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://api-beijing.klingai.com").replace(/\/+$/, "");
+  const baseUrl = (req.credentials.baseUrl || "https://api-beijing.klingai.com").replace(
+    /\/+$/,
+    "",
+  );
   const wireModel = resolveProviderWireModel(req.model.id, req.credentials.model, "kling-v2-1");
   const aspectRatio = normalizeStandardAspect(req.aspect, "1:1");
   const jwt = signKlingJwt(ak, sk, undefined, req.locale);
@@ -983,7 +1094,11 @@ export async function renderKlingImage(req: ApiImageRenderRequest): Promise<ApiI
   const imageUrl = await pollLoop({
     maxMs: IMAGE_REQUEST_TIMEOUT_MS,
     pollIntervalMs: 1_500,
-    timeoutMessage: pickLoomText(req.locale, "可灵图像生成超时", "Kling image generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "可灵图像生成超时",
+      "Kling image generation timed out",
+    ),
     check: async () => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
@@ -1015,8 +1130,19 @@ export async function renderKlingImage(req: ApiImageRenderRequest): Promise<ApiI
     },
   });
 
-  const bytes = await downloadBinary(fetchImpl, imageUrl, "kling-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `kling/${wireModel} · ${aspectRatio} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    imageUrl,
+    "kling-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `kling/${wireModel} · ${aspectRatio} · ${bytes.length} bytes`,
+  };
 }
 
 export async function renderKlingVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
@@ -1032,7 +1158,10 @@ export async function renderKlingVideo(req: ApiVideoRenderRequest): Promise<ApiI
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://api-beijing.klingai.com").replace(/\/+$/, "");
+  const baseUrl = (req.credentials.baseUrl || "https://api-beijing.klingai.com").replace(
+    /\/+$/,
+    "",
+  );
   const wireModel = req.model.id || "kling-v2-6";
   const frames = resolveVideoFrameSources(req, 2);
   const isI2V = frames.length > 0;
@@ -1055,7 +1184,10 @@ export async function renderKlingVideo(req: ApiVideoRenderRequest): Promise<ApiI
     `${baseUrl}${endpointPath}`,
     {
       method: "POST",
-      headers: { authorization: `Bearer ${signKlingJwt(ak, sk, undefined, req.locale)}`, "content-type": "application/json" },
+      headers: {
+        authorization: `Bearer ${signKlingJwt(ak, sk, undefined, req.locale)}`,
+        "content-type": "application/json",
+      },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
     },
@@ -1085,7 +1217,11 @@ export async function renderKlingVideo(req: ApiVideoRenderRequest): Promise<ApiI
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "可灵视频生成超时", "Kling video generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "可灵视频生成超时",
+      "Kling video generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
@@ -1125,8 +1261,19 @@ export async function renderKlingVideo(req: ApiVideoRenderRequest): Promise<ApiI
     },
   });
 
-  const bytes = await downloadBinary(fetchImpl, videoUrl, "kling-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: ".mp4", providerNote: `kling/${wireModel} · ${aspectRatio} · ${duration}s · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    videoUrl,
+    "kling-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `kling/${wireModel} · ${aspectRatio} · ${duration}s · ${bytes.length} bytes`,
+  };
 }
 
 // --- DashScope / 阿里云百炼 (Image + Video) ---
@@ -1186,7 +1333,9 @@ async function pollDashScopeTask(
   });
 }
 
-export async function renderDashScopeImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderDashScopeImage(
+  req: ApiImageRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
@@ -1199,8 +1348,14 @@ export async function renderDashScopeImage(req: ApiImageRenderRequest): Promise<
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = (req.credentials.baseUrl || "https://dashscope.aliyuncs.com").replace(/\/+$/, "");
-  const rawModel = resolveProviderWireModel(req.model.id, req.credentials.model, "dashscope/wan2.6-t2i");
-  const wireModel = rawModel.startsWith("dashscope/") ? rawModel.slice("dashscope/".length) : rawModel;
+  const rawModel = resolveProviderWireModel(
+    req.model.id,
+    req.credentials.model,
+    "dashscope/wan2.6-t2i",
+  );
+  const wireModel = rawModel.startsWith("dashscope/")
+    ? rawModel.slice("dashscope/".length)
+    : rawModel;
   const { width, height } = resolveImageDimensions(req.aspect, req.resolution ?? "1K");
 
   const submitResp = await fetchWithRetry(
@@ -1254,11 +1409,24 @@ export async function renderDashScopeImage(req: ApiImageRenderRequest): Promise<
       ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "dashscope-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `dashscope/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "dashscope-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `dashscope/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
-export async function renderDashScopeVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderDashScopeVideo(
+  req: ApiVideoRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
@@ -1271,8 +1439,14 @@ export async function renderDashScopeVideo(req: ApiVideoRenderRequest): Promise<
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = (req.credentials.baseUrl || "https://dashscope.aliyuncs.com").replace(/\/+$/, "");
-  const rawModel = resolveProviderWireModel(req.model.id, req.credentials.model, "dashscope/wan2.6-t2v");
-  const wireModel = rawModel.startsWith("dashscope/") ? rawModel.slice("dashscope/".length) : rawModel;
+  const rawModel = resolveProviderWireModel(
+    req.model.id,
+    req.credentials.model,
+    "dashscope/wan2.6-t2v",
+  );
+  const wireModel = rawModel.startsWith("dashscope/")
+    ? rawModel.slice("dashscope/".length)
+    : rawModel;
   const frames = resolveVideoFrameSources(req, 1);
 
   const input: Record<string, unknown> = { prompt: req.prompt.trim() || "A short cinematic clip." };
@@ -1340,17 +1514,34 @@ export async function renderDashScopeVideo(req: ApiVideoRenderRequest): Promise<
       ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, videoUrl, "dashscope-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: ".mp4", providerNote: `dashscope/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    videoUrl,
+    "dashscope-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `dashscope/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 // --- SiliconFlow (Image + Video) ---
 
-export async function renderSiliconFlowImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderSiliconFlowImage(
+  req: ApiImageRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
-      pickLoomText(req.locale, "未配置硅基流动 SiliconFlow API Key。", "SiliconFlow API Key is not configured."),
+      pickLoomText(
+        req.locale,
+        "未配置硅基流动 SiliconFlow API Key。",
+        "SiliconFlow API Key is not configured.",
+      ),
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
@@ -1360,7 +1551,9 @@ export async function renderSiliconFlowImage(req: ApiImageRenderRequest): Promis
     req.credentials.model,
     "siliconflow/black-forest-labs/FLUX.1-pro",
   );
-  const wireModel = rawModel.startsWith("siliconflow/") ? rawModel.slice("siliconflow/".length) : rawModel;
+  const wireModel = rawModel.startsWith("siliconflow/")
+    ? rawModel.slice("siliconflow/".length)
+    : rawModel;
   const { width, height } = resolveImageDimensions(req.aspect, "1K");
 
   const resp = await fetchWithRetry(
@@ -1383,24 +1576,51 @@ export async function renderSiliconFlowImage(req: ApiImageRenderRequest): Promis
   const url = firstStringUrl(data.images) || firstStringUrl(data.data);
   if (!url) {
     throw new Error(
-      pickLoomText(req.locale, "硅基流动响应缺少 images[0].url", "SiliconFlow response is missing images[0].url"),
+      pickLoomText(
+        req.locale,
+        "硅基流动响应缺少 images[0].url",
+        "SiliconFlow response is missing images[0].url",
+      ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "siliconflow-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `siliconflow/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "siliconflow-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `siliconflow/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
-export async function renderSiliconFlowVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderSiliconFlowVideo(
+  req: ApiVideoRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
-      pickLoomText(req.locale, "未配置硅基流动 SiliconFlow API Key。", "SiliconFlow API Key is not configured."),
+      pickLoomText(
+        req.locale,
+        "未配置硅基流动 SiliconFlow API Key。",
+        "SiliconFlow API Key is not configured.",
+      ),
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = normalizeSiliconFlowBaseUrl(req.credentials.baseUrl);
-  const rawModel = resolveProviderWireModel(req.model.id, req.credentials.model, "Wan-AI/Wan2.2-T2V-A14B");
-  const wireModel = rawModel.startsWith("siliconflow/") ? rawModel.slice("siliconflow/".length) : rawModel;
+  const rawModel = resolveProviderWireModel(
+    req.model.id,
+    req.credentials.model,
+    "Wan-AI/Wan2.2-T2V-A14B",
+  );
+  const wireModel = rawModel.startsWith("siliconflow/")
+    ? rawModel.slice("siliconflow/".length)
+    : rawModel;
   const frames = resolveVideoFrameSources(req, 1);
 
   const submitResp = await fetchWithRetry(
@@ -1412,7 +1632,8 @@ export async function renderSiliconFlowVideo(req: ApiVideoRenderRequest): Promis
       body: JSON.stringify({
         model: wireModel,
         prompt: req.prompt.trim() || "A short cinematic clip.",
-        image_size: req.aspect === "9:16" ? "720x1280" : req.aspect === "1:1" ? "960x960" : "1280x720",
+        image_size:
+          req.aspect === "9:16" ? "720x1280" : req.aspect === "1:1" ? "960x960" : "1280x720",
         ...(frames[0] ? { image: frames[0] } : {}),
       }),
       signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
@@ -1424,7 +1645,11 @@ export async function renderSiliconFlowVideo(req: ApiVideoRenderRequest): Promis
   const requestId = typeof submitData.requestId === "string" ? submitData.requestId : "";
   if (!requestId) {
     throw new Error(
-      pickLoomText(req.locale, "硅基流动视频响应缺少 requestId", "SiliconFlow video response is missing requestId"),
+      pickLoomText(
+        req.locale,
+        "硅基流动视频响应缺少 requestId",
+        "SiliconFlow video response is missing requestId",
+      ),
     );
   }
 
@@ -1438,7 +1663,11 @@ export async function renderSiliconFlowVideo(req: ApiVideoRenderRequest): Promis
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "硅基流动视频生成超时", "SiliconFlow video generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "硅基流动视频生成超时",
+      "SiliconFlow video generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
@@ -1478,8 +1707,19 @@ export async function renderSiliconFlowVideo(req: ApiVideoRenderRequest): Promis
     },
   });
 
-  const bytes = await downloadBinary(fetchImpl, videoUrl, "siliconflow-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: ".mp4", providerNote: `siliconflow/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    videoUrl,
+    "siliconflow-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `siliconflow/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 // --- BFL (Black Forest Labs) / Ideogram / Recraft ---
@@ -1488,7 +1728,11 @@ export async function renderBflImage(req: ApiImageRenderRequest): Promise<ApiIma
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
-      pickLoomText(req.locale, "未配置 Black Forest Labs API Key。", "Black Forest Labs API Key is not configured."),
+      pickLoomText(
+        req.locale,
+        "未配置 Black Forest Labs API Key。",
+        "Black Forest Labs API Key is not configured.",
+      ),
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
@@ -1505,7 +1749,9 @@ export async function renderBflImage(req: ApiImageRenderRequest): Promise<ApiIma
       body: JSON.stringify({
         prompt: req.prompt || "A high-quality visual design image.",
         aspect_ratio: normalizeStandardAspect(req.aspect, "1:1"),
-        ...(req.referenceImages[0] ? { input_image: req.referenceImages[0].bytes.toString("base64") } : {}),
+        ...(req.referenceImages[0]
+          ? { input_image: req.referenceImages[0].bytes.toString("base64") }
+          : {}),
       }),
     },
     3,
@@ -1514,9 +1760,13 @@ export async function renderBflImage(req: ApiImageRenderRequest): Promise<ApiIma
   const submitData = await parseJsonResponse(submitResp, "bfl", req.locale);
   const pollingUrl =
     (typeof submitData.polling_url === "string" && submitData.polling_url) ||
-    (typeof submitData.id === "string" ? `${baseUrl}/v1/get_result?id=${encodeURIComponent(submitData.id)}` : "");
+    (typeof submitData.id === "string"
+      ? `${baseUrl}/v1/get_result?id=${encodeURIComponent(submitData.id)}`
+      : "");
   if (!pollingUrl) {
-    throw new Error(pickLoomText(req.locale, "BFL 响应缺少 polling_url", "BFL response is missing polling_url"));
+    throw new Error(
+      pickLoomText(req.locale, "BFL 响应缺少 polling_url", "BFL response is missing polling_url"),
+    );
   }
 
   const sampleUrl = await pollLoop({
@@ -1542,21 +1792,40 @@ export async function renderBflImage(req: ApiImageRenderRequest): Promise<ApiIma
       }
       if (status === "Error" || status === "Content Moderated" || status === "Request Moderated") {
         throw new Error(
-          pickLoomText(req.locale, `BFL 生图失败 (${status})`, `BFL image generation failed (${status})`),
+          pickLoomText(
+            req.locale,
+            `BFL 生图失败 (${status})`,
+            `BFL image generation failed (${status})`,
+          ),
         );
       }
       return null;
     },
   });
 
-  const bytes = await downloadBinary(fetchImpl, sampleUrl, "bfl-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `bfl/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    sampleUrl,
+    "bfl-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `bfl/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
-export async function renderIdeogramImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderIdeogramImage(
+  req: ApiImageRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 Ideogram API Key。", "Ideogram API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 Ideogram API Key。", "Ideogram API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = (req.credentials.baseUrl || "https://api.ideogram.ai").replace(/\/+$/, "");
@@ -1582,20 +1851,48 @@ export async function renderIdeogramImage(req: ApiImageRenderRequest): Promise<A
   const data = await parseJsonResponse(resp, "ideogram", req.locale);
   const url = firstStringUrl(data.data);
   if (!url) {
-    throw new Error(pickLoomText(req.locale, "Ideogram 响应缺少 data[0].url", "Ideogram response is missing data[0].url"));
+    throw new Error(
+      pickLoomText(
+        req.locale,
+        "Ideogram 响应缺少 data[0].url",
+        "Ideogram response is missing data[0].url",
+      ),
+    );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "ideogram-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `ideogram/${rawModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "ideogram-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `ideogram/${rawModel} · ${bytes.length} bytes`,
+  };
 }
 
-export async function renderRecraftImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderRecraftImage(
+  req: ApiImageRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 Recraft API Key。", "Recraft API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 Recraft API Key。", "Recraft API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://external.api.recraft.ai").replace(/\/+$/, "");
-  const rawModel = resolveProviderWireModel(req.model.id, req.credentials.model, "recraft/recraftv3");
+  const baseUrl = (req.credentials.baseUrl || "https://external.api.recraft.ai").replace(
+    /\/+$/,
+    "",
+  );
+  const rawModel = resolveProviderWireModel(
+    req.model.id,
+    req.credentials.model,
+    "recraft/recraftv3",
+  );
   const wireModel = rawModel.startsWith("recraft/") ? rawModel.slice("recraft/".length) : rawModel;
   const isSvg = wireModel.endsWith("-svg");
   const baseModel = isSvg ? wireModel.slice(0, -"-svg".length) : wireModel;
@@ -1629,10 +1926,27 @@ export async function renderRecraftImage(req: ApiImageRenderRequest): Promise<Ap
   }
   const url = firstStringUrl(data.data);
   if (!url) {
-    throw new Error(pickLoomText(req.locale, "Recraft 响应缺少图像数据", "Recraft response is missing image data"));
+    throw new Error(
+      pickLoomText(
+        req.locale,
+        "Recraft 响应缺少图像数据",
+        "Recraft response is missing image data",
+      ),
+    );
   }
-  const bytes = await downloadBinary(fetchImpl, url, "recraft-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `recraft/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "recraft-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `recraft/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 // --- Runway (Image + Video) ---
@@ -1650,7 +1964,11 @@ async function pollRunwayTask(
   return pollLoop({
     maxMs,
     pollIntervalMs,
-    timeoutMessage: pickLoomText(locale, `Runway 任务超时 (${taskId})`, `Runway task timed out (${taskId})`),
+    timeoutMessage: pickLoomText(
+      locale,
+      `Runway 任务超时 (${taskId})`,
+      `Runway task timed out (${taskId})`,
+    ),
     check: async (elapsedSec) => {
       const resp = await fetchWithRetry(
         fetchImpl,
@@ -1695,7 +2013,9 @@ async function pollRunwayTask(
 export async function renderRunwayImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 Runway API Key。", "Runway API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 Runway API Key。", "Runway API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = stripVersionPathSuffix(req.credentials.baseUrl || "https://api.dev.runwayml.com");
@@ -1725,17 +2045,41 @@ export async function renderRunwayImage(req: ApiImageRenderRequest): Promise<Api
   const submitData = await parseJsonResponse(submitResp, "runway-image", req.locale);
   const taskId = typeof submitData.id === "string" ? submitData.id : "";
   if (!taskId) {
-    throw new Error(pickLoomText(req.locale, "Runway 图像接口缺少 id", "Runway image response is missing id"));
+    throw new Error(
+      pickLoomText(req.locale, "Runway 图像接口缺少 id", "Runway image response is missing id"),
+    );
   }
-  const url = await pollRunwayTask(fetchImpl, apiKey, baseUrl, taskId, IMAGE_REQUEST_TIMEOUT_MS, 1_500, undefined, req.locale);
-  const bytes = await downloadBinary(fetchImpl, url, "runway-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `runway/gen4_image · ${bytes.length} bytes` };
+  const url = await pollRunwayTask(
+    fetchImpl,
+    apiKey,
+    baseUrl,
+    taskId,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    1_500,
+    undefined,
+    req.locale,
+  );
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "runway-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `runway/gen4_image · ${bytes.length} bytes`,
+  };
 }
 
 export async function renderRunwayVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 Runway API Key。", "Runway API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 Runway API Key。", "Runway API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = stripVersionPathSuffix(req.credentials.baseUrl || "https://api.dev.runwayml.com");
@@ -1770,7 +2114,9 @@ export async function renderRunwayVideo(req: ApiVideoRenderRequest): Promise<Api
   const submitData = await parseJsonResponse(submitResp, "runway-video", req.locale);
   const taskId = typeof submitData.id === "string" ? submitData.id : "";
   if (!taskId) {
-    throw new Error(pickLoomText(req.locale, "Runway 视频接口缺少 id", "Runway video response is missing id"));
+    throw new Error(
+      pickLoomText(req.locale, "Runway 视频接口缺少 id", "Runway video response is missing id"),
+    );
   }
   req.onProgress?.(
     pickLoomText(
@@ -1789,8 +2135,19 @@ export async function renderRunwayVideo(req: ApiVideoRenderRequest): Promise<Api
     req.onProgress,
     req.locale,
   );
-  const bytes = await downloadBinary(fetchImpl, url, "runway-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: ".mp4", providerNote: `runway/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "runway-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `runway/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 // --- Luma Dream Machine (Image + Video) ---
@@ -1809,7 +2166,11 @@ async function pollLumaGeneration(
   return pollLoop({
     maxMs,
     pollIntervalMs,
-    timeoutMessage: pickLoomText(locale, `Luma 生成超时 (${genId})`, `Luma generation timed out (${genId})`),
+    timeoutMessage: pickLoomText(
+      locale,
+      `Luma 生成超时 (${genId})`,
+      `Luma generation timed out (${genId})`,
+    ),
     check: async (elapsedSec) => {
       const resp = await fetchWithRetry(
         fetchImpl,
@@ -1852,7 +2213,9 @@ async function pollLumaGeneration(
 export async function renderLumaImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 Luma API Key。", "Luma API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 Luma API Key。", "Luma API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = (req.credentials.baseUrl || "https://api.lumalabs.ai").replace(/\/+$/, "");
@@ -1875,17 +2238,42 @@ export async function renderLumaImage(req: ApiImageRenderRequest): Promise<ApiIm
   const submitData = await parseJsonResponse(submitResp, "luma-image", req.locale);
   const id = typeof submitData.id === "string" ? submitData.id : "";
   if (!id) {
-    throw new Error(pickLoomText(req.locale, "Luma 图像接口缺少 id", "Luma image response is missing id"));
+    throw new Error(
+      pickLoomText(req.locale, "Luma 图像接口缺少 id", "Luma image response is missing id"),
+    );
   }
-  const url = await pollLumaGeneration(fetchImpl, apiKey, baseUrl, id, "image", IMAGE_REQUEST_TIMEOUT_MS, 1_500, undefined, req.locale);
-  const bytes = await downloadBinary(fetchImpl, url, "luma-image", undefined, IMAGE_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `luma/photon-1 · ${bytes.length} bytes` };
+  const url = await pollLumaGeneration(
+    fetchImpl,
+    apiKey,
+    baseUrl,
+    id,
+    "image",
+    IMAGE_REQUEST_TIMEOUT_MS,
+    1_500,
+    undefined,
+    req.locale,
+  );
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "luma-image",
+    undefined,
+    IMAGE_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `luma/photon-1 · ${bytes.length} bytes`,
+  };
 }
 
 export async function renderLumaVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 Luma API Key。", "Luma API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 Luma API Key。", "Luma API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = (req.credentials.baseUrl || "https://api.lumalabs.ai").replace(/\/+$/, "");
@@ -1916,7 +2304,9 @@ export async function renderLumaVideo(req: ApiVideoRenderRequest): Promise<ApiIm
   const submitData = await parseJsonResponse(submitResp, "luma-video", req.locale);
   const id = typeof submitData.id === "string" ? submitData.id : "";
   if (!id) {
-    throw new Error(pickLoomText(req.locale, "Luma 视频接口缺少 id", "Luma video response is missing id"));
+    throw new Error(
+      pickLoomText(req.locale, "Luma 视频接口缺少 id", "Luma video response is missing id"),
+    );
   }
   req.onProgress?.(
     pickLoomText(
@@ -1936,7 +2326,14 @@ export async function renderLumaVideo(req: ApiVideoRenderRequest): Promise<ApiIm
     req.onProgress,
     req.locale,
   );
-  const bytes = await downloadBinary(fetchImpl, url, "luma-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
+  const bytes = await downloadBinary(
+    fetchImpl,
+    url,
+    "luma-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
   return { bytes, suggestedExt: ".mp4", providerNote: `luma/${wireModel} · ${bytes.length} bytes` };
 }
 
@@ -1945,13 +2342,25 @@ export async function renderLumaVideo(req: ApiVideoRenderRequest): Promise<ApiIm
 export async function renderViduVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 Vidu API Key。", "Vidu API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 Vidu API Key。", "Vidu API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = (req.credentials.baseUrl || "https://api.vidu.cn").replace(/\/+$/, "");
-  const wireModel = req.model.id === "vidu/q2-turbo" ? "viduq2-turbo" : req.model.id === "vidu/2.0" ? "vidu2.0" : "viduq2-pro";
+  const wireModel =
+    req.model.id === "vidu/q2-turbo"
+      ? "viduq2-turbo"
+      : req.model.id === "vidu/2.0"
+        ? "vidu2.0"
+        : "viduq2-pro";
   const frames = resolveVideoFrameSources(req, 2);
-  const endpoint = frames.length >= 2 ? "/ent/v2/start-end2video" : frames.length === 1 ? "/ent/v2/img2video" : "/ent/v2/text2video";
+  const endpoint =
+    frames.length >= 2
+      ? "/ent/v2/start-end2video"
+      : frames.length === 1
+        ? "/ent/v2/img2video"
+        : "/ent/v2/text2video";
 
   const submitResp = await fetchWithRetry(
     fetchImpl,
@@ -1974,7 +2383,9 @@ export async function renderViduVideo(req: ApiVideoRenderRequest): Promise<ApiIm
   const submitData = await parseJsonResponse(submitResp, "vidu-video", req.locale);
   const taskId = typeof submitData.task_id === "string" ? submitData.task_id : "";
   if (!taskId) {
-    throw new Error(pickLoomText(req.locale, "Vidu 响应缺少 task_id", "Vidu response is missing task_id"));
+    throw new Error(
+      pickLoomText(req.locale, "Vidu 响应缺少 task_id", "Vidu response is missing task_id"),
+    );
   }
   req.onProgress?.(
     pickLoomText(
@@ -1987,7 +2398,11 @@ export async function renderViduVideo(req: ApiVideoRenderRequest): Promise<ApiIm
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "Vidu 视频生成超时", "Vidu video generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "Vidu 视频生成超时",
+      "Vidu video generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
@@ -2025,7 +2440,14 @@ export async function renderViduVideo(req: ApiVideoRenderRequest): Promise<ApiIm
     },
   });
 
-  const bytes = await downloadBinary(fetchImpl, videoUrl, "vidu-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
+  const bytes = await downloadBinary(
+    fetchImpl,
+    videoUrl,
+    "vidu-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
   return { bytes, suggestedExt: ".mp4", providerNote: `vidu/${wireModel} · ${bytes.length} bytes` };
 }
 
@@ -2068,7 +2490,13 @@ export async function renderOpenAIVideo(req: ApiVideoRenderRequest): Promise<Api
   const submitData = await parseJsonResponse(submitResp, "openai-video", req.locale);
   const videoId = typeof submitData.id === "string" ? submitData.id : "";
   if (!videoId) {
-    throw new Error(pickLoomText(req.locale, "OpenAI Sora 响应缺少任务 id", "OpenAI Sora response is missing task id"));
+    throw new Error(
+      pickLoomText(
+        req.locale,
+        "OpenAI Sora 响应缺少任务 id",
+        "OpenAI Sora response is missing task id",
+      ),
+    );
   }
 
   req.onProgress?.(
@@ -2081,7 +2509,11 @@ export async function renderOpenAIVideo(req: ApiVideoRenderRequest): Promise<Api
   await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "OpenAI Sora 视频生成超时", "OpenAI Sora video generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "OpenAI Sora 视频生成超时",
+      "OpenAI Sora video generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
@@ -2126,21 +2558,38 @@ export async function renderOpenAIVideo(req: ApiVideoRenderRequest): Promise<Api
     VIDEO_REQUEST_TIMEOUT_MS,
     req.locale,
   );
-  return { bytes, suggestedExt: ".mp4", providerNote: `openai/${wireModel} · ${seconds}s · ${bytes.length} bytes` };
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `openai/${wireModel} · ${seconds}s · ${bytes.length} bytes`,
+  };
 }
 
 // --- Google Gemini Imagen / Veo / Lyria ---
 
-export async function renderGeminiImagenImage(req: ApiImageRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderGeminiImagenImage(
+  req: ApiImageRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
-      pickLoomText(req.locale, "未配置 Google Gemini API Key。", "Google Gemini API Key is not configured."),
+      pickLoomText(
+        req.locale,
+        "未配置 Google Gemini API Key。",
+        "Google Gemini API Key is not configured.",
+      ),
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(/\/+$/, "");
-  const wireModel = resolveProviderWireModel(req.model.id, req.credentials.model, "imagen-4.0-generate-001");
+  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(
+    /\/+$/,
+    "",
+  );
+  const wireModel = resolveProviderWireModel(
+    req.model.id,
+    req.credentials.model,
+    "imagen-4.0-generate-001",
+  );
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (usesGoogleKeyHeader(baseUrl)) headers["x-goog-api-key"] = apiKey;
   else headers.authorization = `Bearer ${apiKey}`;
@@ -2164,7 +2613,8 @@ export async function renderGeminiImagenImage(req: ApiImageRenderRequest): Promi
   );
   const data = await parseJsonResponse(resp, "gemini-imagen", req.locale);
   const predictions = asRecordList(data.predictions);
-  const b64 = typeof predictions[0]?.bytesBase64Encoded === "string" ? predictions[0].bytesBase64Encoded : "";
+  const b64 =
+    typeof predictions[0]?.bytesBase64Encoded === "string" ? predictions[0].bytesBase64Encoded : "";
   if (!b64) {
     throw new Error(
       pickLoomText(
@@ -2175,25 +2625,38 @@ export async function renderGeminiImagenImage(req: ApiImageRenderRequest): Promi
     );
   }
   const bytes = Buffer.from(b64, "base64");
-  return { bytes, suggestedExt: sniffImageExt(bytes), providerNote: `gemini/${wireModel} · ${bytes.length} bytes` };
+  return {
+    bytes,
+    suggestedExt: sniffImageExt(bytes),
+    providerNote: `gemini/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
-      pickLoomText(req.locale, "未配置 Google Gemini API Key。", "Google Gemini API Key is not configured."),
+      pickLoomText(
+        req.locale,
+        "未配置 Google Gemini API Key。",
+        "Google Gemini API Key is not configured.",
+      ),
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(/\/+$/, "");
+  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(
+    /\/+$/,
+    "",
+  );
   const wireModel = (req.model.id || "veo-3.1-generate-preview").trim();
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (usesGoogleKeyHeader(baseUrl)) headers["x-goog-api-key"] = apiKey;
   else headers.authorization = `Bearer ${apiKey}`;
 
   const frames = resolveVideoFrameSources(req, 1);
-  const instance: Record<string, unknown> = { prompt: req.prompt.trim() || "A short cinematic clip." };
+  const instance: Record<string, unknown> = {
+    prompt: req.prompt.trim() || "A short cinematic clip.",
+  };
   if (frames[0]) instance.image = { imageUrl: frames[0] };
 
   const submitResp = await fetchWithRetry(
@@ -2218,17 +2681,29 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
   const opName = typeof submitData.name === "string" ? submitData.name : "";
   if (!opName) {
     throw new Error(
-      pickLoomText(req.locale, "Google Veo 响应缺少 operation name", "Google Veo response is missing operation name"),
+      pickLoomText(
+        req.locale,
+        "Google Veo 响应缺少 operation name",
+        "Google Veo response is missing operation name",
+      ),
     );
   }
 
   req.onProgress?.(
-    pickLoomText(req.locale, `Google Veo 已接收视频任务，正在生成…`, `Google Veo accepted video job, generating…`),
+    pickLoomText(
+      req.locale,
+      `Google Veo 已接收视频任务，正在生成…`,
+      `Google Veo accepted video job, generating…`,
+    ),
   );
   const videoUri = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "Google Veo 视频生成超时", "Google Veo video generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "Google Veo 视频生成超时",
+      "Google Veo video generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollHeaders: Record<string, string> = {};
       if (usesGoogleKeyHeader(baseUrl)) pollHeaders["x-goog-api-key"] = apiKey;
@@ -2246,7 +2721,11 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
       );
       const pollData = await parseJsonResponse(pollResp, "gemini-veo-poll", req.locale);
       req.onProgress?.(
-        pickLoomText(req.locale, `Google Veo 生成中 (${elapsedSec}s)`, `Google Veo generating (${elapsedSec}s)`),
+        pickLoomText(
+          req.locale,
+          `Google Veo 生成中 (${elapsedSec}s)`,
+          `Google Veo generating (${elapsedSec}s)`,
+        ),
       );
       if (pollData.done === true) {
         if (pollData.error) {
@@ -2270,19 +2749,37 @@ export async function renderGeminiVideo(req: ApiVideoRenderRequest): Promise<Api
 
   const dlHeaders: Record<string, string> = {};
   if (usesGoogleKeyHeader(baseUrl)) dlHeaders["x-goog-api-key"] = apiKey;
-  const bytes = await downloadBinary(fetchImpl, videoUri, "gemini-veo-download", dlHeaders, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: ".mp4", providerNote: `gemini/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    videoUri,
+    "gemini-veo-download",
+    dlHeaders,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `gemini/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 export async function renderGeminiMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
     throw new Error(
-      pickLoomText(req.locale, "未配置 Google Gemini API Key。", "Google Gemini API Key is not configured."),
+      pickLoomText(
+        req.locale,
+        "未配置 Google Gemini API Key。",
+        "Google Gemini API Key is not configured.",
+      ),
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(/\/+$/, "");
+  const baseUrl = (req.credentials.baseUrl || "https://generativelanguage.googleapis.com").replace(
+    /\/+$/,
+    "",
+  );
   const wireModel = (req.model.id || "lyria-002").trim();
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (usesGoogleKeyHeader(baseUrl)) headers["x-goog-api-key"] = apiKey;
@@ -2294,7 +2791,9 @@ export async function renderGeminiMusic(req: ApiMusicRenderRequest): Promise<Api
     {
       method: "POST",
       headers,
-      body: JSON.stringify({ instances: [{ prompt: req.prompt.trim() || "Warm acoustic studio theme" }] }),
+      body: JSON.stringify({
+        instances: [{ prompt: req.prompt.trim() || "Warm acoustic studio theme" }],
+      }),
       signal: AbortSignal.timeout(MUSIC_REQUEST_TIMEOUT_MS),
     },
     3,
@@ -2302,7 +2801,8 @@ export async function renderGeminiMusic(req: ApiMusicRenderRequest): Promise<Api
   );
   const data = await parseJsonResponse(resp, "gemini-lyria", req.locale);
   const predictions = asRecordList(data.predictions);
-  const b64 = typeof predictions[0]?.bytesBase64Encoded === "string" ? predictions[0].bytesBase64Encoded : "";
+  const b64 =
+    typeof predictions[0]?.bytesBase64Encoded === "string" ? predictions[0].bytesBase64Encoded : "";
   if (!b64) {
     throw new Error(
       pickLoomText(
@@ -2313,20 +2813,33 @@ export async function renderGeminiMusic(req: ApiMusicRenderRequest): Promise<Api
     );
   }
   const bytes = Buffer.from(b64, "base64");
-  return { bytes, suggestedExt: sniffAudioExt(bytes), providerNote: `gemini/${wireModel} · ${bytes.length} bytes` };
+  return {
+    bytes,
+    suggestedExt: sniffAudioExt(bytes),
+    providerNote: `gemini/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 // --- MiniMax Video & Music ---
 
-export async function renderMiniMaxVideo(req: ApiVideoRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderMiniMaxVideo(
+  req: ApiVideoRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 MiniMax API Key。", "MiniMax API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 MiniMax API Key。", "MiniMax API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = stripVersionPathSuffix(req.credentials.baseUrl || "https://api.minimax.io");
   const rawModel = req.model.id || "minimax-hailuo-2.3";
-  const wireModel = rawModel === "minimax-hailuo-2.3" ? "MiniMax-Hailuo-2.3" : rawModel === "minimax-hailuo-02" ? "MiniMax-Hailuo-02" : rawModel;
+  const wireModel =
+    rawModel === "minimax-hailuo-2.3"
+      ? "MiniMax-Hailuo-2.3"
+      : rawModel === "minimax-hailuo-02"
+        ? "MiniMax-Hailuo-02"
+        : rawModel;
   const frames = resolveVideoFrameSources(req, 2);
 
   const submitResp = await fetchWithRetry(
@@ -2352,7 +2865,11 @@ export async function renderMiniMaxVideo(req: ApiVideoRenderRequest): Promise<Ap
   const taskId = typeof submitData.task_id === "string" ? submitData.task_id : "";
   if (!taskId) {
     throw new Error(
-      pickLoomText(req.locale, "MiniMax 视频响应缺少 task_id", "MiniMax video response is missing task_id"),
+      pickLoomText(
+        req.locale,
+        "MiniMax 视频响应缺少 task_id",
+        "MiniMax video response is missing task_id",
+      ),
     );
   }
   req.onProgress?.(
@@ -2366,7 +2883,11 @@ export async function renderMiniMaxVideo(req: ApiVideoRenderRequest): Promise<Ap
   const fileId = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "MiniMax 视频生成超时", "MiniMax video generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "MiniMax 视频生成超时",
+      "MiniMax video generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
@@ -2392,7 +2913,9 @@ export async function renderMiniMaxVideo(req: ApiVideoRenderRequest): Promise<Ap
         return pollData.file_id;
       }
       if (status === "Fail") {
-        throw new Error(pickLoomText(req.locale, "MiniMax 视频生成失败", "MiniMax video generation failed"));
+        throw new Error(
+          pickLoomText(req.locale, "MiniMax 视频生成失败", "MiniMax video generation failed"),
+        );
       }
       return null;
     },
@@ -2410,17 +2933,36 @@ export async function renderMiniMaxVideo(req: ApiVideoRenderRequest): Promise<Ap
   const downloadUrl = typeof fileObj?.download_url === "string" ? fileObj.download_url : "";
   if (!downloadUrl) {
     throw new Error(
-      pickLoomText(req.locale, "MiniMax 文件接口缺少 download_url", "MiniMax file response is missing download_url"),
+      pickLoomText(
+        req.locale,
+        "MiniMax 文件接口缺少 download_url",
+        "MiniMax file response is missing download_url",
+      ),
     );
   }
-  const bytes = await downloadBinary(fetchImpl, downloadUrl, "minimax-video", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: ".mp4", providerNote: `minimax/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    downloadUrl,
+    "minimax-video",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `minimax/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
-export async function renderMiniMaxMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderMiniMaxMusic(
+  req: ApiMusicRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 MiniMax API Key。", "MiniMax API Key is not configured."));
+    throw new Error(
+      pickLoomText(req.locale, "未配置 MiniMax API Key。", "MiniMax API Key is not configured."),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = stripVersionPathSuffix(req.credentials.baseUrl || "https://api.minimax.io");
@@ -2456,29 +2998,58 @@ export async function renderMiniMaxMusic(req: ApiMusicRenderRequest): Promise<Ap
   const dataObj = asDynamicRecordField(data, "data");
   const audioUrl = typeof dataObj?.audio_url === "string" ? dataObj.audio_url : "";
   if (audioUrl) {
-    const bytes = await downloadBinary(fetchImpl, audioUrl, "minimax-music", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-    return { bytes, suggestedExt: sniffAudioExt(bytes), providerNote: `minimax/${wireModel} · ${bytes.length} bytes` };
+    const bytes = await downloadBinary(
+      fetchImpl,
+      audioUrl,
+      "minimax-music",
+      undefined,
+      VIDEO_REQUEST_TIMEOUT_MS,
+      req.locale,
+    );
+    return {
+      bytes,
+      suggestedExt: sniffAudioExt(bytes),
+      providerNote: `minimax/${wireModel} · ${bytes.length} bytes`,
+    };
   }
   const rawAudio = typeof dataObj?.audio === "string" ? dataObj.audio.trim() : "";
   if (!rawAudio) {
     throw new Error(
-      pickLoomText(req.locale, "MiniMax 音乐响应缺少 data.audio", "MiniMax music response is missing data.audio"),
+      pickLoomText(
+        req.locale,
+        "MiniMax 音乐响应缺少 data.audio",
+        "MiniMax music response is missing data.audio",
+      ),
     );
   }
   const isHex = /^[0-9a-fA-F]+$/.test(rawAudio) && rawAudio.length % 2 === 0;
   const bytes = Buffer.from(rawAudio, isHex ? "hex" : "base64");
   if (bytes.length === 0) {
-    throw new Error(pickLoomText(req.locale, "MiniMax 音乐返回空音频", "MiniMax music returned empty audio"));
+    throw new Error(
+      pickLoomText(req.locale, "MiniMax 音乐返回空音频", "MiniMax music returned empty audio"),
+    );
   }
-  return { bytes, suggestedExt: sniffAudioExt(bytes), providerNote: `minimax/${wireModel} · ${bytes.length} bytes` };
+  return {
+    bytes,
+    suggestedExt: sniffAudioExt(bytes),
+    providerNote: `minimax/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 // --- ElevenLabs Music & SFX ---
 
-export async function renderElevenLabsMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {
+export async function renderElevenLabsMusic(
+  req: ApiMusicRenderRequest,
+): Promise<ApiImageRenderResult> {
   const apiKey = req.credentials.apiKey;
   if (!apiKey) {
-    throw new Error(pickLoomText(req.locale, "未配置 ElevenLabs API Key。", "ElevenLabs API Key is not configured."));
+    throw new Error(
+      pickLoomText(
+        req.locale,
+        "未配置 ElevenLabs API Key。",
+        "ElevenLabs API Key is not configured.",
+      ),
+    );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
   const baseUrl = stripVersionPathSuffix(req.credentials.baseUrl || "https://api.elevenlabs.io");
@@ -2486,8 +3057,14 @@ export async function renderElevenLabsMusic(req: ApiMusicRenderRequest): Promise
   const url = isSfx ? `${baseUrl}/v1/sound-generation` : `${baseUrl}/v1/music`;
   const durationSec = Math.max(3, Math.round(req.length || (isSfx ? 5 : 30)));
   const body = isSfx
-    ? { text: req.prompt.trim() || "Cinematic ambient transition swoosh", duration_seconds: Math.min(22, durationSec) }
-    : { prompt: req.prompt.trim() || "Warm acoustic studio background music", music_length_ms: durationSec * 1000 };
+    ? {
+        text: req.prompt.trim() || "Cinematic ambient transition swoosh",
+        duration_seconds: Math.min(22, durationSec),
+      }
+    : {
+        prompt: req.prompt.trim() || "Warm acoustic studio background music",
+        music_length_ms: durationSec * 1000,
+      };
 
   const resp = await fetchWithRetry(
     fetchImpl,
@@ -2507,7 +3084,13 @@ export async function renderElevenLabsMusic(req: ApiMusicRenderRequest): Promise
   }
   const bytes = Buffer.from(await resp.arrayBuffer());
   if (bytes.length === 0) {
-    throw new Error(pickLoomText(req.locale, "ElevenLabs 返回了空音频文件", "ElevenLabs returned an empty audio file"));
+    throw new Error(
+      pickLoomText(
+        req.locale,
+        "ElevenLabs 返回了空音频文件",
+        "ElevenLabs returned an empty audio file",
+      ),
+    );
   }
   return {
     bytes,
@@ -2540,7 +3123,9 @@ export async function renderSunoMusic(req: ApiMusicRenderRequest): Promise<ApiIm
     );
   }
   const fetchImpl = fetchImplSafe(req.fetchImpl);
-  const wireModel = (req.credentials.model || req.model.id || "chirp-v4.5").replace(/^suno\//, "").trim();
+  const wireModel = (req.credentials.model || req.model.id || "chirp-v4.5")
+    .replace(/^suno\//, "")
+    .trim();
 
   const submitResp = await fetchWithRetry(
     fetchImpl,
@@ -2559,9 +3144,16 @@ export async function renderSunoMusic(req: ApiMusicRenderRequest): Promise<ApiIm
     req.locale,
   );
   const submitData = await parseJsonResponse(submitResp, "suno", req.locale);
-  const taskId = typeof submitData.data === "string" ? submitData.data : typeof submitData.id === "string" ? submitData.id : "";
+  const taskId =
+    typeof submitData.data === "string"
+      ? submitData.data
+      : typeof submitData.id === "string"
+        ? submitData.id
+        : "";
   if (!taskId) {
-    throw new Error(pickLoomText(req.locale, "Suno 网关未返回任务 ID", "Suno gateway did not return a task ID"));
+    throw new Error(
+      pickLoomText(req.locale, "Suno 网关未返回任务 ID", "Suno gateway did not return a task ID"),
+    );
   }
   req.onProgress?.(
     pickLoomText(
@@ -2574,7 +3166,11 @@ export async function renderSunoMusic(req: ApiMusicRenderRequest): Promise<ApiIm
   const audioUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 8 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "Suno 音乐生成超时", "Suno music generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "Suno 音乐生成超时",
+      "Suno music generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
@@ -2599,11 +3195,7 @@ export async function renderSunoMusic(req: ApiMusicRenderRequest): Promise<ApiIm
       );
       if (status === "SUCCESS" || status === "complete" || status === "SUCCEEDED") {
         const items = Array.isArray(inner.data) ? asRecordList(inner.data) : [];
-        return (
-          firstStringUrl(items[0]?.audio_url) ||
-          firstStringUrl(inner.audio_url) ||
-          null
-        );
+        return firstStringUrl(items[0]?.audio_url) || firstStringUrl(inner.audio_url) || null;
       }
       if (status === "FAILURE" || status === "FAILED" || status === "error") {
         throw new Error(
@@ -2618,8 +3210,19 @@ export async function renderSunoMusic(req: ApiMusicRenderRequest): Promise<ApiIm
     },
   });
 
-  const bytes = await downloadBinary(fetchImpl, audioUrl, "suno-music", undefined, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-  return { bytes, suggestedExt: sniffAudioExt(bytes), providerNote: `suno/${wireModel} · ${bytes.length} bytes` };
+  const bytes = await downloadBinary(
+    fetchImpl,
+    audioUrl,
+    "suno-music",
+    undefined,
+    VIDEO_REQUEST_TIMEOUT_MS,
+    req.locale,
+  );
+  return {
+    bytes,
+    suggestedExt: sniffAudioExt(bytes),
+    providerNote: `suno/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 // --- Custom Video & Custom Music Gateways ---
@@ -2671,10 +3274,24 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
     req.locale,
   );
   const submitData = await parseJsonResponse(submitResp, "custom-video", req.locale);
-  const directUrl = firstStringUrl(submitData.video) || firstStringUrl(submitData.url) || firstStringUrl(submitData.data);
+  const directUrl =
+    firstStringUrl(submitData.video) ||
+    firstStringUrl(submitData.url) ||
+    firstStringUrl(submitData.data);
   if (directUrl) {
-    const bytes = await downloadBinary(fetchImpl, directUrl, "custom-video", headers, VIDEO_REQUEST_TIMEOUT_MS, req.locale);
-    return { bytes, suggestedExt: ".mp4", providerNote: `custom-video/${wireModel} · ${bytes.length} bytes` };
+    const bytes = await downloadBinary(
+      fetchImpl,
+      directUrl,
+      "custom-video",
+      headers,
+      VIDEO_REQUEST_TIMEOUT_MS,
+      req.locale,
+    );
+    return {
+      bytes,
+      suggestedExt: ".mp4",
+      providerNote: `custom-video/${wireModel} · ${bytes.length} bytes`,
+    };
   }
   const jobId = typeof submitData.id === "string" ? submitData.id : "";
   if (!jobId) {
@@ -2686,21 +3303,28 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
       ),
     );
   }
-  const pollUrl = typeof submitData.polling_url === "string" && submitData.polling_url
-    ? submitData.polling_url
-    : `${baseUrl}/videos/${encodeURIComponent(jobId)}`;
+  const pollUrl =
+    typeof submitData.polling_url === "string" && submitData.polling_url
+      ? submitData.polling_url
+      : `${baseUrl}/videos/${encodeURIComponent(jobId)}`;
 
   const videoUrl = await pollLoop({
     maxMs: req.maxPollMs ?? 12 * 60 * 1000,
     pollIntervalMs: req.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
-    timeoutMessage: pickLoomText(req.locale, "自定义视频生成超时", "Custom video generation timed out"),
+    timeoutMessage: pickLoomText(
+      req.locale,
+      "自定义视频生成超时",
+      "Custom video generation timed out",
+    ),
     check: async (elapsedSec) => {
       const pollResp = await fetchWithRetry(
         fetchImpl,
         pollUrl,
         {
           method: "GET",
-          headers: req.credentials.apiKey ? { authorization: `Bearer ${req.credentials.apiKey}` } : {},
+          headers: req.credentials.apiKey
+            ? { authorization: `Bearer ${req.credentials.apiKey}` }
+            : {},
           signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
         },
         3,
@@ -2744,7 +3368,11 @@ export async function renderCustomVideo(req: ApiVideoRenderRequest): Promise<Api
     VIDEO_REQUEST_TIMEOUT_MS,
     req.locale,
   );
-  return { bytes, suggestedExt: ".mp4", providerNote: `custom-video/${wireModel} · ${bytes.length} bytes` };
+  return {
+    bytes,
+    suggestedExt: ".mp4",
+    providerNote: `custom-video/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 export async function renderCustomMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {
@@ -2789,26 +3417,46 @@ export async function renderCustomMusic(req: ApiMusicRenderRequest): Promise<Api
     req.locale,
   );
   if (!resp.ok) {
-    throw new Error(`custom-music HTTP ${resp.status}: ${truncate(await resp.text().catch(() => ""), 220)}`);
+    throw new Error(
+      `custom-music HTTP ${resp.status}: ${truncate(await resp.text().catch(() => ""), 220)}`,
+    );
   }
   const ct = (resp.headers.get("content-type") ?? "").toLowerCase();
   if (ct.startsWith("audio/") || ct === "application/octet-stream") {
     const bytes = Buffer.from(await resp.arrayBuffer());
     if (bytes.length === 0) {
       throw new Error(
-        pickLoomText(req.locale, "自定义音乐网关返回空音频", "Custom music gateway returned empty audio"),
+        pickLoomText(
+          req.locale,
+          "自定义音乐网关返回空音频",
+          "Custom music gateway returned empty audio",
+        ),
       );
     }
-    return { bytes, suggestedExt: sniffAudioExt(bytes), providerNote: `custom-music/${wireModel} · ${bytes.length} bytes` };
+    return {
+      bytes,
+      suggestedExt: sniffAudioExt(bytes),
+      providerNote: `custom-music/${wireModel} · ${bytes.length} bytes`,
+    };
   }
   const data = await parseJsonResponse(resp, "custom-music", req.locale);
   const dataObj = asDynamicRecordField(data, "data");
-  const b64 = typeof data.audio === "string" ? data.audio : typeof dataObj?.audio === "string" ? dataObj.audio : "";
+  const b64 =
+    typeof data.audio === "string"
+      ? data.audio
+      : typeof dataObj?.audio === "string"
+        ? dataObj.audio
+        : "";
   if (b64) {
     const bytes = Buffer.from(b64, "base64");
-    return { bytes, suggestedExt: sniffAudioExt(bytes), providerNote: `custom-music/${wireModel} · ${bytes.length} bytes` };
+    return {
+      bytes,
+      suggestedExt: sniffAudioExt(bytes),
+      providerNote: `custom-music/${wireModel} · ${bytes.length} bytes`,
+    };
   }
-  const url = firstStringUrl(data.url) || firstStringUrl(data.audio_url) || firstStringUrl(data.data);
+  const url =
+    firstStringUrl(data.url) || firstStringUrl(data.audio_url) || firstStringUrl(data.data);
   if (!url) {
     throw new Error(
       pickLoomText(
@@ -2826,7 +3474,11 @@ export async function renderCustomMusic(req: ApiMusicRenderRequest): Promise<Api
     VIDEO_REQUEST_TIMEOUT_MS,
     req.locale,
   );
-  return { bytes, suggestedExt: sniffAudioExt(bytes), providerNote: `custom-music/${wireModel} · ${bytes.length} bytes` };
+  return {
+    bytes,
+    suggestedExt: sniffAudioExt(bytes),
+    providerNote: `custom-music/${wireModel} · ${bytes.length} bytes`,
+  };
 }
 
 export async function renderApiMusic(req: ApiMusicRenderRequest): Promise<ApiImageRenderResult> {

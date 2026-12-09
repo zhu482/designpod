@@ -3,10 +3,10 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FloatingDrawerController } from "./chat-column";
 import {
   FloatingCanvasDock,
-  type FloatingDrawerController,
   readFloatingChatPlacement,
   setFloatingChatPlacement,
 } from "./chat-column";
@@ -17,6 +17,7 @@ describe("FloatingCanvasDock right-floating mode", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     i18n.load("en", {});
     i18n.activate("en");
     container = document.createElement("div");
@@ -30,9 +31,10 @@ describe("FloatingCanvasDock right-floating mode", () => {
     });
     container.remove();
     window.localStorage.clear();
+    vi.unstubAllGlobals();
   });
 
-  it("renders bottom-centered by default and switches to a tall right-floating panel that stays open when clicking canvas", () => {
+  it("renders as a right-floating sidebar by default, remembers user choice, and supports bottom-centered mode", () => {
     const controllerRef = createRef<FloatingDrawerController | null>();
 
     act(() => {
@@ -50,11 +52,36 @@ describe("FloatingCanvasDock right-floating mode", () => {
       );
     });
 
+    // First-time default: right-floating sidebar, expanded without needing setOpen(true).
+    expect(readFloatingChatPlacement()).toBe("right");
+    expect(controllerRef.current?.isOpen()).toBe(true);
+    const wrapper = container.querySelector('[data-floating-placement="right"]');
+    expect(wrapper?.className).toContain("top-6");
+    expect(wrapper?.className).toContain("bottom-6");
+    const rightPanel = container.querySelector(
+      '[data-testid="floating-right-chat-panel"]',
+    ) as HTMLDivElement | null;
+    expect(rightPanel).not.toBeNull();
+    expect(rightPanel?.className).toContain("h-full");
+    expect(container.querySelector('[data-testid="floating-right-resize-handle"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="floating-right-height-handle"]')).not.toBeNull();
+
+    // Clicking outside on canvas or calling setOpen(false) keeps right-floating panel expanded.
+    act(() => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      controllerRef.current?.setOpen(false);
+    });
+    expect(controllerRef.current?.isOpen()).toBe(true);
+    expect(rightPanel?.className).toContain("h-full");
+
+    // Switch to bottom-centered mode: choice persists and clicking outside collapses the drawer.
+    act(() => {
+      setFloatingChatPlacement("bottom");
+    });
     expect(readFloatingChatPlacement()).toBe("bottom");
     expect(container.querySelector('[data-floating-placement="bottom"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="floating-right-chat-panel"]')).toBeNull();
 
-    // Expand in bottom mode; clicking outside collapses it.
     act(() => {
       controllerRef.current?.setOpen(true);
     });
@@ -65,27 +92,11 @@ describe("FloatingCanvasDock right-floating mode", () => {
     });
     expect(controllerRef.current?.isOpen()).toBe(false);
 
-    // Switch to right-floating mode: expanded by default without needing setOpen(true).
+    // Switch back to right-floating mode: persists again.
     act(() => {
       setFloatingChatPlacement("right");
     });
     expect(readFloatingChatPlacement()).toBe("right");
-    expect(controllerRef.current?.isOpen()).toBe(true);
-    const wrapper = container.querySelector('[data-floating-placement="right"]');
-    expect(wrapper?.className).toContain("top-6");
-    expect(wrapper?.className).toContain("bottom-6");
-    const rightPanel = container.querySelector('[data-testid="floating-right-chat-panel"]') as HTMLDivElement | null;
-    expect(rightPanel).not.toBeNull();
-    expect(rightPanel?.className).toContain("h-full");
-    expect(container.querySelector('[data-testid="floating-right-resize-handle"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="floating-right-height-handle"]')).not.toBeNull();
-
-    // Clicking outside on canvas or calling setOpen(false) keeps right-floating panel always expanded.
-    act(() => {
-      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-      controllerRef.current?.setOpen(false);
-    });
-    expect(controllerRef.current?.isOpen()).toBe(true);
-    expect(rightPanel?.className).toContain("h-full");
+    expect(container.querySelector('[data-testid="floating-right-chat-panel"]')).not.toBeNull();
   });
 });

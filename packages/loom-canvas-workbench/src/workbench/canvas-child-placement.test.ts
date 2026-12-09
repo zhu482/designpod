@@ -12,6 +12,7 @@ import {
   resolveVisibleParentAnchor,
   type CanvasChildPlacementScene,
 } from "./canvas-child-placement";
+import { isCardInsideViewportBounds, placeCardInViewport } from "./viewport-card-placement";
 
 describe("unified canvas child-card placement", () => {
   it("anchors embedded primary image derivatives to the owning visual card instead of ghost image coordinates", () => {
@@ -245,5 +246,53 @@ describe("unified canvas child-card placement", () => {
       placed.y < 80 + 420 + 64 &&
       placed.y + 320 + 64 > 80;
     expect(overlapsGroup).toBe(false);
+  });
+
+  it("never drops a new card onto an existing pile when the viewport is packed full", () => {
+    const bounds = { left: 0, top: 0, right: 1000, bottom: 700 };
+    const occupied = [
+      { x: 40, y: 40, width: 440, height: 300 },
+      { x: 520, y: 40, width: 440, height: 300 },
+      { x: 40, y: 380, width: 440, height: 300 },
+      { x: 520, y: 380, width: 440, height: 300 },
+      // Off-screen card immediately to the right of the viewport cluster
+      { x: 1000, y: 40, width: 420, height: 300 },
+    ];
+    const placed = placeCardInViewport({
+      bounds,
+      center: { x: 500, y: 350 },
+      width: 420,
+      height: 300,
+      occupied,
+    });
+
+    for (const rect of occupied) {
+      const overlaps =
+        placed.x < rect.x + rect.width + 32 &&
+        placed.x + 420 + 32 > rect.x &&
+        placed.y < rect.y + rect.height + 44 &&
+        placed.y + 300 + 44 > rect.y;
+      expect(overlaps).toBe(false);
+    }
+    expect(isCardInsideViewportBounds(placed, 420, 300, bounds)).toBe(false);
+  });
+
+  it("honors measuredSizes in collectVisibleCanvasObstacles and supports avoidSingleOverlap in placeBatchCardsInGrid", () => {
+    const scene: CanvasChildPlacementScene = {
+      instances: [],
+      images: [],
+      basicNodes: [{ id: "tall-doc", kind: "text", title: "Tall Doc", x: 100, y: 100, width: 320, height: 240 }],
+      measuredSizes: new Map([["tall-doc", { width: 420, height: 780 }]]),
+    };
+    const obstacles = collectVisibleCanvasObstacles(scene);
+    expect(obstacles[0]).toEqual({ x: 100, y: 100, width: 420, height: 780 });
+
+    const single = placeBatchCardsInGrid({
+      origin: { x: 120, y: 120 },
+      items: [{ width: 320, height: 240 }],
+      obstacles,
+      avoidSingleOverlap: true,
+    });
+    expect(single[0]!.x).toBeGreaterThanOrEqual(100 + 420 + 24);
   });
 });

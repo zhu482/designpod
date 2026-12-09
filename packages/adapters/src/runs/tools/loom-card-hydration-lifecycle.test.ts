@@ -1,9 +1,15 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { LoomCanvasRecord } from "@loom/contracts/ipc";
 import { LoomCanvasStore } from "@loom/engine";
-import { afterEach, describe, expect, it } from "vitest";
-import { upsertNodeOnCanvas } from "./run-tools-loom-shared.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RunContext } from "../assembly/run-context.js";
+import {
+  discardSupersededPrecreatedCard,
+  findExistingCardIdByPath,
+  upsertNodeOnCanvas,
+} from "./run-tools-loom-shared.js";
 
 const tempDirs: string[] = [];
 
@@ -225,5 +231,81 @@ describe("unified canvas card hydration & lifecycle boundaries", () => {
     expect(card?.width).toBe(980);
     expect(card?.height).toBe(460);
     expect(card?.generation).toBeUndefined();
+  });
+
+  it("reuses existing card by filePath and discards superseded speculative placeholder cards without leaving ghost nodes", async () => {
+    const store = makeCanvasStore();
+    const key = "agent-ghost-guard";
+
+    // 1. Existing webpage card already owns outputs/pages/gallery.html
+    const original = await upsertNodeOnCanvas(store, key, {
+      title: "家里的三张图",
+      kind: "webpage",
+      filePath: "outputs/pages/gallery.html",
+      status: "done",
+      phase: "creating",
+    });
+
+    // 2. Speculative streaming preview arrived before card_id/source_path and created a ghost card
+    const ghost = await upsertNodeOnCanvas(store, key, {
+      projectId: original.projectId,
+      title: "家里的三张图",
+      kind: "webpage",
+      status: "generating",
+      phase: "creating",
+    });
+    expect(ghost.nodeId).not.toBe(original.nodeId);
+
+    // 3. Matching by filePath resolves back to the original card (ignoring the ghost)
+    const snapBefore = await store.getCanvasState(key, original.projectId);
+    const matchedId = findExistingCardIdByPath(
+      snapBefore.state as LoomCanvasRecord,
+      "outputs/pages/gallery.html",
+      ghost.nodeId,
+    );
+    expect(matchedId).toBe(original.nodeId);
+
+    // 4. Discarding the superseded ghost removes it cleanly and emits removedNodeIds delta
+    const appendedEvents: Array<Record<string, unknown>> = [];
+    const mockCtx = {
+      scripted: false,
+      runId: "run-1",
+      workerId: "w-1",
+      fence: 1,
+      run: { spaceId: "space-1" },
+      bot: { id: "bot-1" },
+      thread: { id: "thread-1", groupId: null },
+      deps: {
+        events: {
+          append: vi.fn(async (ev: Record<string, unknown>) => {
+            appendedEvents.push(ev);
+          }),
+        },
+      },
+    } as unknown as RunContext;
+
+    await discardSupersededPrecreatedCard(
+      mockCtx,
+      store,
+      key,
+      {
+        cardId: ghost.nodeId,
+        projectId: ghost.projectId,
+        kind: "webpage",
+        title: "家里的三张图",
+        existedBefore: false,
+      },
+      original.nodeId,
+    );
+
+    const snapAfter = await store.getCanvasState(key, original.projectId);
+    const nodesAfter = (snapAfter.state as { workbenchBasicNodes: Array<Record<string, unknown>> })
+      .workbenchBasicNodes;
+    expect(nodesAfter.map((n) => n.id)).toEqual([original.nodeId]);
+    expect(appendedEvents).toHaveLength(1);
+    const payload = appendedEvents[0]?.payload as {
+      loomCanvas?: { delta?: { removedNodeIds?: string[] } };
+    };
+    expect(payload.loomCanvas?.delta?.removedNodeIds).toEqual([ghost.nodeId]);
   });
 });

@@ -7,25 +7,27 @@ import {
   estimateCanvasImageDisplaySize,
   extractCanvasViewportHint,
 } from "@loom/contracts/canvas-layout";
+import type {
+  LoomCanvasJsonValue,
+  LoomCanvasRecord,
+  LoomMediaCliStatus,
+  LoomMediaConfigSaveInput,
+  LoomMediaConfigSnapshot,
+  LoomMediaGenerateInput,
+  LoomMediaModelSpec,
+  LoomMediaModelsResult,
+  LoomMediaProviderId,
+  LoomMediaProviderSpec,
+  LoomMediaTaskRecord,
+  LoomMediaTasksQueryInput,
+  LoomMediaTasksResult,
+  LoomMediaTestInput,
+  LoomMediaTestResult,
+} from "@loom/contracts/ipc";
 import {
   getCustomMediaProviderModality,
   isCustomMediaProviderId,
   isDynamicCustomMediaProviderId,
-  type LoomCanvasJsonValue,
-  type LoomCanvasRecord,
-  type LoomMediaCliStatus,
-  type LoomMediaConfigSaveInput,
-  type LoomMediaConfigSnapshot,
-  type LoomMediaGenerateInput,
-  type LoomMediaModelSpec,
-  type LoomMediaModelsResult,
-  type LoomMediaProviderId,
-  type LoomMediaProviderSpec,
-  type LoomMediaTaskRecord,
-  type LoomMediaTasksQueryInput,
-  type LoomMediaTasksResult,
-  type LoomMediaTestInput,
-  type LoomMediaTestResult,
 } from "@loom/contracts/ipc";
 import { isProcessAlive, withAdvisoryFileLock } from "../atomic-fs.js";
 import type { LoomCanvasStore } from "../canvas-store.js";
@@ -38,6 +40,7 @@ import type { LoomWorkspaceMediaOverridesView } from "../workspace-settings-read
 
 const STARTUP_INTERRUPTED_ERROR_ZH = "应用重启，生图任务已中断";
 const STARTUP_INTERRUPTED_ERROR_EN = "Image generation was interrupted because the app restarted";
+
 import type {
   ApiImageRenderRequest,
   ApiImageRenderResult,
@@ -73,17 +76,14 @@ import {
   findLoomMusicModel,
   findLoomVideoModel,
   getLoomMediaModelsCatalog,
-  localizeMediaModel,
-  localizeMediaProvider,
   LOOM_MEDIA_PROVIDERS,
   LOOM_MUSIC_LENGTHS_SEC,
   LOOM_MUSIC_MODELS,
   LOOM_VIDEO_MODELS,
+  localizeMediaModel,
+  localizeMediaProvider,
 } from "./models.js";
-import {
-  LoomMediaProviderHealthTracker,
-  shouldFallbackOnMediaError,
-} from "./provider-health.js";
+import { LoomMediaProviderHealthTracker, shouldFallbackOnMediaError } from "./provider-health.js";
 import { loomMediaRuntimeDefaults } from "./runtime.js";
 
 const MAX_PERSISTED_TASKS = 200;
@@ -654,7 +654,11 @@ export class LoomMediaService {
       const isCustomUntrustedBaseUrl =
         Boolean(requestedBaseUrl) && !allowedSavedUrls.has(requestedBaseUrl);
       const isOptionalKeyCustom = isCustomMediaProviderId(input.provider);
-      if (isCustomUntrustedBaseUrl && !explicitKey && (!isOptionalKeyCustom || Boolean(saved.apiKey))) {
+      if (
+        isCustomUntrustedBaseUrl &&
+        !explicitKey &&
+        (!isOptionalKeyCustom || Boolean(saved.apiKey))
+      ) {
         return {
           ok: false,
           message: pickLoomText(
@@ -800,7 +804,8 @@ export class LoomMediaService {
       }
 
       const hasReferenceImages = Boolean(
-        input.image?.trim() || (Array.isArray(input.images) && input.images.some((item) => item?.trim())),
+        input.image?.trim() ||
+          (Array.isArray(input.images) && input.images.some((item) => item?.trim())),
       );
       const candidateChain = await this.#resolveModelChainForRequest(
         effectiveModel,
@@ -943,7 +948,10 @@ export class LoomMediaService {
       const taskId = typeof img.taskId === "string" ? img.taskId : "";
       const imgCutoutTaskId = typeof img.cutoutTaskId === "string" ? img.cutoutTaskId : "";
       const task = taskId ? this.#resolveTaskForAgent(agentId, taskId) : undefined;
-      if ((taskId && this.#inflightJobs.has(taskId)) || (task && this.#inflightJobs.has(task.taskId))) {
+      if (
+        (taskId && this.#inflightJobs.has(taskId)) ||
+        (task && this.#inflightJobs.has(task.taskId))
+      ) {
         return img;
       }
       const recordSettledTask = () => {
@@ -1028,7 +1036,11 @@ export class LoomMediaService {
     const activeCutoutTaskIds = new Set<string>();
     for (const img of firstPassImages) {
       if (img.status !== "generating") continue;
-      if (img.assetKind === "cutout" && typeof img.cutoutSourceImageId === "string" && img.cutoutSourceImageId) {
+      if (
+        img.assetKind === "cutout" &&
+        typeof img.cutoutSourceImageId === "string" &&
+        img.cutoutSourceImageId
+      ) {
         activeCutoutSourceIds.add(img.cutoutSourceImageId);
       }
       if (typeof img.taskId === "string" && img.taskId) activeCutoutTaskIds.add(img.taskId);
@@ -1038,8 +1050,7 @@ export class LoomMediaService {
     }
 
     const nextImages = firstPassImages.map((img) => {
-      const cutoutTaskId =
-        typeof img.cutoutTaskId === "string" ? img.cutoutTaskId.trim() : "";
+      const cutoutTaskId = typeof img.cutoutTaskId === "string" ? img.cutoutTaskId.trim() : "";
       if (!cutoutTaskId || img.status === "generating") {
         return img;
       }
@@ -1230,6 +1241,9 @@ export class LoomMediaService {
       (existing?.surface === "video" ? BRIDGE_VIDEO_TIMEOUT_MS : BRIDGE_GENERATE_TIMEOUT_MS);
     const inflight = this.#inflightJobs.get(taskId);
     if (inflight) {
+      if (timeoutMs === 0 || timeoutMs === Number.POSITIVE_INFINITY) {
+        return await inflight;
+      }
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         return await Promise.race([
@@ -1390,7 +1404,13 @@ export class LoomMediaService {
         }
         primary =
           readyFallback ??
-          (await this.#resolveModelForRequest(undefined, surface, locale, operation, hasReferenceImages));
+          (await this.#resolveModelForRequest(
+            undefined,
+            surface,
+            locale,
+            operation,
+            hasReferenceImages,
+          ));
       }
     } else {
       primary = await this.#resolveModelForRequest(
@@ -1441,7 +1461,9 @@ export class LoomMediaService {
     // any other healthy & ready local subscription CLI that supports the exact same capability.
     // Never silently incur paid API billing from a free CLI unless explicitly configured above.
     if (surface === "image") {
-      const cliCatalog = getLoomMediaModelsCatalog().image.filter((spec) => spec.transport === "cli");
+      const cliCatalog = getLoomMediaModelsCatalog().image.filter(
+        (spec) => spec.transport === "cli",
+      );
       for (const spec of cliCatalog) {
         if (seen.has(spec.id)) continue;
         if (!this.#modelSupportsRequest(spec, surface, operation, hasReferenceImages, locale)) {
@@ -1470,10 +1492,22 @@ export class LoomMediaService {
       if (found) return found;
       throw new Error(
         surface === "music"
-          ? pickLoomText(locale, `未知音乐模型：${requestedModel}`, `Unknown music model: ${requestedModel}`)
+          ? pickLoomText(
+              locale,
+              `未知音乐模型：${requestedModel}`,
+              `Unknown music model: ${requestedModel}`,
+            )
           : surface === "video"
-            ? pickLoomText(locale, `未知视频模型：${requestedModel}`, `Unknown video model: ${requestedModel}`)
-            : pickLoomText(locale, `未知生图模型：${requestedModel}`, `Unknown image model: ${requestedModel}`),
+            ? pickLoomText(
+                locale,
+                `未知视频模型：${requestedModel}`,
+                `Unknown video model: ${requestedModel}`,
+              )
+            : pickLoomText(
+                locale,
+                `未知生图模型：${requestedModel}`,
+                `Unknown image model: ${requestedModel}`,
+              ),
       );
     }
 

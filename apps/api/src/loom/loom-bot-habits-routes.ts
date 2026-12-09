@@ -8,6 +8,7 @@ import type {
   LoomHabitToolboxActionInput,
   LoomHabitVisualBoardUpsertInput,
 } from "@loom/contracts/habits";
+import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 import type {
   LoomBotHabitSkillSignal,
   LoomBotHabitsContext,
@@ -28,7 +29,6 @@ import type { Actor } from "@opendesignbot/contracts";
 import type { PrismaClient } from "@opendesignbot/db";
 import { personalOrOrganizationItemIn, runAsTenant } from "@opendesignbot/db";
 import type { Context, Hono } from "hono";
-import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 
 export type LoomBotHabitsAiRunner = (
   scope: { userId: string; spaceId: string },
@@ -506,7 +506,7 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
                 { userId: actor.userId, spaceId: actor.spaceId },
                 prompt,
                 imagePaths,
-                { agentId: botId, maxTokens: 1600, timeoutMs: 35_000 },
+                { agentId: botId, maxTokens: 1600 },
               );
               const parsed = parseVisualHabitsAiJson(raw);
               if (parsed.length > 0) {
@@ -533,7 +533,7 @@ export function mountLoomBotHabitsRoutes(app: Hono, deps: MountLoomBotHabitsRout
               { userId: actor.userId, spaceId: actor.spaceId },
               prompt,
               undefined,
-              { agentId: botId, maxTokens: 1400, timeoutMs: 30_000 },
+              { agentId: botId, maxTokens: 1400 },
             );
             const parsed = parseRulesHabitsAiJson(raw);
             if (raw.includes('"rules"') || parsed.length > 0) {

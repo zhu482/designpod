@@ -23,6 +23,7 @@ import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import {
   applyCanvasOpOnProject,
   claimPrecreatedCanvasCard,
+  discardSupersededPrecreatedCard,
   getLoomServices,
   notifyLoomCanvasUpdated,
   resolveTargetProjectId,
@@ -410,6 +411,9 @@ async function loomEditCanvas(ctx: RunContext, call: ToolCall) {
 
   const requestedProjectId = optString(call.args.project_id) ?? pre?.projectId;
   const { canvasStore } = getLoomServices(ctx.deps.dataDir);
+  if (action !== "add_storyboard" && pre && !pre.existedBefore) {
+    await discardSupersededPrecreatedCard(ctx, canvasStore, scoped.key, pre, undefined);
+  }
 
   try {
     if (action === "update_slide") {

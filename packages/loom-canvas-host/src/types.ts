@@ -70,13 +70,15 @@ export interface LoomPersonalAssetVersion {
   readonly mime: string;
   readonly size: number;
   readonly createdAt: number;
-  readonly imageMetadata?: {
-    readonly width?: number | undefined;
-    readonly height?: number | undefined;
-    readonly format?: string | undefined;
-    readonly colors: readonly { readonly hex: string; readonly weight: number }[];
-    readonly status: "ready" | "unsupported";
-  } | undefined;
+  readonly imageMetadata?:
+    | {
+        readonly width?: number | undefined;
+        readonly height?: number | undefined;
+        readonly format?: string | undefined;
+        readonly colors: readonly { readonly hex: string; readonly weight: number }[];
+        readonly status: "ready" | "unsupported";
+      }
+    | undefined;
 }
 
 export interface LoomPersonalAssetItem {
@@ -87,7 +89,9 @@ export interface LoomPersonalAssetItem {
   readonly parentId: string | null;
   readonly spaceId?: string | undefined;
   readonly description: string;
-  readonly prompt?: { readonly text: string; readonly versionId: string; readonly generatedAt: number } | undefined;
+  readonly prompt?:
+    | { readonly text: string; readonly versionId: string; readonly generatedAt: number }
+    | undefined;
   readonly style?: string | undefined;
   readonly usage?: string | undefined;
   readonly tags: readonly string[];
@@ -135,7 +139,11 @@ export interface LoomCollectorBrowserState {
 
 export type LoomCollectorBrowserEvent =
   | { readonly type: "state"; readonly state: LoomCollectorBrowserState }
-  | { readonly type: "captured-to-canvas"; readonly agentId: string; readonly file: LoomCanvasFileInfo }
+  | {
+      readonly type: "captured-to-canvas";
+      readonly agentId: string;
+      readonly file: LoomCanvasFileInfo;
+    }
   | { readonly type: "captured-to-library"; readonly assetId: string; readonly name: string }
   | { readonly type: "error"; readonly message: string };
 
@@ -144,7 +152,10 @@ export interface LoomCanvasBackend {
     agentId: string,
     projectId?: string,
   ) => Promise<{ state: LoomCanvasStateRecord; revision: number }>;
-  readonly getCanvasRevision: (agentId: string, projectId?: string) => Promise<{ revision: number }>;
+  readonly getCanvasRevision: (
+    agentId: string,
+    projectId?: string,
+  ) => Promise<{ revision: number }>;
   readonly patchCanvasState: (input: {
     agentId: string;
     projectId?: string | undefined;
@@ -155,7 +166,10 @@ export interface LoomCanvasBackend {
   readonly listFiles: (agentId: string) => Promise<readonly LoomCanvasFileInfo[]>;
   readonly listAgents?: () => Promise<readonly { readonly id: string; readonly name: string }[]>;
   readonly statFile: (agentId: string, path: string) => Promise<LoomCanvasFileStatInfo>;
-  readonly readTextFile: (agentId: string, path: string) => Promise<{ content: string; size: number }>;
+  readonly readTextFile: (
+    agentId: string,
+    path: string,
+  ) => Promise<{ content: string; size: number }>;
   readonly writeFile: (input: {
     agentId: string;
     path: string;
@@ -168,6 +182,7 @@ export interface LoomCanvasBackend {
     path: string;
     mtimeMs: number;
     dataUrl: string;
+    variant?: string | undefined;
   }) => Promise<{ thumbnailUrl: string } | null>;
   readonly savePersonalAssetThumbnail?: (input: {
     assetId: string;
@@ -222,7 +237,9 @@ export interface LoomCanvasBackend {
       revision?: number | undefined;
     };
   }) => Promise<LoomPersonalAssetItem>;
-  readonly deletePersonalAssets?: (ids: readonly string[]) => Promise<{ deletedIds: readonly string[] }>;
+  readonly deletePersonalAssets?: (
+    ids: readonly string[],
+  ) => Promise<{ deletedIds: readonly string[] }>;
   readonly savePersonalAssetSpace?: (input: { id?: string; name: string }) => Promise<{
     spaces: readonly LoomPersonalAssetSpaceItem[];
   }>;
@@ -258,7 +275,12 @@ export interface LoomCanvasBackend {
     agentId: string;
     target: "canvas" | "personal-asset";
     fullPage?: boolean;
-  }) => Promise<{ ok: boolean; filePath?: string; file?: LoomCanvasFileInfo; asset?: LoomPersonalAssetItem }>;
+  }) => Promise<{
+    ok: boolean;
+    filePath?: string;
+    file?: LoomCanvasFileInfo;
+    asset?: LoomPersonalAssetItem;
+  }>;
   readonly collectorBrowserGetState?: () => Promise<LoomCollectorBrowserState>;
   readonly collectorBrowserExtractPage?: () => Promise<{
     url: string;
@@ -272,10 +294,17 @@ export interface LoomCanvasBackend {
     imageUrl: string;
     title?: string;
     target?: "canvas" | "personal-asset";
-  }) => Promise<{ ok: boolean; filePath?: string; file?: LoomCanvasFileInfo; asset?: LoomPersonalAssetItem }>;
+  }) => Promise<{
+    ok: boolean;
+    filePath?: string;
+    file?: LoomCanvasFileInfo;
+    asset?: LoomPersonalAssetItem;
+  }>;
   readonly collectorBrowserSendInput?: (event: Record<string, unknown>) => Promise<boolean>;
   readonly collectorBrowserStreamUrl?: string;
-  readonly subscribeCollectorBrowserEvent?: (listener: (event: LoomCollectorBrowserEvent) => void) => () => void;
+  readonly subscribeCollectorBrowserEvent?: (
+    listener: (event: LoomCollectorBrowserEvent) => void,
+  ) => () => void;
   readonly getInspirationCapabilities?: () => Promise<{
     readonly ok: boolean;
     readonly visualGalleryEnabled: boolean;
@@ -442,8 +471,20 @@ export interface LoomCanvasWorkflowDetail {
   revision: number;
 }
 
-export type LoomCanvasWorkflowStepStatus = "running" | "approval" | "done" | "failed" | "stopped" | "skipped";
-export type LoomCanvasWorkflowRunStatus = "running" | "approval" | "stopping" | "done" | "failed" | "stopped";
+export type LoomCanvasWorkflowStepStatus =
+  | "running"
+  | "approval"
+  | "done"
+  | "failed"
+  | "stopped"
+  | "skipped";
+export type LoomCanvasWorkflowRunStatus =
+  | "running"
+  | "approval"
+  | "stopping"
+  | "done"
+  | "failed"
+  | "stopped";
 
 export interface LoomCanvasWorkflowStep {
   id: string;
@@ -476,8 +517,16 @@ export interface LoomCanvasWorkflowRunDetail {
 export interface LoomCanvasWorkflowBridge {
   listWorkflows: () => Promise<LoomCanvasWorkflowSummary[]>;
   getWorkflow: (workflowId: string) => Promise<LoomCanvasWorkflowDetail | null>;
-  createWorkflow: (input: { title: string; graph: LoomCanvasWorkflowGraph }) => Promise<{ id: string; title: string }>;
-  startRun: (input: { workflowId: string; requestId: string; payload?: string; fromNodeId?: string }) => Promise<LoomCanvasWorkflowRunDetail>;
+  createWorkflow: (input: {
+    title: string;
+    graph: LoomCanvasWorkflowGraph;
+  }) => Promise<{ id: string; title: string }>;
+  startRun: (input: {
+    workflowId: string;
+    requestId: string;
+    payload?: string;
+    fromNodeId?: string;
+  }) => Promise<LoomCanvasWorkflowRunDetail>;
   getRun: (runId: string) => Promise<LoomCanvasWorkflowRunDetail | null>;
   stopRun: (runId: string) => Promise<void>;
   retryStep: (input: { stepId: string; requestId: string }) => Promise<void>;
@@ -507,7 +556,11 @@ export interface LoomCanvasHostProps {
   workflowBridge?: LoomCanvasWorkflowBridge | null;
   renderModelIcon?: (props: LoomCanvasModelIconProps) => import("react").ReactNode;
   onInteractionActiveChange?: (active: boolean) => void;
-  onSubmitAgentTask?: (text: string, display?: LoomAgentTaskDisplay, attachments?: File[]) => Promise<void>;
+  onSubmitAgentTask?: (
+    text: string,
+    display?: LoomAgentTaskDisplay,
+    attachments?: File[],
+  ) => Promise<void>;
   onStageChatAttachments?: (attachments: File[]) => Promise<void>;
   onStageCanvasObject?: (reference: LoomCanvasObjectReference) => void;
   readHostConversation?: () => Array<{ role: string; text: string }>;

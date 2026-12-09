@@ -10,9 +10,50 @@ import { resolveRuntimeModel } from "../runtime/pi/pi-runtime-models.js";
 import { reliableModelStream } from "../runtime/pi/stream/pi-runtime-stream.js";
 import { withCloudflareAuth } from "./endpoints/cloudflare-ai-gateway.js";
 
-const DEFAULT_ONESHOT_TIMEOUT_MS = 45_000;
+const DEFAULT_ONESHOT_IDLE_TIMEOUT_MS = 300_000;
 const DEFAULT_ONESHOT_MAX_TOKENS = 1200;
 const CLI_FAILURE_PREFIX = /^(?:I hit a problem:|Unknown model )/i;
+
+export interface IdleWatchdog {
+  readonly signal: AbortSignal;
+  readonly touch: () => void;
+  readonly stop: () => void;
+}
+
+/**
+ * Activity-based idle watchdog: never kills a long-running generation while the
+ * model or background media pipeline is actively producing events; only aborts
+ * after `idleTimeoutMs` of complete silence (or when an external signal aborts).
+ */
+export function createIdleWatchdog(
+  idleTimeoutMs: number,
+  externalSignals: readonly (AbortSignal | undefined)[] = [],
+): IdleWatchdog {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const reset = () => {
+    if (controller.signal.aborted) return;
+    if (timer) clearTimeout(timer);
+    if (Number.isFinite(idleTimeoutMs) && idleTimeoutMs > 0) {
+      timer = setTimeout(() => {
+        controller.abort(new Error(`Generation idle for ${Math.round(idleTimeoutMs / 1000)}s`));
+      }, idleTimeoutMs);
+    }
+  };
+  const stop = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+  reset();
+  const activeSignals = [
+    controller.signal,
+    ...externalSignals.filter((s): s is AbortSignal => Boolean(s)),
+  ];
+  const signal = activeSignals.length === 1 ? activeSignals[0]! : AbortSignal.any(activeSignals);
+  return { signal, touch: reset, stop };
+}
 
 export interface OneShotModelScope {
   userId: string;
@@ -38,18 +79,11 @@ function imageMimeFromPath(filePath: string): AgentInputImage["mimeType"] {
   return "image/png";
 }
 
-function buildAbortSignal(input: Pick<OneShotModelPromptInput, "timeoutMs" | "signal">): AbortSignal {
-  return AbortSignal.any([
-    AbortSignal.timeout(input.timeoutMs ?? DEFAULT_ONESHOT_TIMEOUT_MS),
-    ...(input.signal ? [input.signal] : []),
-  ]);
-}
-
 async function runViaLocalCliRuntime(
   config: AgentRunModel,
   input: OneShotModelPromptInput,
   runtime: AgentRuntime,
-  signal: AbortSignal,
+  watchdog: IdleWatchdog,
 ): Promise<string> {
   const currentTurnImages: AgentInputImage[] = [];
   if (input.imagePaths?.length) {
@@ -87,9 +121,10 @@ async function runViaLocalCliRuntime(
       traceId: `oneshot-${runId}`,
       ...(input.scope?.userId ? { userId: input.scope.userId } : {}),
       ...(input.scope?.spaceId ? { spaceId: input.scope.spaceId } : {}),
-      signal,
+      signal: watchdog.signal,
     },
   )) {
+    watchdog.touch();
     if (event.type === "text") {
       chunks.push(event.text);
     } else if (event.type === "done" && typeof event.text === "string") {
@@ -120,76 +155,82 @@ export async function runOneShotModelPrompt(
     throw new Error("请先在设置中连接可用默认模型。");
   }
 
-  const signal = buildAbortSignal(input);
+  const idleTimeoutMs = input.timeoutMs ?? DEFAULT_ONESHOT_IDLE_TIMEOUT_MS;
+  const watchdog = createIdleWatchdog(idleTimeoutMs, [input.signal]);
 
-  if (isLocalCliProvider(config.provider)) {
-    if (!input.runtime) {
-      throw new Error("当前调用上下文缺少本地 CLI 运行时，无法使用所选默认模型。");
+  try {
+    if (isLocalCliProvider(config.provider)) {
+      if (!input.runtime) {
+        throw new Error("当前调用上下文缺少本地 CLI 运行时，无法使用所选默认模型。");
+      }
+      return await runViaLocalCliRuntime(config, input, input.runtime, watchdog);
     }
-    return runViaLocalCliRuntime(config, input, input.runtime, signal);
-  }
 
-  const { models, model, apiKey, credentials } = resolveRuntimeModel(config);
-  if (!model || (!apiKey && !credentials)) {
-    throw new Error("请先在设置中连接可用模型后再使用 AI 自动总结。");
-  }
-
-  const content: Array<TextContent | ImageContent> = [{ type: "text", text: input.prompt }];
-  if (input.imagePaths?.length && model.input.includes("image")) {
-    for (const imgPath of input.imagePaths) {
-      const bytes = await readFile(imgPath);
-      content.push({
-        type: "image",
-        data: bytes.toString("base64"),
-        mimeType: imageMimeFromPath(imgPath),
-      });
+    const { models, model, apiKey, credentials } = resolveRuntimeModel(config);
+    if (!model || (!apiKey && !credentials)) {
+      throw new Error("请先在设置中连接可用模型后再使用 AI 自动总结。");
     }
-  }
 
-  const context: Context = {
-    messages: [
-      {
-        role: "user",
-        content,
-        timestamp: Date.now(),
-      },
-    ],
-  };
+    const content: Array<TextContent | ImageContent> = [{ type: "text", text: input.prompt }];
+    if (input.imagePaths?.length && model.input.includes("image")) {
+      for (const imgPath of input.imagePaths) {
+        const bytes = await readFile(imgPath);
+        content.push({
+          type: "image",
+          data: bytes.toString("base64"),
+          mimeType: imageMimeFromPath(imgPath),
+        });
+      }
+    }
 
-  const stream = reliableModelStream(
-    models,
-    model,
-    context,
-    withChatCompletionsCompatibility(
+    const context: Context = {
+      messages: [
+        {
+          role: "user",
+          content,
+          timestamp: Date.now(),
+        },
+      ],
+    };
+
+    const stream = reliableModelStream(
+      models,
       model,
-      withCloudflareAuth(config, {
-        ...(apiKey ? { apiKey } : {}),
-        signal,
-        maxRetries: 1,
-        maxTokens: input.maxTokens ?? DEFAULT_ONESHOT_MAX_TOKENS,
-      }) ?? {},
-    ),
-    config.maxTokens,
-  );
+      context,
+      withChatCompletionsCompatibility(
+        model,
+        withCloudflareAuth(config, {
+          ...(apiKey ? { apiKey } : {}),
+          signal: watchdog.signal,
+          maxRetries: 1,
+          maxTokens: input.maxTokens ?? DEFAULT_ONESHOT_MAX_TOKENS,
+        }) ?? {},
+      ),
+      config.maxTokens,
+    );
 
-  for await (const _event of stream) {
-    // Drain stream events until final message resolves.
+    for await (const _event of stream) {
+      // Every streamed chunk/event extends the idle watchdog — no total duration cap.
+      watchdog.touch();
+    }
+
+    const result = await stream.result();
+    if (result.stopReason === "error") {
+      const failure = result.errorMessage ? normalizeRunError(result.errorMessage) : null;
+      throw new Error(failure?.summary || result.errorMessage || "AI 模型调用失败");
+    }
+
+    const text = result.content
+      .filter((block): block is TextContent => block.type === "text")
+      .map((block) => block.text)
+      .join("\n")
+      .trim();
+
+    if (!text) {
+      throw new Error("AI 模型未返回有效内容");
+    }
+    return text;
+  } finally {
+    watchdog.stop();
   }
-
-  const result = await stream.result();
-  if (result.stopReason === "error") {
-    const failure = result.errorMessage ? normalizeRunError(result.errorMessage) : null;
-    throw new Error(failure?.summary || result.errorMessage || "AI 模型调用失败");
-  }
-
-  const text = result.content
-    .filter((block): block is TextContent => block.type === "text")
-    .map((block) => block.text)
-    .join("\n")
-    .trim();
-
-  if (!text) {
-    throw new Error("AI 模型未返回有效内容");
-  }
-  return text;
 }

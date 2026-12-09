@@ -156,6 +156,12 @@ export interface OdbDesktopHtmlThumbnailInput {
   baseUrl?: string;
   isPresentation?: boolean;
   outputWidth?: number;
+  /** Capture the full vertical page height (capped by maxHeight) for tall canvas webpage cards. */
+  fullPage?: boolean;
+  /** Layout viewport width in CSS pixels before capture (defaults to 1280). */
+  viewportWidth?: number;
+  /** Maximum vertical CSS height in fullPage mode (defaults to 4800). */
+  maxHeight?: number;
 }
 
 export interface OdbDesktopHtmlThumbnailResult {
@@ -259,7 +265,10 @@ export interface OdbDesktop {
       url?: string;
       mode?: "mobile" | "desktop";
     }) => Promise<OdbDesktopBrowserState | null>;
-    setGrid: (sessionId: string, mode: boolean | "off" | "columns" | "baseline8") => Promise<boolean>;
+    setGrid: (
+      sessionId: string,
+      mode: boolean | "off" | "columns" | "baseline8",
+    ) => Promise<boolean>;
     extract: (sessionId: string) => Promise<OdbDesktopBrowserExtractResult | null>;
     capture: (
       sessionId: string,
@@ -293,9 +302,7 @@ export interface OdbDesktop {
   };
   /** Absent on older desktop releases. */
   thumbnail?: {
-    captureHtml: (
-      input: OdbDesktopHtmlThumbnailInput,
-    ) => Promise<OdbDesktopHtmlThumbnailResult>;
+    captureHtml: (input: OdbDesktopHtmlThumbnailInput) => Promise<OdbDesktopHtmlThumbnailResult>;
   };
   /** Absent on older desktop releases. */
   appIcon?: {

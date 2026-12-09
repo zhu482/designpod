@@ -1,8 +1,16 @@
 import type { LoomMediaCapabilityTier } from "@loom/engine/web-design";
 import type { StagedExistingAsset } from "./design-packet.js";
 
+export type DesignSystemVisualMedium =
+  | "photography"
+  | "3d-render"
+  | "illustration"
+  | "editorial-graphic"
+  | "product-studio";
+
 export interface DesignSystemMediaDna {
   readonly surfaceMode: "light" | "dark";
+  readonly visualMedium: DesignSystemVisualMedium;
   readonly groundHex?: string | undefined;
   readonly accentHexes: readonly string[];
   readonly moodSummary?: string | undefined;
@@ -39,15 +47,81 @@ function relativeLuminance(hex6: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+function detectVisualMedium(text: string): DesignSystemVisualMedium {
+  // Priority 1: Explicit medium declaration in DESIGN.md (e.g. `hero_medium`, `视觉介质`, `visual_medium`)
+  const explicitMediumMatch =
+    /(?:hero_medium|visual_medium|visual\s+medium|视觉介质|配图介质|视觉风格介质)\s*[:：]\s*([^\n]{2,120})/i.exec(
+      text,
+    );
+  const mediumScope = explicitMediumMatch?.[1] ?? text;
+
+  if (
+    /(?:\b3d\b|blender|cinema\s*4d|octane|isometric\s*3d|clay\s*3d|sculptural\s*3d|metallic\s*3d|3d\s*render|三维|3D\s*渲染|立体雕塑|黏土立体)/i.test(
+      mediumScope,
+    )
+  ) {
+    return "3d-render";
+  }
+  if (
+    /(?:illustration|illustrated|hand-drawn|risograph|editorial\s*art|watercolor|gouache|flat\s*art|anime|插画|绘本|版画|水彩|手绘风|像素艺术)/i.test(
+      mediumScope,
+    )
+  ) {
+    return "illustration";
+  }
+  if (
+    /(?:hardware|industrial\s*design|packaging|product\s*studio|flagship\s*device|旗舰硬件|工业设计|产品静物|包装静物|实拍装备)/i.test(
+      mediumScope,
+    )
+  ) {
+    return "product-studio";
+  }
+  if (
+    /(?:swiss\s*poster|bauhaus|typography-led|kinetic\s*type|editorial\s*graphic|collage|平面海报|排版主导|网格拼贴|瑞士平面)/i.test(
+      mediumScope,
+    )
+  ) {
+    return "editorial-graphic";
+  }
+  return "photography";
+}
+
+function buildMediumCraftDirective(
+  medium: DesignSystemVisualMedium,
+  surfaceMode: "light" | "dark",
+): string {
+  switch (medium) {
+    case "3d-render":
+      return surfaceMode === "dark"
+        ? "high-craft studio 3D art direction with sculpted directional key lighting, physically-based tactile materials (brushed metal, matte ceramic, smoked glass), deep tonal contrast, and clean architectural staging"
+        : "high-craft bright studio 3D art direction with soft diffused daylight, physically-based matte/satin materials, subtle soft contact shadows, and clean gallery staging";
+    case "illustration":
+      return surfaceMode === "dark"
+        ? "cohesive bespoke editorial illustration on a refined dark palette with deliberate geometric/organic shape language, restrained accent highlights, and crisp print-grade texture"
+        : "cohesive bespoke editorial illustration with deliberate shape language, calm breathing negative space, restrained palette, and crisp fine-art paper/print texture";
+    case "editorial-graphic":
+      return "disciplined Swiss/editorial visual composition with crisp geometry, tactile paper or anodized surface texture, restrained contrast, and generous negative space";
+    case "product-studio":
+      return surfaceMode === "dark"
+        ? "precision industrial studio product photography with controlled directional rim/softbox lighting, authentic surface micro-texture, and deep architectural depth"
+        : "precision industrial studio product photography with clean diffused daylight, authentic tactile material detail, and calm gallery staging";
+    default:
+      return "authentic editorial photography with natural lens falloff, realistic physical material textures, and restrained tonal harmony (zero plastic AI sheen)";
+  }
+}
+
 /**
- * Deterministically extracts visual palette, surface polarity, and material mood from DESIGN.md
- * so generated webpage/PPT photos melt seamlessly into the page's exact aesthetic.
+ * Deterministically extracts visual palette, surface polarity, real visual medium, and material mood
+ * from DESIGN.md + reference craft notes so generated webpage/PPT visuals match the exact reference
+ * aesthetic instead of forcing every site into film photography.
  */
 export function extractDesignSystemMediaDna(
   designSystemText?: string,
   designBriefText?: string,
+  referenceStyleHints?: string,
 ): DesignSystemMediaDna {
-  const text = `${designSystemText ?? ""}\n${designBriefText ?? ""}`.trim();
+  const text =
+    `${designSystemText ?? ""}\n${referenceStyleHints ?? ""}\n${designBriefText ?? ""}`.trim();
   const bgLineMatch =
     /(?:background|surface|canvas|ground|背景|底色)[^\n#]{0,40}(#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3}))/i.exec(
       text,
@@ -96,6 +170,8 @@ export function extractDesignSystemMediaDna(
       ? "dark"
       : "light";
 
+  const visualMedium = detectVisualMedium(text);
+
   const moodTokens: string[] = [];
   if (/(?:editorial|杂志|画册|期刊|minimal|极简)/i.test(text)) moodTokens.push("editorial minimal");
   if (/(?:warm|organic|paper|ceramic|咖啡|温润|自然|木质)/i.test(text)) {
@@ -111,24 +187,26 @@ export function extractDesignSystemMediaDna(
     moodTokens.length > 0
       ? moodTokens.slice(0, 2).join(", ")
       : surfaceMode === "dark"
-        ? "refined moody studio photography"
-        : "clean natural architectural daylight photography";
+        ? "refined moody studio aesthetic"
+        : "clean calm architectural daylight aesthetic";
 
   const anchorParts: string[] = [moodSummary];
   anchorParts.push(
     surfaceMode === "dark"
-      ? "authentic moody low-key spatial environment with natural directional lighting and deep tonal depth (preserve real environment depth, never fake flat cutout backdrop)"
-      : "authentic natural daylight physical environment with calm tonal harmony and generous negative space (preserve real spatial depth, never force flat solid hex cutout background)",
+      ? `harmonized dark-surface visual environment${groundHex ? ` anchored around ${groundHex}` : ""} with natural directional lighting and deep tonal depth (never fake flat cutout unless explicitly requested)`
+      : `harmonized light-surface visual environment${groundHex ? ` anchored around ${groundHex}` : ""} with calm tonal harmony and generous negative space (never force flat solid hex cutout unless explicitly requested)`,
   );
   if (accentHexes.length > 0) {
     anchorParts.push(`subtle restrained brand accent echo (${accentHexes.join(", ")})`);
   }
+  anchorParts.push(buildMediumCraftDirective(visualMedium, surfaceMode));
   anchorParts.push(
-    "shot on medium-format editorial camera with natural lens falloff and subtle physical material grain, authentic editorial photography craft, realistic textures, zero CGI/3D render look, zero plastic AI sheen, no embedded text, no generic 3D glass spheres, no glowing neon brains, no floating purple-blue particles",
+    "no embedded text, no letters, no watermarks, no cliché glowing neon brains or floating purple-blue particles",
   );
 
   return {
     surfaceMode,
+    visualMedium,
     ...(groundHex ? { groundHex } : {}),
     accentHexes,
     moodSummary,
@@ -182,6 +260,7 @@ export function planBrandCoherentImageSpecs(input: {
   readonly hasImageProvider: boolean;
   readonly effectiveMediaTier?: LoomMediaCapabilityTier | undefined;
   readonly isRevision: boolean;
+  readonly preferHtmlDeclaredSlots?: boolean | undefined;
   readonly dna: DesignSystemMediaDna;
 }): readonly PlannedArtifactImageSpec[] {
   if (input.format === "document" || input.effectiveMediaTier === "code-only") {
@@ -191,6 +270,12 @@ export function planBrandCoherentImageSpecs(input: {
     return input.explicitSpecs;
   }
   if (!input.hasImageProvider || input.isRevision) {
+    return [];
+  }
+  // When streaming HTML-declared slot hydration is enabled for webpages, let the HTML layout
+  // itself declare exact aspect ratios, text safe-zones, and art-directed prompts mid-stream
+  // rather than blind-generating generic 16:9 + 4:3 images before the layout exists.
+  if (input.format === "webpage" && input.preferHtmlDeclaredSlots) {
     return [];
   }
 
