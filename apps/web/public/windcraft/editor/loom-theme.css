@@ -1543,6 +1543,10 @@ html[data-loom-theme="dark"] .ctab.is-on {
   color: var(--doop-ink-faint) !important;
 }
 
+html.loom-embedded-editor #boot {
+  display: none !important;
+}
+
 /* Doop-style instant hover tooltip */
 #loomTip {
   position: fixed;

@@ -46,6 +46,7 @@ export interface MountLoomWebEditorOptions {
   onSendSelectionToAi?: (selection: LoomWebSelectionContext | null) => void;
   onUiStateChange?: (state: LoomWebEditorUiState) => void;
   onHtmlChange?: (html: string) => void;
+  onPainted?: () => void;
 }
 
 export interface LoomWebEditorHandle {
@@ -396,22 +397,31 @@ export function mountLoomWebEditor(
         postInitToEditor();
         return;
       }
+      let initialTaskAppliedAtInit = false;
+      const INITIAL_HYDRATE_BUDGET_MS = 220;
+      const RACE_TIMEOUT = Symbol("timeout");
       void (async () => {
-        const resolved = await Promise.race([
+        const result = await Promise.race([
           initialHtmlTask,
-          new Promise<string>((resolve) => window.setTimeout(() => resolve(pendingHtml), 3000)),
+          new Promise<typeof RACE_TIMEOUT>((resolve) =>
+            window.setTimeout(() => resolve(RACE_TIMEOUT), INITIAL_HYDRATE_BUDGET_MS),
+          ),
         ]);
         if (disposed || initSent) return;
-        if (!externalHtmlBeforeInit && resolved && resolved !== pendingHtml) {
-          pendingHtml = resolved;
-          currentHtml = resolved;
-          lastSavedHtml = resolved;
-          options.onHtmlChange?.(resolved);
+        const resolved = result === RACE_TIMEOUT ? null : result;
+        if (resolved !== null) {
+          initialTaskAppliedAtInit = true;
+          if (!externalHtmlBeforeInit && resolved && resolved !== pendingHtml) {
+            pendingHtml = resolved;
+            currentHtml = resolved;
+            lastSavedHtml = resolved;
+            options.onHtmlChange?.(resolved);
+          }
         }
         postInitToEditor();
       })();
       void initialHtmlTask.then((lateResolved) => {
-        if (initSent) applyHydratedBeforeOrAfterInit(lateResolved);
+        if (initSent && !initialTaskAppliedAtInit) applyHydratedBeforeOrAfterInit(lateResolved);
       });
       return;
     }
@@ -426,6 +436,11 @@ export function mountLoomWebEditor(
       options.onSelectionChange?.(currentSelection);
       const nextUi = decodeUiState(msg.ui);
       if (nextUi) options.onUiStateChange?.(nextUi);
+      return;
+    }
+
+    if (msg.t === "painted") {
+      options.onPainted?.();
       return;
     }
 
@@ -480,16 +495,17 @@ export function mountLoomWebEditor(
     }
   };
 
+  const isContainerHidden = () => container.closest("[hidden], [inert]") !== null;
   const onWindowKeyDown = (event: KeyboardEvent) => {
-    if (disposed || event.key !== "Alt") return;
+    if (disposed || event.key !== "Alt" || isContainerHidden()) return;
     postToEditor({ t: "setAltKey", down: true });
   };
   const onWindowKeyUp = (event: KeyboardEvent) => {
-    if (disposed || event.key !== "Alt") return;
+    if (disposed || event.key !== "Alt" || isContainerHidden()) return;
     postToEditor({ t: "setAltKey", down: false });
   };
   const onWindowBlur = () => {
-    if (disposed) return;
+    if (disposed || isContainerHidden()) return;
     postToEditor({ t: "setAltKey", down: false });
   };
 

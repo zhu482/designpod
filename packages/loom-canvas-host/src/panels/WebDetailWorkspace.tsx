@@ -101,6 +101,7 @@ export interface LoomWebDetailWorkspaceProps {
   agentId: string;
   serverId?: string | undefined;
   readOnly?: boolean | undefined;
+  isActive?: boolean | undefined;
   filePath: string;
   fileName: string;
   initialHtml: string;
@@ -134,8 +135,9 @@ const DEFAULT_WEB_UI_STATE: LoomWebEditorUiState = {
 
 export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
   const isEn = !isZhLocale(props.locale);
+  const isActive = props.isActive !== false;
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [currentHtml, setCurrentHtml] = React.useState(props.initialHtml);
+  const [editorPainted, setEditorPainted] = React.useState(false);
   const [editorUi, setEditorUi] = React.useState<LoomWebEditorUiState>(DEFAULT_WEB_UI_STATE);
 
   const rawMode = props.rawMode ?? false;
@@ -145,19 +147,23 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
   const mountedKeyRef = React.useRef("");
   const lastAppliedInitialHtmlRef = React.useRef(props.initialHtml);
   const lastSelfWriteAtRef = React.useRef(0);
-  const currentHtmlRef = React.useRef(props.initialHtml);
+  const latestEditorHtmlRef = React.useRef(props.initialHtml);
+  const paintFallbackTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveStateRef = React.useRef(saveState);
   const assetCacheRef = React.useRef(new Map<string, string>());
   const reverseAssetMapRef = React.useRef(new Map<string, string>());
   const inlineSeqRef = React.useRef(0);
   const propsRef = React.useRef(props);
   propsRef.current = props;
-  currentHtmlRef.current = currentHtml;
   saveStateRef.current = saveState;
 
-  const hydrateAndApplyHtml = React.useCallback(
+  const applyExternalHtml = React.useCallback(
     async (agentId: string, filePath: string, rawHtml: string) => {
-      if (!hasRelativeAssetRefs(rawHtml)) return;
+      if (!hasRelativeAssetRefs(rawHtml)) {
+        latestEditorHtmlRef.current = rawHtml;
+        handleRef.current?.updateExternalHtml(rawHtml);
+        return;
+      }
       const seq = ++inlineSeqRef.current;
       const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
         agentId,
@@ -169,9 +175,8 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
       if (seq !== inlineSeqRef.current || mountedKeyRef.current !== `${agentId}::${filePath}`) {
         return;
       }
-      if (hydrated !== rawHtml) {
-        handleRef.current?.updateExternalHtml(hydrated);
-      }
+      latestEditorHtmlRef.current = hydrated;
+      handleRef.current?.updateExternalHtml(hydrated);
     },
     [],
   );
@@ -181,13 +186,22 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
       const el = mountRef.current;
       if (!el) return;
       inlineSeqRef.current += 1;
+      if (paintFallbackTimerRef.current !== null) {
+        clearTimeout(paintFallbackTimerRef.current);
+        paintFallbackTimerRef.current = null;
+      }
       handleRef.current?.unmount();
       handleRef.current = null;
       mountedKeyRef.current = `${agentId}::${filePath}`;
       lastAppliedInitialHtmlRef.current = initialHtml;
+      latestEditorHtmlRef.current = initialHtml;
       setSaveState("idle");
-      setCurrentHtml(initialHtml);
+      setEditorPainted(false);
       setEditorUi(DEFAULT_WEB_UI_STATE);
+      paintFallbackTimerRef.current = setTimeout(() => {
+        paintFallbackTimerRef.current = null;
+        setEditorPainted(true);
+      }, 1400);
 
       const displayName = webPageDisplayName(filePath, propsRef.current.locale);
       const needsInitialInline = hasRelativeAssetRefs(initialHtml);
@@ -223,8 +237,16 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
         ...(propsRef.current.locale ? { locale: propsRef.current.locale } : {}),
         onSaveStateChange: (next) => setSaveState(next),
         onUiStateChange: (nextUi) => setEditorUi(nextUi),
+        onPainted: () => {
+          if (paintFallbackTimerRef.current !== null) {
+            clearTimeout(paintFallbackTimerRef.current);
+            paintFallbackTimerRef.current = null;
+          }
+          setEditorPainted(true);
+        },
         onSelectionChange: (nextSelection) => {
           const latest = propsRef.current;
+          if (latest.isActive === false) return;
           publishLoomLiveFocusWith(latest.fileSyncPort, {
             agentId,
             serverId: latest.serverId,
@@ -261,8 +283,9 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
             }
           })();
         },
-        onHtmlChange: (nextHtml) =>
-          setCurrentHtml(restoreRelativeAssetsInHtml(nextHtml, reverseAssetMapRef.current)),
+        onHtmlChange: (nextHtml) => {
+          latestEditorHtmlRef.current = nextHtml;
+        },
         onWriteHtml: async (path, html) => {
           const latest = propsRef.current;
           if (latest.readOnly) {
@@ -276,7 +299,7 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
             throw new Error("read-only");
           }
           const diskHtml = restoreRelativeAssetsInHtml(html, reverseAssetMapRef.current);
-          setCurrentHtml(diskHtml);
+          latestEditorHtmlRef.current = html;
           lastSelfWriteAtRef.current = Date.now();
           await latest.fileSyncPort.writeFile({
             agentId,
@@ -293,18 +316,6 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
 
   React.useEffect(() => {
     mountEditor(propsRef.current.agentId, propsRef.current.filePath, propsRef.current.initialHtml);
-    propsRef.current.onFlushSaveReady?.(async () => {
-      await handleRef.current?.flushSave();
-    });
-    publishLoomLiveFocusWith(propsRef.current.fileSyncPort, {
-      agentId: propsRef.current.agentId,
-      serverId: propsRef.current.serverId,
-      readOnly: propsRef.current.readOnly,
-      activeView: "file",
-      activeFilePath: propsRef.current.filePath,
-      activeFileKind: "webpage",
-      activeElementLabel: "",
-    });
 
     const stopWatch = startExternalFileWatcherWith(propsRef.current.fileSyncPort, {
       agentId: () => propsRef.current.agentId,
@@ -312,22 +323,43 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
       filePath: () => propsRef.current.filePath,
       isLocallyBusy: () => saveStateRef.current === "saving",
       getLastSelfWriteAt: () => lastSelfWriteAtRef.current,
-      getCurrentContent: () => currentHtmlRef.current,
+      getCurrentContent: () =>
+        restoreRelativeAssetsInHtml(latestEditorHtmlRef.current, reverseAssetMapRef.current),
       onExternalContent: (nextHtml) => {
-        setCurrentHtml(nextHtml);
-        handleRef.current?.updateExternalHtml(nextHtml);
-        void hydrateAndApplyHtml(propsRef.current.agentId, propsRef.current.filePath, nextHtml);
+        void applyExternalHtml(propsRef.current.agentId, propsRef.current.filePath, nextHtml);
       },
     });
 
     return () => {
-      propsRef.current.onFlushSaveReady?.(null);
+      if (paintFallbackTimerRef.current !== null) {
+        clearTimeout(paintFallbackTimerRef.current);
+        paintFallbackTimerRef.current = null;
+      }
       stopWatch();
       handleRef.current?.unmount();
       handleRef.current = null;
       mountedKeyRef.current = "";
     };
-  }, [mountEditor]);
+  }, [applyExternalHtml, mountEditor]);
+
+  React.useEffect(() => {
+    if (!isActive) return;
+    propsRef.current.onFlushSaveReady?.(async () => {
+      await handleRef.current?.flushSave();
+    });
+    publishLoomLiveFocusWith(propsRef.current.fileSyncPort, {
+      agentId: props.agentId,
+      serverId: props.serverId,
+      readOnly: props.readOnly,
+      activeView: "file",
+      activeFilePath: props.filePath,
+      activeFileKind: "webpage",
+      activeElementLabel: "",
+    });
+    return () => {
+      propsRef.current.onFlushSaveReady?.(null);
+    };
+  }, [isActive, props.agentId, props.filePath, props.readOnly, props.serverId]);
 
   React.useEffect(() => {
     if (props.theme) handleRef.current?.setTheme(props.theme);
@@ -347,10 +379,8 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
     }
     if (props.initialHtml === lastAppliedInitialHtmlRef.current) return;
     lastAppliedInitialHtmlRef.current = props.initialHtml;
-    setCurrentHtml(props.initialHtml);
-    handleRef.current?.updateExternalHtml(props.initialHtml);
-    void hydrateAndApplyHtml(props.agentId, props.filePath, props.initialHtml);
-  }, [hydrateAndApplyHtml, mountEditor, props.agentId, props.filePath, props.initialHtml]);
+    void applyExternalHtml(props.agentId, props.filePath, props.initialHtml);
+  }, [applyExternalHtml, mountEditor, props.agentId, props.filePath, props.initialHtml]);
 
   return (
     <>
@@ -444,6 +474,47 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
         ) : null}
 
         <div className="loom-detail-editor-mount" ref={mountRef} />
+        {!editorPainted && !rawMode ? (
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              pointerEvents: "none",
+              background: "rgba(248, 250, 252, 0.72)",
+              backdropFilter: "blur(2px)",
+              zIndex: 5,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 10,
+                padding: "20px 28px",
+                borderRadius: 16,
+                background: "rgba(255, 255, 255, 0.92)",
+                border: "1px solid rgba(15, 23, 42, 0.08)",
+                boxShadow: "0 12px 32px rgba(15, 23, 42, 0.06)",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: "rgba(15, 23, 42, 0.56)",
+                  letterSpacing: "0.02em",
+                }}
+              >
+                {isEn ? "Loading webpage editor…" : "正在加载网页编辑器…"}
+              </span>
+            </div>
+          </div>
+        ) : null}
       </div>
     </>
   );

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
+import type { LoomPresentationWorkspacePort } from "@loom/canvas-host/panels/presentation";
 import {
   buildPresentationScopedPrompt,
   LoomPresentationDetailWorkspace,
-  type LoomPresentationWorkspacePort,
 } from "@loom/canvas-host/panels/presentation";
 import { formatWebSelectionChipLabel } from "@loom/canvas-host/panels/webpage";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const DECK_HTML = `<!DOCTYPE html>
@@ -116,12 +117,12 @@ describe("LoomPresentationDetailWorkspace streamlined layout", () => {
 
     const header = el.querySelector("header.loom-ppt-unified-header");
     expect(header).not.toBeNull();
-    const centerLabels = Array.from(header?.querySelectorAll(".loom-ppt-header-center button") ?? []).map((b) =>
-      b.textContent?.trim(),
-    );
-    const rightLabels = Array.from(header?.querySelectorAll(".loom-ppt-header-right button") ?? []).map((b) =>
-      b.textContent?.trim(),
-    );
+    const centerLabels = Array.from(
+      header?.querySelectorAll(".loom-ppt-header-center button") ?? [],
+    ).map((b) => b.textContent?.trim());
+    const rightLabels = Array.from(
+      header?.querySelectorAll(".loom-ppt-header-right button") ?? [],
+    ).map((b) => b.textContent?.trim());
     expect(centerLabels).toEqual(["布局16:9", "图形", "文字", "区块", "插图"]);
     expect(rightLabels).toEqual(["演讲者注释", "导出", "放映"]);
     expect(header?.textContent).not.toContain("主题");
@@ -130,20 +131,30 @@ describe("LoomPresentationDetailWorkspace streamlined layout", () => {
     expect(header?.textContent).not.toContain("发给 AI");
 
     // Verify "布局" aspect ratio switcher updates bridge size, thumbnails, and deck HTML
-    const ratioTrigger = header?.querySelector<HTMLButtonElement>('button[aria-label="画布比例布局"]');
+    const ratioTrigger = header?.querySelector<HTMLButtonElement>(
+      'button[aria-label="画布比例布局"]',
+    );
     expect(ratioTrigger).not.toBeNull();
     act(() => {
       ratioTrigger?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     const ratioItems = Array.from(document.body.querySelectorAll('[role="menuitem"]'));
-    const ratio43Item = ratioItems.find((item) => item.textContent?.includes("4:3")) as HTMLElement | undefined;
+    const ratio43Item = ratioItems.find((item) => item.textContent?.includes("4:3")) as
+      | HTMLElement
+      | undefined;
     expect(ratio43Item).toBeDefined();
     await act(async () => {
       ratio43Item?.click();
       await Promise.resolve();
     });
-    expect(postSpy).toHaveBeenCalledWith({ wc: "host", t: "setSlideSize", width: 1024, height: 768 }, "*");
-    expect(postSpy).toHaveBeenCalledWith(expect.objectContaining({ wc: "host", t: "loadSlide" }), "*");
+    expect(postSpy).toHaveBeenCalledWith(
+      { wc: "host", t: "setSlideSize", width: 1024, height: 768 },
+      "*",
+    );
+    expect(postSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ wc: "host", t: "loadSlide" }),
+      "*",
+    );
     expect(ratioTrigger?.textContent).toContain("4:3");
     const firstThumbFrame = el.querySelector<HTMLElement>(".loom-ppt-thumb-frame");
     expect(firstThumbFrame?.style.aspectRatio).toBe("1024 / 768");
@@ -180,7 +191,9 @@ describe("LoomPresentationDetailWorkspace streamlined layout", () => {
     });
     const menuItems = Array.from(document.body.querySelectorAll('[role="menuitem"]'));
     expect(menuItems.some((item) => item.textContent?.includes("主标题"))).toBe(true);
-    const headingItem = menuItems.find((item) => item.textContent?.includes("主标题")) as HTMLElement | undefined;
+    const headingItem = menuItems.find((item) => item.textContent?.includes("主标题")) as
+      | HTMLElement
+      | undefined;
     act(() => {
       headingItem?.click();
     });
@@ -230,11 +243,11 @@ describe("LoomPresentationDetailWorkspace streamlined layout", () => {
     const onStageText = vi.fn();
     const onAttachSelection = vi.fn();
     const onSlideScopeChange = vi.fn();
-    const { hostEl: el, postSpy, emitFromEditor } = mountWorkspace(
-      onStageText,
-      onAttachSelection,
-      onSlideScopeChange,
-    );
+    const {
+      hostEl: el,
+      postSpy,
+      emitFromEditor,
+    } = mountWorkspace(onStageText, onAttachSelection, onSlideScopeChange);
 
     emitFromEditor({ t: "ready" });
 
@@ -291,5 +304,61 @@ describe("LoomPresentationDetailWorkspace streamlined layout", () => {
     expect(scopedPrompt).toContain("add_to_canvas=false");
     expect(scopedPrompt).toContain("<h1>季度复盘汇报</h1>");
     expect(scopedPrompt).toContain("把主标题改成更有张力的深海蓝渐变卡片样式");
+  });
+
+  it("defers sidebar thumbnail iframes until main editor paints and switches slides without re-posting thumbnail renders", () => {
+    const { hostEl: el, postSpy, emitFromEditor } = mountWorkspace();
+
+    // Before main editor paints, zero thumbnail iframes compete for CPU on initial load
+    expect(el.querySelectorAll(".loom-ppt-rail-list iframe")).toHaveLength(0);
+
+    emitFromEditor({ t: "ready" });
+    emitFromEditor({ t: "painted" });
+
+    // Once main editor paints, thumbnail iframes hydrate
+    const thumbFrames = Array.from(
+      el.querySelectorAll<HTMLIFrameElement>(".loom-ppt-rail-list iframe"),
+    );
+    expect(thumbFrames).toHaveLength(2);
+
+    const thumbPostSpies = thumbFrames.map((frame) => {
+      const spy = vi.fn();
+      if (frame.contentWindow) {
+        Object.defineProperty(frame.contentWindow, "postMessage", {
+          configurable: true,
+          value: spy,
+        });
+      }
+      return spy;
+    });
+
+    // Simulate both `onLoad` and `loom-slide-view-ready`: dedup MUST prevent double-posting srcdoc!
+    act(() => {
+      for (const frame of thumbFrames) {
+        frame.dispatchEvent(new Event("load"));
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            source: frame.contentWindow,
+            data: { type: "loom-slide-view-ready" },
+          }),
+        );
+      }
+    });
+    expect(thumbPostSpies[0]).toHaveBeenCalledTimes(1);
+    expect(thumbPostSpies[1]).toHaveBeenCalledTimes(1);
+
+    // Switching from Slide 1 -> Slide 2 when unedited sends loadSlide to main editor
+    // and MUST NOT trigger any redundant thumbnail re-renders!
+    const slide2Btn = el.querySelector<HTMLButtonElement>('button[aria-label="幻灯片 2"]');
+    expect(slide2Btn).not.toBeNull();
+    act(() => {
+      slide2Btn?.click();
+    });
+    expect(postSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ wc: "host", t: "loadSlide" }),
+      "*",
+    );
+    expect(thumbPostSpies[0]).toHaveBeenCalledTimes(1);
+    expect(thumbPostSpies[1]).toHaveBeenCalledTimes(1);
   });
 });

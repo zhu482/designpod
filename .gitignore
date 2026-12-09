@@ -40,7 +40,8 @@ verify-report
 .astro
 .deploy.lock
 .last-deployed-revision
-design/
+/design/
+!apps/web/public/windcraft/editor/design/
 PRODUCT_PLAN.md
 
 # Lingui compiled catalogs — the Vite plugin and Metro compile .po at build time

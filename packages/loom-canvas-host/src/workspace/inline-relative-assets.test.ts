@@ -232,4 +232,26 @@ describe("inlineRelativeAssetsInHtml & restoreRelativeAssetsInHtml", () => {
     expect(restored).not.toContain("data-loom-orig-src");
     expect(restored).not.toContain("data:image/");
   });
+
+  it("ignores percent-encoded SVG fragment refs like url(%23n) inside inline data URLs", async () => {
+    const rawHtml = `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    .grain {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3C/filter%3E%3Crect filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+  </style>
+</head>
+<body><div class="grain"></div></body>
+</html>`;
+    const fetcher = vi.fn(async () => new Response("Not Found", { status: 404 }));
+    const result = await inlineRelativeAssetsInHtml(rawHtml, {
+      agentId: "bot-1",
+      filePath: "outputs/presentations/deck.html",
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(result).toBe(rawHtml);
+  });
 });

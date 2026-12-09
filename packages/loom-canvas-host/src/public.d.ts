@@ -1016,6 +1016,7 @@ export interface LoomWebDetailWorkspaceProps {
   agentId: string;
   serverId?: string | undefined;
   readOnly?: boolean | undefined;
+  isActive?: boolean | undefined;
   filePath: string;
   fileName: string;
   initialHtml: string;
@@ -1134,6 +1135,7 @@ export interface LoomPresentationDetailWorkspaceProps {
   agentId: string;
   serverId?: string | undefined;
   readOnly?: boolean | undefined;
+  isActive?: boolean | undefined;
   filePath: string;
   fileName: string;
   initialHtml: string;

@@ -22,6 +22,37 @@ function inferMimeFromPath(filePath: string): string {
   return MIME_BY_EXT[ext] ?? "application/octet-stream";
 }
 
+const SHARED_DATA_URL_CACHE_LIMIT = 120;
+const sharedDataUrlCache = new Map<string, string>();
+const inFlightAssetFetches = new Map<string, Promise<string | null>>();
+
+function getSharedCachedDataUrl(scopedKey: string): string | undefined {
+  const hit = sharedDataUrlCache.get(scopedKey);
+  if (hit === undefined) return undefined;
+  sharedDataUrlCache.delete(scopedKey);
+  sharedDataUrlCache.set(scopedKey, hit);
+  return hit;
+}
+
+function setSharedCachedDataUrl(scopedKey: string, dataUrl: string): void {
+  sharedDataUrlCache.delete(scopedKey);
+  sharedDataUrlCache.set(scopedKey, dataUrl);
+  while (sharedDataUrlCache.size > SHARED_DATA_URL_CACHE_LIMIT) {
+    const oldest = sharedDataUrlCache.keys().next().value;
+    if (oldest === undefined) break;
+    sharedDataUrlCache.delete(oldest);
+  }
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(reader.error ?? new Error("FileReader failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunkSize = 0x8000;
@@ -43,7 +74,12 @@ export function resolveWorkspaceRelativePath(
 ): string | null {
   const trimmed = assetRef.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith("#") || trimmed.startsWith("//") || trimmed.startsWith("/")) {
+  if (
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/") ||
+    /^%23/i.test(trimmed)
+  ) {
     return null;
   }
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(trimmed)) {
@@ -209,6 +245,7 @@ export async function inlineRelativeAssetsInHtml(
   }
 
   const cache = options.dataUrlCache ?? new Map<string, string>();
+  const useSharedCache = !options.fetcher;
   const resolvedByKey = new Map<string, string>();
   const uniqueTargets = new Map<string, InlinableAssetTarget>();
   for (const target of pendingTargets.values()) {
@@ -217,28 +254,64 @@ export async function inlineRelativeAssetsInHtml(
     }
   }
 
+  const fetchOneDataUrl = async (cacheKey: string, fetchUrl: string): Promise<string | null> => {
+    try {
+      const res = await fetchImpl(fetchUrl, { credentials: "include" });
+      if (!res.ok) return null;
+      const pathWithoutQuery = fetchUrl.split(/[?#]/, 1)[0] ?? cacheKey;
+      const headerMime = res.headers.get("content-type")?.split(";")[0]?.trim() || "";
+      const mime = headerMime || inferMimeFromPath(pathWithoutQuery);
+      if (typeof FileReader !== "undefined" && typeof res.blob === "function") {
+        const rawBlob = await res.blob();
+        if (rawBlob.size === 0) return null;
+        const typedBlob = rawBlob.type ? rawBlob : new Blob([rawBlob], { type: mime });
+        const dataUrl = await blobToDataUrl(typedBlob);
+        if (dataUrl.startsWith("data:")) {
+          return dataUrl;
+        }
+      }
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.byteLength === 0) return null;
+      return `data:${mime};base64,${bytesToBase64(bytes)}`;
+    } catch {
+      return null;
+    }
+  };
+
   await Promise.all(
     Array.from(uniqueTargets.values()).map(async ({ cacheKey, fetchUrl }) => {
-      const cached = cache.get(cacheKey);
-      if (cached) {
-        resolvedByKey.set(cacheKey, cached);
+      const scopedKey = `${options.agentId}::${options.serverId ?? ""}::${cacheKey}`;
+      const localCached = cache.get(cacheKey);
+      if (localCached) {
+        if (useSharedCache) setSharedCachedDataUrl(scopedKey, localCached);
+        resolvedByKey.set(cacheKey, localCached);
         return;
       }
-      try {
-        const res = await fetchImpl(fetchUrl, { credentials: "include" });
-        if (!res.ok) return;
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        if (bytes.byteLength === 0) return;
-        const pathWithoutQuery = fetchUrl.split(/[?#]/, 1)[0] ?? cacheKey;
-        const mime =
-          res.headers.get("content-type")?.split(";")[0]?.trim() ||
-          inferMimeFromPath(pathWithoutQuery);
-        const dataUrl = `data:${mime};base64,${bytesToBase64(bytes)}`;
-        cache.set(cacheKey, dataUrl);
-        resolvedByKey.set(cacheKey, dataUrl);
-      } catch {
-        // Ignore individual asset fetch failures so the rest of the document still renders.
+      if (useSharedCache) {
+        const sharedCached = getSharedCachedDataUrl(scopedKey);
+        if (sharedCached) {
+          cache.set(cacheKey, sharedCached);
+          resolvedByKey.set(cacheKey, sharedCached);
+          return;
+        }
       }
+      let task = useSharedCache ? inFlightAssetFetches.get(scopedKey) : undefined;
+      if (!task) {
+        task = fetchOneDataUrl(cacheKey, fetchUrl);
+        if (useSharedCache) {
+          inFlightAssetFetches.set(scopedKey, task);
+          void task.finally(() => {
+            if (inFlightAssetFetches.get(scopedKey) === task) {
+              inFlightAssetFetches.delete(scopedKey);
+            }
+          });
+        }
+      }
+      const dataUrl = await task;
+      if (!dataUrl) return;
+      cache.set(cacheKey, dataUrl);
+      if (useSharedCache) setSharedCachedDataUrl(scopedKey, dataUrl);
+      resolvedByKey.set(cacheKey, dataUrl);
     }),
   );
 

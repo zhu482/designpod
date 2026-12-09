@@ -154,26 +154,63 @@ function resolveSlideViewUrl(): string {
   }
 }
 
-function SlideStageFrame(props: {
+const SlideStageFrame = React.memo(function SlideStageFrame(props: {
   className?: string | undefined;
   html: string;
   title?: string | undefined;
   tabIndex?: number | undefined;
   ariaHidden?: boolean | undefined;
   style?: React.CSSProperties | undefined;
+  /** Defer mounting off-screen thumbnail iframes until scrolled near the rail viewport. */
+  lazy?: boolean | undefined;
+  /** Pause initial thumbnail iframe mount until main editor has painted first frame. */
+  paused?: boolean | undefined;
 }) {
+  const hostRef = React.useRef<HTMLDivElement | null>(null);
   const iframeRef = React.useRef<HTMLIFrameElement | null>(null);
   const readyRef = React.useRef(false);
+  const lastPushedHtmlRef = React.useRef<string>("");
   const htmlRef = React.useRef(props.html);
   htmlRef.current = props.html;
 
+  const [inView, setInView] = React.useState(!props.lazy);
+
+  React.useEffect(() => {
+    if (!props.lazy || inView) return;
+    const node = hostRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "260px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [props.lazy, inView]);
+
+  const shouldMountFrame = inView && !props.paused;
+
   const pushHtml = React.useCallback((nextHtml: string) => {
     const win = iframeRef.current?.contentWindow;
-    if (!win || !readyRef.current) return;
+    if (!win || !readyRef.current || !nextHtml) return;
+    if (nextHtml === lastPushedHtmlRef.current) return;
+    lastPushedHtmlRef.current = nextHtml;
     win.postMessage({ type: "loom-slide-render", html: nextHtml }, "*");
   }, []);
 
   React.useEffect(() => {
+    if (!shouldMountFrame) {
+      readyRef.current = false;
+      lastPushedHtmlRef.current = "";
+      return;
+    }
     const onMessage = (event: MessageEvent<unknown>) => {
       const iframe = iframeRef.current;
       if (!iframe || event.source !== iframe.contentWindow) return;
@@ -189,11 +226,26 @@ function SlideStageFrame(props: {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [pushHtml]);
+  }, [pushHtml, shouldMountFrame]);
 
   React.useEffect(() => {
+    if (!shouldMountFrame) return;
     pushHtml(props.html);
-  }, [props.html, pushHtml]);
+  }, [props.html, pushHtml, shouldMountFrame]);
+
+  if (!shouldMountFrame) {
+    return (
+      <div
+        ref={hostRef}
+        className={props.className}
+        aria-hidden={props.ariaHidden ? "true" : undefined}
+        style={{
+          ...props.style,
+          background: "#f8fafc",
+        }}
+      />
+    );
+  }
 
   return (
     <iframe
@@ -210,7 +262,7 @@ function SlideStageFrame(props: {
       }}
     />
   );
-}
+});
 
 export function formatSlideSelectionPrompt(
   filePath: string,
@@ -343,6 +395,7 @@ export interface LoomPresentationDetailWorkspaceProps {
   agentId: string;
   serverId?: string | undefined;
   readOnly?: boolean | undefined;
+  isActive?: boolean | undefined;
   filePath: string;
   fileName: string;
   initialHtml: string;
@@ -375,6 +428,7 @@ export interface LoomPresentationDetailWorkspaceProps {
 
 export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWorkspaceProps) {
   const isEn = !isZhLocale(props.locale);
+  const isActive = props.isActive !== false;
 
   const initialParsed = React.useMemo(
     () =>
@@ -396,6 +450,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightSaveRef = React.useRef<Promise<void> | null>(null);
   const thumbTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thumbUnlockTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingImageResolverRef = React.useRef<((url: string | null) => void) | null>(null);
   const lastSelfWriteAtRef = React.useRef(0);
 
@@ -423,6 +478,8 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const [panelOpen, setPanelOpen] = React.useState(true);
   const [inspectorWidth, setInspectorWidth] = React.useState(288);
   const [activeTool, setActiveTool] = React.useState<string>("move");
+  const [editorPainted, setEditorPainted] = React.useState(false);
+  const [thumbsUnlocked, setThumbsUnlocked] = React.useState(false);
 
   const mountRef = React.useRef<HTMLDivElement | null>(null);
   const railListRef = React.useRef<HTMLDivElement | null>(null);
@@ -431,9 +488,20 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const handleRef = React.useRef<LoomPresentationEditorHandle | null>(null);
   const mountedKeyRef = React.useRef("");
+  const activeSlideEditedRef = React.useRef(false);
+  const thumbDocCacheRef = React.useRef<{
+    deckSig: string;
+    bySlideKey: Map<string, string>;
+  }>({ deckSig: "", bySlideKey: new Map() });
   const assetCacheRef = React.useRef(new Map<string, string>());
   const reverseAssetMapRef = React.useRef(new Map<string, string>());
   const inlineSeqRef = React.useRef(0);
+  const pendingBgHydrateRef = React.useRef<{
+    agentId: string;
+    filePath: string;
+    rawHtml: string;
+    seq: number;
+  } | null>(null);
 
   const activeSlideIdRef = React.useRef(activeSlideId);
   const activeToolRef = React.useRef(activeTool);
@@ -496,74 +564,12 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       index,
       propsRef.current.locale,
     );
+    activeSlideEditedRef.current = false;
   }, []);
 
   const commitDeckSignal = React.useCallback(() => {
     setDeck(cloneDeckState(workingDeckRef.current));
   }, []);
-
-  const applyHydratedDeck = React.useCallback(
-    (
-      agentId: string,
-      filePath: string,
-      hydratedHtml: string,
-      pushToEditor = true,
-    ): string | null => {
-      if (mountedKeyRef.current !== `${agentId}::${filePath}`) return null;
-      const latest = propsRef.current;
-      const displayName = presentationDisplayName(filePath, latest.locale);
-      const parsed = cloneDeckState(
-        parsePresentationDeck(hydratedHtml, displayName, latest.locale),
-      );
-      if (parsed.slides.length === 0) return null;
-      const prevIdx = Math.max(
-        0,
-        workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
-      );
-      const nextSlides = parsed.slides.map((slide, idx) => {
-        const existing = workingDeckRef.current.slides[idx];
-        return existing ? { ...slide, id: existing.id } : slide;
-      });
-      const hydratedDeck: LoomPresentationDeck = { ...parsed, slides: nextSlides };
-      const targetSlide =
-        hydratedDeck.slides.find((slide) => slide.id === activeSlideIdRef.current) ??
-        hydratedDeck.slides[Math.min(prevIdx, hydratedDeck.slides.length - 1)] ??
-        hydratedDeck.slides[0];
-      if (!targetSlide) return null;
-      workingDeckRef.current = hydratedDeck;
-      setDeck(cloneDeckState(hydratedDeck));
-      activeSlideIdRef.current = targetSlide.id;
-      setActiveSlideId(targetSlide.id);
-      const nextDoc = buildSingleSlideDocument(hydratedDeck, targetSlide);
-      activeSlideDocHtmlRef.current = nextDoc;
-      if (pushToEditor) {
-        handleRef.current?.loadSlide(nextDoc);
-      }
-      return nextDoc;
-    },
-    [],
-  );
-
-  const hydrateAndApplyDeckHtml = React.useCallback(
-    async (agentId: string, filePath: string, rawHtml: string) => {
-      if (!hasRelativeAssetRefs(rawHtml)) return;
-      const seq = ++inlineSeqRef.current;
-      const hydrated = await inlineRelativeAssetsInHtml(rawHtml, {
-        agentId,
-        filePath,
-        ...(propsRef.current.serverId !== undefined ? { serverId: propsRef.current.serverId } : {}),
-        dataUrlCache: assetCacheRef.current,
-        reverseMap: reverseAssetMapRef.current,
-      });
-      if (seq !== inlineSeqRef.current || mountedKeyRef.current !== `${agentId}::${filePath}`) {
-        return;
-      }
-      if (hydrated !== rawHtml) {
-        applyHydratedDeck(agentId, filePath, hydrated);
-      }
-    },
-    [applyHydratedDeck],
-  );
 
   const persistDeck = React.useCallback(async (): Promise<void> => {
     if (saveTimerRef.current !== null) {
@@ -762,6 +768,10 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         clearTimeout(thumbTimerRef.current);
         thumbTimerRef.current = null;
       }
+      if (thumbUnlockTimerRef.current !== null) {
+        clearTimeout(thumbUnlockTimerRef.current);
+        thumbUnlockTimerRef.current = null;
+      }
 
       const locale = propsRef.current.locale;
       const displayName = presentationDisplayName(filePath, locale);
@@ -773,6 +783,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       workingDeckRef.current = parsedDeck;
       lastSavedDeckHtmlRef.current = initialHtml;
       dirtyRef.current = false;
+      activeSlideEditedRef.current = false;
 
       setDeck(cloneDeckState(parsedDeck));
       setActiveSlideId(firstSlide.id);
@@ -782,15 +793,21 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       setActiveTool("move");
       setPanelOpen(true);
       setInspectorWidth(288);
-
+      setEditorPainted(false);
+      setThumbsUnlocked(false);
       const initialSlideDoc = buildSingleSlideDocument(parsedDeck, firstSlide);
       activeSlideDocHtmlRef.current = initialSlideDoc;
       const initialRatio = getPresentationAspectRatio(parsedDeck.aspectRatio);
-      const needsInitialInline = hasRelativeAssetRefs(initialHtml);
-      const initialInlineSeq = needsInitialInline ? ++inlineSeqRef.current : 0;
-      const resolveInitialSlideHtml = needsInitialInline
+      const needsFirstSlideInline = hasRelativeAssetRefs(initialSlideDoc);
+      const needsFullDeckInline = parsedDeck.slides.length > 1 && hasRelativeAssetRefs(initialHtml);
+      const initialInlineSeq =
+        needsFirstSlideInline || needsFullDeckInline ? ++inlineSeqRef.current : 0;
+      pendingBgHydrateRef.current = needsFullDeckInline
+        ? { agentId, filePath, rawHtml: initialHtml, seq: initialInlineSeq }
+        : null;
+      const resolveInitialSlideHtml = needsFirstSlideInline
         ? async () => {
-            const hydrated = await inlineRelativeAssetsInHtml(initialHtml, {
+            const hydratedFirstSlide = await inlineRelativeAssetsInHtml(initialSlideDoc, {
               agentId,
               filePath,
               ...(propsRef.current.serverId !== undefined
@@ -806,12 +823,93 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
             ) {
               return activeSlideDocHtmlRef.current || initialSlideDoc;
             }
-            if (hydrated !== initialHtml) {
-              return applyHydratedDeck(agentId, filePath, hydrated, false) ?? initialSlideDoc;
+            if (hydratedFirstSlide !== initialSlideDoc) {
+              const first = workingDeckRef.current.slides[0];
+              if (first && first.id === firstSlide.id) {
+                workingDeckRef.current.slides[0] = extractSlideFromSingleDocument(
+                  hydratedFirstSlide,
+                  first,
+                  0,
+                  propsRef.current.locale,
+                );
+                if (activeSlideIdRef.current === firstSlide.id) {
+                  activeSlideDocHtmlRef.current = hydratedFirstSlide;
+                }
+                setDeck(cloneDeckState(workingDeckRef.current));
+              }
+              return hydratedFirstSlide;
             }
             return initialSlideDoc;
           }
         : undefined;
+
+      const kickBackgroundDeckHydration = () => {
+        const pending = pendingBgHydrateRef.current;
+        if (!pending) return;
+        pendingBgHydrateRef.current = null;
+        void (async () => {
+          const hydrated = await inlineRelativeAssetsInHtml(pending.rawHtml, {
+            agentId: pending.agentId,
+            filePath: pending.filePath,
+            ...(propsRef.current.serverId !== undefined
+              ? { serverId: propsRef.current.serverId }
+              : {}),
+            dataUrlCache: assetCacheRef.current,
+            reverseMap: reverseAssetMapRef.current,
+          });
+          if (
+            pending.seq !== inlineSeqRef.current ||
+            mountedKeyRef.current !== `${pending.agentId}::${pending.filePath}` ||
+            dirtyRef.current
+          ) {
+            return;
+          }
+          if (hydrated !== pending.rawHtml) {
+            const latest = propsRef.current;
+            const reparsed = cloneDeckState(
+              parsePresentationDeck(
+                hydrated,
+                presentationDisplayName(pending.filePath, latest.locale),
+                latest.locale,
+              ),
+            );
+            if (reparsed.slides.length === 0) return;
+            const activeId = activeSlideIdRef.current;
+            const mergedSlides = reparsed.slides.map((slide, idx) => {
+              const existing = workingDeckRef.current.slides[idx];
+              if (!existing) return slide;
+              // Keep the active slide untouched if the user already started editing it or it was already hydrated.
+              if (existing.id === activeId && activeSlideEditedRef.current) {
+                return existing;
+              }
+              return { ...slide, id: existing.id };
+            });
+            const mergedDeck: LoomPresentationDeck = { ...reparsed, slides: mergedSlides };
+            workingDeckRef.current = mergedDeck;
+            setDeck(cloneDeckState(mergedDeck));
+            // Only push to editor if the currently active slide still had relative asset refs (e.g. user jumped to slide 3 before background hydration finished).
+            if (
+              !activeSlideEditedRef.current &&
+              hasRelativeAssetRefs(activeSlideDocHtmlRef.current)
+            ) {
+              const activeTarget = mergedDeck.slides.find((s) => s.id === activeId);
+              if (activeTarget) {
+                const nextDoc = buildSingleSlideDocument(mergedDeck, activeTarget);
+                if (nextDoc !== activeSlideDocHtmlRef.current) {
+                  activeSlideDocHtmlRef.current = nextDoc;
+                  handleRef.current?.loadSlide(nextDoc);
+                }
+              }
+            }
+          }
+        })();
+      };
+
+      thumbUnlockTimerRef.current = setTimeout(() => {
+        thumbUnlockTimerRef.current = null;
+        setThumbsUnlocked(true);
+        kickBackgroundDeckHydration();
+      }, 1800);
 
       handleRef.current = mountLoomPresentationEditor(el, {
         agentId,
@@ -864,26 +962,46 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
         onSlideHtmlChange: (nextSlideHtml) => {
           if (nextSlideHtml === activeSlideDocHtmlRef.current) return;
           activeSlideDocHtmlRef.current = nextSlideHtml;
+          activeSlideEditedRef.current = true;
           scheduleThumbSync();
           scheduleSave();
         },
+        onPainted: () => {
+          if (thumbUnlockTimerRef.current !== null) {
+            clearTimeout(thumbUnlockTimerRef.current);
+            thumbUnlockTimerRef.current = null;
+          }
+          setEditorPainted(true);
+          setThumbsUnlocked(true);
+          kickBackgroundDeckHydration();
+        },
       });
     },
-    [applyHydratedDeck, persistDeck, pickLocalImageUrl, scheduleSave, scheduleThumbSync],
+    [persistDeck, pickLocalImageUrl, scheduleSave, scheduleThumbSync],
   );
 
   const selectSlide = React.useCallback(
     (slideId: string) => {
       if (slideId === activeSlideIdRef.current && !presentModeRef.current) return;
-      syncActiveHtmlIntoWorkingDeck();
+      const hadPendingEdits = activeSlideEditedRef.current || thumbTimerRef.current !== null;
+      if (hadPendingEdits) {
+        if (thumbTimerRef.current !== null) {
+          clearTimeout(thumbTimerRef.current);
+          thumbTimerRef.current = null;
+        }
+        syncActiveHtmlIntoWorkingDeck();
+      }
       const target = workingDeckRef.current.slides.find((slide) => slide.id === slideId);
       if (!target) return;
       const nextDoc = buildSingleSlideDocument(workingDeckRef.current, target);
       activeSlideDocHtmlRef.current = nextDoc;
       activeSlideIdRef.current = target.id;
+      activeSlideEditedRef.current = false;
       setActiveSlideId(target.id);
       setSelection(null);
-      commitDeckSignal();
+      if (hadPendingEdits) {
+        commitDeckSignal();
+      }
       handleRef.current?.loadSlide(nextDoc);
     },
     [commitDeckSignal, syncActiveHtmlIntoWorkingDeck],
@@ -1081,6 +1199,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     }
 
     const handlePresentKeyDown = (event: KeyboardEvent) => {
+      if (propsRef.current.isActive === false) return;
       if (!presentModeRef.current) {
         if (event.key === "Escape" && activeToolRef.current !== "move") {
           event.preventDefault();
@@ -1119,54 +1238,81 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       getCurrentContent: () => lastSavedDeckHtmlRef.current,
       onExternalContent: (freshHtml) => {
         const latest = propsRef.current;
-        const displayName = presentationDisplayName(latest.filePath, latest.locale);
-        const parsed = cloneDeckState(parsePresentationDeck(freshHtml, displayName, latest.locale));
-        if (parsed.slides.length === 0) return;
-        const prevIdx = Math.max(
-          0,
-          workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
-        );
-        const nextSlideItem =
-          parsed.slides.find((slide) => slide.id === activeSlideIdRef.current) ??
-          parsed.slides[Math.min(prevIdx, parsed.slides.length - 1)] ??
-          parsed.slides[0];
-        if (!nextSlideItem) return;
-        workingDeckRef.current = parsed;
-        lastSavedDeckHtmlRef.current = freshHtml;
-        dirtyRef.current = false;
-        setDeck(cloneDeckState(parsed));
-        activeSlideIdRef.current = nextSlideItem.id;
-        setActiveSlideId(nextSlideItem.id);
-        const nextDoc = buildSingleSlideDocument(parsed, nextSlideItem);
-        activeSlideDocHtmlRef.current = nextDoc;
-        const nextRatio = getPresentationAspectRatio(parsed.aspectRatio);
-        stageSizeRef.current = { width: nextRatio.width, height: nextRatio.height };
-        handleRef.current?.setSlideSize(nextRatio.width, nextRatio.height);
-        handleRef.current?.loadSlide(nextDoc);
-        dispatchPresentationSaved({
+        const applyFresh = (resolvedHtml: string) => {
+          if (mountedKeyRef.current !== `${latest.agentId}::${latest.filePath}`) return;
+          const displayName = presentationDisplayName(latest.filePath, latest.locale);
+          const parsed = cloneDeckState(
+            parsePresentationDeck(resolvedHtml, displayName, latest.locale),
+          );
+          if (parsed.slides.length === 0) return;
+          const prevIdx = Math.max(
+            0,
+            workingDeckRef.current.slides.findIndex((slide) => slide.id === activeSlideIdRef.current),
+          );
+          const nextSlideItem =
+            parsed.slides.find((slide) => slide.id === activeSlideIdRef.current) ??
+            parsed.slides[Math.min(prevIdx, parsed.slides.length - 1)] ??
+            parsed.slides[0];
+          if (!nextSlideItem) return;
+          workingDeckRef.current = parsed;
+          lastSavedDeckHtmlRef.current = freshHtml;
+          dirtyRef.current = false;
+          activeSlideEditedRef.current = false;
+          setDeck(cloneDeckState(parsed));
+          activeSlideIdRef.current = nextSlideItem.id;
+          setActiveSlideId(nextSlideItem.id);
+          const nextDoc = buildSingleSlideDocument(parsed, nextSlideItem);
+          activeSlideDocHtmlRef.current = nextDoc;
+          const nextRatio = getPresentationAspectRatio(parsed.aspectRatio);
+          stageSizeRef.current = { width: nextRatio.width, height: nextRatio.height };
+          handleRef.current?.setSlideSize(nextRatio.width, nextRatio.height);
+          handleRef.current?.loadSlide(nextDoc);
+          dispatchPresentationSaved({
+            agentId: latest.agentId,
+            path: latest.filePath,
+            savedAt: Date.now(),
+          });
+        };
+        if (!hasRelativeAssetRefs(freshHtml)) {
+          applyFresh(freshHtml);
+          return;
+        }
+        const seq = ++inlineSeqRef.current;
+        void inlineRelativeAssetsInHtml(freshHtml, {
           agentId: latest.agentId,
-          path: latest.filePath,
-          savedAt: Date.now(),
+          filePath: latest.filePath,
+          ...(latest.serverId !== undefined ? { serverId: latest.serverId } : {}),
+          dataUrlCache: assetCacheRef.current,
+          reverseMap: reverseAssetMapRef.current,
+        }).then((hydrated) => {
+          if (seq !== inlineSeqRef.current) return;
+          applyFresh(hydrated);
         });
-        void hydrateAndApplyDeckHtml(latest.agentId, latest.filePath, freshHtml);
       },
     });
 
     window.addEventListener("keydown", handlePresentKeyDown);
-    propsRef.current.onFlushSaveReady?.(flushSave);
 
     return () => {
-      propsRef.current.onFlushSaveReady?.(null);
       stopWatch();
       window.removeEventListener("keydown", handlePresentKeyDown);
       if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current);
       if (thumbTimerRef.current !== null) clearTimeout(thumbTimerRef.current);
+      if (thumbUnlockTimerRef.current !== null) clearTimeout(thumbUnlockTimerRef.current);
       railObserver?.disconnect();
       handleRef.current?.unmount();
       handleRef.current = null;
       mountedKeyRef.current = "";
     };
   }, [measureThumbScale, mountEditorForDeck, stepSlide]);
+
+  React.useEffect(() => {
+    if (!isActive) return;
+    propsRef.current.onFlushSaveReady?.(flushSave);
+    return () => {
+      propsRef.current.onFlushSaveReady?.(null);
+    };
+  }, [flushSave, isActive]);
 
   React.useEffect(() => {
     if (props.theme) handleRef.current?.setTheme(props.theme);
@@ -1196,45 +1342,63 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
     }
     lastAppliedInitialHtmlRef.current = props.initialHtml;
     lastSavedDeckHtmlRef.current = props.initialHtml;
-    const prevSlideId = activeSlideIdRef.current;
-    const prevIndex = workingDeckRef.current.slides.findIndex((slide) => slide.id === prevSlideId);
-    const reparsed = cloneDeckState(
-      parsePresentationDeck(
-        props.initialHtml,
-        presentationDisplayName(props.filePath, props.locale),
-        props.locale,
-      ),
-    );
-    workingDeckRef.current = reparsed;
-    const nextSlideItem =
-      reparsed.slides.find((slide) => slide.id === prevSlideId) ??
-      reparsed.slides[Math.max(0, prevIndex)] ??
-      reparsed.slides[0];
-    const nextRatio = getPresentationAspectRatio(reparsed.aspectRatio);
-    stageSizeRef.current = { width: nextRatio.width, height: nextRatio.height };
-    handleRef.current?.setSlideSize(nextRatio.width, nextRatio.height);
-    if (nextSlideItem) {
-      const nextDoc = buildSingleSlideDocument(reparsed, nextSlideItem);
-      activeSlideDocHtmlRef.current = nextDoc;
-      activeSlideIdRef.current = nextSlideItem.id;
-      setActiveSlideId(nextSlideItem.id);
-      handleRef.current?.loadSlide(nextDoc);
+    const targetAgentId = props.agentId;
+    const targetFilePath = props.filePath;
+    const targetLocale = props.locale;
+    const targetRawHtml = props.initialHtml;
+    const applyReparsed = (resolvedHtml: string) => {
+      if (mountedKeyRef.current !== `${targetAgentId}::${targetFilePath}`) return;
+      const prevSlideId = activeSlideIdRef.current;
+      const prevIndex = workingDeckRef.current.slides.findIndex((slide) => slide.id === prevSlideId);
+      const reparsed = cloneDeckState(
+        parsePresentationDeck(
+          resolvedHtml,
+          presentationDisplayName(targetFilePath, targetLocale),
+          targetLocale,
+        ),
+      );
+      workingDeckRef.current = reparsed;
+      activeSlideEditedRef.current = false;
+      const nextSlideItem =
+        reparsed.slides.find((slide) => slide.id === prevSlideId) ??
+        reparsed.slides[Math.max(0, prevIndex)] ??
+        reparsed.slides[0];
+      const nextRatio = getPresentationAspectRatio(reparsed.aspectRatio);
+      stageSizeRef.current = { width: nextRatio.width, height: nextRatio.height };
+      handleRef.current?.setSlideSize(nextRatio.width, nextRatio.height);
+      if (nextSlideItem) {
+        const nextDoc = buildSingleSlideDocument(reparsed, nextSlideItem);
+        activeSlideDocHtmlRef.current = nextDoc;
+        activeSlideIdRef.current = nextSlideItem.id;
+        setActiveSlideId(nextSlideItem.id);
+        handleRef.current?.loadSlide(nextDoc);
+      }
+      setDeck(cloneDeckState(reparsed));
+    };
+    if (!hasRelativeAssetRefs(targetRawHtml)) {
+      applyReparsed(targetRawHtml);
+      return;
     }
-    setDeck(cloneDeckState(reparsed));
-    void hydrateAndApplyDeckHtml(props.agentId, props.filePath, props.initialHtml);
-  }, [
-    hydrateAndApplyDeckHtml,
-    mountEditorForDeck,
-    props.agentId,
-    props.filePath,
-    props.initialHtml,
-  ]);
+    const seq = ++inlineSeqRef.current;
+    void inlineRelativeAssetsInHtml(targetRawHtml, {
+      agentId: targetAgentId,
+      filePath: targetFilePath,
+      ...(propsRef.current.serverId !== undefined ? { serverId: propsRef.current.serverId } : {}),
+      dataUrlCache: assetCacheRef.current,
+      reverseMap: reverseAssetMapRef.current,
+    }).then((hydrated) => {
+      if (seq !== inlineSeqRef.current) return;
+      applyReparsed(hydrated);
+    });
+  }, [mountEditorForDeck, props.agentId, props.filePath, props.initialHtml, props.locale]);
 
   React.useEffect(() => {
+    if (!isActive) return;
     propsRef.current.onPresentModeChange?.(presentMode);
-  }, [presentMode]);
+  }, [isActive, presentMode]);
 
   React.useEffect(() => {
+    if (!isActive) return;
     const idx = Math.max(0, activeIndex);
     const total = slides.length || 1;
     const outline = slides.map((item, i) => `${i + 1}. ${item.title}`).join(" / ");
@@ -1245,7 +1409,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
       outline,
       displayTitle: displayDeckTitle,
     });
-  }, [activeIndex, activeSlide?.title, displayDeckTitle, slides]);
+  }, [activeIndex, activeSlide?.title, displayDeckTitle, isActive, slides]);
 
   React.useEffect(() => {
     if (railCollapsed) return;
@@ -1291,6 +1455,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   }, [measurePresentScale, presentMode, presenterView]);
 
   React.useEffect(() => {
+    if (!isActive) return;
     publishLoomLiveFocusWith(props.presentationPort, {
       agentId: props.agentId,
       serverId: props.serverId,
@@ -1306,6 +1471,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   }, [
     activeIndex,
     activeSlide?.title,
+    isActive,
     props.agentId,
     props.filePath,
     props.presentationPort,
@@ -1399,14 +1565,37 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
   };
 
   const presentSlideDoc = React.useMemo(
-    () => (activeSlide ? buildSingleSlideDocument(deck, activeSlide) : ""),
-    [activeSlide, deck],
+    () => (presentMode && activeSlide ? buildSingleSlideDocument(deck, activeSlide) : ""),
+    [presentMode, activeSlide, deck],
   );
 
   const nextSlideDoc = React.useMemo(
-    () => (nextSlide ? buildSingleSlideDocument(deck, nextSlide) : ""),
-    [deck, nextSlide],
+    () => (presentMode && nextSlide ? buildSingleSlideDocument(deck, nextSlide) : ""),
+    [presentMode, deck, nextSlide],
   );
+
+  // Cache per-slide thumbnail HTML across re-renders so clicking slides, changing tools, or
+  // updating selection never re-runs DOMParser across all slides synchronously.
+  const thumbDocBySlideId = React.useMemo(() => {
+    const deckSig = `${deck.aspectRatio ?? "16:9"}::${deck.stageClassAttr ?? ""}::${deck.stageStyleAttr ?? ""}::${deck.headMarkup}`;
+    if (thumbDocCacheRef.current.deckSig !== deckSig) {
+      thumbDocCacheRef.current = { deckSig, bySlideKey: new Map() };
+    }
+    const prevCache = thumbDocCacheRef.current.bySlideKey;
+    const nextCache = new Map<string, string>();
+    const result = new Map<string, string>();
+    for (const slide of slides) {
+      const slideKey = `${slide.id}::${slide.classAttr}::${slide.styleAttr}::${slide.bodyHtml}`;
+      let html = prevCache.get(slideKey);
+      if (html === undefined) {
+        html = buildSingleSlideDocument(deck, slide);
+      }
+      nextCache.set(slideKey, html);
+      result.set(slide.id, html);
+    }
+    thumbDocCacheRef.current.bySlideKey = nextCache;
+    return result;
+  }, [deck, slides]);
 
   const hasActiveNotes = (activeSlide?.notes ?? "").trim().length > 0;
 
@@ -1719,7 +1908,7 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
             {slides.map((slide, index) => {
               const isSelected = slide.id === activeSlideId;
               const isDragOver = dragOverSlideId === slide.id && dragSlideId !== slide.id;
-              const thumbDoc = buildSingleSlideDocument(deck, slide);
+              const thumbDoc = thumbDocBySlideId.get(slide.id) ?? "";
               return (
                 <div
                   key={slide.id}
@@ -1784,6 +1973,8 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
                         html={thumbDoc}
                         tabIndex={-1}
                         ariaHidden
+                        lazy
+                        paused={!thumbsUnlocked || !isActive || presentMode}
                         title={slide.title}
                         style={{
                           width: `${stageWidth}px`,
@@ -1891,6 +2082,48 @@ export function LoomPresentationDetailWorkspace(props: LoomPresentationDetailWor
             }}
           >
             <div className="loom-detail-editor-mount" ref={mountRef} />
+            {!editorPainted && !rawMode && !presentMode ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  pointerEvents: "none",
+                  background: "rgba(248, 250, 252, 0.72)",
+                  backdropFilter: "blur(2px)",
+                  zIndex: 5,
+                }}
+              >
+                <div
+                  style={{
+                    width: "min(76%, 720px)",
+                    aspectRatio: `${stageWidth} / ${stageHeight}`,
+                    borderRadius: 14,
+                    background: "linear-gradient(135deg, #ffffff 0%, #f1f5f9 50%, #ffffff 100%)",
+                    border: "1px solid rgba(15, 23, 42, 0.08)",
+                    boxShadow: "0 12px 36px rgba(15, 23, 42, 0.06)",
+                    padding: "40px 48px",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "center",
+                    gap: 16,
+                  }}
+                >
+                  <div
+                    style={{ width: "30%", height: 12, borderRadius: 6, background: "#e2e8f0" }}
+                  />
+                  <div
+                    style={{ width: "68%", height: 26, borderRadius: 8, background: "#e2e8f0" }}
+                  />
+                  <div
+                    style={{ width: "52%", height: 14, borderRadius: 6, background: "#eef2f6" }}
+                  />
+                </div>
+              </div>
+            ) : null}
             {!rawMode &&
             !presentMode &&
             (activeTool === "text" || PRESENTATION_SHAPE_TOOL_IDS.has(activeTool)) ? (

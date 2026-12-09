@@ -2549,8 +2549,13 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     [openTabs],
   );
   const documentTabs = useMemo(() => openTabs.filter((tab) => tab.kind === "document"), [openTabs]);
+  const presentationTabs = useMemo(
+    () => openTabs.filter((tab) => tab.kind === "presentation"),
+    [openTabs],
+  );
+  const webpageTabs = useMemo(() => openTabs.filter((tab) => tab.kind === "webpage"), [openTabs]);
 
-  // Preload Excalidraw whiteboard chunk once when the canvas stage is idle so opening boards feels instant.
+  // Preload heavy detail workspace chunks once when the canvas stage is idle so opening detail tabs feels instant.
   useEffect(() => {
     if (!isActive) return;
     let cancelled = false;
@@ -2559,6 +2564,11 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
       void bestEffort(
         "Preload Excalidraw whiteboard workspace",
         import("@loom/canvas-host/panels/reasoning"),
+      );
+      void bestEffort("Preload webpage detail workspace", import("@loom/canvas-host/panels/webpage"));
+      void bestEffort(
+        "Preload presentation detail workspace",
+        import("@loom/canvas-host/panels/presentation"),
       );
     };
     const w = window as unknown as {
@@ -3380,7 +3390,117 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         );
       })}
 
-      {activeTab && activeTab.kind !== "reasoning" && activeTab.kind !== "document" ? (
+      {presentationTabs.map((tab) => {
+        const isTabActive = activeTab?.path === tab.path;
+        return (
+          <div
+            key={tab.path}
+            className="rk-loom-detail-pane"
+            hidden={!isTabActive}
+            inert={!isTabActive || undefined}
+          >
+            {/* Do NOT apply backdrop-filter/transform on the editor container: BlockSuite & Windcraft floating toolbars rely on viewport-relative position:fixed */}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
+              <LoomStageErrorBoundary resetKey={tab.path}>
+                <Suspense
+                  fallback={
+                    <div className="grid flex-1 place-items-center text-body-sm text-muted-foreground">
+                      {t`Opening editor…`}
+                    </div>
+                  }
+                >
+                  <LoomPresentationDetailWorkspace
+                    agentId={agentId}
+                    isActive={isActive && isTabActive}
+                    filePath={tab.path}
+                    fileName={tab.name}
+                    initialHtml={tab.content}
+                    theme={editorTheme}
+                    locale={activeLocale}
+                    allowExternalOpen={false}
+                    rawMode={Boolean(rawModeByPath[tab.path])}
+                    onRawModeChange={(raw) => handleTabRawModeChange(tab.path, raw)}
+                    presentationPort={ports.presentationPort}
+                    onOpenExternally={() =>
+                      window.open(
+                        buildLoomFileUrl(agentId, tab.path),
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    }
+                    onStageText={handleStageText}
+                    onAttachSelection={handleAttachDetailSelection}
+                    onSlideScopeChange={isTabActive ? setPresentationSlideScope : undefined}
+                    onPresentModeChange={isTabActive ? setPresentationPresentMode : undefined}
+                    onFlushSaveReady={isTabActive ? handleRegisterDetailFlushSave : undefined}
+                    isAgentRunning={isAgentRunning}
+                    onSaved={handleEditorSaved}
+                    toast={toastAdapter}
+                  />
+                </Suspense>
+              </LoomStageErrorBoundary>
+            </div>
+          </div>
+        );
+      })}
+
+      {webpageTabs.map((tab) => {
+        const isTabActive = activeTab?.path === tab.path;
+        return (
+          <div
+            key={tab.path}
+            className="rk-loom-detail-pane"
+            hidden={!isTabActive}
+            inert={!isTabActive || undefined}
+          >
+            {/* Do NOT apply backdrop-filter/transform on the editor container: BlockSuite & Windcraft floating toolbars rely on viewport-relative position:fixed */}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
+              <LoomStageErrorBoundary resetKey={tab.path}>
+                <Suspense
+                  fallback={
+                    <div className="grid flex-1 place-items-center text-body-sm text-muted-foreground">
+                      {t`Opening editor…`}
+                    </div>
+                  }
+                >
+                  <LoomWebDetailWorkspace
+                    agentId={agentId}
+                    isActive={isActive && isTabActive}
+                    filePath={tab.path}
+                    fileName={tab.name}
+                    initialHtml={tab.content}
+                    theme={editorTheme}
+                    locale={activeLocale}
+                    allowExternalOpen={false}
+                    rawMode={Boolean(rawModeByPath[tab.path])}
+                    onRawModeChange={(raw) => handleTabRawModeChange(tab.path, raw)}
+                    fileSyncPort={ports.fileSyncPort}
+                    onOpenExternally={() =>
+                      window.open(
+                        buildLoomFileUrl(agentId, tab.path),
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    }
+                    onStageText={handleStageText}
+                    onAttachSelection={handleAttachDetailSelection}
+                    onFlushSaveReady={isTabActive ? handleRegisterDetailFlushSave : undefined}
+                    isAgentRunning={isAgentRunning}
+                    onSaved={handleEditorSaved}
+                    toast={toastAdapter}
+                  />
+                </Suspense>
+              </LoomStageErrorBoundary>
+            </div>
+          </div>
+        );
+      })}
+
+      {activeTab &&
+      activeTab.kind !== "reasoning" &&
+      activeTab.kind !== "document" &&
+      activeTab.kind !== "presentation" &&
+      activeTab.kind !== "webpage" ? (
         <div className="rk-loom-detail-pane">
           {/* Do NOT apply backdrop-filter/transform on the editor container: BlockSuite & Windcraft floating toolbars rely on viewport-relative position:fixed */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
@@ -3392,61 +3512,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                   </div>
                 }
               >
-                {activeTab.kind === "presentation" ? (
-                  <LoomPresentationDetailWorkspace
-                    agentId={agentId}
-                    filePath={activeTab.path}
-                    fileName={activeTab.name}
-                    initialHtml={activeTab.content}
-                    theme={editorTheme}
-                    locale={activeLocale}
-                    allowExternalOpen={false}
-                    rawMode={Boolean(rawModeByPath[activeTab.path])}
-                    onRawModeChange={handleActiveRawModeChange}
-                    presentationPort={ports.presentationPort}
-                    onOpenExternally={() =>
-                      window.open(
-                        buildLoomFileUrl(agentId, activeTab.path),
-                        "_blank",
-                        "noopener,noreferrer",
-                      )
-                    }
-                    onStageText={handleStageText}
-                    onAttachSelection={handleAttachDetailSelection}
-                    onSlideScopeChange={setPresentationSlideScope}
-                    onPresentModeChange={setPresentationPresentMode}
-                    onFlushSaveReady={handleRegisterDetailFlushSave}
-                    isAgentRunning={isAgentRunning}
-                    onSaved={handleEditorSaved}
-                    toast={toastAdapter}
-                  />
-                ) : activeTab.kind === "webpage" ? (
-                  <LoomWebDetailWorkspace
-                    agentId={agentId}
-                    filePath={activeTab.path}
-                    fileName={activeTab.name}
-                    initialHtml={activeTab.content}
-                    theme={editorTheme}
-                    locale={activeLocale}
-                    allowExternalOpen={false}
-                    rawMode={Boolean(rawModeByPath[activeTab.path])}
-                    onRawModeChange={handleActiveRawModeChange}
-                    fileSyncPort={ports.fileSyncPort}
-                    onOpenExternally={() =>
-                      window.open(
-                        buildLoomFileUrl(agentId, activeTab.path),
-                        "_blank",
-                        "noopener,noreferrer",
-                      )
-                    }
-                    onStageText={handleStageText}
-                    onAttachSelection={handleAttachDetailSelection}
-                    onFlushSaveReady={handleRegisterDetailFlushSave}
-                    isAgentRunning={isAgentRunning}
-                    onSaved={handleEditorSaved}
-                    toast={toastAdapter}
-                  />
-                ) : activeTab.kind === "storyboard" ? (
+                {activeTab.kind === "storyboard" ? (
                   <LoomStoryboardDetailWorkspace
                     agentId={agentId}
                     projectId={projectId}

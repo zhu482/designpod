@@ -6,6 +6,12 @@
     <title>Windcraft editor</title>
     <!-- The page embedEditor() puts in an iframe. Map the package names the way the page that embeds it does (a bundler does the same). -->
     <script type="importmap">{ "imports": { "@windcraft/core/": "../core/", "@windcraft/editor/": "./" } }</script>
+    <link rel="stylesheet" href="./styles.css" data-wc-preloaded="styles">
+    <link rel="stylesheet" href="./loom-theme.css" data-wc-preloaded="theme">
+    <link rel="modulepreload" href="./index.js">
+    <link rel="modulepreload" href="./design/editor.js">
+    <link rel="modulepreload" href="./design/editor/api.js">
+    <link rel="modulepreload" href="./design/agent.js">
     <style>html, body, #root { height: 100%; margin: 0; }</style>
 </head>
 <body>

@@ -1,5 +1,5 @@
 import { themeHead } from "../../core/theme.js";
-import { isExternalLinkTag, resolveLocalTailwindSrc, tailwindTag } from "../../core/config-file.js";
+import { isExternalLinkTag, resolveLocalTailwindSrc, stripExternalCssImports, tailwindTag } from "../../core/config-file.js";
 import { INTERACT_MARK, INTERACT_SCRIPT } from "../../core/interactions.js";
 import { MOTION_MARK, MOTION_SCRIPT } from "../../core/animation-triggers.js";
 import { MODEL_MARK, MODEL_SCRIPT, withModelScript } from "../../core/model3d.js";
@@ -107,7 +107,7 @@ export const preflightOffScript = () =>
 /** The head markup for the theme (the font and the config), or nothing without one. */
 export const themeMarkup = () => (previewTheme ? themeHead(previewTheme) : "");
 
-/** True when the markup contains Tailwind utility class tokens. */
+/** True when the markup contains genuine Tailwind utility class tokens (not bare generic names like `grid` or `hidden`). */
 export function usesTailwindClasses(markup) {
     const tokens = [];
     String(markup || "").replace(/\bclass\s*=\s*"([^"]*)"|\bclass\s*=\s*'([^']*)'/g, (_, a, b) => {
@@ -116,9 +116,9 @@ export function usesTailwindClasses(markup) {
     });
     return tokens.some(
         (t) =>
-            /^(?:flex|grid|block|hidden|inline-flex|rounded)$/.test(t) ||
-            /^-?(?:p|m|px|py|pt|pr|pb|pl|mx|my|mt|mr|mb|ml|w|h|gap)-(?:\d|px|auto|full)/.test(t) ||
-            /^(?:text|bg|border)-(?:xs|sm|base|lg|xl|\d?xl|[a-z]+-\d{2,3}|black|white)$/.test(t),
+            /^-?(?:p|m|px|py|pt|pr|pb|pl|mx|my|mt|mr|mb|ml|w|h|min-w|max-w|min-h|max-h|gap|space-x|space-y|inset|top|right|bottom|left)-(?:\d|px|auto|full|screen|\[)/.test(t) ||
+            /^(?:text|bg|border|ring|fill|stroke)-(?:xs|sm|base|lg|xl|\d?xl|[a-z]+-\d{2,3}|black|white|transparent|current|\[)/.test(t) ||
+            /^(?:grid-cols|col-span|row-span|items|justify|content|self|place|rounded|shadow|font|tracking|leading|opacity|z|flex-col|flex-row|flex-wrap|shrink|grow|overflow|object)-/.test(t),
     );
 }
 
@@ -154,7 +154,7 @@ export function buildPreviewDocument(parsed, { width, fixedScreen = false, theme
     head.push(...parsed.links.filter((tag) => !isExternalLinkTag(tag)));
     parsed.styles.forEach((s) => {
         const type = s.type ? ` type="${escapeAttr(s.type)}"` : "";
-        head.push(`<style${type}>${s.text.replace(/<\/style/gi, "<\\/style")}</style>`);
+        head.push(`<style${type}>${stripExternalCssImports(s.text).replace(/<\/style/gi, "<\\/style")}</style>`);
     });
 
     const bodyAttrs = Object.entries(parsed.bodyAttrs)

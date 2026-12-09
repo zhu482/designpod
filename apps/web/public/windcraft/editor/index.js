@@ -23,6 +23,16 @@ function keepPageUnzoomed() {
 }
 
 const load = (el) => new Promise((resolve, reject) => { el.onload = resolve; el.onerror = () => reject(new Error(`Could not load ${el.src || el.href}`)); document.head.append(el); });
+const waitPreloadedLink = (el, timeoutMs = 4000) => {
+    if (el.sheet) return Promise.resolve();
+    return Promise.race([
+        new Promise((resolve) => {
+            el.addEventListener("load", () => resolve(), { once: true });
+            el.addEventListener("error", () => resolve(), { once: true });
+        }),
+        new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+    ]);
+};
 const loadOptional = (el, timeoutMs = 2500) => Promise.race([
     load(el).catch(() => null),
     new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs)),
@@ -49,12 +59,23 @@ export async function mountEditor(root, { host, data = {}, back = null, tailwind
     config.ui = { panels: true, nav: true, tools: null, ...ui };
     if (ui.onDetails) config.hooks.details = ui.onDetails;
     keepPageUnzoomed();
-    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: here("./styles.css") });
-    const themeLink = Object.assign(document.createElement("link"), { rel: "stylesheet", href: here("./loom-theme.css") });
-    // Append synchronously in cascade order so both stylesheets fetch in parallel.
-    const jobs = [load(link), loadOptional(themeLink, 4000)];
+    const preloadedStyles = document.querySelector('link[data-wc-preloaded="styles"]');
+    const preloadedTheme = document.querySelector('link[data-wc-preloaded="theme"]');
+    const jobs = [];
+    if (preloadedStyles) {
+        if (!preloadedStyles.sheet) jobs.push(waitPreloadedLink(preloadedStyles, 4000));
+    } else {
+        const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: here("./styles.css") });
+        jobs.push(load(link));
+    }
+    if (preloadedTheme) {
+        if (!preloadedTheme.sheet) jobs.push(waitPreloadedLink(preloadedTheme, 4000));
+    } else {
+        const themeLink = Object.assign(document.createElement("link"), { rel: "stylesheet", href: here("./loom-theme.css") });
+        jobs.push(loadOptional(themeLink, 4000));
+    }
     if (tailwind && !window.tailwind) jobs.push(loadOptional(Object.assign(document.createElement("script"), { src: TAILWIND })));
-    await Promise.all(jobs);
+    if (jobs.length) await Promise.all(jobs);
     if (!root.style.height && root.parentElement === document.body) root.style.height = "100vh"; // an editor that is the page; one in a container takes the container's height
     root.innerHTML = editorHtml;
     const a = root.querySelector("#backLink"), label = root.querySelector("#backLabel");

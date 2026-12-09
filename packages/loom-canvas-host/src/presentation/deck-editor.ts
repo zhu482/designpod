@@ -16,6 +16,7 @@ export interface MountLoomPresentationEditorOptions {
   onToolChange?: (tool: string) => void;
   onPickImage?: () => Promise<string | null>;
   onPanelLayoutChange?: (layout: { open: boolean; width: number }) => void;
+  onPainted?: () => void;
 }
 
 export interface LoomPresentationEditorHandle {
@@ -222,14 +223,21 @@ export function mountLoomPresentationEditor(
         postInitToEditor(bootHtml);
         return;
       }
+      let initialTaskAppliedAtInit = false;
+      const INITIAL_HYDRATE_BUDGET_MS = 220;
+      const RACE_TIMEOUT = Symbol("timeout");
       void (async () => {
-        const resolved = await Promise.race([
+        const result = await Promise.race([
           initialSlideTask,
-          new Promise<string>((resolve) =>
-            window.setTimeout(() => resolve(pendingSlideHtml ?? options.initialSlideHtml), 3000),
+          new Promise<typeof RACE_TIMEOUT>((resolve) =>
+            window.setTimeout(() => resolve(RACE_TIMEOUT), INITIAL_HYDRATE_BUDGET_MS),
           ),
         ]);
         if (disposed || initSent) return;
+        const resolved = result === RACE_TIMEOUT ? null : result;
+        if (resolved !== null) {
+          initialTaskAppliedAtInit = true;
+        }
         const bootHtml = externalSlideBeforeInit
           ? (pendingSlideHtml ?? options.initialSlideHtml)
           : resolved || pendingSlideHtml || options.initialSlideHtml;
@@ -237,7 +245,7 @@ export function mountLoomPresentationEditor(
         postInitToEditor(bootHtml);
       })();
       void initialSlideTask.then((lateResolved) => {
-        if (disposed || !initSent || externalSlideBeforeInit) return;
+        if (disposed || !initSent || externalSlideBeforeInit || initialTaskAppliedAtInit) return;
         if (lateResolved && lateResolved !== options.initialSlideHtml) {
           if (editorReady) {
             postToEditor({ t: "loadSlide", html: lateResolved });
@@ -260,6 +268,11 @@ export function mountLoomPresentationEditor(
       if (typeof msg.ui?.tool === "string") {
         options.onToolChange?.(msg.ui.tool);
       }
+      return;
+    }
+
+    if (msg.t === "painted") {
+      options.onPainted?.();
       return;
     }
 
@@ -317,16 +330,17 @@ export function mountLoomPresentationEditor(
     }
   };
 
+  const isContainerHidden = () => container.closest("[hidden], [inert]") !== null;
   const onWindowKeyDown = (event: KeyboardEvent) => {
-    if (disposed || event.key !== "Alt") return;
+    if (disposed || event.key !== "Alt" || isContainerHidden()) return;
     postToEditor({ t: "setAltKey", down: true });
   };
   const onWindowKeyUp = (event: KeyboardEvent) => {
-    if (disposed || event.key !== "Alt") return;
+    if (disposed || event.key !== "Alt" || isContainerHidden()) return;
     postToEditor({ t: "setAltKey", down: false });
   };
   const onWindowBlur = () => {
-    if (disposed) return;
+    if (disposed || isContainerHidden()) return;
     postToEditor({ t: "setAltKey", down: false });
   };
 

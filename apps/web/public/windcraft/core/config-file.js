@@ -21,6 +21,15 @@ export const MAX_FILE = 60000;
 /** True when a `<link>` tag points to an external network origin (http/https/protocol-relative). */
 export const isExternalLinkTag = (tag) => /\bhref\s*=\s*["']?(?:https?:)?\/\//i.test(String(tag || ""));
 
+/**
+ * Strips parser/render-blocking external `@import` rules (e.g. Google Fonts CDN) from CSS
+ * rendered inside sandboxed `srcdoc` iframes so editor boot never stalls on external networks.
+ * Original styles remain untouched in `S.parsed.styles` for lossless HTML saving.
+ */
+const EXTERNAL_CSS_IMPORT_RE =
+    /@import\s+(?:url\(\s*(?:"(?:https?:)?\/\/[^"]*"|'(?:https?:)?\/\/[^']*'|[^)]*\/\/[^)]*)\s*\)|"(?:https?:)?\/\/[^"]*"|'(?:https?:)?\/\/[^']*')[^;]*;?/gi;
+export const stripExternalCssImports = (css) => String(css || "").replace(EXTERNAL_CSS_IMPORT_RE, "");
+
 /** Rewrites Tailwind Play CDN references (or local paths) to the absolute local runtime URL so srcdoc iframes work 100% offline. */
 export function resolveLocalTailwindSrc(src) {
     const raw = String(src || "").trim();
