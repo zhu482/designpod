@@ -297,6 +297,79 @@ describe("loomCanvasAiApi.generateText", () => {
     expect(progressUpdates[1]?.streamHtml).toContain("Step 2");
   });
 
+  it("invokes onProgress immediately when canvasSyncRevision changes so newly linked Design System cards render live", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            job: {
+              id: "art-ds-sync-1",
+              agentId: "agent-1",
+              format: "html",
+              outputPath: "outputs/pages/ds-1.html",
+              status: "running",
+              phase: "planning",
+              detail: "正在构思页面结构与视觉样式…",
+              canvasSyncRevision: 42,
+              createdAt: "2026-12-09T10:00:00.000Z",
+              updatedAt: "2026-12-09T10:00:01.000Z",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            job: {
+              id: "art-ds-sync-1",
+              agentId: "agent-1",
+              format: "html",
+              outputPath: "outputs/pages/ds-1.html",
+              status: "running",
+              phase: "generating",
+              detail: "正在设计生成…",
+              canvasSyncRevision: 43,
+              createdAt: "2026-12-09T10:00:00.000Z",
+              updatedAt: "2026-12-09T10:00:02.000Z",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            job: {
+              id: "art-ds-sync-1",
+              agentId: "agent-1",
+              format: "html",
+              outputPath: "outputs/pages/ds-1.html",
+              status: "succeeded",
+              phase: "done",
+              canvasSyncRevision: 43,
+              createdAt: "2026-12-09T10:00:00.000Z",
+              updatedAt: "2026-12-09T10:00:03.000Z",
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const seenCanvasRevs: Array<number | undefined> = [];
+    const pending = loomCanvasAiApi.pollGenerateArtifactJob("agent-1", "art-ds-sync-1", {
+      onProgress: (j) => seenCanvasRevs.push(j.canvasSyncRevision),
+    });
+    await vi.advanceTimersByTimeAsync(1_500);
+    const result = await pending;
+
+    expect(result.job.canvasSyncRevision).toBe(43);
+    expect(seenCanvasRevs).toEqual([42, 43]);
+  });
+
   it("surfaces backend artifact job errors cleanly", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValueOnce(

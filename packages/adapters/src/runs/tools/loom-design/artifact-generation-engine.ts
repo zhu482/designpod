@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { DesignSystemAsset } from "@loom/contracts/design-system";
+import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { LoomCanvasRecord, LoomJsonValue } from "@loom/contracts/ipc";
 import type { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { applyQueuedOp } from "@loom/engine/canvas-store";
@@ -16,6 +16,7 @@ import type {
 import {
   buildArtDirectedImagePrompt,
   buildEmergencyGoldenSkeletonHtml,
+  buildV4DesignSystemShortlist,
   buildWebpageGeneratorInstructions,
   formatHydratedReferencePromptBlock,
   loadOptionalWebCraftAddons,
@@ -291,6 +292,7 @@ export function buildLoomArtifactPrompt(input: {
   prompt: string;
   slides?: number;
   dataDir?: string;
+  spaceId?: string;
   fastMode?: boolean;
   projectConstitutionBlock?: string;
   designPacketBlock?: string;
@@ -317,6 +319,7 @@ export function buildLoomArtifactPrompt(input: {
           prompt: input.prompt,
           title: input.title,
           dataDir: input.dataDir,
+          ...(input.spaceId ? { spaceId: input.spaceId } : {}),
           explicitDesignSystem: input.designSystem,
           fastMode: input.fastMode,
         }))
@@ -880,6 +883,160 @@ export async function runStreamingHtmlArtifactGeneration(
     refinedMediaDna,
     effectiveMediaImageRefs,
   };
+}
+
+const DESIGN_SYSTEM_SELECTOR_TIMEOUT_MS = 6_000;
+
+function formatShortlistCandidateLine(index: number, item: DesignSystemAssetSummary): string {
+  const tone = item.previewTheme?.isDark ? "dark" : "light";
+  const facets = [
+    ...(item.facets?.style ?? []).slice(0, 2),
+    ...(item.facets?.domain ?? []).slice(0, 2),
+  ]
+    .filter(Boolean)
+    .join("/");
+  const summaryRaw =
+    item.taxonomy?.visualSummary?.trim() ||
+    item.description?.trim() ||
+    item.descriptionEn?.trim() ||
+    "";
+  const clippedSummary = summaryRaw.replace(/\s+/g, " ").slice(0, 80);
+  return `${index + 1}. [${item.id}] ${item.name} | ${tone}${facets ? ` | ${facets}` : ""}${clippedSummary ? ` | ${clippedSummary}` : ""}`;
+}
+
+function parseSelectedDesignSystemId(
+  rawText: string,
+  byId: ReadonlyMap<string, DesignSystemAssetSummary>,
+): DesignSystemAssetSummary | undefined {
+  const trimmed = rawText.trim();
+  if (!trimmed) return undefined;
+  const direct = byId.get(trimmed);
+  if (direct) return direct;
+  const bracketed = /\[([a-z0-9][a-z0-9._-]{2,80})\]/i.exec(trimmed);
+  if (bracketed?.[1] && byId.has(bracketed[1])) {
+    return byId.get(bracketed[1]);
+  }
+  for (const [id, item] of byId) {
+    if (trimmed.includes(id)) return item;
+  }
+  return undefined;
+}
+
+/**
+ * Selects a well-matched v4 Design System from the active space's library using a diverse shortlist
+ * plus a fast semantic LLM choice (capped at 6s), with deterministic high-quality fallback so
+ * auto-selection never collapses to `undefined` or picks an off-tone theme on unmapped topics.
+ */
+export async function selectAutoDesignSystemForArtifact(input: {
+  readonly dataDir?: string;
+  readonly spaceId?: string;
+  readonly prompt: string;
+  readonly title?: string;
+  readonly track: WebpageTrack;
+  readonly format: "webpage" | "presentation";
+  readonly preferredMatchedId?: string;
+  readonly runtime?: AgentRuntime;
+  readonly runModel?: AgentRunModel;
+  readonly botId?: string;
+  readonly userId?: string;
+  readonly signal?: AbortSignal;
+  readonly enableLlmInTests?: boolean;
+}): Promise<DesignSystemAssetSummary | undefined> {
+  const shortlist = buildV4DesignSystemShortlist({
+    dataDir: input.dataDir,
+    spaceId: input.spaceId,
+    prompt: input.prompt,
+    title: input.title,
+    track: input.track,
+    limit: 16,
+  });
+  if (shortlist.length === 0) return undefined;
+
+  const byId = new Map<string, DesignSystemAssetSummary>(shortlist.map((s) => [s.id, s]));
+  const fallback =
+    (input.preferredMatchedId ? byId.get(input.preferredMatchedId) : undefined) ?? shortlist[0]!;
+
+  const canUseLlm =
+    Boolean(input.runtime && input.runModel) && (!process.env.VITEST || input.enableLlmInTests);
+  if (!canUseLlm || !input.runtime || !input.runModel) {
+    return fallback;
+  }
+
+  const candidateLines = shortlist.map((s, idx) => formatShortlistCandidateLine(idx, s)).join("\n");
+  const selectorPrompt = [
+    `产物类型：${input.format === "presentation" ? "HTML 演示文稿" : "交互网页"}（轨道=${input.track}）`,
+    input.title ? `标题：${input.title}` : "",
+    `用户需求：${input.prompt}`,
+    "",
+    "候选设计系统：",
+    candidateLines,
+    "",
+    "请仅从上面候选列表中选出最契合该主题、阅读体验与审美气质的 1 套设计系统。",
+    "规则：1) 历史、文化、科普、设计史等阅读叙事页面优先选择浅色/编辑排版风（light），除非用户明确要求深色；2) 仅输出所选候选方括号内的精确 id，不要输出其他解释文字。",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const runId = `loom-ds-pick-${randomUUID()}`;
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  input.signal?.addEventListener("abort", onParentAbort, { once: true });
+  const timeout = setTimeout(() => controller.abort(), DESIGN_SYSTEM_SELECTOR_TIMEOUT_MS);
+
+  try {
+    const chunks: string[] = [];
+    let doneText: string | undefined;
+    for await (const event of input.runtime.run(
+      {
+        botId: input.botId || "design-system-selector",
+        threadId: runId,
+        runId,
+        model: input.runModel,
+        instructions:
+          "You are a design director choosing the single best-matching Design System ID from candidates. Reply with ONLY the chosen ID string.",
+        prompt: selectorPrompt,
+        history: [],
+        tools: [],
+        allowSilentEmpty: false,
+        usageOperationKind: "answer",
+      },
+      {
+        operationId: runId,
+        traceId: runId,
+        spaceId: input.spaceId || "default",
+        userId: input.userId || "system",
+        botId: input.botId || "design-system-selector",
+        runId,
+        signal: controller.signal,
+      },
+    )) {
+      if (event.type === "text" && event.text) {
+        chunks.push(event.text);
+      } else if (event.type === "done" && typeof event.text === "string" && event.text.trim()) {
+        doneText = event.text;
+      }
+    }
+    const rawReply = (doneText ?? chunks.join("")).trim();
+    const matched = parseSelectedDesignSystemId(rawReply, byId);
+    if (matched) {
+      return matched;
+    }
+    if (rawReply) {
+      console.warn(
+        `[selectAutoDesignSystemForArtifact] unmapped model selection "${rawReply.slice(0, 60)}", using shortlist top candidate "${fallback.id}".`,
+      );
+    }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[selectAutoDesignSystemForArtifact] selector failed (${msg}), using shortlist top candidate "${fallback.id}".`,
+    );
+  } finally {
+    clearTimeout(timeout);
+    input.signal?.removeEventListener("abort", onParentAbort);
+  }
+
+  return fallback;
 }
 
 /**

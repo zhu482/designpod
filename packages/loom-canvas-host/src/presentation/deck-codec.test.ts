@@ -100,4 +100,80 @@ describe("deck-codec stage & slide style preservation", () => {
     expect(reopenedRoot.classList.contains("is-active")).toBe(true);
     expect(reopenedRoot.classList.contains("cover")).toBe(true);
   });
+
+  it("activates compound `.loom-slide.active` rules and forces visibility in single-slide, printable, and serialized outputs when slides hide via opacity/visibility/clip-path", () => {
+    const CLIP_PATH_ACTIVE_DECK = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>手作之诚与工业之思</title>
+  <style>
+    .presentation-stage { background: #FCF9F7; position: relative; }
+    .loom-slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      clip-path: inset(0 0 0 100%);
+      transition: clip-path 970ms ease, opacity 700ms ease;
+    }
+    .loom-slide.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      clip-path: inset(0 0 0 0);
+    }
+    .loom-slide.previous {
+      opacity: 0;
+      visibility: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div class="presentation-stage">
+    <section class="loom-slide active" data-loom-slide="1" data-slide-title="封面">
+      <h1>手作之诚与工业之思</h1>
+    </section>
+    <section class="loom-slide previous" data-loom-slide="2" data-slide-title="历史缘起">
+      <h2>1851 水晶宫博览会</h2>
+    </section>
+  </div>
+</body>
+</html>`;
+
+    const deck = parsePresentationDeck(CLIP_PATH_ACTIVE_DECK, "工艺美术运动", "zh-CN");
+    expect(deck.slides).toHaveLength(2);
+    // Transient transition classes like `active` / `previous` must be stripped cleanly
+    expect(deck.slides[0]?.classAttr).toBe("");
+    expect(deck.slides[1]?.classAttr).toBe("");
+
+    // Single-slide document for editor & sidebar thumbnails MUST include `active` + visibility overrides
+    const single2 = buildSingleSlideDocument(deck, deck.slides[1]!);
+    const parsed2 = new DOMParser().parseFromString(single2, "text/html");
+    const root2 = parsed2.body.querySelector("[data-loom-slide-root]");
+    expect(root2?.classList.contains("loom-slide")).toBe(true);
+    expect(root2?.classList.contains("is-active")).toBe(true);
+    expect(root2?.classList.contains("active")).toBe(true);
+    const canvasStyle =
+      parsed2.head.querySelector("style[data-loom-slide-canvas]")?.textContent ?? "";
+    expect(canvasStyle).toContain("opacity: 1 !important;");
+    expect(canvasStyle).toContain("visibility: visible !important;");
+    expect(canvasStyle).toContain("clip-path: none !important;");
+
+    // Printable deck MUST also guarantee slide visibility
+    const printable = buildPrintableDeckHtml(deck, "zh-CN");
+    expect(printable).toContain("opacity: 1 !important;");
+    expect(printable).toContain("clip-path: none !important;");
+
+    // Serialized deck MUST activate `.active` on slide 1 and toggle it in playback script
+    const serialized = serializePresentationDeck(deck, "zh-CN");
+    const serializedDoc = new DOMParser().parseFromString(serialized, "text/html");
+    const sec1 = serializedDoc.querySelector('section[data-loom-slide="1"]');
+    expect(sec1?.classList.contains("is-active")).toBe(true);
+    expect(sec1?.classList.contains("active")).toBe(true);
+    expect(serialized).toContain('var activeClasses = ["is-active","active"]');
+  });
 });

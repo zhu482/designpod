@@ -1210,6 +1210,7 @@ export const loomCanvasAiApi = {
     let consecutiveErrors = 0;
     let lastDetail: string | undefined;
     let lastStreamRevision: number | undefined;
+    let lastCanvasSyncRevision: number | undefined;
 
     while (Date.now() < deadline) {
       if (options?.signal?.aborted) {
@@ -1222,9 +1223,15 @@ export const loomCanvasAiApi = {
           const detailChanged = Boolean(job.detail && job.detail !== lastDetail);
           const streamChanged =
             job.streamRevision !== undefined && job.streamRevision !== lastStreamRevision;
-          if (detailChanged || streamChanged) {
+          const canvasSyncChanged =
+            job.canvasSyncRevision !== undefined &&
+            job.canvasSyncRevision !== lastCanvasSyncRevision;
+          if (detailChanged || streamChanged || canvasSyncChanged) {
             if (job.detail) lastDetail = job.detail;
             if (job.streamRevision !== undefined) lastStreamRevision = job.streamRevision;
+            if (job.canvasSyncRevision !== undefined) {
+              lastCanvasSyncRevision = job.canvasSyncRevision;
+            }
             options?.onProgress?.(job);
           }
         } else if (job.status === "succeeded") {

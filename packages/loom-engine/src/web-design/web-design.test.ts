@@ -10,6 +10,7 @@ import {
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
   buildEmergencyGoldenSkeletonHtml,
+  buildV4DesignSystemShortlist,
   classifyWebpageTrack,
   detectMediaCapabilityTier,
   extractVideoPosterAndFrames,
@@ -605,6 +606,43 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
       expect(
         pickMatchingV4DesignSystem(summaries as never, "今天天气不错", "c-side-showcase"),
       ).toBeUndefined();
+
+      // Skipping alphabetically earlier empty/v0 directories + honoring spaceId + diverse shortlist
+      const emptySpaceDir = path.join(tmpRoot, "loom-engine", "design-systems", "000-empty-legacy");
+      await mkdir(emptySpaceDir, { recursive: true });
+      await writeFile(
+        path.join(emptySpaceDir, "index.json"),
+        JSON.stringify({
+          schemaVersion: 2,
+          seededPresets: [],
+          summaries: [{ ...summaries[0], id: "legacy-v2", schemaVersion: "2.0" }],
+        }),
+        "utf8",
+      );
+      const targetSpaceDir = path.join(tmpRoot, "loom-engine", "design-systems", "space-target");
+      await mkdir(targetSpaceDir, { recursive: true });
+      await writeFile(
+        path.join(targetSpaceDir, "index.json"),
+        JSON.stringify({ schemaVersion: 2, seededPresets: [], summaries }),
+        "utf8",
+      );
+      const skippedEmpty = retrieveWebDesignReference({
+        prompt: "为北欧浅色木作建筑事务所设计品牌官网",
+        dataDir: tmpRoot,
+        spaceId: "000-empty-legacy",
+      });
+      expect(skippedEmpty.matchedDesignSystem?.id).toBe("ref-nordic-architect");
+
+      // Zero-keyword novel Chinese prompt still yields a diverse non-empty shortlist biased light-first
+      const shortlist = buildV4DesignSystemShortlist({
+        dataDir: tmpRoot,
+        spaceId: "space-target",
+        prompt: "生成一个讲工艺美术史与编年叙事的网页",
+        track: "c-side-showcase",
+        limit: 8,
+      });
+      expect(shortlist.length).toBe(2);
+      expect(shortlist[0]?.id).toBe("ref-nordic-architect");
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
     }

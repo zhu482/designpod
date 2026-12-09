@@ -19,6 +19,7 @@ import type {
 } from "@loom/contracts/canvas-layout";
 import {
   computeCreationZonePlacement,
+  computeDesignSystemShelfPlacement,
   computeDownwardPushShifts,
   computeFlowBandMatrixLayout,
   estimateCanvasImageDisplaySize,
@@ -3841,56 +3842,22 @@ export function applyQueuedOp(
           (tid): tid is string => typeof tid === "string" && tid.trim().length > 0,
         )
       : [];
-    // When spawning a brand-new Design System card for an existing target card, prefer placing it
-    // cleanly to the left of the target card so the edge flows naturally left-to-right.
-    let preferredLeftPos: { x: number; y: number } | null = null;
-    if (!existingNode && typeof rawOp.x !== "number" && typeof rawOp.y !== "number") {
-      const firstTarget =
-        targetCardIds.length > 0
-          ? basicNodes.find((item) => item.id === targetCardIds[0])
-          : undefined;
-      if (
-        firstTarget &&
-        typeof firstTarget.x === "number" &&
-        Number.isFinite(firstTarget.x) &&
-        typeof firstTarget.y === "number" &&
-        Number.isFinite(firstTarget.y)
-      ) {
-        const candX = Math.round(firstTarget.x - width - 96);
-        const candY = Math.round(firstTarget.y);
-        const pad = 24;
-        const overlapsExisting = (list: readonly LoomCanvasRecord[], defW: number, defH: number) =>
-          list.some((item) => {
-            const ix = typeof item.x === "number" && Number.isFinite(item.x) ? item.x : null;
-            const iy = typeof item.y === "number" && Number.isFinite(item.y) ? item.y : null;
-            if (ix === null || iy === null) return false;
-            const iw = finiteNumber(item.width, defW);
-            const ih = finiteNumber(item.height, defH);
-            return (
-              candX < ix + iw + pad &&
-              candX + width + pad > ix &&
-              candY < iy + ih + pad &&
-              candY + height + pad > iy
-            );
-          });
-        if (
-          !overlapsExisting(basicNodes, 480, 480) &&
-          !overlapsExisting(images, 360, 360) &&
-          !overlapsExisting(instances, 360, 360)
-        ) {
-          preferredLeftPos = { x: candX, y: candY };
-        }
-      }
-    }
-    const fallback =
-      preferredLeftPos ??
-      computeNextGridPosition(
-        basicNodes,
-        images,
-        instances,
-        { width, height },
-        { edges, ...groupOpts, artifactGroup: "text", viewport },
-      );
+    // Place new Design System cards on the dedicated Top Design System Shelf directly above their
+    // linked target card(s), never colliding with tall webpages in the creation row.
+    const shelfPos =
+      !existingNode && typeof rawOp.x !== "number" && typeof rawOp.y !== "number"
+        ? computeDesignSystemShelfPlacement(
+            {
+              basicNodes,
+              images,
+              instances,
+              edges,
+              ...groupOpts,
+            },
+            { width, height },
+            { targetNodeIds: targetCardIds },
+          )
+        : null;
     const node: LoomCanvasRecord = {
       ...(existingNode ?? {}),
       id,
@@ -3900,8 +3867,8 @@ export function applyQueuedOp(
       designSystemId,
       designSystemSnapshot: snap,
       ...(typeof rawOp.text === "string" ? { text: rawOp.text } : {}),
-      x: finiteNumber(rawOp.x, finiteNumber(existingNode?.x, fallback.x)),
-      y: finiteNumber(rawOp.y, finiteNumber(existingNode?.y, fallback.y)),
+      x: finiteNumber(rawOp.x, finiteNumber(existingNode?.x, shelfPos?.x ?? 80)),
+      y: finiteNumber(rawOp.y, finiteNumber(existingNode?.y, shelfPos?.y ?? -1040)),
       width,
       height,
     };
@@ -4098,6 +4065,7 @@ export function applyQueuedOp(
         y: finiteNumber(node.y, 0),
         width: Math.max(120, finiteNumber(node.width, defaultSize.width)),
         height: Math.max(80, finiteNumber(node.height, defaultSize.height)),
+        nodeKind: typeof node.kind === "string" ? node.kind : undefined,
         artifactGroup: inferArtifactGroupFromNodeKind(node.kind),
         chatSyncZone: resolveZone(node),
       });

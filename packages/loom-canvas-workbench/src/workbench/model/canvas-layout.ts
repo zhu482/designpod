@@ -5,10 +5,14 @@ import {
   CANVAS_GAP_Y,
   CREATION_ORIGIN_X,
   CREATION_ORIGIN_Y,
+  DESIGN_SYSTEM_SHELF_BOTTOM_Y,
+  DESIGN_SYSTEM_SHELF_GAP_X,
+  DESIGN_SYSTEM_SHELF_GAP_Y,
   FLOW_BAND_GAP_Y,
   FLOW_STANDALONE_GAP_X,
   FLOW_STANDALONE_GAP_Y,
   FLOW_STANDALONE_MAX_PER_ROW,
+  layoutDesignSystemShelfNodes,
   MODALITY_LANE_GAP_X,
   MODALITY_LANE_WIDTHS,
   MOODBOARD_COL_GAP,
@@ -18,6 +22,7 @@ import {
   MOODBOARD_RIGHT_EDGE,
   MOODBOARD_ROW_GAP,
   packWidescreenBlocks,
+  TALL_MONOLITH_HEIGHT,
   WIDESCREEN_BLOCK_GAP_X,
   type CanvasArtifactGroup,
 } from '@loom/contracts/canvas-layout';
@@ -54,6 +59,68 @@ function stableCompare(a: Node, b: Node): number {
 function workbenchKind(node: Node | undefined): InstanceKind | '' {
   if (!node || node.type !== 'workbenchCard') return '';
   return (node.data as WorkbenchCardData | undefined)?.instance?.kind || '';
+}
+
+function isDesignSystemNode(node: Node): boolean {
+  if (node.type !== 'basicCanvas') return false;
+  return (node.data as BasicCanvasNodeData | undefined)?.node?.kind === 'design-system';
+}
+
+function buildLinkedDesignSystemMap(
+  unitNodes: readonly Node[],
+  edges: readonly Edge[],
+): Map<string, string> {
+  const dsIds = new Set(unitNodes.filter(isDesignSystemNode).map(node => node.id));
+  const map = new Map<string, string>();
+  if (dsIds.size === 0) return map;
+  for (const edge of edges) {
+    if (dsIds.has(edge.source) && !dsIds.has(edge.target) && !map.has(edge.target)) {
+      map.set(edge.target, edge.source);
+    } else if (dsIds.has(edge.target) && !dsIds.has(edge.source) && !map.has(edge.source)) {
+      map.set(edge.source, edge.target);
+    }
+  }
+  return map;
+}
+
+function placeDesignSystemShelfFromPositions(
+  designSystemUnits: readonly Node[],
+  placedPositions: readonly CanvasLayoutPosition[],
+  unitById: ReadonlyMap<string, Node>,
+  edges: readonly Edge[],
+  options?: { readonly originX?: number; readonly shelfBottomY?: number },
+): CanvasLayoutPosition[] {
+  if (designSystemUnits.length === 0) return [];
+  const placedTargetsById = new Map<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >();
+  for (const pos of placedPositions) {
+    const node = unitById.get(pos.id);
+    if (!node) continue;
+    const size = tidyNodeSize(node);
+    placedTargetsById.set(pos.id, {
+      x: pos.x,
+      y: pos.y,
+      width: size.w,
+      height: size.h,
+    });
+  }
+  const dsBoxes = designSystemUnits.map(node => {
+    const size = tidyNodeSize(node);
+    return {
+      id: node.id,
+      x: node.position.x,
+      y: node.position.y,
+      width: size.w,
+      height: size.h,
+    };
+  });
+  return layoutDesignSystemShelfNodes(dsBoxes, placedTargetsById, edges, {
+    originX: options?.originX ?? CREATION_ORIGIN_X,
+    shelfBottomY: options?.shelfBottomY ?? DESIGN_SYSTEM_SHELF_BOTTOM_Y,
+    gapX: DESIGN_SYSTEM_SHELF_GAP_X,
+  });
 }
 
 function isMoodboardNode(node: Node): boolean {
@@ -211,6 +278,9 @@ function layoutModalityBlocks(
 
     items.sort(compareOverride ?? stableCompare);
     const widestItem = Math.max(...items.map(node => tidyNodeSize(node).w));
+    const hasTallMonolith = items.some(
+      node => Math.round(tidyNodeSize(node).h) >= TALL_MONOLITH_HEIGHT,
+    );
     const laneMaxWidth = Math.max(MODALITY_LANE_WIDTHS[group], widestItem);
 
     let x = laneX;
@@ -220,7 +290,7 @@ function layoutModalityBlocks(
 
     for (const node of items) {
       const size = tidyNodeSize(node);
-      if (x > laneX && x + size.w > laneX + laneMaxWidth) {
+      if (!hasTallMonolith && x > laneX && x + size.w > laneX + laneMaxWidth) {
         x = laneX;
         y += rowHeight + CANVAS_GAP_Y;
         rowHeight = 0;
@@ -363,12 +433,19 @@ function extractTopicAffinityKey(node: Node): string | null {
  * Keep related cards (same batch/design-system/topic prefix) contiguous inside their modality block
  * while preserving natural top-left reading order between clusters.
  */
-function orderByTopicCohesion(items: readonly Node[]): Node[] {
+function orderByTopicCohesion(
+  items: readonly Node[],
+  linkedDesignSystemByNodeId?: ReadonlyMap<string, string>,
+): Node[] {
   const baseSorted = [...items].sort(stableCompare);
   const keyCounts = new Map<string, number>();
   const keyOf = new Map<string, string>();
   for (const node of baseSorted) {
-    const key = extractTopicAffinityKey(node);
+    const key =
+      extractTopicAffinityKey(node)
+      ?? (linkedDesignSystemByNodeId?.has(node.id)
+        ? `ds-edge:${linkedDesignSystemByNodeId.get(node.id)}`
+        : null);
     if (key) {
       keyOf.set(node.id, key);
       keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
@@ -402,13 +479,18 @@ function orderByTopicCohesion(items: readonly Node[]): Node[] {
  */
 function layoutColumnAlignedGridLocal(
   items: Node[],
+  linkedDesignSystemByNodeId?: ReadonlyMap<string, string>,
 ): { positions: CanvasLayoutPosition[]; width: number; height: number } {
   if (!items.length) return { positions: [], width: 0, height: 0 };
 
-  const sorted = orderByTopicCohesion(items);
+  const sorted = orderByTopicCohesion(items, linkedDesignSystemByNodeId);
   const maxItemWidth = Math.max(...sorted.map(node => Math.round(tidyNodeSize(node).w)));
-  const cols =
-    maxItemWidth >= 900
+  const hasTallMonolith = sorted.some(
+    node => Math.round(tidyNodeSize(node).h) >= TALL_MONOLITH_HEIGHT,
+  );
+  const cols = hasTallMonolith
+    ? sorted.length
+    : maxItemWidth >= 900
       ? Math.min(2, sorted.length)
       : sorted.length <= 3
         ? sorted.length
@@ -458,18 +540,27 @@ function layoutColumnAlignedGridLocal(
 }
 
 /**
- * 1. 统一单按钮「整理画布」（48 / 96 / 200 间距节奏 + 按产物分类 + 同项目聚拢）：
- * - 左独立参考区：未连线参考/灵感图按实际列宽紧排（48px 列距、200px 通道隔离），顶对齐 y=80
+ * 1. 统一单按钮「整理画布」（三区分离 + 48 / 96 / 200 间距节奏 + 按产物分类 + 同项目聚拢）：
+ * - 左独立参考区：未连线参考/灵感图按实际列宽紧排（48px 列距、360px 通道隔离），顶对齐 y=80
+ * - 顶部设计规范带：设计规范卡统一收口到创作区正上方，横向对齐其关联成品，不与高长网页争空间
  * - 主创作区：
  *   - 有连线的每个流程链各成独立展板（96px 列距、48px 分支距、超长网页并排顶对齐、自动消交叉）
- *   - 无连线的独立成品按产物类型（图片/网页/视频/文档等）各自成整齐列对齐方阵（48px 均匀网格、同主题聚拢），HTML 不再混进图片堆
+ *   - 无连线（或仅连设计规范）的成品按产物类型（图片/网页/视频/文档等）各自成整齐列对齐方阵（48px 均匀网格、同设计规范/同主题聚拢），HTML 不再混进图片堆
  *   - 各大区块之间统一 200px 横向隔离，横屏均衡排布、全员顶对齐
  */
 export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayoutPosition[] {
   const compact = compactStoryboardGroups(nodes);
   const compactNodes = compact.nodes;
   const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
-  const { components } = extractConnectedComponents(unitNodes, projectedEdges);
+  const unitById = new Map(unitNodes.map(node => [node.id, node]));
+  const designSystemUnits = unitNodes.filter(isDesignSystemNode);
+  const dsUnitIds = new Set(designSystemUnits.map(node => node.id));
+  const otherUnits = unitNodes.filter(node => !dsUnitIds.has(node.id));
+  const otherEdges = projectedEdges.filter(
+    edge => !dsUnitIds.has(edge.source) && !dsUnitIds.has(edge.target),
+  );
+  const linkedDesignSystemByNodeId = buildLinkedDesignSystemMap(unitNodes, projectedEdges);
+  const { components } = extractConnectedComponents(otherUnits, otherEdges);
 
   const connectedComponents: Node[][] = [];
   const standaloneMoodboard: Node[] = [];
@@ -527,7 +618,7 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
     for (const group of MODALITY_ORDER) {
       const groupItems = byModality.get(group);
       if (!groupItems || !groupItems.length) continue;
-      const aiBlock = layoutColumnAlignedGridLocal(groupItems);
+      const aiBlock = layoutColumnAlignedGridLocal(groupItems, linkedDesignSystemByNodeId);
       blocks.push({
         id: `standalone-ai-${group}`,
         width: aiBlock.width,
@@ -561,7 +652,14 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
     }
   }
 
-  return [...moodboardPositions, ...arranged, ...compact.positions];
+  const designSystemPositions = placeDesignSystemShelfFromPositions(
+    designSystemUnits,
+    [...moodboardPositions, ...arranged],
+    unitById,
+    projectedEdges,
+  );
+
+  return [...moodboardPositions, ...arranged, ...designSystemPositions, ...compact.positions];
 }
 
 /**
@@ -577,16 +675,44 @@ export function computeSelectionTidyPositions(
   const compact = compactStoryboardGroups(nodes);
   const compactNodes = compact.nodes;
   const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
+  const unitById = new Map(unitNodes.map(node => [node.id, node]));
   const selectedUnits = unitNodes.filter(node => selectedIds.has(node.id));
   if (selectedUnits.length < 2) return [];
 
   const anchorX = Math.round(Math.min(...selectedUnits.map(node => node.position.x)));
   const anchorY = Math.round(Math.min(...selectedUnits.map(node => node.position.y)));
+  const selectedDsUnits = selectedUnits.filter(isDesignSystemNode);
+  const selectedDsIds = new Set(selectedDsUnits.map(node => node.id));
+  const selectedOtherUnits = selectedUnits.filter(node => !selectedDsIds.has(node.id));
+
+  if (selectedOtherUnits.length === 0) {
+    const maxDsHeight = Math.max(...selectedDsUnits.map(node => Math.round(tidyNodeSize(node).h)));
+    return placeDesignSystemShelfFromPositions(
+      selectedDsUnits,
+      [],
+      unitById,
+      [],
+      { originX: anchorX, shelfBottomY: Math.round(anchorY + maxDsHeight) },
+    );
+  }
+
+  const maxDsHeight = selectedDsUnits.length > 0
+    ? Math.max(...selectedDsUnits.map(node => Math.round(tidyNodeSize(node).h)))
+    : 0;
+  const minNonDsY = Math.round(Math.min(...selectedOtherUnits.map(node => node.position.y)));
+  const nonDsAnchorY = selectedDsUnits.length > 0
+    ? (minNonDsY >= anchorY + maxDsHeight + DESIGN_SYSTEM_SHELF_GAP_Y
+        ? minNonDsY
+        : Math.round(anchorY + maxDsHeight + DESIGN_SYSTEM_SHELF_GAP_Y))
+    : anchorY;
+
+  const selectedOtherIds = new Set(selectedOtherUnits.map(node => node.id));
   const selectedUnitIds = new Set(selectedUnits.map(node => node.id));
-  const internalEdges = projectedEdges.filter(
-    edge => selectedUnitIds.has(edge.source) && selectedUnitIds.has(edge.target),
+  const internalOtherEdges = projectedEdges.filter(
+    edge => selectedOtherIds.has(edge.source) && selectedOtherIds.has(edge.target),
   );
-  const { components } = extractConnectedComponents(selectedUnits, internalEdges);
+  const linkedDesignSystemByNodeId = buildLinkedDesignSystemMap(selectedUnits, projectedEdges);
+  const { components } = extractConnectedComponents(selectedOtherUnits, internalOtherEdges);
 
   const connectedComponents: Node[][] = [];
   const standaloneSelected: Node[] = [];
@@ -595,7 +721,7 @@ export function computeSelectionTidyPositions(
     else if (comp[0]) standaloneSelected.push(comp[0]);
   }
 
-  const rawSubset = collectRawSubsetForUnitIds(compactNodes, selectedUnitIds);
+  const rawSubset = collectRawSubsetForUnitIds(compactNodes, selectedOtherIds);
   const rawSubsetIds = new Set(rawSubset.map(n => n.id));
   type LocalBlock = {
     readonly id: string;
@@ -631,7 +757,7 @@ export function computeSelectionTidyPositions(
   }
 
   if (standaloneSelected.length > 0) {
-    const standaloneBlock = layoutColumnAlignedGridLocal(standaloneSelected);
+    const standaloneBlock = layoutColumnAlignedGridLocal(standaloneSelected, linkedDesignSystemByNodeId);
     blocks.push({
       id: 'sel-standalone',
       width: standaloneBlock.width,
@@ -643,7 +769,7 @@ export function computeSelectionTidyPositions(
   const blockOffsets = new Map(
     packWidescreenBlocks(blocks, {
       originX: anchorX,
-      originY: anchorY,
+      originY: nonDsAnchorY,
       gapX: WIDESCREEN_BLOCK_GAP_X,
       gapY: WORKFLOW_LANE_GAP,
     }).map(entry => [entry.id, entry]),
@@ -662,13 +788,24 @@ export function computeSelectionTidyPositions(
     }
   }
 
+  const selectedDsPositions = placeDesignSystemShelfFromPositions(
+    selectedDsUnits,
+    arranged,
+    unitById,
+    projectedEdges.filter(
+      edge => selectedUnitIds.has(edge.source) && selectedUnitIds.has(edge.target),
+    ),
+    { originX: anchorX, shelfBottomY: Math.round(nonDsAnchorY - DESIGN_SYSTEM_SHELF_GAP_Y) },
+  );
+
   const selectedCompactPositions = compact.positions.filter(pos => rawSubsetIds.has(pos.id));
-  return [...arranged, ...selectedCompactPositions];
+  return [...arranged, ...selectedDsPositions, ...selectedCompactPositions];
 }
 
 /**
  * 2. 按类型分组整理：
  * - 左侧固定放用户情绪版（与右侧间隔 >=420px）
+ * - 顶部设计规范带：设计规范卡放创作区正上方对齐关联产物
  * - 右侧上方把 AI 卡片按「图、视频、网页/PPT、文档、分镜、白板」各自成块排列（间距 >=220px）
  * - 跨品类的真实上下游工作流链（如情绪版→图、图→视频、文字→分镜→视频）保持连线一体排在下方，不被强行拆散
  */
@@ -678,8 +815,14 @@ export function computeTypePositions(nodes: Node[], edges: Edge[]): CanvasLayout
   const { nodes: unitNodes, edges: projectedEdges } = layoutUnits(compactNodes, edges);
   const unitById = new Map(unitNodes.map(node => [node.id, node]));
   const visible = unitNodes.filter(node => !(node.parentId && unitById.get(node.parentId)?.type === 'imageGroup'));
+  const designSystemUnits = visible.filter(isDesignSystemNode);
+  const dsUnitIds = new Set(designSystemUnits.map(node => node.id));
+  const otherVisible = visible.filter(node => !dsUnitIds.has(node.id));
+  const otherEdges = projectedEdges.filter(
+    edge => !dsUnitIds.has(edge.source) && !dsUnitIds.has(edge.target),
+  );
 
-  const { components, incoming } = extractConnectedComponents(visible, projectedEdges);
+  const { components, incoming } = extractConnectedComponents(otherVisible, otherEdges);
 
   const crossWorkflowRootIds = new Set<string>();
   const moodboardUnits: Node[] = [];
@@ -741,10 +884,21 @@ export function computeTypePositions(nodes: Node[], edges: Edge[]): CanvasLayout
       : rawFlowPositions;
   }
 
-  return [
+  const nonDsPositions = [
     ...moodboardPositions,
     ...aiBlocks.positions,
     ...crossWorkflowPositions,
+  ];
+  const designSystemPositions = placeDesignSystemShelfFromPositions(
+    designSystemUnits,
+    nonDsPositions,
+    unitById,
+    projectedEdges,
+  );
+
+  return [
+    ...nonDsPositions,
+    ...designSystemPositions,
     ...compact.positions,
   ];
 }

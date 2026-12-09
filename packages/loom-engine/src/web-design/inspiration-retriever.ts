@@ -103,7 +103,7 @@ interface CachedV4DesignSystemIndex {
   readonly summaries: readonly DesignSystemAssetSummary[];
 }
 
-let cachedV4DsIndex: CachedV4DesignSystemIndex | null = null;
+const cachedV4DsIndexes = new Map<string, CachedV4DesignSystemIndex>();
 
 interface CachedInspirationIndex {
   readonly filePath: string;
@@ -702,20 +702,77 @@ function pickLocalInspirationRefs(
   return selected;
 }
 
-function loadLocalV4DesignSystems(dataDir?: string): readonly DesignSystemAssetSummary[] {
-  const candidates: string[] = [];
+function readV4SummariesFromIndex(
+  candidate: string,
+): { filePath: string; mtimeMs: number; size: number; summaries: DesignSystemAssetSummary[] } | null {
+  try {
+    if (!existsSync(candidate)) return null;
+    const stat = statSync(candidate);
+    const parsed = JSON.parse(readFileSync(candidate, "utf8")) as {
+      summaries?: DesignSystemAssetSummary[];
+    };
+    const summaries = Array.isArray(parsed.summaries)
+      ? parsed.summaries.filter((s) => s && s.isPreset && s.schemaVersion === "4.0")
+      : [];
+    return { filePath: candidate, mtimeMs: stat.mtimeMs, size: stat.size, summaries };
+  } catch {
+    return null;
+  }
+}
+
+export function loadLocalV4DesignSystems(
+  dataDir?: string,
+  spaceId?: string,
+): readonly DesignSystemAssetSummary[] {
+  const cleanSpace = spaceId?.trim() || "";
+  const cacheKey = `${dataDir ?? ""}::${cleanSpace}`;
+  const cached = cachedV4DsIndexes.get(cacheKey);
+  if (cached) {
+    try {
+      if (existsSync(cached.filePath)) {
+        const stat = statSync(cached.filePath);
+        if (stat.mtimeMs === cached.mtimeMs && stat.size === cached.size) {
+          return cached.summaries;
+        }
+      }
+    } catch {
+      // Cache stale; reload cleanly below.
+    }
+    cachedV4DsIndexes.delete(cacheKey);
+  }
+
+  const spaceCandidates: string[] = [];
+  const fallbackCandidates: string[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (list: string[], filePath: string) => {
+    if (!seen.has(filePath)) {
+      seen.add(filePath);
+      list.push(filePath);
+    }
+  };
+
   if (dataDir) {
     const roots = [
       path.join(dataDir, "loom-engine", "design-systems"),
       path.join(dataDir, "design-systems"),
     ];
+    if (cleanSpace) {
+      for (const root of roots) {
+        pushUnique(spaceCandidates, path.join(root, cleanSpace, "index.json"));
+      }
+    }
     for (const root of roots) {
-      candidates.push(path.join(root, "default", "index.json"));
+      pushUnique(fallbackCandidates, path.join(root, "default", "index.json"));
       try {
         if (existsSync(root)) {
           for (const entry of readdirSync(root, { withFileTypes: true })) {
-            if (entry.isDirectory() && entry.name !== "default" && entry.name !== "shared-media") {
-              candidates.push(path.join(root, entry.name, "index.json"));
+            if (
+              entry.isDirectory() &&
+              entry.name !== "default" &&
+              entry.name !== "shared-media" &&
+              entry.name !== cleanSpace
+            ) {
+              pushUnique(fallbackCandidates, path.join(root, entry.name, "index.json"));
             }
           }
         }
@@ -724,41 +781,158 @@ function loadLocalV4DesignSystems(dataDir?: string): readonly DesignSystemAssetS
       }
     }
   } else {
-    candidates.push(
+    pushUnique(
+      fallbackCandidates,
       path.resolve(process.cwd(), "data/loom-engine/design-systems/default/index.json"),
     );
   }
 
-  for (const candidate of candidates) {
-    try {
-      if (!existsSync(candidate)) continue;
-      const stat = statSync(candidate);
-      if (
-        cachedV4DsIndex &&
-        cachedV4DsIndex.filePath === candidate &&
-        cachedV4DsIndex.mtimeMs === stat.mtimeMs &&
-        cachedV4DsIndex.size === stat.size
-      ) {
-        return cachedV4DsIndex.summaries;
-      }
-      const parsed = JSON.parse(readFileSync(candidate, "utf8")) as {
-        summaries?: DesignSystemAssetSummary[];
-      };
-      const summaries = Array.isArray(parsed.summaries)
-        ? parsed.summaries.filter((s) => s && s.isPreset && s.schemaVersion === "4.0")
-        : [];
-      cachedV4DsIndex = {
-        filePath: candidate,
-        mtimeMs: stat.mtimeMs,
-        size: stat.size,
-        summaries,
-      };
-      return summaries;
-    } catch {
-      // try next candidate
+  // 1. Prefer the active space's own non-empty v4 index.json.
+  for (const candidate of spaceCandidates) {
+    const loaded = readV4SummariesFromIndex(candidate);
+    if (loaded && loaded.summaries.length > 0) {
+      cachedV4DsIndexes.set(cacheKey, loaded);
+      return loaded.summaries;
     }
   }
+
+  // 2. Never settle on an empty/legacy v0 directory — select the richest non-empty v4 index.
+  let bestFallback: CachedV4DesignSystemIndex | null = null;
+  for (const candidate of fallbackCandidates) {
+    const loaded = readV4SummariesFromIndex(candidate);
+    if (!loaded || loaded.summaries.length === 0) continue;
+    if (!bestFallback || loaded.summaries.length > bestFallback.summaries.length) {
+      bestFallback = loaded;
+    }
+  }
+
+  if (bestFallback) {
+    cachedV4DsIndexes.set(cacheKey, bestFallback);
+    return bestFallback.summaries;
+  }
   return [];
+}
+
+interface V4ScoreContext {
+  readonly queryLower: string;
+  readonly prompt: string;
+  readonly track: WebpageTrack;
+  readonly expanded: ReturnType<typeof tokenizeAndExpandDesignQuery>;
+  readonly matchedRules: readonly DomainMatchRule[];
+  readonly includeTerms: readonly string[];
+  readonly promptLatin: readonly string[];
+  readonly wantsDark: boolean;
+  readonly wantsLight: boolean;
+}
+
+function createV4ScoreContext(prompt: string, track: WebpageTrack): V4ScoreContext {
+  const expanded = tokenizeAndExpandDesignQuery(prompt);
+  const matchedRules = DOMAIN_RULES.filter((r) => r.pattern.test(prompt));
+  return {
+    queryLower: prompt.toLowerCase(),
+    prompt,
+    track,
+    expanded,
+    matchedRules,
+    includeTerms: matchedRules.flatMap((r) => r.includeTerms),
+    promptLatin: tokenizeLatinKeywords(prompt),
+    wantsDark: expanded.wantsDark,
+    wantsLight: expanded.wantsLight,
+  };
+}
+
+function scoreV4Summary(
+  s: DesignSystemAssetSummary,
+  ctx: V4ScoreContext,
+  allowExclude: boolean,
+): { excluded: boolean; score: number; domainHits: number } {
+  const projectedTax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
+  const projectedTerms = taxonomyToSearchTerms(projectedTax);
+  const facetText = [
+    (s.facets?.domain ?? []).join(" "),
+    (s.facets?.style ?? []).join(" "),
+    (s.facets?.layout ?? []).join(" "),
+    (s.facets?.mood ?? []).join(" "),
+    (s.facets?.pageType ?? []).join(" "),
+    projectedTerms.join(" "),
+  ].join(" ");
+  const searchable = [
+    s.name,
+    s.description,
+    s.descriptionEn ?? "",
+    s.tags.join(" "),
+    (s.tagsEn ?? []).join(" "),
+    facetText,
+    s.displayFont ?? "",
+    s.bodyFont ?? "",
+    s.materialArchetype ?? "",
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  if (allowExclude && ctx.matchedRules.some((r) => r.excludePattern?.test(searchable))) {
+    return { excluded: true, score: 0, domainHits: 0 };
+  }
+
+  let score = 0;
+  let domainHits = 0;
+
+  const cleanName = s.name.trim().toLowerCase();
+  if (cleanName.length >= 3 && ctx.queryLower.includes(cleanName)) {
+    score += 18;
+    domainHits += 2;
+  }
+
+  const bilingual = scoreDesignCandidate(ctx.expanded, [
+    { text: s.name, weight: 8 },
+    { text: `${s.tags.join(" ")} ${(s.tagsEn ?? []).join(" ")} ${facetText}`, weight: 6 },
+    { text: `${s.description} ${s.descriptionEn ?? ""} ${s.materialArchetype ?? ""}`, weight: 4 },
+  ]);
+  if (bilingual.score > 0) {
+    score += Math.min(26, bilingual.score * 0.7);
+    domainHits += bilingual.matchedGroups;
+  }
+  const axisHits = countMatchedTaxonomyAxes(ctx.prompt, projectedTax);
+  if (axisHits > 0) {
+    score += Math.min(20, axisHits * 4);
+    domainHits += axisHits;
+  }
+
+  for (const term of ctx.includeTerms) {
+    if (searchable.includes(term.toLowerCase())) {
+      score += 3;
+      domainHits += 1;
+    }
+  }
+  for (const kw of ctx.promptLatin) {
+    if (searchable.includes(kw)) {
+      score += 4;
+      domainHits += 1;
+    }
+  }
+
+  if (ctx.track === "b-side-admin" || ctx.track === "b-side-dashboard") {
+    if (
+      /(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(
+        searchable,
+      )
+    ) {
+      score += 6;
+      domainHits += 1;
+    } else if (
+      /(luxury|editorial|ceramic|fashion|restaurant|杂志|建筑|时尚|餐饮)/i.test(searchable)
+    ) {
+      score -= 6;
+    }
+  } else if (s.coverImageUrl) {
+    score += 2;
+  }
+
+  const isDark = s.previewTheme?.isDark === true;
+  if (ctx.wantsDark) score += isDark ? 6 : -8;
+  if (ctx.wantsLight) score += !isDark ? 6 : -8;
+
+  return { excluded: false, score, domainHits };
 }
 
 export function pickMatchingV4DesignSystem(
@@ -767,112 +941,20 @@ export function pickMatchingV4DesignSystem(
   track: WebpageTrack,
 ): MatchedV4DesignSystem | undefined {
   if (summaries.length === 0 || !prompt.trim()) return undefined;
-  const queryLower = prompt.toLowerCase();
-  const expanded = tokenizeAndExpandDesignQuery(prompt);
-  const matchedRules = DOMAIN_RULES.filter((r) => r.pattern.test(prompt));
-  const includeTerms = matchedRules.flatMap((r) => r.includeTerms);
-  const promptLatin = tokenizeLatinKeywords(prompt);
-  const wantsDark = expanded.wantsDark;
-  const wantsLight = expanded.wantsLight;
-
+  const ctx = createV4ScoreContext(prompt, track);
   const candidates: Array<{ summary: DesignSystemAssetSummary; score: number }> = [];
 
   for (const s of summaries) {
-    const projectedTax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
-    const projectedTerms = taxonomyToSearchTerms(projectedTax);
-    const facetText = [
-      (s.facets?.domain ?? []).join(" "),
-      (s.facets?.style ?? []).join(" "),
-      (s.facets?.layout ?? []).join(" "),
-      (s.facets?.mood ?? []).join(" "),
-      (s.facets?.pageType ?? []).join(" "),
-      projectedTerms.join(" "),
-    ].join(" ");
-    const searchable = [
-      s.name,
-      s.description,
-      s.descriptionEn ?? "",
-      s.tags.join(" "),
-      (s.tagsEn ?? []).join(" "),
-      facetText,
-      s.displayFont ?? "",
-      s.bodyFont ?? "",
-      s.materialArchetype ?? "",
-    ]
-      .join(" ")
-      .toLowerCase();
-
-    if (matchedRules.some((r) => r.excludePattern?.test(searchable))) {
-      continue;
-    }
-
-    let score = 0;
-    let domainHits = 0;
-
-    const cleanName = s.name.trim().toLowerCase();
-    if (cleanName.length >= 3 && queryLower.includes(cleanName)) {
-      score += 18;
-      domainHits += 2;
-    }
-
-    const bilingual = scoreDesignCandidate(expanded, [
-      { text: s.name, weight: 8 },
-      { text: `${s.tags.join(" ")} ${(s.tagsEn ?? []).join(" ")} ${facetText}`, weight: 6 },
-      { text: `${s.description} ${s.descriptionEn ?? ""} ${s.materialArchetype ?? ""}`, weight: 4 },
-    ]);
-    if (bilingual.score > 0) {
-      score += Math.min(26, bilingual.score * 0.7);
-      domainHits += bilingual.matchedGroups;
-    }
-    const axisHits = countMatchedTaxonomyAxes(prompt, projectedTax);
-    if (axisHits > 0) {
-      score += Math.min(20, axisHits * 4);
-      domainHits += axisHits;
-    }
-
-    for (const term of includeTerms) {
-      if (searchable.includes(term.toLowerCase())) {
-        score += 3;
-        domainHits += 1;
-      }
-    }
-    for (const kw of promptLatin) {
-      if (searchable.includes(kw)) {
-        score += 4;
-        domainHits += 1;
-      }
-    }
-
-    if (track === "b-side-admin" || track === "b-side-dashboard") {
-      if (
-        /(saas|b2b|dashboard|console|analytics|telemetry|admin|数据|看板|监控|后台)/i.test(
-          searchable,
-        )
-      ) {
-        score += 6;
-        domainHits += 1;
-      } else if (
-        /(luxury|editorial|ceramic|fashion|restaurant|杂志|建筑|时尚|餐饮)/i.test(searchable)
-      ) {
-        score -= 6;
-      }
-    } else if (s.coverImageUrl) {
-      score += 2;
-    }
-
-    const isDark = s.previewTheme?.isDark === true;
-    if (wantsDark) score += isDark ? 6 : -8;
-    if (wantsLight) score += !isDark ? 6 : -8;
-
-    if (score >= 12 && domainHits >= 1) {
-      candidates.push({ summary: s, score });
+    const hit = scoreV4Summary(s, ctx, true);
+    if (!hit.excluded && hit.score >= 12 && hit.domainHits >= 1) {
+      candidates.push({ summary: s, score: hit.score });
     }
   }
 
   if (candidates.length === 0) return undefined;
   candidates.sort((a, b) => b.score - a.score);
 
-  // Rotate inside top high-relevance band so all 885 design systems participate instead of locking on #1
+  // Rotate inside top high-relevance band so all 885+ design systems participate instead of locking on #1
   const [best] = diversifyRankedCandidates(candidates, {
     limit: 1,
     getId: (c) => c.summary.id,
@@ -898,12 +980,81 @@ export function pickMatchingV4DesignSystem(
 }
 
 /**
+ * Builds a diverse, always-non-empty shortlist of v4 design systems for semantic LLM selection.
+ * Never returns `[]` as long as a non-empty v4 library exists, even for novel prompts with 0 keyword hits.
+ */
+export function buildV4DesignSystemShortlist(input: {
+  readonly dataDir?: string;
+  readonly spaceId?: string;
+  readonly prompt: string;
+  readonly title?: string;
+  readonly track: WebpageTrack;
+  readonly limit?: number;
+}): readonly DesignSystemAssetSummary[] {
+  const summaries = loadLocalV4DesignSystems(input.dataDir, input.spaceId);
+  if (summaries.length === 0) return [];
+
+  const limit = Math.max(1, Math.min(32, Math.round(input.limit ?? 16)));
+  const fullQuery = `${input.title ?? ""}\n${input.prompt}`.trim();
+  const ctx = createV4ScoreContext(fullQuery, input.track);
+
+  const scorePass = (allowExclude: boolean) => {
+    const list: Array<{ summary: DesignSystemAssetSummary; score: number }> = [];
+    for (const s of summaries) {
+      const hit = scoreV4Summary(s, ctx, allowExclude);
+      if (hit.excluded) continue;
+      const tax = s.taxonomy ?? projectDesignSystemToWebTaxonomy(s);
+      const isDark = s.previewTheme?.isDark === true;
+      let softScore = hit.score + (s.auditPassed ? 3 : 0) + (s.coverImageUrl ? 2 : 0);
+      softScore += Math.max(0, Math.min(10, tax.aestheticScore ?? 7)) * 0.5;
+      // Unless dark mode is requested on showcase pages, favor clean light/editorial systems
+      // so fallback candidates suit reading, history, and general editorial experiences cleanly.
+      if (input.track === "c-side-showcase" && !ctx.wantsDark && !ctx.wantsLight) {
+        if (!isDark) softScore += 2.5;
+        if (tax.style?.some((st) => st === "editorial" || st === "minimal")) {
+          softScore += 2;
+        }
+      }
+      list.push({ summary: s, score: softScore });
+    }
+    return list;
+  };
+
+  let scored = scorePass(true);
+  if (scored.length === 0) {
+    scored = scorePass(false);
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  const diverse = diversifyRankedCandidates(scored, {
+    limit,
+    getId: (c) => c.summary.id,
+    getScore: (c) => c.score,
+    getGroupKey: (c) => c.summary.name.split(/[·—–-]/)[0]?.trim() || c.summary.id,
+    getStyleKey: (c) => {
+      const tax = c.summary.taxonomy ?? projectDesignSystemToWebTaxonomy(c.summary);
+      return `${c.summary.previewTheme?.isDark ? "dark" : "light"}:${tax.style?.[0] ?? c.summary.materialArchetype ?? ""}`;
+    },
+    minScoreRatio: 0.15,
+    candidatePoolCap: Math.min(scored.length, Math.max(48, limit * 5)),
+    recordRecent: false,
+    ...(process.env.VITEST ? { seed: 1 } : {}),
+  });
+
+  if (diverse.length > 0) {
+    return diverse.map((item) => item.summary);
+  }
+  return scored.slice(0, limit).map((item) => item.summary);
+}
+
+/**
  * Resolves the active webpage track + 4-level visual/design-system reference in < 10ms.
  */
 export function retrieveWebDesignReference(input: {
   prompt: string;
   title?: string;
   dataDir?: string;
+  spaceId?: string;
   explicitDesignSystem?: { readonly name: string; readonly markdown: string };
   fastMode?: boolean;
   excludePresetIds?: readonly string[];
@@ -930,7 +1081,7 @@ export function retrieveWebDesignReference(input: {
   const preset = selectPresetForTrackAndPrompt(track, fullQuery, input.excludePresetIds);
   const presetMarkdown = compileDesignSystemSpec(preset.ir).markdown;
   const compactTokensBlock = formatCompactPresetTokens(preset);
-  const v4Summaries = input.fastMode ? [] : loadLocalV4DesignSystems(input.dataDir);
+  const v4Summaries = input.fastMode ? [] : loadLocalV4DesignSystems(input.dataDir, input.spaceId);
   const matchedDesignSystem = input.fastMode
     ? undefined
     : pickMatchingV4DesignSystem(v4Summaries, fullQuery, track);

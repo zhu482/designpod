@@ -186,6 +186,41 @@ export function createBlankSlide(
   };
 }
 
+const TRANSIENT_SLIDE_STATE_CLASSES = new Set([
+  "loom-slide",
+  "is-active",
+  "active",
+  "current",
+  "is-current",
+  "is-visible",
+  "previous",
+  "prev",
+  "is-previous",
+  "next",
+  "is-next",
+]);
+
+/**
+ * Detects active-slide state classes referenced in the deck's `<style>` rules (including compound
+ * selectors like `.loom-slide.active`, `.slide.current`, `section.is-visible`) so isolated single-slide
+ * documents, thumbnails, print exports, and serialized decks always activate slide styling.
+ */
+function resolveDeckActiveClasses(headMarkup: string): string[] {
+  const stylesOnly = headMarkup.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  const classes = ["is-active"];
+  if (/\.active(?![a-zA-Z0-9_-])/i.test(stylesOnly)) {
+    classes.push("active");
+  }
+  if (/(?:slide|section)\.(?:is-current|current)(?![a-zA-Z0-9_-])/i.test(stylesOnly)) {
+    if (/\.is-current(?![a-zA-Z0-9_-])/i.test(stylesOnly)) classes.push("is-current");
+    if (/\.current(?![a-zA-Z0-9_-])/i.test(stylesOnly)) classes.push("current");
+  }
+  if (/(?:slide|section)\.is-visible(?![a-zA-Z0-9_-])/i.test(stylesOnly)) {
+    classes.push("is-visible");
+  }
+  return classes;
+}
+
 function readSpeakerNotes(el: Element): string {
   const attr = el.getAttribute("data-speaker-notes");
   if (attr !== null) return attr;
@@ -241,9 +276,7 @@ export function parsePresentationDeck(
         el.getAttribute("data-slide-title")?.trim() || el.getAttribute("aria-label")?.trim();
       const rawClass = (el.getAttribute("class") || "")
         .split(/\s+/)
-        .filter(
-          (token) => token && token !== "loom-slide" && token !== "is-active" && token !== "active",
-        )
+        .filter((token) => token && !TRANSIENT_SLIDE_STATE_CLASSES.has(token))
         .join(" ");
       const rawStyle = (el.getAttribute("style") || "")
         .replace(/display\s*:\s*none\s*;?/gi, "")
@@ -327,10 +360,8 @@ export function buildSingleSlideDocument(
   const { width, height } = getPresentationAspectRatio(deck.aspectRatio);
   const sizedBody = resizeSlideBodyHtml(slide.bodyHtml, width, height);
   const hasRootWrapper = /data-loom-slide-root\s*=/.test(sizedBody);
-  const hasActiveRule = /(?:^|[\s,{])\.active\b/i.test(deck.headMarkup);
-  const rootClass = ["loom-slide", "is-active", hasActiveRule ? "active" : "", slide.classAttr]
-    .filter(Boolean)
-    .join(" ");
+  const activeClasses = resolveDeckActiveClasses(deck.headMarkup);
+  const rootClass = ["loom-slide", ...activeClasses, slide.classAttr].filter(Boolean).join(" ");
   const extraStyle = slide.styleAttr ? `${escapeAttr(slide.styleAttr)};` : "";
   const slideContent = hasRootWrapper
     ? sizedBody
@@ -364,6 +395,16 @@ export function buildSingleSlideDocument(
       width: ${width}px;
       height: ${height}px;
       box-sizing: border-box;
+    }
+    [data-loom-slide-root] {
+      position: relative !important;
+      inset: auto !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      clip-path: none !important;
+      pointer-events: auto !important;
+      transform: none !important;
+      transition: none !important;
     }
     :where([data-loom-slide-root]) {
       display: block;
@@ -415,9 +456,7 @@ export function extractSlideFromSingleDocument(
       bodyHtml = rootEl.innerHTML.trim();
       classAttr = (rootEl.getAttribute("class") || "")
         .split(/\s+/)
-        .filter(
-          (token) => token && token !== "loom-slide" && token !== "is-active" && token !== "active",
-        )
+        .filter((token) => token && !TRANSIENT_SLIDE_STATE_CLASSES.has(token))
         .join(" ");
       styleAttr = (rootEl.getAttribute("style") || "")
         .split(";")
@@ -504,6 +543,13 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
       width: ${width}px;
       height: ${height}px;
       box-sizing: border-box;
+      position: relative !important;
+      inset: auto !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      clip-path: none !important;
+      transform: none !important;
+      transition: none !important;
     }
   </style>
 </head>
@@ -527,6 +573,7 @@ export function serializePresentationDeck(
   const prevLabel = pickLocaleText(locale, "上一页", "Previous");
   const nextLabel = pickLocaleText(locale, "下一页", "Next");
 
+  const activeClasses = resolveDeckActiveClasses(deck.headMarkup);
   const slideSections = safeSlides
     .map((slide, index) => {
       const sizedBody = resizeSlideBodyHtml(slide.bodyHtml, width, height);
@@ -534,7 +581,7 @@ export function serializePresentationDeck(
       const cls = [
         deck.stageClassAttr,
         "loom-slide",
-        index === 0 ? "is-active" : "",
+        ...(index === 0 ? activeClasses : []),
         slide.classAttr,
       ]
         .filter(Boolean)
@@ -589,6 +636,10 @@ export function serializePresentationDeck(
     }
     .loom-slide.is-active {
       display: block;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      clip-path: none;
     }
     .loom-deck-controls {
       position: fixed;
@@ -642,9 +693,13 @@ ${slideSections}
         var scale = Math.min(vw / ${width}, vh / ${height});
         slides.forEach(function (s) { s.style.transform = "scale(" + scale + ")"; });
       }
+      var activeClasses = ${JSON.stringify(activeClasses)};
       function show(next) {
         index = Math.max(0, Math.min(slides.length - 1, next));
-        slides.forEach(function (s, i) { s.classList.toggle("is-active", i === index); });
+        slides.forEach(function (s, i) {
+          var on = i === index;
+          activeClasses.forEach(function (cls) { s.classList.toggle(cls, on); });
+        });
         if (counter) counter.textContent = (index + 1) + " / " + slides.length;
       }
       var prevBtn = document.querySelector("[data-deck-prev]");

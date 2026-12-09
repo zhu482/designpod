@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import type { Edge, Node } from '@xyflow/react';
 import {
   CREATION_ORIGIN_X,
+  CREATION_ORIGIN_Y,
+  DESIGN_SYSTEM_SHELF_BOTTOM_Y,
+  DESIGN_SYSTEM_SHELF_GAP_X,
+  DESIGN_SYSTEM_SHELF_GAP_Y,
   FLOW_STANDALONE_GAP_X,
   MODALITY_LANE_GAP_X,
   MOODBOARD_BUFFER_TO_CREATION,
@@ -56,7 +60,7 @@ function makeAiImage(id: string, x = 80, y = 80): Node {
 
 function makeAiBasicNode(
   id: string,
-  kind: 'video' | 'page' | 'text',
+  kind: 'video' | 'page' | 'text' | 'design-system',
   width: number,
   height: number,
   x = 80,
@@ -326,6 +330,132 @@ const byId = (positions: Array<{ id: string; x: number; y: number }>) =>
   assert.ok(tidyMap.get('c-from-top')!.y < tidyMap.get('c-from-bottom')!.y, 'barycenter uncrosses edges');
   // Tall webpage sink stays top-aligned with band spine instead of floating predecessors downward
   assert.equal(tidyMap.get('sink')!.y, tidyMap.get('p-top')!.y);
+}
+
+// 8. 3-Zone Design System Top Shelf in computeTidyPositions, computeTypePositions, and computeSelectionTidyPositions
+{
+  const ds1 = makeAiBasicNode('ds-1', 'design-system', 860, 980, 900, 4200);
+  const tallWeb = makeAiBasicNode('tall-web', 'page', 640, 3200, 1200, 80);
+  const edges: Edge[] = [{ id: 'e-ds1', source: 'ds-1', target: 'tall-web' }];
+
+  const tidyMap = byId(computeTidyPositions([ds1, tallWeb], edges));
+  const placedWeb = tidyMap.get('tall-web')!;
+  const placedDs = tidyMap.get('ds-1')!;
+  assert.equal(placedWeb.x, CREATION_ORIGIN_X);
+  assert.equal(placedWeb.y, CREATION_ORIGIN_Y);
+  assert.equal(placedDs.y + 980, DESIGN_SYSTEM_SHELF_BOTTOM_Y, 'DS sits on Top Shelf above Creation Zone');
+  assert.equal(placedDs.x, CREATION_ORIGIN_X, 'DS aligns on Top Shelf (clamped at CREATION_ORIGIN_X)');
+}
+
+{
+  // One shared Design System linked to 2 webpages keeps both adjacent and centers DS over their combined span,
+  // plus unlinked Moodboard + standalone DS keep clean 3-zone separation.
+  const mb = makeMoodboardImage('mb-ref', -500, 500);
+  const dsShared = makeAiBasicNode('ds-shared', 'design-system', 860, 980, 80, 5000);
+  const dsSolo = makeAiBasicNode('ds-solo', 'design-system', 860, 980, 4000, 5000);
+  const p1 = makeAiBasicNode('p-1', 'page', 540, 1400, 80, 80);
+  const pOther = makeAiBasicNode('p-other', 'page', 540, 1400, 700, 80);
+  const p2 = makeAiBasicNode('p-2', 'page', 540, 1400, 1400, 80);
+  const edges: Edge[] = [
+    { id: 'e-s1', source: 'ds-shared', target: 'p-1' },
+    { id: 'e-s2', source: 'ds-shared', target: 'p-2' },
+  ];
+
+  const tidyMap = byId(computeTidyPositions([mb, dsShared, dsSolo, p1, pOther, p2], edges));
+  assert.ok(tidyMap.get('mb-ref')!.x + 300 <= MOODBOARD_RIGHT_EDGE, 'Moodboard stays in Left Zone');
+  const posP1 = tidyMap.get('p-1')!;
+  const posP2 = tidyMap.get('p-2')!;
+  const posOther = tidyMap.get('p-other')!;
+  assert.ok(posP2.x > posP1.x && posP2.x < posOther.x, 'DS-shared webpages group adjacently inside page grid');
+  const expectedCenterX = Math.max(
+    CREATION_ORIGIN_X,
+    Math.round((posP1.x + (posP2.x + 540)) / 2 - 860 / 2),
+  );
+  assert.equal(tidyMap.get('ds-shared')!.x, expectedCenterX, 'DS centers over linked webpages');
+  assert.equal(tidyMap.get('ds-shared')!.y + 980, DESIGN_SYSTEM_SHELF_BOTTOM_Y);
+  assert.ok(
+    tidyMap.get('ds-solo')!.x >= tidyMap.get('ds-shared')!.x + 860 + DESIGN_SYSTEM_SHELF_GAP_X,
+    'standalone DS packs right on Top Shelf without overlapping',
+  );
+  assert.equal(tidyMap.get('ds-solo')!.y + 980, DESIGN_SYSTEM_SHELF_BOTTOM_Y);
+
+  // computeTypePositions also puts DS cards cleanly on Top Shelf
+  const typeMap = byId(computeTypePositions([mb, dsShared, dsSolo, p1, p2], edges));
+  assert.equal(typeMap.get('ds-shared')!.y + 980, DESIGN_SYSTEM_SHELF_BOTTOM_Y);
+  assert.ok(typeMap.get('ds-solo')!.x >= typeMap.get('ds-shared')!.x + 860 + DESIGN_SYSTEM_SHELF_GAP_X);
+
+  // 2 Design Systems targeting adjacent narrow webpages never overlap horizontally
+  const dsA = makeAiBasicNode('ds-a', 'design-system', 860, 980, 80, 3000);
+  const dsB = makeAiBasicNode('ds-b', 'design-system', 860, 980, 1200, 3000);
+  const wA = makeAiBasicNode('w-a', 'page', 540, 900, 80, 80);
+  const wB = makeAiBasicNode('w-b', 'page', 540, 900, 668, 80);
+  const pairMap = byId(
+    computeTidyPositions([dsA, dsB, wA, wB], [
+      { id: 'ea', source: 'ds-a', target: 'w-a' },
+      { id: 'eb', source: 'ds-b', target: 'w-b' },
+    ]),
+  );
+  assert.ok(
+    pairMap.get('ds-b')!.x >= pairMap.get('ds-a')!.x + 860 + DESIGN_SYSTEM_SHELF_GAP_X,
+    'adjacent narrow webpages never cause overlapping DS cards on Top Shelf',
+  );
+
+  // Selection tidy places selected DS cleanly above selected webpage
+  const selMap = byId(
+    computeSelectionTidyPositions([dsA, wA], [{ id: 'ea', source: 'ds-a', target: 'w-a' }], new Set(['ds-a', 'w-a'])),
+  );
+  assert.ok(selMap.get('ds-a')!.y + 980 + DESIGN_SYSTEM_SHELF_GAP_Y <= selMap.get('w-a')!.y);
+}
+
+// 9. Regression: tall monolith pages (height >= TALL_MONOLITH_HEIGHT) NEVER wrap onto Row 2 below 4000px pages
+{
+  const ds = makeAiBasicNode('ds-craft', 'design-system', 860, 980, 9000, -1040);
+  const deck = makeAiBasicNode('deck-1', 'page', 534, 300, 100, 80);
+  const web1 = makeAiBasicNode('web-1', 'page', 640, 4000, 700, 80);
+  const web2 = makeAiBasicNode('web-2', 'page', 640, 1800, 1400, 80);
+  const web3 = makeAiBasicNode('web-3', 'page', 640, 3800, 100, 4200);
+  const edges: Edge[] = [{ id: 'e-deck', source: 'ds-craft', target: 'deck-1' }];
+
+  const tidyMap = byId(computeTidyPositions([ds, deck, web1, web2, web3], edges));
+  const pages = [deck, web1, web2, web3].map(n => ({
+    id: n.id,
+    w: n.measured!.width!,
+    pos: tidyMap.get(n.id)!,
+  }));
+  for (const p of pages) {
+    assert.equal(p.pos.y, CREATION_ORIGIN_Y, `${p.id} stays on top skyline y=80 instead of wrapping below 4000px`);
+  }
+  const sortedByX = [...pages].sort((a, b) => a.pos.x - b.pos.x);
+  for (let i = 1; i < sortedByX.length; i += 1) {
+    assert.equal(
+      sortedByX[i]!.pos.x - (sortedByX[i - 1]!.pos.x + sortedByX[i - 1]!.w),
+      FLOW_STANDALONE_GAP_X,
+      'tall pages advance strictly left-to-right with 48px spacing',
+    );
+  }
+
+  // computeTypePositions also keeps all 4 tall/short pages side-by-side at y=80
+  const typeMap = byId(computeTypePositions([ds, deck, web1, web2, web3], edges));
+  for (const p of [deck, web1, web2, web3]) {
+    assert.equal(typeMap.get(p.id)!.y, CREATION_ORIGIN_Y, `type mode keeps ${p.id} at y=80`);
+  }
+
+  // Connected workflow branching into 2 tall webpages places both side-by-side at y=80 (not stacked vertically)
+  const srcPrompt = makeAiBasicNode('prompt-1', 'text', 460, 300, 80, 80);
+  const branchWeb1 = makeAiBasicNode('bw-1', 'page', 640, 3000, 600, 80);
+  const branchWeb2 = makeAiBasicNode('bw-2', 'page', 640, 3000, 600, 3200);
+  const branchMap = byId(
+    computeTidyPositions(
+      [srcPrompt, branchWeb1, branchWeb2],
+      [
+        { id: 'eb1', source: 'prompt-1', target: 'bw-1' },
+        { id: 'eb2', source: 'prompt-1', target: 'bw-2' },
+      ],
+    ),
+  );
+  assert.equal(branchMap.get('bw-1')!.y, CREATION_ORIGIN_Y);
+  assert.equal(branchMap.get('bw-2')!.y, CREATION_ORIGIN_Y);
+  assert.ok(branchMap.get('bw-2')!.x > branchMap.get('bw-1')!.x + 640);
 }
 
 console.log('canvas-organize-layout.test.ts passed');

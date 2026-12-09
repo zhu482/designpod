@@ -27,6 +27,7 @@ import {
   ensureDesignSystemCardLinkedOnCanvas,
   extractGeneratedArtifactHtml,
   runStreamingHtmlArtifactGeneration,
+  selectAutoDesignSystemForArtifact,
 } from "@opendesignbot/adapters/loom-artifact-engine";
 import {
   auditAndPolishRenderedArtifact,
@@ -174,6 +175,7 @@ export function buildBackgroundArtifactPrompt(input: {
   outputPath: string;
   title?: string;
   dataDir?: string;
+  spaceId?: string;
   existingHtml?: string;
   designSystem?: {
     readonly name: string;
@@ -192,6 +194,7 @@ export function buildBackgroundArtifactPrompt(input: {
     title: input.title || (input.format === "presentation" ? "演示文稿" : "网页"),
     prompt: input.prompt,
     dataDir: input.dataDir,
+    ...(input.spaceId ? { spaceId: input.spaceId } : {}),
     ...(input.projectConstitutionBlock
       ? { projectConstitutionBlock: input.projectConstitutionBlock }
       : {}),
@@ -694,25 +697,53 @@ export function mountLoomCanvasArtifactJobRoutes(
             })
           : "";
 
+        // Resolve run model early so semantic auto-selection can pick the right Design System
+        // when the user did not explicitly bind or link one.
+        let runModelForPolish: AgentRunModel | undefined;
+        if (deps.runtime && deps.resolveModel) {
+          runModelForPolish = await deps.resolveModel({
+            userId: actor.userId,
+            spaceId: actor.spaceId,
+            ...(isBotAgent ? { botId: cleanAgent } : {}),
+          });
+        }
+
         // Auto-match DESIGN.md for webpage/presentation ONLY for this card (never locked project-wide)
         const preResolvedRef = retrieveWebDesignReference({
           prompt,
+          title: effectiveTitle,
           dataDir: deps.dataDir,
+          spaceId: cleanSpace,
           explicitDesignSystem: designSystem,
         });
-        if (!designSystem && preResolvedRef?.matchedDesignSystem?.id) {
+        if (!designSystem) {
           try {
-            const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
-            if (autoAsset?.markdown?.trim()) {
-              designSystemAsset = autoAsset;
-              dsCoverPath = await resolveDesignSystemCover(autoAsset.coverImageUrl);
-              designSystem = {
-                id: autoAsset.id,
-                name: autoAsset.name,
-                markdown: autoAsset.markdown,
-                tokensCss: autoAsset.tokensCss,
-                hasCoverReference: Boolean(dsCoverPath),
-              };
+            const pickedDs = await selectAutoDesignSystemForArtifact({
+              dataDir: deps.dataDir,
+              spaceId: cleanSpace,
+              prompt,
+              title: effectiveTitle,
+              track: preResolvedRef.track,
+              format: format === "presentation" ? "presentation" : "webpage",
+              preferredMatchedId: preResolvedRef.matchedDesignSystem?.id,
+              runtime: deps.runtime,
+              runModel: runModelForPolish,
+              botId: isBotAgent ? cleanAgent : "canvas-card",
+              userId: actor.userId,
+            });
+            if (pickedDs?.id) {
+              const autoAsset = await dsStore.getWithMirror(pickedDs.id);
+              if (autoAsset?.markdown?.trim()) {
+                designSystemAsset = autoAsset;
+                dsCoverPath = await resolveDesignSystemCover(autoAsset.coverImageUrl);
+                designSystem = {
+                  id: autoAsset.id,
+                  name: autoAsset.name,
+                  markdown: autoAsset.markdown,
+                  tokensCss: autoAsset.tokensCss,
+                  hasCoverReference: Boolean(dsCoverPath),
+                };
+              }
             }
           } catch {
             // Non-fatal: proceed cleanly with preset tokens + L1 refs
@@ -769,6 +800,7 @@ export function mountLoomCanvasArtifactJobRoutes(
           outputPath,
           title: effectiveTitle,
           dataDir: deps.dataDir,
+          spaceId: cleanSpace,
           existingHtml,
           ...(format === "html" ? { preResolvedRef, hydratedRefs } : {}),
           ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
@@ -785,17 +817,11 @@ export function mountLoomCanvasArtifactJobRoutes(
           referenceImages[0];
 
         let html: string;
-        let runModelForPolish: AgentRunModel | undefined;
         let resolvedImageUrls: string[] = [];
         let styleAnchorForPolish: string | undefined;
         let effectiveMediaRefsForPolish: readonly string[] = [];
 
-        if (deps.runtime && deps.resolveModel) {
-          runModelForPolish = await deps.resolveModel({
-            userId: actor.userId,
-            spaceId: actor.spaceId,
-            ...(isBotAgent ? { botId: cleanAgent } : {}),
-          });
+        if (deps.runtime && runModelForPolish) {
 
           const streamResult = await runStreamingHtmlArtifactGeneration({
             runtime: deps.runtime,

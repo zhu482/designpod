@@ -157,6 +157,7 @@ import {
   workflowResultSupportsSurface,
 } from "@loom/contracts";
 import {
+  computeDesignSystemShelfPlacement,
   computeDownwardPushShifts,
   extractCanvasObstacleBoxes,
   placeBatchCardsInGrid,
@@ -1113,6 +1114,11 @@ function FlowHome({
       setBasicNodes((current) => (Array.isArray(current) ? current : []).map(patchNode));
       basicNodesRef.current = basicNodesRef.current.map(patchNode);
       flowApiRef.current?.activateNode(nodeId);
+      if (typeof detail.x !== "number" || typeof detail.y !== "number") {
+        requestAnimationFrame(() => {
+          flowApiRef.current?.focusNode(nodeId);
+        });
+      }
     };
 
     const onBrowserSpawnImage = (event: Event) => {
@@ -1225,6 +1231,11 @@ function FlowHome({
         ]);
       }
       flowApiRef.current?.activateNode(nodeId);
+      if (typeof detail.x !== "number" || typeof detail.y !== "number") {
+        requestAnimationFrame(() => {
+          flowApiRef.current?.focusNode(nodeId);
+        });
+      }
     };
 
     const onBrowserSpawnDesignSystem = (event: Event) => {
@@ -1286,26 +1297,20 @@ function FlowHome({
             y: Math.round(detail.y - DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT / 2),
           };
         }
-        if (!source) return undefined;
-        const scene = buildChildPlacementScene();
-        const parentAnchor = resolveVisibleParentAnchor(scene, source.id) ?? {
-          x: source.x,
-          y: source.y,
-          width: source.width || BROWSER_CARD_DEFAULT_WIDTH,
-          height: source.height || 460,
-        };
-        return placeChildCardBesideParent({
-          parent: parentAnchor,
-          size: resolveCanvasCardDefaultSize("design-system"),
-          obstacles: collectVisibleCanvasObstacles(scene),
-        });
+        return computeDesignSystemShelfPlacement(
+          {
+            basicNodes: basicNodesRef.current,
+            images: imagesRef.current,
+            instances: instancesRef.current,
+            organizationGroups: organizationGroupsRef.current,
+            imageGroups: imageGroupsRef.current,
+            edges: edgesRef.current,
+          },
+          resolveCanvasCardDefaultSize("design-system"),
+          source ? { targetNodeIds: [source.id] } : undefined,
+        );
       })();
-      const nodeId = addBasicNode(
-        "design-system",
-        undefined,
-        targetPos,
-        targetPos ? "none" : "forward",
-      );
+      const nodeId = addBasicNode("design-system", undefined, targetPos, "none");
       if (!nodeId) return;
       const patchNode = (node: CanvasBasicNode): CanvasBasicNode =>
         node.id === nodeId
@@ -1334,6 +1339,11 @@ function FlowHome({
         ]);
       }
       flowApiRef.current?.activateNode(nodeId);
+      if (typeof detail.x !== "number" || typeof detail.y !== "number") {
+        requestAnimationFrame(() => {
+          flowApiRef.current?.focusNode(nodeId);
+        });
+      }
     };
 
     const onFocusDesignSystemCard = (event: Event) => {
@@ -2658,11 +2668,26 @@ function FlowHome({
     const title = canvasNodeDefaultTitle(canvasLocale, kind, artifactFormat);
     const defaultVideoFrame = getVideoFrameSize();
     const { width, height } = resolveCanvasCardDefaultSize(kind, { videoSize: defaultVideoFrame });
-    const visiblePlacement = requestedPosition
-      ? null
-      : currentViewportPlacementWithVisibility(width, height);
-    let x = requestedPosition?.x ?? visiblePlacement?.x ?? world.x - width / 2;
-    let y = requestedPosition?.y ?? visiblePlacement?.y ?? world.y - height / 2;
+    const shelfPlacement =
+      !requestedPosition && kind === "design-system"
+        ? computeDesignSystemShelfPlacement(
+            {
+              basicNodes: basicNodesRef.current,
+              images: imagesRef.current,
+              instances: instancesRef.current,
+              organizationGroups: organizationGroupsRef.current,
+              imageGroups: imageGroupsRef.current,
+              edges: edgesRef.current,
+            },
+            { width, height },
+          )
+        : null;
+    const visiblePlacement =
+      requestedPosition || shelfPlacement
+        ? null
+        : currentViewportPlacementWithVisibility(width, height);
+    let x = requestedPosition?.x ?? shelfPlacement?.x ?? visiblePlacement?.x ?? world.x - width / 2;
+    let y = requestedPosition?.y ?? shelfPlacement?.y ?? visiblePlacement?.y ?? world.y - height / 2;
     if (requestedPosition && collisionDirection !== "none") {
       const obstacles = collectVisibleCanvasObstacles(buildChildPlacementScene());
       const placed = placeChildCardBesideParent({
@@ -2703,7 +2728,7 @@ function FlowHome({
     setBasicNodes((current) => [...(Array.isArray(current) ? current : []), item]);
     basicNodesRef.current = [...basicNodesRef.current, item];
     flowApiRef.current?.activateNode(id);
-    revealCardIfOutOfView(id, visiblePlacement?.inViewport);
+    revealCardIfOutOfView(id, shelfPlacement ? false : visiblePlacement?.inViewport);
     return id;
   }
 

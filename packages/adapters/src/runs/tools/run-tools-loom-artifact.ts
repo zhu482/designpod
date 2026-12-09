@@ -28,6 +28,7 @@ import {
   buildArtDirectedImagePrompt,
   buildArtDirectedVideoPrompt,
   buildEmergencyGoldenSkeletonHtml,
+  classifyWebpageTrack,
   extractVideoPosterAndFrames,
   hydrateInspirationReferences,
   injectResolvedVideoSlotsIntoHtml,
@@ -53,6 +54,7 @@ import {
   extractGeneratedDocumentMarkdown,
   injectResolvedImageSlotsIntoHtml,
   runStreamingHtmlArtifactGeneration,
+  selectAutoDesignSystemForArtifact,
 } from "./loom-design/artifact-generation-engine.js";
 import { auditAndPolishRenderedArtifact } from "./loom-design/artifact-visual-loop.js";
 import {
@@ -536,6 +538,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           prompt,
           title: initialTitle,
           dataDir,
+          spaceId: scoped.spaceKey,
         })
       : undefined;
   const initialAutoMatchedDs = initialPreResolvedRef?.matchedDesignSystem
@@ -650,24 +653,37 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
               prompt,
               title: initialTitle,
               dataDir,
+              spaceId: scoped.spaceKey,
               explicitDesignSystem: designSystem,
             })
         : undefined;
     // Respect explicit inspiration choices: when the orchestrating AI explicitly chose a web
     // inspiration reference and NO Design System was bound, do NOT silently override its visual
     // direction with an auto-matched Design System behind its back.
-    if (
-      !designSystemAsset &&
-      !hasExplicitInspirationIds &&
-      dsStore &&
-      preResolvedRef?.matchedDesignSystem?.id
-    ) {
+    if (!designSystemAsset && !hasExplicitInspirationIds && dsStore && format !== "document") {
       try {
-        const autoAsset = await dsStore.getWithMirror(preResolvedRef.matchedDesignSystem.id);
-        if (autoAsset?.markdown?.trim()) {
-          designSystemAsset = autoAsset;
-          designSystem = { name: autoAsset.name, markdown: autoAsset.markdown };
-          autoMatchedDesignSystem = { id: autoAsset.id, name: autoAsset.name };
+        const track = preResolvedRef?.track ?? classifyWebpageTrack(`${initialTitle}\n${prompt}`);
+        const pickedDs = await selectAutoDesignSystemForArtifact({
+          dataDir,
+          spaceId: scoped.spaceKey,
+          prompt,
+          title: initialTitle,
+          track,
+          format: format === "presentation" ? "presentation" : "webpage",
+          preferredMatchedId: preResolvedRef?.matchedDesignSystem?.id,
+          runtime,
+          runModel,
+          botId,
+          userId,
+          signal: turnSignal,
+        });
+        if (pickedDs?.id) {
+          const autoAsset = await dsStore.getWithMirror(pickedDs.id);
+          if (autoAsset?.markdown?.trim()) {
+            designSystemAsset = autoAsset;
+            designSystem = { name: autoAsset.name, markdown: autoAsset.markdown };
+            autoMatchedDesignSystem = { id: autoAsset.id, name: autoAsset.name };
+          }
         }
       } catch {
         // Non-blocking: fallback cleanly to compact preset tokens + L1 refs
@@ -1061,6 +1077,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       prompt,
       slides,
       dataDir,
+      spaceId: scoped.spaceKey,
       ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
       ...(designPacket.promptBlock ? { designPacketBlock: designPacket.promptBlock } : {}),
       designSystem,

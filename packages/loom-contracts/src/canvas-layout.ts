@@ -77,6 +77,7 @@ export interface CanvasLayoutBox {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly nodeKind?: string | undefined;
   readonly chatSyncZone?: CanvasPlacementZone | undefined;
   readonly artifactGroup: CanvasArtifactGroup;
 }
@@ -337,6 +338,16 @@ export const MOODBOARD_RIGHT_EDGE = CREATION_ORIGIN_X - MOODBOARD_BUFFER_TO_CREA
 export const MOODBOARD_ORIGIN_X = MOODBOARD_RIGHT_EDGE - MOODBOARD_STRIP_WIDTH; // -1780
 export const MOODBOARD_BOUND_PADDING = 160;
 
+export const DESIGN_SYSTEM_SHELF_GAP_Y = 140;
+export const DESIGN_SYSTEM_SHELF_GAP_X = 64;
+export const DESIGN_SYSTEM_SHELF_BOTTOM_Y = CREATION_ORIGIN_Y - DESIGN_SYSTEM_SHELF_GAP_Y; // -60
+
+export function isDesignSystemLayoutBox(box: {
+  readonly nodeKind?: string | undefined;
+}): boolean {
+  return box.nodeKind === "design-system";
+}
+
 function asFiniteNumber(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
@@ -419,6 +430,7 @@ export function extractCanvasObstacleBoxes(input: CanvasPlacementInput): CanvasL
       y: asFiniteNumber(node.y, 0),
       width: Math.max(120, asFiniteNumber(node.width, fallbackSize.width)),
       height: Math.max(80, asFiniteNumber(node.height, fallbackSize.height)),
+      nodeKind: typeof node.kind === "string" ? node.kind : undefined,
       chatSyncZone: normalizeZone(node.chatSyncZone),
       artifactGroup: inferArtifactGroupFromNodeKind(node.kind),
     });
@@ -645,12 +657,121 @@ function placeAtBandFrontier(params: {
   return findCleanRowBelow(maxBottom + bandGap);
 }
 
+function isTopShelfDesignSystemBox(box: CanvasLayoutBox): boolean {
+  return isDesignSystemLayoutBox(box) && box.y + box.height <= CREATION_ORIGIN_Y;
+}
+
+export interface DesignSystemShelfPlacementOptions {
+  readonly targetNodeIds?: readonly string[] | undefined;
+  readonly preferredX?: number | undefined;
+}
+
+/**
+ * Places a Design System card in the dedicated Top Design System Shelf above the Creation Zone
+ * (`y + height <= CREATION_ORIGIN_Y - DESIGN_SYSTEM_SHELF_GAP_Y`), centered horizontally over its
+ * linked target cards and scanning outward along the shelf if occupied — never dropping below tall webpages.
+ */
+export function computeDesignSystemShelfPlacement(
+  input: CanvasPlacementInput,
+  size: { width: number; height: number } = CANVAS_CARD_DEFAULT_SIZES["design-system"],
+  options?: DesignSystemShelfPlacementOptions,
+): { x: number; y: number } {
+  const width = Math.max(240, Math.round(size.width));
+  const height = Math.max(200, Math.round(size.height));
+  const allObstacles = extractCanvasObstacleBoxes(input);
+
+  const uniqueTargetIds: string[] = [];
+  for (const rawId of options?.targetNodeIds ?? []) {
+    if (typeof rawId === "string") {
+      const trimmed = rawId.trim();
+      if (trimmed && !uniqueTargetIds.includes(trimmed)) uniqueTargetIds.push(trimmed);
+    }
+  }
+  const targetIdSet = new Set(uniqueTargetIds);
+  const targets = allObstacles.filter((box) => targetIdSet.has(box.id));
+
+  let minShelfX = CREATION_ORIGIN_X;
+  let idealX = Math.max(CREATION_ORIGIN_X, Math.round(options?.preferredX ?? CREATION_ORIGIN_X));
+  let shelfBottomY = DESIGN_SYSTEM_SHELF_BOTTOM_Y;
+
+  if (targets.length > 0) {
+    const targetMinX = Math.min(...targets.map((t) => t.x));
+    const targetMaxRight = Math.max(...targets.map((t) => t.x + t.width));
+    const targetMinY = Math.min(...targets.map((t) => t.y));
+    const inCreationZone = targetMinX >= CREATION_ORIGIN_X - 40;
+    minShelfX = inCreationZone ? CREATION_ORIGIN_X : -Infinity;
+    const centeredX = Math.round((targetMinX + targetMaxRight) / 2 - width / 2);
+    idealX = Number.isFinite(minShelfX) ? Math.max(minShelfX, centeredX) : centeredX;
+    shelfBottomY = Math.min(
+      DESIGN_SYSTEM_SHELF_BOTTOM_Y,
+      Math.round(targetMinY - DESIGN_SYSTEM_SHELF_GAP_Y),
+    );
+  }
+
+  const shelfY = Math.round(shelfBottomY - height);
+  const blockerAt = (candX: number): CanvasLayoutBox | null =>
+    findFirstBlocker(
+      { x: candX, y: shelfY, width, height },
+      allObstacles,
+      DESIGN_SYSTEM_SHELF_GAP_X,
+      CANVAS_GAP_Y,
+    );
+
+  if (!blockerAt(idealX)) {
+    return { x: idealX, y: shelfY };
+  }
+
+  let rightCandidate: number | null = null;
+  let rightX = idealX;
+  for (let guard = 0; guard < 60; guard += 1) {
+    const blocker = blockerAt(rightX);
+    if (!blocker) {
+      rightCandidate = rightX;
+      break;
+    }
+    rightX = Math.max(
+      rightX + DESIGN_SYSTEM_SHELF_GAP_X,
+      Math.round(blocker.x + blocker.width + DESIGN_SYSTEM_SHELF_GAP_X),
+    );
+  }
+
+  let leftCandidate: number | null = null;
+  let leftX = idealX;
+  for (let guard = 0; guard < 60; guard += 1) {
+    if (leftX < minShelfX) break;
+    const blocker = blockerAt(leftX);
+    if (!blocker) {
+      leftCandidate = leftX;
+      break;
+    }
+    leftX = Math.min(
+      leftX - DESIGN_SYSTEM_SHELF_GAP_X,
+      Math.round(blocker.x - width - DESIGN_SYSTEM_SHELF_GAP_X),
+    );
+  }
+
+  if (rightCandidate !== null && leftCandidate !== null) {
+    const rightDist = Math.abs(rightCandidate - idealX);
+    const leftDist = Math.abs(leftCandidate - idealX);
+    return { x: leftDist < rightDist ? leftCandidate : rightCandidate, y: shelfY };
+  }
+  if (rightCandidate !== null) return { x: rightCandidate, y: shelfY };
+  if (leftCandidate !== null) return { x: leftCandidate, y: shelfY };
+
+  const maxRight = allObstacles.reduce(
+    (acc, obs) => Math.max(acc, Math.round(obs.x + obs.width + DESIGN_SYSTEM_SHELF_GAP_X)),
+    CREATION_ORIGIN_X,
+  );
+  return { x: Math.max(CREATION_ORIGIN_X, maxRight), y: shelfY };
+}
+
 /**
  * Flow-Band Matrix live placement for the Creation Zone (`x >= 80`).
  *
  * Rules:
  * 1. Upstream/downstream cards (`upstreamNodeId` / `upstreamNodeIds`):
  *    - Placed directly to the right (`+96px`) of the rightmost upstream, top-aligned with the topmost upstream.
+ *    - If derived solely from Top Shelf Design System card(s), placed cleanly below in the Creation Zone (`y = CREATION_ORIGIN_Y`).
  *    - Sibling derivatives from the same upstream stack vertically in the same column (knife-edge left aligned).
  *    - If the immediate right slot is blocked (e.g., deriving from the middle card of a horizontal row),
  *      drops cleanly down the same column below the blocker so edges curve through the gutter without crossing cards.
@@ -671,6 +792,8 @@ export function computeCreationZonePlacement(
   const width = Math.max(120, Math.round(size.width));
   const height = Math.max(80, Math.round(size.height));
   const allObstacles = extractCanvasObstacleBoxes(input);
+  const preserveBottomClearance =
+    options?.preserveBottomClearance ?? options?.artifactGroup === "page";
 
   // Rule 1: Upstream-linked derivative card (1->1 straight right, 1->N vertical branches, N->1 merge right).
   const rawUpstreamIds: string[] = [];
@@ -696,10 +819,85 @@ export function computeCreationZonePlacement(
     const parentSet = new Set(resolvedUpstreamIds);
     const parents = allObstacles.filter((box) => parentSet.has(box.id));
     if (parents.length > 0) {
+      const shelfDsParents = parents.filter(isTopShelfDesignSystemBox);
+      const nonShelfParents = parents.filter((box) => !isTopShelfDesignSystemBox(box));
+
+      // Cards derived solely from Top Shelf Design System(s) land cleanly below in the Creation Zone.
+      if (nonShelfParents.length === 0 && shelfDsParents.length > 0) {
+        const shelfParentSet = new Set(shelfDsParents.map((p) => p.id));
+        const anchorMinX = Math.max(
+          CREATION_ORIGIN_X,
+          Math.round(Math.min(...shelfDsParents.map((p) => p.x))),
+        );
+        const rowY = Math.max(
+          CREATION_ORIGIN_Y,
+          Math.round(
+            Math.max(...shelfDsParents.map((p) => p.y + p.height)) + DESIGN_SYSTEM_SHELF_GAP_Y,
+          ),
+        );
+        const childIds = new Set<string>();
+        for (const edge of input.edges ?? []) {
+          if (
+            typeof edge.source === "string" &&
+            typeof edge.target === "string" &&
+            shelfParentSet.has(edge.source)
+          ) {
+            childIds.add(edge.target);
+          }
+        }
+        const existingChildrenOnRow = allObstacles.filter(
+          (box) =>
+            childIds.has(box.id) &&
+            !isTopShelfDesignSystemBox(box) &&
+            Math.abs(box.y - rowY) <= 80,
+        );
+        let candX =
+          existingChildrenOnRow.length > 0
+            ? Math.round(
+                Math.max(...existingChildrenOnRow.map((c) => c.x + c.width)) + CANVAS_GAP_X,
+              )
+            : anchorMinX;
+        for (let guard = 0; guard < 60; guard += 1) {
+          const blocker = findFirstBlocker(
+            { x: candX, y: rowY, width, height },
+            allObstacles,
+            CANVAS_GAP_X,
+            CANVAS_GAP_Y,
+          );
+          const bottomBlocked =
+            preserveBottomClearance &&
+            hasObstacleDirectlyBelow(candX, rowY, width, allObstacles, CANVAS_GAP_X);
+          if (!blocker && !bottomBlocked) {
+            return { x: candX, y: rowY };
+          }
+          if (blocker) {
+            candX = Math.max(
+              candX + CANVAS_GAP_X,
+              Math.round(blocker.x + blocker.width + CANVAS_GAP_X),
+            );
+          } else {
+            let nextX = candX + CANVAS_GAP_X;
+            for (const obs of allObstacles) {
+              if (
+                candX < obs.x + obs.width + CANVAS_GAP_X &&
+                candX + width + CANVAS_GAP_X > obs.x &&
+                obs.y >= rowY
+              ) {
+                nextX = Math.max(nextX, Math.round(obs.x + obs.width + CANVAS_GAP_X));
+              }
+            }
+            candX = nextX;
+          }
+        }
+        return { x: candX, y: rowY };
+      }
+
+      const effectiveParents = nonShelfParents.length > 0 ? nonShelfParents : parents;
+      const effectiveParentSet = new Set(effectiveParents.map((p) => p.id));
       const targetX = Math.round(
-        Math.max(...parents.map((p) => p.x + p.width)) + UPSTREAM_CHILD_GAP_X,
+        Math.max(...effectiveParents.map((p) => p.x + p.width)) + UPSTREAM_CHILD_GAP_X,
       );
-      const targetY = Math.round(Math.min(...parents.map((p) => p.y)));
+      const targetY = Math.round(Math.min(...effectiveParents.map((p) => p.y)));
 
       // Detect existing sibling derivatives already stacked in the target right column.
       const siblingIds = new Set<string>();
@@ -707,7 +905,7 @@ export function computeCreationZonePlacement(
         if (
           typeof edge.source === "string" &&
           typeof edge.target === "string" &&
-          parentSet.has(edge.source)
+          effectiveParentSet.has(edge.source)
         ) {
           siblingIds.add(edge.target);
         }
@@ -769,12 +967,10 @@ export function computeCreationZonePlacement(
     }
   }
 
-  const preserveBottomClearance =
-    options?.preserveBottomClearance ?? options?.artifactGroup === "page";
-
   const creationObstacles = allObstacles.filter(
     (box) =>
       box.chatSyncZone !== "moodboard" &&
+      !isTopShelfDesignSystemBox(box) &&
       box.x >= CREATION_ORIGIN_X - 40 &&
       box.x + box.width > CREATION_ORIGIN_X - 40,
   );
@@ -805,6 +1001,7 @@ export function computeCreationZonePlacement(
   const visibleCreation = allObstacles.filter(
     (box) =>
       box.chatSyncZone !== "moodboard" &&
+      !isTopShelfDesignSystemBox(box) &&
       box.x + box.width >= vis.left &&
       box.x <= vis.right &&
       box.y + box.height >= vis.top &&
@@ -986,8 +1183,87 @@ export interface FlowBandLayoutNode {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly nodeKind?: string | undefined;
   readonly artifactGroup?: CanvasArtifactGroup | undefined;
   readonly chatSyncZone?: CanvasPlacementZone | undefined;
+}
+
+export interface ShelfPlacementBox {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Arranges Design System cards in a single collision-free horizontal shelf directly above
+ * the Creation Zone (`y + height === shelfBottomY`), aligning each card horizontally above the
+ * combined span of its linked targets.
+ */
+export function layoutDesignSystemShelfNodes(
+  designSystemNodes: readonly ShelfPlacementBox[],
+  placedTargetsById: ReadonlyMap<string, { readonly x: number; readonly y: number; readonly width: number; readonly height: number }>,
+  edges: readonly ExistingCanvasEdgeLike[],
+  options?: {
+    readonly originX?: number | undefined;
+    readonly shelfBottomY?: number | undefined;
+    readonly gapX?: number | undefined;
+  },
+): FlowBandLayoutPosition[] {
+  if (designSystemNodes.length === 0) return [];
+  const originX = Math.round(options?.originX ?? CREATION_ORIGIN_X);
+  const shelfBottomY = Math.round(options?.shelfBottomY ?? DESIGN_SYSTEM_SHELF_BOTTOM_Y);
+  const gapX = Math.round(options?.gapX ?? DESIGN_SYSTEM_SHELF_GAP_X);
+
+  const dsIds = new Set(designSystemNodes.map((n) => n.id));
+  const linkedByDs = new Map<string, Set<string>>(designSystemNodes.map((n) => [n.id, new Set()]));
+
+  for (const edge of edges) {
+    if (typeof edge.source !== "string" || typeof edge.target !== "string") continue;
+    if (dsIds.has(edge.source) && placedTargetsById.has(edge.target)) {
+      linkedByDs.get(edge.source)!.add(edge.target);
+    }
+    if (dsIds.has(edge.target) && placedTargetsById.has(edge.source)) {
+      linkedByDs.get(edge.target)!.add(edge.source);
+    }
+  }
+
+  const annotated = designSystemNodes.map((ds) => {
+    const dsWidth = Math.max(240, Math.round(ds.width));
+    const dsHeight = Math.max(200, Math.round(ds.height));
+    const targetIds = [...(linkedByDs.get(ds.id) ?? [])];
+    const targetRects = targetIds
+      .map((id) => placedTargetsById.get(id))
+      .filter((rect): rect is { x: number; y: number; width: number; height: number } => Boolean(rect));
+    let desiredX = Number.POSITIVE_INFINITY;
+    let hasTarget = false;
+    if (targetRects.length > 0) {
+      hasTarget = true;
+      const minX = Math.min(...targetRects.map((t) => t.x));
+      const maxRight = Math.max(...targetRects.map((t) => t.x + t.width));
+      desiredX = Math.max(originX, Math.round((minX + maxRight) / 2 - dsWidth / 2));
+    }
+    return { ds, dsWidth, dsHeight, desiredX, hasTarget };
+  });
+
+  annotated.sort((a, b) => {
+    if (a.hasTarget !== b.hasTarget) return a.hasTarget ? -1 : 1;
+    if (a.desiredX !== b.desiredX) return a.desiredX - b.desiredX;
+    return stableBoxCompare(a.ds, b.ds);
+  });
+
+  const positions: FlowBandLayoutPosition[] = [];
+  let cursorX = originX;
+  for (const entry of annotated) {
+    const x = Math.round(
+      Math.max(cursorX, Number.isFinite(entry.desiredX) ? entry.desiredX : cursorX),
+    );
+    const y = Math.round(shelfBottomY - entry.dsHeight);
+    positions.push({ id: entry.ds.id, x, y });
+    cursorX = x + entry.dsWidth + gapX;
+  }
+  return positions;
 }
 
 export interface FlowBandLayoutPosition {
@@ -1045,12 +1321,23 @@ export function computeFlowBandMatrixLayout(
   const standaloneGapY = options?.standaloneGapY ?? FLOW_STANDALONE_GAP_Y;
   const maxStandalonePerRow = options?.maxStandalonePerRow ?? FLOW_STANDALONE_MAX_PER_ROW;
 
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  const outgoing = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set()]));
-  const incoming = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set()]));
-  const neighbours = new Map<string, Set<string>>(nodes.map((n) => [n.id, new Set()]));
+  const designSystemNodes = nodes.filter(isDesignSystemLayoutBox);
+  const workNodes = nodes.filter((node) => !isDesignSystemLayoutBox(node));
+  const workIds = new Set(workNodes.map((n) => n.id));
+  const workEdges = edges.filter(
+    (edge) =>
+      typeof edge.source === "string" &&
+      typeof edge.target === "string" &&
+      workIds.has(edge.source) &&
+      workIds.has(edge.target),
+  );
 
-  for (const edge of edges) {
+  const byId = new Map(workNodes.map((node) => [node.id, node]));
+  const outgoing = new Map<string, Set<string>>(workNodes.map((n) => [n.id, new Set()]));
+  const incoming = new Map<string, Set<string>>(workNodes.map((n) => [n.id, new Set()]));
+  const neighbours = new Map<string, Set<string>>(workNodes.map((n) => [n.id, new Set()]));
+
+  for (const edge of workEdges) {
     if (typeof edge.source !== "string" || typeof edge.target !== "string") continue;
     if (edge.source === edge.target || !byId.has(edge.source) || !byId.has(edge.target)) continue;
     outgoing.get(edge.source)!.add(edge.target);
@@ -1062,7 +1349,7 @@ export function computeFlowBandMatrixLayout(
   // Extract connected components deterministically.
   const components: FlowBandLayoutNode[][] = [];
   const seen = new Set<string>();
-  for (const start of [...nodes].sort(stableBoxCompare)) {
+  for (const start of [...workNodes].sort(stableBoxCompare)) {
     if (seen.has(start.id)) continue;
     const stack = [start.id];
     const comp: FlowBandLayoutNode[] = [];
@@ -1182,15 +1469,18 @@ export function computeFlowBandMatrixLayout(
 
         // When a column mixes tall monoliths (e.g. 10,000px webpages) and compact cards,
         // split them into side-by-side TOP-ALIGNED sub-columns so nothing gets pushed down 10,000px
-        // and the webpage stays strictly top-aligned at bandTop.
-        // - Layer 0: [monoliths | compacts] -> compact sources sit right beside the webpage & next to Layer 1.
-        // - Layer >= 1: [compacts | monoliths] -> compact targets sit right next to Layer k-1, monolith on the right.
+        // and every tall monolith expands strictly horizontally along bandTop.
+        // - Layer 0: [monoliths... | compacts] -> compact sources sit right beside the webpage & next to Layer 1.
+        // - Layer >= 1: [compacts | monoliths...] -> compact targets sit right next to Layer k-1, monoliths side-by-side to the right.
+        const monolithCols = monoliths.map((m) => [m]);
         const subColumns: FlowBandLayoutNode[][] =
-          monoliths.length > 0 && compacts.length > 0
+          monolithCols.length > 0 && compacts.length > 0
             ? isFirstLayer
-              ? [monoliths, compacts]
-              : [compacts, monoliths]
-            : [monoliths.length > 0 ? monoliths : compacts];
+              ? [...monolithCols, compacts]
+              : [compacts, ...monolithCols]
+            : monolithCols.length > 0
+              ? monolithCols
+              : [compacts];
 
         for (const subCol of subColumns) {
           const colWidth = Math.max(...subCol.map((n) => Math.max(120, Math.round(n.width))));
@@ -1298,6 +1588,9 @@ export function computeFlowBandMatrixLayout(
       if (items.length === 0) continue;
       items.sort(stableBoxCompare);
       const widest = Math.max(...items.map((n) => Math.max(120, Math.round(n.width))));
+      const hasTallMonolith = items.some(
+        (n) => Math.max(80, Math.round(n.height)) >= TALL_MONOLITH_HEIGHT,
+      );
       const laneMaxWidth = Math.max(MODALITY_LANE_WIDTHS[group], widest);
       let x = laneX;
       let y = Math.round(originY);
@@ -1307,7 +1600,7 @@ export function computeFlowBandMatrixLayout(
       for (const node of items) {
         const w = Math.max(120, Math.round(node.width));
         const h = Math.max(80, Math.round(node.height));
-        if (x > laneX && x + w > laneX + laneMaxWidth) {
+        if (!hasTallMonolith && x > laneX && x + w > laneX + laneMaxWidth) {
           x = laneX;
           y += rowHeight + standaloneGapY;
           rowHeight = 0;
@@ -1325,7 +1618,27 @@ export function computeFlowBandMatrixLayout(
     const crossStartY = singleModalityNodes.length > 0 ? maxBottom + bandGap : originY;
     const crossResult = layoutConnectedBands(crossWorkflows, crossStartY);
 
-    return [...moodboardPositions, ...typePositions, ...crossResult.positions];
+    const nonDsPositions = [...moodboardPositions, ...typePositions, ...crossResult.positions];
+    const placedTargetsById = new Map<
+      string,
+      { x: number; y: number; width: number; height: number }
+    >();
+    for (const pos of nonDsPositions) {
+      const node = byId.get(pos.id);
+      if (!node) continue;
+      placedTargetsById.set(pos.id, {
+        x: pos.x,
+        y: pos.y,
+        width: Math.max(80, Math.round(node.width)),
+        height: Math.max(60, Math.round(node.height)),
+      });
+    }
+    const dsPositions = layoutDesignSystemShelfNodes(designSystemNodes, placedTargetsById, edges, {
+      originX,
+      shelfBottomY: Math.round(originY - DESIGN_SYSTEM_SHELF_GAP_Y),
+    });
+
+    return [...nonDsPositions, ...dsPositions];
   }
 
   // Default mode: "flow" — Widescreen-Balanced Flow-Band Matrix:
@@ -1356,8 +1669,12 @@ export function computeFlowBandMatrixLayout(
     if (items.length === 0) return { positions: [], width: 0, height: 0 };
     const sorted = [...items].sort(stableBoxCompare);
     const maxItemWidth = Math.max(...sorted.map((n) => Math.max(120, Math.round(n.width))));
-    const cols =
-      maxItemWidth >= 900
+    const hasTallMonolith = sorted.some(
+      (n) => Math.max(80, Math.round(n.height)) >= TALL_MONOLITH_HEIGHT,
+    );
+    const cols = hasTallMonolith
+      ? sorted.length
+      : maxItemWidth >= 900
         ? Math.min(2, sorted.length)
         : sorted.length <= 3
           ? sorted.length
@@ -1474,7 +1791,27 @@ export function computeFlowBandMatrixLayout(
       });
     }
   }
-  return finalPositions;
+
+  const placedTargetsById = new Map<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >();
+  for (const pos of finalPositions) {
+    const node = byId.get(pos.id);
+    if (!node) continue;
+    placedTargetsById.set(pos.id, {
+      x: pos.x,
+      y: pos.y,
+      width: Math.max(80, Math.round(node.width)),
+      height: Math.max(60, Math.round(node.height)),
+    });
+  }
+  const dsPositions = layoutDesignSystemShelfNodes(designSystemNodes, placedTargetsById, edges, {
+    originX,
+    shelfBottomY: Math.round(originY - DESIGN_SYSTEM_SHELF_GAP_Y),
+  });
+
+  return [...finalPositions, ...dsPositions];
 }
 
 /**

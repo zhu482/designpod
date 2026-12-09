@@ -4,7 +4,7 @@ import React from 'react';
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, useInternalNode, type ConnectionLineComponentProps, type EdgeProps } from '@xyflow/react';
 import { Button } from '@loom/components';
 import { cr } from '../locales/canvas-remainder';
-import { canvasEdgeAnchor } from './canvas-edge-geometry';
+import { canvasEdgeAnchor, resolveCanvasEdgeGeometry } from './canvas-edge-geometry';
 import { resolveCanvasEdgeKind } from './canvas-edge-rules';
 
 export type CanvasEdgeActionHandlers = {
@@ -18,9 +18,26 @@ export const CanvasEdgeActions = React.createContext<CanvasEdgeActionHandlers>({
 export const CanvasReferenceEdge = React.memo(function CanvasReferenceEdge(props: EdgeProps) {
   const source = useInternalNode(props.source);
   const target = useInternalNode(props.target);
-  const start = canvasEdgeAnchor(source, props.sourceHandleId, props.sourcePosition, { x: props.sourceX, y: props.sourceY });
-  const end = canvasEdgeAnchor(target, props.targetHandleId, props.targetPosition, { x: props.targetX, y: props.targetY });
-  const [path, x, y] = getBezierPath({ ...props, sourceX: start.x, sourceY: start.y, targetX: end.x, targetY: end.y, curvature: .32 });
+  const { start, end, sourcePosition, targetPosition } = resolveCanvasEdgeGeometry({
+    source,
+    target,
+    sourceHandleId: props.sourceHandleId,
+    targetHandleId: props.targetHandleId,
+    sourcePosition: props.sourcePosition,
+    targetPosition: props.targetPosition,
+    fallbackSource: { x: props.sourceX, y: props.sourceY },
+    fallbackTarget: { x: props.targetX, y: props.targetY },
+  });
+  const [path, x, y] = getBezierPath({
+    ...props,
+    sourceX: start.x,
+    sourceY: start.y,
+    sourcePosition,
+    targetX: end.x,
+    targetY: end.y,
+    targetPosition,
+    curvature: .32,
+  });
   const { disconnect, togglePause } = React.useContext(CanvasEdgeActions);
   const flash = typeof props.data?.connectedAt === 'number' && Date.now() - props.data.connectedAt < 800;
   const edgeKind = resolveCanvasEdgeKind({ id: props.id, data: props.data });

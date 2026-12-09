@@ -402,13 +402,16 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[]): FlowLayoutP
 
       // When a layer mixes tall monoliths (e.g. 10,000px webpages) and compact cards,
       // split them into side-by-side TOP-ALIGNED sub-columns so the webpage stays top-aligned
-      // at y=0 and compact cards sit cleanly to its right instead of buried underneath.
+      // at y=0 and every tall monolith expands strictly horizontally.
+      const monolithCols = monoliths.map(node => [node]);
       const subColumns: Node[][] =
-        monoliths.length > 0 && compacts.length > 0
+        monolithCols.length > 0 && compacts.length > 0
           ? isFirstLayer
-            ? [monoliths, compacts]
-            : [compacts, monoliths]
-          : [monoliths.length > 0 ? monoliths : compacts];
+            ? [...monolithCols, compacts]
+            : [compacts, ...monolithCols]
+          : monolithCols.length > 0
+            ? monolithCols
+            : [compacts];
 
       for (const subCol of subColumns) {
         const colWidth = Math.max(...subCol.map(node => sizeOf(node).width));
@@ -437,6 +440,9 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[]): FlowLayoutP
     const localOrphans: FlowLayoutPosition[] = [];
     const sortedOrphans = orphans.sort(stableNodeCompare);
     const maxItemWidth = Math.max(...sortedOrphans.map(node => sizeOf(node).width));
+    const hasTallMonolith = sortedOrphans.some(
+      node => sizeOf(node).height >= TALL_MONOLITH_HEIGHT,
+    );
     const maxRowWidth =
       maxItemWidth >= 900
         ? Math.max(CREATION_MAX_ROW_WIDTH, maxItemWidth * 2 + ORPHAN_GAP)
@@ -449,7 +455,11 @@ function computeUnitTopologyPositions(nodes: Node[], edges: Edge[]): FlowLayoutP
     let maxBottom = 0;
     for (const node of sortedOrphans) {
       const size = sizeOf(node);
-      if (countInRow > 0 && (countInRow >= FLOW_STANDALONE_MAX_PER_ROW || x + size.width > maxRowWidth)) {
+      if (
+        !hasTallMonolith
+        && countInRow > 0
+        && (countInRow >= FLOW_STANDALONE_MAX_PER_ROW || x + size.width > maxRowWidth)
+      ) {
         x = 0;
         y += rowHeight + CANVAS_GAP_Y;
         rowHeight = 0;
