@@ -5,6 +5,7 @@ import type { DesignSystemAsset } from "@loom/contracts/design-system";
 import type { LoomLocale } from "@loom/engine";
 import { pickLoomText, resolveRequestLocale } from "@loom/engine";
 import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
+import { resolveUpstreamDesignSystemFromCanvasState } from "@loom/engine/canvas-context";
 import { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
 import type { LoomMediaService } from "@loom/engine/media/media-service";
@@ -466,6 +467,12 @@ export function mountLoomCanvasArtifactJobRoutes(
         : undefined;
     const requestedCardId =
       typeof body.cardId === "string" && body.cardId.trim() ? body.cardId.trim() : undefined;
+    const requestedUpstreamCardIds = Array.isArray(body.upstreamCardIds)
+      ? body.upstreamCardIds
+          .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+          .map((v) => v.trim())
+          .slice(0, 12)
+      : [];
     const requestedTitle =
       typeof body.title === "string" && body.title.trim() ? body.title.trim() : undefined;
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
@@ -633,11 +640,26 @@ export function mountLoomCanvasArtifactJobRoutes(
             : pickLoomText(locale, "网页", "Webpage"));
 
         // Load ONLY non-visual project context (brief & active decisions).
-        // Design System binding & visual inheritance are strictly explicit via canvas edges or
-        // explicit selection — NEVER silently inherited from previous cards in the same project.
+        // Design System binding & visual inheritance are strictly explicit via direct selection or
+        // active canvas edges (`DS -> Card` or 2-hop `DS -> ParentPage -> Card`) — NEVER silently
+        // inherited from unlinked cards in the same project.
         const projectConstitution = loadProjectConstitution(workspacePath, resolvedProjectId);
         const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
-        const designSystemId = explicitDesignSystemId;
+        let designSystemId = explicitDesignSystemId;
+        if (!designSystemId && (effectiveCardId || requestedUpstreamCardIds.length > 0)) {
+          try {
+            const canvasSnap = await canvasStore.getCanvasState(compositeKey, resolvedProjectId);
+            const inherited = resolveUpstreamDesignSystemFromCanvasState(canvasSnap.state, [
+              effectiveCardId,
+              ...requestedUpstreamCardIds,
+            ]);
+            if (inherited?.designSystemId) {
+              designSystemId = inherited.designSystemId;
+            }
+          } catch {
+            // Non-fatal: fall through to semantic auto-match if canvas read fails.
+          }
+        }
 
         let designSystem:
           | {

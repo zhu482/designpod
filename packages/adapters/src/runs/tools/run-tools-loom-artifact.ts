@@ -8,6 +8,7 @@ import {
   recordArtifactVersion,
   toCanvasVersionSnapshot,
 } from "@loom/engine/artifact-versions";
+import { resolveUpstreamDesignSystemFromCanvasState } from "@loom/engine/canvas-context";
 import {
   buildWebReferenceCraftBrief,
   deriveWebAntiPatternRedLines,
@@ -527,8 +528,13 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
   const modelSeesImages = Boolean(ctx.computer?.modelSeesImages);
   const rawCallArgs = { ...call.args };
   const cardIdForJob = activeCardId!;
-  // Strictly explicit: never silently bind a new card to a previous card's Design System.
-  const effectiveRequestedDsId = requestedDesignSystemId;
+  // Strictly explicit or graph-inherited (Hop 1 direct DS edge, or Hop 2 `DS -> Parent -> Card`):
+  // never silently lock unrelated standalone cards to a project-wide Design System.
+  const inheritedUpstreamDs =
+    !requestedDesignSystemId && format !== "document" && canvasSnap?.state
+      ? resolveUpstreamDesignSystemFromCanvasState(canvasSnap.state, [activeCardId, upstreamCardId])
+      : null;
+  const effectiveRequestedDsId = requestedDesignSystemId ?? inheritedUpstreamDs?.designSystemId;
   const hasExplicitInspirationIds =
     Array.isArray(rawCallArgs.inspiration_ids) &&
     rawCallArgs.inspiration_ids.some((v) => typeof v === "string" && v.trim().length > 0);
@@ -562,7 +568,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       turnReferenceImages,
       queryText: `${initialTitle} ${prompt}`,
     });
-    const effectiveDesignSystemId = designPacket.designSystemId ?? requestedDesignSystemId;
+    const effectiveDesignSystemId = designPacket.designSystemId ?? effectiveRequestedDsId;
     const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
 
     let designSystem: { readonly name: string; readonly markdown: string } | undefined;

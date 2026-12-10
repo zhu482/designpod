@@ -10,6 +10,7 @@ export interface CanvasArtifactGenerationBinding {
   format: 'html' | 'presentation';
   outputPath?: string;
   sourcePath?: string;
+  upstreamCardIds?: readonly string[];
 }
 
 export interface SkillSummary {

@@ -2345,6 +2345,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
             ...(display?.designSystemId ? { designSystemId: display.designSystemId } : {}),
             ...(projectId ? { projectId } : {}),
             ...(artifactBinding.nodeId ? { cardId: artifactBinding.nodeId } : {}),
+            ...(artifactBinding.upstreamCardIds?.length
+              ? { upstreamCardIds: artifactBinding.upstreamCardIds }
+              : {}),
             ...(display?.title ? { title: display.title } : {}),
             ...(encodedImages.length > 0 ? { images: encodedImages } : {}),
           })

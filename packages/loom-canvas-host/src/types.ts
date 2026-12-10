@@ -364,6 +364,7 @@ export interface LoomArtifactGenerationBinding {
   format: "html" | "presentation";
   outputPath?: string;
   sourcePath?: string;
+  upstreamCardIds?: readonly string[];
 }
 
 export interface LoomAgentTaskDisplay {

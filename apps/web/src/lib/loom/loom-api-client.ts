@@ -1041,6 +1041,7 @@ export interface LoomCanvasArtifactGenerateInput {
   designSystemId?: string;
   projectId?: string;
   cardId?: string;
+  upstreamCardIds?: readonly string[];
   title?: string;
   images?: Array<{ name?: string; mimeType?: string; base64: string }>;
 }
@@ -1175,6 +1176,7 @@ export const loomCanvasAiApi = {
           ...(input.designSystemId ? { designSystemId: input.designSystemId } : {}),
           ...(input.projectId ? { projectId: input.projectId } : {}),
           ...(input.cardId ? { cardId: input.cardId } : {}),
+          ...(input.upstreamCardIds?.length ? { upstreamCardIds: input.upstreamCardIds } : {}),
           ...(input.title ? { title: input.title } : {}),
           images: input.images,
         }),

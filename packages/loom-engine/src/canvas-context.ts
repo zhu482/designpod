@@ -515,6 +515,146 @@ function readCanvasStateSync(root: string, projectId: string): RawRecord {
   return asRecord(parsed?.state) ?? {};
 }
 
+export interface ResolvedUpstreamDesignSystem {
+  readonly designSystemId: string;
+  readonly designSystemNodeId: string;
+  readonly designSystemTitle?: string | undefined;
+  readonly depth: 1 | 2;
+  readonly viaNodeId?: string | undefined;
+}
+
+function readDesignSystemIdFromNode(node: RawRecord): string {
+  const direct = str(node.designSystemId);
+  if (direct) return direct;
+  const snap = asRecord(node.designSystemSnapshot);
+  return str(snap?.id);
+}
+
+/**
+ * Resolves a card's Design System strictly from explicit, non-paused canvas edges:
+ * - Depth 1: the seed node itself is a `design-system` card, or has an active incoming edge from one.
+ * - Depth 2: transitive inheritance (`DesignSystem -> ParentCard -> SeedCard`) when a user derives
+ *   a sub-page / detail page from an existing page card. If multiple upstream parents belong to
+ *   conflicting Design Systems, returns `null` rather than guessing.
+ *
+ * Never inherits project-wide silently from unlinked cards.
+ */
+export function resolveUpstreamDesignSystemFromCanvasState(
+  rawState: unknown,
+  seedNodeIds: readonly (string | null | undefined)[],
+): ResolvedUpstreamDesignSystem | null {
+  const state = asRecord(rawState);
+  if (!state) return null;
+  const cleanSeeds = [
+    ...new Set(seedNodeIds.map((id) => (typeof id === "string" ? id.trim() : "")).filter(Boolean)),
+  ];
+  if (cleanSeeds.length === 0) return null;
+
+  const basicNodes = asRecordArray(state.workbenchBasicNodes);
+  const edges = asRecordArray(state.workbenchEdges);
+
+  const dsNodeById = new Map<string, { readonly id: string; readonly title: string }>();
+  for (const node of basicNodes) {
+    if (str(node.kind) !== "design-system") continue;
+    const nodeId = str(node.id);
+    const designSystemId = readDesignSystemIdFromNode(node);
+    if (!nodeId || !designSystemId) continue;
+    dsNodeById.set(nodeId, {
+      id: designSystemId,
+      title: str(node.title) || str(asRecord(node.designSystemSnapshot)?.name) || designSystemId,
+    });
+  }
+  if (dsNodeById.size === 0) return null;
+
+  const activeIncoming = new Map<string, string[]>();
+  for (const edge of edges) {
+    const source = str(edge.source);
+    const target = str(edge.target);
+    if (!source || !target) continue;
+    const edgeData = asRecord(edge.data);
+    if (Boolean(edgeData?.paused || edge.paused === true)) continue;
+    activeIncoming.set(target, [...(activeIncoming.get(target) ?? []), source]);
+  }
+
+  const findDirectDs = (nodeId: string): ResolvedUpstreamDesignSystem | null => {
+    const selfDs = dsNodeById.get(nodeId);
+    if (selfDs) {
+      return {
+        designSystemId: selfDs.id,
+        designSystemNodeId: nodeId,
+        designSystemTitle: selfDs.title,
+        depth: 1,
+      };
+    }
+    const sources = activeIncoming.get(nodeId) ?? [];
+    for (let i = sources.length - 1; i >= 0; i -= 1) {
+      const srcId = sources[i];
+      if (!srcId) continue;
+      const hit = dsNodeById.get(srcId);
+      if (hit) {
+        return {
+          designSystemId: hit.id,
+          designSystemNodeId: srcId,
+          designSystemTitle: hit.title,
+          depth: 1,
+        };
+      }
+    }
+    return null;
+  };
+
+  // Hop 1a: if the primary target card (seed[0]) already has a direct DS binding, honor it immediately.
+  const primarySeed = cleanSeeds[0]!;
+  const primaryDirect = findDirectDs(primarySeed);
+  if (primaryDirect) {
+    return primaryDirect;
+  }
+
+  // Hop 1b: check remaining upstream seeds (e.g. unsaved frontend edges passed via upstreamCardIds).
+  // Only inherit when all matched upstream seeds agree on a single unambiguous Design System.
+  if (cleanSeeds.length > 1) {
+    const upstreamDirectMatches = new Map<string, ResolvedUpstreamDesignSystem>();
+    for (const seedId of cleanSeeds.slice(1)) {
+      const hit = findDirectDs(seedId);
+      if (hit && !upstreamDirectMatches.has(hit.designSystemId)) {
+        upstreamDirectMatches.set(hit.designSystemId, {
+          ...hit,
+          depth: dsNodeById.has(seedId) ? 1 : 2,
+          ...(dsNodeById.has(seedId) ? {} : { viaNodeId: seedId }),
+        });
+      }
+    }
+    if (upstreamDirectMatches.size === 1) {
+      return upstreamDirectMatches.values().next().value ?? null;
+    }
+    if (upstreamDirectMatches.size > 1) {
+      return null;
+    }
+  }
+
+  // Hop 2: transitive persisted edges `DS -> ParentCard -> seed` (only when unambiguous).
+  const hop2Matches = new Map<string, ResolvedUpstreamDesignSystem>();
+  for (const seedId of cleanSeeds) {
+    const parents = activeIncoming.get(seedId) ?? [];
+    for (const parentId of parents) {
+      if (dsNodeById.has(parentId)) continue;
+      const hit = findDirectDs(parentId);
+      if (hit && !hop2Matches.has(hit.designSystemId)) {
+        hop2Matches.set(hit.designSystemId, {
+          ...hit,
+          depth: 2,
+          viaNodeId: parentId,
+        });
+      }
+    }
+  }
+
+  if (hop2Matches.size === 1) {
+    return hop2Matches.values().next().value ?? null;
+  }
+  return null;
+}
+
 export function buildLoomCanvasMapForPrompt(
   workspacePath: string,
   requestedProjectId?: string,
@@ -527,6 +667,8 @@ export function buildLoomCanvasMapForPrompt(
     const portfolioLines: string[] = [];
     let totalOutputs = 0;
     let totalDeliverables = 0;
+    const activeProjectId = resolveProjectInfo(root).projectId;
+    const activeDsSummaryLines: string[] = [];
     for (const item of projects) {
       const state = readCanvasStateSync(root, item.id);
       const outputs = countCanvasOutputsBreakdown(state as never);
@@ -544,11 +686,55 @@ export function buildLoomCanvasMapForPrompt(
         activeDecisions[0]?.summary ? `结论:${compactText(activeDecisions[0].summary, 48)}` : "",
       ].filter(Boolean);
       portfolioLines.push(`- ${parts.join(" | ")}`);
+
+      if (item.id === activeProjectId && state) {
+        const bNodes = asRecordArray((state as RawRecord).workbenchBasicNodes);
+        const bEdges = asRecordArray((state as RawRecord).workbenchEdges);
+        const dsById = new Map<string, { readonly dsId: string; readonly title: string }>();
+        const titleById = new Map<string, string>();
+        for (const n of bNodes) {
+          const nid = str(n.id);
+          if (!nid) continue;
+          titleById.set(nid, str(n.title) || nid);
+          if (str(n.kind) !== "design-system") continue;
+          const dsId = readDesignSystemIdFromNode(n);
+          if (!dsId) continue;
+          dsById.set(nid, {
+            dsId,
+            title: str(n.title) || str(asRecord(n.designSystemSnapshot)?.name) || dsId,
+          });
+        }
+        if (dsById.size > 0) {
+          const linkedByDsNode = new Map<string, string[]>();
+          for (const e of bEdges) {
+            const src = str(e.source);
+            const tgt = str(e.target);
+            const eData = asRecord(e.data);
+            if (!src || !tgt || Boolean(eData?.paused || e.paused === true)) continue;
+            if (!dsById.has(src)) continue;
+            const list = linkedByDsNode.get(src) ?? [];
+            const label = `${compactText(titleById.get(tgt) ?? tgt, 18)}(${tgt})`;
+            if (!list.includes(label)) list.push(label);
+            linkedByDsNode.set(src, list);
+          }
+          const entries: string[] = [];
+          for (const [nid, info] of dsById.entries()) {
+            const linked = linkedByDsNode.get(nid) ?? [];
+            entries.push(
+              `${compactText(info.title, 28)}(designSystemId: ${info.dsId}${linked.length > 0 ? `, 已连: ${linked.slice(0, 6).join("、")}` : ", 未连线"})`,
+            );
+          }
+          activeDsSummaryLines.push(
+            `【当前项目画布设计规范（共${dsById.size}套；同套系延展详情页/子页/配套PPT请直接沿用对应 design_system_id，新主题或换风格再另选）】${entries.join("；")}`,
+          );
+        }
+      }
     }
     const projectAttr = projects.map((item) => `${item.title}(${item.id})`).join(", ");
     return [
       `<loom-workspace-mode mode="chat-only" projectsCount="${projects.length}" outputsCount="${totalOutputs}" deliverablesCount="${totalDeliverables}"${projectAttr ? ` projects="${projectAttr.replace(/"/g, "'")}"` : ""}>`,
       ...(portfolioLines.length > 0 ? ["【助手项目总盘】", ...portfolioLines] : []),
+      ...activeDsSummaryLines,
       "当前用户在对话视图（后台已关联当前项目画布）。日常问答和简短回复留在对话即可；若产出明确的结构化创作成果（网页/原型、演示文稿 PPT、长文档/方案/PRD、数据表格、生图/生视频、分镜脚本、思考白板），请直接选择对应卡片工具默默落到当前项目画布，并用 `[卡片标题](canvas:<projectId>/<cardId>)` 在对话中给出跳转链接（不要强迫用户手动切界面）。",
       "</loom-workspace-mode>",
     ].join("\n");
@@ -616,6 +802,7 @@ export function buildLoomCanvasMapForPrompt(
 
   interface CardSummary {
     id: string;
+    rawKind: string;
     kind: string;
     title: string;
     filePath: string;
@@ -623,7 +810,35 @@ export function buildLoomCanvasMapForPrompt(
     status: string;
     stale: boolean;
     group: string;
+    designSystemId?: string | undefined;
+    linkedDesignSystemId?: string | undefined;
   }
+
+  const dsNodeInfoById = new Map<
+    string,
+    { readonly designSystemId: string; readonly title: string }
+  >();
+  for (const node of basicNodes) {
+    if (str(node.kind) !== "design-system") continue;
+    const id = str(node.id);
+    const designSystemId = readDesignSystemIdFromNode(node);
+    if (!id || !designSystemId) continue;
+    dsNodeInfoById.set(id, {
+      designSystemId,
+      title: str(node.title) || str(asRecord(node.designSystemSnapshot)?.name) || designSystemId,
+    });
+  }
+
+  const resolveDirectLinkedDsId = (nodeId: string): string | undefined => {
+    const inRefs = incoming.get(nodeId) ?? [];
+    for (let i = inRefs.length - 1; i >= 0; i -= 1) {
+      const ref = inRefs[i];
+      if (!ref || ref.paused) continue;
+      const hit = dsNodeInfoById.get(ref.nodeId);
+      if (hit) return hit.designSystemId;
+    }
+    return undefined;
+  };
 
   const cards: CardSummary[] = [];
   const instanceIdSet = new Set(instances.map((item) => str(item.id)).filter(Boolean));
@@ -722,8 +937,14 @@ export function buildLoomCanvasMapForPrompt(
       }
     }
 
+    const ownDesignSystemId =
+      rawKind === "design-system" ? readDesignSystemIdFromNode(node) || undefined : undefined;
+    const linkedDesignSystemId =
+      rawKind !== "design-system" ? resolveDirectLinkedDsId(id) : undefined;
+
     cards.push({
       id,
+      rawKind,
       kind,
       title,
       filePath,
@@ -731,6 +952,8 @@ export function buildLoomCanvasMapForPrompt(
       status,
       stale,
       group: memberToGroup.get(id) ?? "",
+      ...(ownDesignSystemId ? { designSystemId: ownDesignSystemId } : {}),
+      ...(linkedDesignSystemId ? { linkedDesignSystemId } : {}),
     });
   }
 
@@ -790,6 +1013,7 @@ export function buildLoomCanvasMapForPrompt(
 
     cards.push({
       id,
+      rawKind,
       kind,
       title,
       filePath,
@@ -825,6 +1049,7 @@ export function buildLoomCanvasMapForPrompt(
     }
     cards.push({
       id,
+      rawKind: "image",
       kind: "图片",
       title,
       filePath,
@@ -839,13 +1064,18 @@ export function buildLoomCanvasMapForPrompt(
   const selectedIds = liveFocus?.projectId === projectId ? (liveFocus.selectedNodeIds ?? []) : [];
   const selectedSet = new Set(selectedIds);
 
-  // Keep selected cards first when truncating large canvases.
+  // Keep selected cards and design-system anchor cards first when truncating large canvases.
   const orderedCards =
     cards.length <= MAX_MAP_CARDS
       ? cards
       : [
           ...cards.filter((card) => selectedSet.has(card.id)),
-          ...cards.filter((card) => !selectedSet.has(card.id)),
+          ...cards.filter(
+            (card) => !selectedSet.has(card.id) && card.rawKind === "design-system",
+          ),
+          ...cards.filter(
+            (card) => !selectedSet.has(card.id) && card.rawKind !== "design-system",
+          ),
         ].slice(0, MAX_MAP_CARDS);
 
   const focusBits: string[] = [];
@@ -919,6 +1149,25 @@ export function buildLoomCanvasMapForPrompt(
     lines.push(`【当前项目档案】${metaBits.join(" | ")}`);
   }
 
+  if (dsNodeInfoById.size > 0) {
+    const dsEntries: string[] = [];
+    for (const [nodeId, info] of dsNodeInfoById.entries()) {
+      const linkedTargets = (outgoing.get(nodeId) ?? [])
+        .filter((ref) => !ref.paused)
+        .map((ref) => ref.nodeId);
+      const linkedDesc =
+        linkedTargets.length > 0
+          ? `, 已连${linkedTargets.length}张: ${linkedTargets.slice(0, 6).join(",")}${linkedTargets.length > 6 ? "…" : ""}`
+          : ", 未连线";
+      dsEntries.push(
+        `${compactText(info.title, 28)}(designSystemId: ${info.designSystemId}${linkedDesc})`,
+      );
+    }
+    lines.push(
+      `【画布设计规范（共${dsNodeInfoById.size}套；同套系延展子页/详情页/配套PPT请沿用对应 design_system_id，新主题或明确换风格再另选）】${dsEntries.join("；")}`,
+    );
+  }
+
   if (otherProjects.length > 0) {
     const otherDesc = otherProjects.map((item) => {
       const m = readProjectMetaSync(root, item.id, 0);
@@ -960,6 +1209,8 @@ export function buildLoomCanvasMapForPrompt(
         `- ${card.id}`,
         card.kind,
         card.title,
+        ...(card.designSystemId ? [`designSystemId:${card.designSystemId}`] : []),
+        ...(card.linkedDesignSystemId ? [`规范:${card.linkedDesignSystemId}`] : []),
         ...(tags.length > 0 ? [`[${tags.join(" ")}]`] : []),
         ...(card.brief ? [`摘要:${card.brief}`] : []),
         ...(card.filePath ? [`文件:${card.filePath}`] : []),

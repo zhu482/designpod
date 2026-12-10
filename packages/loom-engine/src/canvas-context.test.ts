@@ -6,6 +6,7 @@ import {
   buildLoomCanvasMapForPrompt,
   extractProjectIdFromPromptText,
   resolveLoomFocusedVisualImages,
+  resolveUpstreamDesignSystemFromCanvasState,
 } from "./canvas-context.js";
 
 const tempDirs: string[] = [];
@@ -154,5 +155,171 @@ describe("resolveLoomFocusedVisualImages", () => {
     const resolved = resolveLoomFocusedVisualImages(ws, "proj-1");
     expect(resolved).toHaveLength(3);
     expect(resolved.every((p) => p.startsWith(join(ws, "outputs", "images")))).toBe(true);
+  });
+});
+
+describe("design system exposure & upstream inheritance", () => {
+  it("exposes designSystemId on DS cards, per-card bindings, and summary in <loom-canvas-map>", () => {
+    const ws = makeWorkspace();
+    writeFileSync(
+      join(ws, ".loom", "projects.json"),
+      JSON.stringify({
+        activeProjectId: "proj-1",
+        projects: [{ id: "proj-1", title: "套系官网" }],
+      }),
+    );
+    writeFileSync(
+      join(ws, ".loom", "projects", "proj-1", "canvas-state.json"),
+      JSON.stringify({
+        revision: 4,
+        state: {
+          workbenchBasicNodes: [
+            {
+              id: "ds-node-1",
+              kind: "design-system",
+              title: "Minimalissimo",
+              designSystemId: "official-minimalissimo",
+            },
+            {
+              id: "web-home",
+              kind: "page",
+              artifactFormat: "webpage",
+              title: "官网首页",
+              projectFilePath: "outputs/pages/home.html",
+            },
+            {
+              id: "web-other",
+              kind: "page",
+              artifactFormat: "webpage",
+              title: "独立实验页",
+              projectFilePath: "outputs/pages/lab.html",
+            },
+          ],
+          workbenchEdges: [
+            { id: "e-1", source: "ds-node-1", target: "web-home" },
+            { id: "e-2", source: "ds-node-1", target: "web-other", data: { paused: true } },
+          ],
+        },
+      }),
+    );
+
+    const map = buildLoomCanvasMapForPrompt(ws, "proj-1");
+    expect(map).not.toBeNull();
+    expect(map).toContain("【画布设计规范（共1套");
+    expect(map).toContain("Minimalissimo(designSystemId: official-minimalissimo, 已连1张: web-home)");
+    expect(map).toContain("designSystemId:official-minimalissimo");
+    expect(map).toContain("官网首页 | 规范:official-minimalissimo");
+    // Paused edge must NOT be reported as an active DS binding.
+    expect(map).not.toContain("独立实验页 | 规范:official-minimalissimo");
+  });
+
+  it("resolves Hop-1 direct DS edges, Hop-2 transitive parent-page DS edges, ignores paused edges, and refuses conflicting parents", () => {
+    const state = {
+      workbenchBasicNodes: [
+        { id: "ds-a", kind: "design-system", title: "Brand A", designSystemId: "sys-a" },
+        { id: "ds-b", kind: "design-system", title: "Brand B", designSystemId: "sys-b" },
+        { id: "page-home-a", kind: "page", title: "A 首页" },
+        { id: "page-detail-a", kind: "page", title: "A 详情页" },
+        { id: "page-home-b", kind: "page", title: "B 首页" },
+        { id: "page-mixed", kind: "page", title: "对比页" },
+        { id: "page-paused", kind: "page", title: "断开页" },
+        { id: "page-solo", kind: "page", title: "独立页" },
+      ],
+      workbenchEdges: [
+        { id: "e1", source: "ds-a", target: "page-home-a" },
+        { id: "e2", source: "page-home-a", target: "page-detail-a" },
+        { id: "e3", source: "ds-b", target: "page-home-b" },
+        { id: "e4", source: "page-home-a", target: "page-mixed" },
+        { id: "e5", source: "page-home-b", target: "page-mixed" },
+        { id: "e6", source: "page-home-a", target: "page-paused", data: { paused: true } },
+      ],
+    };
+
+    // Hop 1: direct DS -> Homepage
+    expect(resolveUpstreamDesignSystemFromCanvasState(state, ["page-home-a"])).toEqual({
+      designSystemId: "sys-a",
+      designSystemNodeId: "ds-a",
+      designSystemTitle: "Brand A",
+      depth: 1,
+    });
+
+    // Hop 2: DS -> Homepage -> DetailPage
+    expect(resolveUpstreamDesignSystemFromCanvasState(state, ["page-detail-a"])).toEqual({
+      designSystemId: "sys-a",
+      designSystemNodeId: "ds-a",
+      designSystemTitle: "Brand A",
+      depth: 2,
+      viaNodeId: "page-home-a",
+    });
+
+    // Conflicting Hop-2 parents (Brand A + Brand B) must NOT guess
+    expect(resolveUpstreamDesignSystemFromCanvasState(state, ["page-mixed"])).toBeNull();
+
+    // Paused edge must NOT inherit
+    expect(resolveUpstreamDesignSystemFromCanvasState(state, ["page-paused"])).toBeNull();
+
+    // Unlinked standalone card must NOT inherit silently
+    expect(resolveUpstreamDesignSystemFromCanvasState(state, ["page-solo"])).toBeNull();
+
+    // 0ms-debounce unsaved derived card passing upstreamCardIds: inherits unambiguous parent DS
+    expect(
+      resolveUpstreamDesignSystemFromCanvasState(state, ["unsaved-new-card", "page-home-a"]),
+    ).toEqual({
+      designSystemId: "sys-a",
+      designSystemNodeId: "ds-a",
+      designSystemTitle: "Brand A",
+      depth: 2,
+      viaNodeId: "page-home-a",
+    });
+
+    // Unsaved card wired to two conflicting parents must NOT guess
+    expect(
+      resolveUpstreamDesignSystemFromCanvasState(state, [
+        "unsaved-mixed-card",
+        "page-home-a",
+        "page-home-b",
+      ]),
+    ).toBeNull();
+  });
+
+  it("exposes active project Design Systems even in chat-only mode", () => {
+    const ws = makeWorkspace();
+    writeFileSync(
+      join(ws, ".loom", "projects.json"),
+      JSON.stringify({
+        activeProjectId: "proj-1",
+        projects: [{ id: "proj-1", title: "套系官网" }],
+      }),
+    );
+    writeFileSync(join(ws, ".loom", "live-focus.json"), JSON.stringify({ activeView: "none" }));
+    writeFileSync(
+      join(ws, ".loom", "projects", "proj-1", "canvas-state.json"),
+      JSON.stringify({
+        revision: 2,
+        state: {
+          workbenchBasicNodes: [
+            {
+              id: "ds-node-1",
+              kind: "design-system",
+              title: "Minimalissimo",
+              designSystemId: "official-minimalissimo",
+            },
+            {
+              id: "web-home",
+              kind: "page",
+              artifactFormat: "webpage",
+              title: "官网首页",
+            },
+          ],
+          workbenchEdges: [{ id: "e-1", source: "ds-node-1", target: "web-home" }],
+        },
+      }),
+    );
+
+    const map = buildLoomCanvasMapForPrompt(ws);
+    expect(map).not.toBeNull();
+    expect(map).toContain('<loom-workspace-mode mode="chat-only"');
+    expect(map).toContain("【当前项目画布设计规范（共1套");
+    expect(map).toContain("Minimalissimo(designSystemId: official-minimalissimo, 已连: 官网首页(web-home))");
   });
 });

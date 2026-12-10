@@ -2445,6 +2445,14 @@ function PageBody({
       const resolvedDesignSystemId =
         (isPresentation ? presentationTask?.designSystemId : webpageTask?.designSystemId) ||
         linkedDesignSystemId;
+      const upstreamCardIds = Array.from(
+        new Set(
+          [
+            ...(shouldSpawnDerived ? [node.id] : []),
+            ...linkedAttachments.map((att) => att.sourceNodeId),
+          ].filter((id): id is string => typeof id === "string" && id.trim().length > 0),
+        ),
+      );
       await submitAgentTask(
         executionPrompt,
         {
@@ -2465,6 +2473,7 @@ function PageBody({
             format,
             outputPath,
             ...(previewPath && previewPath !== outputPath ? { sourcePath: previewPath } : {}),
+            ...(upstreamCardIds.length > 0 ? { upstreamCardIds } : {}),
           },
           ...(webpageTask && !hasElementTargets ? { skillIds: webpageTask.skillIds } : {}),
           taskContext: {

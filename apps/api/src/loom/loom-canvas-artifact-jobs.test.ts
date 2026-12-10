@@ -601,6 +601,110 @@ describe("mountLoomCanvasArtifactJobRoutes", () => {
     expect(switchedEdges).not.toContainEqual(
       expect.objectContaining({ source: ds1Node!.id, target: "card-ppt-1" }),
     );
+
+    // 2-hop transitive inheritance: deriving a detail page wired from `card-web-2` (which uses DS2)
+    // WITHOUT explicitly passing `designSystemId` MUST inherit DS2 and link `ds2Node -> card-detail-2`.
+    const snapBeforeDetail = await canvasStore.getCanvasState(
+      `${ACTOR_A.spaceId}::chief`,
+      projectId,
+    );
+    const prevEdges = (snapBeforeDetail.state.workbenchEdges ?? []) as Array<{
+      id: string;
+      source: string;
+      target: string;
+    }>;
+    const prevNodes = Array.isArray(snapBeforeDetail.state.workbenchBasicNodes)
+      ? snapBeforeDetail.state.workbenchBasicNodes
+      : [];
+    await canvasStore.patchCanvasState({
+      agentId: `${ACTOR_A.spaceId}::chief`,
+      projectId,
+      changes: {
+        workbenchBasicNodes: [
+          ...prevNodes,
+          { id: "card-detail-2", kind: "page", title: "硬件参数详情页", x: 1200, y: 120 },
+        ],
+        workbenchEdges: [
+          ...prevEdges,
+          { id: "edge-home-to-detail", source: "card-web-2", target: "card-detail-2" },
+        ],
+      },
+      base: snapBeforeDetail.state,
+      expectedRevision: snapBeforeDetail.revision,
+    });
+
+    const detailRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "生成该产品的参数详情页",
+        format: "html",
+        outputPath: "outputs/pages/canvas-web-detail-2.html",
+        projectId,
+        cardId: "card-detail-2",
+      }),
+    });
+    expect(detailRes.status).toBe(202);
+    const { job: jobDetail } = (await detailRes.json()) as { job: { id: string } };
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${jobDetail.id}`,
+      );
+      const body = (await poll.json()) as { job: { status: string } };
+      expect(body.job.status).toBe("succeeded");
+    });
+
+    const snapAfterDetail = await canvasStore.getCanvasState(
+      `${ACTOR_A.spaceId}::chief`,
+      projectId,
+    );
+    const detailEdges = (snapAfterDetail.state.workbenchEdges ?? []) as Array<{
+      source: string;
+      target: string;
+    }>;
+    expect(detailEdges).toContainEqual(
+      expect.objectContaining({ source: ds2Node!.id, target: "card-detail-2" }),
+    );
+    // Prompt sent to generator MUST include DS2's name/tokens via 2-hop inheritance
+    const detailPromptText = runPersonalAssetPrompt.mock.calls.at(-1)?.[1] ?? "";
+    expect(detailPromptText).toContain(secondDs.name);
+
+    // 0ms-debounce path: brand-new card NOT yet persisted in canvas-state.json passes upstreamCardIds: ["card-web-2"]
+    // and MUST still inherit DS2 and link `ds2Node -> card-pricing-unsaved`.
+    const pricingRes = await app.request("/api/loom/agents/chief/canvas/generate-artifact/jobs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        prompt: "生成配套定价页",
+        format: "html",
+        outputPath: "outputs/pages/canvas-web-pricing-2.html",
+        projectId,
+        cardId: "card-pricing-unsaved",
+        upstreamCardIds: ["card-web-2"],
+      }),
+    });
+    expect(pricingRes.status).toBe(202);
+    const { job: jobPricing } = (await pricingRes.json()) as { job: { id: string } };
+    await vi.waitFor(async () => {
+      const poll = await app.request(
+        `/api/loom/agents/chief/canvas/generate-artifact/jobs/${jobPricing.id}`,
+      );
+      const body = (await poll.json()) as { job: { status: string } };
+      expect(body.job.status).toBe("succeeded");
+    });
+    const snapAfterPricing = await canvasStore.getCanvasState(
+      `${ACTOR_A.spaceId}::chief`,
+      projectId,
+    );
+    const pricingEdges = (snapAfterPricing.state.workbenchEdges ?? []) as Array<{
+      source: string;
+      target: string;
+    }>;
+    expect(pricingEdges).toContainEqual(
+      expect.objectContaining({ source: ds2Node!.id, target: "card-pricing-unsaved" }),
+    );
+    const pricingPromptText = runPersonalAssetPrompt.mock.calls.at(-1)?.[1] ?? "";
+    expect(pricingPromptText).toContain(secondDs.name);
   });
 
   it("runs through the shared streaming kernel with live streamHtml, concurrent image slots, immediate v1 completion, and non-blocking async polish", async () => {
