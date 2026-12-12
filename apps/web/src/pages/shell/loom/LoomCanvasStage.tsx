@@ -1,5 +1,15 @@
-import { msg, t as translate } from "@lingui/core/macro";
-import { useLingui } from "@lingui/react/macro";
+import type { CanvasTableData } from "@designpod/canvas-contracts";
+import { isBinarySpreadsheetFile, isSpreadsheetFile } from "@designpod/canvas-contracts";
+import type {
+  LoomPersonalAsset,
+  LoomPersonalAssetAnalysisKind,
+  LoomPersonalAssetKind,
+} from "@designpod/canvas-contracts/ipc";
+import {
+  classifyLibraryModality,
+  classifyLibrarySubkind,
+  resolvePersonalAssetBotId,
+} from "@designpod/canvas-contracts/library";
 import type {
   LoomAgentTaskDisplay,
   LoomArtifactResource,
@@ -40,18 +50,6 @@ import {
   extractReadableCanvasAttachmentText,
   onLoomCanvasEvent,
 } from "@designpod/canvas-workbench";
-import type { CanvasTableData } from "@designpod/canvas-contracts";
-import { isBinarySpreadsheetFile, isSpreadsheetFile } from "@designpod/canvas-contracts";
-import type {
-  LoomPersonalAsset,
-  LoomPersonalAssetAnalysisKind,
-  LoomPersonalAssetKind,
-} from "@designpod/canvas-contracts/ipc";
-import {
-  classifyLibraryModality,
-  classifyLibrarySubkind,
-  resolvePersonalAssetBotId,
-} from "@designpod/canvas-contracts/library";
 import type { Bot, ThreadMessage } from "@designpod/contracts";
 import { bestEffort } from "@designpod/logging/best-effort";
 import {
@@ -61,6 +59,8 @@ import {
   Switch,
   toast,
 } from "@designpod/ui-web";
+import { msg, t as translate } from "@lingui/core/macro";
+import { useLingui } from "@lingui/react/macro";
 import {
   Film as Clapperboard,
   Eye,
@@ -3384,10 +3384,9 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                     <div className="rk-scroll flex flex-1 flex-col overflow-hidden bg-card px-8 pt-8 pb-44">
                       <div className="mx-auto flex min-h-0 w-full max-w-[780px] flex-1 flex-col">
                         <div className="mb-3 flex shrink-0 items-center justify-between border-b border-border pb-2.5 text-label font-medium text-muted-foreground">
-                          <span>Markdown 源码（可直接编辑）</span>
+                          <span>{t`Markdown source (editable)`}</span>
                           <span className="tabular-nums">
-                            {tab.content ? tab.content.split(/\r?\n/).length : 0} 行 ·{" "}
-                            {tab.content.length} 字符
+                            {t`${tab.content ? tab.content.split(/\r?\n/).length : 0} lines · ${tab.content.length} chars`}
                           </span>
                         </div>
                         <textarea

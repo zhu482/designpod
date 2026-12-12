@@ -2532,6 +2532,35 @@
   backdrop-filter: blur(3px);
 }
 
+:root[data-theme="dark"] .loom-insp-action-btn,
+.dark .loom-insp-action-btn {
+  background: rgba(28, 29, 34, 0.92);
+  color: #f3f4f6;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="dark"] .loom-insp-action-btn:hover,
+.dark .loom-insp-action-btn:hover {
+  background: #2a2c33;
+}
+
+:root[data-theme="dark"] .loom-insp-action-btn.is-primary,
+.dark .loom-insp-action-btn.is-primary {
+  background: #f3f4f6;
+  color: #141518;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+:root[data-theme="dark"] .loom-insp-action-btn.is-primary:hover,
+.dark .loom-insp-action-btn.is-primary:hover {
+  background: #ffffff;
+}
+
+:root[data-theme="dark"] .loom-insp-card-busy,
+.dark .loom-insp-card-busy {
+  background: rgba(18, 19, 22, 0.65);
+}
+
 .loom-insp-card-caption {
   padding: 5px 7px 6px;
 }

@@ -362,6 +362,12 @@ msgstr "{0} KB"
 msgid "{0} left"
 msgstr "{0} left"
 
+#. placeholder {0}: tab.content ? tab.content.split(/\r?\n/).length : 0
+#. placeholder {1}: tab.content.length
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "{0} lines · {1} chars"
+msgstr "{0} lines · {1} chars"
+
 #. placeholder {0}: selectedNodeEdges.length
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "{0} linked"
@@ -1325,6 +1331,10 @@ msgstr "1 space"
 msgid "1:1 · Square"
 msgstr "1:1 · Square"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "1. Open Security"
+msgstr "1. Open Security"
+
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "100+ professional-grade fonts, all free for personal and commercial use."
 msgstr "100+ professional-grade fonts, all free for personal and commercial use."
@@ -1365,6 +1375,10 @@ msgstr "1K Standard"
 msgid "1st"
 msgstr "1st"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "2. Select scopes"
+msgstr "2. Select scopes"
+
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "200+ animated hero shader backgrounds with code, video, and static references."
 msgstr "200+ animated hero shader backgrounds with code, video, and static references."
@@ -1392,6 +1406,10 @@ msgstr "3 hours"
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "3:4 · Vertical"
 msgstr "3:4 · Vertical"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "3. Copy token"
+msgstr "3. Copy token"
 
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "30 days"
@@ -2529,6 +2547,10 @@ msgstr "Allow bots to control browsers and desktop apps when instructed"
 msgid "Allow cross-space bot communication"
 msgstr "Allow cross-space bot communication"
 
+#: apps/web/src/lib/calls/dictation.ts
+msgid "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
+msgstr "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
+
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Allow in this space"
 msgstr "Allow in this space"
@@ -2536,10 +2558,6 @@ msgstr "Allow in this space"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Allow once"
 msgstr "Allow once"
-
-#: apps/web/src/lib/calls/dictation.ts
-msgid "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
-msgstr "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Allow using my computer during execution"
@@ -3465,6 +3483,7 @@ msgstr "B2B"
 
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
 #: apps/web/src/components/settings/SettingsPageHeader.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
@@ -4092,6 +4111,7 @@ msgstr "Can't read images"
 #: apps/web/src/components/messages/markdown-link-prompt.tsx
 #: apps/web/src/components/pages/PageAppButton.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
 #: apps/web/src/components/spaces/JoinTeamDialog.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
@@ -4891,6 +4911,10 @@ msgstr "Click avatar"
 msgid "Click below to start a chat with your assistant and describe the workflow you want saved as a skill."
 msgstr "Click below to start a chat with your assistant and describe the workflow you want saved as a skill."
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click Copy this token to copy the full figd_ token, then paste it into the box below."
+msgstr "Click Copy this token to copy the full figd_ token, then paste it into the box below."
+
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "Click Download above to get the original file"
 msgstr "Click Download above to get the original file"
@@ -4941,6 +4965,14 @@ msgstr "Click to reset to 100%"
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Click to zoom: {0}"
 msgstr "Click to zoom: {0}"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
+msgstr "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Clicked Generate new token, next"
+msgstr "Clicked Generate new token, next"
 
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
@@ -5405,6 +5437,10 @@ msgstr "Condition watcher enabled — checks run automatically on the watch inte
 msgid "Configure"
 msgstr "Configure"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Configure a read-only token so pasted Figma frames and links match the original."
+msgstr "Configure a read-only token so pasted Figma frames and links match the original."
+
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Configure AI models"
 msgstr "Configure AI models"
@@ -5532,6 +5568,7 @@ msgstr "Confirmed styles and rules below are automatically applied when generati
 #: apps/web/src/pages/model-settings/LocalModelDiscoverySection.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -5567,6 +5604,10 @@ msgstr "Connect {shortLabel}"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Connect 400+ models with one account via OAuth"
 msgstr "Connect 400+ models with one account via OAuth"
+
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Connect a Figma token so pasted frames and links look exactly like Figma."
+msgstr "Connect a Figma token so pasted frames and links look exactly like Figma."
 
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
@@ -5642,6 +5683,11 @@ msgstr "Connect Feishu, DingTalk, WeCom, Slack, or Telegram here so workflow not
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Connect Feishu, DingTalk, WeCom, Slack, Telegram or webhooks for workflow notifications."
 msgstr "Connect Feishu, DingTalk, WeCom, Slack, Telegram or webhooks for workflow notifications."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Connect Figma"
+msgstr "Connect Figma"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Connect Figma with a Personal Access Token (Framelink MCP) to read frames, styles, and design tokens on any plan."
@@ -5726,6 +5772,7 @@ msgstr "Connected"
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
 #: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
@@ -5794,6 +5841,7 @@ msgid "Connecting…"
 msgstr "Connecting…"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 msgid "Connection"
 msgstr "Connection"
 
@@ -6391,6 +6439,7 @@ msgid "Could not disable skill"
 msgstr "Could not disable skill"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 msgid "Could not disconnect"
 msgstr "Could not disconnect"
 
@@ -6967,6 +7016,10 @@ msgstr "Could not update the default memory scope"
 #: apps/web/src/components/computers/ComputersUnavailableHint.tsx
 msgid "Could not verify computer setup ({failureMessage}). Fix the connection, then check again."
 msgstr "Could not verify computer setup ({failureMessage}). Fix the connection, then check again."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Could not verify this token"
+msgstr "Could not verify this token"
 
 #: apps/web/src/pages/settings/AppIconPicker.tsx
 msgid "Couldn't change the app icon"
@@ -8301,6 +8354,36 @@ msgstr "Designing page structure and visual style…"
 msgid "Designing webpage…"
 msgstr "Designing webpage…"
 
+#: apps/web/src/components/pages/PublicPageShell.tsx
+#: apps/web/src/pages/auth/Invite.tsx
+#: apps/web/src/pages/auth/JoinOrganization.tsx
+#: apps/web/src/pages/auth/Redeem.tsx
+#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/SharedPage.tsx
+msgid "DesignPod"
+msgstr "DesignPod"
+
+#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
+msgid "DesignPod AI engine module"
+msgstr "DesignPod AI engine module"
+
+#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
+msgid "DesignPod creative studio"
+msgstr "DesignPod creative studio"
+
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
+#: apps/web/src/pages/onboarding/use-onboarding-model.ts
+msgid "DesignPod credits"
+msgstr "DesignPod credits"
+
+#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
+msgid "DesignPod local permissions and privacy protection"
+msgstr "DesignPod local permissions and privacy protection"
+
+#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
+msgid "DesignPod MCP Access"
+msgstr "DesignPod MCP Access"
+
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Designspiration"
@@ -8446,6 +8529,7 @@ msgstr "Discarded"
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
@@ -8477,6 +8561,10 @@ msgstr "Disconnect calendar"
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "Disconnect calendar?"
 msgstr "Disconnect calendar?"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Disconnect Figma?"
+msgstr "Disconnect Figma?"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Disconnect memory provider?"
@@ -10250,9 +10338,24 @@ msgstr "Field path {0}"
 msgid "Fields to compare (optional)"
 msgstr "Fields to compare (optional)"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Figma"
+msgstr "Figma"
+
 #: apps/web/src/pages/Shell.tsx
 msgid "Figma authorization cancelled. You can authorize again anytime."
 msgstr "Figma authorization cancelled. You can authorize again anytime."
+
+#. placeholder {0}: status.accountLabel
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected ({0})."
+msgstr "Figma connected ({0})."
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected."
+msgstr "Figma connected."
 
 #: apps/web/src/pages/Shell.tsx
 msgid "Figma link"
@@ -10262,9 +10365,17 @@ msgstr "Figma link"
 msgid "Figma Link"
 msgstr "Figma Link"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
+msgstr "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
+
 #: apps/web/src/pages/Shell.tsx
 msgid "Figma official MCP connected"
 msgstr "Figma official MCP connected"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma personal access token"
+msgstr "Figma personal access token"
 
 #: apps/web/src/components/messages/AskAssetPicker.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
@@ -10429,6 +10540,12 @@ msgstr "Finishing MCP connection…"
 msgid "Fintech"
 msgstr "Fintech"
 
+#. placeholder {0}: `skill_read({ name: "${skill.name}" })`
+#. placeholder {1}: skill.description || t`None`
+#: apps/web/src/pages/Shell.tsx
+msgid "First call {0} to read the current skill content, then call skill_update to modify and save per my request. Current description: {1}"
+msgstr "First call {0} to read the current skill content, then call skill_update to modify and save per my request. Current description: {1}"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Fit to view"
 msgstr "Fit to view"
@@ -10458,6 +10575,10 @@ msgstr "FLUX (BFL)"
 msgid "Focus message"
 msgstr "Focus message"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Focus token input"
+msgstr "Focus token input"
+
 #: apps/web/src/pages/Shell.tsx
 msgid "Focused canvas"
 msgstr "Focused canvas"
@@ -10473,6 +10594,12 @@ msgstr "Follow assistant default"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Follow global default"
 msgstr "Follow global default"
+
+#. placeholder {0}: payload.title
+#. placeholder {1}: payload.categoryLabel ? ` (${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""})` : ""
+#: apps/web/src/pages/Shell.tsx
+msgid "Follow the specification of skill \"{0}\"{1} for this task:"
+msgstr "Follow the specification of skill \"{0}\"{1} for this task:"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowModelPopover.tsx
 msgid "Follow workspace"
@@ -10756,6 +10883,10 @@ msgstr "Generate Whiteboard"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Generated Pages & Hosted Sites"
 msgstr "Generated Pages & Hosted Sites"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Generated token, next"
+msgstr "Generated token, next"
 
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Generating image…"
@@ -12968,6 +13099,10 @@ msgstr "Mark as Unread"
 msgid "Markdown source"
 msgstr "Markdown source"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Markdown source (editable)"
+msgstr "Markdown source (editable)"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Markdown table"
 msgstr "Markdown table"
@@ -14628,6 +14763,7 @@ msgstr "Node output copied"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/components/messages/ToolQuestionCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: apps/web/src/pages/Shell.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 #: packages/i18n/src/routine-approval.ts
 msgid "None"
@@ -14660,6 +14796,7 @@ msgid "Not connected"
 msgstr "Not connected"
 
 #: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 #: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Not connected"
@@ -14873,10 +15010,6 @@ msgstr "OAuth setup needed"
 #: apps/web/src/pages/shell/loom/LoomScreenshotOverlay.tsx
 msgid "Obsidian"
 msgstr "Obsidian"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "DesignPod MCP Access"
-msgstr "DesignPod MCP Access"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "of each month"
@@ -15122,32 +15255,6 @@ msgstr "Open chat with {0}"
 msgid "Open computer settings"
 msgstr "Open computer settings"
 
-#: apps/web/src/components/pages/PublicPageShell.tsx
-#: apps/web/src/pages/auth/Invite.tsx
-#: apps/web/src/pages/auth/JoinOrganization.tsx
-#: apps/web/src/pages/auth/Redeem.tsx
-#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
-#: apps/web/src/pages/SharedPage.tsx
-msgid "DesignPod"
-msgstr "DesignPod"
-
-#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "DesignPod AI engine module"
-msgstr "DesignPod AI engine module"
-
-#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "DesignPod creative studio"
-msgstr "DesignPod creative studio"
-
-#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "DesignPod credits"
-msgstr "DesignPod credits"
-
-#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "DesignPod local permissions and privacy protection"
-msgstr "DesignPod local permissions and privacy protection"
-
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Open directly in default browser"
 msgstr "Open directly in default browser"
@@ -15159,6 +15266,10 @@ msgstr "Open dock now"
 #: apps/web/src/components/messages/markdown-link-prompt.tsx
 msgid "Open external link?"
 msgstr "Open external link?"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Open Figma"
+msgstr "Open Figma"
 
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Open in full window"
@@ -15667,6 +15778,14 @@ msgstr "Paste DESIGN.md content"
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Paste DESIGN.md following v2.4 / standard YAML spec…"
 msgstr "Paste DESIGN.md following v2.4 / standard YAML spec…"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Paste Figma frames and links onto the canvas exactly as they look in Figma."
+msgstr "Paste Figma frames and links onto the canvas exactly as they look in Figma."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste Figma Token"
+msgstr "Paste Figma Token"
 
 #: apps/web/src/components/spaces/JoinTeamDialog.tsx
 msgid "Paste invite link (e.g. http://.../join/...)"
@@ -16619,6 +16738,10 @@ msgstr "Read replies aloud"
 msgid "Read team brainstorm boards, sticky notes, and user flows to turn diagrams into designs."
 msgstr "Read team brainstorm boards, sticky notes, and user flows to turn diagrams into designs."
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Read-only access, stored encrypted locally"
+msgstr "Read-only access, stored encrypted locally"
+
 #: apps/web/src/pages/shell/chat/transcript.tsx
 msgid "Reading context…"
 msgstr "Reading context…"
@@ -16928,6 +17051,11 @@ msgstr "Reference assets above"
 #: apps/web/src/pages/shell/loom/LoomWorkflowAssetCard.tsx
 msgid "Reference assets above (@)"
 msgstr "Reference assets above (@)"
+
+#. placeholder {0}: payload.prompt
+#: apps/web/src/pages/Shell.tsx
+msgid "Reference direction: {0}"
+msgstr "Reference direction: {0}"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Reference grid"
@@ -17355,6 +17483,10 @@ msgstr "Replace fallback {displayLabel}"
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "Replace key"
 msgstr "Replace key"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Replace token"
+msgstr "Replace token"
 
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
@@ -17987,6 +18119,10 @@ msgstr "Save access"
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
 msgid "Save advanced settings"
 msgstr "Save advanced settings"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Save and connect"
+msgstr "Save and connect"
 
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Save and sign in"
@@ -19170,6 +19306,10 @@ msgstr "Server Connection"
 msgid "Server name"
 msgstr "Server name"
 
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Server token"
+msgstr "Server token"
+
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -19225,6 +19365,10 @@ msgstr "Set as default"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Set as default chat model"
 msgstr "Set as default chat model"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
+msgstr "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
 msgid "Set maximum loop retries allowed"
@@ -19487,6 +19631,10 @@ msgstr "Showing all {0} web inspiration items"
 msgid "Shown in the top-left corner and the workspace switcher menu."
 msgstr "Shown in the top-left corner and the workspace switcher menu."
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Shown only once"
+msgstr "Shown only once"
+
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Shrink into a thin edge strip when idle and slide out on hover or bot activity."
 msgstr "Shrink into a thin edge strip when idle and slide out on hover or bot activity."
@@ -19738,6 +19886,10 @@ msgstr "Skill failed to load · {name}"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Skill scope switcher"
 msgstr "Skill scope switcher"
+
+#: apps/web/src/pages/Shell.tsx
+msgid "Skill specification reference:"
+msgstr "Skill specification reference:"
 
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -20152,6 +20304,10 @@ msgstr "Starting local creative studio…"
 #: apps/web/src/lib/chat/roster-status.ts
 msgid "Starting…"
 msgstr "Starting…"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Starts with figd_"
+msgstr "Starts with figd_"
 
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Startup & Window"
@@ -21444,6 +21600,10 @@ msgstr "Toggle sidebar"
 msgid "Token"
 msgstr "Token"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Token setup steps"
+msgstr "Token setup steps"
+
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Tokens"
 msgstr "Tokens"
@@ -21983,6 +22143,10 @@ msgstr "Update · v{0}"
 msgid "Update CLI"
 msgstr "Update CLI"
 
+#: apps/web/src/lib/integrations/meeting-calendar-connect.ts
+msgid "Update DesignPod to connect your calendar from the desktop app."
+msgstr "Update DesignPod to connect your calendar from the desktop app."
+
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Update failed"
 msgstr "Update failed"
@@ -21998,10 +22162,6 @@ msgstr "Update from {name}: {text}"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Update instructions?"
 msgstr "Update instructions?"
-
-#: apps/web/src/lib/integrations/meeting-calendar-connect.ts
-msgid "Update DesignPod to connect your calendar from the desktop app."
-msgstr "Update DesignPod to connect your calendar from the desktop app."
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
 msgid "Update or arrange current canvas cards"
@@ -22345,6 +22505,10 @@ msgstr "Using skill · {name}"
 msgid "v{0} · Ready (no login required)"
 msgstr "v{0} · Ready (no login required)"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Valid format"
+msgstr "Valid format"
+
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -22400,6 +22564,7 @@ msgstr "Verifying & saving…"
 msgid "Verifying installation…"
 msgstr "Verifying installation…"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Verifying…"
 msgstr "Verifying…"
@@ -23036,6 +23201,10 @@ msgstr "Who can start it"
 msgid "With Audio"
 msgstr "With Audio"
 
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Without a token, pasted frames are rebuilt locally and links stay as links."
+msgstr "Without a token, pasted frames are rebuilt locally and links stay as links."
+
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 msgid "Woke"
 msgstr "Woke"
@@ -23472,191 +23641,3 @@ msgstr "Zoom in: {0}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Zoom out"
 msgstr "Zoom out"
-
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Figma"
-msgstr "Figma"
-
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Connect a Figma token so pasted frames and links look exactly like Figma."
-msgstr "Connect a Figma token so pasted frames and links look exactly like Figma."
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Server token"
-msgstr "Server token"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Without a token, pasted frames are rebuilt locally and links stay as links."
-msgstr "Without a token, pasted frames are rebuilt locally and links stay as links."
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Replace token"
-msgstr "Replace token"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Connect Figma"
-msgstr "Connect Figma"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "What connecting unlocks"
-msgstr "What connecting unlocks"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Pixel-exact frame paste"
-msgstr "Pixel-exact frame paste"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Copy a frame in Figma and paste it on the canvas. Figma renders it, so text wrapping, icons, masks and effects match the original."
-msgstr "Copy a frame in Figma and paste it on the canvas. Figma renders it, so text wrapping, icons, masks and effects match the original."
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Paste Figma links"
-msgstr "Paste Figma links"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Paste a Figma design link to place that frame on the canvas. Links without a node use the first frame of the file."
-msgstr "Paste a Figma design link to place that frame on the canvas. Links without a node use the first frame of the file."
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Design tokens for AI"
-msgstr "Design tokens for AI"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Colors, type, spacing and layout come from Figma directly, so DESIGN.md and AI generations follow the real file."
-msgstr "Colors, type, spacing and layout come from Figma directly, so DESIGN.md and AI generations follow the real file."
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Limits"
-msgstr "Limits"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Figma limits how often a token can render files, and view-only seats get fewer requests. Unchanged frames are served from a local cache, and if Figma is unreachable the paste falls back to the local renderer."
-msgstr "Figma limits how often a token can render files, and view-only seats get fewer requests. Unchanged frames are served from a local cache, and if Figma is unreachable the paste falls back to the local renderer."
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Disconnect Figma?"
-msgstr "Disconnect Figma?"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
-msgstr "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Paste frames and Figma links exactly as they look in Figma. Takes about a minute."
-msgstr "Paste frames and Figma links exactly as they look in Figma. Takes about a minute."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Open Figma settings"
-msgstr "Open Figma settings"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Sign in to Figma in your browser, then open Settings and choose Security."
-msgstr "Sign in to Figma in your browser, then open Settings and choose Security."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Open Figma"
-msgstr "Open Figma"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Generate a personal access token"
-msgstr "Generate a personal access token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Under Personal access tokens, click Generate new token. Read access to file content is enough. Copy the token right away, Figma only shows it once."
-msgstr "Under Personal access tokens, click Generate new token. Read access to file content is enough. Copy the token right away, Figma only shows it once."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Paste it here"
-msgstr "Paste it here"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Figma personal access token"
-msgstr "Figma personal access token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Could not verify this token"
-msgstr "Could not verify this token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "We check the token with Figma before saving it and store it encrypted."
-msgstr "We check the token with Figma before saving it and store it encrypted."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Save and connect"
-msgstr "Save and connect"
-
-#: apps/web/src/pages/onboarding/apps-step.tsx
-msgid "Paste Figma frames and links onto the canvas exactly as they look in Figma."
-msgstr "Paste Figma frames and links onto the canvas exactly as they look in Figma."
-
-#: apps/web/src/pages/onboarding/apps-step.tsx
-msgid "Figma connected ({0})."
-msgstr "Figma connected ({0})."
-
-#: apps/web/src/pages/onboarding/apps-step.tsx
-msgid "Figma connected."
-msgstr "Figma connected."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Shown only once"
-msgstr "Shown only once"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "1. Open Security"
-msgstr "1. Open Security"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "2. Select scopes"
-msgstr "2. Select scopes"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "3. Copy token"
-msgstr "3. Copy token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Configure a read-only token so pasted Figma frames and links match the original."
-msgstr "Configure a read-only token so pasted Figma frames and links match the original."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Token setup steps"
-msgstr "Token setup steps"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
-msgstr "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
-msgstr "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Click Copy this token to copy the full figd_ token, then paste it into the box below."
-msgstr "Click Copy this token to copy the full figd_ token, then paste it into the box below."
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Paste Figma Token"
-msgstr "Paste Figma Token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Valid format"
-msgstr "Valid format"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Starts with figd_"
-msgstr "Starts with figd_"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Read-only access, stored encrypted locally"
-msgstr "Read-only access, stored encrypted locally"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Clicked Generate new token, next"
-msgstr "Clicked Generate new token, next"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Generated token, next"
-msgstr "Generated token, next"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Focus token input"
-msgstr "Focus token input"

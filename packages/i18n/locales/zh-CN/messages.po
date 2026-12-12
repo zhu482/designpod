@@ -362,6 +362,12 @@ msgstr "{0} KB"
 msgid "{0} left"
 msgstr "剩余 {0}"
 
+#. placeholder {0}: tab.content ? tab.content.split(/\r?\n/).length : 0
+#. placeholder {1}: tab.content.length
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "{0} lines · {1} chars"
+msgstr "{0} 行 · {1} 字符"
+
 #. placeholder {0}: selectedNodeEdges.length
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "{0} linked"
@@ -963,7 +969,7 @@ msgstr "{provider}响应超时。请重试。"
 
 #: apps/web/src/lib/loom/media-model-options.ts
 msgid "{providerLabel} custom model"
-msgstr ""
+msgstr "{providerLabel} 自定义模型"
 
 #: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 msgid "{rangeText} · {turnCount} turns"
@@ -1325,6 +1331,10 @@ msgstr "1 个空间"
 msgid "1:1 · Square"
 msgstr "1:1 · 方形"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "1. Open Security"
+msgstr "1. 打开安全设置"
+
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "100+ professional-grade fonts, all free for personal and commercial use."
 msgstr "100+ 专业级字体，个人与商用均免费。"
@@ -1365,6 +1375,10 @@ msgstr "1K 标准"
 msgid "1st"
 msgstr "1 日"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "2. Select scopes"
+msgstr "2. 勾选只读权限"
+
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "200+ animated hero shader backgrounds with code, video, and static references."
 msgstr "200+ 动态首屏着色器背景，含代码、视频及静态参考。"
@@ -1392,6 +1406,10 @@ msgstr "3 小时"
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "3:4 · Vertical"
 msgstr "3:4 · 竖版"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "3. Copy token"
+msgstr "3. 复制令牌"
 
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "30 days"
@@ -2465,7 +2483,7 @@ msgstr "全部技能"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "All Slides"
-msgstr ""
+msgstr "全部单页"
 
 #: apps/web/src/pages/shell/loom/LoomDailyReportView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -2529,6 +2547,10 @@ msgstr "允许助手在指令下控制浏览器和桌面应用"
 msgid "Allow cross-space bot communication"
 msgstr "允许跨空间 Bot 通信"
 
+#: apps/web/src/lib/calls/dictation.ts
+msgid "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
+msgstr "请在系统设置中允许 DesignPod 使用语音识别和麦克风。"
+
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Allow in this space"
 msgstr "在此空间允许"
@@ -2536,10 +2558,6 @@ msgstr "在此空间允许"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Allow once"
 msgstr "允许一次"
-
-#: apps/web/src/lib/calls/dictation.ts
-msgid "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
-msgstr "请在系统设置中允许 DesignPod 使用语音识别和麦克风。"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Allow using my computer during execution"
@@ -2898,7 +2916,7 @@ msgstr "架构与流程图"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Architecture & Process"
-msgstr ""
+msgstr "架构与流程"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Architecture & Spatial"
@@ -2920,7 +2938,7 @@ msgstr "已归档"
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Are.na"
-msgstr ""
+msgstr "Are.na"
 
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Arguments"
@@ -3465,6 +3483,7 @@ msgstr "B 端"
 
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
 #: apps/web/src/components/settings/SettingsPageHeader.tsx
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/auth/AdminPage.tsx
@@ -3693,7 +3712,7 @@ msgstr "正文文本"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Bold Brand"
-msgstr ""
+msgstr "先锋品牌"
 
 #: apps/web/src/pages/shell/computers/use-computer-controls.tsx
 #: packages/i18n/src/computer-preview.ts
@@ -4092,6 +4111,7 @@ msgstr "无法读取图像"
 #: apps/web/src/components/messages/markdown-link-prompt.tsx
 #: apps/web/src/components/pages/PageAppButton.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
 #: apps/web/src/components/spaces/JoinTeamDialog.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
@@ -4891,6 +4911,10 @@ msgstr "点击头像"
 msgid "Click below to start a chat with your assistant and describe the workflow you want saved as a skill."
 msgstr "点击下方开始与助手对话，描述你想保存为技能的工作流。"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click Copy this token to copy the full figd_ token, then paste it into the box below."
+msgstr "点击 Copy this token 复制整串 figd_ 令牌，粘贴到下方输入框"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "Click Download above to get the original file"
 msgstr "点击上方「下载」获取原文件"
@@ -4941,6 +4965,14 @@ msgstr "点击重置为 100%"
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Click to zoom: {0}"
 msgstr "点击缩放：{0}"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
+msgstr "在 Figma 点左上角头像 → Settings → Security，点击蓝色 Generate new token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Clicked Generate new token, next"
+msgstr "已点击 Generate new token，下一步"
 
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
@@ -5280,7 +5312,7 @@ msgstr "紧凑实用密度"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Comparison & Matrix"
-msgstr ""
+msgstr "对比与矩阵"
 
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Compatible /v1/audio/generations or custom music relay API"
@@ -5404,6 +5436,10 @@ msgstr "已开启条件监听——将按监听间隔自动检查，无需额外
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Configure"
 msgstr "配置"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Configure a read-only token so pasted Figma frames and links match the original."
+msgstr "配置只读令牌后，画布里的 Figma 画板与链接可 100% 还原原稿"
 
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Configure AI models"
@@ -5532,6 +5568,7 @@ msgstr "下方已确认的风格与规则将在生成图片和文案时自动生
 #: apps/web/src/pages/model-settings/LocalModelDiscoverySection.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -5567,6 +5604,10 @@ msgstr "连接 {shortLabel}"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Connect 400+ models with one account via OAuth"
 msgstr "通过 OAuth 登录一个账号，即可接入 400+ 模型"
+
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Connect a Figma token so pasted frames and links look exactly like Figma."
+msgstr "连接 Figma Token，让粘贴到画布的画板和设计链接与 Figma 100% 一致。"
 
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
@@ -5642,6 +5683,11 @@ msgstr "在此连接飞书、钉钉、企业微信、Slack 或 Telegram，让工
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Connect Feishu, DingTalk, WeCom, Slack, Telegram or webhooks for workflow notifications."
 msgstr "连接飞书、钉钉、企业微信、Slack、Telegram 或 Webhook 以接收工作流通知。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Connect Figma"
+msgstr "连接 Figma"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Connect Figma with a Personal Access Token (Framelink MCP) to read frames, styles, and design tokens on any plan."
@@ -5726,6 +5772,7 @@ msgstr "已连接"
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
 #: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
@@ -5794,6 +5841,7 @@ msgid "Connecting…"
 msgstr "正在连接…"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 msgid "Connection"
 msgstr "连接"
 
@@ -5866,7 +5914,7 @@ msgstr "包含可运行的代码"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Contemporary Editorial"
-msgstr ""
+msgstr "当代编辑社论"
 
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -6148,7 +6196,7 @@ msgstr "核心"
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Cosmos"
-msgstr ""
+msgstr "Cosmos"
 
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Cost"
@@ -6391,6 +6439,7 @@ msgid "Could not disable skill"
 msgstr "无法停用技能"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 msgid "Could not disconnect"
 msgstr "无法断开连接"
 
@@ -6968,6 +7017,10 @@ msgstr "无法更新默认记忆范围"
 msgid "Could not verify computer setup ({failureMessage}). Fix the connection, then check again."
 msgstr "无法确认电脑是否就绪（{failureMessage}）。请修复连接后再检查一次。"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Could not verify this token"
+msgstr "无法验证该 Token"
+
 #: apps/web/src/pages/settings/AppIconPicker.tsx
 msgid "Couldn't change the app icon"
 msgstr "无法更改应用图标"
@@ -7032,7 +7085,7 @@ msgstr "国家/地区"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Cover & Section"
-msgstr ""
+msgstr "封面与章节"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Covers & Social Banners"
@@ -7231,7 +7284,7 @@ msgstr "文化内容"
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Curated"
-msgstr ""
+msgstr "精选"
 
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "Curated AI visual prompt library for quick composition and style keywords."
@@ -7514,7 +7567,7 @@ msgstr "数据"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Data Charts"
-msgstr ""
+msgstr "数据图表"
 
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Data table"
@@ -8069,7 +8122,7 @@ msgstr "描述对所选元素的修改需求…"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Describe changes for the selected excerpt…"
-msgstr ""
+msgstr "描述你希望修改选中段落的方式…"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Describe changes for the selected section…"
@@ -8301,10 +8354,40 @@ msgstr "正在设计页面结构与视觉风格…"
 msgid "Designing webpage…"
 msgstr "正在设计网页…"
 
+#: apps/web/src/components/pages/PublicPageShell.tsx
+#: apps/web/src/pages/auth/Invite.tsx
+#: apps/web/src/pages/auth/JoinOrganization.tsx
+#: apps/web/src/pages/auth/Redeem.tsx
+#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
+#: apps/web/src/pages/SharedPage.tsx
+msgid "DesignPod"
+msgstr "DesignPod"
+
+#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
+msgid "DesignPod AI engine module"
+msgstr "DesignPod AI 引擎模块"
+
+#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
+msgid "DesignPod creative studio"
+msgstr "DesignPod 创作工作室"
+
+#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
+#: apps/web/src/pages/onboarding/use-onboarding-model.ts
+msgid "DesignPod credits"
+msgstr "DesignPod 额度"
+
+#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
+msgid "DesignPod local permissions and privacy protection"
+msgstr "DesignPod 本地权限与隐私保护"
+
+#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
+msgid "DesignPod MCP Access"
+msgstr "DesignPod MCP 接入"
+
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Designspiration"
-msgstr ""
+msgstr "Designspiration"
 
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Desktop app"
@@ -8362,7 +8445,7 @@ msgstr "设备与系统"
 
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 msgid "Diagram"
-msgstr ""
+msgstr "逻辑图"
 
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Dictate"
@@ -8446,6 +8529,7 @@ msgstr "已丢弃"
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
@@ -8477,6 +8561,10 @@ msgstr "断开日历"
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "Disconnect calendar?"
 msgstr "断开日历？"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Disconnect Figma?"
+msgstr "确认断开 Figma？"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Disconnect memory provider?"
@@ -10250,9 +10338,24 @@ msgstr "字段路径 {0}"
 msgid "Fields to compare (optional)"
 msgstr "要比较的字段（可选）"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Figma"
+msgstr "Figma"
+
 #: apps/web/src/pages/Shell.tsx
 msgid "Figma authorization cancelled. You can authorize again anytime."
 msgstr "Figma 授权已取消，可随时重新授权。"
+
+#. placeholder {0}: status.accountLabel
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected ({0})."
+msgstr "已连接 Figma（{0}）。"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected."
+msgstr "已连接 Figma。"
 
 #: apps/web/src/pages/Shell.tsx
 msgid "Figma link"
@@ -10262,9 +10365,17 @@ msgstr "Figma 链接"
 msgid "Figma Link"
 msgstr "Figma 链接"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
+msgstr "当前保存的 Token 已被 Figma 拒绝或失效，请重新生成一个以继续还原设计稿。"
+
 #: apps/web/src/pages/Shell.tsx
 msgid "Figma official MCP connected"
 msgstr "已连接 Figma 官方 MCP"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma personal access token"
+msgstr "Figma 个人访问令牌"
 
 #: apps/web/src/components/messages/AskAssetPicker.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
@@ -10429,6 +10540,12 @@ msgstr "正在完成 MCP 连接…"
 msgid "Fintech"
 msgstr "金融科技"
 
+#. placeholder {0}: `skill_read({ name: "${skill.name}" })`
+#. placeholder {1}: skill.description || t`None`
+#: apps/web/src/pages/Shell.tsx
+msgid "First call {0} to read the current skill content, then call skill_update to modify and save per my request. Current description: {1}"
+msgstr "请先调用 {0} 读取当前技能内容，再按我的要求调用 skill_update 修改并保存。当前描述：{1}"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Fit to view"
 msgstr "适应视图"
@@ -10458,6 +10575,10 @@ msgstr "FLUX (BFL)"
 msgid "Focus message"
 msgstr "聚焦消息框"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Focus token input"
+msgstr "去粘贴令牌"
+
 #: apps/web/src/pages/Shell.tsx
 msgid "Focused canvas"
 msgstr "聚焦画布"
@@ -10473,6 +10594,12 @@ msgstr "跟随助手默认"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Follow global default"
 msgstr "跟随全局默认"
+
+#. placeholder {0}: payload.title
+#. placeholder {1}: payload.categoryLabel ? ` (${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""})` : ""
+#: apps/web/src/pages/Shell.tsx
+msgid "Follow the specification of skill \"{0}\"{1} for this task:"
+msgstr "请按技能「{0}」{1}的规范执行本次任务："
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowModelPopover.tsx
 msgid "Follow workspace"
@@ -10756,6 +10883,10 @@ msgstr "生成白板"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Generated Pages & Hosted Sites"
 msgstr "生成的页面与托管站点"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Generated token, next"
+msgstr "已生成令牌，下一步"
 
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Generating image…"
@@ -12055,7 +12186,7 @@ msgstr "键盘快捷键"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Keynote Minimal"
-msgstr ""
+msgstr "极简发布会"
 
 #: apps/web/src/components/vault/kinds.tsx
 msgid "Keys"
@@ -12076,7 +12207,7 @@ msgstr "知识库"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "KPI & Metrics"
-msgstr ""
+msgstr "指标与数据"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "KPI Metric Cards"
@@ -12519,7 +12650,7 @@ msgstr "正在加载更多灵感…"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Loading more presentations…"
-msgstr ""
+msgstr "正在加载更多演示单页…"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Loading more web inspiration…"
@@ -12548,7 +12679,7 @@ msgstr "正在加载插件…"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Loading presentations…"
-msgstr ""
+msgstr "正在加载演示单页…"
 
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
@@ -12966,7 +13097,11 @@ msgstr "标为未读"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Markdown source"
-msgstr ""
+msgstr "Markdown 源码"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Markdown source (editable)"
+msgstr "Markdown 源码（可直接编辑）"
 
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Markdown table"
@@ -14377,7 +14512,7 @@ msgstr "没有找到匹配的个人技能"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "No matching presentation slides under the current filters."
-msgstr ""
+msgstr "当前筛选条件下没有匹配的演示单页。"
 
 #: apps/web/src/pages/model-settings/providers-section.tsx
 msgid "No matching providers"
@@ -14628,6 +14763,7 @@ msgstr "已复制节点输出"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/components/messages/ToolQuestionCard.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: apps/web/src/pages/Shell.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 #: packages/i18n/src/routine-approval.ts
 msgid "None"
@@ -14660,6 +14796,7 @@ msgid "Not connected"
 msgstr "未连接"
 
 #: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
 #: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Not connected"
@@ -14873,10 +15010,6 @@ msgstr "需要 OAuth 配置"
 #: apps/web/src/pages/shell/loom/LoomScreenshotOverlay.tsx
 msgid "Obsidian"
 msgstr "黑曜石"
-
-#: apps/web/src/components/settings/LoomMcpAccessCard.tsx
-msgid "DesignPod MCP Access"
-msgstr "DesignPod MCP 接入"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "of each month"
@@ -15122,32 +15255,6 @@ msgstr "打开与 {0} 的对话"
 msgid "Open computer settings"
 msgstr "打开电脑设置"
 
-#: apps/web/src/components/pages/PublicPageShell.tsx
-#: apps/web/src/pages/auth/Invite.tsx
-#: apps/web/src/pages/auth/JoinOrganization.tsx
-#: apps/web/src/pages/auth/Redeem.tsx
-#: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
-#: apps/web/src/pages/SharedPage.tsx
-msgid "DesignPod"
-msgstr "DesignPod"
-
-#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "DesignPod AI engine module"
-msgstr "DesignPod AI 引擎模块"
-
-#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "DesignPod creative studio"
-msgstr "DesignPod 创作工作室"
-
-#: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
-#: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "DesignPod credits"
-msgstr "DesignPod 额度"
-
-#: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "DesignPod local permissions and privacy protection"
-msgstr "DesignPod 本地权限与隐私保护"
-
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Open directly in default browser"
 msgstr "直接在默认浏览器中打开"
@@ -15159,6 +15266,10 @@ msgstr "立即打开停靠栏"
 #: apps/web/src/components/messages/markdown-link-prompt.tsx
 msgid "Open external link?"
 msgstr "打开外部链接？"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Open Figma"
+msgstr "打开 Figma"
 
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Open in full window"
@@ -15668,6 +15779,14 @@ msgstr "粘贴 DESIGN.md 内容"
 msgid "Paste DESIGN.md following v2.4 / standard YAML spec…"
 msgstr "按 v2.4 / 标准 YAML 规范粘贴 DESIGN.md…"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Paste Figma frames and links onto the canvas exactly as they look in Figma."
+msgstr "直接把 Figma 画板和设计链接贴到画布，像素级还原原稿。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste Figma Token"
+msgstr "粘贴 Figma Token"
+
 #: apps/web/src/components/spaces/JoinTeamDialog.tsx
 msgid "Paste invite link (e.g. http://.../join/...)"
 msgstr "粘贴邀请链接（例如 http://.../join/...）"
@@ -15885,7 +16004,7 @@ msgstr "已置顶 {0} / {1}"
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Pinterest"
-msgstr ""
+msgstr "Pinterest"
 
 #: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 msgid "Pixso MCP endpoint"
@@ -16054,7 +16173,7 @@ msgstr "专为产品落地页打造的精致动效组件与微交互方案。"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Polishing visual details…"
-msgstr ""
+msgstr "正在精修视觉细节…"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Portfolio"
@@ -16147,7 +16266,7 @@ msgstr "演示文稿"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Presentation filters"
-msgstr ""
+msgstr "演示单页筛选"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
@@ -16158,7 +16277,7 @@ msgstr "演示文稿"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "gallery.channel.presentations"
-msgstr ""
+msgstr "演示文稿"
 
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Preserve authenticated site sessions across chats so you do not have to sign in again."
@@ -16304,7 +16423,7 @@ msgstr "产品 · 产品策略"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Product & Case Study"
-msgstr ""
+msgstr "产品与案例"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Product Landing"
@@ -16531,7 +16650,7 @@ msgstr "无变化时静默"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Quiet Luxury"
-msgstr ""
+msgstr "静奢画册"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Quota Limit Policy"
@@ -16618,6 +16737,10 @@ msgstr "朗读回复"
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Read team brainstorm boards, sticky notes, and user flows to turn diagrams into designs."
 msgstr "读取团队头脑风暴白板、便签梳理与用户流程图，一键转化为页面原型。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Read-only access, stored encrypted locally"
+msgstr "只读权限 · 本地加密保存"
 
 #: apps/web/src/pages/shell/chat/transcript.tsx
 msgid "Reading context…"
@@ -16928,6 +17051,11 @@ msgstr "引用上方素材"
 #: apps/web/src/pages/shell/loom/LoomWorkflowAssetCard.tsx
 msgid "Reference assets above (@)"
 msgstr "引用上方素材 (@)"
+
+#. placeholder {0}: payload.prompt
+#: apps/web/src/pages/Shell.tsx
+msgid "Reference direction: {0}"
+msgstr "参考示例方向：{0}"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Reference grid"
@@ -17356,6 +17484,10 @@ msgstr "替换备选 {displayLabel}"
 msgid "Replace key"
 msgstr "替换密钥"
 
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Replace token"
+msgstr "更换 Token"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -17733,7 +17865,7 @@ msgstr "风险审查"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Roadmap & Timeline"
-msgstr ""
+msgstr "路线图与时间轴"
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Rolled back to version {versionId}"
@@ -17916,7 +18048,7 @@ msgstr "与账户相同"
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Same Energy"
-msgstr ""
+msgstr "Same Energy"
 
 #: apps/web/src/pages/shell/loom/LoomSkillPreviewModal.tsx
 msgid "Sample Prompts & Style Presets"
@@ -17987,6 +18119,10 @@ msgstr "保存访问权限"
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
 msgid "Save advanced settings"
 msgstr "保存高级设置"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Save and connect"
+msgstr "保存并连接"
 
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Save and sign in"
@@ -18117,7 +18253,7 @@ msgstr "已保存"
 #. placeholder {0}: imported.asset.name
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Saved \"{0}\" as Design System"
-msgstr ""
+msgstr "已将「{0}」保存为设计系统"
 
 #. placeholder {0}: detail.name
 #. placeholder {0}: saved.name || targetName
@@ -18241,7 +18377,7 @@ msgstr "已保存。"
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Savee"
-msgstr ""
+msgstr "Savee"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 msgid "Saving image & details…"
@@ -18748,11 +18884,11 @@ msgstr "检索 Slack 频道讨论上下文与设计反馈，并把成品交付�
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Search slides, charts, diagrams, KPI, timelines"
-msgstr ""
+msgstr "搜索单页、图表、架构图、指标、时间轴"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Search slides, charts, diagrams, KPI…"
-msgstr ""
+msgstr "搜索单页、图表、架构图、指标…"
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Search styles, fonts, materials, or tags…"
@@ -19170,6 +19306,10 @@ msgstr "服务器连接"
 msgid "Server name"
 msgstr "服务器名称"
 
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Server token"
+msgstr "服务端 Token"
+
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -19225,6 +19365,10 @@ msgstr "设为默认"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Set as default chat model"
 msgstr "设为默认对话模型"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
+msgstr "有效期建议选 90 days，勾选这两项只读权限后点击 Generate token"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
 msgid "Set maximum loop retries allowed"
@@ -19359,7 +19503,7 @@ msgstr "显示 {0}"
 #. placeholder {0}: overflow.length
 #: apps/web/src/pages/shell/composer/composer-context-strip.tsx
 msgid "Show {0} more context items"
-msgstr ""
+msgstr "展开其余 {0} 项上下文"
 
 #. placeholder {0}: uninstalledList.length
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
@@ -19476,7 +19620,7 @@ msgstr "正在显示全部 {0} 条灵感"
 #. placeholder {0}: items.length
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Showing all {0} presentation slides"
-msgstr ""
+msgstr "已显示全部 {0} 页演示灵感"
 
 #. placeholder {0}: items.length
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -19486,6 +19630,10 @@ msgstr "正在显示全部 {0} 条网页灵感"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Shown in the top-left corner and the workspace switcher menu."
 msgstr "显示在左上角和工作区切换菜单中。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Shown only once"
+msgstr "仅显示一次"
 
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Shrink into a thin edge strip when idle and slide out on hover or bot activity."
@@ -19739,6 +19887,10 @@ msgstr "技能加载失败 · {name}"
 msgid "Skill scope switcher"
 msgstr "技能作用域切换"
 
+#: apps/web/src/pages/Shell.tsx
+msgid "Skill specification reference:"
+msgstr "技能规范参考："
+
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
@@ -19829,7 +19981,7 @@ msgstr "Slack Webhook"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Slide Role"
-msgstr ""
+msgstr "页面角色"
 
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Slide up to lock"
@@ -19848,7 +20000,7 @@ msgstr "幻灯片"
 #. js-lingui-explicit-id
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "gallery.slides.scope.pages"
-msgstr ""
+msgstr "单页"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Slides · {deckTitle} · Slide {slideNumber}/{totalSlides}"
@@ -20153,6 +20305,10 @@ msgstr "正在启动本地创意工作室…"
 msgid "Starting…"
 msgstr "正在开始…"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Starts with figd_"
+msgstr "支持 figd_ 开头令牌"
+
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Startup & Window"
 msgstr "启动与窗口"
@@ -20163,7 +20319,7 @@ msgstr "州/省/地区"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Statement & Closing"
-msgstr ""
+msgstr "观点与收尾"
 
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 msgid "Static screenshot"
@@ -20490,7 +20646,7 @@ msgstr "瑞士网格"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Swiss International"
-msgstr ""
+msgstr "瑞士国际网格"
 
 #. Switches the account's timezone to this device's
 #: apps/web/src/pages/shell/timezone-prompt.tsx
@@ -20749,7 +20905,7 @@ msgstr "Teams 消息"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Technical Schematic"
-msgstr ""
+msgstr "工程蓝图"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Telegram"
@@ -21444,6 +21600,10 @@ msgstr "显示或隐藏侧边栏"
 msgid "Token"
 msgstr "令牌"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Token setup steps"
+msgstr "获取令牌步骤"
+
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Tokens"
 msgstr "Token"
@@ -21983,6 +22143,10 @@ msgstr "更新 · v{0}"
 msgid "Update CLI"
 msgstr "更新 CLI"
 
+#: apps/web/src/lib/integrations/meeting-calendar-connect.ts
+msgid "Update DesignPod to connect your calendar from the desktop app."
+msgstr "请更新 DesignPod，以便从桌面应用连接日历。"
+
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Update failed"
 msgstr "更新失败"
@@ -21998,10 +22162,6 @@ msgstr "来自 {name} 的更新：{text}"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Update instructions?"
 msgstr "更新指令？"
-
-#: apps/web/src/lib/integrations/meeting-calendar-connect.ts
-msgid "Update DesignPod to connect your calendar from the desktop app."
-msgstr "请更新 DesignPod，以便从桌面应用连接日历。"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
 msgid "Update or arrange current canvas cards"
@@ -22345,6 +22505,10 @@ msgstr "正在使用技能 · {name}"
 msgid "v{0} · Ready (no login required)"
 msgstr "v{0} · 已就绪（无需登录）"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Valid format"
+msgstr "格式有效"
+
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -22400,6 +22564,7 @@ msgstr "正在验证并保存…"
 msgid "Verifying installation…"
 msgstr "正在验证安装…"
 
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Verifying…"
 msgstr "正在校验…"
@@ -22479,7 +22644,7 @@ msgstr "查看全部图表与架构图"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "View all presentations"
-msgstr ""
+msgstr "查看全部演示单页"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "View all web inspiration"
@@ -22580,7 +22745,7 @@ msgstr "视觉"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Visual details polished"
-msgstr ""
+msgstr "视觉细节已精修"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Visual Gallery"
@@ -23036,6 +23201,10 @@ msgstr "谁可以启动"
 msgid "With Audio"
 msgstr "含音频"
 
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Without a token, pasted frames are rebuilt locally and links stay as links."
+msgstr "未配置 Token 时，粘贴的画板会走本地离线还原，粘贴的链接仅保留为链接卡片。"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 msgid "Woke"
 msgstr "已唤醒"
@@ -23472,191 +23641,3 @@ msgstr "放大：{0}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Zoom out"
 msgstr "缩小"
-
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Figma"
-msgstr "Figma"
-
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Connect a Figma token so pasted frames and links look exactly like Figma."
-msgstr "连接 Figma Token，让粘贴到画布的画板和设计链接与 Figma 100% 一致。"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Server token"
-msgstr "服务端 Token"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Without a token, pasted frames are rebuilt locally and links stay as links."
-msgstr "未配置 Token 时，粘贴的画板会走本地离线还原，粘贴的链接仅保留为链接卡片。"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Replace token"
-msgstr "更换 Token"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Connect Figma"
-msgstr "连接 Figma"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "What connecting unlocks"
-msgstr "连接后解锁的能力"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Pixel-exact frame paste"
-msgstr "画板像素级还原粘贴"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Copy a frame in Figma and paste it on the canvas. Figma renders it, so text wrapping, icons, masks and effects match the original."
-msgstr "在 Figma 里复制画板直接贴到画布，由 Figma 官方渲染输出，文字换行、图标、蒙版和阴影效果与原稿完全一致。"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Paste Figma links"
-msgstr "直接粘贴 Figma 链接"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Paste a Figma design link to place that frame on the canvas. Links without a node use the first frame of the file."
-msgstr "把 Figma 设计链接直接贴到画布即可渲染为设计卡片；不带节点 ID 的文件链接会自动取第一页的首个画板。"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Design tokens for AI"
-msgstr "AI 读取官方设计规范"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Colors, type, spacing and layout come from Figma directly, so DESIGN.md and AI generations follow the real file."
-msgstr "直接从 Figma 读取真实的色板、字体、间距与 AutoLayout 结构，生成 DESIGN.md 或让 AI 续写页面时更贴合原稿。"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Limits"
-msgstr "额度与兜底说明"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Figma limits how often a token can render files, and view-only seats get fewer requests. Unchanged frames are served from a local cache, and if Figma is unreachable the paste falls back to the local renderer."
-msgstr "Figma 对 Token 调用频率有限制（只读席位额度较少）。未修改的画板会自动命中本地缓存不重复消耗额度；若遇到限流或断网，粘贴会自动无缝降级到本地渲染。"
-
-#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
-msgid "Disconnect Figma?"
-msgstr "确认断开 Figma？"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
-msgstr "当前保存的 Token 已被 Figma 拒绝或失效，请重新生成一个以继续还原设计稿。"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Paste frames and Figma links exactly as they look in Figma. Takes about a minute."
-msgstr "让画布里的 Figma 画板和链接与原稿 100% 一致，整个配置大约只需 1 分钟。"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Open Figma settings"
-msgstr "打开 Figma 账号设置"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Sign in to Figma in your browser, then open Settings and choose Security."
-msgstr "在浏览器登录 Figma 后，进入 Settings（设置）并切换到 Security（安全）标签页。"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Open Figma"
-msgstr "打开 Figma"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Generate a personal access token"
-msgstr "生成个人访问令牌（Token）"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Under Personal access tokens, click Generate new token. Read access to file content is enough. Copy the token right away, Figma only shows it once."
-msgstr "找到 Personal access tokens 区域，点击 Generate new token，勾选文件内容只读权限（file_content:read）即可。生成后请立即复制，Figma 只会显示一次。"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Paste it here"
-msgstr "粘贴到下方并校验保存"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Figma personal access token"
-msgstr "Figma 个人访问令牌"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Could not verify this token"
-msgstr "无法验证该 Token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "We check the token with Figma before saving it and store it encrypted."
-msgstr "保存前会先向 Figma 实时验证有效性，通过后在本地加密保存。"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Save and connect"
-msgstr "保存并连接"
-
-#: apps/web/src/pages/onboarding/apps-step.tsx
-msgid "Paste Figma frames and links onto the canvas exactly as they look in Figma."
-msgstr "直接把 Figma 画板和设计链接贴到画布，像素级还原原稿。"
-
-#: apps/web/src/pages/onboarding/apps-step.tsx
-msgid "Figma connected ({0})."
-msgstr "已连接 Figma（{0}）。"
-
-#: apps/web/src/pages/onboarding/apps-step.tsx
-msgid "Figma connected."
-msgstr "已连接 Figma。"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Shown only once"
-msgstr "仅显示一次"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "1. Open Security"
-msgstr "1. 打开安全设置"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "2. Select scopes"
-msgstr "2. 勾选只读权限"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "3. Copy token"
-msgstr "3. 复制令牌"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Configure a read-only token so pasted Figma frames and links match the original."
-msgstr "配置只读令牌后，画布里的 Figma 画板与链接可 100% 还原原稿"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Token setup steps"
-msgstr "获取令牌步骤"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
-msgstr "在 Figma 点左上角头像 → Settings → Security，点击蓝色 Generate new token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
-msgstr "有效期建议选 90 days，勾选这两项只读权限后点击 Generate token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Click Copy this token to copy the full figd_ token, then paste it into the box below."
-msgstr "点击 Copy this token 复制整串 figd_ 令牌，粘贴到下方输入框"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Paste Figma Token"
-msgstr "粘贴 Figma Token"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Valid format"
-msgstr "格式有效"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Starts with figd_"
-msgstr "支持 figd_ 开头令牌"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Read-only access, stored encrypted locally"
-msgstr "只读权限 · 本地加密保存"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Clicked Generate new token, next"
-msgstr "已点击 Generate new token，下一步"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Generated token, next"
-msgstr "已生成令牌，下一步"
-
-#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
-msgid "Focus token input"
-msgstr "去粘贴令牌"

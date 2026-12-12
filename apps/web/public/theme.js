@@ -11,6 +11,7 @@
   const theme = preference === "system" ? (systemLight ? "light" : "dark") : preference;
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.openbotColorScheme = theme;
+  document.documentElement.classList?.toggle("dark", theme === "dark");
   document.documentElement.style.colorScheme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", theme === "light" ? "#f5f5f7" : "#121316");

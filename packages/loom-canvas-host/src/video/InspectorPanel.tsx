@@ -548,6 +548,7 @@ export const InspectorPanel = React.memo(function InspectorPanel(props: Inspecto
                 min={0}
                 max={100}
                 defaultValue={100}
+                isZh={isZh}
                 onChange={(pct) =>
                   props.onUpdateProject(
                     (prev) => updateClipTransform(prev, clip.id, { opacity: pct / 100 }),
@@ -686,6 +687,7 @@ export const InspectorPanel = React.memo(function InspectorPanel(props: Inspecto
                   min={min}
                   max={max}
                   defaultValue={0}
+                  isZh={isZh}
                   onChange={(val) =>
                     props.onUpdateProject(
                       (prev) => updateClipColor(prev, clip.id, { [key]: val }),
@@ -723,6 +725,7 @@ export const InspectorPanel = React.memo(function InspectorPanel(props: Inspecto
                 min={0}
                 max={200}
                 defaultValue={100}
+                isZh={isZh}
                 onChange={(pct) =>
                   props.onUpdateProject(
                     (prev) => updateClip(prev, clip.id, { volume: pct / 100 }),
@@ -828,6 +831,7 @@ export const InspectorPanel = React.memo(function InspectorPanel(props: Inspecto
                 max={4}
                 step={0.05}
                 defaultValue={1}
+                isZh={isZh}
                 onChange={(r) =>
                   props.onUpdateProject(
                     (prev) =>
@@ -878,6 +882,7 @@ export const InspectorPanel = React.memo(function InspectorPanel(props: Inspecto
                   max={Math.min(3, clip.duration / 2)}
                   step={0.05}
                   defaultValue={0.5}
+                  isZh={isZh}
                   onChange={(transitionInDuration) =>
                     props.onUpdateProject(
                       (prev) => updateClip(prev, clip.id, { transitionInDuration }),
@@ -917,6 +922,7 @@ export const InspectorPanel = React.memo(function InspectorPanel(props: Inspecto
                   max={Math.min(3, clip.duration / 2)}
                   step={0.05}
                   defaultValue={0.5}
+                  isZh={isZh}
                   onChange={(transitionOutDuration) =>
                     props.onUpdateProject(
                       (prev) => updateClip(prev, clip.id, { transitionOutDuration }),

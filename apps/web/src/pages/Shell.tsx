@@ -1,4 +1,3 @@
-import { Trans, useLingui } from "@lingui/react/macro";
 import {
   emitLoomCanvasEvent,
   onLoomCanvasEvent,
@@ -11,6 +10,7 @@ import { chatWoke, liveActivityLine } from "@designpod/core";
 import { bestEffort } from "@designpod/logging/best-effort";
 import { BotAvatar, Button, toast } from "@designpod/ui-web";
 import { useIsMobile } from "@designpod/ui-web/hooks/use-mobile";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Maximize2, PanelBottom, PanelRight, Plus } from "lucide-react";
 import type { Ref, RefObject } from "react";
@@ -1663,9 +1663,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           });
                           focusComposer();
                         }, 60);
-                        toast.success(
-                          t`Switched to chat with "DesignPod Skill Creator" selected`,
-                        );
+                        toast.success(t`Switched to chat with "DesignPod Skill Creator" selected`);
                       },
                       onEditSkillWithAi: (skill) => {
                         setInspirationOpen(false);
@@ -1681,7 +1679,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                             id: `skill-edit:${skill.name}`,
                             kind: "canvas",
                             label: t`Edit skill · ${skill.name.slice(0, 20)}`,
-                            hiddenContext: `请先调用 skill_read({ name: "${skill.name}" }) 读取当前技能内容，再按我的要求调用 skill_update 修改并保存。当前描述：${skill.description || "无"}`,
+                            hiddenContext: t`First call ${`skill_read({ name: "${skill.name}" })`} to read the current skill content, then call skill_update to modify and save per my request. Current description: ${skill.description || t`None`}`,
                           });
                           focusComposer();
                         }, 60);
@@ -1709,7 +1707,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                                 id: `skill-prompt:${payload.name}`,
                                 kind: "canvas",
                                 label: t`Example · ${payload.title.slice(0, 18)}`,
-                                hiddenContext: `参考示例方向：${payload.prompt}`,
+                                hiddenContext: t`Reference direction: ${payload.prompt}`,
                                 suggestedInput: payload.prompt,
                               });
                             }
@@ -1719,9 +1717,11 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                               kind: "canvas",
                               label: t`Skill · ${payload.title.slice(0, 20)}`,
                               hiddenContext: [
-                                `请按技能「${payload.title}」${payload.categoryLabel ? `（${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""}）` : ""}的规范执行本次任务：`,
-                                payload.prompt ? `参考方向：${payload.prompt}` : "",
-                                payload.content ? `\n技能规范参考：\n${payload.content}` : "",
+                                t`Follow the specification of skill "${payload.title}"${payload.categoryLabel ? ` (${payload.categoryLabel}${payload.spec ? ` · ${payload.spec}` : ""})` : ""} for this task:`,
+                                payload.prompt ? t`Reference direction: ${payload.prompt}` : "",
+                                payload.content
+                                  ? `\n${t`Skill specification reference:`}\n${payload.content}`
+                                  : "",
                               ]
                                 .filter(Boolean)
                                 .join("\n"),

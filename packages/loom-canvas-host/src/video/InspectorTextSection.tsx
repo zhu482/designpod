@@ -145,6 +145,7 @@ export function RangeField({
   max,
   step = 1,
   defaultValue,
+  isZh = true,
   onChange,
 }: {
   label: string;
@@ -154,6 +155,7 @@ export function RangeField({
   max: number;
   step?: number;
   defaultValue?: number;
+  isZh?: boolean;
   onChange: (next: number) => void;
 }) {
   const [editing, setEditing] = React.useState(false);
@@ -175,7 +177,7 @@ export function RangeField({
           <button
             type="button"
             className="loom-vs-field-label-btn"
-            title="双击复位默认值"
+            title={isZh ? "双击复位默认值" : "Double-click to reset"}
             onDoubleClick={() => onChange(clampNumber(defaultValue, min, max))}
           >
             {label}
@@ -206,7 +208,7 @@ export function RangeField({
           <button
             type="button"
             className="loom-vs-field-val-btn"
-            title="点击输入精确数值"
+            title={isZh ? "点击输入精确数值" : "Click to enter value"}
             onClick={() => {
               setDraft(String(Number.isInteger(value) ? value : Number(value.toFixed(1))));
               setEditing(true);
@@ -301,6 +303,7 @@ export function InspectorTextSection({
           min={14}
           max={160}
           defaultValue={56}
+          isZh={isZh}
           onChange={(fontSize) =>
             onUpdateProject(
               (prev) => updateClipText(prev, clip.id, { fontSize }),
@@ -318,7 +321,21 @@ export function InspectorTextSection({
                 onUpdateProject((prev) => updateClipText(prev, clip.id, { fontWeight: w }))
               }
             >
-              {w === 400 ? "细" : w === 500 ? "常规" : w === 600 ? "中粗" : "特粗"}
+              {w === 400
+                ? isZh
+                  ? "细"
+                  : "Thin"
+                : w === 500
+                  ? isZh
+                    ? "常规"
+                    : "Reg"
+                  : w === 600
+                    ? isZh
+                      ? "中粗"
+                      : "Semi"
+                    : isZh
+                      ? "特粗"
+                      : "Bold"}
             </button>
           ))}
         </div>
@@ -452,6 +469,7 @@ export function InspectorTextSection({
           max={8}
           step={0.5}
           defaultValue={0}
+          isZh={isZh}
           onChange={(strokeWidth) =>
             onUpdateProject(
               (prev) => updateClipText(prev, clip.id, { strokeWidth }),
@@ -466,6 +484,7 @@ export function InspectorTextSection({
           min={0}
           max={100}
           defaultValue={0}
+          isZh={isZh}
           onChange={(pct) =>
             onUpdateProject(
               (prev) => updateClipText(prev, clip.id, { backgroundOpacity: pct / 100 }),

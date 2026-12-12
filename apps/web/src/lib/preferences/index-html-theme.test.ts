@@ -42,6 +42,48 @@ describe("index.html theme bootstrap", () => {
     expect(root.dataset.os).toBe(os);
   });
 
+  it("toggles the .dark class alongside data-theme in theme.js", () => {
+    const makeRoot = () => {
+      const classes = new Set<string>();
+      return {
+        classes,
+        root: {
+          dataset: {} as Record<string, string>,
+          style: {} as Record<string, string>,
+          classList: {
+            toggle: (token: string, force?: boolean) => {
+              const next = force ?? !classes.has(token);
+              if (next) classes.add(token);
+              else classes.delete(token);
+              return next;
+            },
+          },
+        },
+      };
+    };
+    const run = new Function("document", "navigator", "localStorage", "matchMedia", script);
+
+    const dark = makeRoot();
+    run(
+      { documentElement: dark.root, querySelector: () => null },
+      { platform: "MacIntel", maxTouchPoints: 0 },
+      { getItem: () => "dark" },
+      () => ({ matches: true }),
+    );
+    expect(dark.root.dataset.theme).toBe("dark");
+    expect(dark.classes.has("dark")).toBe(true);
+
+    const light = makeRoot();
+    run(
+      { documentElement: light.root, querySelector: () => null },
+      { platform: "MacIntel", maxTouchPoints: 0 },
+      { getItem: () => "light" },
+      () => ({ matches: false }),
+    );
+    expect(light.root.dataset.theme).toBe("light");
+    expect(light.classes.has("dark")).toBe(false);
+  });
+
   it("raises regular text to 420 only on macOS", () => {
     const css = read("../../../../../packages/ui-web/src/styles.css");
     expect(css).toMatch(/:root\[data-os="mac"\] \{\s*--font-weight-normal: 420;\s*\}/);

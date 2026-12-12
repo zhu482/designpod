@@ -25,6 +25,7 @@ export function applyResolvedAppearance(
   if (!root) return;
   root.dataset.theme = appearance;
   root.dataset.openbotColorScheme = appearance;
+  root.classList?.toggle("dark", appearance === "dark");
   root.style.colorScheme = appearance;
   if (typeof document === "undefined") return;
   const meta = document.querySelector(THEME_COLOR_META);
