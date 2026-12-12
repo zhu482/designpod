@@ -1,0 +1,111 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-odb}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs first}
+      POSTGRES_DB: ${POSTGRES_DB:-odb}
+    volumes:
+      - designpod_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-odb} -d ${POSTGRES_DB:-odb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: designpod/app:local
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["node", "--enable-source-maps", "apps/api/dist/cli/migrate-database.js"]
+    environment:
+      NODE_ENV: production
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Run node scripts/init-env.mjs first}
+      DATABASE_URL: postgres://odb_app:${POSTGRES_APP_PASSWORD:?Run node scripts/init-env.mjs first}@postgres:5432/${POSTGRES_DB:-odb}
+      DATABASE_MIGRATION_URL: postgres://${POSTGRES_USER:-odb}:${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs first}@postgres:5432/${POSTGRES_DB:-odb}
+      DESIGNPOD_DB_PACKAGE_DIR: /app/packages/db
+
+  api:
+    image: designpod/app:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    command: ["node", "--enable-source-maps", "apps/api/dist/index.js"]
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 3100
+      DATA_DIR: /data
+      DATABASE_URL: postgres://odb_app:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-odb}
+    volumes:
+      - designpod_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:3100/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  worker:
+    image: designpod/app:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    command: ["node", "--enable-source-maps", "apps/worker/dist/index.js"]
+    environment:
+      NODE_ENV: production
+      DATA_DIR: /data
+      DATABASE_URL: postgres://odb_app:${POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-odb}
+    volumes:
+      - designpod_data:/data
+    healthcheck:
+      test: ["CMD", "node", "apps/worker/dist/health-check.js"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  web:
+    image: designpod/app:local
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - .env
+    command: ["node", "--enable-source-maps", "apps/web/dist-server/index.js"]
+    environment:
+      NODE_ENV: production
+      WEB_HOST: 0.0.0.0
+      WEB_PORT: 5173
+      API_PROXY_TARGET: http://api:3100
+      DESIGNPOD_HOST: ${DESIGNPOD_HOST:-localhost}
+      DESIGNPOD_ALLOWED_HOSTS: ${DESIGNPOD_ALLOWED_HOSTS:-localhost,127.0.0.1}
+    ports:
+      - "${DESIGNPOD_WEB_BIND:-127.0.0.1}:${DESIGNPOD_WEB_PORT:-5173}:5173"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:5173/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  designpod_pgdata:
+  designpod_data:

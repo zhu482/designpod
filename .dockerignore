@@ -4,31 +4,42 @@
 .turbo
 .cache
 .DS_Store
-.env
-.env.*
 node_modules
 **/node_modules
 **/dist
 **/build
 **/out
+apps/web/dist-server
+apps/desktop/release
+apps/desktop/e2e/screenshots
 **/.expo
 **/.astro
 coverage
 data
+apps/**/data
 artifacts
+!apps/mobile/lib/artifacts
+!packages/contracts/src/artifacts
 backups
 design
 PRODUCT_PLAN.md
 playwright-report
+playwright-report-www
 test-results
+test-report
 verify-report
-*.log
+**/*.log
+*.tsbuildinfo
+__pycache__
+*.py[cod]
 
-# Credentials, dumps and agent scratch never belong in an image. CI builds from a clean checkout;
-# these keep an untracked file out of a fallback build on a host checkout. infra/compose/
-# check-image.sh fails the publish if one still gets in.
+# Credentials, dumps and agent scratch never belong in an image.
+.env
+.env.*
 **/.env
 **/.env.*
+!.env.example
+!.env.quickstart.example
 !**/.env.example
 !**/.env.*.example
 **/*.pem
