@@ -43,7 +43,7 @@ export const META_OAUTH_PROVIDER = "meta";
 export const RADIUS_OAUTH_PROVIDER = "radius";
 export { MINIMAX_CN_OAUTH_PROVIDER, MINIMAX_OAUTH_PROVIDER };
 
-/** Providers Open DesignBot offers a subscription sign-in for, by id. */
+/** Providers DesignPod offers a subscription sign-in for, by id. */
 export const SUBSCRIPTION_SIGN_IN_PROVIDERS = Object.fromEntries(
   Object.entries(modelProviders as Record<string, ModelProviderDefinition>).flatMap(
     ([id, { signIn }]) => (signIn ? [[id, signIn]] : []),

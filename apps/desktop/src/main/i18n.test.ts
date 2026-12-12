@@ -22,8 +22,8 @@ import { readUiLocale, writeUiLocale } from "./setup/setup-store.js";
 const srcDir = path.resolve(import.meta.dirname, "..");
 /** Product and vendor names the setup page shows as they are. */
 const UNTRANSLATED = new Set([
-  "Open DesignBot",
-  "Open DesignBot Cloud",
+  "DesignPod",
+  "DesignPod Cloud",
   "Docker Desktop",
   "OrbStack",
   "Docker Engine",
@@ -78,8 +78,8 @@ describe("desktop language", () => {
     expect(startDesktopLocale("zh-Hans", "en-US")).toBe("zh-CN");
     expect(desktopDirection()).toBe("ltr");
     expect(t("Check for Updates…")).toBe("检查更新…");
-    expect(t("Open DesignBot {version} is ready to install.", { version: "1.2.0" })).toBe(
-      "Open DesignBot 1.2.0 已可安装。",
+    expect(t("DesignPod {version} is ready to install.", { version: "1.2.0" })).toBe(
+      "DesignPod 1.2.0 已可安装。",
     );
     expect(desktopMessages()).toBe(ZH_CN_MESSAGES);
 

@@ -201,7 +201,7 @@ type SetupIpcDeps = {
   onAppReady?: () => void;
 };
 
-/** The setup window's IPC. The channel map keeps a connected Open DesignBot server from calling any of it. */
+/** The setup window's IPC. The channel map keeps a connected DesignPod server from calling any of it. */
 export function registerSetupIpc({
   userDataDir,
   appOpener,
@@ -273,7 +273,7 @@ export function registerSetupIpc({
         if (managedUrl === null || !(await desktop.localStack.matchesDesiredStack())) {
           return {
             ok: false,
-            error: t("The app-managed Open DesignBot services are not ready. Retry setup."),
+            error: t("The app-managed DesignPod services are not ready. Retry setup."),
           };
         }
         openSetup = { mode: "new", serverUrl: managedUrl };

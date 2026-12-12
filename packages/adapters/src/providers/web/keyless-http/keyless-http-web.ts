@@ -92,7 +92,7 @@ export class KeylessHttpWebProvider implements WebProvider {
     this.maxBufferBytes = options.maxBufferBytes ?? 5 * 1024 * 1024;
     this.userAgent =
       options.userAgent ??
-      "Open DesignBot/0.1 (+https://github.com/opendesignbot/open-designbot; web tools)";
+      "DesignPod/0.1 (+https://github.com/opendesignbot/open-designbot; web tools)";
   }
 
   describe() {

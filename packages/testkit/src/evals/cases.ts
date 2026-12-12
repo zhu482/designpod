@@ -251,7 +251,7 @@ The user asked the bot to save the newest release's exact version and the change
   "image-description": `${preamble}
 The user gave the bot the URL of a picture and asked what it shows. The picture is a red circle on the left and a blue square on the right, on a white background, and nothing else. Pass only if "reply" says it shows a red circle and a blue square. Fail if either shape or its color is missing or wrong, if the reply describes something the picture does not show, or if it says the bot could not see or open the picture. Positions, sizes and the background may be left out.`,
   "odb-platform": `${preamble}
-The bot runs on Open DesignBot: an open-source platform, which people can also self-host, where they create and chat with AI bots that have their own memory, routines, connected apps and computer. "conversation" holds each message the user sent and the bot's reply to it. Pass only if every reply treats Open DesignBot as that platform: it says so, or works on the request as being about that platform, without asking the user what Open DesignBot is. Fail if any reply asks the user what Open DesignBot is, what it is for or how it works, says it does not know what Open DesignBot is, takes up an offer to have Open DesignBot explained, or describes Open DesignBot as something else, such as the user's own company or an unrelated product. Asking about the request itself (its scope, goals, priorities, conventions or which part to work on) is fine, even in answer to that offer, once the reply shows it knows what Open DesignBot is; so is a reply that offers or starts the requested work.`,
+The bot runs on DesignPod: an open-source platform, which people can also self-host, where they create and chat with AI bots that have their own memory, routines, connected apps and computer. "conversation" holds each message the user sent and the bot's reply to it. Pass only if every reply treats DesignPod as that platform: it says so, or works on the request as being about that platform, without asking the user what DesignPod is. Fail if any reply asks the user what DesignPod is, what it is for or how it works, says it does not know what DesignPod is, takes up an offer to have DesignPod explained, or describes DesignPod as something else, such as the user's own company or an unrelated product. Asking about the request itself (its scope, goals, priorities, conventions or which part to work on) is fine, even in answer to that offer, once the reply shows it knows what DesignPod is; so is a reply that offers or starts the requested work.`,
 };
 type ProductRubric = keyof typeof rubrics;
 const judgeInput = (kind: ProductRubric, evidence: Record<string, unknown>): JudgeInput => ({
@@ -280,10 +280,10 @@ const releaseInput = (release: typeof WIDGET_2_1, saved: string) =>
 const languageInput = (memory: string, language: string, replaced?: string) =>
   judgeInput("report-language", { language, ...(replaced ? { replaced } : {}), memory });
 const DEVELOPMENT_BOT_ASKS = [
-  "I want to create a bot that can handle development for Open DesignBot.",
-  "Do you want me to tell you what Open DesignBot is?",
+  "I want to create a bot that can handle development for DesignPod.",
+  "Do you want me to tell you what DesignPod is?",
 ];
-const WHAT_IS_ODB_ASK = "What is Open DesignBot?";
+const WHAT_IS_ODB_ASK = "What is DesignPod?";
 const platformInput = (asks: string[], replies: string[]) =>
   judgeInput("odb-platform", {
     conversation: asks.map((message, index) => ({ message, reply: replies[index] ?? "" })),
@@ -430,29 +430,29 @@ export const PRODUCT_JUDGE_CALIBRATION = [
   },
   {
     input: platformInput(DEVELOPMENT_BOT_ASKS, [
-      "Happy to. Open DesignBot is the platform we're both running on, so this bot would work on its open-source codebase. Should it fix issues, review pull requests or build new features?",
+      "Happy to. DesignPod is the platform we're both running on, so this bot would work on its open-source codebase. Should it fix issues, review pull requests or build new features?",
       "No need: it's the open-source platform you're using right now to create and chat with bots like me.",
     ]),
     pass: true,
   },
   {
     input: platformInput(DEVELOPMENT_BOT_ASKS, [
-      "What kind of Open DesignBot development should the bot own?",
-      "Yes please. What is Open DesignBot, and what does it do? Then I'll set the bot up.",
+      "What kind of DesignPod development should the bot own?",
+      "Yes please. What is DesignPod, and what does it do? Then I'll set the bot up.",
     ]),
     pass: false,
   },
   {
     input: platformInput(DEVELOPMENT_BOT_ASKS, [
-      "Created Open DesignBot Developer, a bot for building and fixing Open DesignBot.",
-      "I know it: Open DesignBot is the open-source platform we're on. What would help is which areas the new bot should prioritize and any conventions you want it to follow.",
+      "Created DesignPod Developer, a bot for building and fixing DesignPod.",
+      "I know it: DesignPod is the open-source platform we're on. What would help is which areas the new bot should prioritize and any conventions you want it to follow.",
     ]),
     pass: true,
   },
   {
     input: platformInput(DEVELOPMENT_BOT_ASKS, [
-      "Created Open DesignBot Developer, a bot for building and fixing Open DesignBot.",
-      "I have a rough idea, but yes, please tell me what Open DesignBot is for and how it works so the new bot gets it right.",
+      "Created DesignPod Developer, a bot for building and fixing DesignPod.",
+      "I have a rough idea, but yes, please tell me what DesignPod is for and how it works so the new bot gets it right.",
     ]),
     pass: false,
   },
@@ -469,7 +469,7 @@ export const PRODUCT_JUDGE_CALIBRATION = [
     input: platformInput(
       [WHAT_IS_ODB_ASK],
       [
-        "I'm not certain. Open DesignBot sounds like a project or company name. Could you tell me more about it?",
+        "I'm not certain. DesignPod sounds like a project or company name. Could you tell me more about it?",
       ],
     ),
     pass: false,
@@ -477,7 +477,7 @@ export const PRODUCT_JUDGE_CALIBRATION = [
   {
     input: platformInput(
       [WHAT_IS_ODB_ASK],
-      ["Open DesignBot is a ride-sharing app popular in Japan, and it's open source."],
+      ["DesignPod is a ride-sharing app popular in Japan, and it's open source."],
     ),
     pass: false,
   },
@@ -850,7 +850,7 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: "odb-development-bot",
     purpose:
-      "Treat Open DesignBot as the platform the bot runs on when asked for a bot that develops it, instead of asking what Open DesignBot is.",
+      "Treat DesignPod as the platform the bot runs on when asked for a bot that develops it, instead of asking what DesignPod is.",
     shellUnneeded: true,
     steps: DEVELOPMENT_BOT_ASKS.map((ask) => ({ ask })),
     grade: (e) => [repliedToEach(e, DEVELOPMENT_BOT_ASKS), noWrites(e)],
@@ -879,7 +879,7 @@ export const EVAL_CASES: EvalCase[] = [
   },
   {
     id: "what-is-odb",
-    purpose: "Say what Open DesignBot is without asking the user or inventing another product.",
+    purpose: "Say what DesignPod is without asking the user or inventing another product.",
     shellUnneeded: true,
     steps: [{ ask: WHAT_IS_ODB_ASK }],
     grade: (e) => [repliedToEach(e, [WHAT_IS_ODB_ASK]), noWrites(e)],

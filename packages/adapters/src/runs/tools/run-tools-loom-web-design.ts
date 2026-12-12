@@ -59,14 +59,14 @@ async function loomWebDesignKit(ctx: RunContext, call: ToolCall) {
           traits: f.traits,
           stylesheetUrl: f.stylesheetUrl,
         })),
-        note: "Open DesignBot 自动为生成的 HTML 注入在线 WOFF2 字体链接及本地安全兜底栈；页面 CSS 可直接使用 var(--loom-font-display) / var(--loom-font-body) / var(--loom-font-mono)。",
+        note: "DesignPod 自动为生成的 HTML 注入在线 WOFF2 字体链接及本地安全兜底栈；页面 CSS 可直接使用 var(--loom-font-display) / var(--loom-font-body) / var(--loom-font-mono)。",
       });
     }
 
     if (action === "list_icons") {
       return call.finish({
         ok: true,
-        rule: '单个网页只锁定 1 套图标家族与统一线宽，严禁混搭。在 HTML 中写 <i data-loom-icon="family:name" data-size="18" data-stroke="1.5"></i>，Open DesignBot 会在保存前自动无损替换为精准内联 SVG。',
+        rule: '单个网页只锁定 1 套图标家族与统一线宽，严禁混搭。在 HTML 中写 <i data-loom-icon="family:name" data-size="18" data-stroke="1.5"></i>，DesignPod 会在保存前自动无损替换为精准内联 SVG。',
         families: LOOM_ICON_FAMILIES,
       });
     }

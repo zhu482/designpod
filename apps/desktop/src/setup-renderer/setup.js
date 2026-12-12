@@ -207,8 +207,8 @@
       showRecovery(
         stack.message || t("Docker runtime not detected."),
         dockerDesktop
-          ? t("Install and open Docker Desktop, and Open DesignBot will continue automatically.")
-          : t("Install and start Docker Engine, and Open DesignBot will continue automatically."),
+          ? t("Install and open Docker Desktop, and DesignPod will continue automatically.")
+          : t("Install and start Docker Engine, and DesignPod will continue automatically."),
         dockerDesktop ? t("Download Docker Desktop") : t("Install Docker"),
       );
       scheduleDockerRecheck();
@@ -216,7 +216,7 @@
       stackPhase.textContent = t("Waiting for local runtime…");
       stackPhase.removeAttribute("data-tone");
       showRecovery(
-        stack.message || t("Start Docker first, and Open DesignBot will enter the studio automatically."),
+        stack.message || t("Start Docker first, and DesignPod will enter the studio automatically."),
         "",
         "",
       );
@@ -362,7 +362,7 @@
 
   async function init() {
     if (bridge === undefined) {
-      showRecovery(t("Startup bridge is unavailable. Please reopen Open DesignBot."), "", "");
+      showRecovery(t("Startup bridge is unavailable. Please reopen DesignPod."), "", "");
       return;
     }
 
@@ -397,7 +397,7 @@
       stackPhase.textContent = t("Local studio initialization failed");
       stackPhase.setAttribute("data-tone", "error");
       showRecovery(
-        t("Could not initialize local studio. Please quit and reopen Open DesignBot."),
+        t("Could not initialize local studio. Please quit and reopen DesignPod."),
         "",
         t("Retry launch"),
       );

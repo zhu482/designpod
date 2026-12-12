@@ -173,7 +173,7 @@ function harness(
     localWebUrl: "http://127.0.0.1:5173",
     imageTag: "v1.0.0",
     serverBundle: { version: "1.0.0", file: "/bundle.tar.xz" },
-    nodeBinary: "/Applications/Open DesignBot.app/Contents/MacOS/Open DesignBot",
+    nodeBinary: "/Applications/DesignPod.app/Contents/MacOS/DesignPod",
     env: { HOME: "/Users/someone", OPENAI_API_KEY: "from-the-shell" },
     uid: 501,
     run,
@@ -583,7 +583,7 @@ describe("NativeStackController", () => {
     });
     const state = await controller.start();
     expect(state.message).toBe(
-      "Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry.",
+      "Your DesignPod data is in a different computer runtime. Quit the one running, then retry.",
     );
     expect(other.commands().filter((command) => /create/.test(command))).toEqual([]);
 
@@ -616,7 +616,7 @@ describe("NativeStackController", () => {
     expect(resolved).toEqual([true]);
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry.",
+      "Your DesignPod data is in a different computer runtime. Quit the one running, then retry.",
     );
     expect(commands()).not.toContain("create --name");
   });
@@ -669,7 +669,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     order.push("start failed");
     expect(state.message).toBe(
-      "Downloading Open DesignBot failed. Check the internet connection, then retry.",
+      "Downloading DesignPod failed. Check the internet connection, then retry.",
     );
     expect(order).toEqual(["runtime stopped", "start failed"]);
   });
@@ -757,7 +757,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Open DesignBot services did not start. Check the output below, then retry.",
+      "DesignPod services did not start. Check the output below, then retry.",
     );
     expect(controller.hasProcesses()).toBe(false);
   });
@@ -774,7 +774,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Open DesignBot services did not start. Check the output below, then retry.",
+      "DesignPod services did not start. Check the output below, then retry.",
     );
     expect(state.output).toContain("postgres exited");
     expect(controller.hasProcesses()).toBe(false);
@@ -793,7 +793,7 @@ describe("NativeStackController", () => {
     const state = await controller.start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Downloading Open DesignBot failed. Check the internet connection, then retry.",
+      "Downloading DesignPod failed. Check the internet connection, then retry.",
     );
     expect(state.output).toContain("Pulling the database image exited with code 1");
     expect(children).toEqual([]);
@@ -829,7 +829,7 @@ describe("NativeStackController", () => {
     const state = await new NativeStackController(deps).start();
     expect(state.phase).toBe("failed");
     expect(state.message).toBe(
-      "Open DesignBot services did not start. Check the output below, then retry.",
+      "DesignPod services did not start. Check the output below, then retry.",
     );
     expect(state.output).toContain("Postgres did not answer on 127.0.0.1:40000: read ECONNRESET");
     expect(runs.some((call) => call.args[0]?.endsWith("migrate-database.js"))).toBe(false);

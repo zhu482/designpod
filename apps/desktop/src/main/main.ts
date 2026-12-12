@@ -236,7 +236,7 @@ async function probeServer(
         status: response.status,
         url,
         error: t(
-          "That address redirects elsewhere. Enter the final Open DesignBot server address.",
+          "That address redirects elsewhere. Enter the final DesignPod server address.",
         ),
       };
     }
@@ -254,7 +254,7 @@ async function probeServer(
         ok: false,
         status: response.status,
         url,
-        error: t("That address did not respond like a Open DesignBot server."),
+        error: t("That address did not respond like a DesignPod server."),
       };
     }
     return {
@@ -283,7 +283,7 @@ async function offerDockerMove(userStackDir: string): Promise<StackChoice> {
     return "docker";
   const options: Electron.MessageBoxOptions = {
     type: "question",
-    message: t("Run Open DesignBot without Docker?"),
+    message: t("Run DesignPod without Docker?"),
     detail: t("Your bots and data move over. Docker is stopped, not removed."),
     buttons: [t("Move"), t("Keep Docker")],
     defaultId: 0,
@@ -625,16 +625,16 @@ app.whenReady().then(async () => {
         type: "info",
         title: t("Mac app control"),
         message: readyForRestart
-          ? t("Restart Open DesignBot to finish setup")
+          ? t("Restart DesignPod to finish setup")
           : t("Set up Mac app control"),
         detail: readyForRestart
           ? undefined
           : t(
-              "Commands already work. To use apps, allow Accessibility and Screen Recording for Open DesignBot in System Settings, then restart Open DesignBot.",
+              "Commands already work. To use apps, allow Accessibility and Screen Recording for DesignPod in System Settings, then restart DesignPod.",
             ),
         buttons: readyForRestart
-          ? [t("Restart Open DesignBot"), t("Not Now")]
-          : [t("Open System Settings"), t("Restart Open DesignBot"), t("Not Now")],
+          ? [t("Restart DesignPod"), t("Not Now")]
+          : [t("Open System Settings"), t("Restart DesignPod"), t("Not Now")],
         defaultId: 0,
         cancelId: readyForRestart ? 1 : 2,
         noLink: true,

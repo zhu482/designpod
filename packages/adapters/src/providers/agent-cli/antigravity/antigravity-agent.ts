@@ -17,7 +17,7 @@ const ACP_FOLDER = "antigravity-acp";
 const SIGN_IN_FILES = ["acp_token.json", "acp_business_token.json", "settings.json"];
 
 /**
- * The CLI's home for bots: a private folder of Open DesignBot's in place of `~/.gemini`, so the operator's
+ * The CLI's home for bots: a private folder of DesignPod's in place of `~/.gemini`, so the operator's
  * hooks, MCP servers, skills and shared settings stay out of the bot's turn. It lasts across turns
  * because the CLI keeps its sessions there.
  */
@@ -52,9 +52,9 @@ async function linkSignIn(home: string, operatorHome: string): Promise<void> {
 }
 
 /**
- * The CLI runs `agy acp`, as installed. Open DesignBot never signs it in or reads its sign-in: the operator
+ * The CLI runs `agy acp`, as installed. DesignPod never signs it in or reads its sign-in: the operator
  * signs in once with `agy acp --login`. Every session turns off all of the CLI's built-in tools,
- * loads Open DesignBot's tool server up front so its calls carry the server's name, and adds Open DesignBot's
+ * loads DesignPod's tool server up front so its calls carry the server's name, and adds DesignPod's
  * instructions to the CLI's system prompt, which is as far as the CLI lets a client change it.
  */
 export const antigravityAgent: AcpAgentDescriptor = {
@@ -64,8 +64,8 @@ export const antigravityAgent: AcpAgentDescriptor = {
   acceptsImages: true,
   allowOwnTools: true,
   notInstalled:
-    "The Antigravity CLI is not installed on this server. Install it for the user that runs the Open DesignBot worker.",
-  signIn: "Run `agy acp --login` in a terminal as the user that runs the Open DesignBot worker.",
+    "The Antigravity CLI is not installed on this server. Install it for the user that runs the DesignPod worker.",
+  signIn: "Run `agy acp --login` in a terminal as the user that runs the DesignPod worker.",
   async launch({ env }) {
     const home = botHome();
     await linkSignIn(home, join(homedir(), ".gemini"));

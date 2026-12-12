@@ -24,7 +24,7 @@ describe("pageAppMenu", () => {
     expect(appMenu).toEqual([
       "about",
       "separator",
-      "Open in Open DesignBot",
+      "Open in DesignPod",
       "Uninstall…",
       "separator",
       "quit",

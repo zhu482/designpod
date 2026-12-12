@@ -3,7 +3,7 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Check for Updates…": "检查更新…",
   "Computer Access…": "电脑访问权限…",
   "Revoke Local Computer Access": "撤销本地电脑访问权限",
-  "Change Open DesignBot Server…": "更换 Open DesignBot 服务器…",
+  "Change DesignPod Server…": "更换 DesignPod 服务器…",
   "Hide {name}": "隐藏 {name}",
   "Hide Others": "隐藏其他",
   "Show All": "全部显示",
@@ -39,21 +39,21 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Checking for Updates…": "正在检查更新…",
   "Downloading Update…": "正在下载更新…",
   "Restart to Update…": "重新启动以更新…",
-  "Downloading Open DesignBot {version}…": "正在下载 Open DesignBot {version}…",
-  "Open DesignBot {version} is ready to install.": "Open DesignBot {version} 已可安装。",
+  "Downloading DesignPod {version}…": "正在下载 DesignPod {version}…",
+  "DesignPod {version} is ready to install.": "DesignPod {version} 已可安装。",
   Restart: "重新启动",
   Later: "稍后",
   "Could not install the update.": "无法安装更新。",
   "Could not check for updates.": "无法检查更新。",
-  "Open DesignBot is up to date.": "Open DesignBot 已是最新版本。",
+  "DesignPod is up to date.": "DesignPod 已是最新版本。",
   "Version {version}": "版本 {version}",
   "Automatic updates are turned off for this install.": "此安装已关闭自动更新。",
   "Automatic updates only run in an installed build.": "自动更新仅在已安装的版本中运行。",
   "No desktop releases are published for this build yet.": "此版本尚未发布桌面版。",
-  "Move Open DesignBot to Applications to install updates.": "将 Open DesignBot 移到“应用程序”文件夹以安装更新。",
+  "Move DesignPod to Applications to install updates.": "将 DesignPod 移到“应用程序”文件夹以安装更新。",
   "Free up disk space to install updates.": "释放磁盘空间以安装更新。",
-  "This update could not be verified. Reinstall Open DesignBot from a trusted download.":
-    "无法验证此更新。请从可信来源重新下载并安装 Open DesignBot。",
+  "This update could not be verified. Reinstall DesignPod from a trusted download.":
+    "无法验证此更新。请从可信来源重新下载并安装 DesignPod。",
   "The update could not be completed. Try again later.": "无法完成更新。请稍后重试。",
   "Could not reach the update server.": "无法连接更新服务器。",
   "Allow local computer access?": "允许访问本地电脑？",
@@ -70,10 +70,10 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "A sign-in attempt is already active. Cancel it and retry.": "已有登录正在进行。请取消后重试。",
   "Could not open browser sign-in. Close other sign-in attempts and retry.":
     "无法打开浏览器登录。请关闭其他登录尝试后重试。",
-  "Sign-in callback rejected. Return to Open DesignBot to retry.": "登录回调被拒绝。请返回 Open DesignBot 重试。",
-  "You can close this tab and return to Open DesignBot.": "你可以关闭此标签页并返回 Open DesignBot。",
-  "Open DesignBot — Open-source local-first AI design studio":
-    "Open DesignBot — 开源本地优先的 AI 设计搭档",
+  "Sign-in callback rejected. Return to DesignPod to retry.": "登录回调被拒绝。请返回 DesignPod 重试。",
+  "You can close this tab and return to DesignPod.": "你可以关闭此标签页并返回 DesignPod。",
+  "DesignPod — Open-source local-first AI design studio":
+    "DesignPod — 开源本地优先的 AI 设计搭档",
   "Starting local creative studio": "正在启动本地创意工作室",
   "Starting local creative studio…": "正在启动本地创意工作室…",
   "Retry launch": "重试启动",
@@ -87,32 +87,32 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Local services failed to start. Click retry to try again.": "本地服务未能正常启动，请点击重试。",
   "Local runtime required": "需要本地运行环境",
   "Docker runtime not detected.": "尚未检测到 Docker 运行环境。",
-  "Install and open Docker Desktop, and Open DesignBot will continue automatically.":
-    "安装并打开 Docker Desktop 后，Open DesignBot 会自动继续启动。",
-  "Install and start Docker Engine, and Open DesignBot will continue automatically.":
-    "安装并启动 Docker Engine 后，Open DesignBot 会自动继续启动。",
+  "Install and open Docker Desktop, and DesignPod will continue automatically.":
+    "安装并打开 Docker Desktop 后，DesignPod 会自动继续启动。",
+  "Install and start Docker Engine, and DesignPod will continue automatically.":
+    "安装并启动 Docker Engine 后，DesignPod 会自动继续启动。",
   "Waiting for local runtime…": "正在等待本地运行环境就绪…",
-  "Start Docker first, and Open DesignBot will enter the studio automatically.":
-    "请先启动 Docker，启动后 Open DesignBot 会自动进入工作室。",
+  "Start Docker first, and DesignPod will enter the studio automatically.":
+    "请先启动 Docker，启动后 DesignPod 会自动进入工作室。",
   "Could not connect to local studio": "无法连接到本地工作室",
   "Failed to connect to local studio. Please try again.": "连接本地工作室失败，请重试。",
   "Local service status check interrupted": "本地服务状态检查中断",
   "Could not check local service status. Click retry to try again.": "无法获取本地服务状态，请点击重试。",
   "Could not start local services. Click retry to try again.": "无法启动本地服务，请点击重试。",
-  "Startup bridge is unavailable. Please reopen Open DesignBot.": "启动桥接未就绪，请重新打开 Open DesignBot。",
+  "Startup bridge is unavailable. Please reopen DesignPod.": "启动桥接未就绪，请重新打开 DesignPod。",
   "Local studio connection error": "本地工作室连接异常",
   "Local studio initialization failed": "本地工作室初始化失败",
-  "Could not initialize local studio. Please quit and reopen Open DesignBot.":
-    "无法初始化本地工作室，请退出后重新打开 Open DesignBot。",
+  "Could not initialize local studio. Please quit and reopen DesignPod.":
+    "无法初始化本地工作室，请退出后重新打开 DesignPod。",
   "{size} downloaded": "已下载 {size}",
   "Enter a server address.": "请输入服务器地址。",
   "Enter a valid http:// or https:// address.": "请输入有效的 http:// 或 https:// 地址。",
   "Enter a valid server address. Public servers require HTTPS; a new local instance must use localhost.":
     "请输入有效的服务器地址。公共服务器需要 HTTPS；新的本地实例必须使用 localhost。",
   "Invalid custom headers": "自定义请求头无效",
-  "That address redirects elsewhere. Enter the final Open DesignBot server address.":
-    "该地址会重定向到其他位置。请输入 Open DesignBot 服务器的最终地址。",
-  "That address did not respond like a Open DesignBot server.": "该地址的响应不像 Open DesignBot 服务器。",
+  "That address redirects elsewhere. Enter the final DesignPod server address.":
+    "该地址会重定向到其他位置。请输入 DesignPod 服务器的最终地址。",
+  "That address did not respond like a DesignPod server.": "该地址的响应不像 DesignPod 服务器。",
   "The server answered with HTTP {status}.": "服务器返回了 HTTP {status}。",
   "Timed out reaching that address.": "连接该地址超时。",
   "Nothing is listening at that address yet.": "该地址上暂时没有任何服务在监听。",
@@ -134,8 +134,8 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Could not save setup. The previous instance was restored.": "无法保存设置。已恢复之前的实例。",
   "Connected, but could not save setup for the next launch. Try Continue again.":
     "已连接，但无法为下次启动保存设置。请再次点击“继续”。",
-  "The app-managed Open DesignBot services are not ready. Retry setup.":
-    "由应用管理的 Open DesignBot 服务尚未就绪。请重新设置。",
+  "The app-managed DesignPod services are not ready. Retry setup.":
+    "由应用管理的 DesignPod 服务尚未就绪。请重新设置。",
   "Docker is installed, but Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin.":
     "已安装 Docker，但缺少 Docker Compose。请安装 Docker Desktop 或 docker-compose-plugin。",
   "Could not check Docker Compose. Check the output below, then retry.":
@@ -155,10 +155,10 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
     "Docker 已停止响应。请启动 Docker 后重试。",
   "Docker Compose is missing. Install Docker Desktop or the docker-compose-plugin, then retry.":
     "缺少 Docker Compose。请安装 Docker Desktop 或 docker-compose-plugin 后重试。",
-  "Downloading Open DesignBot images failed. Check the output below, then retry.":
-    "下载 Open DesignBot 镜像失败。请查看下方输出后重试。",
-  "Open DesignBot services did not start. Check the output below, then retry.":
-    "Open DesignBot 服务未能启动。请查看下方输出后重试。",
+  "Downloading DesignPod images failed. Check the output below, then retry.":
+    "下载 DesignPod 镜像失败。请查看下方输出后重试。",
+  "DesignPod services did not start. Check the output below, then retry.":
+    "DesignPod 服务未能启动。请查看下方输出后重试。",
   "The stack started but the web app did not answer. Retry, and check the output below.":
     "服务栈已启动，但网页应用没有响应。请重试并查看下方输出。",
   "Could not prepare the local stack. Retry.": "无法准备本地服务栈。请重试。",
@@ -181,22 +181,22 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Chat Details": "聊天详情",
   Help: "帮助",
   "Keyboard Shortcuts": "键盘快捷键",
-  "Downloading Open DesignBot failed. Check the internet connection, then retry.":
-    "无法下载 Open DesignBot。请检查网络连接，然后重试。",
+  "Downloading DesignPod failed. Check the internet connection, then retry.":
+    "无法下载 DesignPod。请检查网络连接，然后重试。",
   "Could not move your data from Docker. Check the output below, then retry.":
     "无法从 Docker 迁移你的数据。请查看下方输出，然后重试。",
   "The computer runtime already running is too old. Update or quit it, then retry.":
     "已在运行的电脑运行时版本过旧。请更新或退出它，然后重试。",
-  "Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry.":
-    "你的 Open DesignBot 数据在另一个电脑运行时中。请退出正在运行的那个，然后重试。",
-  "Run Open DesignBot without Docker?": "不使用 Docker 运行 Open DesignBot？",
+  "Your DesignPod data is in a different computer runtime. Quit the one running, then retry.":
+    "你的 DesignPod 数据在另一个电脑运行时中。请退出正在运行的那个，然后重试。",
+  "Run DesignPod without Docker?": "不使用 Docker 运行 DesignPod？",
   "Your bots and data move over. Docker is stopped, not removed.":
     "你的机器人和数据会一并迁移。Docker 只会被停止，不会被删除。",
   Move: "迁移",
   "Keep Docker": "继续使用 Docker",
-  "Open DesignBot needs Docker Desktop to run on this computer.":
-    "Open DesignBot 需要 Docker Desktop 才能在这台电脑上运行。",
-  "Open DesignBot needs Docker to run on this computer.": "Open DesignBot 需要 Docker 才能在这台电脑上运行。",
+  "DesignPod needs Docker Desktop to run on this computer.":
+    "DesignPod 需要 Docker Desktop 才能在这台电脑上运行。",
+  "DesignPod needs Docker to run on this computer.": "DesignPod 需要 Docker 才能在这台电脑上运行。",
   "Download Docker Desktop": "下载 Docker Desktop",
   "Install Docker": "安装 Docker",
   "Docker is installed but not running. Open it to continue.":
@@ -204,19 +204,19 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Starting {app}…": "正在启动 {app}…",
   "Docker is installed but not running. Start the Docker service to continue.":
     "Docker 已安装但未运行。请启动 Docker 服务以继续。",
-  "Open DesignBot stopped unexpectedly.": "Open DesignBot 意外停止。",
+  "DesignPod stopped unexpectedly.": "DesignPod 意外停止。",
   Reload: "重新加载",
   "Mac app control": "Mac 应用控制",
   "Set up Mac app control": "设置 Mac 应用控制",
-  "Commands already work. To use apps, allow Accessibility and Screen Recording for Open DesignBot in System Settings, then restart Open DesignBot.":
-    "命令已可使用。要操作应用，请在系统设置中允许 Open DesignBot 使用辅助功能和屏幕录制，然后重新启动 Open DesignBot。",
+  "Commands already work. To use apps, allow Accessibility and Screen Recording for DesignPod in System Settings, then restart DesignPod.":
+    "命令已可使用。要操作应用，请在系统设置中允许 DesignPod 使用辅助功能和屏幕录制，然后重新启动 DesignPod。",
   "Open System Settings": "打开系统设置",
-  "Restart Open DesignBot": "重新启动 Open DesignBot",
+  "Restart DesignPod": "重新启动 DesignPod",
   "Not Now": "暂不",
-  "Restart Open DesignBot to finish setup": "重新启动 Open DesignBot 以完成设置",
+  "Restart DesignPod to finish setup": "重新启动 DesignPod 以完成设置",
   // Page apps
   "Keep on Top": "保持在最前面",
-  "Open in Open DesignBot": "在 Open DesignBot 中打开",
+  "Open in DesignPod": "在 DesignPod 中打开",
   "Uninstall…": "卸载…",
   "Uninstall {name}?": "要卸载“{name}”吗？",
   Uninstall: "卸载",

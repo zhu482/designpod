@@ -100,7 +100,7 @@ export async function createDirectory(
     };
   };
   return betterAuth({
-    appName: "Open DesignBot",
+    appName: "DesignPod",
     logger: options.logger,
     secret: options.secret,
     baseURL: options.baseURL,

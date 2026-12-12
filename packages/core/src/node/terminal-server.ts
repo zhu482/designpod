@@ -26,7 +26,7 @@ def identity(env):
         passwd = source.read()
     with open("/etc/group") as source:
         group = source.read()
-    passwd += "odb:x:%d:%d:Open DesignBot:%s:/bin/bash\\n" % (uid, gid, home)
+    passwd += "odb:x:%d:%d:DesignPod:%s:/bin/bash\\n" % (uid, gid, home)
     if not any(line.split(":")[2:3] == [str(gid)] for line in group.splitlines()):
         group += "odb:x:%d:\\n" % gid
     names = {}

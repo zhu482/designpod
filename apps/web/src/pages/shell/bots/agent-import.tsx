@@ -25,7 +25,7 @@ import { BotExportPicker } from "./bot-export-picker";
 import { useAgentImportSource } from "./use-agent-import-source";
 
 /**
- * What the import comes from: a named assistant, a bot's Export from another Open DesignBot server or
+ * What the import comes from: a named assistant, a bot's Export from another DesignPod server or
  * account, or any other assistant that can answer a prompt.
  */
 type Origin = AgentImportAssistant["id"] | "odb" | "another";
@@ -104,7 +104,7 @@ function originSubtitle(origin: Origin): string {
     case "openclaw":
       return coreT`Import ~/.openclaw directory or backup`;
     case "odb":
-      return coreT`Import an exported Open DesignBot file`;
+      return coreT`Import an exported DesignPod file`;
     case "another":
       return coreT`ChatGPT, Claude, or any other assistant`;
   }
@@ -339,7 +339,7 @@ export function AgentImportForm({
   const [reply, setReply] = useState("");
   const [grokReply, setGrokReply] = useState("");
   const [creating, setCreatingState] = useState(false);
-  // The Open DesignBot export row a review was opened from.
+  // The DesignPod export row a review was opened from.
   const [reviewed, setReviewed] = useState<string | null>(null);
   function setCreating(next: boolean) {
     setCreatingState(next);
@@ -410,7 +410,7 @@ export function AgentImportForm({
               onClick={() => setOrigin(item.id)}
             />
           ))}
-          <OriginCard origin="odb" name="Open DesignBot" onClick={() => setOrigin("odb")} />
+          <OriginCard origin="odb" name="DesignPod" onClick={() => setOrigin("odb")} />
           <OriginCard
             origin="another"
             name={t`Another assistant`}
@@ -578,7 +578,7 @@ export function AgentImportForm({
             {origin === "another" ? (
               <Trans>Another assistant</Trans>
             ) : origin === "odb" ? (
-              "Open DesignBot"
+              "DesignPod"
             ) : (
               (assistantName ?? <Trans>Import an agent</Trans>)
             )}

@@ -588,7 +588,7 @@ async function renderOpenRouterImage(req: ApiImageRenderRequest): Promise<ApiIma
       headers: {
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
-        "X-Title": "Open DesignBot",
+        "X-Title": "DesignPod",
       },
       body: JSON.stringify(body),
     },
@@ -1144,7 +1144,7 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
         "HTTP-Referer": "https://bezier.dev",
-        "X-Title": "Open DesignBot",
+        "X-Title": "DesignPod",
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
@@ -1189,7 +1189,7 @@ async function renderOpenRouterVideo(req: ApiVideoRenderRequest): Promise<ApiIma
         headers: {
           authorization: `Bearer ${apiKey}`,
           "HTTP-Referer": "https://bezier.dev",
-          "X-Title": "Open DesignBot",
+          "X-Title": "DesignPod",
         },
         signal: AbortSignal.timeout(VIDEO_REQUEST_TIMEOUT_MS),
       },

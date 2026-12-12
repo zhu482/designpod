@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("openCodeAgent", () => {
-  it("starts OpenCode with only the tool server allowed and Open DesignBot's instructions as its prompt", async () => {
+  it("starts OpenCode with only the tool server allowed and DesignPod's instructions as its prompt", async () => {
     files = mkdtempSync(join(tmpdir(), "odb-opencode-test-"));
 
     const launch = await openCodeAgent.launch({

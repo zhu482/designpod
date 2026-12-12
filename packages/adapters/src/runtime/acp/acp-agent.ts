@@ -20,7 +20,7 @@ export interface AcpAgentDescriptor {
   signIn?: string;
   /**
    * How one turn starts the CLI: with every one of its own tools, settings, instruction files and
-   * plugins off, the tool server's tools allowed, and Open DesignBot's instructions as its system prompt.
+   * plugins off, the tool server's tools allowed, and DesignPod's instructions as its system prompt.
    * `files` is a private folder for this turn only.
    */
   launch(input: {
@@ -32,13 +32,13 @@ export interface AcpAgentDescriptor {
   }): Promise<{ args: string[]; env: Record<string, string> }>;
   /**
    * The `_meta` every session request carries, for a CLI that takes its settings (its own tools
-   * off, Open DesignBot's instructions as its system prompt) per session instead of at launch.
+   * off, DesignPod's instructions as its system prompt) per session instead of at launch.
    */
   sessionMeta?(input: { instructions: string; toolServer?: string }): Record<string, unknown>;
   /** Whether to allow the CLI to invoke its own tools or permission requests without aborting the turn. */
   allowOwnTools?: boolean;
   /**
-   * Optional allowlist of CLI-native tool names permitted alongside Open DesignBot's MCP tools
+   * Optional allowlist of CLI-native tool names permitted alongside DesignPod's MCP tools
    * (e.g. web search, web fetch, or provider-unique data sources like Grok X search).
    * When set (and `allowOwnTools` is not true), matching CLI-native tools and all Loom MCP tools
    * are approved while other CLI-native tools (such as local bash/filesystem/memory tools) are
@@ -59,7 +59,7 @@ export interface AcpAgentDescriptor {
    */
   keepWarmAfterCancel?: boolean;
   /**
-   * Whether the runtime must prepend Open DesignBot's system instructions into the ACP session prompt
+   * Whether the runtime must prepend DesignPod's system instructions into the ACP session prompt
    * because this CLI's `launch()` / `sessionMeta()` cannot pass a system prompt natively.
    */
   injectInstructionsInPrompt?: boolean;

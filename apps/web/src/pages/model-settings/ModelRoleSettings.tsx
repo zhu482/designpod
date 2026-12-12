@@ -213,7 +213,7 @@ export function ModelRoleSettings({
       billing: "",
     }),
     creditOfferingId: choice.creditOfferingId,
-    providerName: choice.creditOfferingId ? t`Open DesignBot credits` : choice.connectionName,
+    providerName: choice.creditOfferingId ? t`DesignPod credits` : choice.connectionName,
     ...(choice.credentialId ? { credentialId: choice.credentialId } : {}),
   }));
   const queries = spaceQueries(userId, spaceId);
@@ -268,7 +268,7 @@ export function ModelRoleSettings({
       : [];
   const providerName = (choice: ModelRoleChoice) => {
     const named =
-      (choice.creditOfferingId ? t`Open DesignBot credits` : undefined) ||
+      (choice.creditOfferingId ? t`DesignPod credits` : undefined) ||
       (choice.credentialId &&
         options.find((option) => option.credentialId === choice.credentialId)?.providerName);
     if (named) return named;

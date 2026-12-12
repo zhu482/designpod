@@ -1,7 +1,7 @@
-# Open DesignBot `DESIGN.md` v4 统一标准规范（封版定稿）
+# DesignPod `DESIGN.md` v4 统一标准规范（封版定稿）
 
 > **状态**：**正式封版（v4.0 · 唯一标准）**  
-> **适用范围**：Open DesignBot（ODB）网址提取、图片提取、画布浏览器快照提取、用户导入、以及官方设计规范库（全部统一输出与校验此规范；旧版 v2.4 规范正式废弃）。  
+> **适用范围**：DesignPod（ODB）网址提取、图片提取、画布浏览器快照提取、用户导入、以及官方设计规范库（全部统一输出与校验此规范；旧版 v2.4 规范正式废弃）。  
 > **生态定位**：**Google `DESIGN.md`（`version: "alpha"`）兼容超集**——所有标准 Token 键名与 `{path.to.token}` 引用 100% 兼容 `@google/design.md` CLI、Google Stitch、Claude Code、Cursor 等工具，零适配直接读取；在此底座上融合全网头部项目高价值细项与 ODB 4 大高定增量。
 
 ---

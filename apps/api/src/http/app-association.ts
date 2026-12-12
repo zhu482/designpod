@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 
-/** Package of the Open DesignBot Android app (apps/mobile/app.json). */
+/** Package of the DesignPod Android app (apps/mobile/app.json). */
 const ANDROID_PACKAGE = "com.opendesignbot.app";
 
 /**

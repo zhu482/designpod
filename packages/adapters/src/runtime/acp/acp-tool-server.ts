@@ -32,8 +32,8 @@ export interface ToolServer {
 }
 
 /**
- * Lists this turn's Open DesignBot tools to the agent on a loopback-only MCP endpoint and hands every call
- * to `call`, which runs it the way Open DesignBot runs any tool, approvals included. A random bearer token
+ * Lists this turn's DesignPod tools to the agent on a loopback-only MCP endpoint and hands every call
+ * to `call`, which runs it the way DesignPod runs any tool, approvals included. A random bearer token
  * minted for the turn is the only way in, and the endpoint closes when the turn ends.
  */
 export async function startToolServer(

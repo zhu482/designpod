@@ -382,7 +382,7 @@ export function createCuaHostScreen(options: CuaHostScreenOptions): HostScreen {
   ): Promise<{ app: CuaApp; pid: number }> {
     const app = matchApp(await listApps(signal), query);
     if (app.running && app.pid === options.selfPid)
-      throw new HostScreenError("Open DesignBot can't use its own window.");
+      throw new HostScreenError("DesignPod can't use its own window.");
     const pid = app.running ? app.pid : await launch(app, signal);
     if (!pid) throw new HostScreenError(`${app.name} did not open.`);
     return { app, pid };

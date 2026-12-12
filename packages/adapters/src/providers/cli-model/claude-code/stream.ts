@@ -55,9 +55,9 @@ const TOOL_SERVER = "odb";
 const TOOL_PREFIX = `mcp__${TOOL_SERVER}__`;
 
 /**
- * A stdio MCP server that only lists Open DesignBot's tools to the CLI. It never runs one: the CLI runs
+ * A stdio MCP server that only lists DesignPod's tools to the CLI. It never runs one: the CLI runs
  * in `dontAsk` mode with nothing allowed and stops after one turn, so a tool call comes back to
- * Open DesignBot, which runs it with its own approvals.
+ * DesignPod, which runs it with its own approvals.
  */
 const INVENTORY_SERVER = `import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -77,7 +77,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else if (method === "tools/list") {
     send({ id, result: { tools } });
   } else if (method === "tools/call") {
-    send({ id, result: { isError: true, content: [{ type: "text", text: "Open DesignBot runs its tools itself." }] } });
+    send({ id, result: { isError: true, content: [{ type: "text", text: "DesignPod runs its tools itself." }] } });
   } else if (method === "ping") {
     send({ id, result: {} });
   } else {
@@ -321,11 +321,11 @@ async function exitError(child: ClaudeCodeProcess, during: string): Promise<Erro
   );
 }
 
-/** Read-only helpers the CLI adds for any MCP server; Open DesignBot's server offers no resources. */
+/** Read-only helpers the CLI adds for any MCP server; DesignPod's server offers no resources. */
 const MCP_RESOURCE_TOOLS = new Set(["ListMcpResourcesTool", "ReadMcpResourceTool"]);
 
 /**
- * The CLI must offer Open DesignBot's tools only: its own tools stay off, and when the request has tools
+ * The CLI must offer DesignPod's tools only: its own tools stay off, and when the request has tools
  * the tool server must be connected, so the model never answers without them.
  */
 function checkInit(event: Record<string, unknown>, expectTools: boolean): void {
@@ -344,7 +344,7 @@ function checkInit(event: Record<string, unknown>, expectTools: boolean): void {
     (entry) => entry && typeof entry === "object" && entry.name === TOOL_SERVER,
   ) as { status?: unknown } | undefined;
   if (expectTools && server?.status !== "connected") {
-    throw new Error("Claude Code could not load Open DesignBot's tools.");
+    throw new Error("Claude Code could not load DesignPod's tools.");
   }
 }
 
@@ -355,7 +355,7 @@ interface OpenBlock {
 
 /**
  * Streams one model turn through the operator's signed-in Claude Code CLI. The CLI is only the
- * model: Open DesignBot keeps the conversation, runs every tool, and replays the history each turn.
+ * model: DesignPod keeps the conversation, runs every tool, and replays the history each turn.
  */
 export function streamClaudeCode(
   model: Model<Api>,
@@ -806,7 +806,7 @@ export function streamClaudeCode(
       stream.end();
     } finally {
       options.signal?.removeEventListener("abort", stop);
-      // One turn is all Open DesignBot asks for: the CLI is done once the reply is complete.
+      // One turn is all DesignPod asks for: the CLI is done once the reply is complete.
       child?.stop();
       if (place) {
         for (const id of launched) if (id !== saved) forgetSessionFiles({ id, ...place });

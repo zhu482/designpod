@@ -54,7 +54,7 @@ export const DEFAULT_BLANK_SLIDE_BODY = `<div data-loom-slide-root="1" style="wi
     <p data-slide-muted="1" style="margin:20px 0 0;font-size:22px;line-height:1.55;color:#525866;">双击文字直接改稿，或在右侧微调排版与配色；选中区块可交由 AI 精修。</p>
   </div>
   <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
-    <span>Open DesignBot · 空白页</span>
+    <span>DesignPod · 空白页</span>
     <span>1280 × 720</span>
   </div>
 </div>`;
@@ -69,7 +69,7 @@ export const DEFAULT_BLANK_SLIDE_BODY_EN = `<div data-loom-slide-root="1" style=
     <p data-slide-muted="1" style="margin:20px 0 0;font-size:22px;line-height:1.55;color:#525866;">Double-click text to edit directly, or select any block to refine with AI.</p>
   </div>
   <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
-    <span>Open DesignBot · Blank Slide</span>
+    <span>DesignPod · Blank Slide</span>
     <span>1280 × 720</span>
   </div>
 </div>`;
@@ -200,7 +200,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML = `<!DOCTYPE html>
           </div>
         </div>
         <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
-          <span>Open DesignBot</span>
+          <span>DesignPod</span>
           <span style="font-variant-numeric:tabular-nums;">02 / 03</span>
         </div>
       </div>
@@ -220,7 +220,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML = `<!DOCTYPE html>
           <p style="margin:24px 0 0;max-width:680px;font-size:22px;line-height:1.58;color:#a1a7b3;">支持方向键翻页与演讲者视图提词，每次微调都会实时同步回画布。</p>
         </div>
         <div data-slide-footer="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.16);padding-top:16px;font-size:14px;color:#a1a7b3;">
-          <span>Open DesignBot</span>
+          <span>DesignPod</span>
           <span>Esc 退出演示</span>
         </div>
       </div>
@@ -389,7 +389,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML_EN = `<!DOCTYPE html>
           </div>
         </div>
         <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
-          <span>Open DesignBot</span>
+          <span>DesignPod</span>
           <span style="font-variant-numeric:tabular-nums;">02 / 03</span>
         </div>
       </div>
@@ -409,7 +409,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML_EN = `<!DOCTYPE html>
           <p style="margin:24px 0 0;max-width:660px;font-size:22px;line-height:1.58;color:#a1a7b3;">Navigate with arrow keys, follow speaker notes, and sync edits live.</p>
         </div>
         <div data-slide-footer="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.16);padding-top:16px;font-size:14px;color:#a1a7b3;">
-          <span>Open DesignBot</span>
+          <span>DesignPod</span>
           <span>Press Esc to exit</span>
         </div>
       </div>

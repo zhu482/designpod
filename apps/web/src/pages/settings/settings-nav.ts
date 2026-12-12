@@ -135,7 +135,7 @@ export function useSettingsNavItems(available: {
       icon: Plug,
       scope: "global",
       group: "global_ai",
-      description: t`Connect Claude Code, Cursor, Codex, or scripts to Open DesignBot via MCP and API keys.`,
+      description: t`Connect Claude Code, Cursor, Codex, or scripts to DesignPod via MCP and API keys.`,
       keywords: [
         "mcp",
         "api",

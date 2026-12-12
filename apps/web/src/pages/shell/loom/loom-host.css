@@ -1,4 +1,4 @@
-/* Bridge Open DesignBot theme tokens into Loom's --openbot-*, --loom-*, and generic canvas CSS variables */
+/* Bridge DesignPod theme tokens into Loom's --openbot-*, --loom-*, and generic canvas CSS variables */
 .rk-loom-root {
   --openbot-bg: var(--background);
   --openbot-bg-canvas: var(--background);

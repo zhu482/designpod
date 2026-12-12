@@ -254,7 +254,7 @@ export class StripeBillingProvider implements BillingProvider {
                 price: await this.recurringPrice(
                   `odb_monthly_credits_${input.amountCents}`,
                   input.amountCents,
-                  "Open DesignBot monthly model credits",
+                  "DesignPod monthly model credits",
                 ),
               }
             : {
@@ -262,7 +262,7 @@ export class StripeBillingProvider implements BillingProvider {
                 price_data: {
                   currency: "usd",
                   unit_amount: input.amountCents,
-                  product_data: { name: "Open DesignBot model credits" },
+                  product_data: { name: "DesignPod model credits" },
                 },
               },
         ],
@@ -297,7 +297,7 @@ export class StripeBillingProvider implements BillingProvider {
           price: await this.recurringPrice(
             `odb_monthly_credits_${amountCents}`,
             amountCents,
-            "Open DesignBot monthly model credits",
+            "DesignPod monthly model credits",
           ),
           quantity: 1,
         },
@@ -400,8 +400,8 @@ export class StripeBillingProvider implements BillingProvider {
         : `${BYOK_PRICE_KEY_PREFIX}${tier}_${period}_${amountCents}`,
       amountCents,
       tier === "standard"
-        ? "Open DesignBot own-key plan"
-        : `Open DesignBot own-key plan (${BYOK_TIERS[tier].name})`,
+        ? "DesignPod own-key plan"
+        : `DesignPod own-key plan (${BYOK_TIERS[tier].name})`,
       interval,
     );
   }

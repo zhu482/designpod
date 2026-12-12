@@ -135,7 +135,7 @@ test("imports an OpenClaw folder and another assistant's document as new bots", 
   const panel = await openImport(page);
   // One step at a time: only where the agent comes from, with no Back on the first step.
   await expect(panel.getByRole("button")).toHaveCount(6);
-  for (const name of ["OpenClaw", "Hermes", "Grok Bot", "Open DesignBot", "Another assistant"]) {
+  for (const name of ["OpenClaw", "Hermes", "Grok Bot", "DesignPod", "Another assistant"]) {
     await expect(origin(panel, name)).toBeVisible();
   }
   await captureScreenshot(page, testInfo, "agent-import-choose");
@@ -202,7 +202,7 @@ test("imports an OpenClaw folder and another assistant's document as new bots", 
   await expect(mcp.getByRole("checkbox", { name: "docs" })).toBeChecked();
   await expect(mcp.getByText("Credentials: Authorization", { exact: true })).toBeVisible();
   await expect(mcp.getByRole("checkbox", { name: "files" })).toBeDisabled();
-  await expect(mcp.getByText("Not supported in Open DesignBot", { exact: true })).toBeVisible();
+  await expect(mcp.getByText("Not supported in DesignPod", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "agent-import-compatibility");
   // Choices made before the opt-in survive it, in both directions.
   const nameBox = homePreview.getByRole("textbox", { name: "Name" });
@@ -295,8 +295,8 @@ test("imports an OpenClaw folder and another assistant's document as new bots", 
   }
   await preview.getByRole("button", { name: "Not imported", exact: true }).click();
   await expect(preview.getByTestId("agent-import-skipped").getByRole("listitem")).toHaveText([
-    /IDENTITY\.md: Emoji\s*Not used by Open DesignBot/,
-    /TOOLS\.md\s*Not used by Open DesignBot/,
+    /IDENTITY\.md: Emoji\s*Not used by DesignPod/,
+    /TOOLS\.md\s*Not used by DesignPod/,
   ]);
   // IDENTITY.md names and describes the bot; it is not part of its instructions.
   await expect(preview.getByRole("textbox", { name: "Name" })).toHaveValue("Pebble");
@@ -588,7 +588,7 @@ test("imports every Bot in a Grok Bot export at once", async ({ page }) => {
   expect(routines.every((routine) => !routine.active)).toBe(true);
 });
 
-test("imports bots from their Open DesignBot exports", async ({ page, browser }, testInfo) => {
+test("imports bots from their DesignPod exports", async ({ page, browser }, testInfo) => {
   const stamp = Date.now();
   // Bots set up and exported in another account, as a bot's Export saves them.
   const elsewhere = await browser.newContext();
@@ -659,12 +659,12 @@ test("imports bots from their Open DesignBot exports", async ({ page, browser },
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
   const panel = await openImport(page);
-  await origin(panel, "Open DesignBot").click();
+  await origin(panel, "DesignPod").click();
   const odb = panel.getByTestId("agent-import-odb");
   const chooser = odb.getByTestId("agent-import-odb-file");
   await chooser.setInputFiles(write("notes.json", { title: "Garden notes", items: [] }));
   await expect(panel.getByTestId("agent-import-error")).toHaveText(
-    "That isn't a bot export from Open DesignBot.",
+    "That isn't a bot export from DesignPod.",
   );
   await captureScreenshot(page, testInfo, "agent-import-odb-not-export");
   await chooser.setInputFiles(write("juniper-export.json", juniper));
@@ -712,7 +712,7 @@ test("imports bots from their Open DesignBot exports", async ({ page, browser },
     bot: { ...otter.bot, name: "Heron", instructions: "x".repeat(BOT_INSTRUCTIONS_MAX_LENGTH + 1) },
   };
   const again = await openImport(page);
-  await origin(again, "Open DesignBot").click();
+  await origin(again, "DesignPod").click();
   const batch = again.getByTestId("agent-import-odb");
   const files = batch.getByTestId("agent-import-odb-file");
   await files.setInputFiles(

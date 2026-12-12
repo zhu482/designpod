@@ -334,7 +334,7 @@ describe("Module 5: skills isolation, loom_bot_skills, loom_skill_marketplace & 
 
   it("includes bilingual trigger descriptions on ODB built-in skills and includes ODB Skill Market", () => {
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
-    expect(byName.has("Open DesignBot")).toBe(false);
+    expect(byName.has("DesignPod")).toBe(false);
     expect(byName.has("ODB Guide")).toBe(true);
     expect(byName.has("ODB MCP & Integrations")).toBe(true);
     expect(byName.has("ODB Skill Market")).toBe(true);

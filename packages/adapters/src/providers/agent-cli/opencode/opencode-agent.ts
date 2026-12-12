@@ -8,7 +8,7 @@ const AGENT = "odb";
 
 /**
  * Local coding/filesystem/terminal tools are denied (removing them from the model's tool list);
- * only Open DesignBot's MCP tools plus web search/fetch remain enabled.
+ * only DesignPod's MCP tools plus web search/fetch remain enabled.
  */
 function permissions(toolServer: string) {
   return {
@@ -20,7 +20,7 @@ function permissions(toolServer: string) {
 }
 
 /**
- * The whole OpenCode config for one turn. Open DesignBot's instructions replace OpenCode's own system
+ * The whole OpenCode config for one turn. DesignPod's instructions replace OpenCode's own system
  * prompt, and nothing is shared or saved for undo. The legacy keys are read by every OpenCode
  * release that has ACP.
  */
@@ -45,7 +45,7 @@ export function openCodeConfig(instructions: string, toolServer: string) {
 }
 
 /**
- * OpenCode runs `opencode acp`, as installed. Open DesignBot never signs it in or reads its sign-in: the
+ * OpenCode runs `opencode acp`, as installed. DesignPod never signs it in or reads its sign-in: the
  * operator signs in once with `opencode auth login` (its free models need none), and OpenCode
  * keeps that in its own data folder, which stays where it is.
  */
@@ -59,7 +59,7 @@ export const openCodeAgent: AcpAgentDescriptor = {
   allowedOwnTools: ["websearch", "webfetch"],
   abortOnOwnTool: false,
   notInstalled:
-    "OpenCode is not installed on this server. Install it for the user that runs the Open DesignBot worker.",
+    "OpenCode is not installed on this server. Install it for the user that runs the DesignPod worker.",
   async launch({ files, instructions, toolServer, env }) {
     const config = join(files, "opencode.json");
     await writeFile(config, JSON.stringify(openCodeConfig(instructions, toolServer)), {

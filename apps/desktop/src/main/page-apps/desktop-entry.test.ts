@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { applicationsDir, desktopEntry } from "./desktop-entry.js";
 
 describe("desktopEntry", () => {
-  it("starts the app through Open DesignBot and groups its windows under the entry", () => {
+  it("starts the app through DesignPod and groups its windows under the entry", () => {
     expect(
       desktopEntry({
         appId: "app1",
         name: "Deal Tracker",
-        executable: "/home/a/Apps/Open DesignBot.AppImage",
-        icon: "/home/a/.config/Open DesignBot Apps/app1/icon.png",
+        executable: "/home/a/Apps/DesignPod.AppImage",
+        icon: "/home/a/.config/DesignPod Apps/app1/icon.png",
       }),
     ).toBe(
       [
@@ -16,8 +16,8 @@ describe("desktopEntry", () => {
         "Type=Application",
         "Version=1.5",
         "Name=Deal Tracker",
-        'Exec="/home/a/Apps/Open DesignBot.AppImage" "--page-app=app1"',
-        "Icon=/home/a/.config/Open DesignBot Apps/app1/icon.png",
+        'Exec="/home/a/Apps/DesignPod.AppImage" "--page-app=app1"',
+        "Icon=/home/a/.config/DesignPod Apps/app1/icon.png",
         "StartupWMClass=odb-page-app-app1",
         "Categories=Utility;",
         "Terminal=false",

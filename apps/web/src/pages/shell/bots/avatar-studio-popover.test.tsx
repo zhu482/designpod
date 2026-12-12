@@ -81,18 +81,18 @@ async function render(value: string, avatarSet?: BotAvatarSet, key = "initial") 
 }
 
 describe("selectable bot icon sets", () => {
-  it("keeps a legacy appearance on open, saves a Open DesignBot switch, and restores the saved set on reload", async () => {
+  it("keeps a legacy appearance on open, saves a DesignPod switch, and restores the saved set on reload", async () => {
     await render("#10B981");
     await click("Customize bot avatar");
     expect(button("Original").getAttribute("aria-selected")).toBe("true");
     expect(document.querySelector(".odb-organic-avatar")).not.toBeNull();
     expect(changed).not.toHaveBeenCalled();
-    await click("Open DesignBot");
+    await click("DesignPod");
     expect(changed).toHaveBeenLastCalledWith("#10B981", "odb");
     expect(document.querySelector(".odb-logo-avatar")).not.toBeNull();
     await render("#10B981", "odb", "reload");
     await click("Customize bot avatar");
-    expect(button("Open DesignBot").getAttribute("aria-selected")).toBe("true");
+    expect(button("DesignPod").getAttribute("aria-selected")).toBe("true");
     await click("Original");
     expect(changed).toHaveBeenLastCalledWith("#10B981", "organic");
     expect(document.querySelector(".odb-organic-avatar")).not.toBeNull();
@@ -106,7 +106,7 @@ describe("selectable bot icon sets", () => {
     await click("Customize bot avatar");
     expect(changed).not.toHaveBeenCalled();
     expect(document.querySelector(`img[src="${photo}"]`)).not.toBeNull();
-    await click("Open DesignBot");
+    await click("DesignPod");
     expect(changed).toHaveBeenLastCalledWith(DEFAULT_BOT_AVATAR_COLOR, "odb");
     expect(document.querySelector(`img[src="${photo}"]`)).toBeNull();
   });
@@ -118,7 +118,7 @@ describe("selectable bot icon sets", () => {
     await click("Color #00C972");
     expect(changed).toHaveBeenLastCalledWith("#00C972::shape_2", undefined);
     expect(button("Original").getAttribute("aria-selected")).toBe("true");
-    await click("Open DesignBot");
+    await click("DesignPod");
     expect(changed).toHaveBeenLastCalledWith("#00C972", "odb");
   });
 });

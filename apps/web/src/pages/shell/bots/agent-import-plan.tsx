@@ -130,10 +130,10 @@ export function AgentImportPlanReview({
   };
   const skipReason = (reason: AgentImportSkipReason) =>
     ({
-      runtime: t`Not used by Open DesignBot`,
+      runtime: t`Not used by DesignPod`,
       invalid_skill: t`Not a valid skill`,
       builtin: t`Built-in`,
-      unsupported: t`Not supported in Open DesignBot`,
+      unsupported: t`Not supported in DesignPod`,
       connected: t`Already connected`,
       invalid_file: t`Could not read these files`,
       default: defaultNote,

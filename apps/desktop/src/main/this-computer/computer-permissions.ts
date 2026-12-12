@@ -54,7 +54,7 @@ export function createComputerPermissionSetup(deps: {
         deps.restart();
         return;
       }
-      // Resolves only when the person returns to Open DesignBot.
+      // Resolves only when the person returns to DesignPod.
       await deps.openSettings();
     }
   }

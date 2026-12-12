@@ -12,15 +12,15 @@ const ARTWORK_META: Record<
 > = {
   studio: {
     src: "/onboarding/art-studio.jpg",
-    alt: msg`Open DesignBot creative studio`,
+    alt: msg`DesignPod creative studio`,
   },
   engine: {
     src: "/onboarding/art-engine.jpg",
-    alt: msg`Open DesignBot AI engine module`,
+    alt: msg`DesignPod AI engine module`,
   },
   privacy: {
     src: "/onboarding/art-privacy.jpg",
-    alt: msg`Open DesignBot local permissions and privacy protection`,
+    alt: msg`DesignPod local permissions and privacy protection`,
   },
 };
 
@@ -61,14 +61,14 @@ export function OnboardingLoadingSplash({
             <div className="loom-onboarding-art size-[68px] overflow-hidden rounded-[18px] border border-border/80 bg-card shadow-sm">
               <img
                 src="/icon-192.png"
-                alt="Open DesignBot"
+                alt="DesignPod"
                 className="size-full object-cover"
                 draggable={false}
               />
             </div>
             <div className="flex flex-col items-center gap-2.5">
               <span className="text-[18px] leading-[24px] font-semibold tracking-[-0.2px] text-foreground">
-                Open DesignBot
+                DesignPod
               </span>
               <div className="h-1 w-44 overflow-hidden rounded-full bg-accent">
                 <div className="loom-loading-bar h-full w-16 rounded-full bg-primary" />
@@ -92,14 +92,14 @@ export function OnboardingLoadingSplash({
               <div className="loom-onboarding-art size-[68px] overflow-hidden rounded-[18px] border border-border/80 bg-card shadow-sm">
                 <img
                   src="/icon-192.png"
-                  alt="Open DesignBot"
+                  alt="DesignPod"
                   className="size-full object-cover"
                   draggable={false}
                 />
               </div>
               <div className="flex flex-col items-center gap-2.5">
                 <span className="text-[18px] leading-[24px] font-semibold tracking-[-0.2px] text-foreground">
-                  Open DesignBot
+                  DesignPod
                 </span>
                 <div className="h-1 w-44 overflow-hidden rounded-full bg-accent">
                   <div className="loom-loading-bar h-full w-16 rounded-full bg-primary" />

@@ -101,7 +101,7 @@ export function InvitePage() {
         }}
       >
         <Button type="submit" size="xl" className={submitClass}>
-          {state.kind === "invalid" ? <Trans>Open DesignBot</Trans> : <Trans>Retry</Trans>}
+          {state.kind === "invalid" ? <Trans>DesignPod</Trans> : <Trans>Retry</Trans>}
         </Button>
       </AuthFrame>
     );

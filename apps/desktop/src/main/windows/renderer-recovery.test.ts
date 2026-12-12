@@ -63,7 +63,7 @@ describe("renderer recovery", () => {
     expect(contents.reload).toHaveBeenCalledTimes(2);
     expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
       win,
-      expect.objectContaining({ message: "Open DesignBot stopped unexpectedly.", buttons: ["Reload"] }),
+      expect.objectContaining({ message: "DesignPod stopped unexpectedly.", buttons: ["Reload"] }),
     );
   });
 

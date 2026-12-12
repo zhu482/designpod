@@ -540,7 +540,7 @@ export function linkFaviconOrigin(href: string): string | undefined {
 }
 
 /**
- * Where link icons come from. Apps load them through the Open DesignBot API, which fetches and caches
+ * Where link icons come from. Apps load them through the DesignPod API, which fetches and caches
  * them, so a device never contacts the linked site or an icon service. `globe` is the native
  * fallback glyph; web draws its own.
  */

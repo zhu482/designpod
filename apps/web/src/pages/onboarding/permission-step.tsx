@@ -71,13 +71,13 @@ export function PermissionStep({
       }
       if (ok) {
         setNotice(
-          t`Opened Privacy & Security → Screen Recording. Check Open DesignBot and the status will refresh automatically.`,
+          t`Opened Privacy & Security → Screen Recording. Check DesignPod and the status will refresh automatically.`,
         );
         return true;
       }
     }
     setNotice(
-      t`Please open macOS System Settings → Privacy & Security → Screen Recording and enable Open DesignBot.`,
+      t`Please open macOS System Settings → Privacy & Security → Screen Recording and enable DesignPod.`,
     );
     return false;
   }, [desktop, refreshPermissions, t]);
@@ -114,12 +114,12 @@ export function PermissionStep({
     }
     if (openedOrGranted) {
       setNotice(
-        t`Opened Privacy & Security → Accessibility. Check Open DesignBot and the status will refresh automatically.`,
+        t`Opened Privacy & Security → Accessibility. Check DesignPod and the status will refresh automatically.`,
       );
       return true;
     }
     setNotice(
-      t`Please open macOS System Settings → Privacy & Security → Accessibility and enable Open DesignBot (or restart the desktop app).`,
+      t`Please open macOS System Settings → Privacy & Security → Accessibility and enable DesignPod (or restart the desktop app).`,
     );
     return false;
   }, [desktop, refreshPermissions, t]);
@@ -172,7 +172,7 @@ export function PermissionStep({
         onComplete();
       } else {
         setNotice(
-          t`Opened system settings. Check Open DesignBot to update the status automatically, or enter the workspace now and grant permissions later.`,
+          t`Opened system settings. Check DesignPod to update the status automatically, or enter the workspace now and grant permissions later.`,
         );
       }
     } finally {

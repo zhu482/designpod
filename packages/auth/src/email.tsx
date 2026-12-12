@@ -268,10 +268,10 @@ export function verificationEmail(
   return message(
     email,
     locale,
-    say("Verify your Open DesignBot email"),
+    say("Verify your DesignPod email"),
     <>
       <Button href={url}>{say("Verify email")}</Button>
-      <Text>{say("Then return to Open DesignBot to sign in.")}</Text>
+      <Text>{say("Then return to DesignPod to sign in.")}</Text>
       <FinePrint>
         {say("This link expires in one hour. If you did not register, ignore this email.")}
       </FinePrint>
@@ -288,9 +288,9 @@ export function signInCodeEmail(
   return message(
     email,
     locale,
-    say("Your Open DesignBot sign-in code"),
+    say("Your DesignPod sign-in code"),
     <>
-      <Text>{say("Enter this code to sign in to Open DesignBot:")}</Text>
+      <Text>{say("Enter this code to sign in to DesignPod:")}</Text>
       <Code>{code}</Code>
       <FinePrint>
         {say("This code expires in ten minutes. If you did not request it, ignore this email.")}
@@ -308,10 +308,10 @@ export function passwordResetEmail(
   return message(
     user.email,
     locale,
-    say("Reset your Open DesignBot password"),
+    say("Reset your DesignPod password"),
     <>
       <Text>{greeting(say, user.name)}</Text>
-      <Text>{say("Reset your Open DesignBot password:")}</Text>
+      <Text>{say("Reset your DesignPod password:")}</Text>
       <Button href={resetUrl}>{say("Reset password")}</Button>
       <FinePrint>
         {say(
@@ -331,9 +331,9 @@ export function accountDeletionEmail(
   return message(
     email,
     locale,
-    say("Confirm Open DesignBot account deletion"),
+    say("Confirm DesignPod account deletion"),
     <>
-      <Text>{say("Enter this code in Open DesignBot to delete your account:")}</Text>
+      <Text>{say("Enter this code in DesignPod to delete your account:")}</Text>
       <Code>{code}</Code>
       <FinePrint>
         {say(
@@ -353,9 +353,9 @@ export function identityCodeEmail(
   return message(
     email,
     locale,
-    say("Your Open DesignBot confirmation code"),
+    say("Your DesignPod confirmation code"),
     <>
-      <Text>{say("Enter this code in Open DesignBot to confirm it's you:")}</Text>
+      <Text>{say("Enter this code in DesignPod to confirm it's you:")}</Text>
       <Code>{code}</Code>
       <FinePrint>
         {say("This code expires in ten minutes. If you did not request it, ignore this email.")}

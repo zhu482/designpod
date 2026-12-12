@@ -59,12 +59,12 @@ describe("server address normalization", () => {
     expect(normalizeServerUrl("http://[fd00:ec2::254]")).toBeNull();
     // fd::1 is 00fd::1, not unique-local.
     expect(normalizeServerUrl("http://[fd::1]:3100")).toBeNull();
-    // HTTPS to link-local still normalizes; the health probe must match Open DesignBot.
+    // HTTPS to link-local still normalizes; the health probe must match DesignPod.
     expect(normalizeServerUrl("https://169.254.169.254")).toBe("https://169.254.169.254");
   });
 
   it.each(["", "   ", "not a url", "ftp://example.com", "file:///etc/passwd", "http://"])(
-    "rejects an address that cannot reach a Open DesignBot server (%s)",
+    "rejects an address that cannot reach a DesignPod server (%s)",
     (value) => {
       expect(normalizeServerUrl(value)).toBeNull();
     },
@@ -188,7 +188,7 @@ describe("saved setup", () => {
     });
   });
 
-  it("saves Open DesignBot Cloud as an existing server under the exact origin setup matches", () => {
+  it("saves DesignPod Cloud as an existing server under the exact origin setup matches", () => {
     // The setup window recognizes a saved Cloud choice by comparing against this constant.
     expect(normalizeServerUrl(ODB_CLOUD_URL)).toBe(ODB_CLOUD_URL);
     expect(parseSetupInput({ mode: "existing", serverUrl: ODB_CLOUD_URL })).toEqual({
@@ -215,7 +215,7 @@ describe("server request headers", () => {
     ).toEqual({ mode: "existing", serverUrl: "https://odb.example.com" });
   });
 
-  it("refuses headers Open DesignBot owns and headers for a new local instance", () => {
+  it("refuses headers DesignPod owns and headers for a new local instance", () => {
     expect(parseSetupInput({ ...setup, headers: { Cookie: "a=b" } })).toBeNull();
     expect(parseSetupInput({ ...setup, headers: "x: y" })).toBeNull();
     expect(
@@ -352,7 +352,7 @@ describe("remote-content isolation", () => {
   });
 });
 
-describe("Open DesignBot health response", () => {
+describe("DesignPod health response", () => {
   it("requires the public RPC health contract", () => {
     expect(isOdbHealth({ json: { ok: true, version: "0.1.0" } })).toBe(true);
     expect(isOdbHealth({ json: { ok: true } })).toBe(false);

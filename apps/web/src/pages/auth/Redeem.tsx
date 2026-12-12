@@ -29,7 +29,7 @@ export function RedeemPage() {
         }}
       >
         <Button type="submit" size="xl" className={submitClass}>
-          <Trans>Open DesignBot</Trans>
+          <Trans>DesignPod</Trans>
         </Button>
       </AuthFrame>
     );

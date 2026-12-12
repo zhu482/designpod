@@ -819,6 +819,6 @@ describe("favicon SSRF guard", () => {
 
     expect(seen.cookie).toBeUndefined();
     expect(seen.authorization).toBeUndefined();
-    expect(seen["user-agent"]).toMatch(/^Open DesignBot\//);
+    expect(seen["user-agent"]).toMatch(/^DesignPod\//);
   });
 });

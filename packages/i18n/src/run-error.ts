@@ -48,9 +48,9 @@ export const translateRunError: RunErrorTranslator = (message, values) => {
         message: "The sign-in token expired or was revoked. Connect that model provider again.",
         values,
       });
-    case "Connect your own API key in Models or choose Open DesignBot credits in Billing.":
+    case "Connect your own API key in Models or choose DesignPod credits in Billing.":
       return i18n._({
-        id: "Connect your own API key in Models or choose Open DesignBot credits in Billing.",
+        id: "Connect your own API key in Models or choose DesignPod credits in Billing.",
         message: "Connect your own API key in Models to continue.",
         values,
       });

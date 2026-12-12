@@ -83,7 +83,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
               id: "node-1",
               kind: "text",
               title: "需求简报",
-              text: "Hello Open DesignBot Loom",
+              text: "Hello DesignPod Loom",
               x: 100,
               y: 100,
             },
@@ -112,7 +112,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     expect(listWithDocBody.projects.find((p) => p.id === createdBody.id)?.coverPreview).toEqual({
       kind: "doc",
       title: "需求简报",
-      excerpt: "Hello Open DesignBot Loom",
+      excerpt: "Hello DesignPod Loom",
     });
     expect(listWithDocBody.projects.find((p) => p.id === "default")?.coverPreview).toBeUndefined();
 
@@ -149,7 +149,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         path: "pages/demo.html",
-        text: "<!doctype html><html><body><h1>Loom on Open DesignBot</h1></body></html>",
+        text: "<!doctype html><html><body><h1>Loom on DesignPod</h1></body></html>",
       }),
     });
     expect(writeRes.status).toBe(200);
@@ -165,7 +165,7 @@ describe("Loom HTTP routes (/api/loom/*)", () => {
     expect(getRes.status).toBe(200);
     expect(getRes.headers.get("content-security-policy")).toContain("allow-same-origin");
     expect(getRes.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
-    expect(await getRes.text()).toContain("Loom on Open DesignBot");
+    expect(await getRes.text()).toContain("Loom on DesignPod");
 
     // 5. Path traversal is blocked with 403
     const traversal = await app.request("/api/loom/agents/bot-1/files/text?path=../../etc/passwd");

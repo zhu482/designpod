@@ -4,7 +4,7 @@ import { deferred } from "@opendesignbot/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { ResendEmailProvider } from "./resend-email.js";
 
-const config = { apiKey: "fake-api-key", from: "Open DesignBot <hello@example.test>" };
+const config = { apiKey: "fake-api-key", from: "DesignPod <hello@example.test>" };
 const message = { to: "user@example.test", subject: "Reset password", text: "Reset link" };
 
 function provider(request: typeof fetch, timeoutMs = 1_000) {

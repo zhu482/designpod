@@ -114,12 +114,12 @@ function conversationContext(request: SemanticMemoryConversationRequest): string
     ...new Set(request.turns.flatMap((turn) => (turn.speaker ? [turn.speaker] : []))),
   ];
   if (request.conversation === "group") {
-    return `Group chat in Open DesignBot with ${joinNames([...new Set([request.userName, request.botName, ...speakers])])}`;
+    return `Group chat in DesignPod with ${joinNames([...new Set([request.userName, request.botName, ...speakers])])}`;
   }
   if (speakers.length) {
-    return `Conversation in Open DesignBot with ${joinNames([...new Set([request.userName, request.botName, ...speakers])])}`;
+    return `Conversation in DesignPod with ${joinNames([...new Set([request.userName, request.botName, ...speakers])])}`;
   }
-  return `Chat in Open DesignBot between ${request.userName} and ${request.botName}, an AI assistant`;
+  return `Chat in DesignPod between ${request.userName} and ${request.botName}, an AI assistant`;
 }
 
 /**
@@ -159,7 +159,7 @@ export function parseRecallBanks(value: string | undefined): string[] {
   if (banks.some((bank) => bank === "." || bank === "..")) {
     throw new Error("recallBanks may not include . or ..");
   }
-  // Open DesignBot's own banks are recalled automatically; another Space's must never be named.
+  // DesignPod's own banks are recalled automatically; another Space's must never be named.
   if (banks.some((bank) => RESERVED_BANK.test(bank))) {
     throw new Error("Bank names starting with odb- are reserved.");
   }
@@ -557,7 +557,7 @@ export class HindsightMemoryProvider implements SemanticMemoryProvider {
     const item = {
       content,
       context:
-        "A fact a Open DesignBot AI assistant chose to remember about the people it works for and their work",
+        "A fact a DesignPod AI assistant chose to remember about the people it works for and their work",
       timestamp: new Date().toISOString(),
     };
     // The same fact saved again by the same operation, as a retried tool call does, reuses its id,

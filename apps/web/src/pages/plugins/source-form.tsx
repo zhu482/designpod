@@ -179,7 +179,7 @@ export function SourceFormView({
             />
             {unreviewed ? (
               <FieldDescription>
-                <Trans>Not reviewed by Open DesignBot. Only add it if you trust this address.</Trans>
+                <Trans>Not reviewed by DesignPod. Only add it if you trust this address.</Trans>
               </FieldDescription>
             ) : null}
           </Field>

@@ -1,6 +1,6 @@
 SET check_function_bodies = false;
 
--- Open DesignBot initial database schema
+-- DesignPod initial database schema
 -- Creates runtime role (odb_app) with least-privilege grants and row-level security.
 
 DO $$

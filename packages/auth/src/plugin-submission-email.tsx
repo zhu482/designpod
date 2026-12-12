@@ -12,9 +12,9 @@ export function pluginSubmissionReceivedEmail(
   return message(
     email,
     locale,
-    say("We received your Open DesignBot plugin"),
+    say("We received your DesignPod plugin"),
     <>
-      <Text>{say("Thanks for submitting a plugin to the Open DesignBot marketplace.")}</Text>
+      <Text>{say("Thanks for submitting a plugin to the DesignPod marketplace.")}</Text>
       <Text>{say("We review every submission and will email you when it's done.")}</Text>
       <FinePrint>{say("If you did not submit a plugin, ignore this email.")}</FinePrint>
     </>,
@@ -31,7 +31,7 @@ export function integrationClaimConfirmEmail(
   return message(
     email,
     locale,
-    say("Confirm your Open DesignBot page claim"),
+    say("Confirm your DesignPod page claim"),
     <>
       <Button href={url}>{say("Confirm claim")}</Button>
       <Text>
@@ -82,10 +82,10 @@ export function pluginSubmissionReviewedEmail(
     submission.email,
     locale,
     submission.claim
-      ? say("Your Open DesignBot page claim: {name}", { name })
+      ? say("Your DesignPod page claim: {name}", { name })
       : approved
-        ? say("{name} is in the Open DesignBot marketplace", { name })
-        : say("Your Open DesignBot plugin submission: {name}", { name }),
+        ? say("{name} is in the DesignPod marketplace", { name })
+        : say("Your DesignPod plugin submission: {name}", { name }),
     <>
       <Text>
         {submission.claim
@@ -93,8 +93,8 @@ export function pluginSubmissionReviewedEmail(
             ? say("Your changes to the {name} page are approved.", { name })
             : say("We couldn't approve your changes to the {name} page.", { name })
           : approved
-            ? say("{name} is now listed in the Open DesignBot plugin marketplace.", { name })
-            : say("We couldn't list {name} in the Open DesignBot plugin marketplace.", { name })}
+            ? say("{name} is now listed in the DesignPod plugin marketplace.", { name })
+            : say("We couldn't list {name} in the DesignPod plugin marketplace.", { name })}
       </Text>
       {submission.reason ? <Text>{submission.reason}</Text> : null}
     </>,

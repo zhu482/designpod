@@ -17,7 +17,7 @@ const LSREGISTER =
 /** Electron finds each helper as `<app name> Helper<suffix>.app`. */
 const HELPER_SUFFIXES = ["", " (GPU)", " (Plugin)", " (Renderer)"];
 
-/** What only Open DesignBot itself runs: its web app, local stack, speech helper, updater and icon. */
+/** What only DesignPod itself runs: its web app, local stack, speech helper, updater and icon. */
 const UNUSED = [
   "Resources/web",
   "Resources/stack",
@@ -32,12 +32,12 @@ export const ICON_FILE = "icon.icns";
 
 type Plist = Record<string, unknown>;
 
-/** The running Open DesignBot's own bundle, the one every page app is cloned from. */
+/** The running DesignPod's own bundle, the one every page app is cloned from. */
 export function runningBundle(execPath = process.execPath): string {
   return path.resolve(execPath, "../../..");
 }
 
-/** The app's Info.plist: its own name, identity and icon, and none of Open DesignBot's link handling. */
+/** The app's Info.plist: its own name, identity and icon, and none of DesignPod's link handling. */
 export function pageAppInfo(info: Plist, name: string, bundleId: string): Plist {
   const {
     CFBundleIconName: _icon,
@@ -119,9 +119,9 @@ async function sign(bundle: string) {
 }
 
 /**
- * A page app made from the running Open DesignBot at `target`: its own name, identity and icon, its
- * config beside Open DesignBot's code, and an ad-hoc signature, since the copy no longer matches
- * Open DesignBot's. Frameworks keep their signatures.
+ * A page app made from the running DesignPod at `target`: its own name, identity and icon, its
+ * config beside DesignPod's code, and an ad-hoc signature, since the copy no longer matches
+ * DesignPod's. Frameworks keep their signatures.
  */
 export async function buildPageAppBundle(input: {
   source: string;
@@ -168,7 +168,7 @@ export async function buildPageAppBundle(input: {
   await sign(target);
 }
 
-/** The icon and config an installed app was made with, to make it again from a newer Open DesignBot. */
+/** The icon and config an installed app was made with, to make it again from a newer DesignPod. */
 export async function readBuiltApp(bundle: string) {
   const resources = path.join(bundle, "Contents", "Resources");
   const [icon, config] = await Promise.all([

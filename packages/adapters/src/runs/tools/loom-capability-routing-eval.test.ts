@@ -75,9 +75,9 @@ const definitionBytes = (
   );
 
 describe("Module 11: ODB Guide, MCP & Integrations, and Workspace/Provider Diagnostics", () => {
-  it("replaces Open DesignBot with ODB Guide across skills & turn instructions, and provides ODB MCP & Integrations", () => {
+  it("replaces DesignPod with ODB Guide across skills & turn instructions, and provides ODB MCP & Integrations", () => {
     const byName = new Map(BUILTIN_AGENT_SKILLS.map((s) => [s.name, s]));
-    expect(byName.has("Open DesignBot")).toBe(false);
+    expect(byName.has("DesignPod")).toBe(false);
 
     const guide = byName.get("ODB Guide");
     expect(guide).toBeTruthy();
@@ -116,7 +116,7 @@ describe("Module 11: ODB Guide, MCP & Integrations, and Workspace/Provider Diagn
       .join("\n");
 
     expect(blocks).toContain("ODB Guide");
-    expect(blocks).not.toContain("Open DesignBot skill");
+    expect(blocks).not.toContain("DesignPod skill");
   });
 
   it("exposes non-secret workspaceDiagnostics from loom_list_media_models matching workspace-settings", async () => {

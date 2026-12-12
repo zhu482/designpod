@@ -47,7 +47,7 @@ export async function recordComputerRunStart(
   startedAt: Date,
   previousEnd: ComputerRunEnd = "reconciled",
 ): Promise<void> {
-  // Host computers run on the user's own machine, and Electron, not Open DesignBot, sees them stop.
+  // Host computers run on the user's own machine, and Electron, not DesignPod, sees them stop.
   if (computer.kind === "desktop") return;
   try {
     await prisma.$executeRaw`

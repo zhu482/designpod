@@ -350,8 +350,8 @@ export function createPageAppInstaller(options: {
   }
 
   /**
-   * Makes each installed app again from this Open DesignBot when it was made from another version, so
-   * apps get Open DesignBot's fixes. An app that is running is left for the next start.
+   * Makes each installed app again from this DesignPod when it was made from another version, so
+   * apps get DesignPod's fixes. An app that is running is left for the next start.
    */
   async function refresh() {
     await exclusive(async () => {

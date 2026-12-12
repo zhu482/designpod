@@ -322,7 +322,7 @@ export function mountLoomWebEditor(
       return { _id: `${options.filePath}#draft-${versionCounter}`, version: 1 };
     }
     if (method === "createProject") {
-      return { id: options.agentId, name: "Open DesignBot" };
+      return { id: options.agentId, name: "DesignPod" };
     }
     if (method === "saveLayout" || method === "saveLayoutOnExit" || method === "showDesign") {
       return undefined;
@@ -360,7 +360,7 @@ export function mountLoomWebEditor(
         category: "demo",
         description: "",
         tags: [],
-        project: { id: options.agentId, name: "Open DesignBot" },
+        project: { id: options.agentId, name: "DesignPod" },
         categories: [
           {
             group: "Pages",

@@ -15,7 +15,7 @@ export type PageAppConfig = {
   appId: string;
   pageId: string;
   title: string;
-  /** The origin of the Open DesignBot server that made the app's token. */
+  /** The origin of the DesignPod server that made the app's token. */
   server: string;
 };
 
@@ -51,7 +51,7 @@ export function pageAppConfig(value: unknown): PageAppConfig | null {
     : null;
 }
 
-/** Whether an origin is this computer's own, as Open DesignBot's local server is. */
+/** Whether an origin is this computer's own, as DesignPod's local server is. */
 export function isLoopbackOrigin(origin: string): boolean {
   const host = URL.parse(origin)?.hostname;
   return host === "127.0.0.1" || host === "localhost" || host === "[::1]";
@@ -61,7 +61,7 @@ const SERVER_FILE = "server";
 
 /**
  * The server an app reads instead of the one in its bundle, kept with its data because a signed
- * bundle cannot change: Open DesignBot's local server can move to another port between starts.
+ * bundle cannot change: DesignPod's local server can move to another port between starts.
  */
 export function readServerOverride(appId: string, appData: string): string | null {
   try {
@@ -82,12 +82,12 @@ export async function writeServerOverride(appId: string, server: string, appData
 }
 
 export function pageAppsFolder(home = os.homedir()): string {
-  return path.join(home, "Applications", "Open DesignBot Apps");
+  return path.join(home, "Applications", "DesignPod Apps");
 }
 
 /** Where every app keeps its own data, inside the system's app data folder (Electron's `appData`). */
 export function pageAppsDataDir(appData: string): string {
-  return path.join(appData, "Open DesignBot Apps");
+  return path.join(appData, "DesignPod Apps");
 }
 
 /** An app's own data: its token and its window's browser data. */
@@ -121,7 +121,7 @@ const HEADERS_FILE = "headers.json";
 
 /**
  * Headers the app's server requires on every request (an access proxy's credentials, say), kept
- * beside the token and as private, since an app is its own process outside Open DesignBot's session.
+ * beside the token and as private, since an app is its own process outside DesignPod's session.
  */
 export async function writePageAppHeaders(
   appId: string,

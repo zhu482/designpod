@@ -88,7 +88,7 @@ test("hosted compatible providers appear in onboarding and require a key", async
   await expect(continueButton).toBeDisabled();
 });
 
-test("Open DesignBot credits are chosen like a provider, with nothing else to fill in", async ({
+test("DesignPod credits are chosen like a provider, with nothing else to fill in", async ({
   page,
 }, testInfo) => {
   await page.route("**/rpc/me", async (route) => {
@@ -109,9 +109,9 @@ test("Open DesignBot credits are chosen like a provider, with nothing else to fi
     timeout: 20_000,
   });
   await page.getByRole("combobox", { name: "Provider" }).click();
-  await expect(page.getByRole("option", { name: "Open DesignBot credits", exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "DesignPod credits", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "onboarding-provider-choices");
-  await page.getByRole("option", { name: "Open DesignBot credits", exact: true }).click();
+  await page.getByRole("option", { name: "DesignPod credits", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveCount(0);
   await expect(page.getByLabel(/API key/)).toHaveCount(0);
   await captureScreenshot(page, testInfo, "onboarding-odb-credits");

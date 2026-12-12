@@ -363,7 +363,7 @@ export function GeneralSettingsPanels({
                     <Trans>Original</Trans>
                   </ToggleGroupItem>
                   <ToggleGroupItem value="odb">
-                    <Trans>Open DesignBot</Trans>
+                    <Trans>DesignPod</Trans>
                   </ToggleGroupItem>
                 </ToggleGroup>
                 {botStyleError ? (

@@ -79,7 +79,7 @@ const judgeDown: EvalJudge = async () => {
 };
 
 describe("eval web", () => {
-  it("serves this checkout's docs at the docs URLs the Open DesignBot skill links", async () => {
+  it("serves this checkout's docs at the docs URLs the DesignPod skill links", async () => {
     const web = evalWeb();
     const page = await web.fetch(
       { url: "https://opendesignbot.dev/docs/account.md" },

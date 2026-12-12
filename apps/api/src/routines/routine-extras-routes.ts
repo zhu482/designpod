@@ -576,12 +576,12 @@ export function mountRoutineExtrasRoutes(app: Hono, deps: MountRoutineExtrasRout
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//Open DesignBot//Routines Calendar//CN",
+      "PRODID:-//DesignPod//Routines Calendar//CN",
       "CALSCALE:GREGORIAN",
       pickLoomText(
         locale,
-        "X-WR-CALNAME:Open DesignBot 自动化日程",
-        "X-WR-CALNAME:Open DesignBot Routines",
+        "X-WR-CALNAME:DesignPod 自动化日程",
+        "X-WR-CALNAME:DesignPod Routines",
       ),
       ...eventsLines,
       "END:VCALENDAR",

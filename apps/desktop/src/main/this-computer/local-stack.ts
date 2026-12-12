@@ -406,8 +406,8 @@ export function stackFailureMessage(
       );
     case "other":
       return phase === "pulling"
-        ? t("Downloading Open DesignBot images failed. Check the output below, then retry.")
-        : t("Open DesignBot services did not start. Check the output below, then retry.");
+        ? t("Downloading DesignPod images failed. Check the output below, then retry.")
+        : t("DesignPod services did not start. Check the output below, then retry.");
   }
 }
 
@@ -717,8 +717,8 @@ export class LocalStackController extends StackLifecycle {
         type: "docker-missing",
         message:
           this.deps.platform === "linux"
-            ? t("Open DesignBot needs Docker to run on this computer.")
-            : t("Open DesignBot needs Docker Desktop to run on this computer."),
+            ? t("DesignPod needs Docker to run on this computer.")
+            : t("DesignPod needs Docker Desktop to run on this computer."),
       });
       return;
     }

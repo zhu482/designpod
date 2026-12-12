@@ -1919,8 +1919,8 @@ export function PersonalAssetsTab({
                   </li>
                   <li>
                     {t(
-                      "回到任意网站选中文字或悬停图片，点「保存到 Open DesignBot」即可自动同步到这里",
-                      "Select text or hover images on any site and click Save to Open DesignBot to sync here",
+                      "回到任意网站选中文字或悬停图片，点「保存到 DesignPod」即可自动同步到这里",
+                      "Select text or hover images on any site and click Save to DesignPod to sync here",
                     )}
                   </li>
                 </ol>

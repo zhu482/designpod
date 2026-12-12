@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Open DesignBot Browser
-Comment=Chromium with Open DesignBot container flags and profile isolation
+Name=DesignPod Browser
+Comment=Chromium with DesignPod container flags and profile isolation
 Exec=/usr/local/bin/odb-browser %U
 Terminal=false
 Categories=Network;WebBrowser;

@@ -95,7 +95,7 @@ export function AuthPage({
     ) : mode === "in" ? (
       t`Welcome back`
     ) : mode === "up" ? (
-      t`Welcome to Open DesignBot`
+      t`Welcome to DesignPod`
     ) : (
       t`Reset password`
     );
@@ -104,7 +104,7 @@ export function AuthPage({
     sent || codeStep
       ? t`Enter the verification code sent to your email to continue`
       : mode === "in"
-        ? t`Sign in to your local Open DesignBot account to continue creating`
+        ? t`Sign in to your local DesignPod account to continue creating`
         : mode === "up"
           ? t`Create a local account to manage your workspace on this Mac, with all assets and keys kept locally`
           : t`Enter the email address you used to register to reset your password`;

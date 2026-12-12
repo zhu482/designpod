@@ -198,7 +198,7 @@ test("a retryable failure offers Try again on the original message", async ({ pa
   await expect(page.getByTestId("message-user-bubble").filter({ hasText: prompt })).toHaveCount(1);
 });
 
-test("a model server Open DesignBot cannot reach says so, with what the check found", async ({
+test("a model server DesignPod cannot reach says so, with what the check found", async ({
   page,
 }, testInfo) => {
   await signup(page, `run-unreachable-${Date.now()}@odb.test`, "password12", "Run Unreachable");
@@ -206,7 +206,7 @@ test("a model server Open DesignBot cannot reach says so, with what the check fo
   // What the worker records when the user's own server never took the connection.
   const runError = [
     "Request timed out.: Connect Timeout Error (attempted address: 192.168.1.20:8000, timeout: 30000ms) (UND_ERR_CONNECT_TIMEOUT)",
-    "Checked again from inside Open DesignBot: no answer within 8 seconds.",
+    "Checked again from inside DesignPod: no answer within 8 seconds.",
   ].join("\n");
   await page.route("**/rpc/threads/get", async (route) => {
     const response = await route.fetch();

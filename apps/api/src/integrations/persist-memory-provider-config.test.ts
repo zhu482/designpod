@@ -793,7 +793,7 @@ describe("updateMemoryProviderConfig", () => {
       [
         "honcho",
         { workspaceId: "team", userPeerId: "bot-1" },
-        "odb-shared and IDs starting with bot- are reserved for Open DesignBot.",
+        "odb-shared and IDs starting with bot- are reserved for DesignPod.",
       ],
       ["hindsight", { recallBudget: "deepest" }, "recallBudget is not one of its choices"],
       ["serenity", { allowWrites: "false" }, "Serenity endpoint is required."],

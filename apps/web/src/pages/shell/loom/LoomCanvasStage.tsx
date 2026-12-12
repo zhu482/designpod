@@ -1415,7 +1415,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
     [],
   );
 
-  // Live theme observer so editors & canvas stay 100% in sync with Open DesignBot appearance
+  // Live theme observer so editors & canvas stay 100% in sync with DesignPod appearance
   useEffect(() => {
     const sync = () => {
       const next = readDocumentTheme();

@@ -51,14 +51,14 @@ test("bot settings open Avatar Studio on the Bot tab", async ({ page }, testInfo
   await expect(studio.locator(".odb-organic-avatar")).toHaveCount(1);
 
   await captureScreenshot(page, testInfo, "avatar-studio-bot-tab");
-  await studio.getByRole("tab", { name: "Open DesignBot", exact: true }).click();
+  await studio.getByRole("tab", { name: "DesignPod", exact: true }).click();
   await expect(studio.locator(".odb-logo-avatar").first()).toBeVisible();
   await studio.getByRole("button", { name: "Done", exact: true }).click();
   await page.reload();
   await openBotPanel(page);
   await page.getByTestId("bot-settings").getByTestId("avatar-studio-trigger").click();
   await expect(
-    page.getByTestId("avatar-studio").getByRole("tab", { name: "Open DesignBot", exact: true }),
+    page.getByTestId("avatar-studio").getByRole("tab", { name: "DesignPod", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await captureScreenshot(page, testInfo, "avatar-studio-odb-set");
 });

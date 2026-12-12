@@ -246,7 +246,7 @@ function classifyConnectionError(error: unknown): {
   ) {
     return {
       approvalPending: false,
-      message: "未找到内置 agent-browser 可执行文件，请检查 Open DesignBot 依赖安装。",
+      message: "未找到内置 agent-browser 可执行文件，请检查 DesignPod 依赖安装。",
     };
   }
   if (

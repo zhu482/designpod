@@ -22,7 +22,7 @@ export const SCREEN_LOCKED_MESSAGE =
 export const SCREEN_DRIVER_DOWNLOAD_MESSAGE =
   "Screen control couldn't be set up on this computer. Ask the user to check their internet connection, then try again.";
 export const SCREEN_PERMISSION_MESSAGE =
-  "Open DesignBot needs Accessibility and Screen Recording access on this Mac. Ask the user to allow Open DesignBot in System Settings > Privacy & Security, quit and reopen Open DesignBot, then try again.";
+  "DesignPod needs Accessibility and Screen Recording access on this Mac. Ask the user to allow DesignPod in System Settings > Privacy & Security, quit and reopen DesignPod, then try again.";
 
 /** The parts of Electron's macOS permission API this uses. */
 export interface ScreenPermissionApi {

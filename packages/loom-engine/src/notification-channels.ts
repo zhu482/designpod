@@ -437,7 +437,7 @@ export async function deliverToNotificationChannel(
   const effectiveLocale = locale ?? payload.locale;
   const title =
     payload.title.trim() ||
-    pickLoomText(effectiveLocale, "Open DesignBot 通知", "Open DesignBot Notification");
+    pickLoomText(effectiveLocale, "DesignPod 通知", "DesignPod Notification");
   const message = payload.message.trim() || title;
   const providerLabel = getChannelProviderLabel(channel.provider, effectiveLocale);
   const deliveredSummary = () =>

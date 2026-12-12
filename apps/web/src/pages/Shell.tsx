@@ -1657,14 +1657,14 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         refreshAgentSkills();
                         window.setTimeout(() => {
                           emitLoomCanvasEvent("loom:select-composer-skill", {
-                            skillName: "Open DesignBot Skill Creator",
+                            skillName: "DesignPod Skill Creator",
                             description:
-                              "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                              "Create or refine reusable custom skills and save them to the DesignPod skill library",
                           });
                           focusComposer();
                         }, 60);
                         toast.success(
-                          t`Switched to chat with "Open DesignBot Skill Creator" selected`,
+                          t`Switched to chat with "DesignPod Skill Creator" selected`,
                         );
                       },
                       onEditSkillWithAi: (skill) => {
@@ -1673,9 +1673,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                         refreshAgentSkills();
                         window.setTimeout(() => {
                           emitLoomCanvasEvent("loom:select-composer-skill", {
-                            skillName: "Open DesignBot Skill Creator",
+                            skillName: "DesignPod Skill Creator",
                             description:
-                              "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                              "Create or refine reusable custom skills and save them to the DesignPod skill library",
                           });
                           emitLoomCanvasEvent("loom:stage-composer-context", {
                             id: `skill-edit:${skill.name}`,
@@ -1686,7 +1686,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                           focusComposer();
                         }, 60);
                         toast.success(
-                          t`Selected "Open DesignBot Skill Creator" with skill "${skill.name}" attached`,
+                          t`Selected "DesignPod Skill Creator" with skill "${skill.name}" attached`,
                         );
                       },
                       onCreateBot: () => dialogs.setCreateBotOpen(true),
@@ -2155,13 +2155,13 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     refreshAgentSkills();
                     window.setTimeout(() => {
                       emitLoomCanvasEvent("loom:select-composer-skill", {
-                        skillName: "Open DesignBot Skill Creator",
+                        skillName: "DesignPod Skill Creator",
                         description:
-                          "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                          "Create or refine reusable custom skills and save them to the DesignPod skill library",
                       });
                       focusComposer();
                     }, 60);
-                    toast.success(t`Switched to chat with "Open DesignBot Skill Creator" selected`);
+                    toast.success(t`Switched to chat with "DesignPod Skill Creator" selected`);
                   }}
                   onEditSkillWithAi={(skill) => {
                     setMarketplaceOpen(false);
@@ -2169,9 +2169,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                     refreshAgentSkills();
                     window.setTimeout(() => {
                       emitLoomCanvasEvent("loom:select-composer-skill", {
-                        skillName: "Open DesignBot Skill Creator",
+                        skillName: "DesignPod Skill Creator",
                         description:
-                          "Create or refine reusable custom skills and save them to the Open DesignBot skill library",
+                          "Create or refine reusable custom skills and save them to the DesignPod skill library",
                       });
                       emitLoomCanvasEvent("loom:stage-composer-context", {
                         id: `skill-edit:${skill.name}`,
@@ -2182,7 +2182,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
                       focusComposer();
                     }, 60);
                     toast.success(
-                      t`Selected "Open DesignBot Skill Creator" with skill "${skill.name}" attached`,
+                      t`Selected "DesignPod Skill Creator" with skill "${skill.name}" attached`,
                     );
                   }}
                   onCreateBot={() => dialogs.setCreateBotOpen(true)}

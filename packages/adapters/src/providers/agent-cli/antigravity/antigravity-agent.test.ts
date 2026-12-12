@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("antigravityAgent", () => {
-  it("turns off every built-in tool and adds Open DesignBot's instructions to each session", () => {
+  it("turns off every built-in tool and adds DesignPod's instructions to each session", () => {
     expect(
       antigravityAgent.sessionMeta?.({ instructions: "You are Pip.", toolServer: "odb" }),
     ).toEqual({

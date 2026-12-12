@@ -220,7 +220,7 @@ COPY --chmod=644 odb-browser.desktop /usr/share/applications/odb-browser.desktop
 # Every type start.sh would register for odb-browser, so a boot whose home does not
 # override them skips the slow xdg-mime and xdg-settings calls.
 COPY --chmod=644 mimeapps.list /etc/xdg/mimeapps.list
-# Open DesignBot keeps credentials itself; the browser's save prompts would cover pages.
+# DesignPod keeps credentials itself; the browser's save prompts would cover pages.
 # Pop-ups open: one a page opens after making a report would be blocked unseen.
 COPY --chmod=644 browser-policy.json /etc/chromium/policies/managed/odb-browser.json
 COPY --chmod=644 browser-policy.json /etc/brave/policies/managed/odb-browser.json

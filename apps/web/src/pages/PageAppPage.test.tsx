@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   document.head.innerHTML =
     '<link rel="manifest" href="/site.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
-  document.title = "Open DesignBot";
+  document.title = "DesignPod";
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -81,7 +81,7 @@ async function open(path: string) {
   await vi.waitFor(() => expect(document.title).toBe("Trip plan"));
 }
 
-it("installs as the page itself, and gives Open DesignBot its manifest back on leaving", async () => {
+it("installs as the page itself, and gives DesignPod its manifest back on leaving", async () => {
   await open("/page/p1?space=s1");
   const manifest = document.head.querySelector('link[rel="manifest"]');
   expect(manifest?.getAttribute("href")).toBe("/api/v1/pages/p1/app.webmanifest?space=s1");
@@ -95,7 +95,7 @@ it("installs as the page itself, and gives Open DesignBot its manifest back on l
   act(() => root.unmount());
   expect(manifest?.getAttribute("href")).toBe("/site.webmanifest");
   expect(manifest?.hasAttribute("crossorigin")).toBe(false);
-  expect(document.title).toBe("Open DesignBot");
+  expect(document.title).toBe("DesignPod");
 });
 
 it("offers Install once the browser can install the page", async () => {

@@ -6,7 +6,7 @@ import { t } from "../i18n.js";
 
 /** Managed desktop origin; development keeps its usual web/API ports. */
 export const DEFAULT_LOCAL_WEB_URL = "http://127.0.0.1:45173";
-/** Hosted cloud origin (disabled in local-first Open DesignBot builds). */
+/** Hosted cloud origin (disabled in local-first DesignPod builds). */
 export const ODB_CLOUD_URL = "";
 /**
  * Local-only mode switch.
@@ -195,7 +195,7 @@ export function servesBundledRenderer(targetUrl: string, managedLocalStack: bool
   }
 }
 
-/** Each Open DesignBot origin gets its own persistent cookie and storage partition. */
+/** Each DesignPod origin gets its own persistent cookie and storage partition. */
 export function sessionPartitionForServerUrl(targetUrl: string): string | null {
   try {
     const url = new URL(targetUrl);

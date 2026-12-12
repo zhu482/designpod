@@ -617,7 +617,7 @@ it("saves credit and personal routes to the same model without mixing their iden
   const credit = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
     (entry) =>
       optionName(entry) === "Chat" &&
-      entry.closest("[cmdk-group]")?.textContent?.startsWith("Open DesignBot credits"),
+      entry.closest("[cmdk-group]")?.textContent?.startsWith("DesignPod credits"),
   );
   await click(credit);
   expect(saved).toEqual({

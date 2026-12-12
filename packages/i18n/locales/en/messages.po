@@ -6,7 +6,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
-"Project-Id-Version: rakazo-web\n"
+"Project-Id-Version: designpod-web\n"
 "Report-Msgid-Bugs-To: \n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
@@ -2538,8 +2538,8 @@ msgid "Allow once"
 msgstr "Allow once"
 
 #: apps/web/src/lib/calls/dictation.ts
-msgid "Allow Open DesignBot to use Speech Recognition and the microphone in System Settings."
-msgstr "Allow Open DesignBot to use Speech Recognition and the microphone in System Settings."
+msgid "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
+msgstr "Allow DesignPod to use Speech Recognition and the microphone in System Settings."
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Allow using my computer during execution"
@@ -3350,8 +3350,8 @@ msgid "Automated senders"
 msgstr "Automated senders"
 
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
-msgid "Automatic updates are only available in the packaged Open DesignBot desktop app."
-msgstr "Automatic updates are only available in the packaged Open DesignBot desktop app."
+msgid "Automatic updates are only available in the packaged DesignPod desktop app."
+msgstr "Automatic updates are only available in the packaged DesignPod desktop app."
 
 #: apps/web/src/pages/shell/loom/LoomInspirationConfigModal.tsx
 msgid "Automatically aggregate selected feeds on schedule and summarize top design & AI highlights"
@@ -5620,8 +5620,8 @@ msgid "Connect apps"
 msgstr "Connect apps"
 
 #: apps/web/src/pages/settings/settings-nav.ts
-msgid "Connect Claude Code, Cursor, Codex, or scripts to Open DesignBot via MCP and API keys."
-msgstr "Connect Claude Code, Cursor, Codex, or scripts to Open DesignBot via MCP and API keys."
+msgid "Connect Claude Code, Cursor, Codex, or scripts to DesignPod via MCP and API keys."
+msgstr "Connect Claude Code, Cursor, Codex, or scripts to DesignPod via MCP and API keys."
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Connect directly to the local Figma Desktop Dev Mode MCP server (127.0.0.1:3845) for live selection sync."
@@ -5707,7 +5707,7 @@ msgstr "Connect your existing official subscription directly with no platform ma
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
-msgid "Connect your own API key in Models or choose Open DesignBot credits in Billing."
+msgid "Connect your own API key in Models or choose DesignPod credits in Billing."
 msgstr "Connect your own API key in Models to continue."
 
 #: apps/web/src/pages/onboarding/apps-step.tsx
@@ -11443,8 +11443,8 @@ msgid "Import an agent"
 msgstr "Import an agent"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
-msgid "Import an exported Open DesignBot file"
-msgstr "Import an exported Open DesignBot file"
+msgid "Import an exported DesignPod file"
+msgstr "Import an exported DesignPod file"
 
 #: apps/web/src/components/vault/VaultImport.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
@@ -14679,8 +14679,8 @@ msgid "Not in {organizationName}. They'll only see this Space."
 msgstr "Not in {organizationName}. They'll only see this Space."
 
 #: apps/web/src/pages/shell/bots/import-status.ts
-msgid "Not in Open DesignBot's catalog"
-msgstr "Not in Open DesignBot's catalog"
+msgid "Not in DesignPod's catalog"
+msgstr "Not in DesignPod's catalog"
 
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Not in the plugin catalog"
@@ -14723,8 +14723,8 @@ msgid "Not ready"
 msgstr "Not ready"
 
 #: apps/web/src/pages/plugins/source-form.tsx
-msgid "Not reviewed by Open DesignBot. Only add it if you trust this address."
-msgstr "Not reviewed by Open DesignBot. Only add it if you trust this address."
+msgid "Not reviewed by DesignPod. Only add it if you trust this address."
+msgstr "Not reviewed by DesignPod. Only add it if you trust this address."
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Not run"
@@ -14741,12 +14741,12 @@ msgstr "Not set"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
-msgid "Not supported in Open DesignBot"
-msgstr "Not supported in Open DesignBot"
+msgid "Not supported in DesignPod"
+msgstr "Not supported in DesignPod"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
-msgid "Not used by Open DesignBot"
-msgstr "Not used by Open DesignBot"
+msgid "Not used by DesignPod"
+msgstr "Not used by DesignPod"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -15128,25 +15128,25 @@ msgstr "Open computer settings"
 #: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/SharedPage.tsx
-msgid "Open DesignBot"
-msgstr "Open DesignBot"
+msgid "DesignPod"
+msgstr "DesignPod"
 
 #: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "Open DesignBot AI engine module"
-msgstr "Open DesignBot AI engine module"
+msgid "DesignPod AI engine module"
+msgstr "DesignPod AI engine module"
 
 #: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "Open DesignBot creative studio"
-msgstr "Open DesignBot creative studio"
+msgid "DesignPod creative studio"
+msgstr "DesignPod creative studio"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "Open DesignBot credits"
-msgstr "Open DesignBot credits"
+msgid "DesignPod credits"
+msgstr "DesignPod credits"
 
 #: apps/web/src/pages/onboarding/OnboardingSplitCard.tsx
-msgid "Open DesignBot local permissions and privacy protection"
-msgstr "Open DesignBot local permissions and privacy protection"
+msgid "DesignPod local permissions and privacy protection"
+msgstr "DesignPod local permissions and privacy protection"
 
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Open directly in default browser"
@@ -15232,16 +15232,16 @@ msgid "OpenAI-compatible server URL"
 msgstr "OpenAI-compatible server URL"
 
 #: apps/web/src/pages/onboarding/permission-step.tsx
-msgid "Opened Privacy & Security → Accessibility. Check Open DesignBot and the status will refresh automatically."
-msgstr "Opened Privacy & Security → Accessibility. Check Open DesignBot and the status will refresh automatically."
+msgid "Opened Privacy & Security → Accessibility. Check DesignPod and the status will refresh automatically."
+msgstr "Opened Privacy & Security → Accessibility. Check DesignPod and the status will refresh automatically."
 
 #: apps/web/src/pages/onboarding/permission-step.tsx
-msgid "Opened Privacy & Security → Screen Recording. Check Open DesignBot and the status will refresh automatically."
-msgstr "Opened Privacy & Security → Screen Recording. Check Open DesignBot and the status will refresh automatically."
+msgid "Opened Privacy & Security → Screen Recording. Check DesignPod and the status will refresh automatically."
+msgstr "Opened Privacy & Security → Screen Recording. Check DesignPod and the status will refresh automatically."
 
 #: apps/web/src/pages/onboarding/permission-step.tsx
-msgid "Opened system settings. Check Open DesignBot to update the status automatically, or enter the workspace now and grant permissions later."
-msgstr "Opened system settings. Check Open DesignBot to update the status automatically, or enter the workspace now and grant permissions later."
+msgid "Opened system settings. Check DesignPod to update the status automatically, or enter the workspace now and grant permissions later."
+msgstr "Opened system settings. Check DesignPod to update the status automatically, or enter the workspace now and grant permissions later."
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Opening design system details…"
@@ -15992,12 +15992,12 @@ msgid "Please enter both Base URL and custom model ID before saving."
 msgstr "Please enter both Base URL and custom model ID before saving."
 
 #: apps/web/src/pages/onboarding/permission-step.tsx
-msgid "Please open macOS System Settings → Privacy & Security → Accessibility and enable Open DesignBot (or restart the desktop app)."
-msgstr "Please open macOS System Settings → Privacy & Security → Accessibility and enable Open DesignBot (or restart the desktop app)."
+msgid "Please open macOS System Settings → Privacy & Security → Accessibility and enable DesignPod (or restart the desktop app)."
+msgstr "Please open macOS System Settings → Privacy & Security → Accessibility and enable DesignPod (or restart the desktop app)."
 
 #: apps/web/src/pages/onboarding/permission-step.tsx
-msgid "Please open macOS System Settings → Privacy & Security → Screen Recording and enable Open DesignBot."
-msgstr "Please open macOS System Settings → Privacy & Security → Screen Recording and enable Open DesignBot."
+msgid "Please open macOS System Settings → Privacy & Security → Screen Recording and enable DesignPod."
+msgstr "Please open macOS System Settings → Privacy & Security → Screen Recording and enable DesignPod."
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Please reload the canvas. Existing cards and content will not be lost."
@@ -16710,8 +16710,8 @@ msgid "Recall from banks"
 msgstr "Recall from banks"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-msgid "Recall from this peer; save to Open DesignBot’s own peers."
-msgstr "Recall from this peer; save to Open DesignBot’s own peers."
+msgid "Recall from this peer; save to DesignPod’s own peers."
+msgstr "Recall from this peer; save to DesignPod’s own peers."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall only"
@@ -17673,8 +17673,8 @@ msgstr "Return to call with {0}"
 
 #: apps/web/src/pages/integrations/ConnectionCallback.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
-msgid "Return to Open DesignBot"
-msgstr "Return to Open DesignBot"
+msgid "Return to DesignPod"
+msgstr "Return to DesignPod"
 
 #: apps/web/src/lib/loom/loom-workflow-bridge.ts
 msgid "Reusable workflow saved from selected canvas cards"
@@ -18992,8 +18992,8 @@ msgstr "Selected"
 
 #. placeholder {0}: skill.name
 #: apps/web/src/pages/Shell.tsx
-msgid "Selected \"Open DesignBot Skill Creator\" with skill \"{0}\" attached"
-msgstr "Selected \"Open DesignBot Skill Creator\" with skill \"{0}\" attached"
+msgid "Selected \"DesignPod Skill Creator\" with skill \"{0}\" attached"
+msgstr "Selected \"DesignPod Skill Creator\" with skill \"{0}\" attached"
 
 #. placeholder {0}: selected.length
 #: apps/web/src/components/messages/AskAssetPicker.tsx
@@ -19576,8 +19576,8 @@ msgid "Sign in to {0} again"
 msgstr "Sign in to {0} again"
 
 #: apps/web/src/pages/auth/Auth.tsx
-msgid "Sign in to your local Open DesignBot account to continue creating"
-msgstr "Sign in to your local Open DesignBot account to continue creating"
+msgid "Sign in to your local DesignPod account to continue creating"
+msgstr "Sign in to your local DesignPod account to continue creating"
 
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Sign in via terminal or set `XAI_API_KEY` to use text-to-image, text-to-video, and image-to-video directly."
@@ -19604,8 +19604,8 @@ msgid "Sign in with passkey"
 msgstr "Sign in with passkey"
 
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
-msgid "Sign in with this account on the Open DesignBot desktop app and pair this computer to authorize bots to control its screen and input."
-msgstr "Sign in with this account on the Open DesignBot desktop app and pair this computer to authorize bots to control its screen and input."
+msgid "Sign in with this account on the DesignPod desktop app and pair this computer to authorize bots to control its screen and input."
+msgstr "Sign in with this account on the DesignPod desktop app and pair this computer to authorize bots to control its screen and input."
 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign up"
@@ -20567,8 +20567,8 @@ msgid "Switched to 8px / 32px spacing grid (click again to hide)"
 msgstr "Switched to 8px / 32px spacing grid (click again to hide)"
 
 #: apps/web/src/pages/Shell.tsx
-msgid "Switched to chat with \"Open DesignBot Skill Creator\" selected"
-msgstr "Switched to chat with \"Open DesignBot Skill Creator\" selected"
+msgid "Switched to chat with \"DesignPod Skill Creator\" selected"
+msgstr "Switched to chat with \"DesignPod Skill Creator\" selected"
 
 #. placeholder {0}: labels[nextMode]
 #. placeholder {0}: labels[options.mode]
@@ -20869,8 +20869,8 @@ msgid "That address isn't available"
 msgstr "That address isn't available"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "That isn't a bot export from Open DesignBot."
-msgstr "That isn't a bot export from Open DesignBot."
+msgid "That isn't a bot export from DesignPod."
+msgstr "That isn't a bot export from DesignPod."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
@@ -20974,8 +20974,8 @@ msgid "The sign-in token expired or was revoked. Connect that model provider aga
 msgstr "The sign-in token expired or was revoked. Connect that model provider again."
 
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
-msgid "The transcript will be removed from Open DesignBot."
-msgstr "The transcript will be removed from Open DesignBot."
+msgid "The transcript will be removed from DesignPod."
+msgstr "The transcript will be removed from DesignPod."
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Theme Tone"
@@ -21115,8 +21115,8 @@ msgid "This email already has an account. Sign in the way you did before, then l
 msgstr "This email already has an account. Sign in the way you did before, then link this sign-in method in settings."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "This export is newer than Open DesignBot can read. Update Open DesignBot and try again."
-msgstr "This export is newer than Open DesignBot can read. Update Open DesignBot and try again."
+msgid "This export is newer than DesignPod can read. Update DesignPod and try again."
+msgstr "This export is newer than DesignPod can read. Update DesignPod and try again."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is too large to import."
@@ -21254,8 +21254,8 @@ msgid "This server did not request browser authorization."
 msgstr "This server did not request browser authorization."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
-msgid "This server has no events Open DesignBot can watch"
-msgstr "This server has no events Open DesignBot can watch"
+msgid "This server has no events DesignPod can watch"
+msgstr "This server has no events DesignPod can watch"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -21271,8 +21271,8 @@ msgid "This server's tool result does not fit the model. Turn off Keep tool resu
 msgstr "This server's tool result does not fit the model. Turn off Keep tool results whole for that server, or choose another model."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-msgid "This shared ID prefix is reserved by Open DesignBot."
-msgstr "This shared ID prefix is reserved by Open DesignBot."
+msgid "This shared ID prefix is reserved by DesignPod."
+msgstr "This shared ID prefix is reserved by DesignPod."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -21289,8 +21289,8 @@ msgid "This subscription is not enabled in the current catalog. Check your local
 msgstr "This subscription is not enabled in the current catalog. Check your local config or use a local CLI / API key."
 
 #: apps/web/src/pages/model-settings/connection-controls.tsx
-msgid "This subscription sign-in is not available in Open DesignBot yet. Use a deployment credential or choose another provider."
-msgstr "This subscription sign-in is not available in Open DesignBot yet. Use a deployment credential or choose another provider."
+msgid "This subscription sign-in is not available in DesignPod yet. Use a deployment credential or choose another provider."
+msgstr "This subscription sign-in is not available in DesignPod yet. Use a deployment credential or choose another provider."
 
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "This template was just updated. Check it again."
@@ -22000,8 +22000,8 @@ msgid "Update instructions?"
 msgstr "Update instructions?"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
-msgid "Update Open DesignBot to connect your calendar from the desktop app."
-msgstr "Update Open DesignBot to connect your calendar from the desktop app."
+msgid "Update DesignPod to connect your calendar from the desktop app."
+msgstr "Update DesignPod to connect your calendar from the desktop app."
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
 msgid "Update or arrange current canvas cards"
@@ -22889,8 +22889,8 @@ msgid "Welcome back"
 msgstr "Welcome back"
 
 #: apps/web/src/pages/auth/Auth.tsx
-msgid "Welcome to Open DesignBot"
-msgstr "Welcome to Open DesignBot"
+msgid "Welcome to DesignPod"
+msgstr "Welcome to DesignPod"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"

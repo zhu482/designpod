@@ -1,7 +1,7 @@
 # App icon source
 
 `packages/ui-tokens/assets/app-icons/default.png` is the single canonical 1024×1024 brand icon
-source for Open DesignBot (Croodles-inspired hand-scribbled ink cat on crisp white).
+source for DesignPod (Croodles-inspired hand-scribbled ink cat on crisp white).
 
 Run the export scripts after updating `default.png`:
 

@@ -150,7 +150,7 @@ export function connectedBackupOptions(
       options.push({
         ...option(entry),
         creditOfferingId: entry.creditOfferingId,
-        connectionName: "Open DesignBot credits",
+        connectionName: "DesignPod credits",
       });
     }
     if (owners.length === 0) {

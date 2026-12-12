@@ -8,7 +8,7 @@ import { parseModelSecret } from "../models/model-secret.js";
 import { loadStoredModelSecret } from "../models/model-selection.js";
 
 /**
- * Maps Rakazo chat provider IDs (stored in Prisma `UserModelCredential`) to their matching Loom
+ * Maps DesignPod chat provider IDs (stored in Prisma `UserModelCredential`) to their matching Loom
  * media provider IDs so an API key entered once in Chat Providers is immediately usable by the
  * Image / Video / Music media engine without re-entering it.
  */

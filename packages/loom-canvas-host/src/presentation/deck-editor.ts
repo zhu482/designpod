@@ -196,7 +196,7 @@ export function mountLoomPresentationEditor(
         category: "presentation",
         description: "",
         tags: [],
-        project: { id: options.agentId, name: "Open DesignBot" },
+        project: { id: options.agentId, name: "DesignPod" },
         categories: [
           {
             group: "Slides",
@@ -326,7 +326,7 @@ export function mountLoomPresentationEditor(
         versionCounter += 1;
         value = { _id: options.filePath, version: versionCounter };
       } else if (method === "createProject") {
-        value = { id: options.agentId, name: "Open DesignBot" };
+        value = { id: options.agentId, name: "DesignPod" };
       }
       postToEditor({ t: "rpcResult", id: msg.id, ok: true, value });
     }

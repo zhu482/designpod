@@ -52,15 +52,15 @@ export function grokBotErrorText(code: GrokBotExportErrorCode): string {
     case "too_large":
       return t`This export is too large to import.`;
     case "newer_version":
-      return t`This export is newer than Open DesignBot can read. Update Open DesignBot and try again.`;
+      return t`This export is newer than DesignPod can read. Update DesignPod and try again.`;
   }
 }
 
 export function odbExportErrorText(code: GrokBotExportErrorCode): string {
-  return code === "not_export" ? t`That isn't a bot export from Open DesignBot.` : grokBotErrorText(code);
+  return code === "not_export" ? t`That isn't a bot export from DesignPod.` : grokBotErrorText(code);
 }
 
-/** A refused Open DesignBot bot import, in words that fit its one block of instructions. */
+/** A refused DesignPod bot import, in words that fit its one block of instructions. */
 export function odbImportErrorText(error: unknown): string | undefined {
   return agentImportErrorReason(error) === "instructions_too_long"
     ? t`Its instructions are longer than a bot can have.`

@@ -63,7 +63,7 @@ export function mcpOAuthPlugins(
     jwt({ jwt: { issuer }, disableSettingJwtHeader: true }),
     mcp({
       resource,
-      resources: [{ identifier: resource, name: "Open DesignBot MCP", allowedScopes: SCOPES }],
+      resources: [{ identifier: resource, name: "DesignPod MCP", allowedScopes: SCOPES }],
       loginPage: consentPage,
       consentPage,
       scopes: SCOPES,

@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Token-auth desktop control for the Open DesignBot supervisor."""
+"""Token-auth desktop control for the DesignPod supervisor."""
 
 import base64
 import ctypes

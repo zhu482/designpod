@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("HTTP /api/mcp Loom bridge", () => {
-  it("exposes both Open DesignBot bot tools and Loom 15 tools + resources + prompts", async () => {
+  it("exposes both DesignPod bot tools and Loom 15 tools + resources + prompts", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "loom-http-mcp-"));
     tempDirs.push(dataDir);
 

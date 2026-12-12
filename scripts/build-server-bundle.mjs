@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Packs the API, worker, web server and migrations into one archive that runs on plain Node, or
-// on Electron's binary with ELECTRON_RUN_AS_NODE=1, for hosts that run Open DesignBot without containers.
+// on Electron's binary with ELECTRON_RUN_AS_NODE=1, for hosts that run DesignPod without containers.
 // Usage: build-server-bundle.mjs <out-dir> [download-base-url] [--unpacked]
 // Needs `pnpm db:generate` and `pnpm --filter @opendesignbot/web build` first. Writes
 // odb-server-<platform>-<arch>-<version>.tar.gz and server-bundle.json { url, sha256, size,

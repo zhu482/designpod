@@ -133,8 +133,8 @@ export function digitalOceanSdk(
 export function environmentConfig(size: ComputerSize | undefined) {
   const sandboxSize = SIZES[size ?? "standard"];
   if (!sandboxSize) throw new SandboxSizeUnavailableError("not_offered");
-  // Open DesignBot's own idle sleep pauses computers: DigitalOcean's would also pause one Open DesignBot keeps
-  // awake, since nothing Open DesignBot does to keep a computer awake counts as activity there.
+  // DesignPod's own idle sleep pauses computers: DigitalOcean's would also pause one DesignPod keeps
+  // awake, since nothing DesignPod does to keep a computer awake counts as activity there.
   const spec = ["harness: none", `size: ${sandboxSize}`, "keep_warm: true"].join("\n");
   const name = `odb-computer-${createHash("sha256").update(spec).digest("hex").slice(0, 16)}`;
   return { name, manifest: `name: ${name}\n${spec}\n` };

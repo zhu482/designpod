@@ -18,7 +18,7 @@ const app = (appId: string): InstalledPageApp => ({
   pageId: "page1",
   title: "Deals",
   server: "https://odb.example.com",
-  bundlePath: `/Applications/Open DesignBot Apps/${appId}.app`,
+  bundlePath: `/Applications/DesignPod Apps/${appId}.app`,
 });
 
 describe("page app registry", () => {

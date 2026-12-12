@@ -76,6 +76,6 @@ export function welcomeEmail(
       <Text>{copy("signature")}</Text>
     </>,
     unsubscribeUrl,
-    { src: "https://opendesignbot.dev/email/welcome.jpg", alt: "Open DesignBot" },
+    { src: "https://opendesignbot.dev/email/welcome.jpg", alt: "DesignPod" },
   );
 }

@@ -19,7 +19,7 @@ type PersonalCliRoute = (
 
 /**
  * How each signed-in CLI runs a deployment model: one that only answers as the model inside
- * Open DesignBot's own loop, or an agent CLI that runs the bot's loop itself over ACP or JSON-stream.
+ * DesignPod's own loop, or an agent CLI that runs the bot's loop itself over ACP or JSON-stream.
  */
 const routes: Record<string, PersonalCliRoute> = {
   [CLAUDE_CODE_PROVIDER_ID]: (modelId, accessCheck, resolveCliEnv) => {

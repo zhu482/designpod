@@ -5409,13 +5409,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         {
           title: pickLoomText(
             locale,
-            "Open DesignBot 连通性测试",
-            "Open DesignBot Connectivity Test",
+            "DesignPod 连通性测试",
+            "DesignPod Connectivity Test",
           ),
           message: pickLoomText(
             locale,
-            `你好！渠道「${decrypted.name}」已成功连接到 Open DesignBot 工作流，现在可以直接在通知节点中选择使用。`,
-            `Hello! Channel "${decrypted.name}" is connected to Open DesignBot workflows and ready to use in notification nodes.`,
+            `你好！渠道「${decrypted.name}」已成功连接到 DesignPod 工作流，现在可以直接在通知节点中选择使用。`,
+            `Hello! Channel "${decrypted.name}" is connected to DesignPod workflows and ready to use in notification nodes.`,
           ),
         },
         deps.notificationFetch,

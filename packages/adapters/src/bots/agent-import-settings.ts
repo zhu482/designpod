@@ -35,7 +35,7 @@ import { isCatalogProviderBaseUrl, listPiCatalog } from "../runtime/pi/models/pi
 
 /**
  * Translates OpenClaw and Hermes settings (model, MCP servers, scheduled jobs, API keys)
- * into Open DesignBot's inputs. Mirrors what `hermes import-agent openclaw` and `openclaw migrate
+ * into DesignPod's inputs. Mirrors what `hermes import-agent openclaw` and `openclaw migrate
  * hermes` carry over, plus scheduled jobs, which those tools only archive.
  */
 
@@ -209,7 +209,7 @@ export function readBotExportImportSettings(
   return bot ? readGrokBotImportSettings(bot, triggers) : null;
 }
 
-/** A Open DesignBot bot's routines on schedules a save accepts; the others go to its chat. */
+/** A DesignPod bot's routines on schedules a save accepts; the others go to its chat. */
 function readOdbBotImportSettings(
   exported: OdbBotImport,
 ): AgentImportSettings & { keyValues: Map<string, string> } {
@@ -496,10 +496,10 @@ function mcpServer(
     : isRecord(entry.tools)
       ? entry.tools
       : {};
-  // Open DesignBot only lists allowed tools; dropping an exclusion would grant more than the source.
+  // DesignPod only lists allowed tools; dropping an exclusion would grant more than the source.
   if (Array.isArray(filter.exclude) && filter.exclude.length > 0) return null;
   const warnings: AgentImportWarning[] = [];
-  // An approved server gets all its tools in Open DesignBot, so a source tool limit would widen.
+  // An approved server gets all its tools in DesignPod, so a source tool limit would widen.
   if (Array.isArray(filter.include) && filter.include.length > 0) warnings.push("dropped_settings");
   // MCP credentials are never imported: headers and env stay blank; only their names show.
   const names = (record: unknown) => (isRecord(record) ? Object.keys(record) : []);
@@ -525,7 +525,7 @@ function mcpServer(
     const env: Record<string, string> = {};
     const args = Array.isArray(entry.args) ? entry.args.map(String) : [];
     if (!stdioAllowed(text(entry.command))) warnings.unshift("unsupported_command");
-    // Open DesignBot runs servers on its computers: a working folder is dropped, local paths are absent.
+    // DesignPod runs servers on its computers: a working folder is dropped, local paths are absent.
     if (
       (entry.cwd !== undefined && entry.cwd !== "") ||
       [text(entry.command), ...args].some(isLocalPath)

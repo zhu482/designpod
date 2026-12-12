@@ -1,7 +1,7 @@
 // Copies the pre-unpacked `build/odb-server/` tree verbatim (preserving pnpm symlinks) and any
 // locally staged `build/stack/.env.images.example` into the packaged macOS `.app/Contents/Resources/`,
 // then normalizes Helper bundle names and ad-hoc signs unsigned local macOS bundles so macOS
-// attribution and TCC permission prompts display Open DesignBot instead of "Electron".
+// attribution and TCC permission prompts display DesignPod instead of "Electron".
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, rm } from "node:fs/promises";

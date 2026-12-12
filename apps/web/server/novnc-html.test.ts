@@ -538,7 +538,7 @@ describe("noVNC frame state report", () => {
     expect(p.posted.at(-1)).toEqual({ odbScreen: "failed" });
   });
 
-  it("treats a Open DesignBot embed page that built its viewer as connecting", () => {
+  it("treats a DesignPod embed page that built its viewer as connecting", () => {
     const p = page({ canvas: true });
     p.mutate();
     expect(p.posted).toEqual([{ odbScreen: "loading" }, { odbScreen: "connecting" }]);

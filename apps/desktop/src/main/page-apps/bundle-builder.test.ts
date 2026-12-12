@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { helperInfo, pageAppInfo } from "./bundle-builder.js";
 
 describe("pageAppInfo", () => {
-  it("gives the app its own name, identity and icon, and drops Open DesignBot's links and asset icon", () => {
+  it("gives the app its own name, identity and icon, and drops DesignPod's links and asset icon", () => {
     const info = pageAppInfo(
       {
-        CFBundleExecutable: "Open DesignBot",
-        CFBundleName: "Open DesignBot",
+        CFBundleExecutable: "DesignPod",
+        CFBundleName: "DesignPod",
         CFBundleIdentifier: "dev.odb.desktop",
         CFBundleIconName: "Icon",
         CFBundleIconFile: "icon.icns",
@@ -34,7 +34,7 @@ describe("helperInfo", () => {
     expect(
       helperInfo(
         {
-          CFBundleExecutable: "Open DesignBot Helper (GPU)",
+          CFBundleExecutable: "DesignPod Helper (GPU)",
           CFBundleIdentifier: "dev.odb.desktop.helper.GPU",
         },
         "Deal Tracker Helper (GPU)",

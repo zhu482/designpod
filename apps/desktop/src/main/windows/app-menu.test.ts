@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   leftBehindStopSettled: vi.fn<() => Promise<unknown> | null>(),
 }));
 vi.mock("electron", () => ({
-  app: { name: "Open DesignBot" },
+  app: { name: "DesignPod" },
   dialog: { showMessageBox: mocks.showMessageBox },
   Menu: {
     buildFromTemplate: (template: MenuItemConstructorOptions[]) => {
@@ -117,7 +117,7 @@ describe("the Check for Updates menu item", () => {
     desktop.mainWindow = windowStub({ visible: false }) as unknown as BrowserWindow;
     await checkForUpdates();
     expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ message: "Open DesignBot is up to date." }),
+      expect.objectContaining({ message: "DesignPod is up to date." }),
     );
   });
 
@@ -128,7 +128,7 @@ describe("the Check for Updates menu item", () => {
     await checkForUpdates();
     expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
       setup,
-      expect.objectContaining({ message: "Open DesignBot is up to date." }),
+      expect.objectContaining({ message: "DesignPod is up to date." }),
     );
   });
 
@@ -139,7 +139,7 @@ describe("the Check for Updates menu item", () => {
     }) as unknown as BrowserWindow;
     await checkForUpdates();
     expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ message: "Open DesignBot is up to date." }),
+      expect.objectContaining({ message: "DesignPod is up to date." }),
     );
   });
 
@@ -149,7 +149,7 @@ describe("the Check for Updates menu item", () => {
     await checkForUpdates();
     expect(mocks.showMessageBox).toHaveBeenCalledExactlyOnceWith(
       main,
-      expect.objectContaining({ message: "Open DesignBot is up to date." }),
+      expect.objectContaining({ message: "DesignPod is up to date." }),
     );
   });
 });

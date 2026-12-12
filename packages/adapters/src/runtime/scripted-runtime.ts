@@ -751,7 +751,7 @@ code-b
         toolCalls: [
           {
             name: "destination.write",
-            args: { collection: "notes", title: "Open DesignBot result", body: prompt },
+            args: { collection: "notes", title: "DesignPod result", body: prompt },
           },
         ],
         complete: true,

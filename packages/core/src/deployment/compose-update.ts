@@ -39,7 +39,7 @@ export const COMPOSE_PROJECT_NAME_OVERRIDE_ENV = "ODB_COMPOSE_PROJECT_NAME";
 /**
  * The services a recreate replaces. `updater` is deliberately absent: it is the process running
  * the update, and recreating it would kill the run half way through. `postgres` and `caddy` are
- * absent because neither uses the Open DesignBot image.
+ * absent because neither uses the DesignPod image.
  */
 export const RECREATED_SERVICES = ["api", "worker", "web"] as const;
 

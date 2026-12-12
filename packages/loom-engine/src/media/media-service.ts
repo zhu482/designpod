@@ -157,7 +157,7 @@ async function readBridge() {
   try {
     raw = await readFile(BRIDGE_PATH, "utf8");
   } catch {
-    throw new Error("Open DesignBot desktop image bridge is not running. Launch Open DesignBot desktop first.");
+    throw new Error("DesignPod desktop image bridge is not running. Launch DesignPod desktop first.");
   }
   const info = JSON.parse(raw);
   if (!info || typeof info.port !== "number" || typeof info.token !== "string" || typeof info.agentId !== "string") {

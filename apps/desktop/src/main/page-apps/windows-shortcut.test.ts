@@ -2,19 +2,19 @@ import { describe, expect, it } from "vitest";
 import { pageAppShortcut, windowsFileName } from "./windows-shortcut.js";
 
 describe("pageAppShortcut", () => {
-  it("starts Open DesignBot as the app under the app's own identity and icon", () => {
+  it("starts DesignPod as the app under the app's own identity and icon", () => {
     expect(
       pageAppShortcut({
-        executable: "C:\\Programs\\odb\\Open DesignBot.exe",
+        executable: "C:\\Programs\\odb\\DesignPod.exe",
         appId: "App_1",
-        icon: "C:\\Data\\Open DesignBot Apps\\App_1\\icon.ico",
+        icon: "C:\\Data\\DesignPod Apps\\App_1\\icon.ico",
         title: "Deal Tracker",
       }),
     ).toEqual({
-      target: "C:\\Programs\\odb\\Open DesignBot.exe",
+      target: "C:\\Programs\\odb\\DesignPod.exe",
       args: "--page-app=App_1",
       appUserModelId: "dev.odb.page-app.app-1",
-      icon: "C:\\Data\\Open DesignBot Apps\\App_1\\icon.ico",
+      icon: "C:\\Data\\DesignPod Apps\\App_1\\icon.ico",
       iconIndex: 0,
       description: "Deal Tracker",
     });

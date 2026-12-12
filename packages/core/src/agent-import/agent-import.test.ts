@@ -1190,7 +1190,7 @@ describe("reading a chosen folder", () => {
   });
 });
 
-describe("a Open DesignBot bot's export", () => {
+describe("a DesignPod bot's export", () => {
   const exported = {
     version: 1,
     exportedAt: "2026-11-20T09:00:00.000Z",
@@ -1249,7 +1249,7 @@ describe("a Open DesignBot bot's export", () => {
     );
   });
 
-  it("refuses versioned JSON without a Open DesignBot export manifest", () => {
+  it("refuses versioned JSON without a DesignPod export manifest", () => {
     expect(() => readOdbBotExport('{"version":2}')).toThrow("not_export");
   });
 

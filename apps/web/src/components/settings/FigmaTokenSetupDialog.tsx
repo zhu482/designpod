@@ -78,7 +78,7 @@ function FigmaStepTwoPreview() {
         <div className="col-span-3 space-y-1">
           <div className="text-[11px] font-medium text-foreground">Token name</div>
           <div className="rounded-md border border-border/70 bg-muted/60 px-2.5 py-1 font-mono text-caption text-foreground">
-            Open DesignBot
+            DesignPod
           </div>
         </div>
         <div className="col-span-2 space-y-1">

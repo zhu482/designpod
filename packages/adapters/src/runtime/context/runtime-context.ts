@@ -500,7 +500,7 @@ export function createRuntimeContextPolicy(
       (message) =>
         (message as Message & OriginalMetadata).odbHistory &&
         !(message as Message & OriginalMetadata).odbMessageId &&
-        (text(message).startsWith("Open DesignBot-owned compacted context through message sequence ") ||
+        (text(message).startsWith("DesignPod-owned compacted context through message sequence ") ||
           text(message).startsWith(`${RECALLED_MEMORY_LEAD} `)),
     );
     for (const summary of summaries) {

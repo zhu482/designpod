@@ -28,7 +28,7 @@ import { openRouterMediaModels } from "../providers/media/openrouter/openrouter-
 import { OpenRouterUsageLookup } from "./endpoints/openrouter-usage.js";
 
 /**
- * What Open DesignBot knows about a model provider beyond the model registry it runs on. A provider
+ * What DesignPod knows about a model provider beyond the model registry it runs on. A provider
  * without an entry is used exactly as the registry describes it.
  */
 export interface ModelProviderDefinition {
@@ -62,7 +62,7 @@ export interface ModelProviderDefinition {
     /** Resolved when a request is made, so the environment cannot report them up front. */
     resolvedAtRequest?: boolean;
   };
-  /** Subscription sign-in Open DesignBot offers. */
+  /** Subscription sign-in DesignPod offers. */
   signIn?: {
     mode: ModelOAuthSignInMode;
     loginLabel: string;
@@ -125,7 +125,7 @@ export const modelProviders = {
       loginLabel: "Sign in with ChatGPT",
       hint: "ChatGPT Plus/Pro",
       billing:
-        "Sign in with ChatGPT Plus or Pro. Uses your OpenAI subscription. Open DesignBot does not pay.",
+        "Sign in with ChatGPT Plus or Pro. Uses your OpenAI subscription. DesignPod does not pay.",
       setup: {
         label: "Turn on device code sign-in in ChatGPT security settings",
         url: "https://chatgpt.com/#settings/Security",
@@ -159,7 +159,7 @@ export const modelProviders = {
       loginLabel: "Sign in with OpenRouter",
       hint: "OpenRouter OAuth / key",
       billing:
-        "Sign in with OpenRouter (PKCE) to connect automatically, or paste an OpenRouter API key. Open DesignBot does not pay.",
+        "Sign in with OpenRouter (PKCE) to connect automatically, or paste an OpenRouter API key. DesignPod does not pay.",
     },
     media: {
       images: openRouterImages,
@@ -217,7 +217,7 @@ export const modelProviders = {
       loginLabel: "Sign in with MiniMax",
       hint: "MiniMax / key",
       billing:
-        "Sign in with your MiniMax Coding Plan subscription, or paste a MiniMax API key. Open DesignBot does not pay.",
+        "Sign in with your MiniMax Coding Plan subscription, or paste a MiniMax API key. DesignPod does not pay.",
     },
   },
   "minimax-cn": {
@@ -228,7 +228,7 @@ export const modelProviders = {
       loginLabel: "Sign in with MiniMax CN",
       hint: "MiniMax CN / key",
       billing:
-        "Sign in with your MiniMax CN Coding Plan subscription, or paste a MiniMax CN API key. Open DesignBot does not pay.",
+        "Sign in with your MiniMax CN Coding Plan subscription, or paste a MiniMax CN API key. DesignPod does not pay.",
     },
   },
   "kimi-coding": {
@@ -239,7 +239,7 @@ export const modelProviders = {
       loginLabel: "Sign in with Kimi Code",
       hint: "Kimi Code / key",
       billing:
-        "Sign in with your Kimi Code subscription, or paste a Kimi API key. Open DesignBot does not pay.",
+        "Sign in with your Kimi Code subscription, or paste a Kimi API key. DesignPod does not pay.",
     },
   },
   meta: {
@@ -248,7 +248,7 @@ export const modelProviders = {
       loginLabel: "Sign in with Meta",
       hint: "Meta Muse / key",
       billing:
-        "Sign in with Meta (Muse subscription), or paste a Meta API key. Open DesignBot does not pay.",
+        "Sign in with Meta (Muse subscription), or paste a Meta API key. DesignPod does not pay.",
     },
   },
   radius: {
@@ -256,7 +256,7 @@ export const modelProviders = {
       mode: "device-code",
       loginLabel: "Sign in with Radius",
       hint: "Radius / key",
-      billing: "Sign in with Radius, or paste a Radius API key. Open DesignBot does not pay.",
+      billing: "Sign in with Radius, or paste a Radius API key. DesignPod does not pay.",
     },
   },
   "github-copilot": {
@@ -267,7 +267,7 @@ export const modelProviders = {
       loginLabel: "Sign in with GitHub Copilot",
       hint: "Copilot",
       billing:
-        "Sign in with GitHub Copilot. Uses your Copilot subscription. Open DesignBot does not pay.",
+        "Sign in with GitHub Copilot. Uses your Copilot subscription. DesignPod does not pay.",
     },
   },
   xai: {
@@ -276,7 +276,7 @@ export const modelProviders = {
       loginLabel: "Sign in with SuperGrok or X Premium",
       hint: "SuperGrok / key",
       billing:
-        "Sign in with SuperGrok or X Premium, or paste an xAI API key. Open DesignBot does not pay.",
+        "Sign in with SuperGrok or X Premium, or paste an xAI API key. DesignPod does not pay.",
     },
   },
   deepseek: {

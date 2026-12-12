@@ -238,9 +238,9 @@ class StartFailure extends Error {
 }
 
 const downloadFailed = () =>
-  t("Downloading Open DesignBot failed. Check the internet connection, then retry.");
+  t("Downloading DesignPod failed. Check the internet connection, then retry.");
 const servicesFailed = () =>
-  t("Open DesignBot services did not start. Check the output below, then retry.");
+  t("DesignPod services did not start. Check the output below, then retry.");
 
 export class NativeStackController extends StackLifecycle {
   private background: AbortController | null = null;
@@ -728,7 +728,7 @@ export class NativeStackController extends StackLifecycle {
     if (existing === null && ports.database !== undefined && ports.database !== holder) {
       throw new StartFailure(
         t(
-          "Your Open DesignBot data is in a different computer runtime. Quit the one running, then retry.",
+          "Your DesignPod data is in a different computer runtime. Quit the one running, then retry.",
         ),
       );
     }

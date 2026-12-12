@@ -35,7 +35,7 @@ export function claudeCodeModel(id: string, models: Models): Model<Api> {
     reasoning: card?.reasoning ?? true,
     ...(card?.thinkingLevelMap ? { thinkingLevelMap: card.thinkingLevelMap } : {}),
     input: card?.input ?? ["text", "image"],
-    // Usage counts against the operator's own Claude plan, so Open DesignBot prices nothing: with no
+    // Usage counts against the operator's own Claude plan, so DesignPod prices nothing: with no
     // positive rate, normalizePiUsage records the cost as unknown (null) rather than free.
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: card?.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
@@ -47,7 +47,7 @@ export function claudeCodeProvider(models: Models, options: ClaudeCodeProviderOp
   const assertAllowed = async () => {
     const refusal = options.accessCheck
       ? await options.accessCheck()
-      : "Claude Code runs only inside the Open DesignBot API and worker.";
+      : "Claude Code runs only inside the DesignPod API and worker.";
     if (refusal) throw new Error(refusal);
   };
   const stream = (
@@ -68,7 +68,7 @@ export function claudeCodeProvider(models: Models, options: ClaudeCodeProviderOp
     auth: {
       apiKey: {
         name: "Claude Code sign-in on this server",
-        // The CLI signs its own requests; Open DesignBot has no credential to resolve.
+        // The CLI signs its own requests; DesignPod has no credential to resolve.
         resolve: async () => ({ auth: {}, source: "claude auth login" }),
       },
     },

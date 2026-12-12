@@ -437,7 +437,7 @@ const RAW_OFFICIAL_VISUAL_SKILLS: readonly LoomCuratedSkill[] = [
       {
         label: "字母标",
         prompt:
-          "为设计工作室「Open DesignBot」设计一套可缩放至 16px 依然清晰的 Monogram 字母标志。",
+          "为设计工作室「DesignPod」设计一套可缩放至 16px 依然清晰的 Monogram 字母标志。",
       },
     ],
     verified: true,
@@ -780,7 +780,7 @@ const RAW_OFFICIAL_VISUAL_SKILLS: readonly LoomCuratedSkill[] = [
       {
         label: "产品讲解",
         prompt:
-          "按暖纸 + 海军蓝蓝图手绘墨线风格，拆解一段 30 秒 Open DesignBot 无限画布产品介绍讲解片分镜与组件。",
+          "按暖纸 + 海军蓝蓝图手绘墨线风格，拆解一段 30 秒 DesignPod 无限画布产品介绍讲解片分镜与组件。",
       },
       {
         label: "概念科普",
@@ -2215,7 +2215,7 @@ const RAW_OFFICIAL_VISUAL_SKILLS: readonly LoomCuratedSkill[] = [
       },
       {
         label: "架构分层",
-        prompt: "把 Open DesignBot 的「画布层 → 编排层 → 技能层 → 模型层」画成清爽矢量分层信息图。",
+        prompt: "把 DesignPod 的「画布层 → 编排层 → 技能层 → 模型层」画成清爽矢量分层信息图。",
       },
       {
         label: "要点卡片",
@@ -3267,7 +3267,7 @@ const RAW_OFFICIAL_VISUAL_SKILLS: readonly LoomCuratedSkill[] = [
       {
         label: "发版宣传片",
         prompt:
-          "用 HyperFrames 版本发布视频规范，为 Open DesignBot 本次更新策划一条 20 秒高节奏产品发布短片。",
+          "用 HyperFrames 版本发布视频规范，为 DesignPod 本次更新策划一条 20 秒高节奏产品发布短片。",
       },
       {
         label: "动效铁律",

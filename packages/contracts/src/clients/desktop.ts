@@ -362,7 +362,7 @@ export interface OdbDesktop {
   };
   /** Absent on older desktop releases. */
   server?: {
-    /** Opens the desktop setup window to pick another Open DesignBot server. */
+    /** Opens the desktop setup window to pick another DesignPod server. */
     change: () => Promise<void>;
   };
   /** Absent on older desktop releases, which have no Settings… menu item. */
@@ -422,7 +422,7 @@ export interface OdbDesktop {
 }
 
 /**
- * How the desktop app was pointed at a Open DesignBot server during first-run setup.
+ * How the desktop app was pointed at a DesignPod server during first-run setup.
  * `new` is the Docker Compose stack this app installs and runs on the same computer.
  */
 export type DesktopInstanceMode = "new" | "existing";
@@ -436,7 +436,7 @@ export interface DesktopSetup {
 
 export interface DesktopSetupState {
   defaultLocalUrl: string;
-  /** Hosted Open DesignBot origin, saved as an `existing` server when chosen. */
+  /** Hosted DesignPod origin, saved as an `existing` server when chosen. */
   cloudUrl: string;
   saved: DesktopSetup | null;
   /** Present when a saved or newly selected server could not be reopened. */

@@ -1,6 +1,6 @@
 import { buildSkillMd } from "@opendesignbot/core";
 
-/** Legacy empty docs list preserved for downstream type compatibility after replacing Open DesignBot with Loom Guide. */
+/** Legacy empty docs list preserved for downstream type compatibility after replacing DesignPod with Loom Guide. */
 export const ODB_DOCS_URLS: readonly string[] = [];
 
 /**
@@ -28,7 +28,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
     name: "ODB Guide",
     description:
       "ODB product guide: settings, models, canvas, workflows, library, inspiration & skills（ODB官方指南/菜单路径/排错）",
-    body: `Answer questions about Open DesignBot (ODB) itself accurately from this verified product map. Never point users to external legacy/upstream URLs or invent unverified UI menus/buttons. When the user asks why generation failed or which models/engines/integrations are currently configured, inspect live status first with \`loom_list_media_models(include_diagnostics: true)\`.
+    body: `Answer questions about DesignPod (ODB) itself accurately from this verified product map. Never point users to external legacy/upstream URLs or invent unverified UI menus/buttons. When the user asks why generation failed or which models/engines/integrations are currently configured, inspect live status first with \`loom_list_media_models(include_diagnostics: true)\`.
 
 1. **Workspace & Infinite Canvas (工作区与无限画布)**:
    - Supports 8+ native card types & detail editors: **Webpages** (HTML/CSS/JS interactive sites), **16:9 Presentations** (\`.pptx\`/\`.pdf\` exportable decks), **Documents** (PRDs/reports/\`.pdf\`/\`.html\`), **Whiteboards** (reasoning node graphs), **Tables** (CSV/TSV/JSON), **Storyboards**, **Video Clip Timelines**, **Images**, **Videos**, **Music/Audio**, plus **Built-in Live Browser Cards** & **Design System Cards**.

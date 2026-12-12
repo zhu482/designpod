@@ -1423,7 +1423,7 @@ export function LoomComputerUsePanel({
       {children}
       {!hasCloudOrDevices ? (
         <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-body-sm leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
-          {t`Sign in with this account on the Open DesignBot desktop app and pair this computer to authorize bots to control its screen and input.`}
+          {t`Sign in with this account on the DesignPod desktop app and pair this computer to authorize bots to control its screen and input.`}
         </div>
       ) : null}
     </div>
@@ -1440,7 +1440,7 @@ export function LoomUpdatesPanel() {
         <DesktopUpdateSection />
       ) : (
         <div className="rounded-3xl border border-border/60 bg-card px-6 py-5 text-body-sm leading-relaxed text-muted-foreground shadow-[0_4px_20px_rgba(20,21,24,0.03)] dark:shadow-none">
-          {t`Automatic updates are only available in the packaged Open DesignBot desktop app.`}
+          {t`Automatic updates are only available in the packaged DesignPod desktop app.`}
         </div>
       )}
     </div>

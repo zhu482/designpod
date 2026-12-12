@@ -78,14 +78,14 @@ async function loomNotification(ctx: RunContext, call: ToolCall) {
           cleanString(call.args.title) ||
           pickLoomText(
             locale,
-            "Open DesignBot 通知渠道连通性测试",
+            "DesignPod 通知渠道连通性测试",
             "Loom Notification Channel Connectivity Test",
           ),
         message:
           cleanString(call.args.message) ||
           pickLoomText(
             locale,
-            "这是一条来自 Open DesignBot 的通知渠道连通性验证消息。",
+            "这是一条来自 DesignPod 的通知渠道连通性验证消息。",
             "This is a notification channel connectivity test message from Loom.",
           ),
       });
@@ -117,7 +117,7 @@ async function loomNotification(ctx: RunContext, call: ToolCall) {
     }
     const title =
       cleanString(call.args.title) ||
-      pickLoomText(locale, "Open DesignBot 消息通知", "Loom Notification");
+      pickLoomText(locale, "DesignPod 消息通知", "Loom Notification");
 
     const missingIds: string[] = [];
     const disabledChannels: Array<{ id: string; name: string }> = [];

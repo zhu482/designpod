@@ -52,7 +52,7 @@ describe("passkeysSupported", () => {
       },
     });
     await expect(passkeysSupported("app.opendesignbot.dev", mac(["app.opendesignbot.dev"]))).resolves.toBe(true);
-    await expect(passkeysSupported("App.Open DesignBot.com", mac(["app.opendesignbot.dev"]))).resolves.toBe(true);
+    await expect(passkeysSupported("App.DesignPod.com", mac(["app.opendesignbot.dev"]))).resolves.toBe(true);
     await expect(passkeysSupported("app.opendesignbot.dev", mac([]))).resolves.toBe(false);
     await expect(passkeysSupported("app.opendesignbot.dev", mac())).resolves.toBe(false);
     await expect(passkeysSupported("app.opendesignbot.dev", mac(new Error("ipc")))).resolves.toBe(false);

@@ -194,7 +194,7 @@ export function buildLayoutSlideBody(
   </div>
   <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;font-size:14px;color:${theme.muted};">
     <span>${zh ? "核心要点" : "Key Takeaways"}</span>
-    <span>Open DesignBot</span>
+    <span>DesignPod</span>
   </div>
 </div>`;
 
@@ -217,7 +217,7 @@ export function buildLayoutSlideBody(
   </div>
   <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid ${theme.border};padding-top:16px;font-size:14px;color:${theme.muted};">
     <span>${zh ? "图文聚焦" : "Split Visual"}</span>
-    <span>Open DesignBot</span>
+    <span>DesignPod</span>
   </div>
 </div>`;
     }
@@ -247,7 +247,7 @@ export function buildLayoutSlideBody(
   </div>
   <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid ${theme.border};padding-top:16px;font-size:14px;color:${theme.muted};">
     <span>${zh ? "参考口径 · 请替换为实际业务数据与来源" : "Sample figures · Replace with verified data"}</span>
-    <span>Open DesignBot</span>
+    <span>DesignPod</span>
   </div>
 </div>`;
 
@@ -285,7 +285,7 @@ export function buildLayoutSlideBody(
   </div>
   <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid ${theme.border};padding-top:16px;font-size:14px;color:${theme.muted};">
     <span>${zh ? "三栏支柱" : "Three Pillars"}</span>
-    <span>Open DesignBot</span>
+    <span>DesignPod</span>
   </div>
 </div>`;
 
@@ -301,7 +301,7 @@ export function buildLayoutSlideBody(
   </div>
   <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid ${theme.border};padding-top:16px;font-size:14px;color:${theme.muted};">
     <span>${zh ? "自由画布" : "Freeform Canvas"}</span>
-    <span>Open DesignBot</span>
+    <span>DesignPod</span>
   </div>
 </div>`;
   }
