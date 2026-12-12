@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { replaceHtmlImageBySelectorOrSrc } from "./webpage-dom-editor";
+import { computeWebpageCardHeight, replaceHtmlImageBySelectorOrSrc } from "./webpage-dom-editor";
 
 describe("replaceHtmlImageBySelectorOrSrc", () => {
   it("replaces static HTML <img> by CSS selector", () => {
@@ -45,5 +45,26 @@ describe("replaceHtmlImageBySelectorOrSrc", () => {
     });
     expect(next).toContain("'/api/loom/files/agent/a1/outputs/images/cat-v2.png'");
     expect(next).not.toContain("../images/cat.png");
+  });
+});
+
+describe("computeWebpageCardHeight", () => {
+  it("scales proportionally with custom designWidth and supports tall pages above 8000px", () => {
+    expect(
+      computeWebpageCardHeight({
+        cardWidth: 718,
+        viewportPreset: "desktop",
+        designWidth: 1728,
+        naturalHeight: 7673,
+      }),
+    ).toBe(Math.round(7673 * (718 / 1728)));
+
+    expect(
+      computeWebpageCardHeight({
+        cardWidth: 640,
+        viewportPreset: "desktop",
+        naturalHeight: 8356,
+      }),
+    ).toBe(Math.round(8356 * (640 / 1440)));
   });
 });

@@ -196,6 +196,11 @@ msgid "{0} / {scopeTotalCount} specs"
 msgstr "已筛选 {0} / {scopeTotalCount} 套"
 
 #. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "{0} access token"
+msgstr "{0} 访问令牌"
+
+#. placeholder {0}: app.name
 #. placeholder {1}: errorText(oauthErr, t`OAuth setup needed`)
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "{0} added ({1}). Manage it in Custom MCP."
@@ -243,19 +248,31 @@ msgid "{0} chars"
 msgstr "{0} 字符"
 
 #. placeholder {0}: app.name
+#. placeholder {0}: matched.name
+#. placeholder {0}: res.status.name
+#. placeholder {1}: matched.accountLabel
+#. placeholder {1}: res.status.accountLabel
+#: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "{0} connected ({1})."
+msgstr "{0} 已连接（{1}）。"
+
+#. placeholder {0}: app.name
+#. placeholder {0}: matched.name
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "{0} connected to workspace."
 msgstr "{0} 已连接到工作区。"
+
+#. placeholder {0}: res.status.name
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "{0} connected."
+msgstr "{0} 已连接。"
 
 #. placeholder {0}: block.name
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "{0} connection"
 msgstr "{0} 连接"
-
-#. placeholder {0}: spec.label
-#: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
-msgid "{0} custom model"
-msgstr "{0} 个自定义模型"
 
 #. placeholder {0}: draft.source
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -307,6 +324,11 @@ msgstr "{0} 张图片待归纳"
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "{0} in credits added"
 msgstr "已添加 {0} 额度"
+
+#. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "{0} installed and ready."
+msgstr "{0} 已安装就绪。"
 
 #. placeholder {0}: bot.name
 #: apps/web/src/components/call/IncomingCall.tsx
@@ -484,11 +506,6 @@ msgstr "{0} TB"
 #: apps/web/src/pages/shell/loom/LoomSkillPreviewModal.tsx
 msgid "{0} thumbnail {slideNumber}"
 msgstr "{0} 缩略图 {slideNumber}"
-
-#. placeholder {0}: titles.slice(0, 2).join(", ")
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "{0}, and more"
-msgstr "{0} 等"
 
 #. placeholder {0}: schedule(routine.crons)
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
@@ -684,6 +701,14 @@ msgstr "{diffHr} 小时前"
 #: apps/web/src/pages/shell/loom/LoomDailyReportView.tsx
 msgid "{diffMin}m ago"
 msgstr "{diffMin} 分钟前"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "{displayName} access token"
+msgstr "{displayName} 访问令牌"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "{displayName} connection"
+msgstr "{displayName} 连接"
 
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "{displayName} progress"
@@ -936,6 +961,14 @@ msgstr "{provider}拒绝了 API 密钥。请检查连接设置。"
 msgid "{provider} took too long to respond. Try again."
 msgstr "{provider}响应超时。请重试。"
 
+#: apps/web/src/lib/loom/media-model-options.ts
+msgid "{providerLabel} custom model"
+msgstr ""
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{rangeText} · {turnCount} turns"
+msgstr "{rangeText} · {turnCount} 轮"
+
 #. placeholder {0}: scopedProviders.length
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
 msgid "{readyCount}/{0} ready"
@@ -1043,6 +1076,7 @@ msgstr "{stage}（正在后台安装，无需手动输入命令）"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "{star} stars"
 msgstr "{star} 星标"
@@ -1094,6 +1128,10 @@ msgstr "{toolCount, plural, one {# 个工具} other {# 个工具}}"
 #: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
 msgid "{totalUsageCalls} calls"
 msgstr "{totalUsageCalls} 次调用"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{turnCount} earlier turns"
+msgstr "{turnCount} 轮较早对话"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "{typeLabel} rule"
@@ -1258,11 +1296,6 @@ msgstr "# {title} · 设计规范\n"
 "\n"
 "## 布局说明\n"
 "{summary}"
-
-#. placeholder {0}: overflowCards.length
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "+{0} more cards"
-msgstr "+{0} 张更多卡片"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "+{hiddenCount} more"
@@ -1452,10 +1485,6 @@ msgstr "什么都做一点"
 msgid "A command's output"
 msgstr "命令的输出"
 
-#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
-msgid "A kanban board of tickets your bots can work on"
-msgstr "以看板形式管理 Bot 可处理的工单"
-
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "由模型批准常规操作，其余操作会询问你。"
@@ -1616,6 +1645,10 @@ msgstr "已启用的助手技能 · {0}"
 msgid "Active in workspace"
 msgstr "已在当前工作区启用"
 
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Active invitations"
+msgstr "生效中的邀请"
+
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Active: 8px / 32px spacing grid (click to hide)"
 msgstr "当前：8px / 32px 间距网格（点击隐藏）"
@@ -1748,6 +1781,10 @@ msgstr "添加条件"
 msgid "Add custom"
 msgstr "添加自定义"
 
+#: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
+msgid "Add custom API"
+msgstr "添加自定义 API"
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Add Custom MCP"
 msgstr "添加自定义 MCP"
@@ -1862,6 +1899,10 @@ msgstr "添加技能"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Add skills"
 msgstr "添加技能"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Add step"
+msgstr "添加步骤节点"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Add style"
@@ -2075,6 +2116,11 @@ msgstr "地址第 2 行"
 msgid "Adds"
 msgstr "将添加"
 
+#. placeholder {0}: workflowScope.selectedNode.title
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Adjust \"{0}\", or type / for workflow actions…"
+msgstr "调整「{0}」，或输入 / 使用工作流指令…"
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Adjust assigned assistants"
 msgstr "调整分配的助手"
@@ -2097,10 +2143,6 @@ msgstr "高级"
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Advanced Triggers & Model"
 msgstr "高级触发与模型"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Aesthetic blend:"
-msgstr "审美融合："
 
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
@@ -2230,10 +2272,6 @@ msgstr "AI 生成"
 msgid "AI generation"
 msgstr "AI 生成"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "AI image style anchor (de-branded Prompt DNA)"
-msgstr "AI 生图风格锚点（去品牌化 Prompt DNA）"
-
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "AI index pending ({unanalyzedCount})"
 msgstr "待 AI 索引（{unanalyzedCount}）"
@@ -2286,6 +2324,7 @@ msgstr "已提交 AI 反推提示词"
 msgid "AI step"
 msgstr "AI 步骤"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "AI Step"
 msgstr "AI 步骤"
@@ -2302,10 +2341,6 @@ msgstr "AI 摘要"
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "AI summary failed: {0}"
 msgstr "AI 摘要失败：{0}"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "AI updated canvas cards: {summaryList}"
-msgstr "AI 已更新画布卡片：{summaryList}"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "AI-generated summary or manual notes…"
@@ -2331,6 +2366,7 @@ msgstr "阿里云 DashScope"
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 #: apps/web/src/pages/shell/loom/LoomInspirationConfigModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -2387,6 +2423,10 @@ msgstr "全部 Bot"
 msgid "All Brands"
 msgstr "全部品牌"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "All Charts"
+msgstr "全部图表"
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "All Connectors"
 msgstr "全部连接器"
@@ -2422,6 +2462,10 @@ msgstr "全部区块"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "All Skills"
 msgstr "全部技能"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "All Slides"
+msgstr ""
 
 #: apps/web/src/pages/shell/loom/LoomDailyReportView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -2703,6 +2747,10 @@ msgstr "API 凭证与接入点"
 msgid "API key"
 msgstr "API 密钥"
 
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "API Key (optional)"
+msgstr "API Key（可选）"
+
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "API key for {provider}"
 msgstr "{provider} 的 API 密钥"
@@ -2747,6 +2795,7 @@ msgstr "应用图标"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Appearance"
 msgstr "外观"
 
@@ -2785,6 +2834,10 @@ msgstr "立即应用"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Applying…"
 msgstr "应用中…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Approval"
+msgstr "人工确认"
 
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Approval model"
@@ -2840,6 +2893,14 @@ msgid "Apps & MCP Connections"
 msgstr "应用与 MCP 连接"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Architecture & Diagrams"
+msgstr "架构与流程图"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Architecture & Process"
+msgstr ""
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Architecture & Spatial"
 msgstr "建筑与空间"
 
@@ -2856,13 +2917,14 @@ msgstr "已归档"
 msgid "Archived"
 msgstr "已归档"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Are.na"
+msgstr ""
+
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Arguments"
 msgstr "参数"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Arrange by connections"
-msgstr "按连线自动排列"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Arrange Canvas"
@@ -2875,6 +2937,10 @@ msgstr "编排视频片段、裁剪时长，并在画布时间轴中添加配乐
 #: apps/web/src/pages/shell/loom/LoomScreenshotOverlay.tsx
 msgid "Arrow"
 msgstr "箭头"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Artifact"
+msgstr "产物输出"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -2894,6 +2960,10 @@ msgstr "询问"
 #: apps/web/src/pages/shell/loom/LoomDailyReportView.tsx
 msgid "Ask AI"
 msgstr "问 AI"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Ask AI to expand, reorganize, or edit the selected whiteboard items…"
+msgstr "让 AI 扩写、梳理或修改已选白板内容…"
 
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Ask before opening untrusted sites"
@@ -2945,6 +3015,7 @@ msgstr "素材"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Asset Details"
 msgstr "素材详情"
@@ -2962,6 +3033,7 @@ msgstr "素材库 · 无匹配结果"
 msgid "Asset name"
 msgstr "素材名称"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Asset Name"
 msgstr "素材名称"
@@ -2970,6 +3042,7 @@ msgstr "素材名称"
 msgid "Asset Relationship Graph · No Nodes"
 msgstr "素材关系图谱 · 暂无节点"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Assets"
 msgstr "素材"
@@ -3071,6 +3144,7 @@ msgstr "已将设计规范「{0}」引用到对话"
 
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 msgid "Attachment"
 msgstr "附件"
 
@@ -3092,6 +3166,10 @@ msgstr "音频"
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Audit log"
 msgstr "审计日志"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
+msgstr "检查当前工作流的提示词、分支、审批节点与结构瓶颈"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Auth & Onboarding"
@@ -3185,6 +3263,7 @@ msgid "Authorize your {0} account"
 msgstr "授权你的 {0} 账号"
 
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Auto"
 msgstr "自动"
@@ -3257,6 +3336,7 @@ msgstr "自动朗读回复"
 msgid "Auto-run AI analysis after saving (extracts tags & visual prompts)"
 msgstr "保存后自动运行 AI 分析（提取标签与视觉提示词）"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Auto-run AI analysis after saving (generates tags & visual prompts)"
 msgstr "保存后自动运行 AI 分析（生成标签与视觉提示词）"
@@ -3352,6 +3432,11 @@ msgstr "避免在图片中堆砌大段文字"
 msgid "Avoid: {0}"
 msgstr "避免：{0}"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/chat/message-cards.tsx
+msgid "Awaiting browser sign-in"
+msgstr "等待浏览器授权"
+
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
 msgid "Awaiting confirmation"
 msgstr "等待确认"
@@ -3373,6 +3458,7 @@ msgstr "汇聚获奖创意网站，展示出众的动效、字体排印与视觉
 msgid "Azure resource or URL"
 msgstr "Azure 资源或 URL"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "B2B"
 msgstr "B 端"
@@ -3386,6 +3472,7 @@ msgstr "B 端"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 #: apps/web/src/pages/NavLinkPage.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 #: apps/web/src/pages/plugins/AdminPluginsPage.tsx
@@ -3399,7 +3486,6 @@ msgstr "B 端"
 #: apps/web/src/pages/shell/loom/LoomBotSettingsPanel.tsx
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Back"
 msgstr "返回"
 
@@ -3498,7 +3584,12 @@ msgstr "均衡的刊物级留白"
 msgid "Balanced reasoning"
 msgstr "均衡推理"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Bar & Column"
+msgstr "柱状 / 条形图"
+
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Base URL"
@@ -3568,7 +3659,6 @@ msgid "Block unexpected popups"
 msgstr "拦截异常弹窗"
 
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
-#: apps/web/src/pages/space/ticket-status.ts
 msgid "Blocked"
 msgstr "已阻塞"
 
@@ -3588,21 +3678,10 @@ msgstr "蓝色"
 msgid "Blue · Indigo"
 msgstr "蓝 / 靛"
 
-#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
 #: apps/web/src/pages/shell/app-rail.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
-#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Board"
 msgstr "看板"
-
-#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
-msgid "Board & Workflows"
-msgstr "画布与工作流"
-
-#: apps/web/src/pages/space/Board.tsx
-msgid "Board view"
-msgstr "看板视图"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Body"
@@ -3611,6 +3690,10 @@ msgstr "正文"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Body Text"
 msgstr "正文文本"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Bold Brand"
+msgstr ""
 
 #: apps/web/src/pages/shell/computers/use-computer-controls.tsx
 #: packages/i18n/src/computer-preview.ts
@@ -3812,10 +3895,6 @@ msgstr "浏览 Canva 品牌海报模板与多尺寸社媒物料，并导出成�
 msgid "Browse Cloudflare Workers, R2 object storage configuration, and edge deployment docs."
 msgstr "浏览 Cloudflare Workers、R2 对象存储配置与边缘部署文档。"
 
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Browse curated design sites, inspect live colors and typography, and capture straight to your canvas."
-msgstr "浏览精选设计站点，实时检视色彩与字体排印，并一键采集到画布。"
-
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Browse Inspiration"
 msgstr "浏览灵感"
@@ -3835,6 +3914,7 @@ msgstr "浏览灵感画廊并将参考素材二次创作到画布"
 
 #: apps/web/src/lib/loom/loom-api-client.ts
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Browser"
@@ -4012,6 +4092,7 @@ msgstr "无法读取图像"
 #: apps/web/src/components/messages/markdown-link-prompt.tsx
 #: apps/web/src/components/pages/PageAppButton.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
@@ -4026,9 +4107,11 @@ msgstr "无法读取图像"
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationConfigModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
@@ -4196,7 +4279,6 @@ msgstr "画布图片"
 msgid "Canvas Layout"
 msgstr "画布布局"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Canvas layout & appearance"
 msgstr "画布布局与外观"
@@ -4204,6 +4286,10 @@ msgstr "画布布局与外观"
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Canvas only"
 msgstr "仅画布"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Canvas Op"
+msgstr "画布操作"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Canvas rendering error"
@@ -4235,8 +4321,12 @@ msgstr "已提取视觉设计规范，供布局、色彩与字体排版参考。
 msgid "Capturing page palette, typography, materials, and contrast audit…"
 msgstr "正在提取页面配色、字体排版、材质及对比度审计…"
 
-#: apps/web/src/components/vault/kinds.tsx
+#. js-lingui-explicit-id
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "canvas.card.kind.generic"
+msgstr "卡片"
+
+#: apps/web/src/components/vault/kinds.tsx
 msgid "Card"
 msgstr "银行卡"
 
@@ -4345,15 +4435,32 @@ msgstr "图表"
 msgid "Chart failed to render: {error}"
 msgstr "图表渲染失败：{error}"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Chart Type"
+msgstr "图表类型"
+
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 msgid "Chart.svg"
 msgstr "Chart.svg"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Charts & Diagrams"
+msgstr "图表与架构图"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Charts and diagrams filters"
+msgstr "图表与架构图筛选"
 
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Chat"
 msgstr "聊天"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
+msgid "Chat"
+msgstr "对话"
 
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
@@ -4413,9 +4520,7 @@ msgid "Chat Settings"
 msgstr "聊天设置"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: ownerBot.name
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Chat with {0}"
 msgstr "与 {0} 聊天"
 
@@ -4475,6 +4580,10 @@ msgstr "检查图像/视频模型、CLI 工具、浏览器策略与就绪状态"
 msgid "Check in."
 msgstr "报到。"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Check sign-in"
+msgstr "检查登录状态"
+
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check the MCP event arguments"
 msgstr "请检查 MCP 事件参数"
@@ -4521,6 +4630,7 @@ msgstr "正在检查连接…"
 
 #: apps/web/src/components/computers/ComputersUnavailableHint.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Checking…"
 msgstr "正在检查…"
@@ -4728,10 +4838,18 @@ msgstr "清除搜索"
 msgid "Clear selection"
 msgstr "清除选择"
 
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Clear workflow conversation"
+msgstr "清空工作流对话"
+
 #. placeholder {0}: spec.label
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Cleared {0} key"
 msgstr "已清除 {0} 密钥"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Cleared workflow conversation"
+msgstr "已清空工作流对话"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
@@ -5075,6 +5193,7 @@ msgid "Collapse the chat drawer when clicking outside or switching windows while
 msgstr "点击外部或切换窗口时收起对话抽屉，仅保留屏幕边缘停靠栏。"
 
 #: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Collapse to input"
 msgstr "收起为输入框"
 
@@ -5127,7 +5246,6 @@ msgid "Command menu"
 msgstr "命令菜单"
 
 #: apps/web/src/components/pages/PageReviewComments.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Comment"
 msgstr "评论"
 
@@ -5160,6 +5278,14 @@ msgstr "紧凑消息操作栏"
 msgid "Compact utility density"
 msgstr "紧凑实用密度"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Comparison & Matrix"
+msgstr ""
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Compatible /v1/audio/generations or custom music relay API"
+msgstr "兼容 /v1/audio/generations 或自建音乐中转接口"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Competitor"
 msgstr "竞品"
@@ -5171,6 +5297,16 @@ msgstr "竞品分析"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "完成"
+
+#. placeholder {0}: res.status.name
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Complete {0} sign-in in your browser, then return here to continue."
+msgstr "请在浏览器中完成 {0} 登录，完成后返回此处继续。"
+
+#. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "Complete {0} sign-in in your browser, then return here."
+msgstr "请在浏览器中完成 {0} 登录，完成后返回此处。"
 
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Complete authorization in your browser"
@@ -5244,6 +5380,7 @@ msgid "Concise"
 msgstr "简洁"
 
 #: apps/web/src/lib/loom/loom-workflow-bridge.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Condition"
 msgstr "条件分支"
@@ -5312,12 +5449,12 @@ msgstr "配置多助手屏幕边缘停靠栏及快捷呼出键。"
 msgid "Configure trigger cadence and instructions to run automatically and report back"
 msgstr "配置触发频率与执行指令，按计划自动运行并汇报结果"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Configured"
 msgstr "已配置"
 
 #. placeholder {0}: view.maskedKey
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Configured · {0}"
 msgstr "已配置 · {0}"
 
@@ -5400,12 +5537,15 @@ msgstr "下方已确认的风格与规则将在生成图片和文案时自动生
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connect"
 msgstr "连接"
 
+#. placeholder {0}: app.name
 #. placeholder {0}: list.data.calendarLabel
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "Connect {0}"
 msgstr "连接{0}"
@@ -5483,6 +5623,14 @@ msgstr "连接应用"
 msgid "Connect Claude Code, Cursor, Codex, or scripts to Open DesignBot via MCP and API keys."
 msgstr "通过 MCP 或 API 密钥将 Open DesignBot 接入 Claude Code、Cursor、Codex 等外部工具。"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect directly to the local Figma Desktop Dev Mode MCP server (127.0.0.1:3845) for live selection sync."
+msgstr "直连本机 Figma 桌面端 Dev Mode MCP（127.0.0.1:3845），免 OAuth 白名单实时读取当前选中画板。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect Discord Bot token to read community feedback threads and share design updates."
+msgstr "接入 Discord Bot Token，抓取社区用户反馈频道内容并同步设计迭代进展。"
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connect external tools and MCP services so your design assistants can read design files, docs, and project status directly from the canvas."
 msgstr "连接外部工具与 MCP 服务，让设计助手直接从画布读取设计稿、文档与项目状态。"
@@ -5496,6 +5644,10 @@ msgid "Connect Feishu, DingTalk, WeCom, Slack, Telegram or webhooks for workflow
 msgstr "连接飞书、钉钉、企业微信、Slack、Telegram 或 Webhook 以接收工作流通知。"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect Figma with a Personal Access Token (Framelink MCP) to read frames, styles, and design tokens on any plan."
+msgstr "使用 Figma Personal Access Token（Framelink MCP）直连，免费版也能读取画板图层、样式与设计 Token。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Connect Framer projects for page structure, interactive motion, and collaborative publishing."
 msgstr "连接 Framer 项目，同步页面结构、交互动效与协作发布。"
 
@@ -5503,6 +5655,10 @@ msgstr "连接 Framer 项目，同步页面结构、交互动效与协作发布�
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
 msgid "Connect from \"{0}\" branch"
 msgstr "从「{0}」分支连接"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect Google Stitch via its official remote MCP server to read screens, variants, and UI specs."
+msgstr "接入 Google Stitch 官方远程 MCP（API Key），读取界面项目、多方案变体并直接生成可编辑 UI。"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNotifyCard.tsx
 msgid "Connect in Settings"
@@ -5533,12 +5689,17 @@ msgid "Connect OAuth"
 msgstr "连接 OAuth"
 
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 msgid "Connect or manage providers"
 msgstr "连接或管理服务商"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "请先连接此模型的提供商。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect WeCom webhook or enterprise key to deliver design reviews and assets to team chats."
+msgstr "接入企业微信机器人或企业密钥，确认后将设计评审稿与进度同步至企微工作群。"
 
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 msgid "Connect your existing official subscription directly with no platform markup. Local CLI tools are auto-scanned on the main page."
@@ -5548,6 +5709,10 @@ msgstr "直连你已有的官方订阅账号，无平台加价。主页会自动
 #: packages/i18n/src/run-error.ts
 msgid "Connect your own API key in Models or choose Open DesignBot credits in Billing."
 msgstr "请在「模型」中连接你自己的 API 密钥，或在「账单」中选择 Open DesignBot 额度。"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Connect your team workspace"
+msgstr "连接你的团队工作区"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -5559,9 +5724,11 @@ msgstr "已连接"
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connected"
@@ -5571,6 +5738,10 @@ msgstr "已连接"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Connected · {0}"
 msgstr "已连接 · {0}"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Connected · {accountLabel}"
+msgstr "已连接 · {accountLabel}"
 
 #. placeholder {0}: selected.name
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
@@ -5615,7 +5786,9 @@ msgstr "正在连接屏幕…"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connecting…"
 msgstr "正在连接…"
@@ -5691,7 +5864,12 @@ msgstr "包含 {tracksCount} 个轨道/场景 · 添加到画布即可继续编�
 msgid "Contains code to run"
 msgstr "包含可运行的代码"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Contemporary Editorial"
+msgstr ""
+
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Content"
 msgstr "内容"
 
@@ -5712,6 +5890,7 @@ msgstr "上下文引用与团队成员"
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -5753,9 +5932,17 @@ msgstr "持续更新的网页设计灵感库，聚焦现代与前沿视觉审美
 msgid "Control handed back to AI"
 msgstr "控制权已交还 AI"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Control local Blender scenes, 3D geometry, materials, and lighting via MCP for 3D visual workflows."
+msgstr "通过本地桥接控制 Blender 场景、三维模型、材质与灯光渲染，服务电商 3D 与主视觉创作。"
+
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Controls interface copy and date/time formatting."
 msgstr "控制界面语言文案及日期时间格式。"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Conversation timeline"
+msgstr "对话时间轴"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Conversations"
@@ -5827,7 +6014,6 @@ msgstr "已复制 URL"
 msgid "Copied, open again"
 msgstr "已复制，再次打开"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
@@ -5959,6 +6145,11 @@ msgstr "文案与表达"
 msgid "Core"
 msgstr "核心"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Cosmos"
+msgstr ""
+
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Cost"
 msgstr "费用"
@@ -6059,14 +6250,21 @@ msgstr "无法完成更新。请重试。"
 msgid "Could not connect"
 msgstr "无法连接"
 
+#. placeholder {0}: app.name
 #. placeholder {0}: nameOf(failed.provider)
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Could not connect {0}"
 msgstr "无法连接 {0}"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Could not connect app"
 msgstr "无法连接该应用"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not connect this app"
+msgstr "无法连接此应用"
 
 #: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Could not connect this provider"
@@ -6126,6 +6324,8 @@ msgstr "无法创建画布上下文"
 msgid "Could not create group"
 msgstr "无法创建群组"
 
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Could not create invite link"
 msgstr "无法创建邀请链接"
@@ -6235,6 +6435,10 @@ msgstr "无法启用工具"
 msgid "Could not export the log."
 msgstr "无法导出日志。"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not finish connecting this app"
+msgstr "未能完成此应用连接"
+
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 msgid "Could not grant access"
 msgstr "无法授予访问权限"
@@ -6255,8 +6459,6 @@ msgstr "无法安装插件"
 msgid "Could not install skill"
 msgstr "无法安装技能"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Could not invite"
 msgstr "无法邀请"
@@ -6564,6 +6766,10 @@ msgstr "无法保存"
 msgid "Could not save {0}"
 msgstr "无法保存 {0}"
 
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Could not save access token"
+msgstr "无法保存访问令牌"
+
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
 msgstr "无法保存自动审核"
@@ -6634,6 +6840,10 @@ msgstr "无法保存凭据"
 msgid "Could not save this choice"
 msgstr "无法保存此选择"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not save token"
+msgstr "无法保存令牌"
+
 #: apps/web/src/pages/plugins/domain-search.tsx
 msgid "Could not search catalog"
 msgstr "无法搜索目录"
@@ -6662,6 +6872,10 @@ msgstr "无法显示 Webhook 密钥"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Could not sign in"
 msgstr "无法登录"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not sign in to this app"
+msgstr "无法登录此应用"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not start OAuth"
@@ -6798,10 +7012,6 @@ msgstr "无法提交草稿"
 msgid "Couldn't update bot style"
 msgstr "无法更新 Bot 风格"
 
-#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
-msgid "Couldn't update Labs"
-msgstr "无法更新实验室"
-
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Couldn't update messaging settings"
 msgstr "无法更新消息设置"
@@ -6821,6 +7031,10 @@ msgid "Country"
 msgstr "国家/地区"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Cover & Section"
+msgstr ""
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Covers & Social Banners"
 msgstr "封面与社媒头图"
 
@@ -6837,7 +7051,6 @@ msgstr "工艺规范"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 #: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-header.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Create"
 msgstr "创建"
 
@@ -6857,6 +7070,10 @@ msgstr "创建个人访问令牌"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create a section and move {0} into it."
 msgstr "创建分组并把 {0} 移入。"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
+msgstr "创建工作流、了解能力或优化节点（输入 / 查看指令）…"
 
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Create bot"
@@ -6894,6 +7111,10 @@ msgstr "创建技能"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "创建空间"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Create workflow"
+msgstr "创建工作流"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Create your first skill with AI"
@@ -7007,6 +7228,11 @@ msgstr "Cron"
 msgid "Culture & Media"
 msgstr "文化内容"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Curated"
+msgstr ""
+
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "Curated AI visual prompt library for quick composition and style keywords."
 msgstr "精选 AI 视觉提示词库，快速获取构图与风格关键词。"
@@ -7047,7 +7273,6 @@ msgstr "策展笔记 / 摘要"
 msgid "Currency"
 msgstr "币种"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/shell/workspace-hub-panel.tsx
 msgid "Current"
@@ -7143,6 +7368,10 @@ msgid "Custom Image"
 msgstr "自定义生图模型"
 
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Image API"
+msgstr "自定义图像 API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Custom model ID"
 msgstr "自定义模型 ID"
 
@@ -7153,6 +7382,14 @@ msgstr "自定义多步骤自动化创作工作流"
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Custom Music"
 msgstr "自定义音乐模型"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Music API"
+msgstr "自定义音乐 API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom name"
+msgstr "自定义名称"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Custom questions"
@@ -7165,6 +7402,10 @@ msgstr "自定义 URL"
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Custom Video"
 msgstr "自定义视频模型"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Video API"
+msgstr "自定义视频 API"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Custom webhook"
@@ -7271,6 +7512,10 @@ msgstr "数据"
 msgid "Data"
 msgstr "数据"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Data Charts"
+msgstr ""
+
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Data table"
 msgstr "数据表格"
@@ -7340,6 +7585,10 @@ msgstr "拒绝"
 #: apps/web/src/components/messages/ToolQuestionCard.tsx
 msgid "Declined"
 msgstr "已拒绝"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dedicated workflow conversation"
+msgstr "工作流专属对话"
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Deep extract"
@@ -7415,6 +7664,7 @@ msgstr "OpenClaw 默认内容"
 
 #: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Default image model"
 msgstr "默认生图模型"
@@ -7472,6 +7722,7 @@ msgstr "默认范围"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Default Space"
 msgstr "默认空间"
@@ -7547,6 +7798,7 @@ msgstr "删除已选中的 {0} 项资产？"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: item.name
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
@@ -7581,6 +7833,10 @@ msgstr "删除渠道「{0}」？"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Delete connection"
 msgstr "删除连线"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Delete custom API"
+msgstr "删除自定义 API"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Delete daily report for {date}?"
@@ -7723,6 +7979,11 @@ msgstr "已删除「{0}」"
 msgid "Deleted \"{0}\" (added to server sync deletion list)"
 msgstr "已删除「{0}」（已加入服务端同步删除列表）"
 
+#. placeholder {0}: spec.label
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Deleted {0}"
+msgstr "已删除 {0}"
+
 #. placeholder {0}: targets.length
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Deleted {0} asset(s)"
@@ -7807,6 +8068,10 @@ msgid "Describe changes for the selected element…"
 msgstr "描述对所选元素的修改需求…"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Describe changes for the selected excerpt…"
+msgstr ""
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Describe changes for the selected section…"
 msgstr "描述对所选区块的修改需求…"
 
@@ -7850,6 +8115,10 @@ msgstr "描述页面结构、视觉风格或核心交互…"
 msgid "Describe the scene, composition, lighting, or aspect ratio…"
 msgstr "描述画面场景、构图、光影或比例…"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the step to add and where it should connect…"
+msgstr "描述要新增的步骤以及接在哪个节点前后…"
+
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Describe the style in 1–2 sentences, e.g., warm paper texture illustration, muted palette, clean composition"
 msgstr "用 1–2 句话描述风格，例如：暖色调纸质感插画、低饱和配色、干净构图"
@@ -7857,6 +8126,10 @@ msgstr "用 1–2 句话描述风格，例如：暖色调纸质感插画、低�
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Describe the video shot, subject motion, and camera movement…"
 msgstr "描述视频镜头、主体动态与运镜方式…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the workflow goal, trigger, and desired outputs…"
+msgstr "描述工作流目标、触发方式和期望输出…"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Describe what the assistant should do or avoid; it applies automatically to the selected content type"
@@ -7867,7 +8140,6 @@ msgid "Describe what this assistant specializes in…"
 msgstr "描述这位助手擅长的领域…"
 
 #: apps/web/src/pages/shell/loom/LoomBotSettingsPanel.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Description"
 msgstr "描述"
 
@@ -7891,6 +8163,10 @@ msgstr "设计"
 #: apps/web/src/pages/Shell.tsx
 msgid "Design & creative news"
 msgstr "设计与创意资讯"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Design and save a new runnable workflow from your goal"
+msgstr "根据目标设计并保存一条可运行的新工作流"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Design Assistants"
@@ -7936,6 +8212,10 @@ msgstr "设计规范 · {assetName}"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Design Specs"
 msgstr "设计规范"
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Design system"
+msgstr "设计系统"
 
 #: apps/web/src/components/messages/ChatEntityPill.tsx
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
@@ -7992,10 +8272,6 @@ msgstr "设计系统视图切换"
 msgid "Design systems"
 msgstr "设计系统"
 
-#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
-msgid "Design Systems"
-msgstr "设计系统"
-
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Design systems filter sidebar"
 msgstr "设计系统筛选侧边栏"
@@ -8024,6 +8300,11 @@ msgstr "正在设计页面结构与视觉风格…"
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Designing webpage…"
 msgstr "正在设计网页…"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Designspiration"
+msgstr ""
 
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Desktop app"
@@ -8079,6 +8360,10 @@ msgstr "开发者"
 msgid "Device & System"
 msgstr "设备与系统"
 
+#: apps/web/src/lib/loom/use-chat-canvas-sync.ts
+msgid "Diagram"
+msgstr ""
+
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Dictate"
 msgstr "听写"
@@ -8103,6 +8388,7 @@ msgstr "你是不是想输入 <0>{emailSuggestion}</0>？"
 msgid "Didn't catch that."
 msgstr "没听清。"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "DingTalk"
 msgstr "钉钉"
@@ -8204,6 +8490,11 @@ msgstr "断开自托管"
 msgid "Disconnect voice provider?"
 msgstr "断开语音提供商连接？"
 
+#. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "Disconnected {0}."
+msgstr "已断开 {0} 连接。"
+
 #: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Disconnected {disconnectName}."
 msgstr "已断开 {disconnectName}。"
@@ -8217,10 +8508,6 @@ msgstr "正在断开日历…"
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "正在断开…"
-
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Discover & Capture Design Inspiration"
-msgstr "发现并采集设计灵感"
 
 #: apps/web/src/components/account/PasskeyOffer.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
@@ -8287,6 +8574,16 @@ msgstr "推荐做法"
 msgid "Do not disturb (mute popups)"
 msgstr "勿扰模式（静音且不弹窗）"
 
+#. placeholder {0}: activeTab.name
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Doc · {0}"
+msgstr "文档 · {0}"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dock chat to right floating panel"
+msgstr "停靠到右侧浮层"
+
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Dock Configuration"
 msgstr "停靠栏配置"
@@ -8319,6 +8616,7 @@ msgstr "文档与知识库"
 #: apps/web/src/components/messages/AskAssetPicker.tsx
 #: apps/web/src/lib/loom/chat-canvas-sync-layout.ts
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
@@ -8355,7 +8653,6 @@ msgstr "不再建议"
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
-#: apps/web/src/pages/space/ticket-status.ts
 #: packages/i18n/src/activity.ts
 msgid "Done"
 msgstr "完成"
@@ -8363,6 +8660,10 @@ msgstr "完成"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Done selecting"
 msgstr "完成选择"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Donut & Pie"
+msgstr "环形 / 饼图"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
@@ -8462,6 +8763,15 @@ msgstr "上下拖动停靠栏"
 msgid "Drag edge to reposition dock, double-click to center"
 msgstr "拖动边缘调整停靠栏位置，双击居中"
 
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Drag header to move, double-click to reset position"
+msgstr "拖动标题栏可自由移动，双击恢复默认位置"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag horizontally to resize, double-click to reset"
+msgstr "左右拖动调整宽度，双击恢复默认"
+
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Drag the handle or use arrows to reorder; saved automatically"
 msgstr "拖动手柄或使用方向键调整顺序，系统将自动保存"
@@ -8469,6 +8779,10 @@ msgstr "拖动手柄或使用方向键调整顺序，系统将自动保存"
 #: apps/web/src/pages/shell/composer/composer-queue-tray.tsx
 msgid "Drag to reorder"
 msgstr "拖动排序"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag to resize chat width"
+msgstr "拖动调整对话浮层宽度"
 
 #: apps/web/src/pages/shell/chat/chat-column.tsx
 msgid "Drag to resize chat window"
@@ -8482,6 +8796,10 @@ msgstr "拖动框选区域 · 按 Esc 退出"
 msgid "Drag vertically to resize, double-click to reset"
 msgstr "上下拖动调整高度，双击重置"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Draw a mind map, flowchart, or brainstorm on this whiteboard…"
+msgstr "在这个白板上画思维导图、流程图或展开推演…"
+
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Drawing whiteboard · {sizeSuffix}"
 msgstr "正在绘制思考白板 · {sizeSuffix}"
@@ -8489,6 +8807,10 @@ msgstr "正在绘制思考白板 · {sizeSuffix}"
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Drawing whiteboard…"
 msgstr "正在绘制思考白板…"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Drive a real browser locally to inspect live prototypes, capture responsive screenshots, and verify UI."
+msgstr "本地驱动真实浏览器巡检可运行原型、截取多端视口截图并自动校验 UI 效果。"
 
 #: apps/web/src/pages/shell/composer/use-composer-file-drop.tsx
 msgid "Drop to add to chat"
@@ -8514,6 +8836,10 @@ msgstr "电商 · 商品"
 msgid "E-commerce & Consumer"
 msgstr "电商消费"
 
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "e.g. Company Gateway / Local ComfyUI"
+msgstr "例如：公司中转 / 本地 ComfyUI"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "e.g. Daily Design Digest / Weekday Release Check"
 msgstr "例如：每日设计简报 / 工作日发布巡检"
@@ -8534,6 +8860,7 @@ msgstr "例如：主视觉海报"
 msgid "e.g. Lead with the conclusion before details; list affected areas before making code changes…"
 msgstr "例如：先给结论再展开细节；修改代码前先列出影响范围…"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "e.g. Minimal · UI"
 msgstr "例如：极简 · UI"
@@ -8551,6 +8878,7 @@ msgstr "例如：order.created"
 msgid "e.g. Poster · Brand"
 msgstr "例如：海报 · 品牌"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "e.g. UI Reference · Bug Report"
 msgstr "例如：UI 参考 · 缺陷反馈"
@@ -8682,6 +9010,10 @@ msgstr "编辑时间"
 msgid "Edit with AI"
 msgstr "用 AI 编辑"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Edit, polish, expand, or ask about this document…"
+msgstr "修改、润色、扩写或针对这篇文档提问…"
+
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Editor & Canvas"
 msgstr "编辑器画布"
@@ -8707,8 +9039,6 @@ msgstr "元素与特性"
 msgid "ElevenLabs"
 msgstr "ElevenLabs"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -8907,6 +9237,10 @@ msgstr "请输入 1 到 {MAX_MODEL_MAX_TOKENS} 之间的整数作为最大输出
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "请输入 1 到 1000 之间的整数作为图像限制。"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Enter an access token first."
+msgstr "请先输入访问令牌。"
+
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Enter an HTTPS URL"
 msgstr "请输入 HTTPS URL"
@@ -8952,10 +9286,6 @@ msgid "Enter this code at {host}"
 msgstr "在 {host} 输入此验证码"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Enter URL (e.g. godly.website) or search \"minimal architecture\" or \"SaaS dashboard\"…"
-msgstr "输入 URL（如 godly.website）或搜索“minimal architecture”“SaaS dashboard”…"
-
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Enter URL or search inspiration…"
 msgstr "输入 URL 或搜索灵感…"
 
@@ -8963,6 +9293,7 @@ msgstr "输入 URL 或搜索灵感…"
 msgid "Enter value"
 msgstr "输入值"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 msgid "Enter workspace"
 msgstr "进入工作区"
@@ -8970,6 +9301,10 @@ msgstr "进入工作区"
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Enter workspace .fig file path or describe frames to import…"
 msgstr "输入工作区 .fig 文件路径，或描述要导入的画框…"
+
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Enter your access token first."
+msgstr "请先输入你的访问令牌。"
 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Enter your name"
@@ -9218,10 +9553,6 @@ msgstr "展开触发方式"
 msgid "Expected value {0}"
 msgstr "预期值 {0}"
 
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Experimental features."
-msgstr "实验性功能。"
-
 #: apps/web/src/components/messages/CloudAgentCard.tsx
 msgid "expired"
 msgstr "已过期"
@@ -9243,6 +9574,10 @@ msgstr "{expiry} 到期"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Expiry"
 msgstr "有效期"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Explore all supported node types, triggers, configured models, and channels"
+msgstr "了解支持的全部节点类型、触发方式、已配模型与通知渠道"
 
 #: apps/web/src/components/audit/AuditLog.tsx
 #: apps/web/src/components/settings/AccountDataSettings.tsx
@@ -9357,6 +9692,10 @@ msgstr "超大"
 msgid "Extra large (uses {rate}× hours)"
 msgstr "超大（消耗 {rate} 倍时长）"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Extract clean Markdown and structure from any public webpage for competitor teardowns and cloning."
+msgstr "从任意公开网页高速提取干净 Markdown 与页面结构，用于竞品拆解与复刻。"
+
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 msgid "Extract Design System"
 msgstr "提取设计系统"
@@ -9365,12 +9704,20 @@ msgstr "提取设计系统"
 msgid "Extract DESIGN.md design system from this page"
 msgstr "从此页面提取 DESIGN.md 设计系统"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Extract Lanhu design annotations, slice assets, and Axure product specs directly in chat."
+msgstr "在对话中直读蓝湖设计图标注、切图规范与 Axure 产品文档。"
+
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Extract Spec"
 msgstr "提取设计规范"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Extract video transcripts and key product walkthrough notes directly from YouTube links."
+msgstr "从 YouTube 视频链接自动提取完整字幕与竞品演示要点，方便做调研拆解与脚本参考。"
 
 #. placeholder {0}: res.asset.name
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
@@ -9450,6 +9797,10 @@ msgstr "添加到画布失败，请稍后重试"
 msgid "Failed to cancel task"
 msgstr "取消任务失败"
 
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to clear conversation"
+msgstr "清空对话失败"
+
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Failed to configure local CLI model"
 msgstr "配置本地 CLI 模型失败"
@@ -9518,6 +9869,10 @@ msgstr "获取图片失败"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Failed to hide item"
 msgstr "隐藏项目失败"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to initialize workflow copilot"
+msgstr "初始化工作流助手失败"
 
 #: apps/web/src/pages/shell/loom/use-loom-projects.ts
 msgid "Failed to load canvas projects"
@@ -9670,6 +10025,7 @@ msgstr "保存到素材库失败"
 msgid "Failed to save to library, please try again later"
 msgstr "保存到素材库失败，请稍后重试"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Failed to save to Library. Please try again later."
 msgstr "保存到素材库失败，请稍后重试。"
@@ -9856,6 +10212,7 @@ msgstr "订阅设置"
 msgid "Feedback sent"
 msgstr "反馈已发送"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Feishu"
 msgstr "飞书"
@@ -10051,6 +10408,10 @@ msgstr "完成设置"
 msgid "Finish signing in to {0} in the browser. If the connection stays pending, select Reconnect."
 msgstr "在浏览器中完成 {0} 的登录。如果连接一直处于待处理状态，请选择“重新连接”。"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Finish signing in via your browser, then return here to continue."
+msgstr "请在浏览器中完成登录，然后返回此处继续。"
+
 #: apps/web/src/components/messages/CloudAgentCard.tsx
 msgid "finished"
 msgstr "已完成"
@@ -10067,10 +10428,6 @@ msgstr "正在完成 MCP 连接…"
 #: apps/web/src/components/design-system/design-system-filters.ts
 msgid "Fintech"
 msgstr "金融科技"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "First impression & visual soul"
-msgstr "第一印象与视觉气质"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Fit to view"
@@ -10106,10 +10463,6 @@ msgid "Focused canvas"
 msgstr "聚焦画布"
 
 #: apps/web/src/pages/shell/composer/composer.tsx
-msgid "Focused card"
-msgstr "聚焦卡片"
-
-#: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Focused project"
 msgstr "聚焦项目"
 
@@ -10136,6 +10489,10 @@ msgstr "页脚"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Forgot password?"
 msgstr "忘记密码？"
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Form"
+msgstr "表单"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Form entry"
@@ -10240,6 +10597,7 @@ msgstr "毛玻璃"
 msgid "Full name"
 msgstr "全名"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Full Site"
@@ -10339,6 +10697,10 @@ msgstr "在当前画布生成支持实时预览的图片卡片"
 msgid "Generate an interactive webpage or prototype card on the canvas"
 msgstr "在画布上生成可交互网页或原型卡片"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Generate and adapt polished React + Tailwind UI components from 21st.dev curated inspiration."
+msgstr "通过 21st.dev Magic MCP 拉取高质量 React + Tailwind 交互组件参考，加速高保真网页构建。"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "Generate Calendar Link"
 msgstr "生成日历订阅链接"
@@ -10399,21 +10761,9 @@ msgstr "生成的页面与托管站点"
 msgid "Generating image…"
 msgstr "正在生成图片…"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Generating presentation in background; card will update automatically"
-msgstr "正在后台生成演示文稿，卡片将自动更新"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Generating storyboard in background; card will update automatically"
-msgstr "正在后台生成分镜，卡片将自动更新"
-
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Generating video…"
 msgstr "正在生成视频…"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Generating webpage in background; card will update automatically"
-msgstr "正在后台生成网页，卡片将自动更新"
 
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
@@ -10435,6 +10785,10 @@ msgstr "生成超时，请在画布上重试。"
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Generous gallery breathing room"
 msgstr "充裕的画廊留白呼吸感"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Geo & Maps"
+msgstr "地理 / 地图可视化"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Get a new code"
@@ -10463,6 +10817,11 @@ msgstr "请先征得同意，再录制会议并与此空间共享文字记录。
 #: apps/web/src/pages/onboarding/permission-step.tsx
 msgid "Get started"
 msgstr "开始使用"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Get token"
+msgstr "获取令牌"
 
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Getting ready"
@@ -10533,6 +10892,10 @@ msgstr "前往 Bot"
 msgid "Google Gemini"
 msgstr "Google Gemini"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Google Workspace"
+msgstr "Google Workspace"
+
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 #: apps/web/src/pages/settings/LoomScreenshotSettingsPanel.tsx
@@ -10593,9 +10956,10 @@ msgstr "Grok CLI"
 msgid "Group"
 msgstr "群组"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Group by type"
-msgstr "按类型分组"
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "canvas.card.kind.group"
+msgstr "分组"
 
 #: apps/web/src/pages/shell/workspace-hub-panel.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
@@ -10714,13 +11078,13 @@ msgstr "健康与生活"
 msgid "Hear a sample"
 msgstr "试听"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Heatmaps & Matrices"
+msgstr "热力 / 矩阵图"
+
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Hero composition"
 msgstr "首屏构图"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Hero composition:"
-msgstr "首屏构图："
 
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Hero fold"
@@ -10738,10 +11102,6 @@ msgstr "首屏区块"
 msgid "Hero Section"
 msgstr "Hero 首屏"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Hero structure & section cadence"
-msgstr "首屏结构与区块节奏"
-
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "你好，这是我朗读回复时的声音。"
@@ -10751,6 +11111,7 @@ msgid "Hidden"
 msgstr "隐藏"
 
 #: apps/web/src/components/vault/VaultItemDetail.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Hide"
 msgstr "隐藏"
@@ -10811,7 +11172,6 @@ msgstr "隐藏 Webhook 密钥"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
-#: apps/web/src/pages/space/ticket-priority.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "High"
 msgstr "高"
@@ -10895,7 +11255,8 @@ msgstr "HTTP MCP 客户端配置（Claude Code / Cursor / Codex）"
 msgid "HTTPS URL"
 msgstr "HTTPS URL"
 
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Huaban"
 msgstr "花瓣"
 
@@ -10971,6 +11332,11 @@ msgstr "图片"
 msgid "Image"
 msgstr "图片"
 
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
+msgid "Image"
+msgstr "生图"
+
 #: apps/web/src/pages/shell/composer/inline-attachments.ts
 msgid "Image {index}"
 msgstr "图片 {index}"
@@ -10993,6 +11359,10 @@ msgstr "图片大小不能超过 10 MB。"
 msgid "Image Generation"
 msgstr "图像生成"
 
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Image group"
+msgstr "图片组"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "Image input is not configured for this model."
@@ -11002,6 +11372,7 @@ msgstr "此模型尚未配置图片输入。"
 msgid "Image input is not configured for this model."
 msgstr "此模型尚未配置图片输入。"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Image preview"
 msgstr "图片预览"
@@ -11030,10 +11401,6 @@ msgstr "图片{0}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Image/Video/Doc/Board/Web/Slides"
 msgstr "图片/视频/文档/白板/网页/幻灯片"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Imagery style & placement rules"
-msgstr "图像风格与排版规则"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowAssetCard.tsx
@@ -11109,14 +11476,6 @@ msgstr "已导入 Figma 设计"
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
 msgid "Importing…"
 msgstr "正在导入…"
-
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "In progress"
-msgstr "进行中"
-
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "In review"
-msgstr "审核中"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -11218,6 +11577,10 @@ msgstr "输入已连接"
 msgid "Input field example"
 msgstr "输入框示例"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
+msgstr "向当前工作流插入新节点（AI、审批、条件、产物、通知等）"
+
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Insert workflow"
 msgstr "插入工作流"
@@ -11227,8 +11590,16 @@ msgid "Insert Workflow"
 msgstr "插入工作流"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
-msgid "Inspect product subscriptions, billing plans, customer records, and payment status."
-msgstr "查看产品订阅、计费方案、客户记录与支付状态。"
+msgid "Inspect active Pixso design boards, layer trees, and slice assets for rapid UI generation."
+msgstr "读取 Pixso 在线画板图层树与切图资源，辅助 AI 快速还原高保真前端界面。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Inspect customer support conversations and real UX pain points directly from Intercom."
+msgstr "连接 Intercom 官方 MCP，读取一线用户反馈与工单原话，快速提炼产品改版痛点。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Inspect product funnels, retention metrics, and user behavior data before iterating on UX."
+msgstr "查看产品转化漏斗、留存与用户行为数据，用真指标指导改版设计。"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Inspect repositories, open design-token update PRs, and review UI diff branches."
@@ -11432,6 +11803,7 @@ msgstr "集成域名"
 msgid "Integrations"
 msgstr "集成"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Intended Use"
 msgstr "预期用途"
@@ -11477,14 +11849,10 @@ msgstr "Cron 表达式无效（需要 5 段，例如 0 9 * * 1-5）"
 msgid "Invalid test payload JSON format"
 msgstr "测试载荷 JSON 格式无效"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Invitation sent"
 msgstr "邀请已发送"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Invite"
 msgstr "邀请"
@@ -11509,10 +11877,9 @@ msgstr "邀请链接已复制"
 msgid "Invite people"
 msgstr "邀请成员"
 
-#. placeholder {0}: organization.name
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-msgid "Invite teammates to {0} by email."
-msgstr "通过邮箱邀请成员加入「{0}」"
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Invite teammates to collaborate in real time, or join another team."
+msgstr "邀请同事进入当前组织实时协同，或通过链接加入其他团队。"
 
 #: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
@@ -11522,6 +11889,10 @@ msgstr "已邀请"
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Isolated"
 msgstr "隔离"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
+msgstr "与画布聊天完全隔离。说出想法即可创建新工作流、查能力、优化节点或直接运行测试。"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Isolated preview: no access to your account"
@@ -11574,6 +11945,10 @@ msgstr "加入 {organizationName}"
 msgid "Join {spaceName}"
 msgstr "加入 {spaceName}"
 
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Join a team"
+msgstr "加入团队"
+
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
 msgid "Join meeting"
 msgstr "加入会议"
@@ -11581,6 +11956,12 @@ msgstr "加入会议"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Join or create an organization workspace to view full activity logs and export audit records here."
 msgstr "加入或创建组织工作区后，即可在此查看完整活动日志并导出审计记录。"
+
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+#: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Join team"
+msgstr "加入团队"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -11625,10 +12006,6 @@ msgstr "刚刚"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Kajimelo"
 msgstr "Kajimelo"
-
-#: apps/web/src/pages/space/Board.tsx
-msgid "Kanban"
-msgstr "看板"
 
 #. Keeps the account's current timezone instead of switching
 #: apps/web/src/pages/shell/timezone-prompt.tsx
@@ -11676,6 +12053,10 @@ msgstr "密钥选项"
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Keynote Minimal"
+msgstr ""
+
 #: apps/web/src/components/vault/kinds.tsx
 msgid "Keys"
 msgstr "密钥"
@@ -11693,6 +12074,14 @@ msgstr "可灵"
 msgid "Knowledge"
 msgstr "知识库"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "KPI & Metrics"
+msgstr ""
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "KPI Metric Cards"
+msgstr "KPI 指标卡"
+
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Label"
@@ -11701,10 +12090,6 @@ msgstr "标签"
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Label (e.g. Design Team)"
 msgstr "标签（例如：设计团队）"
-
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Labs"
-msgstr "实验室"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
@@ -11920,6 +12305,10 @@ msgstr "资产库视图切换"
 msgid "Light"
 msgstr "浅色"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Line & Area"
+msgstr "折线 / 面积图"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Lineage"
 msgstr "血缘关系"
@@ -11928,6 +12317,8 @@ msgstr "血缘关系"
 msgid "Lineage & Entity Details"
 msgstr "血缘关系与实体详情"
 
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: packages/i18n/src/search.ts
 msgid "Link"
 msgstr "链接"
@@ -11997,7 +12388,6 @@ msgstr "从本地 .md 文件加载"
 
 #: apps/web/src/components/audit/AuditLog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
-#: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Load more"
 msgstr "加载更多"
 
@@ -12049,6 +12439,10 @@ msgstr "正在加载日历…"
 #: apps/web/src/components/messages/AskAssetPicker.tsx
 msgid "Loading canvas assets…"
 msgstr "正在加载画布资产…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading charts & diagrams…"
+msgstr "正在加载图表与架构图灵感…"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Loading connected channels..."
@@ -12115,9 +12509,17 @@ msgstr "正在加载模型名称…"
 msgid "Loading more brand launches…"
 msgstr "正在加载更多品牌发布…"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading more charts & diagrams…"
+msgstr "正在加载更多图表与架构图…"
+
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Loading more inspiration…"
 msgstr "正在加载更多灵感…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading more presentations…"
+msgstr ""
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Loading more web inspiration…"
@@ -12143,6 +12545,10 @@ msgstr "正在加载个人资产库…"
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Loading plugins…"
 msgstr "正在加载插件…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading presentations…"
+msgstr ""
 
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
@@ -12379,7 +12785,6 @@ msgstr "循环上限"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
-#: apps/web/src/pages/space/ticket-priority.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Low"
 msgstr "低"
@@ -12559,6 +12964,10 @@ msgstr "标为未读"
 msgid "Mark as Unread"
 msgstr "标为未读"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Markdown source"
+msgstr ""
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Markdown table"
 msgstr "Markdown 表格"
@@ -12667,6 +13076,10 @@ msgstr "实测 —"
 msgid "Measured {0}"
 msgstr "实测 {0}"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Media"
+msgstr "媒体生成"
+
 #: apps/web/src/components/design-system/design-system-filters.ts
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Media & Content"
@@ -12755,6 +13168,7 @@ msgstr "提到：{mentions}"
 
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 #: apps/web/src/pages/shell/composer/composer.tsx
 #: packages/i18n/src/search.ts
 msgid "Message"
@@ -12936,11 +13350,16 @@ msgstr "未接来电"
 msgid "Missed Run Policy"
 msgstr "漏跑处理策略"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Missing MCP endpoint for this app."
+msgstr "缺少该应用的 MCP 接入点地址。"
+
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Mist"
 msgstr "浅雾"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Mobile"
 msgstr "移动端"
@@ -13035,6 +13454,10 @@ msgstr "模型平台"
 #: apps/web/src/pages/shell/loom/LoomWorkflowModelPopover.tsx
 msgid "Model providers"
 msgstr "模型服务商"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgid "Model type"
+msgstr "模型类型"
 
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 msgid "Model: {model}"
@@ -13212,10 +13635,6 @@ msgstr "动效与视频"
 msgid "Motion & Visual"
 msgstr "动效与视觉"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Motion choreography"
-msgstr "动效编排"
-
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Motion Curves"
 msgstr "动效曲线"
@@ -13235,6 +13654,11 @@ msgstr "下移 {label}"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Move {label} up"
 msgstr "上移 {label}"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Move chat to bottom center"
+msgstr "切回底部居中悬浮"
 
 #: apps/web/src/pages/model-settings/MediaModelRoleList.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -13261,6 +13685,10 @@ msgstr "上移"
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Multi-bot screen-edge dock"
 msgstr "多助手屏幕边缘停靠栏"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Multi-Chart Infographics"
+msgstr "组合信息图"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Multi-select"
@@ -13379,10 +13807,6 @@ msgstr "导航"
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Navigation Bar"
 msgstr "导航栏"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Navigation:"
-msgstr "导航："
 
 #: apps/web/src/lib/chat/roster-status.ts
 msgid "Needs an answer"
@@ -13596,10 +14020,6 @@ msgstr "新建空间"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "New Style Board"
 msgstr "新建风格板"
-
-#: apps/web/src/pages/space/Board.tsx
-msgid "New ticket"
-msgstr "新建工单"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New variable"
@@ -13915,6 +14335,10 @@ msgstr "没有找到匹配的助手，请尝试其他关键词或切换角色筛
 msgid "No matching brand launch items under the current filters."
 msgstr "当前筛选条件下没有匹配的品牌发布内容。"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "No matching charts or diagrams under the current filters."
+msgstr "当前筛选条件下暂无匹配的图表或架构图。"
+
 #: apps/web/src/components/design-system/LoomChatDesignSystemPickerModal.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "No matching design systems"
@@ -13950,6 +14374,10 @@ msgstr "没有找到匹配的官方技能"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "No matching personal skills found"
 msgstr "没有找到匹配的个人技能"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "No matching presentation slides under the current filters."
+msgstr ""
 
 #: apps/web/src/pages/model-settings/providers-section.tsx
 msgid "No matching providers"
@@ -14046,6 +14474,7 @@ msgid "No preview available"
 msgstr "暂无可用预览"
 
 #: apps/web/src/pages/model-settings/MediaModelRoleList.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 msgid "No ready engines"
 msgstr "暂无就绪引擎"
 
@@ -14144,10 +14573,6 @@ msgstr "该灵感未附带文本提示词"
 msgid "No thread storage data yet."
 msgstr "暂无对话存储数据。"
 
-#: apps/web/src/pages/space/Board.tsx
-msgid "No tickets yet"
-msgstr "还没有工单"
-
 #: apps/web/src/pages/shell/loom/LoomWorkflowLlmCard.tsx
 msgid "No tools · Fast & cost-effective"
 msgstr "无工具 · 快速高性价比"
@@ -14208,10 +14633,6 @@ msgstr "已复制节点输出"
 msgid "None"
 msgstr "无"
 
-#: apps/web/src/pages/space/ticket-priority.ts
-msgid "Normal"
-msgstr "普通"
-
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not a valid skill"
 msgstr "不是有效的技能"
@@ -14229,12 +14650,18 @@ msgstr "未授权"
 msgid "Not checked yet"
 msgstr "尚未检查"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Not configured"
 msgstr "未配置"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
+msgid "Not connected"
+msgstr "未连接"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Not connected"
 msgstr "未连接"
 
@@ -14290,7 +14717,7 @@ msgstr "暂不"
 msgid "Not on an HTTPS site"
 msgstr "不是 HTTPS 网站"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 #: apps/web/src/pages/model-settings/MediaModelRoleList.tsx
 msgid "Not ready"
 msgstr "未就绪"
@@ -14331,9 +14758,11 @@ msgid "Not working"
 msgstr "无法正常工作"
 
 #: apps/web/src/lib/loom/loom-workflow-bridge.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 msgid "Note"
 msgstr "备注"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Note the context or ideas for this screenshot to find it later…"
 msgstr "记录这张截图的背景或想法，方便日后查找…"
@@ -14351,6 +14780,7 @@ msgstr "记录保存该条目的原因，方便日后检索…"
 msgid "Notes"
 msgstr "备注"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Notes / Description"
 msgstr "备注 / 描述"
@@ -14390,6 +14820,7 @@ msgstr "通知标题"
 msgid "Notifications"
 msgstr "通知"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowNotifyCard.tsx
 msgid "Notify"
 msgstr "发送通知"
@@ -14457,6 +14888,10 @@ msgstr "每月"
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
 msgstr "关闭"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Office & Chat"
+msgstr "办公与群聊"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Official"
@@ -14630,7 +15065,6 @@ msgstr "不透明"
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Open"
 msgstr "打开"
 
@@ -14738,6 +15172,11 @@ msgstr "在主窗口中打开"
 msgid "Open in system browser"
 msgstr "在系统浏览器中打开"
 
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Open invite link"
+msgstr "通用邀请链接（不限邮箱）"
+
 #: apps/web/src/pages/shell/loom/LoomBotSettingsPanel.tsx
 msgid "Open Library"
 msgstr "打开资产库"
@@ -14775,9 +15214,17 @@ msgstr "OpenAI"
 msgid "OpenAI / Anthropic Compatible"
 msgstr "兼容 OpenAI / Anthropic"
 
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "OpenAI /v1/videos or compatible video relay API"
+msgstr "OpenAI /v1/videos 或兼容中转视频接口"
+
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
 msgid "OpenAI API"
 msgstr "OpenAI API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "OpenAI-compatible /v1/images/generations & /edits API"
+msgstr "OpenAI 兼容 /v1/images/generations 与 /edits 接口"
 
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -14825,6 +15272,10 @@ msgstr "OpenRouter 一键授权"
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "打开浏览器的打印对话框。目标请选择“另存为 PDF”。"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optimize workflow"
+msgstr "优化当前工作流"
+
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Option A"
 msgstr "选项 A"
@@ -14854,6 +15305,14 @@ msgstr "可选请求头值"
 msgid "Optional HMAC secret"
 msgstr "可选 HMAC 密钥"
 
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Optional MCP endpoint"
+msgstr "可选 MCP 接入点"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Optional step"
+msgstr "可选步骤"
+
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Optional: add asset title, tags, or specify cards to save…"
 msgstr "可选：添加资产标题、标签，或指定要保存的卡片…"
@@ -14861,6 +15320,10 @@ msgstr "可选：添加资产标题、标签，或指定要保存的卡片…"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Optional: add requirements, preferences, or revision notes…"
 msgstr "可选：补充需求、偏好或修改说明…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: ask about a specific node type or integration…"
+msgstr "可选：想重点了解某类节点或集成能力…"
 
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Optional: describe the module or error you hit…"
@@ -14874,9 +15337,21 @@ msgstr "可选：编辑或补充提示词…"
 msgid "Optional: enter prompt, background copy, or asset instructions..."
 msgstr "可选：输入提示词、背景文案或资产说明…"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: enter test input brief or describe a step failure…"
+msgstr "可选：填写测试输入或说明哪一步报错…"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Optional: extra instructions passed to the workflow start node…"
 msgstr "可选：传递给工作流起始节点的附加指令…"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Optional: sign in with one click so your AI can read docs and deliver designs directly."
+msgstr "可按需一键登录，让你的设计助手直接读取文档并回传成品。"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: specify what you want to improve or speed up…"
+msgstr "可选：说明你想重点优化或提速的部分…"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowAssetCard.tsx
 msgid "Optional: type @ to reference assets above (e.g., match @Image1 palette, keep @Image2 subject)"
@@ -14894,6 +15369,10 @@ msgstr "或粘贴 API 密钥"
 #: apps/web/src/components/design-system/design-system-filters.ts
 msgid "Orange · Warm"
 msgstr "橙 / 暖棕"
+
+#: apps/web/src/pages/shell/chat/message-cards.tsx
+msgid "Org"
+msgstr "组织"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
@@ -15013,8 +15492,6 @@ msgstr "专属电脑"
 #: apps/web/src/components/pages/SharePopover.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
-#: apps/web/src/pages/space/board-views.tsx
-#: apps/web/src/pages/space/Board.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Owner"
 msgstr "所有者"
@@ -15065,11 +15542,13 @@ msgstr "页面链接"
 msgid "Page not found"
 msgstr "找不到页面"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Page Scope"
 msgstr "页面范围"
 
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Page Sections"
 msgstr "区块"
@@ -15173,6 +15652,10 @@ msgstr "两次密码不一致"
 msgid "Paste a replacement key"
 msgstr "粘贴替换密钥"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Paste access token"
+msgstr "粘贴访问令牌"
+
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Paste code"
 msgstr "粘贴验证码"
@@ -15185,9 +15668,18 @@ msgstr "粘贴 DESIGN.md 内容"
 msgid "Paste DESIGN.md following v2.4 / standard YAML spec…"
 msgstr "按 v2.4 / 标准 YAML 规范粘贴 DESIGN.md…"
 
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Paste invite link (e.g. http://.../join/...)"
+msgstr "粘贴邀请链接（例如 http://.../join/...）"
+
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Paste or upload DESIGN.md content"
 msgstr "粘贴或上传 DESIGN.md 内容"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Paste personal access token"
+msgstr "粘贴个人访问令牌（Personal Access Token）"
 
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
 msgid "Paste screenshots or drag images directly. Reply images support HD preview."
@@ -15196,6 +15688,10 @@ msgstr "可直接粘贴截图或拖入图片，回复中的图片支持高清预
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Paste the code it shows you"
 msgstr "粘贴页面显示的验证码"
+
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Paste the invite link shared by your teammate to join their organization and shared workspace. Your own personal workspace will remain untouched."
+msgstr "粘贴同事分享给你的团队邀请链接，加入对方组织并进入共享画布；你自己的个人工作区会完整保留。"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
@@ -15274,6 +15770,7 @@ msgid "Personal & Preferences"
 msgstr "个人与偏好设置"
 
 #: apps/web/src/pages/plugins/source-form.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 msgid "Personal access token"
 msgstr "个人访问令牌"
 
@@ -15308,6 +15805,7 @@ msgstr "电话"
 
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 msgid "Photo"
 msgstr "照片"
 
@@ -15384,6 +15882,15 @@ msgstr "置顶"
 msgid "Pinned {0} / {1}"
 msgstr "已置顶 {0} / {1}"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Pinterest"
+msgstr ""
+
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Pixso MCP endpoint"
+msgstr "Pixso MCP 接入点地址"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Plain HTTP does not pair this computer. Use HTTPS, or a loopback server."
 msgstr "普通 HTTP 无法配对此电脑。请使用 HTTPS 或本地回环服务器。"
@@ -15415,6 +15922,7 @@ msgstr "正在规划演示文稿结构与大纲…"
 msgid "Planning storyboard…"
 msgstr "正在规划分镜脚本…"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Platform"
 msgstr "平台"
@@ -15467,6 +15975,10 @@ msgstr "请输入渠道名称"
 msgid "Please enter a target URL for external webhook delivery"
 msgstr "请输入外部 Webhook 投递的目标 URL"
 
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Please enter a valid team invite link (e.g. https://.../join/...)"
+msgstr "请粘贴有效的团队邀请链接（例如 https://.../join/...）"
+
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Please enter an asset name"
 msgstr "请输入素材名称"
@@ -15474,6 +15986,10 @@ msgstr "请输入素材名称"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Please enter both applicable scenario and visual traits before saving"
 msgstr "请填写适用场景和视觉特征后再保存"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Please enter both Base URL and custom model ID before saving."
+msgstr "保存前请填写接口地址（Base URL）和自定义模型 ID。"
 
 #: apps/web/src/pages/onboarding/permission-step.tsx
 msgid "Please open macOS System Settings → Privacy & Security → Accessibility and enable Open DesignBot (or restart the desktop app)."
@@ -15535,6 +16051,10 @@ msgstr "将其来源指向新的 Webhook"
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "Polished animated components and micro-interactions built for product landing pages."
 msgstr "专为产品落地页打造的精致动效组件与微交互方案。"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Polishing visual details…"
+msgstr ""
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Portfolio"
@@ -15615,20 +16135,30 @@ msgstr "正在整理剪辑工程…"
 msgid "Preparing transcript…"
 msgstr "正在准备文字记录…"
 
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Preparing workflow copilot…"
+msgstr "正在准备工作流助手…"
+
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Presentation"
 msgstr "演示文稿"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Presentation generated and added to canvas card"
-msgstr "演示文稿已生成并添加到画布卡片"
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Presentation filters"
+msgstr ""
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Presentations"
 msgstr "演示文稿"
+
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "gallery.channel.presentations"
+msgstr ""
 
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Preserve authenticated site sessions across chats so you do not have to sign in again."
@@ -15747,11 +16277,6 @@ msgstr "主按钮"
 msgid "Primary Container"
 msgstr "主容器"
 
-#: apps/web/src/pages/space/board-views.tsx
-#: apps/web/src/pages/space/Board.tsx
-msgid "Priority"
-msgstr "优先级"
-
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Privacy policy"
 msgstr "隐私政策"
@@ -15776,6 +16301,10 @@ msgstr "正在处理…"
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Product · Product Strategy"
 msgstr "产品 · 产品策略"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Product & Case Study"
+msgstr ""
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Product Landing"
@@ -15808,6 +16337,10 @@ msgstr "程序：{name}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Progress {0}/{1} steps"
 msgstr "进度 {0}/{1} 步"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Progress & Gauges"
+msgstr "进度条 / 仪表盘"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Project files"
@@ -15939,6 +16472,10 @@ msgstr "推送到消息渠道"
 msgid "Push Webhook"
 msgstr "推送 Webhook"
 
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "QR Sign-in"
+msgstr "扫码登录"
+
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "QR-linked or cloud channel"
 msgstr "扫码绑定或云端渠道"
@@ -15947,7 +16484,6 @@ msgstr "扫码绑定或云端渠道"
 msgid "Query database schemas, edge functions, and runtime logs to wire up prototype data."
 msgstr "查询数据库结构、边缘函数与运行日志，快速联调原型数据。"
 
-#: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/shell/composer/composer-queue-tray.tsx
 msgid "Queue"
 msgstr "排队发送"
@@ -15981,10 +16517,6 @@ msgstr "快速提取（约 8 秒）"
 msgid "Quick model picker in composer"
 msgstr "输入框快捷切换模型"
 
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Quick open URL or search inspiration"
-msgstr "快速打开 URL 或搜索灵感"
-
 #: apps/web/src/pages/model-settings/providers-section.tsx
 msgid "Quick-connect available providers"
 msgstr "快速连接可用服务商"
@@ -15997,6 +16529,10 @@ msgstr "快速检索知名品牌 Logo 所使用的字体与字重搭配。"
 msgid "Quiet if unchanged"
 msgstr "无变化时静默"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Quiet Luxury"
+msgstr ""
+
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Quota Limit Policy"
 msgstr "配额上限策略"
@@ -16004,6 +16540,10 @@ msgstr "配额上限策略"
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Quote selection"
 msgstr "引用所选内容"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Radar & Polar"
+msgstr "雷达 / 极坐标"
 
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -16044,16 +16584,40 @@ msgid "Read aloud"
 msgstr "朗读"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
-msgid "Read canvas layers, design tokens, and component variables via Figma's official MCP server."
-msgstr "通过 Figma 官方 MCP 服务读取画布图层、Design Token 与组件变量。"
+msgid "Read and update Tencent SmartCanvas docs and SmartSheet tables directly from your assistant."
+msgstr "直接在助手内读取与更新腾讯文档智能文档与多维表格数据。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read campaign schedules, content pipelines, and structured asset tables for batch creative work."
+msgstr "读取营销排期、内容管线与结构化素材数据表，用于批量图文和创意生产。"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Read Feishu docs, wikis, and group requests straight into your canvas."
+msgstr "扫码授权后，直接读取飞书云文档、知识库与群聊需求到画布中。"
 
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Read from the page, not checked"
 msgstr "读取自页面，未核实"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read HubSpot CRM campaign metrics, landing page funnels, and customer segments for growth design."
+msgstr "接入 HubSpot 官方远程 MCP（OAuth），读取增长转化数据与客户画像，指导落地页与投放改版。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read live Storybook component manifests, props, and variants to keep AI output on-system."
+msgstr "连接 Storybook 官方 MCP 读取团队现有组件清单、Props 与变体规范，确保生成界面贴合设计系统。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read MasterGo design layers, component specs, and DSL tokens directly into your ODB canvas."
+msgstr "读取 MasterGo 莫高设计图层、组件规范与 DSL Token，直接引入 ODB 画布生成网页与组件。"
+
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "朗读回复"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read team brainstorm boards, sticky notes, and user flows to turn diagrams into designs."
+msgstr "读取团队头脑风暴白板、便签梳理与用户流程图，一键转化为页面原型。"
 
 #: apps/web/src/pages/shell/chat/transcript.tsx
 msgid "Reading context…"
@@ -16063,8 +16627,8 @@ msgstr "正在读取上下文…"
 msgid "Reads"
 msgstr "读取"
 
+#: apps/web/src/lib/loom/media-model-options.ts
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
@@ -16075,7 +16639,7 @@ msgstr "读取"
 msgid "Ready"
 msgstr "就绪"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Ready · {version}"
 msgstr "已就绪 · {version}"
 
@@ -16821,6 +17385,7 @@ msgid "Replying to {replyName}"
 msgstr "正在回复 {replyName}"
 
 #: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Replying…"
 msgstr "正在回复…"
 
@@ -16923,6 +17488,10 @@ msgstr "重置筛选"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Reset filters to view all assets, or upload new reference files."
 msgstr "重置筛选以查看全部素材，或上传新的参考文件。"
+
+#: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
+msgid "Reset layout"
+msgstr "重置节点布局"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "Reset link"
@@ -17076,6 +17645,7 @@ msgstr "复古排版"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Retry"
 msgstr "重试"
 
@@ -17161,9 +17731,9 @@ msgstr "右边缘"
 msgid "Risk review"
 msgstr "风险审查"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Rollback"
-msgstr "回滚"
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Roadmap & Timeline"
+msgstr ""
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Rolled back to version {versionId}"
@@ -17226,6 +17796,10 @@ msgstr "规则"
 msgid "Run"
 msgstr "运行"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Run / debug workflow"
+msgstr "运行 / 调试工作流"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "Run & Trigger History"
 msgstr "运行与触发记录"
@@ -17242,6 +17816,10 @@ msgstr "运行记录"
 #: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
 msgid "Run Now"
 msgstr "立即运行"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Run real-time AI web search and deep page extraction for market research and design grounding."
+msgstr "接入 Tavily 官方远程搜索 MCP（API Key），用于实时全网调研与竞品资料结构化抓取。"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowLlmCard.tsx
 msgid "Run Step"
@@ -17282,6 +17860,7 @@ msgstr "运行中 · 已发现 {0} 个模型"
 
 #. placeholder {0}: view.transcriptProps.workingRoutine
 #: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Running {0}…"
 msgstr "正在运行 {0}…"
 
@@ -17334,6 +17913,11 @@ msgstr "与 {botName} 相同"
 msgid "Same as your account"
 msgstr "与账户相同"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Same Energy"
+msgstr ""
+
 #: apps/web/src/pages/shell/loom/LoomSkillPreviewModal.tsx
 msgid "Sample Prompts & Style Presets"
 msgstr "示例提示词与风格预设"
@@ -17341,6 +17925,10 @@ msgstr "示例提示词与风格预设"
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Sandbox"
 msgstr "沙盒"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Sankey & Funnel"
+msgstr "桑基 / 漏斗图"
 
 #: apps/web/src/components/design-system/design-system-filters.ts
 msgid "Sans"
@@ -17369,10 +17957,10 @@ msgstr "周六"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 #: apps/web/src/pages/shell/composer/composer-queue-tray.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
-#: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
@@ -17383,6 +17971,10 @@ msgstr "保存"
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Save {0} to Library"
 msgstr "将 {0} 保存到素材库"
+
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Save & Connect"
+msgstr "保存并连接"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Save & remember"
@@ -17443,6 +18035,7 @@ msgstr "保存文件"
 msgid "Save form"
 msgstr "保存表单"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Save Form"
 msgstr "保存表单"
@@ -17480,6 +18073,7 @@ msgstr "保存技能"
 msgid "Save to library"
 msgstr "保存到素材库"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Save to Library"
@@ -17491,10 +18085,12 @@ msgstr "保存到我的素材库"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Save to Personal Library"
 msgstr "保存到个人素材库"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Save to Space"
 msgstr "保存到空间"
@@ -17518,7 +18114,14 @@ msgstr "请先将喜欢的作品保存到素材库，再在此选图锁定风格
 msgid "Saved"
 msgstr "已保存"
 
+#. placeholder {0}: imported.asset.name
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Saved \"{0}\" as Design System"
+msgstr ""
+
 #. placeholder {0}: detail.name
+#. placeholder {0}: saved.name || targetName
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Saved \"{0}\" to Library"
 msgstr "已将「{0}」保存到素材库"
@@ -17542,7 +18145,7 @@ msgstr "已保存（{0}）— 输入新 Key 即可替换"
 msgid "Saved {0} color(s) as a palette card on canvas"
 msgstr "已将 {0} 个颜色保存为画布色板卡片"
 
-#. placeholder {0}: spec.label
+#. placeholder {0}: labelDraft.trim() || spec.label
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Saved {0} media configuration"
 msgstr "已保存 {0} 媒体配置"
@@ -17568,6 +18171,7 @@ msgstr "保存时间"
 msgid "Saved CLI advanced settings"
 msgstr "已保存 CLI 高级设置"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Saved items can be reused anytime from Library in the left sidebar"
 msgstr "已保存的内容可随时从左侧边栏的素材库中复用"
@@ -17635,6 +18239,11 @@ msgid "Saved."
 msgstr "已保存。"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Savee"
+msgstr ""
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 msgid "Saving image & details…"
 msgstr "正在保存图片与详情…"
 
@@ -17642,6 +18251,7 @@ msgstr "正在保存图片与详情…"
 msgid "Saving to library…"
 msgstr "正在保存到素材库…"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Saving to Library…"
 msgstr "正在保存到素材库…"
@@ -17667,6 +18277,7 @@ msgstr "正在保存…"
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
@@ -17704,6 +18315,10 @@ msgstr "正在扫描页面文案，请稍后再试"
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
 msgid "Scanning…"
 msgstr "正在扫描…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Scatter & Bubble"
+msgstr "散点 / 气泡图"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Scenario (optional)"
@@ -17834,6 +18449,7 @@ msgstr "截图快捷键"
 msgid "Screenshot shortcut set to {0}"
 msgstr "截图快捷键已设为 {0}"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "screenshot, UI reference, todo"
 msgstr "截图、UI 参考、待办"
@@ -17868,8 +18484,16 @@ msgid "Search & Discovery"
 msgstr "搜索与发现"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search 600,000+ real shipped mobile and web UI screens to ground prototypes in proven patterns."
+msgstr "检索 60 万+真实已上线移动与网页界面截图，用成熟交互模式打底原型设计。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Search and edit PRDs, design review notes, knowledge bases, and multi-view databases."
 msgstr "检索并编辑 PRD、设计评审笔记、知识库与多视图数据库。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search and import lightweight Lottie vector animations for web prototypes and UI motion."
+msgstr "接入 LottieFiles 官方 MCP，检索并导入轻量矢量动效资产到网页与交互原型中。"
 
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 msgid "Search API providers or plans"
@@ -18090,6 +18714,10 @@ msgstr "在公共 MCP 目录中搜索“{term}”"
 msgid "Search results"
 msgstr "搜索结果"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search royalty-free high-resolution photography for moodboards, hero banners, and brand decks."
+msgstr "检索 Unsplash 高清无版权摄影素材，直接补充情绪板、落地页首图与品牌提案配图。"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-header.tsx
 msgid "Search runs"
 msgstr "搜索运行记录"
@@ -18113,6 +18741,18 @@ msgstr "搜索设置…"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Search skills or paste GitHub link"
 msgstr "搜索技能或粘贴 GitHub 链接"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search Slack channel threads, gather feedback, and post finished design updates in workspace channels."
+msgstr "检索 Slack 频道讨论上下文与设计反馈，并把成品交付进度同步到工作区群组。"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Search slides, charts, diagrams, KPI, timelines"
+msgstr ""
+
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Search slides, charts, diagrams, KPI…"
+msgstr ""
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Search styles, fonts, materials, or tags…"
@@ -18145,6 +18785,10 @@ msgstr "搜索网站、Hero 区、404、定价页…"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Search workflows"
 msgstr "搜索工作流"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search Yuque knowledge bases, read product docs, and write structured design notes."
+msgstr "检索语雀知识库、直读需求文档，并沉淀结构化设计复盘与规范说明。"
 
 #. placeholder {0}: filters.query.trim()
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -18498,10 +19142,6 @@ msgstr "已发送"
 msgid "Sent external notification"
 msgstr "已发送外部通知"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Sent instruction to assistant"
-msgstr "已向助手发送指令"
-
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 msgid "Sent to canvas"
 msgstr "已发送到画布"
@@ -18663,6 +19303,11 @@ msgstr "共享"
 msgid "Share “{title}”"
 msgstr "共享“{title}”"
 
+#. placeholder {0}: organization.name
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+msgid "Share an invite link so teammates can join {0}."
+msgstr "分享邀请链接，同事打开即可加入 {0}。"
+
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Share data with {name}?"
 msgstr "与 {name} 共享数据？"
@@ -18710,6 +19355,11 @@ msgstr "显示"
 #: apps/web/src/pages/shell/chat/image-gallery.tsx
 msgid "Show {0}"
 msgstr "显示 {0}"
+
+#. placeholder {0}: overflow.length
+#: apps/web/src/pages/shell/composer/composer-context-strip.tsx
+msgid "Show {0} more context items"
+msgstr ""
 
 #. placeholder {0}: uninstalledList.length
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
@@ -18808,6 +19458,11 @@ msgstr "显示 Webhook 密钥"
 msgid "Showing all {0} brand launches"
 msgstr "正在显示全部 {0} 个品牌发布"
 
+#. placeholder {0}: items.length
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Showing all {0} charts & diagrams"
+msgstr "已显示全部 {0} 张图表与架构图"
+
 #. placeholder {0}: filtered.length
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Showing all {0} design systems"
@@ -18817,6 +19472,11 @@ msgstr "正在显示全部 {0} 套设计系统"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Showing all {0} inspirations"
 msgstr "正在显示全部 {0} 条灵感"
+
+#. placeholder {0}: items.length
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Showing all {0} presentation slides"
+msgstr ""
 
 #. placeholder {0}: items.length
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -18845,10 +19505,12 @@ msgstr "旁支提问"
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Sign in"
 msgstr "登录"
 
@@ -18875,6 +19537,34 @@ msgstr "在 {host} 登录"
 msgid "Sign in needed"
 msgstr "需要登录"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to check design review schedules and milestone dates."
+msgstr "共享 Google Workspace 官方 CLI（gws）一次登录，查看设计评审日程与项目关键时间节点。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to inspect structured tables, copy matrices, and trackers."
+msgstr "共享 Google Workspace 官方 CLI（gws）一次登录，读取多语言文案表、数据排期与结构化清单。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to read and structure Google Slides decks for design delivery."
+msgstr "共享 Google Workspace 官方 CLI（gws）一次登录，读写 Google 幻灯片结构与文案并同步到画布。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to read PRDs and research briefs from Google Docs."
+msgstr "共享 Google Workspace 官方 CLI（gws）一次登录，直读 Google 文档中的 PRD 与调研纪要。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to search folders, inspect shared specs, and pull assets."
+msgstr "共享 Google Workspace 官方 CLI（gws）一次登录，直接检索云盘目录、共享规范与项目素材。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to search threads, read client briefs, and draft replies."
+msgstr "共享 Google Workspace 官方 CLI（gws）一次登录，检索客户邮件需求、整理反馈并起草回复。"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Sign in once via gws CLI to connect Drive, Docs, Sheets, Slides, Gmail, and Calendar."
+msgstr "通过 gws CLI 授权一次，同时连通 Drive、Docs、Sheets、Slides、Gmail 与 Calendar。"
+
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0}"
@@ -18896,6 +19586,18 @@ msgstr "通过终端登录或设置 `XAI_API_KEY`，即可直接使用文生图�
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in with demo account"
 msgstr "使用演示账号登录"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Sign in with DingTalk to pull docs and share finished designs back to groups."
+msgstr "登录钉钉读取文档与群聊需求，并可将成品回传给工作群。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in with DingTalk to read docs, follow group requirements, and share deliverables back."
+msgstr "扫码登录钉钉官方 dws CLI，读取钉钉文档与项目需求，确认后将成果分享回钉钉群。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in with Feishu QR to read cloud docs, group requests, and deliver designs back to chats."
+msgstr "扫码登录飞书官方 CLI，直接读取云文档/知识库/群聊需求，确认后将设计产出回传飞书群。"
 
 #: apps/web/src/components/account/PasskeySignIn.tsx
 msgid "Sign in with passkey"
@@ -18925,6 +19627,10 @@ msgstr "登录已取消。请重试。"
 msgid "Sign-in failed: "
 msgstr "登录失败："
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Sign-in is not finished yet. Complete it in your browser, then check again."
+msgstr "尚未完成登录，请在浏览器中完成授权后再试。"
+
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in page"
 msgstr "登录页面"
@@ -18934,6 +19640,7 @@ msgid "Signed"
 msgstr "已签名"
 
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 msgid "Signed in"
 msgstr "已登录"
 
@@ -18958,6 +19665,10 @@ msgstr "已登录，正在启用…"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Signing in"
 msgstr "正在登录"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Signing in…"
+msgstr "登录中…"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Signing secret (optional)"
@@ -19044,6 +19755,7 @@ msgid "Skills / Knowledge"
 msgstr "技能 / 知识库"
 
 #: apps/web/src/components/computers/ComputerCard.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 #: apps/web/src/pages/shell/computers/computer-release-actions.tsx
@@ -19054,6 +19766,10 @@ msgstr "跳过"
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Skip and log"
 msgstr "跳过并记录日志"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Skip for now"
+msgstr "暂时跳过"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Skip message when there are no updates"
@@ -19111,6 +19827,10 @@ msgstr "Slack 消息"
 msgid "Slack Webhook"
 msgstr "Slack Webhook"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Slide Role"
+msgstr ""
+
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Slide up to lock"
 msgstr "上滑锁定"
@@ -19124,6 +19844,11 @@ msgstr "上滑锁定"
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Slides"
 msgstr "幻灯片"
+
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "gallery.slides.scope.pages"
+msgstr ""
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Slides · {deckTitle} · Slide {slideNumber}/{totalSlides}"
@@ -19385,6 +20110,10 @@ msgstr "立即开始套餐"
 msgid "Start recording"
 msgstr "开始录制"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Start the active workflow, inspect status, or diagnose and rerun failed steps"
+msgstr "启动当前工作流、查看状态，或排查并重跑失败步骤"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Start the connection from your MCP client."
 msgstr "请从你的 MCP 客户端发起连接。"
@@ -19432,13 +20161,15 @@ msgstr "启动与窗口"
 msgid "State or region"
 msgstr "州/省/地区"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Statement & Closing"
+msgstr ""
+
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 msgid "Static screenshot"
 msgstr "静态截图"
 
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/board-views.tsx
-#: apps/web/src/pages/space/Board.tsx
 #: packages/i18n/src/routine-approval.ts
 msgid "Status"
 msgstr "状态"
@@ -19452,6 +20183,10 @@ msgstr "状态与认证"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Status: {0} · Started {1}"
 msgstr "状态：{0} · 启动于 {1}"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Step"
+msgstr "步骤"
 
 #. placeholder {0}: prog.completed
 #. placeholder {0}: progress.completed
@@ -19554,10 +20289,6 @@ msgstr "已加密存储"
 msgid "Storyboard"
 msgstr "分镜"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Storyboard generated and added to canvas card"
-msgstr "已生成分镜并添加到画布卡片"
-
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Storyboards"
 msgstr "分镜"
@@ -19657,6 +20388,7 @@ msgstr "订阅范围"
 msgid "Subscriptions"
 msgstr "订阅"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
 msgid "Subworkflow"
 msgstr "子工作流"
@@ -19756,6 +20488,10 @@ msgstr "手气不错"
 msgid "Swiss Grid"
 msgstr "瑞士网格"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Swiss International"
+msgstr ""
+
 #. Switches the account's timezone to this device's
 #: apps/web/src/pages/shell/timezone-prompt.tsx
 msgid "Switch"
@@ -19851,6 +20587,10 @@ msgid "Sync"
 msgstr "同步"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sync Asana project tasks, design review checklists, and launch timelines with your assistant."
+msgstr "接入 Asana 官方远程 MCP（OAuth），读取项目任务清单、设计评审状态与发布排期。"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Sync design QA issues, release cycles, and priorities with automatic status tracking."
 msgstr "自动追踪状态，同步设计 QA 问题、发布周期与优先级。"
 
@@ -19893,7 +20633,6 @@ msgstr "已获得系统录屏权限，全局快捷键可在任意窗口中使用
 #: apps/web/src/lib/loom/chat-canvas-sync-layout.ts
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Table"
 msgstr "表格"
 
@@ -19916,6 +20655,7 @@ msgstr "平板视口 768px"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Tags (comma-separated)"
 msgstr "标签（逗号分隔）"
@@ -19967,7 +20707,6 @@ msgid "Task running — type and press Enter to queue…"
 msgstr "任务运行中 — 输入内容并按 Enter 排队…"
 
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
-#: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Teach a task"
 msgstr "示范任务"
 
@@ -19984,9 +20723,21 @@ msgstr "团队"
 msgid "Team bots"
 msgstr "团队助手"
 
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Team collaboration"
+msgstr "团队协作"
+
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "团队电脑"
+
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Team invite link"
+msgstr "团队邀请链接"
+
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Team members"
+msgstr "团队成员"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Team Shared"
@@ -19995,6 +20746,10 @@ msgstr "团队共享"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Teams message"
 msgstr "Teams 消息"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Technical Schematic"
+msgstr ""
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Telegram"
@@ -20092,10 +20847,6 @@ msgstr "文本"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "TEXT"
 msgstr "文本"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Text generated and added to canvas card"
-msgstr "已生成文本并添加到画布卡片"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowModelPopover.tsx
 msgid "Text only"
@@ -20263,6 +21014,7 @@ msgstr "思考：{0}"
 #: apps/web/src/pages/Shell.tsx
 #: apps/web/src/pages/shell/chat/transcript.tsx
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Thinking…"
 msgstr "思考中…"
 
@@ -20340,6 +21092,10 @@ msgstr "此连接的请求限额过低。请选择其他模型。"
 #: packages/i18n/src/run-error.ts
 msgid "This conversation is too long for the model. Retrying won't help. Start a new chat or shorten your message."
 msgstr "此对话对模型来说太长了。重试无济于事。请开始新的聊天或缩短你的消息。"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "This custom API and its saved credentials will be removed from settings, canvas cards, and workflows."
+msgstr "该自定义 API 及其保存的凭证将从设置、画布卡片和工作流中移除。"
 
 #. placeholder {0}: pendingDelete.versionCount
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -20609,10 +21365,6 @@ msgstr "周四"
 msgid "Thursday"
 msgstr "周四"
 
-#: apps/web/src/pages/space/board-views.tsx
-msgid "Ticket"
-msgstr "工单"
-
 #: packages/i18n/src/routine-approval.ts
 msgid "Time zone"
 msgstr "时区"
@@ -20632,7 +21384,6 @@ msgid "Timing may differ"
 msgstr "运行时间可能不同"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNotifyCard.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Title"
 msgstr "标题"
 
@@ -20650,10 +21401,6 @@ msgstr "到 {0}"
 #: packages/i18n/src/vault.ts
 msgid "To add"
 msgstr "待添加"
-
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "To do"
-msgstr "待办"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "To push workflow notifications into Feishu, DingTalk, WeCom, or Slack groups, simply configure a notification channel above without server-side app setup."
@@ -20693,6 +21440,10 @@ msgstr "切换快捷键"
 msgid "Toggle sidebar"
 msgstr "显示或隐藏侧边栏"
 
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "Token"
+msgstr "令牌"
+
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Tokens"
 msgstr "Token"
@@ -20706,6 +21457,7 @@ msgstr "明天"
 msgid "Too many for one import. Untick some, then import the rest after."
 msgstr "一次导入的数量过多。请取消勾选部分项目，之后再导入其余的。"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "Tool"
 msgstr "工具"
@@ -20764,10 +21516,6 @@ msgstr "话题追踪"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Total"
 msgstr "合计"
-
-#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
-msgid "Track production errors, stack traces, and frontend interaction performance issues."
-msgstr "追踪线上报错、堆栈信息与前端交互性能问题。"
 
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Transcribing…"
@@ -20838,6 +21586,7 @@ msgid "Nlt+k3"
 msgstr "试用将于 {day} 结束"
 
 #: apps/web/src/lib/loom/loom-workflow-bridge.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Trigger"
 msgstr "触发器"
@@ -20917,6 +21666,10 @@ msgstr "周二"
 #: packages/i18n/src/cron.ts
 msgid "Tuesday"
 msgstr "周二"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Turn {turnIndex} of {totalTurns}"
+msgstr "第 {turnIndex} / {totalTurns} 轮"
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Turn off"
@@ -21038,6 +21791,7 @@ msgid "Undo (⌘Z)"
 msgstr "撤销 (⌘Z)"
 
 #. placeholder {0}: card.title
+#. placeholder {0}: workflowScope.selectedNode.title
 #: apps/web/src/pages/shell/composer/chat-composer-area.tsx
 msgid "Unfocus {0}"
 msgstr "取消聚焦 {0}"
@@ -21045,10 +21799,6 @@ msgstr "取消聚焦 {0}"
 #: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Unfocus project"
 msgstr "取消聚焦项目"
-
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "Unfocus remaining cards"
-msgstr "取消聚焦其余卡片"
 
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -21390,10 +22140,6 @@ msgstr "正在上传…"
 msgid "Upstream input status"
 msgstr "上游输入状态"
 
-#: apps/web/src/pages/space/ticket-priority.ts
-msgid "Urgent"
-msgstr "紧急"
-
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "URL"
@@ -21638,6 +22384,10 @@ msgstr "矢量图形.svg"
 msgid "Verified"
 msgstr "已验证"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Verify again"
+msgstr "重新验证"
+
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Verify and add"
 msgstr "校验并添加"
@@ -21657,11 +22407,6 @@ msgstr "正在校验…"
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Version"
 msgstr "版本"
-
-#. placeholder {0}: asset.versions.length
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Version history ({0})"
-msgstr "版本历史 ({0})"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "Versions"
@@ -21727,6 +22472,14 @@ msgstr "查看全部"
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "View all brand launches"
 msgstr "查看全部品牌发布"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "View all charts & diagrams"
+msgstr "查看全部图表与架构图"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "View all presentations"
+msgstr ""
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "View all web inspiration"
@@ -21821,13 +22574,17 @@ msgstr "访问站点"
 msgid "Visit Website"
 msgstr "访问网站"
 
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Visual"
+msgstr "视觉"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Visual details polished"
+msgstr ""
+
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Visual Gallery"
 msgstr "视觉画廊"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Visual medium:"
-msgstr "视觉媒介："
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Visual references & style prompts"
@@ -21847,6 +22604,7 @@ msgid "Visual style"
 msgstr "视觉风格"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -21973,6 +22731,7 @@ msgstr "网页摘录"
 msgid "Web Inspiration"
 msgstr "网页灵感"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Web Platform"
 msgstr "Web 端"
@@ -22042,10 +22801,6 @@ msgstr "已复制 Webhook URL"
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Webpage"
 msgstr "网页"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Webpage generated and added to canvas card"
-msgstr "已生成网页并添加到画布卡片"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Webpage Structure"
@@ -22246,6 +23001,7 @@ msgstr "你的 Bot 使用哪些 LLM。"
 msgid "Which visual direction matters most?"
 msgstr "最看重哪种视觉方向？"
 
+#: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
@@ -22254,6 +23010,11 @@ msgstr "最看重哪种视觉方向？"
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Whiteboard"
 msgstr "白板"
+
+#. placeholder {0}: activeTab.name
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Whiteboard · {0}"
+msgstr "白板 · {0}"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Whiteboards"
@@ -22279,12 +23040,9 @@ msgstr "含音频"
 msgid "Woke"
 msgstr "已唤醒"
 
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "Won't do"
-msgstr "不做"
-
 #: apps/web/src/components/messages/ChatEntityPill.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Workflow"
 msgstr "工作流"
@@ -22304,6 +23062,18 @@ msgstr "已重做工作流操作"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Workflow action undone"
 msgstr "已撤销工作流操作"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow canvas"
+msgstr "工作流画布"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Workflow capabilities"
+msgstr "查看工作流能力"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow Copilot"
+msgstr "工作流助手"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Workflow created"
@@ -22446,10 +23216,6 @@ msgstr "写作风格"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Writing Style & Global Instructions"
 msgstr "写作风格与全局指令"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Writing text in background; card will update automatically"
-msgstr "正在后台撰写文本，卡片将自动更新"
 
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "xAI Grok"
@@ -22707,344 +23473,190 @@ msgstr "放大：{0}"
 msgid "Zoom out"
 msgstr "缩小"
 
-#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
-msgid "Team collaboration"
-msgstr "团队协作"
-
-#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
-#: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
-msgid "Join team"
-msgstr "加入团队"
-
-#: apps/web/src/components/spaces/JoinTeamDialog.tsx
-msgid "Join a team"
-msgstr "加入团队"
-
-#: apps/web/src/components/spaces/JoinTeamDialog.tsx
-msgid "Paste the invite link shared by your teammate to join their organization and shared workspace. Your own personal workspace will remain untouched."
-msgstr "粘贴同事分享给你的团队邀请链接，加入对方组织并进入共享画布；你自己的个人工作区会完整保留。"
-
-#: apps/web/src/components/spaces/JoinTeamDialog.tsx
-msgid "Team invite link"
-msgstr "团队邀请链接"
-
-#: apps/web/src/components/spaces/JoinTeamDialog.tsx
-msgid "Paste invite link (e.g. http://.../join/...)"
-msgstr "粘贴邀请链接（例如 http://.../join/...）"
-
-#: apps/web/src/components/spaces/JoinTeamDialog.tsx
-msgid "Please enter a valid team invite link (e.g. https://.../join/...)"
-msgstr "请粘贴有效的团队邀请链接（例如 https://.../join/...）"
-
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
-msgid "Invite teammates to collaborate in real time, or join another team."
-msgstr "邀请同事进入当前组织实时协同，或通过链接加入其他团队。"
-
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
-msgid "Or invite by email (optional)"
-msgstr "或通过邮箱定向邀请（可选）"
-
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
-msgid "Team members"
-msgstr "团队成员"
-
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
-msgid "Active invitations"
-msgstr "生效中的邀请"
-
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-msgid "Open invite link"
-msgstr "通用邀请链接（不限邮箱）"
-
-#. placeholder {0}: organization.name
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-msgid "Share an invite link so teammates can join {0}."
-msgstr "分享邀请链接，同事打开即可加入 {0}。"
-
-#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
-msgctxt "composer-model-mode"
-msgid "Chat"
-msgstr "对话"
-
-#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
-msgctxt "composer-model-mode"
-msgid "Image"
-msgstr "生图"
-
-#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
-msgid "Model type"
-msgstr "模型类型"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Workflow Copilot"
-msgstr "工作流助手"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Workflow canvas"
-msgstr "工作流画布"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Clear workflow conversation"
-msgstr "清空工作流对话"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Cleared workflow conversation"
-msgstr "已清空工作流对话"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Failed to clear conversation"
-msgstr "清空对话失败"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Failed to initialize workflow copilot"
-msgstr "初始化工作流助手失败"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Preparing workflow copilot…"
-msgstr "正在准备工作流助手…"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Dedicated workflow conversation"
-msgstr "工作流专属对话"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
-msgstr "与画布聊天完全隔离。说出想法即可创建新工作流、查能力、优化节点或直接运行测试。"
-
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "Adjust \"{0}\", or type / for workflow actions…"
-msgstr "调整「{0}」，或输入 / 使用工作流指令…"
-
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
-msgstr "创建工作流、了解能力或优化节点（输入 / 查看指令）…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Media"
-msgstr "媒体生成"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Approval"
-msgstr "人工确认"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Artifact"
-msgstr "产物输出"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Canvas Op"
-msgstr "画布操作"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Step"
-msgstr "步骤"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Create workflow"
-msgstr "创建工作流"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Design and save a new runnable workflow from your goal"
-msgstr "根据目标设计并保存一条可运行的新工作流"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Describe the workflow goal, trigger, and desired outputs…"
-msgstr "描述工作流目标、触发方式和期望输出…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optimize workflow"
-msgstr "优化当前工作流"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
-msgstr "检查当前工作流的提示词、分支、审批节点与结构瓶颈"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optional: specify what you want to improve or speed up…"
-msgstr "可选：说明你想重点优化或提速的部分…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Add step"
-msgstr "添加步骤节点"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
-msgstr "向当前工作流插入新节点（AI、审批、条件、产物、通知等）"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Describe the step to add and where it should connect…"
-msgstr "描述要新增的步骤以及接在哪个节点前后…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Workflow capabilities"
-msgstr "查看工作流能力"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Explore all supported node types, triggers, configured models, and channels"
-msgstr "了解支持的全部节点类型、触发方式、已配模型与通知渠道"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optional: ask about a specific node type or integration…"
-msgstr "可选：想重点了解某类节点或集成能力…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Run / debug workflow"
-msgstr "运行 / 调试工作流"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Start the active workflow, inspect status, or diagnose and rerun failed steps"
-msgstr "启动当前工作流、查看状态，或排查并重跑失败步骤"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optional: enter test input brief or describe a step failure…"
-msgstr "可选：填写测试输入或说明哪一步报错…"
-
-#: apps/web/src/pages/Shell.tsx
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Move chat to bottom center"
-msgstr "切回底部居中悬浮"
-
-#: apps/web/src/pages/Shell.tsx
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Dock chat to right floating panel"
-msgstr "停靠到右侧浮层"
-
-#: apps/web/src/pages/shell/chat/chat-column.tsx
-msgid "Drag to resize chat width"
-msgstr "拖动调整对话浮层宽度"
-
-#: apps/web/src/pages/shell/chat/chat-column.tsx
-msgid "Drag horizontally to resize, double-click to reset"
-msgstr "左右拖动调整宽度，双击恢复默认"
-
-#: apps/web/src/pages/Shell.tsx
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Drag header to move, double-click to reset position"
-msgstr "拖动标题栏可自由移动，双击恢复默认位置"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Doc · {0}"
-msgstr "文档 · {0}"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Edit, polish, expand, or ask about this document…"
-msgstr "修改、润色、扩写或针对这篇文档提问…"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Whiteboard · {0}"
-msgstr "白板 · {0}"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Ask AI to expand, reorganize, or edit the selected whiteboard items…"
-msgstr "让 AI 扩写、梳理或修改已选白板内容…"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Draw a mind map, flowchart, or brainstorm on this whiteboard…"
-msgstr "在这个白板上画思维导图、流程图或展开推演…"
-
-#: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
-msgid "Reset layout"
-msgstr "重置节点布局"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "Conversation timeline"
-msgstr "对话时间轴"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "{turnCount} earlier turns"
-msgstr "{turnCount} 轮较早对话"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "Turn {turnIndex} of {totalTurns}"
-msgstr "第 {turnIndex} / {totalTurns} 轮"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "{rangeText} · {turnCount} turns"
-msgstr "{rangeText} · {turnCount} 轮"
-
-
-#: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
-msgid "Add custom API"
-msgstr "添加自定义 API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom Image API"
-msgstr "自定义图像 API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom Video API"
-msgstr "自定义视频 API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom Music API"
-msgstr "自定义音乐 API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "OpenAI-compatible /v1/images/generations & /edits API"
-msgstr "OpenAI 兼容 /v1/images/generations 与 /edits 接口"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "OpenAI /v1/videos or compatible video relay API"
-msgstr "OpenAI /v1/videos 或兼容中转视频接口"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Compatible /v1/audio/generations or custom music relay API"
-msgstr "兼容 /v1/audio/generations 或自建音乐中转接口"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom name"
-msgstr "自定义名称"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "e.g. Company Gateway / Local ComfyUI"
-msgstr "例如：公司中转 / 本地 ComfyUI"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "API Key (optional)"
-msgstr "API Key（可选）"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "This custom API and its saved credentials will be removed from settings, canvas cards, and workflows."
-msgstr "该自定义 API 及其保存的凭证将从设置、画布卡片和工作流中移除。"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Delete custom API"
-msgstr "删除自定义 API"
-
-#. placeholder {0}: spec.label
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Deleted {0}"
-msgstr "已删除 {0}"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Please enter both Base URL and custom model ID before saving."
-msgstr "保存前请填写接口地址（Base URL）和自定义模型 ID。"
-
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Image group"
-msgstr "图片组"
-
-#. js-lingui-explicit-id
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "canvas.card.kind.group"
-msgstr "分组"
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Form"
-msgstr "表单"
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Design system"
-msgstr "设计系统"
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Visual"
-msgstr "视觉"
-
-#. js-lingui-explicit-id
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "canvas.card.kind.generic"
-msgstr "卡片"
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Figma"
+msgstr "Figma"
+
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Connect a Figma token so pasted frames and links look exactly like Figma."
+msgstr "连接 Figma Token，让粘贴到画布的画板和设计链接与 Figma 100% 一致。"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Server token"
+msgstr "服务端 Token"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Without a token, pasted frames are rebuilt locally and links stay as links."
+msgstr "未配置 Token 时，粘贴的画板会走本地离线还原，粘贴的链接仅保留为链接卡片。"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Replace token"
+msgstr "更换 Token"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Connect Figma"
+msgstr "连接 Figma"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "What connecting unlocks"
+msgstr "连接后解锁的能力"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Pixel-exact frame paste"
+msgstr "画板像素级还原粘贴"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Copy a frame in Figma and paste it on the canvas. Figma renders it, so text wrapping, icons, masks and effects match the original."
+msgstr "在 Figma 里复制画板直接贴到画布，由 Figma 官方渲染输出，文字换行、图标、蒙版和阴影效果与原稿完全一致。"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Paste Figma links"
+msgstr "直接粘贴 Figma 链接"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Paste a Figma design link to place that frame on the canvas. Links without a node use the first frame of the file."
+msgstr "把 Figma 设计链接直接贴到画布即可渲染为设计卡片；不带节点 ID 的文件链接会自动取第一页的首个画板。"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Design tokens for AI"
+msgstr "AI 读取官方设计规范"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Colors, type, spacing and layout come from Figma directly, so DESIGN.md and AI generations follow the real file."
+msgstr "直接从 Figma 读取真实的色板、字体、间距与 AutoLayout 结构，生成 DESIGN.md 或让 AI 续写页面时更贴合原稿。"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Limits"
+msgstr "额度与兜底说明"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Figma limits how often a token can render files, and view-only seats get fewer requests. Unchanged frames are served from a local cache, and if Figma is unreachable the paste falls back to the local renderer."
+msgstr "Figma 对 Token 调用频率有限制（只读席位额度较少）。未修改的画板会自动命中本地缓存不重复消耗额度；若遇到限流或断网，粘贴会自动无缝降级到本地渲染。"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Disconnect Figma?"
+msgstr "确认断开 Figma？"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
+msgstr "当前保存的 Token 已被 Figma 拒绝或失效，请重新生成一个以继续还原设计稿。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste frames and Figma links exactly as they look in Figma. Takes about a minute."
+msgstr "让画布里的 Figma 画板和链接与原稿 100% 一致，整个配置大约只需 1 分钟。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Open Figma settings"
+msgstr "打开 Figma 账号设置"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Sign in to Figma in your browser, then open Settings and choose Security."
+msgstr "在浏览器登录 Figma 后，进入 Settings（设置）并切换到 Security（安全）标签页。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Open Figma"
+msgstr "打开 Figma"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Generate a personal access token"
+msgstr "生成个人访问令牌（Token）"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Under Personal access tokens, click Generate new token. Read access to file content is enough. Copy the token right away, Figma only shows it once."
+msgstr "找到 Personal access tokens 区域，点击 Generate new token，勾选文件内容只读权限（file_content:read）即可。生成后请立即复制，Figma 只会显示一次。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste it here"
+msgstr "粘贴到下方并校验保存"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma personal access token"
+msgstr "Figma 个人访问令牌"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Could not verify this token"
+msgstr "无法验证该 Token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "We check the token with Figma before saving it and store it encrypted."
+msgstr "保存前会先向 Figma 实时验证有效性，通过后在本地加密保存。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Save and connect"
+msgstr "保存并连接"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Paste Figma frames and links onto the canvas exactly as they look in Figma."
+msgstr "直接把 Figma 画板和设计链接贴到画布，像素级还原原稿。"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected ({0})."
+msgstr "已连接 Figma（{0}）。"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected."
+msgstr "已连接 Figma。"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Shown only once"
+msgstr "仅显示一次"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "1. Open Security"
+msgstr "1. 打开安全设置"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "2. Select scopes"
+msgstr "2. 勾选只读权限"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "3. Copy token"
+msgstr "3. 复制令牌"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Configure a read-only token so pasted Figma frames and links match the original."
+msgstr "配置只读令牌后，画布里的 Figma 画板与链接可 100% 还原原稿"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Token setup steps"
+msgstr "获取令牌步骤"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
+msgstr "在 Figma 点左上角头像 → Settings → Security，点击蓝色 Generate new token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
+msgstr "有效期建议选 90 days，勾选这两项只读权限后点击 Generate token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click Copy this token to copy the full figd_ token, then paste it into the box below."
+msgstr "点击 Copy this token 复制整串 figd_ 令牌，粘贴到下方输入框"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste Figma Token"
+msgstr "粘贴 Figma Token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Valid format"
+msgstr "格式有效"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Starts with figd_"
+msgstr "支持 figd_ 开头令牌"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Read-only access, stored encrypted locally"
+msgstr "只读权限 · 本地加密保存"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Clicked Generate new token, next"
+msgstr "已点击 Generate new token，下一步"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Generated token, next"
+msgstr "已生成令牌，下一步"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Focus token input"
+msgstr "去粘贴令牌"

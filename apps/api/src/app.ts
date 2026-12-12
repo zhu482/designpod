@@ -66,9 +66,9 @@ import {
   resolveInheritedMediaCredentials,
   runOneShotModelPrompt,
   ScriptedAgentRuntime,
-  shutdownPiTelemetry,
   SpaceMemoryProviderResolver,
   StripeBillingProvider,
+  shutdownPiTelemetry,
   startServerFoundation,
   stripeBillingConfigFromEnv,
   UserDeviceHub,
@@ -921,6 +921,13 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       isLocalhostOrLoopbackIp(env.apiHost),
     prisma,
     secrets,
+    events,
+    jobs,
+    mcpStdioPolicy: {
+      stdioEnabled: env.mcpStdioEnabled,
+      allowedCommands: env.mcpStdioAllowedCommands,
+    },
+    mcpAllowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
     stopBotRun: async (scope, input) => {
       const result = await runAsTenant(scope, async () =>
         prisma.$transaction(async (tx) => {
@@ -1030,6 +1037,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       ),
     mediaService: loomHandles.mediaService,
     mediaReady: loomHandles.mediaReady,
+    inspirationService: loomHandles.inspirationService,
   });
   mountRoutineExtrasRoutes(app, {
     prisma,

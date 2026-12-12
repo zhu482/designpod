@@ -27,3 +27,18 @@ Nous Research, used under the MIT License:
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+The slide deck design skills (skills/loom-slides-design and skills/loom-slides-review)
+rewrite ideas, rules and numeric thresholds, without copying text, templates or code,
+from these projects:
+
+- oil-slide, https://github.com/oil-oil/oil-slide, MIT License,
+  Copyright (c) 2026 Oil Slide Contributors.
+- ppt-master, https://github.com/hugohe3/ppt-master, MIT License,
+  Copyright (c) 2025-2026 Hugo He.
+- open-artifacts, https://github.com/openartifactsai/open-artifacts, Apache License,
+  Version 2.0, Copyright 2026 Jim Liu.
+
+Dashi PPT Skill (AGPL-3.0) and GordenSuperPPTSkills (author credit requested by its README)
+only informed the methods and no material was taken from them. See
+skills/loom-slides-design/CREDITS.md.

@@ -41,6 +41,7 @@ import {
 } from "react";
 import { ActiveBotGlyph } from "../../../components/ai/CollaborationMarker";
 import { VoiceChatCard } from "../../../components/call/VoiceChatCard";
+import { orderAppConnectCards } from "../../../lib/chat/order-app-connect-cards";
 import {
   isDetachedRange,
   lastSelectedText,
@@ -59,8 +60,8 @@ import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { useEventListener } from "../../../lib/use-event-listener";
 import type { ImportSetupTarget } from "../bots/import-setup-card";
 import { isEditableTarget } from "../shell-shortcuts";
-import { TimeSeparator, UnreadDivider } from "./chat-context";
 import { ConversationTimelineScrubber } from "./ConversationTimelineScrubber";
+import { TimeSeparator, UnreadDivider } from "./chat-context";
 import type { GalleryImage } from "./image-gallery";
 import { galleryImageKey, ImageGalleryProvider } from "./image-gallery";
 import { MessageView } from "./message-view";
@@ -297,11 +298,12 @@ export const Transcript = memo(function Transcript({
     [onJumpToMessage],
   );
   const reactionView = useMemo(() => projectMessageReactions(pageView.visibleMessages), [pageView]);
-  const separateAnswers = useMemo(
-    () => separateAskAnswers(reactionView.visibleMessages),
+  const orderedMessages = useMemo(
+    () => orderAppConnectCards(reactionView.visibleMessages),
     [reactionView.visibleMessages],
   );
-  const visibleReceipts = reactionView.visibleMessages.filter((message) =>
+  const separateAnswers = useMemo(() => separateAskAnswers(orderedMessages), [orderedMessages]);
+  const visibleReceipts = orderedMessages.filter((message) =>
     messageHasVisibleBlocks(message.blocks, showToolActivity),
   );
   const exchanges = peerExchangeLines({ ...transcript, messages: visibleReceipts });
@@ -316,7 +318,7 @@ export const Transcript = memo(function Transcript({
   // A jump needs older rows, and must keep them after it clears its request.
   if (tailOnly && scrollRequest) setTailOnly(false);
   const showTail = tailOnly && !scrollRequest;
-  const items = groupVoiceChats(reactionView.visibleMessages).filter(
+  const items = groupVoiceChats(orderedMessages).filter(
     (item) =>
       item.kind === "voiceChat" || messageHasVisibleBlocks(item.message.blocks, showToolActivity),
   );
@@ -528,7 +530,12 @@ export const Transcript = memo(function Transcript({
     pendingSnapFrame.current = window.requestAnimationFrame(() => {
       pendingSnapFrame.current = null;
       const element = scrollRef.current;
-      if (!element || !following.current || jumpScrolling.current || isHeld(element, heldAt.current)) {
+      if (
+        !element ||
+        !following.current ||
+        jumpScrolling.current ||
+        isHeld(element, heldAt.current)
+      ) {
         return;
       }
       if (element.clientHeight === 0 || element.scrollHeight === 0) return;
@@ -651,7 +658,12 @@ export const Transcript = memo(function Transcript({
     if (!content) return;
     const observer = new ResizeObserver(() => {
       const element = scrollRef.current;
-      if (!element || !following.current || jumpScrolling.current || isHeld(element, heldAt.current)) {
+      if (
+        !element ||
+        !following.current ||
+        jumpScrolling.current ||
+        isHeld(element, heldAt.current)
+      ) {
         return;
       }
       if (element.clientHeight === 0 || element.scrollHeight === 0) return;
@@ -826,172 +838,172 @@ export const Transcript = memo(function Transcript({
           }
         >
           <div ref={contentRef} className="flex flex-col gap-2">
-          {olderCursor != null && !showTail ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={loadingOlder}
-              onClick={() => void loadOlder()}
-              aria-label={t`Load earlier messages`}
-              className="self-center text-muted-foreground"
-            >
-              {loadingOlder ? <Spinner aria-label={t`Loading…`} /> : null}
-              {t`Load earlier messages`}
-            </Button>
-          ) : null}
-          {shownItems.map((item) => {
-            if (item.kind === "voiceChat") {
+            {olderCursor != null && !showTail ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={loadingOlder}
+                onClick={() => void loadOlder()}
+                aria-label={t`Load earlier messages`}
+                className="self-center text-muted-foreground"
+              >
+                {loadingOlder ? <Spinner aria-label={t`Loading…`} /> : null}
+                {t`Load earlier messages`}
+              </Button>
+            ) : null}
+            {shownItems.map((item) => {
+              if (item.kind === "voiceChat") {
+                return (
+                  <div key={item.key}>
+                    {item.messages[0] && separatorIds.has(item.messages[0].id) ? (
+                      <TimeSeparator
+                        createdAt={item.messages[0].createdAt}
+                        locale={i18n.locale || "en"}
+                      />
+                    ) : null}
+                    {voiceChatHoldsMessage(item, unreadDividerId) ? (
+                      <UnreadDivider
+                        afterSeparator={Boolean(
+                          item.messages[0] && separatorIds.has(item.messages[0].id),
+                        )}
+                      />
+                    ) : null}
+                    <VoiceChatCard
+                      group={item}
+                      revealMessageId={scrollRequest?.messageId}
+                      onCallBack={onCallBack}
+                    />
+                  </div>
+                );
+              }
+              const message = item.message;
+              const peerReceipt = isPeerReceiptBlocks(message.blocks);
+              const messageReactions = reactionView.reactions.get(message.id);
               return (
-                <div key={item.key}>
-                  {item.messages[0] && separatorIds.has(item.messages[0].id) ? (
-                    <TimeSeparator
-                      createdAt={item.messages[0].createdAt}
-                      locale={i18n.locale || "en"}
-                    />
+                <Fragment key={message.id}>
+                  {separatorIds.has(message.id) ? (
+                    <TimeSeparator createdAt={message.createdAt} locale={i18n.locale || "en"} />
                   ) : null}
-                  {voiceChatHoldsMessage(item, unreadDividerId) ? (
-                    <UnreadDivider
-                      afterSeparator={Boolean(
-                        item.messages[0] && separatorIds.has(item.messages[0].id),
-                      )}
-                    />
+                  {message.id === unreadDividerId ? (
+                    <UnreadDivider afterSeparator={separatorIds.has(message.id)} />
                   ) : null}
-                  <VoiceChatCard
-                    group={item}
-                    revealMessageId={scrollRequest?.messageId}
-                    onCallBack={onCallBack}
-                  />
-                </div>
-              );
-            }
-            const message = item.message;
-            const peerReceipt = isPeerReceiptBlocks(message.blocks);
-            const messageReactions = reactionView.reactions.get(message.id);
-            return (
-              <Fragment key={message.id}>
-                {separatorIds.has(message.id) ? (
-                  <TimeSeparator createdAt={message.createdAt} locale={i18n.locale || "en"} />
-                ) : null}
-                {message.id === unreadDividerId ? (
-                  <UnreadDivider afterSeparator={separatorIds.has(message.id)} />
-                ) : null}
-                <div
-                  data-message-id={message.id}
-                  className={peerReceipt ? "relative" : "group/message relative hover:z-[1]"}
-                  style={{ contain: "layout style" }}
-                >
                   <div
-                    className={
-                      peerReceipt
-                        ? undefined
-                        : `relative flex ${message.role === "user" ? "justify-end" : "justify-start"}`
-                    }
+                    data-message-id={message.id}
+                    className={peerReceipt ? "relative" : "group/message relative hover:z-[1]"}
+                    style={{ contain: "layout style" }}
                   >
                     <div
-                      data-testid={peerReceipt ? undefined : "message-bubble-frame"}
                       className={
                         peerReceipt
                           ? undefined
-                          : message.blocks.some(
-                                (block) =>
-                                  block.kind === "ask" ||
-                                  block.kind === "mcp_approval" ||
-                                  block.kind === "tool_question",
-                              )
-                            ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
-                            : `relative ${
-                                message.blocks.some(
-                                  (block) =>
-                                    block.kind === "app_connect" ||
-                                    block.kind === "page" ||
-                                    block.kind === "computer" ||
-                                    block.kind === "routine_event",
-                                ) || pageView.pages.has(message.id)
-                                  ? "w-full"
-                                  : "w-fit"
-                              } min-w-0 ${bubbleFrameWidth(message.role)}`
+                          : `relative flex ${message.role === "user" ? "justify-end" : "justify-start"}`
                       }
                     >
-                      <MessageView
-                        artifactTarget={artifactTarget}
-                        message={message}
-                        separateAnswers={separateAnswers.get(message.id)}
-                        meId={meId}
-                        markedUnread={message.id === markedUnreadMessageId}
-                        mentions={mentionView.mentions.get(message.id)}
-                        pages={pageView.pages.get(message.id)}
-                        isPageSuperseded={pageView.isSuperseded}
-                        canAnswer={answerableAskIds.has(message.id)}
-                        canDismiss={dismissableAskIds.has(message.id)}
-                        onOpenBot={onOpenBot}
-                        onOpenPeerMessages={onOpenPeerMessages}
-                        peerExchange={exchanges.lines.get(message.id)}
-                        hideSenderLabel={continuedSenderIds.has(message.id)}
-                        onAnswer={onAnswer}
-                        speakerName={
+                      <div
+                        data-testid={peerReceipt ? undefined : "message-bubble-frame"}
+                        className={
                           peerReceipt
                             ? undefined
-                            : message.role === "bot"
-                              ? memberName?.(message.botId)
+                            : message.blocks.some(
+                                  (block) =>
+                                    block.kind === "ask" ||
+                                    block.kind === "mcp_approval" ||
+                                    block.kind === "tool_question",
+                                )
+                              ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
+                              : `relative ${
+                                  message.blocks.some(
+                                    (block) =>
+                                      block.kind === "app_connect" ||
+                                      block.kind === "page" ||
+                                      block.kind === "computer" ||
+                                      block.kind === "routine_event",
+                                  ) || pageView.pages.has(message.id)
+                                    ? "w-full"
+                                    : "w-fit"
+                                } min-w-0 ${bubbleFrameWidth(message.role)}`
+                        }
+                      >
+                        <MessageView
+                          artifactTarget={artifactTarget}
+                          message={message}
+                          separateAnswers={separateAnswers.get(message.id)}
+                          meId={meId}
+                          markedUnread={message.id === markedUnreadMessageId}
+                          mentions={mentionView.mentions.get(message.id)}
+                          pages={pageView.pages.get(message.id)}
+                          isPageSuperseded={pageView.isSuperseded}
+                          canAnswer={answerableAskIds.has(message.id)}
+                          canDismiss={dismissableAskIds.has(message.id)}
+                          onOpenBot={onOpenBot}
+                          onOpenPeerMessages={onOpenPeerMessages}
+                          peerExchange={exchanges.lines.get(message.id)}
+                          hideSenderLabel={continuedSenderIds.has(message.id)}
+                          onAnswer={onAnswer}
+                          speakerName={
+                            peerReceipt
+                              ? undefined
+                              : message.role === "bot"
+                                ? memberName?.(message.botId)
+                                : undefined
+                          }
+                          memberName={memberName}
+                          peerBot={peerBot}
+                          replyParent={
+                            message.replyToMessageId
+                              ? messageById.get(message.replyToMessageId)
                               : undefined
-                        }
-                        memberName={memberName}
-                        peerBot={peerBot}
-                        replyParent={
-                          message.replyToMessageId
-                            ? messageById.get(message.replyToMessageId)
-                            : undefined
-                        }
-                        onJumpToMessage={jumpToMessage}
-                        onRefresh={onRefresh}
-                        onBotChanged={onBotChanged}
-                        onAddRoutine={onAddRoutine}
-                        voiceReady={voiceReady}
-                        speaking={speakingMessageId === message.id}
-                        callHoldsSpeaker={callHoldsSpeaker}
-                        onSpeak={onSpeak}
-                        onOpenComputer={onOpenComputer}
-                        onReleaseComputer={onReleaseComputer}
-                        onOpenImportSetup={onOpenImportSetup}
-                        onOpenAgentImport={onOpenAgentImport}
-                        rpc={rpc}
-                        showToolActivity={showToolActivity}
-                        onReply={onReply}
-                        onMarkUnread={onMarkUnread}
-                        onReact={onReact}
-                      />
+                          }
+                          onJumpToMessage={jumpToMessage}
+                          onRefresh={onRefresh}
+                          onBotChanged={onBotChanged}
+                          onAddRoutine={onAddRoutine}
+                          voiceReady={voiceReady}
+                          speaking={speakingMessageId === message.id}
+                          callHoldsSpeaker={callHoldsSpeaker}
+                          onSpeak={onSpeak}
+                          onOpenComputer={onOpenComputer}
+                          onReleaseComputer={onReleaseComputer}
+                          onOpenImportSetup={onOpenImportSetup}
+                          onOpenAgentImport={onOpenAgentImport}
+                          rpc={rpc}
+                          showToolActivity={showToolActivity}
+                          onReply={onReply}
+                          onMarkUnread={onMarkUnread}
+                          onReact={onReact}
+                        />
+                      </div>
                     </div>
+                    {!peerReceipt && messageReactions ? (
+                      <div
+                        data-testid="message-reactions"
+                        className={cn(
+                          "mt-1 flex flex-wrap gap-1",
+                          message.role === "user" && "justify-end",
+                        )}
+                      >
+                        {[...messageReactions].map(([emoji, count]) => (
+                          <span
+                            key={emoji}
+                            className="rounded-full border border-border bg-muted px-2 py-0.5 text-label"
+                          >
+                            {emoji}
+                            {count > 1 ? ` ${count}` : ""}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
-                  {!peerReceipt && messageReactions ? (
-                    <div
-                      data-testid="message-reactions"
-                      className={cn(
-                        "mt-1 flex flex-wrap gap-1",
-                        message.role === "user" && "justify-end",
-                      )}
-                    >
-                      {[...messageReactions].map(([emoji, count]) => (
-                        <span
-                          key={emoji}
-                          className="rounded-full border border-border bg-muted px-2 py-0.5 text-label"
-                        >
-                          {emoji}
-                          {count > 1 ? ` ${count}` : ""}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              </Fragment>
-            );
-          })}
-          {showWorkingGlyph ? (
-            <ActiveBotGlyph
-              bots={optimisticWorkingBots}
-              label={workingLabel}
-              elapsedSeconds={waitElapsedSec}
-            />
-          ) : null}
+                </Fragment>
+              );
+            })}
+            {showWorkingGlyph ? (
+              <ActiveBotGlyph
+                bots={optimisticWorkingBots}
+                label={workingLabel}
+                elapsedSeconds={waitElapsedSec}
+              />
+            ) : null}
           </div>
         </div>
       </ImageGalleryProvider>

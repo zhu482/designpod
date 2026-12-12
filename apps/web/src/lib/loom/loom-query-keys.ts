@@ -12,6 +12,9 @@ export const LOOM_QUERY_KEYS = {
   workspaceMediaCatalog: ["loom-workspace-media-catalog"] as const,
   notificationChannels: ["loom-notification-channels"] as const,
   botSkills: ["loom", "bot-skills"] as const,
+  appClis: ["loom", "app-clis"] as const,
+  figmaToken: ["loom", "figma", "token-status"] as const,
+  curatedAppsCatalog: ["loom", "curated-apps", "catalog"] as const,
   botHabitsRoot: ["loom", "bot-habits"] as const,
   botHabits: (botId: string) => ["loom", "bot-habits", botId] as const,
   agentFiles: (botId: string) => ["loom", "agent-files", botId] as const,
@@ -29,6 +32,9 @@ export type LoomCacheDomain =
   | "mediaCatalog"
   | "notificationChannels"
   | "botSkills"
+  | "appClis"
+  | "figmaToken"
+  | "curatedApps"
   | "botHabits"
   | "scheduleExtras";
 
@@ -39,6 +45,9 @@ const DOMAIN_QUERY_KEYS: Record<LoomCacheDomain, readonly (readonly unknown[])[]
   mediaCatalog: [LOOM_QUERY_KEYS.workspaceMediaCatalog],
   notificationChannels: [LOOM_QUERY_KEYS.notificationChannels],
   botSkills: [LOOM_QUERY_KEYS.botSkills],
+  appClis: [LOOM_QUERY_KEYS.appClis],
+  figmaToken: [LOOM_QUERY_KEYS.figmaToken],
+  curatedApps: [LOOM_QUERY_KEYS.curatedAppsCatalog],
   botHabits: [LOOM_QUERY_KEYS.botHabitsRoot],
   scheduleExtras: [LOOM_QUERY_KEYS.scheduleExtrasRoot],
 };

@@ -51,6 +51,17 @@
 - `brandTier`（品牌定位层级）：`luxury-editorial` / `tech-pioneer` / `approachable-consumer` / `indie-culture` / `enterprise-b2b`
 - `brandTexture`（质感工艺）：`matte-paper` / `metallic-chrome` / `neon-vivid` / `film-photo` / `flat-minimal` / `organic-craft`
 
+### 2.5 图表与架构图灵感（`DatavizAssetTaxonomy`，5 维 + 自动画幅）
+- `vizCategory`（大类分流）：`chart`（数据图表） / `diagram`（架构与流程图）
+- `chartType`（细粒度图表/逻辑图型，20 枚举）：
+  - 图表 12 类：`line-area` / `bar-column` / `donut-pie` / `kpi-card` / `progress-meter` / `sankey-funnel` / `heatmap-matrix` / `scatter-bubble` / `radar-polar` / `data-table` / `geo-map` / `multi-chart-infographic`
+  - 逻辑图 8 类：`node-workflow` / `isometric-arch` / `system-arch` / `linear-flow` / `cycle-loop` / `tree-hierarchy` / `timeline-roadmap` / `matrix-quadrant`
+- `dataIntent`（表达意图）：`trend` / `comparison` / `composition` / `flow-conversion` / `distribution` / `kpi-summary` / `system-structure` / `process-logic`
+- `surfaceCraft`（表面工艺）：`hairline-grid` / `card-widget` / `editorial-print` / `isometric-3d` / `flat-vector` / `glow-accent`
+- `carrierFit`（适配载体）：`ppt-slide` / `ui-widget` / `article-report` / `landing-diagram`
+- `orientation`（画幅，像素自动计算）：`landscape` / `square` / `portrait`
+- 注：含完整导航栏与侧边栏的整屏 SaaS 仪表盘归入 `web-inspiration`（`仪表盘工作台`，复用 `WebAssetTaxonomy`），不混入本频道。
+
 ### 3. 视觉画廊（`GalleryAssetTaxonomy`，5 维 — 仅用于新入库/重绘原创图）
 - `subjectType`：`product-still` / `portrait` / `lifestyle-scene` / `architecture-space` / `nature-landscape` / `abstract-texture` / `3d-icon-element` / `graphic-poster`
 - `renderMedium`：`studio-photo` / `film-photo` / `3d-render` / `flat-vector` / `textured-illustration` / `oriental-ink` / `experimental`
@@ -91,6 +102,7 @@
    ```bash
    node scripts/sync-brand-inspiration.mjs --manifest-only --sync-cloud --strict-taxonomy
    node scripts/sync-web-inspiration-cloud.mjs --manifest-only --strict-taxonomy
+   node scripts/sync-dataviz-inspiration-cloud.mjs --strict-taxonomy
    ```
    > 同步脚本内置规范校验：若存在非标准枚举会直接拦截报错；补标过渡期可不加 `--strict-taxonomy`，脚本仍会校验所有已带 `taxonomy` 的条目并输出覆盖率报告。
 3. **个人资产无感生效**：用户在产品内上传图片时，`LoomPersonalAssetAnalysisService` 动态读取 `buildTaxonomyPromptSpec("personal")` 并自动写入 `asset.taxonomy`，召回引擎立即把 `assetRole / slotFit / orientation / cleanliness` 纳入打分并输出给 AI。

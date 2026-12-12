@@ -45,13 +45,14 @@ import {
   resolveLoomGalleryMirrorUrl,
   resolveRequestLocale,
 } from "@loom/engine";
+import { LoomAppCliManager } from "@loom/engine/app-cli-manager";
 import { listArtifactVersions, restoreArtifactVersion } from "@loom/engine/artifact-versions";
 import { createAssistantsMirror, localizeAssistantItem } from "@loom/engine/assistants-mirror";
 import { getSharedLoomBrowserService } from "@loom/engine/browser/agent-browser-service";
 import { listProjectSummaries } from "@loom/engine/canvas-context";
 import { LoomCanvasStore, LoomPathForbiddenError } from "@loom/engine/canvas-store";
 import { isLoomCliProviderId, LoomCliRuntimeManager } from "@loom/engine/cli-runtime-manager";
-import { importFigmaFromBytes } from "@loom/engine/figma/figma-import";
+import { createCuratedAppsMirror } from "@loom/engine/curated-apps-mirror";
 import { imageSizeOfBytes } from "@loom/engine/image-size";
 import { isValidReportDate } from "@loom/engine/inspiration/daily-report/report";
 import { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
@@ -72,7 +73,11 @@ import { LoomPersonalAssetStore } from "@loom/engine/personal-assets-store";
 import type { StartVideoExportInput } from "@loom/engine/video-export";
 import { FfmpegUnavailableError, LoomVideoExportManager } from "@loom/engine/video-export";
 import { inlineLocalHtmlAssets } from "@loom/engine/web-design/inline-html-assets";
-import { renderHtmlThumbnailToBuffer } from "@loom/engine/web-design/render-html-thumbnail";
+import type { ThumbnailRenderPriority } from "@loom/engine/web-design/render-html-thumbnail";
+import {
+  disposeThumbnailWorkers,
+  renderHtmlThumbnailsToBuffers,
+} from "@loom/engine/web-design/render-html-thumbnail";
 import type { LoomWorkflowRunnerDeps } from "@loom/engine/workflows/workflow-runner";
 import {
   collectWorkflowLineageFromStore,
@@ -81,7 +86,8 @@ import {
 import { LoomWorkflowScheduler } from "@loom/engine/workflows/workflow-scheduler";
 import { LoomWorkflowStore } from "@loom/engine/workflows/workflow-store";
 import { readWorkspaceMediaOverrides } from "@loom/engine/workspace-settings-reader";
-import type { SecretStore } from "@opendesignbot/adapter-kit";
+import type { JobPublisher, SecretStore } from "@opendesignbot/adapter-kit";
+import type { McpStdioPolicy } from "@opendesignbot/adapters";
 import {
   agentCli,
   clearWarmAcpPool,
@@ -94,19 +100,24 @@ import {
   SYSTEM_HIDDEN_BOT_SPAWN_KEY_PREFIX,
   WORKFLOW_COPILOT_SPAWN_KEY,
 } from "@opendesignbot/contracts";
-import type { PrismaClient } from "@opendesignbot/db";
+import type { CuratedAppCatalogEntry } from "@opendesignbot/core";
+import { setRuntimeCuratedAppCatalog } from "@opendesignbot/core";
+import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import { createRepos, runAsSystem, runAsTenant } from "@opendesignbot/db";
+import { bestEffort } from "@opendesignbot/logging";
 import type { Context, Hono } from "hono";
 import {
   ensurePreinstalledFigmaMcp,
   PREINSTALLED_FIGMA_MCP_ENDPOINT,
 } from "../integrations/figma-mcp-preinstall.js";
 import { createPluginMarketplaceMirror } from "../integrations/plugin-marketplace-mirror.js";
+import { mountLoomAppCliRoutes } from "./loom-app-cli-routes.js";
 import { mountLoomBotHabitsRoutes } from "./loom-bot-habits-routes.js";
 import { mountLoomBrowserRoutes } from "./loom-browser-routes.js";
 import { LoomCanvasCollabHub } from "./loom-canvas-collab.js";
 import { executeCanvasTextGeneration } from "./loom-canvas-text-jobs.js";
 import { mountLoomDesignSystemRoutes } from "./loom-design-system-routes.js";
+import { LoomFigmaTokenStore, mountLoomFigmaRoutes } from "./loom-figma-routes.js";
 import type { LoomLocalShareManager } from "./loom-local-share.js";
 import {
   deliverToNotificationChannel,
@@ -129,7 +140,11 @@ export interface MountLoomRoutesDeps {
   /** Authorizes local CLI install/login/config mutations; defaults to deployment owners only. */
   readonly canManageLocalCli?: (actor: Actor) => boolean;
   readonly prisma?: PrismaClient;
-  readonly secrets?: Pick<SecretStore, "load">;
+  readonly secrets?: Pick<SecretStore, "load"> & Partial<Pick<SecretStore, "put">>;
+  readonly events?: ThreadEvents;
+  readonly jobs?: Pick<JobPublisher, "enqueue">;
+  readonly mcpStdioPolicy?: McpStdioPolicy;
+  readonly mcpAllowPrivateEndpoint?: boolean;
   readonly cliManager?: LoomCliRuntimeManager;
   readonly stopBotRun?: (
     scope: { userId: string; spaceId: string },
@@ -163,6 +178,8 @@ export interface MountedLoomHandles {
   readonly mediaService: LoomMediaService;
   /** Resolves once the shared media service has initialized its provider config. */
   readonly mediaReady: Promise<void>;
+  /** Shared inspiration service for PPT slides anchors & dataviz structure references. */
+  readonly inspirationService: LoomInspirationService;
   /** Starts a workflow run using the full-capability API WorkflowRunner (shared by routine handoffs). */
   readonly startWorkflowRun: (input: {
     spaceId: string;
@@ -317,6 +334,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const canvasStore = new LoomCanvasStore(resolveCompositeWorkspace);
   const videoExportManager = new LoomVideoExportManager({ canvasStore });
   const cipher = createAesSecretCipher(deps.encryptionKey);
+  const figmaTokens = new LoomFigmaTokenStore(engineDataRoot, cipher);
+  const appCliManager = new LoomAppCliManager({ dataDir: deps.dataDir });
   const notificationChannelStore = new LoomNotificationChannelStore(engineDataRoot, cipher);
   const cliManager =
     deps.cliManager ??
@@ -357,6 +376,15 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const pluginMarketplaceMirror = createPluginMarketplaceMirror({ dataDir: deps.dataDir });
   const officialSkillsMirror = createOfficialSkillsMirror({ dataDir: deps.dataDir });
   const assistantsMirror = createAssistantsMirror({ dataDir: deps.dataDir });
+  const curatedAppsMirror = createCuratedAppsMirror({ dataDir: deps.dataDir });
+  bestEffort(
+    "loom.curatedApps.warm",
+    curatedAppsMirror.loadCatalog().then((snapshot) => {
+      if (snapshot?.items.length) {
+        setRuntimeCuratedAppCatalog(snapshot.items as readonly CuratedAppCatalogEntry[]);
+      }
+    }),
+  );
   const dailyReportActorStorage = new AsyncLocalStorage<{ userId: string; spaceId: string }>();
   if (deps.runPersonalAssetPrompt) {
     inspirationService.setLlmPrompt(async (prompt) => {
@@ -1699,6 +1727,38 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
   const inFlightThumbnailRenders = new Map<string, Promise<Buffer | null>>();
   const thumbnailPrewarmTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  const isPresentationRelPath = (relPath: string): boolean => {
+    const lower = relPath.toLowerCase();
+    return (
+      lower.startsWith("outputs/presentations/") ||
+      /(?:^|\/)canvas-ppt-/i.test(lower) ||
+      /\.(?:deck|slides)\.html?$/i.test(lower)
+    );
+  };
+
+  const canonicalThumbVariantsForFile = (
+    relPath: string,
+    isPresentation?: boolean,
+  ): readonly (string | undefined)[] => {
+    if (isPresentation || isPresentationRelPath(relPath)) {
+      return ["presentation", undefined];
+    }
+    return [undefined, "canvas-1440"];
+  };
+
+  const findCachedThumbnailFile = (
+    relPath: string,
+    mtimeMs: number,
+    thumbNames: ReadonlySet<string>,
+    isPresentation?: boolean,
+  ): string | null => {
+    for (const variant of canonicalThumbVariantsForFile(relPath, isPresentation)) {
+      const candidate = canvasStore.getThumbnailFileName(relPath, mtimeMs, variant);
+      if (thumbNames.has(candidate)) return candidate;
+    }
+    return null;
+  };
+
   const renderAndCacheHtmlThumbnail = async (params: {
     key: string;
     relPath: string;
@@ -1707,33 +1767,77 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     mode: "canvas" | "presentation" | "hero";
     viewportWidth: number;
     variant: string | undefined;
+    priority?: ThumbnailRenderPriority;
+    signal?: AbortSignal;
   }): Promise<Buffer | null> => {
-    const fileName = canvasStore.getThumbnailFileName(params.relPath, params.mtimeMs, params.variant);
+    const fileName = canvasStore.getThumbnailFileName(
+      params.relPath,
+      params.mtimeMs,
+      params.variant,
+    );
     const existing = await canvasStore.readThumbnail(params.key, fileName);
     if (existing) return existing;
 
-    const dedupeKey = `${params.key}::${fileName}`;
+    const isPresentation = params.mode === "presentation" || isPresentationRelPath(params.relPath);
+    const effectiveCanvasWidth =
+      !isPresentation && params.mode === "hero" ? 1440 : params.viewportWidth;
+    const canvasVariant = isPresentation ? "presentation" : `canvas-${effectiveCanvasWidth}`;
+    const dedupeKey = `${params.key}::${params.relPath}::${Math.floor(params.mtimeMs)}::${
+      isPresentation ? "presentation" : effectiveCanvasWidth
+    }`;
+
     let pending = inFlightThumbnailRenders.get(dedupeKey);
     if (!pending) {
       pending = (async () => {
         const html = await readFile(params.absPath, "utf8");
-        const rendered = await renderHtmlThumbnailToBuffer(html, {
+        const rendered = await renderHtmlThumbnailsToBuffers(html, {
           absPath: params.absPath,
           workspaceDir: canvasStore.getAgentWorkspaceRoot(params.key),
-          viewportWidth: params.viewportWidth,
+          viewportWidth: isPresentation ? 1280 : effectiveCanvasWidth,
           fullPage: params.mode === "canvas",
-          isPresentation: params.mode === "presentation",
+          alsoFullPage: !isPresentation,
+          isPresentation,
+          priority: params.priority ?? "high",
+          signal: params.signal,
         });
-        if (rendered) {
-          await canvasStore.writeThumbnail(
-            params.key,
-            params.relPath,
-            params.mtimeMs,
-            rendered,
-            params.variant,
-          );
+
+        if (isPresentation) {
+          if (rendered.hero) {
+            await canvasStore.writeThumbnail(
+              params.key,
+              params.relPath,
+              params.mtimeMs,
+              rendered.hero,
+              "presentation",
+            );
+          }
+          return rendered.hero;
         }
-        return rendered;
+
+        await Promise.all([
+          rendered.hero
+            ? canvasStore.writeThumbnail(
+                params.key,
+                params.relPath,
+                params.mtimeMs,
+                rendered.hero,
+                undefined,
+              )
+            : Promise.resolve(),
+          rendered.canvas
+            ? canvasStore.writeThumbnail(
+                params.key,
+                params.relPath,
+                params.mtimeMs,
+                rendered.canvas,
+                canvasVariant,
+              )
+            : Promise.resolve(),
+        ]);
+
+        return params.mode === "canvas"
+          ? (rendered.canvas ?? rendered.hero)
+          : (rendered.hero ?? rendered.canvas);
       })().finally(() => {
         inFlightThumbnailRenders.delete(dedupeKey);
       });
@@ -1757,11 +1861,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
                 const info = await stat(absPath);
                 if (!info.isFile()) return;
                 const latestMtime = info.mtimeMs || mtimeMs;
-                const lower = relPath.toLowerCase();
-                const isPresentation =
-                  lower.startsWith("outputs/presentations/") ||
-                  /(?:^|\/)canvas-ppt-/i.test(lower) ||
-                  /\.(?:deck|slides)\.html?$/i.test(lower);
+                const isPresentation = isPresentationRelPath(relPath);
                 const mode = isPresentation ? "presentation" : "canvas";
                 const viewportWidth = isPresentation ? 1280 : 1440;
                 const variant = isPresentation ? "presentation" : "canvas-1440";
@@ -1773,6 +1873,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
                   mode,
                   viewportWidth,
                   variant,
+                  priority: "low",
                 });
               } catch {
                 // Best-effort background prewarm; on-demand request handles retries cleanly.
@@ -1798,8 +1899,13 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const enriched =
         thumbNames.size > 0
           ? files.map((file) => {
-              const thumbFile = canvasStore.getThumbnailFileName(file.path, file.mtimeMs);
-              if (!thumbNames.has(thumbFile)) return file;
+              const thumbFile = findCachedThumbnailFile(
+                file.path,
+                file.mtimeMs,
+                thumbNames,
+                file.isPresentation,
+              );
+              if (!thumbFile) return file;
               return {
                 ...file,
                 thumbnailUrl: `/api/loom/agents/${encodedAgent}/thumbnails/${thumbFile}`,
@@ -1807,6 +1913,65 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
             })
           : files;
       return c.json({ files: enriched });
+    } catch (error) {
+      return jsonError(c, error);
+    }
+  });
+
+  app.post("/api/loom/agents/:agentId/thumbnails/prewarm", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const rawAgentId = c.req.param("agentId") ?? "";
+    const key = scopedAgentKey(actor, rawAgentId);
+    if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+    try {
+      const body = await c.req.json().catch(() => null);
+      const rawPaths =
+        isPlainObject(body) && Array.isArray(body.paths)
+          ? body.paths.filter(
+              (entry): entry is string =>
+                typeof entry === "string" && /\.html?$/i.test(entry.trim()),
+            )
+          : [];
+      const checkOnly = isPlainObject(body) && body.checkOnly === true;
+      const uniquePaths = Array.from(new Set(rawPaths.map((p) => p.trim()))).slice(0, 32);
+      if (uniquePaths.length === 0) {
+        return c.json({ ok: true, ready: {}, queued: [] });
+      }
+      const thumbNames = await canvasStore.listThumbnailFileNames(key);
+      const encodedAgent = encodeURIComponent(rawAgentId);
+      const ready: Record<string, string> = {};
+      const queued: string[] = [];
+
+      for (const relPath of uniquePaths) {
+        try {
+          const absPath = await canvasStore.resolveSafeFilePath(key, relPath);
+          const info = await stat(absPath);
+          if (!info.isFile()) continue;
+          const cachedFile = findCachedThumbnailFile(relPath, info.mtimeMs, thumbNames);
+          if (cachedFile) {
+            ready[relPath] = `/api/loom/agents/${encodedAgent}/thumbnails/${cachedFile}`;
+            continue;
+          }
+          queued.push(relPath);
+          if (!checkOnly) {
+            const isPresentation = isPresentationRelPath(relPath);
+            void renderAndCacheHtmlThumbnail({
+              key,
+              relPath,
+              absPath,
+              mtimeMs: info.mtimeMs,
+              mode: isPresentation ? "presentation" : "canvas",
+              viewportWidth: isPresentation ? 1280 : 1440,
+              variant: isPresentation ? "presentation" : "canvas-1440",
+              priority: "low",
+            }).catch(() => undefined);
+          }
+        } catch {
+          // Ignore invalid/missing paths in batch prewarm.
+        }
+      }
+      return c.json({ ok: true, ready, queued });
     } catch (error) {
       return jsonError(c, error);
     }
@@ -1828,8 +1993,9 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           : "canvas";
     const parsedWidth = Number.parseInt(c.req.query("w") ?? "1280", 10);
     const viewportWidth = Number.isFinite(parsedWidth)
-      ? Math.max(360, Math.min(1920, parsedWidth))
+      ? Math.max(360, Math.min(4096, parsedWidth))
       : 1280;
+    const priority: ThumbnailRenderPriority = c.req.query("priority") === "low" ? "low" : "high";
     const variant =
       mode === "canvas"
         ? `canvas-${viewportWidth}`
@@ -1840,9 +2006,22 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
       const absPath = await canvasStore.resolveSafeFilePath(key, relPath);
       const info = await stat(absPath);
       if (!info.isFile()) return c.text("Not Found", 404);
-      const fileName = canvasStore.getThumbnailFileName(relPath, info.mtimeMs, variant);
+      const primaryFileName = canvasStore.getThumbnailFileName(relPath, info.mtimeMs, variant);
+      const fallbackFileName =
+        mode === "hero"
+          ? canvasStore.getThumbnailFileName(relPath, info.mtimeMs, "canvas-1440")
+          : null;
+      let fileName = primaryFileName;
+      let cached = await canvasStore.readThumbnail(key, primaryFileName);
+      if (!cached && fallbackFileName) {
+        const fallbackBytes = await canvasStore.readThumbnail(key, fallbackFileName);
+        if (fallbackBytes) {
+          cached = fallbackBytes;
+          fileName = fallbackFileName;
+        }
+      }
       const etag = `"${fileName}"`;
-      if (c.req.header("if-none-match") === etag) {
+      if (cached && c.req.header("if-none-match") === etag) {
         return new Response(null, {
           status: 304,
           headers: {
@@ -1851,7 +2030,6 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
           },
         });
       }
-      const cached = await canvasStore.readThumbnail(key, fileName);
       if (cached) {
         return new Response(new Uint8Array(cached), {
           status: 200,
@@ -1874,6 +2052,8 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         mode,
         viewportWidth,
         variant,
+        priority,
+        signal: c.req.raw.signal,
       });
       if (!renderedBytes) {
         return c.text("Thumbnail render unavailable", 503, {
@@ -3110,30 +3290,21 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
-  app.post("/api/loom/figma/import-file", async (c) => {
-    const actor = await requireActor(c);
-    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
-    try {
-      const body = await c.req.json();
-      if (
-        !isPlainObject(body) ||
-        typeof body.agentId !== "string" ||
-        typeof body.base64 !== "string"
-      ) {
-        return c.json({ ok: false, error: "agentId and base64 are required" }, 400);
+  mountLoomFigmaRoutes(app, {
+    requireActor,
+    tokens: figmaTokens,
+    restCacheDir: join(engineDataRoot, "figma-rest-cache"),
+    resolveWorkspaceRoot: (actor, agentId) => {
+      const key = scopedAgentKey(actor, agentId);
+      return key ? canvasStore.getAgentWorkspaceRoot(key) : null;
+    },
+    onTokenChanged: async (status) => {
+      if (status.configured) {
+        await appCliManager.markTokenConfigured("figma", status.accountLabel ?? "Token configured");
+      } else {
+        await appCliManager.disconnect("figma");
       }
-      const key = scopedAgentKey(actor, body.agentId);
-      if (!key) return c.json({ ok: false, error: "Invalid agentId" }, 400);
-      const workspaceRoot = canvasStore.getAgentWorkspaceRoot(key);
-      const result = await importFigmaFromBytes(Buffer.from(body.base64, "base64"), {
-        workspaceRoot,
-        filename: typeof body.filename === "string" ? body.filename : "design.fig",
-        ...(typeof body.notes === "string" ? { notes: body.notes } : {}),
-      });
-      return c.json(result);
-    } catch (error) {
-      return jsonError(c, error, 400);
-    }
+    },
   });
 
   // --- Inspiration Hub (Gallery & Daily Report) ---
@@ -3998,6 +4169,238 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     }
   });
 
+  app.get("/api/loom/inspiration/dataviz/search", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    try {
+      const toneRaw = c.req.query("tone");
+      const tone =
+        toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+      const category = c.req.query("category")?.trim() || undefined;
+      const style = c.req.query("style")?.trim() || undefined;
+      const sourceId = c.req.query("sourceId")?.trim() || undefined;
+      const q = c.req.query("q")?.trim() || undefined;
+      const sortRaw = c.req.query("sort");
+      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const seedRaw = c.req.query("seed");
+      const seed = seedRaw ? Number(seedRaw) : undefined;
+      const offsetRaw = c.req.query("offset");
+      const offset = offsetRaw ? Number(offsetRaw) : undefined;
+      const limitRaw = c.req.query("limit");
+      const limit = limitRaw ? Number(limitRaw) : undefined;
+      return c.json(
+        inspirationService.datavizInspiration.search(
+          {
+            ...(tone ? { tone } : {}),
+            ...(category ? { category } : {}),
+            ...(style ? { style } : {}),
+            ...(sourceId ? { sourceId } : {}),
+            ...(q ? { q } : {}),
+            ...(sort ? { sort } : {}),
+            ...(seed !== undefined && Number.isFinite(seed) ? { seed } : {}),
+            ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
+            ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+          },
+          { locale },
+        ),
+      );
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.post("/api/loom/inspiration/dataviz/refresh", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      const toneRaw = isPlainObject(body) ? body.tone : undefined;
+      const tone =
+        toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+      const category =
+        isPlainObject(body) && typeof body.category === "string" && body.category.trim()
+          ? body.category.trim()
+          : undefined;
+      const style =
+        isPlainObject(body) && typeof body.style === "string" && body.style.trim()
+          ? body.style.trim()
+          : undefined;
+      const sourceId =
+        isPlainObject(body) && typeof body.sourceId === "string" && body.sourceId.trim()
+          ? body.sourceId.trim()
+          : undefined;
+      const q =
+        isPlainObject(body) && typeof body.q === "string" && body.q.trim()
+          ? body.q.trim()
+          : undefined;
+      const sortRaw = isPlainObject(body) ? body.sort : undefined;
+      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const seed =
+        isPlainObject(body) && typeof body.seed === "number" && Number.isFinite(body.seed)
+          ? body.seed
+          : undefined;
+      const limit =
+        isPlainObject(body) && typeof body.limit === "number" && Number.isFinite(body.limit)
+          ? body.limit
+          : undefined;
+      return c.json(
+        await inspirationService.datavizInspiration.refresh(
+          {
+            ...(tone ? { tone } : {}),
+            ...(category ? { category } : {}),
+            ...(style ? { style } : {}),
+            ...(sourceId ? { sourceId } : {}),
+            ...(q ? { q } : {}),
+            ...(sort ? { sort } : {}),
+            ...(seed !== undefined ? { seed } : {}),
+            ...(limit !== undefined ? { limit } : {}),
+          },
+          { locale },
+        ),
+      );
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/dataviz/image/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    try {
+      const resolved = await inspirationService.getDatavizInspirationImage(filename);
+      if (!resolved)
+        return c.json({ ok: false, error: "Dataviz inspiration image unavailable" }, 404);
+      return new Response(new Uint8Array(resolved.body), {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
+  app.get("/api/loom/inspiration/slides/search", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    try {
+      const toneRaw = c.req.query("tone");
+      const tone =
+        toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+      const category = c.req.query("category")?.trim() || undefined;
+      const style = c.req.query("style")?.trim() || undefined;
+      const sourceId = c.req.query("sourceId")?.trim() || undefined;
+      const q = c.req.query("q")?.trim() || undefined;
+      const sortRaw = c.req.query("sort");
+      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const seedRaw = c.req.query("seed");
+      const seed = seedRaw ? Number(seedRaw) : undefined;
+      const offsetRaw = c.req.query("offset");
+      const offset = offsetRaw ? Number(offsetRaw) : undefined;
+      const limitRaw = c.req.query("limit");
+      const limit = limitRaw ? Number(limitRaw) : undefined;
+      return c.json(
+        inspirationService.slidesInspiration.search(
+          {
+            ...(tone ? { tone } : {}),
+            ...(category ? { category } : {}),
+            ...(style ? { style } : {}),
+            ...(sourceId ? { sourceId } : {}),
+            ...(q ? { q } : {}),
+            ...(sort ? { sort } : {}),
+            ...(seed !== undefined && Number.isFinite(seed) ? { seed } : {}),
+            ...(offset !== undefined && Number.isFinite(offset) ? { offset } : {}),
+            ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+          },
+          { locale },
+        ),
+      );
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.post("/api/loom/inspiration/slides/refresh", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const locale = resolveRequestLocale(c.req.raw.headers);
+    try {
+      const body = await c.req.json().catch(() => ({}));
+      const toneRaw = isPlainObject(body) ? body.tone : undefined;
+      const tone =
+        toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+      const category =
+        isPlainObject(body) && typeof body.category === "string" && body.category.trim()
+          ? body.category.trim()
+          : undefined;
+      const style =
+        isPlainObject(body) && typeof body.style === "string" && body.style.trim()
+          ? body.style.trim()
+          : undefined;
+      const sourceId =
+        isPlainObject(body) && typeof body.sourceId === "string" && body.sourceId.trim()
+          ? body.sourceId.trim()
+          : undefined;
+      const q =
+        isPlainObject(body) && typeof body.q === "string" && body.q.trim()
+          ? body.q.trim()
+          : undefined;
+      const sortRaw = isPlainObject(body) ? body.sort : undefined;
+      const sort = sortRaw === "random" ? "random" : sortRaw === "latest" ? "latest" : undefined;
+      const seed =
+        isPlainObject(body) && typeof body.seed === "number" && Number.isFinite(body.seed)
+          ? body.seed
+          : undefined;
+      const limit =
+        isPlainObject(body) && typeof body.limit === "number" && Number.isFinite(body.limit)
+          ? body.limit
+          : undefined;
+      return c.json(
+        await inspirationService.slidesInspiration.refresh(
+          {
+            ...(tone ? { tone } : {}),
+            ...(category ? { category } : {}),
+            ...(style ? { style } : {}),
+            ...(sourceId ? { sourceId } : {}),
+            ...(q ? { q } : {}),
+            ...(sort ? { sort } : {}),
+            ...(seed !== undefined ? { seed } : {}),
+            ...(limit !== undefined ? { limit } : {}),
+          },
+          { locale },
+        ),
+      );
+    } catch (error) {
+      return jsonError(c, error, 400);
+    }
+  });
+
+  app.get("/api/loom/inspiration/slides/image/:filename", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const filename = decodeURIComponent(c.req.param("filename"));
+    try {
+      const resolved = await inspirationService.getSlidesInspirationImage(filename);
+      if (!resolved)
+        return c.json({ ok: false, error: "Slides inspiration image unavailable" }, 404);
+      return new Response(new Uint8Array(resolved.body), {
+        status: 200,
+        headers: {
+          "Content-Type": resolved.contentType,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch (error) {
+      return jsonError(c, error, 404);
+    }
+  });
+
   app.get("/api/loom/marketplace/icon/:filename", async (c) => {
     const actor = await requireActor(c);
     if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
@@ -4056,6 +4459,30 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         ok: true,
         items,
         totalCount: items.length,
+        updatedAt: snapshot.updatedAt,
+        source: snapshot.source,
+      });
+    } catch (error) {
+      return jsonError(c, error, 500);
+    }
+  });
+
+  app.get("/api/loom/curated-apps/catalog", async (c) => {
+    const actor = await requireActor(c);
+    if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+    const forceRefresh = c.req.query("refresh") === "1";
+    try {
+      const snapshot = await curatedAppsMirror.loadCatalog({ forceRefresh });
+      if (!snapshot) {
+        return c.json({ ok: false, error: "Curated apps catalog unavailable" }, 503);
+      }
+      if (snapshot.items.length > 0) {
+        setRuntimeCuratedAppCatalog(snapshot.items as readonly CuratedAppCatalogEntry[]);
+      }
+      return c.json({
+        ok: true,
+        items: snapshot.items,
+        totalCount: snapshot.items.length,
         updatedAt: snapshot.updatedAt,
         source: snapshot.source,
       });
@@ -5318,6 +5745,23 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     runPrompt: deps.runPersonalAssetPrompt,
   });
 
+  mountLoomAppCliRoutes(app, {
+    dataDir: deps.dataDir,
+    appCliManager,
+    figmaTokens,
+    requireActor,
+    canManageLocalCli,
+    prisma: deps.prisma,
+    secrets:
+      deps.secrets && typeof deps.secrets.put === "function"
+        ? { load: deps.secrets.load, put: deps.secrets.put }
+        : undefined,
+    events: deps.events,
+    jobs: deps.jobs,
+    mcpStdioPolicy: deps.mcpStdioPolicy,
+    mcpAllowPrivateEndpoint: deps.mcpAllowPrivateEndpoint,
+  });
+
   const workflowScheduler = new LoomWorkflowScheduler({
     workflowsRootDir: join(engineDataRoot, "workflows"),
     getWorkflowStore,
@@ -5331,6 +5775,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
     handleUpgrade: handleCollabUpgrade,
     mediaService,
     mediaReady,
+    inspirationService,
     startWorkflowRun: (input) => {
       const spaceKey = sanitizeSegment(input.spaceId) ?? "default";
       const store = getWorkflowStore(input.spaceId);
@@ -5351,6 +5796,7 @@ export function mountLoomRoutes(app: Hono, deps: MountLoomRoutesDeps): MountedLo
         clearTimeout(timer);
       }
       thumbnailPrewarmTimers.clear();
+      void disposeThumbnailWorkers().catch(() => undefined);
       for (const client of collabWss.clients) {
         client.terminate();
       }

@@ -5,7 +5,8 @@ export type ImportableCanvasModality =
   | "text"
   | "pdf"
   | "audio"
-  | "table";
+  | "table"
+  | "figma";
 
 export interface CanvasTableSheet {
   name: string;
@@ -31,6 +32,7 @@ const PAGE_EXTS = new Set(["html", "htm"]);
 const DELIMITED_EXTS = new Set(["csv", "tsv"]);
 const BINARY_SPREADSHEET_EXTS = new Set(["xlsx", "xlsm", "xls"]);
 const WORD_EXTS = new Set(["docx", "doc", "rtf"]);
+const FIGMA_EXTS = new Set(["fig", "jam", "deck"]);
 const PLAIN_TEXT_EXTS = new Set(["md", "markdown", "txt", "log"]);
 const CODE_EXT_TO_LANG: Record<string, string> = {
   ts: "ts",
@@ -113,6 +115,7 @@ export function classifyImportableCanvasFile(
   if (mime.startsWith("audio/") || AUDIO_EXTS.has(ext)) return "audio";
   if (mime === "application/pdf" || ext === "pdf") return "pdf";
   if (mime === "text/html" || PAGE_EXTS.has(ext)) return "page";
+  if (FIGMA_EXTS.has(ext)) return "figma";
   if (isSpreadsheetFile(mimeType, fileName)) return "table";
   if (
     isWordDocumentFile(mimeType, fileName) ||

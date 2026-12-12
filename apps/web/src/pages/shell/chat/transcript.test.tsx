@@ -29,7 +29,13 @@ vi.mock("@lingui/core/macro", () => ({
     (count === 1 ? forms.one : forms.other).replace("#", String(count)),
 }));
 
-vi.mock("../../../lib/query/rpc", () => ({ rpc: {} }));
+vi.mock("../../../lib/query/rpc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../lib/query/rpc")>();
+  return {
+    ...actual,
+    rpc: {},
+  };
+});
 
 let container: HTMLDivElement;
 let root: Root;
@@ -705,4 +711,47 @@ it("snaps to bottom when sending (followRequest increments) even if scrolled hal
   size.content = 3_200;
   render({ ...baseProps(sent), followRequest: 1 });
   expect(scrollTo).toHaveBeenLastCalledWith({ top: 3_200, behavior: "auto" });
+});
+
+it("renders app_connect cards below the same-run assistant text reply in DOM order", () => {
+  const userAsk: ThreadMessage = {
+    ...textMessage("u-1", "user", "看看飞书支持不支持"),
+    seq: 1,
+  };
+  const cardFirst: ThreadMessage = {
+    id: "bot-card-1",
+    threadId: "thread",
+    seq: 2,
+    role: "bot",
+    botId: "bot",
+    runId: "run-feishu",
+    createdAt: at(2),
+    blocks: [
+      {
+        kind: "app_connect",
+        connectorId: "curated-cli",
+        provider: "feishu",
+        name: "Feishu",
+        description: "Read Feishu docs and messages",
+        status: "pending",
+      },
+    ],
+  };
+  const textReply: ThreadMessage = {
+    id: "bot-text-1",
+    threadId: "thread",
+    seq: 3,
+    role: "bot",
+    botId: "bot",
+    runId: "run-feishu",
+    createdAt: at(3),
+    blocks: [{ kind: "text", text: "支持飞书集成。我已在聊天中打开连接卡片。" }],
+  };
+
+  render(baseProps([userAsk, cardFirst, textReply]));
+
+  const renderedIds = [...container.querySelectorAll("[data-message-id]")].map((el) =>
+    el.getAttribute("data-message-id"),
+  );
+  expect(renderedIds).toEqual(["u-1", "bot-text-1", "bot-card-1"]);
 });

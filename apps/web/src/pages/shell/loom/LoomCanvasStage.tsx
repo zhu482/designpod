@@ -106,10 +106,12 @@ import { IconTooltip } from "../../../components/IconTooltip";
 import { MediaLightbox } from "../../../components/MediaLightbox";
 import { ProviderBrandIcon } from "../../../components/models/ProviderBrandIcon";
 import { encodeHiddenContextPrompt } from "../../../lib/loom/chat-message-display";
+import { requestFigmaSetup } from "../../../lib/loom/figma-setup-request";
 import {
   createOdbLoomBackend,
   createOdbLoomPorts,
   loomCanvasAiApi,
+  loomDesignSystemsApi,
   loomFigmaApi,
   loomPersonalAssetsApi,
 } from "../../../lib/loom/loom-api-client";
@@ -1665,6 +1667,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           binding: entry.binding,
           assistantMessageId: `bg:${entry.binding.requestId}`,
           status: "running",
+          phase: "planning",
           detail: initialDetail,
         },
       ]);
@@ -1774,6 +1777,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
                 binding: entry.binding,
                 assistantMessageId: `bg:${entry.binding.requestId}`,
                 status: "running",
+                phase: job.phase,
                 detail: job.detail || initialDetail,
               },
             ]);
@@ -1821,12 +1825,41 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           setArtifactGenerationProgress((prev) =>
             prev.filter((item) => item.binding.requestId !== entry.binding.requestId),
           );
+          if (job.phase === "awaiting_confirmation") {
+            setArtifactGenerationResults((prev) => [
+              ...prev,
+              {
+                binding: entry.binding,
+                assistantMessageId: `bg:${entry.binding.requestId}`,
+                status: "awaiting_confirmation",
+                phase: "awaiting_confirmation",
+                detail: job.detail,
+              },
+            ]);
+            if (
+              job.canvasSyncRevision !== undefined &&
+              job.canvasSyncRevision !== lastCanvasSyncRevision
+            ) {
+              lastCanvasSyncRevision = job.canvasSyncRevision;
+              emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                revision: job.canvasSyncRevision,
+              });
+            }
+            if (cardId) {
+              emitLoomCanvasEvent("loom:canvas-refresh-now", {
+                phase: "updated",
+                nodeIds: [cardId],
+              });
+            }
+            return;
+          }
           setArtifactGenerationResults((prev) => [
             ...prev,
             {
               binding: entry.binding,
               assistantMessageId: `bg:${entry.binding.requestId}`,
               status: "succeeded",
+              phase: "done",
               outputPath,
             },
           ]);
@@ -2568,7 +2601,10 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
         "Preload Excalidraw whiteboard workspace",
         import("@loom/canvas-host/panels/reasoning"),
       );
-      void bestEffort("Preload webpage detail workspace", import("@loom/canvas-host/panels/webpage"));
+      void bestEffort(
+        "Preload webpage detail workspace",
+        import("@loom/canvas-host/panels/webpage"),
+      );
       void bestEffort(
         "Preload presentation detail workspace",
         import("@loom/canvas-host/panels/presentation"),
@@ -3771,13 +3807,25 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           focusOdbComposer();
           showToast(t`Added Figma design reference to input`);
         }}
-        onOpenPluginSetup={() => {
+        onOpenPluginSetup={(slug) => {
           setFigmaModalOpen(false);
-          if (onOpenIntegrations) {
+          if (slug === "figma") {
+            // The Figma token is configured in Settings > Figma, which opens its setup dialog.
+            requestFigmaSetup();
+          } else if (onOpenIntegrations) {
             onOpenIntegrations();
           } else {
             showToast(t`Please configure the Figma MCP extension in Settings`);
           }
+        }}
+        onSaveAsDesignSystem={async ({ name, markdown }) => {
+          const imported = await loomDesignSystemsApi.importMarkdown({
+            name,
+            markdown,
+            source: "figma",
+            tags: ["figma"],
+          });
+          showToast(t`Saved "${imported.asset.name}" as Design System`);
         }}
       />
 

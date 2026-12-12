@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import type { DeckAuditIssueCode } from "./deck-audit-codes.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -25,6 +26,10 @@ export interface WebpageAuditIssue {
     | "console-error"
     | "runtime-js-error"
     | "low-contrast-text"
+    | "text-overlap"
+    | "body-too-small-or-wide"
+    | "multiple-primary-ctas"
+    | "non-tabular-numerals"
     | "hero-stuck-invisible"
     | "mobile-input-zoom"
     | "slop-rounded-card-wall"
@@ -52,9 +57,12 @@ export interface WebpageAuditIssue {
     | "ref-polarity-mismatch"
     | "ref-font-family-mismatch"
     | "ref-craft-violation"
-    | "ref-mobile-shell-missing";
+    | "ref-mobile-shell-missing"
+    | DeckAuditIssueCode;
   readonly message: string;
   readonly viewport: "desktop" | "tablet" | "mobile";
+  /** 1-based slide number for per-slide deck audit issues. */
+  readonly slideIndex?: number;
 }
 
 export interface ReferenceFidelityTarget {
@@ -307,9 +315,9 @@ export function detectLargeHandDrawnSvgs(html: string): readonly LargeInlineSvgF
     const attrs = match[1] ?? "";
     const inner = match[2] ?? "";
 
-    // Exempt hydrated icons & explicit data charts
+    // Exempt hydrated icons & explicit data charts / flow connector diagrams
     if (/\bdata-loom-icon-hydrated\s*=\s*["']true["']/i.test(attrs)) continue;
-    if (/\bdata-loom-chart\b/i.test(attrs)) continue;
+    if (/\bdata-loom-(?:chart|diagram)\b/i.test(attrs)) continue;
     if (
       /\bclass\s*=\s*["'][^"']*(?:\blucide\b|\bchart\b|\bgraph\b|\bsparkline\b|\brecharts\b|\becharts\b)[^"']*["']/i.test(
         attrs,
@@ -759,12 +767,34 @@ const AUDIT_DOM_SCRIPT = `(() => {
     }
     return acc;
   };
+  const mediaBackdropRects = Array.from(document.querySelectorAll("img, video, canvas")).filter((m) => {
+    const ms = getComputedStyle(m);
+    if (ms.display === "none" || ms.visibility === "hidden" || Number(ms.opacity) < 0.2) return false;
+    const mr = m.getBoundingClientRect();
+    return mr.width >= 48 && mr.height >= 48;
+  }).map((m) => m.getBoundingClientRect());
+  const hasOpaqueOwnOrAncestorBg = (el) => {
+    for (let cur = el; cur && cur.nodeType === 1 && cur !== document.body && cur !== document.documentElement; cur = cur.parentElement) {
+      const bg = parseRgba(getComputedStyle(cur).backgroundColor);
+      if (bg && bg[3] >= 0.85) return true;
+    }
+    return false;
+  };
+  const overlapsMediaWithoutCard = (el, rect) => {
+    if (hasOpaqueOwnOrAncestorBg(el)) return false;
+    for (const mr of mediaBackdropRects) {
+      if (rect.left < mr.right && rect.right > mr.left && rect.top < mr.bottom && rect.bottom > mr.top) {
+        return true;
+      }
+    }
+    return false;
+  };
   const lowContrastSamples = [];
-  for (const el of Array.from(document.querySelectorAll("h1, h2, h3, p, button, a, label, th, span")).slice(0, 220)) {
+  for (const el of Array.from(document.querySelectorAll("h1, h2, h3, p, li, button, a, label, th, td, span")).slice(0, 320)) {
     const cs = getComputedStyle(el);
     if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.25) continue;
     const rect = el.getBoundingClientRect();
-    if (rect.width < 12 || rect.height < 10 || rect.top > 2400) continue;
+    if (rect.width < 12 || rect.height < 10) continue;
     const directText = Array.from(el.childNodes)
       .filter((n) => n.nodeType === 3)
       .map((n) => (n.textContent || "").trim())
@@ -772,13 +802,16 @@ const AUDIT_DOM_SCRIPT = `(() => {
       .trim();
     if (!directText || directText.length < 2) continue;
     const fs = parseFloat(cs.fontSize) || 14;
+    const fw = parseInt(cs.fontWeight, 10) || 400;
     if (fs >= 96 || el.getAttribute("aria-hidden") === "true") continue;
+    if (overlapsMediaWithoutCard(el, rect)) continue;
     const fgRaw = parseRgba(cs.color);
     if (!fgRaw || fgRaw[3] < 0.35) continue;
     const bg = effectiveBg(el, rect);
     const fg = blendOver(fgRaw, bg);
     const ratio = contrastRatio(fg, bg);
-    const threshold = fs >= 22 ? 2.6 : 3.2;
+    const isLarge = fs >= 22 || (fs >= 18 && fw >= 600);
+    const threshold = el.tagName === "SPAN" ? (isLarge ? 3.0 : 3.5) : (isLarge ? 3.0 : 4.5);
     if (ratio < threshold) {
       lowContrastSamples.push(directText.slice(0, 16) + "(" + ratio.toFixed(1) + ":1)");
     }
@@ -787,7 +820,7 @@ const AUDIT_DOM_SCRIPT = `(() => {
     issues.push({
       severity: "error",
       code: "low-contrast-text",
-      message: "存在 " + lowContrastSamples.length + " 处严重低对比度不可读文字（如浅底白字/深底黑字）: " + lowContrastSamples.slice(0, 4).join("、"),
+      message: "存在 " + lowContrastSamples.length + " 处低于 WCAG AA 对比度门槛的弱可读文字（正文需 >=4.5:1、大标题 >=3.0:1）: " + lowContrastSamples.slice(0, 4).join("、"),
     });
   }
 
@@ -1017,6 +1050,138 @@ const AUDIT_DOM_SCRIPT = `(() => {
       });
     }
   }
+  // Guard 10: Rendered text-on-text overlap detection (using per-text-node Range rects)
+  const textRects = [];
+  for (const el of allVisible) {
+    if (textRects.length >= 220) break;
+    if (el.closest("[role='dialog'],[role='tooltip'],[role='menu'],[hidden],dialog:not([open]),details:not([open])")) continue;
+    const s = getComputedStyle(el);
+    if (parseFloat(s.opacity) < 0.25) continue;
+    const fs = parseFloat(s.fontSize) || 14;
+    if (fs >= 96) continue;
+    const ownTextNodes = Array.from(el.childNodes).filter((n) => n.nodeType === 3 && (n.textContent || "").trim().length >= 2);
+    for (const node of ownTextNodes) {
+      if (textRects.length >= 220) break;
+      const txt = (node.textContent || "").replace(/\\s+/g, " ").trim();
+      if (txt.length < 2) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+      for (const r of Array.from(range.getClientRects())) {
+        if (r.width < 2 || r.height < 2) continue;
+        left = Math.min(left, r.left);
+        top = Math.min(top, r.top);
+        right = Math.max(right, r.right);
+        bottom = Math.max(bottom, r.bottom);
+      }
+      if (!isFinite(left) || right - left < 8 || bottom - top < 8) continue;
+      textRects.push({ el, left, top, right, bottom, w: right - left, h: bottom - top, txt: txt.slice(0, 14) });
+    }
+  }
+  const overlapPairs = [];
+  for (let i = 0; i < textRects.length && overlapPairs.length < 3; i++) {
+    const a = textRects[i];
+    for (let j = i + 1; j < textRects.length && overlapPairs.length < 3; j++) {
+      const b = textRects[j];
+      if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (ox < 6 || oy < 6) continue;
+      const minH = Math.min(a.h, b.h);
+      const minArea = Math.min(a.w * a.h, b.w * b.h);
+      if (oy >= minH * 0.35 && (ox * oy) / minArea >= 0.22) {
+        overlapPairs.push("「" + a.txt + "」与「" + b.txt + "」");
+      }
+    }
+  }
+  if (overlapPairs.length > 0) {
+    issues.push({
+      severity: "error",
+      code: "text-overlap",
+      message: "检测到 " + overlapPairs.length + " 处实机渲染文字重叠碰撞（" + overlapPairs.join("；") + "）；请修正定位、栅格留白或移除冲突叠层。",
+    });
+  }
+
+  // Guard 11: Desktop body paragraph floor (>=14px) and readable line width (<=44 CJK chars)
+  if (vw >= 960) {
+    let tinyBodyCount = 0;
+    let overwideBodyCount = 0;
+    for (const p of Array.from(document.querySelectorAll("p")).slice(0, 120)) {
+      if (p.closest("nav, header, footer, figcaption, table, [role='dialog'], [aria-hidden='true']")) continue;
+      const s = getComputedStyle(p);
+      if (s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) < 0.25) continue;
+      const txt = (p.innerText || "").replace(/\\s+/g, " ").trim();
+      if (txt.length < 28) continue;
+      const r = p.getBoundingClientRect();
+      if (r.width < 80 || r.height < 14) continue;
+      const fs = parseFloat(s.fontSize) || 14;
+      if (fs < 14) tinyBodyCount++;
+      const cjkChars = (txt.match(/[\\u4e00-\\u9fff]/g) || []).length;
+      if (cjkChars >= 24 && r.width > 760 && r.width / fs > 44) {
+        overwideBodyCount++;
+      }
+    }
+    if (tinyBodyCount >= 2 || overwideBodyCount >= 2) {
+      const reasons = [];
+      if (tinyBodyCount >= 2) reasons.push(tinyBodyCount + " 段正文字号小于 14px");
+      if (overwideBodyCount >= 2) reasons.push(overwideBodyCount + " 段中文正文单行超过 44 字");
+      issues.push({
+        severity: "warning",
+        code: "body-too-small-or-wide",
+        message: "正文阅读尺失衡（" + reasons.join("，") + "）；中文正文请锁定 15–16px、行高 1.65–1.75、段宽限 max-width: 62ch（每行 <=40 字）。",
+      });
+    }
+
+    // Guard 12: Competing filled primary CTA buttons in the first screen (>=3 solid buttons)
+    let primaryCtaCount = 0;
+    for (const btn of Array.from(document.querySelectorAll("button, a")).slice(0, 120)) {
+      if (btn.matches("[role='tab'], [aria-selected]") || btn.closest("[role='tablist']")) continue;
+      const s = getComputedStyle(btn);
+      if (s.display === "none" || s.visibility === "hidden" || parseFloat(s.opacity) < 0.5) continue;
+      const r = btn.getBoundingClientRect();
+      if (r.top < 0 || r.top >= 950 || r.width < 72 || r.height < 30 || r.height > 64) continue;
+      const txt = (btn.innerText || "").trim();
+      if (txt.length < 2 || txt.length > 16) continue;
+      const bg = parseRgba(s.backgroundColor);
+      if (!bg || bg[3] < 0.85) continue;
+      const bgLum = relLum(blendOver(bg, bodyBg));
+      if (isChromatic(bg, 0.22) || Math.abs(bgLum - bodyLum) >= 0.38) {
+        primaryCtaCount++;
+      }
+    }
+    if (primaryCtaCount >= 3) {
+      issues.push({
+        severity: "warning",
+        code: "multiple-primary-ctas",
+        message: "首屏同时存在 " + primaryCtaCount + " 个实底主按钮争夺焦点；每屏只保留 1 个实底主按钮，其余降级为描边或纯文字按钮。",
+      });
+    }
+  }
+
+  // Guard 13: Numeric tables/KPI readouts missing tabular-nums
+  const numericReadoutRe = /^[¥$€£+-]?[\\d,]+(?:\\.[\\d]+)?(?:%|ms|s|px|元|万|亿|年|岁|x|X|\\+)?$/;
+  let totalNumericCells = 0;
+  let nonTabularCells = 0;
+  for (const el of Array.from(document.querySelectorAll("td, time, [data-metric], [class*='metric'], [class*='kpi'], [class*='stat'], [class*='price'], [class*='num'], [class*='year']")).slice(0, 140)) {
+    const s = getComputedStyle(el);
+    if (s.display === "none" || s.visibility === "hidden") continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 12 || r.height < 10) continue;
+    const txt = (el.innerText || "").trim();
+    if (!txt || txt.length > 18 || !/\\d{2,}/.test(txt) || !numericReadoutRe.test(txt)) continue;
+    totalNumericCells++;
+    if (!String(s.fontVariantNumeric || "").includes("tabular-nums")) {
+      nonTabularCells++;
+    }
+  }
+  if (totalNumericCells >= 4 && nonTabularCells >= 3) {
+    issues.push({
+      severity: "warning",
+      code: "non-tabular-numerals",
+      message: "页面有 " + nonTabularCells + "/" + totalNumericCells + " 处表格或指标数字未开启等宽数字（font-variant-numeric: tabular-nums）；请对数据列与指标统一开启等宽数字并右对齐。",
+    });
+  }
+
   const rtErrors = Array.isArray(window.__loomRuntimeErrors) ? window.__loomRuntimeErrors : [];
   if (rtErrors.length > 0) {
     issues.push({

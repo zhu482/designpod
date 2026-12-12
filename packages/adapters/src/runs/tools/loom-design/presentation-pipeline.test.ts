@@ -1,0 +1,582 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { WebInspirationItem } from "@loom/contracts/inspiration";
+import { auditDesignSystemMarkdown } from "@loom/engine/design-system";
+import type { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
+import type { AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  buildFallbackDeckDesignMarkdown,
+  classifyComplexStructureSlide,
+  classifySlideLayoutReference,
+  inferDeckAestheticAndTone,
+  preparePresentationDeckContext,
+} from "./presentation-pipeline.js";
+import { formatSlideOutlineBlock } from "./slide-outline.js";
+
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
+function makeItem(id: string, category: string, title: string, style: string): WebInspirationItem {
+  return {
+    id,
+    title,
+    description: `${title} · ${category} · ${style}`,
+    thumbnailUrl: "",
+    imagePath: `images/${id}.png`,
+    scope: "module",
+    carrier: "screenshot",
+    detailUrl: "",
+    category,
+    styles: [style],
+    tags: [category, style],
+    sourceId: "pinterest",
+    sourceName: "Pinterest",
+    fetchedAt: Date.now(),
+    tone: "light",
+  };
+}
+
+function makeMockInspirationService(): LoomInspirationService {
+  const anchors = [
+    makeItem("slides:pin:a1", "封面 / 章节过渡", "社论大标题封面", "当代编辑社论"),
+    makeItem("slides:pin:a2", "核心指标 / KPI", "双栏数字指标页", "当代编辑社论"),
+    makeItem("slides:pin:a3", "架构 / 流程拆解", "三段式流程页", "当代编辑社论"),
+  ];
+  const datavizItem = makeItem("dataviz:pin:d1", "趋势折线图", "极简周期折线对比图", "极简数据");
+  const archItem = makeItem("slides:pin:s1", "架构 / 流程拆解", "三层系统架构图", "瑞士国际网格");
+  return {
+    pickSlidesAnchorSet: vi.fn(({ style, tone }) => ({
+      aesthetic: style || "当代编辑社论",
+      tone: tone || "light",
+      items: anchors,
+    })),
+    searchDatavizInspiration: vi.fn(() => ({
+      items: [datavizItem],
+      total: 1,
+      facets: { categories: [], styles: [], tones: [] },
+    })),
+    searchSlidesInspiration: vi.fn(() => ({
+      items: [archItem],
+      total: 1,
+      facets: { categories: [], styles: [], tones: [] },
+    })),
+    getSlidesInspirationImage: vi.fn(async () => ({
+      contentType: "image/png",
+      body: TINY_PNG,
+    })),
+    getDatavizInspirationImage: vi.fn(async () => ({
+      contentType: "image/png",
+      body: TINY_PNG,
+    })),
+    getSlidesInspirationItem: vi.fn((id: string) =>
+      [...anchors, archItem].find((item) => item.id === id),
+    ),
+    getDatavizInspirationItem: vi.fn((id: string) =>
+      id === datavizItem.id ? datavizItem : undefined,
+    ),
+  } as unknown as LoomInspirationService;
+}
+
+describe("presentation-pipeline", () => {
+  const tempDirs: string[] = [];
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("maps domain prompts and outline hints to canonical 6 aesthetics and polarity", () => {
+    expect(
+      inferDeckAestheticAndTone({ title: "现代设计史", prompt: "博物馆画册风格的百年设计史" }),
+    ).toEqual({ aesthetic: "当代编辑社论", tone: "light" });
+
+    expect(
+      inferDeckAestheticAndTone({ title: "年度发布会", prompt: "暗黑科技发布会新品 deck" }),
+    ).toEqual({ aesthetic: "科技发布会", tone: "dark" });
+
+    expect(
+      inferDeckAestheticAndTone({ title: "分布式存储架构", prompt: "工程技术方案拆解" }),
+    ).toEqual({ aesthetic: "工程蓝图", tone: "dark" });
+  });
+
+  it("routes data/trend slides to dataviz, process/timeline to slides, and keeps covers simple", () => {
+    expect(
+      classifyComplexStructureSlide({
+        role: "trend",
+        archetype: "chart-focus",
+        rhythm: "dense",
+        title: "季度增长趋势",
+        coreMessage: "连续四季度翻倍",
+        items: [],
+        image: "",
+      })?.sourceKind,
+    ).toBe("dataviz");
+
+    expect(
+      classifyComplexStructureSlide({
+        role: "process",
+        archetype: "layered-stack",
+        rhythm: "dense",
+        title: "三层系统架构",
+        coreMessage: "清晰分层",
+        items: [],
+        image: "",
+      }),
+    ).toMatchObject({ sourceKind: "slides", category: "架构 / 流程拆解" });
+
+    expect(
+      classifyComplexStructureSlide({
+        role: "cover",
+        archetype: "mono-statement",
+        rhythm: "anchor",
+        title: "现代设计史",
+        coreMessage: "从手工到生成",
+        items: [],
+        image: "museum still life",
+      }),
+    ).toBeNull();
+
+    // Full 8/8 per-slide layout reference mapping across real catalog categories (timeline before process, exact Bento name!)
+    expect(
+      classifySlideLayoutReference({
+        role: "process",
+        archetype: "timeline-rail",
+        rhythm: "dense",
+        title: "前230—前221，秦十年灭六国",
+        coreMessage: "连续征服",
+        items: [],
+        image: "",
+      }).category,
+    ).toBe("路线图 / 时间轴");
+    expect(
+      classifySlideLayoutReference({
+        role: "breakdown",
+        archetype: "layered-stack",
+        rhythm: "dense",
+        title: "郡县制让中央权力直达地方",
+        coreMessage: "中央到郡县",
+        items: [{ label: "中央", detail: "委派" }],
+        image: "",
+      }).category,
+    ).toBe("架构 / 流程拆解");
+    expect(
+      classifySlideLayoutReference({
+        role: "breakdown",
+        archetype: "split-asymmetric",
+        rhythm: "dense",
+        title: "共同标准三大支柱",
+        coreMessage: "统一尺度",
+        items: [{ label: "书同文", detail: "书写" }],
+        image: "",
+      }).category,
+    ).toBe("要点 / Bento 卡片");
+    expect(
+      classifySlideLayoutReference({
+        role: "closing",
+        archetype: "closing-action",
+        rhythm: "anchor",
+        title: "统一秩序与统治代价并存",
+        coreMessage: "历史追问",
+        items: [],
+        image: "",
+      }).category,
+    ).toBe("观点宣言 / 结尾");
+  });
+
+  it("runs all 4 stages in order: outline -> 3 style anchors & Deck DESIGN.md -> parallel structure blueprints & early images", async () => {
+    const workspacePath = mkdtempSync(path.join(tmpdir(), "loom-ppt-pipe-"));
+    tempDirs.push(workspacePath);
+    const inspSvc = makeMockInspirationService();
+    const callLog: string[] = [];
+
+    const outlineJson = JSON.stringify({
+      mode: "balanced",
+      storyline: "设计如何为人类建立秩序",
+      titleGrammar: "claim",
+      visualDirection: {
+        deckAesthetic: "当代编辑社论",
+        tone: "light",
+        aesthetic: "博物馆画册编辑风",
+        iconFamily: "lucide",
+        lightBg: "#FAF8F4",
+        darkBg: "#121110",
+        accent: "#C83E2B",
+      },
+      slides: [
+        {
+          role: "cover",
+          archetype: "mono-statement",
+          rhythm: "anchor",
+          title: "从手工温度到生成式系统",
+          coreMessage: "现代设计史百年脉络",
+          visualAnchor: "深色封面+右侧静物图版",
+          items: [],
+          image: "Museum catalog still life on warm limestone plinth",
+        },
+        {
+          role: "trend",
+          archetype: "chart-focus",
+          rhythm: "dense",
+          title: "工具换代，周期一层层缩短",
+          coreMessage: "从周缩短到分钟",
+          visualAnchor: "SVG 横向周期演化图",
+          items: [
+            { label: "铅字制图", detail: "周级" },
+            { label: "生成式画布", detail: "分钟级" },
+          ],
+          image: "",
+        },
+        {
+          role: "process",
+          archetype: "layered-stack",
+          rhythm: "dense",
+          title: "包豪斯三层教学架构",
+          coreMessage: "基础课到工坊再到建筑",
+          visualAnchor: "三层递进架构流图",
+          items: [
+            { label: "基础课", detail: "材料与构成" },
+            { label: "工坊", detail: "工艺实践" },
+            { label: "建筑", detail: "综合创造" },
+          ],
+          image: "",
+        },
+        {
+          role: "closing",
+          archetype: "closing-action",
+          rhythm: "anchor",
+          title: "从绘图者到系统建筑师",
+          coreMessage: "判断力决定审美上限",
+          visualAnchor: "三栏角色迁徙卡片",
+          items: [{ label: "审美策展", detail: "把关最终质感" }],
+          image: "",
+        },
+      ],
+    });
+
+    const synthesizedDesignMd = [
+      "# Deck DESIGN.md · 现代设计史",
+      "## 1. 流派与明暗节奏",
+      "当代编辑社论，封面深墨黑翻转，内页暖纸白。",
+      "## 2. 色彩系统（:root Tokens）",
+      "```css",
+      ":root { --bg: #FAF8F4; --surface: #FFFFFF; --ink: #171614; --accent: #C83E2B; }",
+      "```",
+    ].join("\n");
+
+    const blueprintsJson = JSON.stringify({
+      blueprints: [
+        { slide: 1, structure: "左 46% 巨型标题与年份 / 右 48% 16:9 石膏静物摄影图版" },
+        {
+          slide: 2,
+          structure: "全幅 4 行 SVG 横向周期刻度对比图，左侧配 lucide 图标，最新行用强调色标出",
+        },
+        { slide: 3, structure: "三栏横向递进架构卡片，中间以 1px 箭头连线串起三阶段" },
+        { slide: 4, structure: "上三栏角色迁移 + 下三行经典书目索引" },
+      ],
+    });
+
+    const runtime = {
+      describe: () => ({ id: "mock", label: "mock" }),
+      abort: async () => undefined,
+      async *run(req: { instructions: string; currentTurnImages?: readonly unknown[] }) {
+        if (req.instructions.includes("presentation strategist")) {
+          callLog.push("stage1:outline");
+          yield { type: "text", text: outlineJson };
+          yield { type: "done", text: outlineJson };
+          return;
+        }
+        if (req.instructions.includes("Principal Presentation Art Director")) {
+          callLog.push(`stage2:deck-design(imgs=${req.currentTurnImages?.length ?? 0})`);
+          yield { type: "text", text: synthesizedDesignMd };
+          yield { type: "done", text: synthesizedDesignMd };
+          return;
+        }
+        if (req.instructions.includes("Presentation Layout Architect")) {
+          callLog.push(`stage3a:structure(imgs=${req.currentTurnImages?.length ?? 0})`);
+          yield { type: "text", text: blueprintsJson };
+          yield { type: "done", text: blueprintsJson };
+          return;
+        }
+        yield { type: "done", text: "" };
+      },
+    };
+
+    const resolvedImages = new Map<string, string>();
+    const generateImageSpy = vi.fn(async () => ({ taskId: "img-task-1" }));
+    const waitForTaskSpy = vi.fn(async () => ({
+      status: "done",
+      file: { name: "outputs/images/cover-still-life.jpg" },
+    }));
+
+    const result = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "现代设计史",
+      prompt: "做一个 4 页现代设计史 PPT",
+      allowVisionInput: true,
+      inspirationService: inspSvc,
+      workspacePath,
+      outputPath: "outputs/presentations/design-history.html",
+      mediaCapabilities: { hasImage: true },
+      resolvedImages,
+      mediaHost: {
+        mediaService: { generate: generateImageSpy, waitForTask: waitForTaskSpy } as never,
+        mediaReady: Promise.resolve(),
+        scopedKey: "space-1::chief",
+        agentId: "chief",
+        projectId: "proj-1",
+        writeFile: vi.fn(async () => ({ path: "ok" })),
+      },
+      enableOutlineInTests: true,
+      enablePipelineLlmInTests: true,
+    });
+
+    await result.earlyImagePromise;
+
+    expect(callLog).toEqual([
+      "stage1:outline",
+      "stage2:deck-design(imgs=3)",
+      "stage3a:structure(imgs=4)",
+    ]);
+    expect(result.deckAesthetic).toBe("当代编辑社论");
+    expect(result.deckTone).toBe("light");
+    expect(result.styleAnchorCount).toBe(3);
+    expect(result.structureRefCount).toBe(4);
+    expect(result.deckDesignSystem?.markdown).toContain("--accent: #C83E2B");
+    expect(result.deckDesignSystem?.persistedPath).toBeDefined();
+    expect(existsSync(result.deckDesignSystem!.persistedPath!)).toBe(true);
+    expect(readFileSync(result.deckDesignSystem!.persistedPath!, "utf8")).toContain(
+      "# Deck DESIGN.md",
+    );
+    expect(result.slideOutlineBlock).toContain("具体结构蓝图（仅结构，颜色服从 Deck DESIGN.md）");
+    expect(result.slideOutlineBlock).toContain('data-loom-img-slot="deck-slide-1"');
+    expect(generateImageSpy).toHaveBeenCalledTimes(1);
+    expect(resolvedImages.get("deck-slide-1")).toContain("cover-still-life.jpg");
+    expect(result.referenceTurnImages.length).toBeGreaterThanOrEqual(5);
+
+    // Revision mode should silently reload the persisted Deck DESIGN.md without calling outline/design again.
+    callLog.length = 0;
+    const revResult = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "现代设计史",
+      prompt: "把第 2 页图表的标注调大一点",
+      existingContent:
+        "<!DOCTYPE html><html><body><section class='loom-slide'></section></body></html>",
+      workspacePath,
+      outputPath: "outputs/presentations/design-history.html",
+    });
+    expect(callLog).toEqual([]);
+    expect(revResult.deckDesignSystem?.markdown).toContain("--accent: #C83E2B");
+  });
+
+  it("respects an explicitly bound user DESIGN.md without overriding it", async () => {
+    const inspSvc = makeMockInspirationService();
+    const res = await preparePresentationDeckContext({
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "自定义品牌汇报",
+      prompt: "按我绑定的品牌规范做 PPT",
+      explicitDesignSystem: {
+        name: "My Custom Brand",
+        markdown: "# Custom Brand\n:root { --accent: #123456; }",
+      },
+      inspirationService: inspSvc,
+    });
+    expect(res.deckDesignSystem?.name).toBe("My Custom Brand");
+    expect(res.deckDesignSystem?.markdown).toContain("#123456");
+    expect(inspSvc.pickSlidesAnchorSet).not.toHaveBeenCalled();
+  });
+
+  it("causally preserves unchanged blueprint when user edits only design-spec and injects upstream insight into context", async () => {
+    const inspSvc = makeMockInspirationService();
+    const outlineSpy = vi.fn();
+    const runtime = {
+      describe: () => ({ id: "mock", label: "mock" }),
+      abort: async () => undefined,
+      async *run(req: { instructions: string }) {
+        if (req.instructions.includes("presentation strategist")) {
+          outlineSpy();
+        }
+        yield { type: "done", text: "" };
+      },
+    };
+
+    const preservedBlueprintMd = [
+      "# 演示架构蓝图 · 现代设计史",
+      "- **叙事主线**：保留原始叙事",
+      "- **视觉基调**：当代编辑社论（浅色 · speaker）",
+      "",
+      "## 第 1 页｜保留的封面标题",
+      "- **页型**：`cover` · `poster-bleed`",
+      "- **核心论点**：不该被覆盖",
+      "",
+      "## 第 2 页｜包豪斯三层教学",
+      "- **页型**：`process` · `layered-stack`",
+      "- **核心论点**：工坊到建筑",
+      "- **具体结构**：三栏横向递进",
+      "",
+      "## 第 3 页｜结语与行动",
+      "- **页型**：`closing` · `closing-action`",
+      "- **核心论点**：判断力决定上限",
+    ].join("\n");
+
+    const res = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "现代设计史",
+      prompt: "改用蓝调重生成",
+      inspirationService: inspSvc,
+      skipEarlyImages: true,
+      upstreamProcessState: {
+        targetCardId: "ppt-1",
+        hasBoundLibraryDesignSystem: false,
+        dismissedRoles: ["moodboard"],
+        hasAnyProcessNodes: true,
+        hasAnyUserModification: true,
+        insight: {
+          nodeId: "ins-1",
+          role: "insight",
+          title: "核心洞察",
+          markdown: "# 核心洞察\n- 强调工业标准与人的尺度",
+          lockedByUser: false,
+          currentHash: "h-ins",
+          aiSyncedHash: "h-ins",
+        },
+        designSpec: {
+          nodeId: "ds-1",
+          role: "design-spec",
+          title: "视觉规范",
+          markdown: "# Deck DESIGN.md\n:root { --accent: #1D4ED8; }",
+          lockedByUser: true,
+          currentHash: "h-ds-edited",
+          aiSyncedHash: "h-ds-old",
+        },
+        blueprint: {
+          nodeId: "bp-1",
+          role: "blueprint",
+          title: "演示架构蓝图",
+          markdown: preservedBlueprintMd,
+          lockedByUser: false,
+          currentHash: "h-bp",
+          aiSyncedHash: "h-bp",
+        },
+      },
+      enableOutlineInTests: true,
+    });
+
+    expect(outlineSpy).not.toHaveBeenCalled();
+    expect(res.slideOutline?.slides.map((s) => s.title)).toEqual([
+      "保留的封面标题",
+      "包豪斯三层教学",
+      "结语与行动",
+    ]);
+    expect(res.deckDesignSystem?.markdown).toContain("--accent: #1D4ED8");
+    expect(res.promptContextBlock).toContain("强调工业标准与人的尺度");
+    expect(res.earlyImageSpecs).toEqual([]);
+  });
+
+  it("builds ODB-standard Deck DESIGN.md that parses into real colors, typography, and spacing tokens", () => {
+    const md = buildFallbackDeckDesignMarkdown({
+      title: "自我介绍｜认识我",
+      aesthetic: "当代编辑社论",
+      tone: "light",
+      anchorItems: [makeItem("slides:pin:a1", "封面", "社论封面", "当代编辑社论")],
+    });
+    expect(md).toContain(":root {");
+    expect(md).toContain("--accent: #C83E2B;");
+    const { parsed } = auditDesignSystemMarkdown(md);
+    expect(parsed.colors.light.background).toBe("#FAF8F4");
+    expect(parsed.colors.light.primary).toBe("#C83E2B");
+    expect(parsed.colors.dark.background).toBe("#121110");
+    expect(parsed.typography["display-xl"]?.fontFamily).toBe("Playfair Display");
+    expect(parsed.typography["body-md"]?.fontSize).toBe("18px");
+    expect(parsed.spacing["stage-margin-x"]).toBe("64px");
+    expect(parsed.materials.archetype).toBe("editorial-magazine");
+  });
+
+  it("forces moodboard emission when design-spec is planned without bound DS even if outline omits moodboard", async () => {
+    const inspSvc = makeMockInspirationService();
+    const emittedRoles: string[] = [];
+    const outlineJson = JSON.stringify({
+      mode: "balanced",
+      storyline: "认识我：十年产品与工程实践",
+      titleGrammar: "claim",
+      canvasMilestones: ["design-spec", "blueprint"],
+      visualDirection: {
+        deckAesthetic: "当代编辑社论",
+        tone: "light",
+        aesthetic: "当代编辑社论",
+        iconFamily: "lucide",
+      },
+      slides: [
+        { role: "cover", archetype: "mono-statement", rhythm: "anchor", title: "你好，我是林舟", coreMessage: "十年产品设计", visualAnchor: "大图封面", items: [], image: "warm studio desk" },
+        { role: "problem", archetype: "split-editorial", rhythm: "dense", title: "核心经历", coreMessage: "三段关键跃迁", visualAnchor: "时间线", items: [{ label: "2024", detail: "负责核心产品" }], image: "" },
+        { role: "metrics", archetype: "kpi-hero-trio", rhythm: "dense", title: "代表成果", coreMessage: "三项交付里程碑", visualAnchor: "指标卡", items: [{ label: "转化", detail: "提升" }], image: "" },
+        { role: "closing", archetype: "closing-action", rhythm: "anchor", title: "期待合作", coreMessage: "欢迎交流", visualAnchor: "结语", items: [], image: "" },
+      ],
+    });
+    const runtime = {
+      async *run() {
+        yield { type: "text", text: outlineJson };
+        yield { type: "done", text: outlineJson };
+      },
+    };
+    const res = await preparePresentationDeckContext({
+      runtime: runtime as unknown as AgentRuntime,
+      runModel: { provider: "openai", id: "gpt-5", apiKey: "test" } as AgentRunModel,
+      botId: "chief",
+      spaceId: "space-1",
+      userId: "user-1",
+      title: "自我介绍",
+      prompt: "生成一个自我介绍 PPT",
+      inspirationService: inspSvc,
+      skipEarlyImages: true,
+      enableOutlineInTests: true,
+      onProcessMilestone: async (m) => {
+        emittedRoles.push(m.role);
+        return { nodeId: `node-${m.role}` };
+      },
+    });
+    expect(emittedRoles).toContain("moodboard");
+    expect(emittedRoles).toContain("design-spec");
+    expect(res.slideOutlineBlock).not.toContain("配图：warm studio desk");
+  });
+
+  it("omits raw image hints in formatSlideOutlineBlock when allowImageGeneration is false", () => {
+    const block = formatSlideOutlineBlock(
+      {
+        mode: "balanced",
+        storyline: "story",
+        titleGrammar: "topic",
+        slides: [
+          {
+            role: "cover",
+            archetype: "mono-statement",
+            rhythm: "anchor",
+            title: "Cover",
+            coreMessage: "Hook",
+            items: [],
+            image: "editorial studio desk",
+          },
+        ],
+        repairs: [],
+      },
+      { allowImageGeneration: false },
+    );
+    expect(block).not.toContain("配图：editorial studio desk");
+    expect(block).toContain("严禁插入任何外部 URL");
+  });
+});

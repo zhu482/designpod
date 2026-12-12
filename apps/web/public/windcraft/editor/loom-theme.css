@@ -325,6 +325,10 @@ html.loom-web-unified:not([data-loom-theme="dark"]) {
   --doop-canvas: #ffffff;
 }
 
+html.loom-web-unified[data-loom-fixed-frame="1"]:not([data-loom-theme="dark"]) {
+  --doop-canvas: #f5f5f7;
+}
+
 html.loom-web-unified #root > .flex > .flex {
   background-image: none !important;
 }
@@ -337,11 +341,24 @@ html.loom-web-unified .frame {
   border-radius: 0 !important;
 }
 
-html.loom-web-unified[data-loom-vp="1280"] .frame,
-html.loom-web-unified[data-loom-vp="fill"] .frame,
-html.loom-web-unified:not([data-loom-vp]) .frame {
+html.loom-web-unified[data-loom-vp="1280"]:not([data-loom-fixed-frame="1"]) .frame,
+html.loom-web-unified[data-loom-vp="fill"]:not([data-loom-fixed-frame="1"]) .frame,
+html.loom-web-unified:not([data-loom-vp]):not([data-loom-fixed-frame="1"]) .frame {
   box-shadow: none !important;
   border: 0 !important;
+}
+
+html.loom-web-unified[data-loom-fixed-frame="1"] .frame {
+  border-radius: 6px !important;
+  box-shadow: 0 6px 24px rgba(20, 21, 24, 0.07), 0 0 0 1px var(--doop-line) !important;
+}
+
+html.loom-web-unified[data-loom-fixed-frame="1"][data-loom-theme="dark"] .frame {
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
+}
+
+html.loom-web-unified[data-loom-fixed-frame="1"] #frame {
+  border-radius: 6px !important;
 }
 
 html.loom-web-unified[data-loom-vp="768"] .frame,

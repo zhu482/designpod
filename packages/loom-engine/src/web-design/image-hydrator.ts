@@ -22,11 +22,29 @@ export type LoomImageSafeZone =
 
 export type LoomImageRole = "subject" | "atmosphere";
 
+export type LoomImageTreatment =
+  | "seamless-bleed"
+  | "cutout"
+  | "layered-depth"
+  | "editorial-shape"
+  | "illustrated-plate";
+
+export function isLoomImageTreatment(value: unknown): value is LoomImageTreatment {
+  return (
+    value === "seamless-bleed" ||
+    value === "cutout" ||
+    value === "layered-depth" ||
+    value === "editorial-shape" ||
+    value === "illustrated-plate"
+  );
+}
+
 export interface LoomImageSlotRequest {
   readonly prompt: string;
   readonly aspectRatio: string;
   readonly safeZone?: LoomImageSafeZone;
   readonly role?: LoomImageRole;
+  readonly treatment?: LoomImageTreatment;
   readonly cutout: boolean;
   readonly bgHex?: string;
   readonly index: number;
@@ -92,7 +110,9 @@ export function buildArtDirectedImagePrompt(input: {
   rawPrompt: string;
   safeZone?: LoomImageSafeZone;
   role?: LoomImageRole;
+  treatment?: LoomImageTreatment;
   cutout?: boolean;
+  nativeTransparent?: boolean;
   bgHex?: string;
   designSystemText?: string;
   styleAnchor?: string;
@@ -111,15 +131,39 @@ export function buildArtDirectedImagePrompt(input: {
       0.35
     : ground.isDark;
   const parts: string[] = [input.rawPrompt.trim()];
+  const isTransparentTreatment =
+    input.cutout || input.treatment === "cutout" || input.treatment === "layered-depth";
   const effectiveSafeZone =
     input.safeZone ?? (input.role === "atmosphere" ? "atmosphere-backdrop" : undefined);
 
-  if (effectiveSafeZone && SAFE_ZONE_GUIDANCE[effectiveSafeZone]) {
+  if (effectiveSafeZone && SAFE_ZONE_GUIDANCE[effectiveSafeZone] && !isTransparentTreatment) {
     parts.push(SAFE_ZONE_GUIDANCE[effectiveSafeZone]);
   }
-  if (input.cutout) {
+  if (isTransparentTreatment && input.nativeTransparent) {
     parts.push(
-      "Isolated subject with clean silhouette on a pure solid background suitable for transparent cutout overlay; zero ground clutter or cut-off edges.",
+      "Transparent background PNG (true RGBA alpha=0 transparent background): isolated primary subject with crisp, complete silhouette floating freely with generous breathing margin, zero backdrop box, zero ground rectangle, zero checkerboard pattern, zero baked-in drop shadow, and zero cut-off edges so it can overlay cleanly above slide typography and graphic layers.",
+    );
+  } else if (isTransparentTreatment) {
+    // Opaque image models (e.g. Grok/Flux/Qwen) hallucinate ugly grey-and-white Photoshop
+    // checkerboards if prompted for "transparent PNG"! Instead, lock a 100% uniform solid studio
+    // backdrop matching the exact slide ground hex so CSS blend/feather masks melt it invisibly.
+    const solidHex = effectiveGroundHex || (effectiveIsDark ? "#090D16" : "#FAF8F4");
+    parts.push(
+      `Isolated museum-grade studio object photographed cleanly against a 100% pure uniform flat solid background (${solidHex} seamless studio paper/sweep — strictly NO checkerboard pattern, NO transparency grid, NO borders, NO floor horizon line, NO background props, generous clean margin around the complete silhouette).`,
+    );
+  } else if (input.treatment === "seamless-bleed") {
+    const hexNote = effectiveGroundHex ? ` exact hex ${effectiveGroundHex}` : " the slide ground tone";
+    parts.push(
+      `Seamless background-melted framing: subject emerges organically out of solid${hexNote} studio ground with smooth edge vignette falloff fading invisibly into${hexNote} toward the typography zone — zero rectangular frame, zero border, zero harsh horizon cut.`,
+    );
+  } else if (input.treatment === "illustrated-plate") {
+    const hexNote = effectiveGroundHex ? ` exact ground hex ${effectiveGroundHex}` : " the slide background tone";
+    parts.push(
+      `Editorial lithograph / fine museum-catalog graphic plate harmonized directly onto${hexNote} (${effectiveIsDark ? "delicate warm metallic/chalk linework and muted tonal washes on deep matte ground" : "refined monochrome ink engraving and restrained accent wash on warm archival paper"}): clean edge falloff, zero rectangular borders, zero embedded labels, captions, or letters inside the artwork (crisp editable labels will be overlaid in HTML).`,
+    );
+  } else if (input.treatment === "editorial-shape") {
+    parts.push(
+      `Editorial gallery plate framed with balanced negative-space breathing room around the focal subject so architectural non-rectangular crops (arch, capsule, chamfered cut, or split diptych) showcase the subject cleanly without clipping.${effectiveGroundHex ? ` Harmonize ambient shadow tones with ${effectiveGroundHex}.` : ""}`,
     );
   } else if (effectiveGroundHex) {
     parts.push(
@@ -177,13 +221,21 @@ export async function hydrateLoomImagesInHtml(
     const role: LoomImageRole | undefined =
       rawRole === "atmosphere" || rawRole === "subject" ? rawRole : undefined;
     const safeZone = rawSafe && rawSafe in SAFE_ZONE_GUIDANCE ? rawSafe : undefined;
-    const cutout = extractAttr(attrs, "data-loom-cutout") === "true";
+    const rawTreatment = extractAttr(attrs, "data-loom-treatment");
+    const treatment: LoomImageTreatment | undefined = isLoomImageTreatment(rawTreatment)
+      ? rawTreatment
+      : undefined;
+    const cutout =
+      extractAttr(attrs, "data-loom-cutout") === "true" ||
+      treatment === "cutout" ||
+      treatment === "layered-depth";
     const bgHex = extractAttr(attrs, "data-loom-bg-hex") ?? undefined;
 
     const enrichedPrompt = buildArtDirectedImagePrompt({
       rawPrompt,
       safeZone,
       role,
+      treatment,
       cutout,
       bgHex,
       designSystemText: options?.designSystemText,
@@ -198,6 +250,7 @@ export async function hydrateLoomImagesInHtml(
         aspectRatio,
         safeZone,
         role,
+        ...(treatment ? { treatment } : {}),
         cutout,
         ...(bgHex ? { bgHex } : {}),
         index: slots.length,

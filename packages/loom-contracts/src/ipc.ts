@@ -914,17 +914,53 @@ export interface LoomFigmaImportInput {
   readonly filename: string;
   readonly base64: string;
   readonly notes?: string | undefined;
+  readonly source?: "offline-fig" | "clipboard" | undefined;
+  readonly clipboardMeta?: Record<string, unknown> | undefined;
+  readonly fallbackThumbnailBase64?: string | undefined;
 }
 
 export interface LoomFigmaImportResult {
   readonly snapshotDir: string;
   readonly contextPath: string;
+  readonly designSystemPath?: string | undefined;
+  readonly previewHtmlPath?: string | undefined;
+  readonly frameSize?: { readonly width: number; readonly height: number } | undefined;
+  readonly designSystemMarkdown?: string | undefined;
+  readonly source?: "offline-fig" | "clipboard" | "figma-url" | undefined;
   readonly thumbnailPath?: string | undefined;
   readonly thumbnailBase64?: string | undefined;
   readonly label: string;
   readonly files: readonly string[];
   readonly inventory: LoomFigmaInventory;
   readonly suggestedPrompt: string;
+  /** `official-rest-svg`: rendered by Figma's REST API; `offline-kiwi`: decoded locally. */
+  readonly renderMode?: LoomFigmaRenderMode | undefined;
+  /** Why an official render was skipped and the local decoder was used instead. */
+  readonly fallbackReason?: string | undefined;
+  /** Figma source identifiers persisted so cards can re-sync latest edits in place. */
+  readonly figmaFileKey?: string | undefined;
+  readonly figmaNodeId?: string | undefined;
+  readonly figmaLastModified?: string | undefined;
+  readonly figmaUrl?: string | undefined;
+}
+
+export type LoomFigmaRenderMode = "official-rest-svg" | "offline-kiwi";
+
+export interface LoomFigmaTokenStatus {
+  readonly configured: boolean;
+  /** `env` when the token comes from the server's FIGMA_API_KEY rather than this user. */
+  readonly origin?: "user" | "env" | undefined;
+  readonly accountLabel?: string | undefined;
+  readonly maskedToken?: string | undefined;
+  readonly configuredAt?: string | undefined;
+}
+
+export interface LoomFigmaUrlImportInput {
+  readonly agentId: string;
+  readonly url: string;
+  readonly notes?: string | undefined;
+  /** When true, skips the local render cache and fetches the freshest render from Figma. */
+  readonly bypassCache?: boolean | undefined;
 }
 
 export type LoomLocalModelServerId = "ollama-local" | "lm-studio" | "vllm-local";

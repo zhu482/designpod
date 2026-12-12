@@ -245,13 +245,14 @@ async function findPersonalSkillName(prisma: PrismaClient, owner: SkillOwner, na
   return findSkillByName(mergeBuiltinSkills<SkillKey>(builtinAgentSkillRecords(), rows), name);
 }
 
-const BUILTIN_SKILL_REF_DIRS: Readonly<Record<string, string>> = {
-  "ODB Web Design": "skills/loom-web-design/references",
-  "ODB UI Craft": "skills/loom-web-design/references",
-  "ODB Motion Craft": "skills/loom-web-design/references",
-  "ODB SVG Craft": "skills/loom-web-design/references",
-  "ODB Design Review": "skills/loom-web-review/references",
-  "ODB Web QA": "skills/loom-web-review/references",
+const BUILTIN_SKILL_REF_DIRS: Readonly<Record<string, readonly string[]>> = {
+  "ODB Web Design": ["skills/loom-web-design/references"],
+  "ODB UI Craft": ["skills/loom-web-design/references"],
+  "ODB Motion Craft": ["skills/loom-web-design/references"],
+  "ODB SVG Craft": ["skills/loom-web-design/references"],
+  "ODB Design Review": ["skills/loom-web-review/references"],
+  "ODB Web QA": ["skills/loom-web-review/references"],
+  "ODB Slides": ["skills/loom-slides-design/references", "skills/loom-slides-review/references"],
 };
 
 const builtinSkillFilesCache = new Map<string, Record<string, string>>();
@@ -274,24 +275,26 @@ function resolveRepoRootForBuiltinRefs(): string | undefined {
 
 /** Loads on-demand `references/*.md` files bundled with a built-in ODB skill so `skill_read({ name, file })` works out of the box. */
 export function loadBuiltinSkillReferenceFiles(skillName: string): Record<string, string> {
-  const relDir = BUILTIN_SKILL_REF_DIRS[skillName];
-  if (!relDir) return {};
+  const relDirs = BUILTIN_SKILL_REF_DIRS[skillName];
+  if (!relDirs) return {};
   const cached = builtinSkillFilesCache.get(skillName);
   if (cached) return cached;
   const repoRoot = resolveRepoRootForBuiltinRefs();
   if (!repoRoot) return {};
-  const absDir = join(repoRoot, relDir);
-  if (!existsSync(absDir)) return {};
   const files: Record<string, string> = {};
-  try {
-    for (const entry of readdirSync(absDir, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const key = `references/${entry.name}`;
-      files[key] = readFileSync(join(absDir, entry.name), "utf8");
+  for (const relDir of relDirs) {
+    const absDir = join(repoRoot, relDir);
+    if (!existsSync(absDir)) continue;
+    try {
+      for (const entry of readdirSync(absDir, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+        files[`references/${entry.name}`] = readFileSync(join(absDir, entry.name), "utf8");
+      }
+    } catch {
+      // A missing or unreadable reference directory only drops that directory's files.
     }
-  } catch {
-    return {};
   }
+  if (Object.keys(files).length === 0) return {};
   builtinSkillFilesCache.set(skillName, files);
   return files;
 }
@@ -344,9 +347,7 @@ export async function skillReadFromTool(
       });
   const skill = builtin ?? (row && toRecord(row));
   if (!skill) return { error: "Skill not found." };
-  const files = builtin
-    ? loadBuiltinSkillReferenceFiles(builtin.name)
-    : skillFiles(row?.files);
+  const files = builtin ? loadBuiltinSkillReferenceFiles(builtin.name) : skillFiles(row?.files);
   const paths = Object.keys(files).sort();
   const wanted = input.file?.trim().replace(/^\.\//, "");
   if (wanted) {

@@ -193,3 +193,49 @@ describe("connected apps that need reconnecting", () => {
     expect(stored[0]?.blocks[0]).toMatchObject({ status: "pending" });
   });
 });
+
+describe("curated catalog fallback", () => {
+  it("creates an inline app_connect card for an unconnected curated app like MasterGo", async () => {
+    const f = fixture([]);
+    const result = await connectApp(
+      f.deps,
+      f.providers,
+      f.context,
+      f.target,
+      "mastergo",
+      "curated-1",
+    );
+    expect(result).toMatchObject({ status: "pending" });
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.blocks[0]).toMatchObject({
+      kind: "app_connect",
+      connectorId: "curated-cli",
+      provider: "mastergo",
+      name: "MasterGo",
+      connectMode: "local_cli",
+      cliAppId: "mastergo",
+      status: "pending",
+    });
+  });
+
+  it("creates a remote MCP card for Mobbin when not yet connected", async () => {
+    const f = fixture([]);
+    const result = await connectApp(
+      f.deps,
+      f.providers,
+      f.context,
+      f.target,
+      "Mobbin",
+      "curated-2",
+    );
+    expect(result).toMatchObject({ status: "pending" });
+    expect(stored[0]?.blocks[0]).toMatchObject({
+      kind: "app_connect",
+      connectorId: "curated-mcp",
+      provider: "mobbin",
+      connectMode: "remote_mcp_oauth",
+      endpoint: "https://api.mobbin.com/mcp",
+      status: "pending",
+    });
+  });
+});

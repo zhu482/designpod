@@ -792,6 +792,8 @@ async function runAcpTurn(
       (!seesImages || !request.currentTurnImages || request.currentTurnImages.length === 0)
     ) {
       let streamedAny = false;
+      let thinkingActive = false;
+      let lastActivityPushAt = 0;
       const text = (
         await descriptor.runZeroToolOneShot({
           prompt: request.prompt,
@@ -801,13 +803,29 @@ async function runAcpTurn(
           cwd,
           env: baseCliEnv,
           signal,
+          onActivity: () => {
+            const now = Date.now();
+            if (!streamedAny && (!thinkingActive || now - lastActivityPushAt >= 2_000)) {
+              thinkingActive = true;
+              lastActivityPushAt = now;
+              push({ type: "thinking", active: true });
+            }
+          },
           onDelta: (delta) => {
             if (!delta) return;
+            if (thinkingActive) {
+              thinkingActive = false;
+              push({ type: "thinking", active: false });
+            }
             streamedAny = true;
             push({ type: "text", text: delta });
           },
         })
       ).trim();
+      if (thinkingActive) {
+        thinkingActive = false;
+        push({ type: "thinking", active: false });
+      }
       if (text && !streamedAny) {
         push({ type: "text", text });
       }

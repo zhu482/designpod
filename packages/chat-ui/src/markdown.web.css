@@ -518,6 +518,286 @@
   object-fit: contain;
 }
 
+/* ── Minimal borderless architecture/flow diagram SVG ── */
+.rk-chat-markdown-diagram-wrap {
+  margin: 0.75rem 0;
+}
+
+.rk-chat-markdown-diagram-stage {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0 0.25rem;
+  border-radius: 0.75rem;
+  background: transparent;
+}
+
+[data-theme="dark"] .rk-chat-markdown-diagram-stage,
+.dark .rk-chat-markdown-diagram-stage {
+  padding: 1rem 0.85rem 0.85rem;
+  background: #f8f8f7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.rk-chat-markdown-diagram-hover-bar {
+  position: absolute;
+  top: -0.35rem;
+  right: 0.25rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 21, 24, 0.08);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(20, 21, 24, 0.08);
+  opacity: 0;
+  transform: translateY(-2px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.rk-chat-markdown-diagram-stage:hover .rk-chat-markdown-diagram-hover-bar,
+.rk-chat-markdown-diagram-stage:focus-within .rk-chat-markdown-diagram-hover-bar {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.rk-chat-markdown-diagram-zoom-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+}
+
+.rk-chat-markdown .rk-chat-markdown-diagram-img {
+  display: block;
+  margin: 0 auto;
+  border-radius: 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 560px;
+  height: auto;
+  object-fit: contain;
+}
+
+/* ── Unified Diagram Lightbox (1:1 visual parity with MediaLightbox + zoom/pan) ── */
+.rk-chat-diagram-lb-topbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.25rem;
+}
+
+.rk-chat-diagram-lb-title-wrap {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rk-chat-diagram-lb-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.rk-chat-diagram-lb-subtitle {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.rk-chat-diagram-lb-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rk-chat-diagram-lb-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 500;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.rk-chat-diagram-lb-pill:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.rk-chat-diagram-lb-pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rk-chat-diagram-lb-pill-primary {
+  border-color: rgba(255, 255, 255, 0.9);
+  background: #ffffff;
+  color: #18181b;
+}
+
+.rk-chat-diagram-lb-pill-primary:hover {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.rk-chat-diagram-lb-close {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.rk-chat-diagram-lb-close:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.rk-chat-diagram-lb-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+  cursor: zoom-in;
+  user-select: none;
+  touch-action: none;
+}
+
+.rk-chat-diagram-lb-stage[data-zoomed="true"] {
+  cursor: grab;
+}
+
+.rk-chat-diagram-lb-stage[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.rk-chat-diagram-lb-paper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  max-width: 100%;
+  max-height: 100%;
+  transform-origin: center center;
+  transition: transform 0.08s ease-out;
+  will-change: transform;
+}
+
+.rk-chat-diagram-lb-stage[data-dragging="true"] .rk-chat-diagram-lb-paper {
+  transition: none;
+}
+
+.rk-chat-diagram-lb-img {
+  display: block;
+  max-width: min(90vw, 72rem);
+  max-height: min(74vh, 46rem);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.rk-chat-diagram-lb-footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+}
+
+.rk-chat-diagram-lb-zoom-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(20, 21, 24, 0.68);
+  backdrop-filter: blur(12px);
+}
+
+.rk-chat-diagram-lb-zoom-btn,
+.rk-chat-diagram-lb-zoom-readout,
+.rk-chat-diagram-lb-zoom-fit {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  height: 1.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.rk-chat-diagram-lb-zoom-btn {
+  width: 1.75rem;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.rk-chat-diagram-lb-zoom-readout {
+  min-width: 3.1rem;
+  padding: 0 0.4rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-chat-diagram-lb-zoom-fit {
+  padding: 0 0.6rem;
+}
+
+.rk-chat-diagram-lb-zoom-btn:hover,
+.rk-chat-diagram-lb-zoom-readout:hover,
+.rk-chat-diagram-lb-zoom-fit:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.rk-chat-diagram-lb-zoom-sep {
+  width: 1px;
+  height: 0.9rem;
+  background: rgba(255, 255, 255, 0.16);
+  margin: 0 0.15rem;
+}
+
 .rk-chat-markdown blockquote {
   border-left: 3px solid var(--faint-foreground);
   padding-left: 0.85em;

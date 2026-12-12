@@ -5,14 +5,23 @@ export function isPresentationFilePath(filePath: string): boolean {
   if (!/\.html?$/i.test(normalized)) return false;
   if (normalized.startsWith("outputs/presentations/")) return true;
   const leaf = normalized.split("/").at(-1) ?? "";
-  return leaf.startsWith("canvas-ppt-") || leaf.endsWith(".deck.html") || leaf.endsWith(".slides.html");
+  return (
+    leaf.startsWith("canvas-ppt-") || leaf.endsWith(".deck.html") || leaf.endsWith(".slides.html")
+  );
 }
 
 export function presentationDisplayName(filePath: string, locale?: string | null): string {
   const leaf = filePath.replace(/\\/g, "/").split("/").filter(Boolean).at(-1) ?? filePath;
   const cleaned = leaf.replace(/^\d{10,14}[-_]+/, "");
-  const stem = cleaned.replace(/\.(deck|slides|ppt)\.html?$/i, "").replace(/\.html?$/i, "").trim();
-  if (!stem || /^(?:canvas-)?(?:ppt|basic-page)-[a-z0-9_-]+$/i.test(stem) || stem === "未命名演示") {
+  const stem = cleaned
+    .replace(/\.(deck|slides|ppt)\.html?$/i, "")
+    .replace(/\.html?$/i, "")
+    .trim();
+  if (
+    !stem ||
+    /^(?:canvas-)?(?:ppt|basic-page)-[a-z0-9_-]+$/i.test(stem) ||
+    stem === "未命名演示"
+  ) {
     return pickLocaleText(locale, "演示文稿", "Presentation");
   }
   return stem;
@@ -30,36 +39,38 @@ export interface LoomPresentationSavedDetail {
 
 export function dispatchPresentationSaved(detail: LoomPresentationSavedDetail): void {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent<LoomPresentationSavedDetail>(LOOM_PRESENTATION_SAVED_EVENT, { detail }));
+  window.dispatchEvent(
+    new CustomEvent<LoomPresentationSavedDetail>(LOOM_PRESENTATION_SAVED_EVENT, { detail }),
+  );
 }
 
-export const DEFAULT_BLANK_SLIDE_BODY = `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;background-color:#ffffff;color:#0f172a;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:0.1em;color:#94a3b8;">
-    <span>LOOM STUDIO</span>
+export const DEFAULT_BLANK_SLIDE_BODY = `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <div style="display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;letter-spacing:0.1em;color:#525866;">
+    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:#141518;"></span>LOOM STUDIO</span>
     <span>16 : 9</span>
   </div>
   <div style="max-width:860px;">
-    <h2 style="margin:0;font-size:52px;font-weight:700;line-height:1.16;letter-spacing:-0.02em;color:#0f172a;">在这里输入本页主标题</h2>
-    <p style="margin:18px 0 0;font-size:21px;line-height:1.6;color:#64748b;">双击文字即可直接改稿，右侧面板支持字体、配色、间距与对齐精细调节。</p>
+    <h2 data-slide-fg="1" style="margin:0;font-size:44px;font-weight:700;line-height:1.16;letter-spacing:-0.02em;color:#141518;">本页核心观点标题</h2>
+    <p data-slide-muted="1" style="margin:20px 0 0;font-size:22px;line-height:1.55;color:#525866;">双击文字直接改稿，或在右侧微调排版与配色；选中区块可交由 AI 精修。</p>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;font-size:14px;color:#64748b;">
-    <span style="width:7px;height:7px;border-radius:999px;background-color:#111827;"></span>
-    <span>点选任意模块可发送给左侧 AI 定向精修</span>
+  <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
+    <span>Open DesignBot · 空白页</span>
+    <span>1280 × 720</span>
   </div>
 </div>`;
 
-export const DEFAULT_BLANK_SLIDE_BODY_EN = `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;background-color:#ffffff;color:#0f172a;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-  <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;letter-spacing:0.1em;color:#94a3b8;">
-    <span>LOOM STUDIO</span>
+export const DEFAULT_BLANK_SLIDE_BODY_EN = `<div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+  <div style="display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;letter-spacing:0.1em;color:#525866;">
+    <span style="display:inline-flex;align-items:center;gap:12px;"><span data-slide-accent="1" style="display:inline-block;width:24px;height:2px;background-color:#141518;"></span>LOOM STUDIO</span>
     <span>16 : 9</span>
   </div>
   <div style="max-width:860px;">
-    <h2 style="margin:0;font-size:52px;font-weight:700;line-height:1.16;letter-spacing:-0.02em;color:#0f172a;">Enter slide headline here</h2>
-    <p style="margin:18px 0 0;font-size:21px;line-height:1.6;color:#64748b;">Double-click any text to edit directly. Use the right panel for typography, colors, spacing, and alignment.</p>
+    <h2 data-slide-fg="1" style="margin:0;font-size:44px;font-weight:700;line-height:1.16;letter-spacing:-0.02em;color:#141518;">State the core takeaway here</h2>
+    <p data-slide-muted="1" style="margin:20px 0 0;font-size:22px;line-height:1.55;color:#525866;">Double-click text to edit directly, or select any block to refine with AI.</p>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;font-size:14px;color:#64748b;">
-    <span style="width:7px;height:7px;border-radius:999px;background-color:#111827;"></span>
-    <span>Select any block to send to AI on the left for targeted refinement</span>
+  <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
+    <span>Open DesignBot · Blank Slide</span>
+    <span>1280 × 720</span>
   </div>
 </div>`;
 
@@ -98,7 +109,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML = `<!DOCTYPE html>
       height: 720px;
       flex: none;
       overflow: hidden;
-      background: #ffffff;
+      background: #fafaf8;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
       transform-origin: center center;
     }
@@ -115,7 +126,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML = `<!DOCTYPE html>
       gap: 6px;
       padding: 5px 8px;
       border-radius: 9999px;
-      background: rgba(24, 24, 27, 0.78);
+      background: rgba(20, 21, 24, 0.78);
       color: #ffffff;
       font-size: 12px;
       backdrop-filter: blur(10px);
@@ -136,55 +147,82 @@ export const DEFAULT_NEW_PRESENTATION_HTML = `<!DOCTYPE html>
 </head>
 <body>
   <main class="loom-deck-stage">
-    <section class="loom-slide is-active" data-loom-slide="1" data-slide-id="slide-1" data-slide-title="封面页">
-      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;background-color:#ffffff;color:#0f172a;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+    <section class="loom-slide is-active" data-loom-slide="1" data-slide-id="slide-1" data-slide-title="封面页" data-slide-role="cover" data-slide-archetype="mono-statement" data-slide-rhythm="anchor" data-speaker-notes="开场简要说明这份演示的主题、对象以及接下来将展示的三个核心能力。">
+      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
         <div style="display:flex;align-items:center;justify-content:space-between;">
-          <span data-slide-accent="1" style="display:inline-flex;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:0.06em;background-color:#111827;color:#ffffff;">PRESENTATION</span>
-          <span data-slide-muted="1" style="font-size:13px;font-weight:500;color:#64748b;">01 / 03</span>
+          <div style="display:inline-flex;align-items:center;gap:14px;">
+            <span data-slide-accent="1" style="display:inline-block;width:32px;height:3px;background-color:#1d4ed8;"></span>
+            <span data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">LOOM DECK</span>
+          </div>
+          <span data-slide-muted="1" style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#525866;">01 / 03</span>
         </div>
-        <div style="max-width:920px;">
-          <h1 data-slide-fg="1" style="margin:0;font-size:60px;font-weight:700;line-height:1.14;letter-spacing:-0.025em;color:#0f172a;">让想法从画布生长为专业演示文稿</h1>
-          <p data-slide-muted="1" style="margin:22px 0 0;font-size:22px;line-height:1.6;max-width:760px;color:#64748b;">点击左侧页面切换并排序，直接在画布里双击改字、插入图形与区块，或选中模块发给 AI 定向精修。</p>
+        <div style="max-width:940px;">
+          <h1 data-slide-fg="1" style="margin:0;font-size:60px;font-weight:700;line-height:1.12;letter-spacing:-0.025em;color:#141518;">让想法从画布生长为专业演示文稿</h1>
+          <p data-slide-muted="1" style="margin:24px 0 0;font-size:22px;line-height:1.55;max-width:740px;color:#525866;">点击左侧页面切换并排序，画布内双击改字，或选中区块交由 AI 定向精修。</p>
         </div>
-        <div data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:20px;font-size:14px;color:#64748b;">
-          <span>16 : 9 宽屏演示文稿</span>
-          <span>按方向键或空格快速翻页</span>
+        <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
+          <span>16 : 9 · 1280 × 720</span>
+          <span>方向键 / 空格翻页</span>
         </div>
       </div>
     </section>
 
-    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-2" data-slide-title="核心亮点">
-      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;background-color:#ffffff;color:#0f172a;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-2" data-slide-title="核心亮点" data-slide-role="argument" data-slide-archetype="compare-columns" data-slide-rhythm="dense" data-speaker-notes="重点介绍三项优势：锁定 16:9 舞台、版式与 AI 协同编排、PDF 与可编辑 PPTX 无损交付。">
+      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
         <div>
-          <div data-slide-accent-text="1" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:#111827;">01 · 核心能力</div>
-          <h2 data-slide-fg="1" style="margin:12px 0 0;font-size:44px;font-weight:700;line-height:1.18;letter-spacing:-0.02em;color:#0f172a;">所见即所得，同时保留 AI 原生上限</h2>
+          <div data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">01 · 核心能力</div>
+          <h2 data-slide-fg="1" style="margin:12px 0 0;font-size:44px;font-weight:700;line-height:1.16;letter-spacing:-0.02em;color:#141518;">所见即所得，同时保留 AI 原生上限</h2>
         </div>
-        <div style="display:flex;gap:24px;">
-          <div data-slide-card="1" style="flex:1;padding:30px 26px;border-radius:16px;border:1px solid #e2e8f0;background-color:#f8fafc;">
-            <div data-slide-muted="1" style="font-size:13px;font-weight:600;color:#64748b;">01</div>
-            <h3 data-slide-fg="1" style="margin:14px 0 8px;font-size:21px;font-weight:600;color:#0f172a;">16:9 锁定比例舞台</h3>
-            <p data-slide-muted="1" style="margin:0;font-size:15px;line-height:1.65;color:#64748b;">无论左右侧栏如何收放，画布始终保持 1280×720 等比清晰排版。</p>
+        <div style="display:flex;gap:32px;flex:1;align-items:stretch;margin:36px 0 28px;">
+          <div data-slide-card="1" style="flex:1;padding:30px 28px;border-top:3px solid #1d4ed8;background-color:#f1f2f4;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div data-slide-accent-text="1" style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#1d4ed8;">01</div>
+              <h3 data-slide-fg="1" style="margin:16px 0 12px;font-size:22px;font-weight:700;line-height:1.3;color:#141518;">16:9 锁定比例舞台</h3>
+              <p data-slide-muted="1" style="margin:0;font-size:16px;line-height:1.68;color:#525866;">无论侧栏如何收放，画布始终保持 1280×720 等比排版，演示导出一致。</p>
+            </div>
+            <div data-slide-muted="1" style="font-size:14px;font-weight:600;color:#525866;">安全边距 · 零裁剪</div>
           </div>
-          <div data-slide-card="1" style="flex:1;padding:30px 26px;border-radius:16px;border:1px solid #e2e8f0;background-color:#f8fafc;">
-            <div data-slide-muted="1" style="font-size:13px;font-weight:600;color:#64748b;">02</div>
-            <h3 data-slide-fg="1" style="margin:14px 0 8px;font-size:21px;font-weight:600;color:#0f172a;">版式与元素自由编排</h3>
-            <p data-slide-muted="1" style="margin:0;font-size:15px;line-height:1.65;color:#64748b;">支持多种专业版式起稿、拖拽调顺序，自由插入图形文字与区块。</p>
+          <div data-slide-card="1" style="flex:1;padding:30px 28px;border-top:3px solid #141518;background-color:#f1f2f4;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div data-slide-muted="1" style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#525866;">02</div>
+              <h3 data-slide-fg="1" style="margin:16px 0 12px;font-size:22px;font-weight:700;line-height:1.3;color:#141518;">版式与 AI 自由协同</h3>
+              <p data-slide-muted="1" style="margin:0;font-size:16px;line-height:1.68;color:#525866;">内置多种专业版式起稿、拖拽调序，也能选中局部交由 AI 精准改写。</p>
+            </div>
+            <div data-slide-muted="1" style="font-size:14px;font-weight:600;color:#525866;">结构清晰 · 局部可控</div>
           </div>
-          <div data-slide-card="1" style="flex:1;padding:30px 26px;border-radius:16px;border:1px solid #e2e8f0;background-color:#f8fafc;">
-            <div data-slide-muted="1" style="font-size:13px;font-weight:600;color:#64748b;">03</div>
-            <h3 data-slide-fg="1" style="margin:14px 0 8px;font-size:21px;font-weight:600;color:#0f172a;">PDF / PPTX 随时交付</h3>
-            <p data-slide-muted="1" style="margin:0;font-size:15px;line-height:1.65;color:#64748b;">自带演讲者视图，并支持导出高清 PDF 与可编辑 PPTX 文件。</p>
+          <div data-slide-card="1" style="flex:1;padding:30px 28px;border-top:3px solid #141518;background-color:#f1f2f4;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div data-slide-muted="1" style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#525866;">03</div>
+              <h3 data-slide-fg="1" style="margin:16px 0 12px;font-size:22px;font-weight:700;line-height:1.3;color:#141518;">PDF / PPTX 随时交付</h3>
+              <p data-slide-muted="1" style="margin:0;font-size:16px;line-height:1.68;color:#525866;">自带演讲者提词视图，一键导出高清 PDF 存档或可编辑原生 PPTX。</p>
+            </div>
+            <div data-slide-muted="1" style="font-size:14px;font-weight:600;color:#525866;">即插即讲 · 完整备注</div>
           </div>
         </div>
-        <div data-slide-muted="1" style="font-size:13px;color:#64748b;">Open DesignBot · 第 2 页</div>
+        <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
+          <span>Open DesignBot</span>
+          <span style="font-variant-numeric:tabular-nums;">02 / 03</span>
+        </div>
       </div>
     </section>
 
-    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-3" data-slide-title="准备开讲">
-      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background-color:#ffffff;color:#0f172a;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-        <span data-slide-accent="1" style="display:inline-flex;padding:7px 16px;border-radius:999px;font-size:12px;font-weight:600;background-color:#111827;color:#ffffff;">准备好了</span>
-        <h2 data-slide-fg="1" style="margin:24px 0 0;max-width:820px;font-size:50px;font-weight:700;line-height:1.18;letter-spacing:-0.02em;color:#0f172a;">点击右上角「演示」，即刻开讲</h2>
-        <p data-slide-muted="1" style="margin:16px 0 0;max-width:600px;font-size:18px;line-height:1.6;color:#64748b;">支持方向键与空格翻页、演讲者视图提词，所有修改实时同步回画布。</p>
+    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-3" data-slide-title="准备开讲" data-slide-role="closing" data-slide-archetype="closing-action" data-slide-rhythm="anchor" data-speaker-notes="收尾提醒观众当前已准备好进入正式演示，可按方向键翻页或在演讲者视图查看备注。">
+      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#141518;color:#fafaf8;font-family:Inter,'PingFang SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div style="display:inline-flex;align-items:center;gap:14px;">
+            <span style="display:inline-block;width:32px;height:3px;background-color:#60a5fa;"></span>
+            <span style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#60a5fa;">READY TO PRESENT</span>
+          </div>
+          <span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#a1a7b3;">03 / 03</span>
+        </div>
+        <div style="max-width:860px;">
+          <h2 style="margin:0;font-size:60px;font-weight:700;line-height:1.14;letter-spacing:-0.025em;color:#fafaf8;">点击右上角「演示」，即刻开讲</h2>
+          <p style="margin:24px 0 0;max-width:680px;font-size:22px;line-height:1.58;color:#a1a7b3;">支持方向键翻页与演讲者视图提词，每次微调都会实时同步回画布。</p>
+        </div>
+        <div data-slide-footer="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.16);padding-top:16px;font-size:14px;color:#a1a7b3;">
+          <span>Open DesignBot</span>
+          <span>Esc 退出演示</span>
+        </div>
       </div>
     </section>
   </main>
@@ -260,7 +298,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML_EN = `<!DOCTYPE html>
       height: 720px;
       flex: none;
       overflow: hidden;
-      background: #ffffff;
+      background: #fafaf8;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
       transform-origin: center center;
     }
@@ -277,7 +315,7 @@ export const DEFAULT_NEW_PRESENTATION_HTML_EN = `<!DOCTYPE html>
       gap: 6px;
       padding: 5px 8px;
       border-radius: 9999px;
-      background: rgba(24, 24, 27, 0.78);
+      background: rgba(20, 21, 24, 0.78);
       color: #ffffff;
       font-size: 12px;
       backdrop-filter: blur(10px);
@@ -298,55 +336,82 @@ export const DEFAULT_NEW_PRESENTATION_HTML_EN = `<!DOCTYPE html>
 </head>
 <body>
   <main class="loom-deck-stage">
-    <section class="loom-slide is-active" data-loom-slide="1" data-slide-id="slide-1" data-slide-title="Cover">
-      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;background-color:#ffffff;color:#0f172a;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+    <section class="loom-slide is-active" data-loom-slide="1" data-slide-id="slide-1" data-slide-title="Cover" data-slide-role="cover" data-slide-archetype="mono-statement" data-slide-rhythm="anchor" data-speaker-notes="Open by framing the deck objective, audience, and the three core workflow capabilities covered next.">
+      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
         <div style="display:flex;align-items:center;justify-content:space-between;">
-          <span data-slide-accent="1" style="display:inline-flex;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:0.06em;background-color:#111827;color:#ffffff;">PRESENTATION</span>
-          <span data-slide-muted="1" style="font-size:13px;font-weight:500;color:#64748b;">01 / 03</span>
+          <div style="display:inline-flex;align-items:center;gap:14px;">
+            <span data-slide-accent="1" style="display:inline-block;width:32px;height:3px;background-color:#1d4ed8;"></span>
+            <span data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">LOOM DECK</span>
+          </div>
+          <span data-slide-muted="1" style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#525866;">01 / 03</span>
         </div>
         <div style="max-width:920px;">
-          <h1 data-slide-fg="1" style="margin:0;font-size:60px;font-weight:700;line-height:1.14;letter-spacing:-0.025em;color:#0f172a;">Turn canvas ideas into polished presentations</h1>
-          <p data-slide-muted="1" style="margin:22px 0 0;font-size:22px;line-height:1.6;max-width:760px;color:#64748b;">Switch and reorder slides on the left, double-click directly on the canvas to edit text, insert shapes and blocks, or send selections to AI for targeted refinement.</p>
+          <h1 data-slide-fg="1" style="margin:0;font-size:60px;font-weight:700;line-height:1.12;letter-spacing:-0.025em;color:#141518;">Turn canvas ideas into crisp decks</h1>
+          <p data-slide-muted="1" style="margin:24px 0 0;font-size:22px;line-height:1.55;max-width:740px;color:#525866;">Edit copy directly on canvas, or send any block to AI for surgical polish.</p>
         </div>
-        <div data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:20px;font-size:14px;color:#64748b;">
-          <span>16 : 9 Widescreen Deck</span>
-          <span>Use arrow keys or Space to navigate</span>
+        <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
+          <span>16 : 9 · 1280 × 720</span>
+          <span>Arrow keys / Space</span>
         </div>
       </div>
     </section>
 
-    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-2" data-slide-title="Key Highlights">
-      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;justify-content:space-between;background-color:#ffffff;color:#0f172a;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-2" data-slide-title="Key Highlights" data-slide-role="argument" data-slide-archetype="compare-columns" data-slide-rhythm="dense" data-speaker-notes="Walk through the fixed 16:9 canvas, layout plus AI co-editing, and native PDF and PPTX export.">
+      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#fafaf8;color:#141518;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
         <div>
-          <div data-slide-accent-text="1" style="font-size:13px;font-weight:700;letter-spacing:0.1em;color:#111827;">01 · CORE CAPABILITIES</div>
-          <h2 data-slide-fg="1" style="margin:12px 0 0;font-size:44px;font-weight:700;line-height:1.18;letter-spacing:-0.02em;color:#0f172a;">WYSIWYG control with AI-native speed</h2>
+          <div data-slide-accent-text="1" style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#1d4ed8;">01 · CORE CAPABILITIES</div>
+          <h2 data-slide-fg="1" style="margin:12px 0 0;font-size:44px;font-weight:700;line-height:1.16;letter-spacing:-0.02em;color:#141518;">WYSIWYG control with AI speed</h2>
         </div>
-        <div style="display:flex;gap:24px;">
-          <div data-slide-card="1" style="flex:1;padding:30px 26px;border-radius:16px;border:1px solid #e2e8f0;background-color:#f8fafc;">
-            <div data-slide-muted="1" style="font-size:13px;font-weight:600;color:#64748b;">01</div>
-            <h3 data-slide-fg="1" style="margin:14px 0 8px;font-size:21px;font-weight:600;color:#0f172a;">16:9 Fixed-Ratio Stage</h3>
-            <p data-slide-muted="1" style="margin:0;font-size:15px;line-height:1.65;color:#64748b;">No matter how sidebars resize, the canvas preserves crisp 1280×720 proportional layout.</p>
+        <div style="display:flex;gap:32px;flex:1;align-items:stretch;margin:36px 0 28px;">
+          <div data-slide-card="1" style="flex:1;padding:30px 28px;border-top:3px solid #1d4ed8;background-color:#f1f2f4;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div data-slide-accent-text="1" style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#1d4ed8;">01</div>
+              <h3 data-slide-fg="1" style="margin:16px 0 12px;font-size:22px;font-weight:700;line-height:1.3;color:#141518;">Locked 16:9 Stage</h3>
+              <p data-slide-muted="1" style="margin:0;font-size:16px;line-height:1.68;color:#525866;">Crisp 1280×720 layout stays identical from draft to live delivery.</p>
+            </div>
+            <div data-slide-muted="1" style="font-size:14px;font-weight:600;color:#525866;">Zero clipping</div>
           </div>
-          <div data-slide-card="1" style="flex:1;padding:30px 26px;border-radius:16px;border:1px solid #e2e8f0;background-color:#f8fafc;">
-            <div data-slide-muted="1" style="font-size:13px;font-weight:600;color:#64748b;">02</div>
-            <h3 data-slide-fg="1" style="margin:14px 0 8px;font-size:21px;font-weight:600;color:#0f172a;">Flexible Layouts & Blocks</h3>
-            <p data-slide-muted="1" style="margin:0;font-size:15px;line-height:1.65;color:#64748b;">Start from curated slide layouts, reorder slides by dragging, and freely place shapes, text, and cards.</p>
+          <div data-slide-card="1" style="flex:1;padding:30px 28px;border-top:3px solid #141518;background-color:#f1f2f4;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div data-slide-muted="1" style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#525866;">02</div>
+              <h3 data-slide-fg="1" style="margin:16px 0 12px;font-size:22px;font-weight:700;line-height:1.3;color:#141518;">Layouts &amp; AI Co-Edit</h3>
+              <p data-slide-muted="1" style="margin:0;font-size:16px;line-height:1.68;color:#525866;">Start from clean layouts and send any selected block to AI for edits.</p>
+            </div>
+            <div data-slide-muted="1" style="font-size:14px;font-weight:600;color:#525866;">Direct control</div>
           </div>
-          <div data-slide-card="1" style="flex:1;padding:30px 26px;border-radius:16px;border:1px solid #e2e8f0;background-color:#f8fafc;">
-            <div data-slide-muted="1" style="font-size:13px;font-weight:600;color:#64748b;">03</div>
-            <h3 data-slide-fg="1" style="margin:14px 0 8px;font-size:21px;font-weight:600;color:#0f172a;">Export PDF / PPTX Anytime</h3>
-            <p data-slide-muted="1" style="margin:0;font-size:15px;line-height:1.65;color:#64748b;">Includes presenter view with speaker notes and exports to high-res PDF or editable PPTX.</p>
+          <div data-slide-card="1" style="flex:1;padding:30px 28px;border-top:3px solid #141518;background-color:#f1f2f4;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div data-slide-muted="1" style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#525866;">03</div>
+              <h3 data-slide-fg="1" style="margin:16px 0 12px;font-size:22px;font-weight:700;line-height:1.3;color:#141518;">PDF &amp; PPTX Ready</h3>
+              <p data-slide-muted="1" style="margin:0;font-size:16px;line-height:1.68;color:#525866;">Present with speaker notes or export editable PPTX and sharp PDF.</p>
+            </div>
+            <div data-slide-muted="1" style="font-size:14px;font-weight:600;color:#525866;">Export ready</div>
           </div>
         </div>
-        <div data-slide-muted="1" style="font-size:13px;color:#64748b;">Open DesignBot · Slide 2</div>
+        <div data-slide-footer="1" data-slide-muted="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e2e4e9;padding-top:16px;font-size:14px;color:#525866;">
+          <span>Open DesignBot</span>
+          <span style="font-variant-numeric:tabular-nums;">02 / 03</span>
+        </div>
       </div>
     </section>
 
-    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-3" data-slide-title="Ready to Present">
-      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:64px 72px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background-color:#ffffff;color:#0f172a;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
-        <span data-slide-accent="1" style="display:inline-flex;padding:7px 16px;border-radius:999px;font-size:12px;font-weight:600;background-color:#111827;color:#ffffff;">READY</span>
-        <h2 data-slide-fg="1" style="margin:24px 0 0;max-width:820px;font-size:50px;font-weight:700;line-height:1.18;letter-spacing:-0.02em;color:#0f172a;">Click "Present" above to start</h2>
-        <p data-slide-muted="1" style="margin:16px 0 0;max-width:600px;font-size:18px;line-height:1.6;color:#64748b;">Navigate with arrow keys or Space, follow speaker notes in presenter view, and sync all edits back to the canvas.</p>
+    <section class="loom-slide" data-loom-slide="1" data-slide-id="slide-3" data-slide-title="Ready to Present" data-slide-role="closing" data-slide-archetype="closing-action" data-slide-rhythm="anchor" data-speaker-notes="Close by inviting the audience to start presenting right away or jump into Q&A.">
+      <div data-loom-slide-root="1" style="width:1280px;height:720px;box-sizing:border-box;overflow:hidden;padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between;background-color:#141518;color:#fafaf8;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div style="display:inline-flex;align-items:center;gap:14px;">
+            <span style="display:inline-block;width:32px;height:3px;background-color:#60a5fa;"></span>
+            <span style="font-size:14px;font-weight:700;letter-spacing:0.12em;color:#60a5fa;">READY TO PRESENT</span>
+          </div>
+          <span style="font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#a1a7b3;">03 / 03</span>
+        </div>
+        <div style="max-width:860px;">
+          <h2 style="margin:0;font-size:60px;font-weight:700;line-height:1.14;letter-spacing:-0.025em;color:#fafaf8;">Click "Present" to begin</h2>
+          <p style="margin:24px 0 0;max-width:660px;font-size:22px;line-height:1.58;color:#a1a7b3;">Navigate with arrow keys, follow speaker notes, and sync edits live.</p>
+        </div>
+        <div data-slide-footer="1" style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.16);padding-top:16px;font-size:14px;color:#a1a7b3;">
+          <span>Open DesignBot</span>
+          <span>Press Esc to exit</span>
+        </div>
       </div>
     </section>
   </main>

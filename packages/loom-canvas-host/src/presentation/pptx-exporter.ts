@@ -1,11 +1,10 @@
 import { strToU8, zipSync } from "fflate";
+import type { LoomPresentationDeck, LoomPresentationSlide } from "./deck-codec";
 import {
   buildPrintableDeckHtml,
   buildSingleSlideDocument,
   createBlankSlide,
   getPresentationAspectRatio,
-  type LoomPresentationDeck,
-  type LoomPresentationSlide,
 } from "./deck-codec";
 
 const EMU_PER_PX = 9525;
@@ -80,14 +79,19 @@ function toHexByte(n: number): string {
 function parseCssColor(raw: string): ParsedColor | null {
   const value = raw.trim().toLowerCase();
   if (!value || value === "transparent" || value === "none") return null;
-  const rgbMatch = value.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)$/);
+  const rgbMatch = value.match(
+    /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)$/,
+  );
   if (rgbMatch) {
     const r = Number(rgbMatch[1]);
     const g = Number(rgbMatch[2]);
     const b = Number(rgbMatch[3]);
     const a = rgbMatch[4] !== undefined ? Number(rgbMatch[4]) : 1;
     if (a <= 0.01) return null;
-    return { hex: `${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`, alpha: Math.max(0, Math.min(1, a)) };
+    return {
+      hex: `${toHexByte(r)}${toHexByte(g)}${toHexByte(b)}`,
+      alpha: Math.max(0, Math.min(1, a)),
+    };
   }
   const hexMatch = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
   if (hexMatch?.[1]) {
@@ -150,13 +154,94 @@ export async function inlineDeckImagesForPrint(deck: LoomPresentationDeck): Prom
   return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }
 
+function resolveCssVarsInSvg(svgEl: Element, win: Window, targetW: number, targetH: number): string | null {
+  try {
+    const clone = svgEl.cloneNode(true) as SVGElement;
+    if (!clone.getAttribute("xmlns")) {
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    }
+    const existingViewBox = clone.getAttribute("viewBox");
+    if (!existingViewBox) {
+      clone.setAttribute("viewBox", `0 0 ${Math.max(1, Math.round(targetW))} ${Math.max(1, Math.round(targetH))}`);
+    }
+    const scale = 2;
+    clone.setAttribute("width", String(Math.max(2, Math.round(targetW * scale))));
+    clone.setAttribute("height", String(Math.max(2, Math.round(targetH * scale))));
+
+    // Capture active :root custom properties and inherited color/font so standalone SVG rasterization
+    // resolves `var(--accent)`, `var(--ink)`, `currentColor`, and font families identically.
+    const rootStyle = win.getComputedStyle(win.document.documentElement);
+    const elStyle = win.getComputedStyle(svgEl);
+    const customVars: string[] = [];
+    for (let i = 0; i < rootStyle.length; i += 1) {
+      const prop = rootStyle[i];
+      if (prop && prop.startsWith("--")) {
+        const val = rootStyle.getPropertyValue(prop).trim();
+        if (val) customVars.push(`${prop}:${val};`);
+      }
+    }
+    const inlineStyleEl = win.document.createElementNS("http://www.w3.org/2000/svg", "style");
+    inlineStyleEl.textContent = `:root,svg{${customVars.join("")}color:${elStyle.color};font-family:${elStyle.fontFamily};}`;
+    clone.insertBefore(inlineStyleEl, clone.firstChild);
+
+    const serialized = new XMLSerializer().serializeToString(clone);
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serialized)}`;
+  } catch {
+    return null;
+  }
+}
+
+async function rasterizeSvgDataUrlToPng(url: string): Promise<Uint8Array | null> {
+  if (typeof document === "undefined" || typeof Image === "undefined") return null;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("svg raster load failed"));
+      el.src = url;
+    });
+    const w = Math.max(2, img.naturalWidth || img.width || 640);
+    const h = Math.max(2, img.naturalHeight || img.height || 360);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, w, h);
+    const pngBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    );
+    if (!pngBlob) return null;
+    return new Uint8Array(await pngBlob.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
 async function fetchMediaBytes(url: string, mediaIndex: number): Promise<EncodedMediaAsset | null> {
   const trimmed = url.trim();
   if (!trimmed) return null;
   try {
+    if (trimmed.startsWith("data:image/svg+xml")) {
+      const pngBytes = await rasterizeSvgDataUrlToPng(trimmed);
+      if (pngBytes && pngBytes.byteLength > 0) {
+        return { fileName: `image${mediaIndex}.png`, ext: "png", mime: "image/png", bytes: pngBytes };
+      }
+      return null;
+    }
     const response = await fetch(trimmed);
     if (!response.ok) return null;
     const blob = await response.blob();
+    if (blob.type === "image/svg+xml") {
+      const svgText = await blob.text();
+      const pngBytes = await rasterizeSvgDataUrlToPng(
+        `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`,
+      );
+      if (pngBytes && pngBytes.byteLength > 0) {
+        return { fileName: `image${mediaIndex}.png`, ext: "png", mime: "image/png", bytes: pngBytes };
+      }
+      return null;
+    }
     if (blob.type === "image/jpeg" || blob.type === "image/jpg") {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       return { fileName: `image${mediaIndex}.jpg`, ext: "jpg", mime: "image/jpeg", bytes };
@@ -173,7 +258,9 @@ async function fetchMediaBytes(url: string, mediaIndex: number): Promise<Encoded
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.drawImage(bitmap, 0, 0);
-        const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+        const pngBlob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/png"),
+        );
         bitmap.close();
         if (pngBlob) {
           const bytes = new Uint8Array(await pngBlob.arrayBuffer());
@@ -184,7 +271,12 @@ async function fetchMediaBytes(url: string, mediaIndex: number): Promise<Encoded
       }
     }
     const fallbackBytes = new Uint8Array(await blob.arrayBuffer());
-    return { fileName: `image${mediaIndex}.png`, ext: "png", mime: "image/png", bytes: fallbackBytes };
+    return {
+      fileName: `image${mediaIndex}.png`,
+      ext: "png",
+      mime: "image/png",
+      bytes: fallbackBytes,
+    };
   } catch {
     return null;
   }
@@ -206,12 +298,25 @@ function normalizeFontFamily(raw: string): string {
   return first;
 }
 
-const INLINE_TEXT_TAGS = new Set(["span", "strong", "b", "em", "i", "u", "a", "code", "small", "mark"]);
+const INLINE_TEXT_TAGS = new Set([
+  "span",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "a",
+  "code",
+  "small",
+  "mark",
+]);
 
 function hasOnlyInlineChildren(el: Element): boolean {
   const children = Array.from(el.children);
   if (children.length === 0) return true;
-  return children.every((child) => INLINE_TEXT_TAGS.has(child.tagName.toLowerCase()) && hasOnlyInlineChildren(child));
+  return children.every(
+    (child) => INLINE_TEXT_TAGS.has(child.tagName.toLowerCase()) && hasOnlyInlineChildren(child),
+  );
 }
 
 function extractDirectText(el: Element): string {
@@ -263,7 +368,8 @@ function inspectRenderedSlide(
     if (el.hasAttribute("data-loom-speaker-notes")) return;
 
     const cs = win.getComputedStyle(el);
-    if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) <= 0.02) return;
+    if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) <= 0.02)
+      return;
 
     const box = clampRect(el.getBoundingClientRect(), slideW, slideH);
     if (!box) {
@@ -275,6 +381,14 @@ function inspectRenderedSlide(
       const src = el.getAttribute("src") ?? "";
       if (src) {
         items.push({ kind: "image", x: box.x, y: box.y, w: box.w, h: box.h, src });
+      }
+      return;
+    }
+
+    if (tag === "svg") {
+      const svgDataUrl = resolveCssVarsInSvg(el, win, box.w, box.h);
+      if (svgDataUrl) {
+        items.push({ kind: "image", x: box.x, y: box.y, w: box.w, h: box.h, src: svgDataUrl });
       }
       return;
     }
@@ -298,10 +412,18 @@ function inspectRenderedSlide(
 
     if (!isRoot) {
       const bg = parseCssColor(cs.backgroundColor);
-      const borderW = parseFloat(cs.borderTopWidth) || parseFloat(cs.borderLeftWidth) || 0;
-      const borderCol = borderW > 0.25 ? parseCssColor(cs.borderTopColor) : null;
+      const topW = parseFloat(cs.borderTopWidth) || 0;
+      const rightW = parseFloat(cs.borderRightWidth) || 0;
+      const bottomW = parseFloat(cs.borderBottomWidth) || 0;
+      const leftW = parseFloat(cs.borderLeftWidth) || 0;
+      const topCol = topW > 0.25 ? parseCssColor(cs.borderTopColor) : null;
+      const rightCol = rightW > 0.25 ? parseCssColor(cs.borderRightColor) : null;
+      const bottomCol = bottomW > 0.25 ? parseCssColor(cs.borderBottomColor) : null;
+      const leftCol = leftW > 0.25 ? parseCssColor(cs.borderLeftColor) : null;
+      const isUniformFullBorder = Boolean(topCol && rightCol && bottomCol && leftCol);
       const radiusPx = parseFloat(cs.borderTopLeftRadius) || 0;
-      if (bg || borderCol) {
+
+      if (bg || isUniformFullBorder) {
         items.push({
           kind: "box",
           x: box.x,
@@ -310,10 +432,73 @@ function inspectRenderedSlide(
           h: box.h,
           fillHex: bg?.hex ?? null,
           fillAlpha: bg?.alpha ?? 1,
-          strokeHex: borderCol?.hex ?? null,
-          strokePt: Math.max(0.75, borderW * 0.75),
+          strokeHex: isUniformFullBorder ? (topCol?.hex ?? null) : null,
+          strokePt: isUniformFullBorder ? Math.max(0.75, topW * 0.75) : 0,
           radiusPx,
         });
+      }
+
+      // Export single/partial-side borders (hairline dividers, top accent stripes, left accent rails)
+      // as crisp filled line bars instead of closed 4-sided rectangles.
+      if (!isUniformFullBorder) {
+        if (topCol) {
+          items.push({
+            kind: "box",
+            x: box.x,
+            y: box.y,
+            w: box.w,
+            h: Math.max(1, topW),
+            fillHex: topCol.hex,
+            fillAlpha: topCol.alpha,
+            strokeHex: null,
+            strokePt: 0,
+            radiusPx: 0,
+          });
+        }
+        if (bottomCol) {
+          const lineH = Math.max(1, bottomW);
+          items.push({
+            kind: "box",
+            x: box.x,
+            y: Math.max(0, box.y + box.h - lineH),
+            w: box.w,
+            h: lineH,
+            fillHex: bottomCol.hex,
+            fillAlpha: bottomCol.alpha,
+            strokeHex: null,
+            strokePt: 0,
+            radiusPx: 0,
+          });
+        }
+        if (leftCol) {
+          items.push({
+            kind: "box",
+            x: box.x,
+            y: box.y,
+            w: Math.max(1, leftW),
+            h: box.h,
+            fillHex: leftCol.hex,
+            fillAlpha: leftCol.alpha,
+            strokeHex: null,
+            strokePt: 0,
+            radiusPx: 0,
+          });
+        }
+        if (rightCol) {
+          const lineW = Math.max(1, rightW);
+          items.push({
+            kind: "box",
+            x: Math.max(0, box.x + box.w - lineW),
+            y: box.y,
+            w: lineW,
+            h: box.h,
+            fillHex: rightCol.hex,
+            fillAlpha: rightCol.alpha,
+            strokeHex: null,
+            strokePt: 0,
+            radiusPx: 0,
+          });
+        }
       }
     }
 
@@ -329,7 +514,9 @@ function inspectRenderedSlide(
         const fontPx = parseFloat(cs.fontSize) || 16;
         const weightNum = parseInt(cs.fontWeight, 10);
         const bold =
-          cs.fontWeight === "bold" || cs.fontWeight === "bolder" || (Number.isFinite(weightNum) && weightNum >= 600);
+          cs.fontWeight === "bold" ||
+          cs.fontWeight === "bolder" ||
+          (Number.isFinite(weightNum) && weightNum >= 600);
         items.push({
           kind: "text",
           x: box.x,
@@ -354,7 +541,9 @@ function inspectRenderedSlide(
       const fontPx = parseFloat(cs.fontSize) || 16;
       const weightNum = parseInt(cs.fontWeight, 10);
       const bold =
-        cs.fontWeight === "bold" || cs.fontWeight === "bolder" || (Number.isFinite(weightNum) && weightNum >= 600);
+        cs.fontWeight === "bold" ||
+        cs.fontWeight === "bolder" ||
+        (Number.isFinite(weightNum) && weightNum >= 600);
       items.push({
         kind: "text",
         x: box.x,
@@ -433,7 +622,9 @@ function buildShapeXml(id: number, box: ExtractedShapeBox): string {
   const rounded = box.radiusPx >= 2;
   const adjVal = Math.min(50000, Math.max(0, Math.round((box.radiusPx / minDim) * 100000)));
   const prst = rounded ? "roundRect" : "rect";
-  const avLst = rounded ? `<a:avLst><a:gd name="adj" fmla="val ${adjVal}"/></a:avLst>` : "<a:avLst/>";
+  const avLst = rounded
+    ? `<a:avLst><a:gd name="adj" fmla="val ${adjVal}"/></a:avLst>`
+    : "<a:avLst/>";
   const fillXml = box.fillHex
     ? `<a:solidFill><a:srgbClr val="${box.fillHex}">${
         box.fillAlpha < 0.995 ? `<a:alpha val="${Math.round(box.fillAlpha * 100000)}"/>` : ""
@@ -528,7 +719,10 @@ function buildPicXml(id: number, rId: string, item: ExtractedImageBox): string {
 function buildNotesSlideXml(notes: string): string {
   const paragraphs = notes
     .split(/\r?\n/)
-    .map((line) => `<a:p><a:r><a:rPr lang="zh-CN" sz="1400"/><a:t>${escapeXml(line)}</a:t></a:r></a:p>`)
+    .map(
+      (line) =>
+        `<a:p><a:r><a:rPr lang="zh-CN" sz="1400"/><a:t>${escapeXml(line)}</a:t></a:r></a:p>`,
+    )
     .join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"

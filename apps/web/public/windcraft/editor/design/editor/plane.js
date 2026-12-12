@@ -10,17 +10,30 @@ const GRID_FROM = 4; // the pixel grid appears at 400%
 const SP_TOP = 60;
 const SP_SIDE = 20;
 const SP_BOTTOM = 28;
+const FIXED_TOP = 16;
+const FIXED_SIDE = 16;
+const FIXED_BOTTOM = 24;
 const PPT_TOP = 20;
 const PPT_BOTTOM = 124;
 const isSinglePage = () => document.documentElement.classList.contains("loom-single-page");
 const isPresentationMode = () => document.documentElement.classList.contains("loom-presentation-mode");
 const isWebUnified = () => document.documentElement.classList.contains("loom-web-unified");
-const singlePageTop = () => (isWebUnified() ? 0 : isPresentationMode() ? PPT_TOP : SP_TOP);
-const singlePageSide = () => (isWebUnified() ? 0 : SP_SIDE);
-const singlePageBottom = () => (isWebUnified() ? 0 : isPresentationMode() ? PPT_BOTTOM : SP_BOTTOM);
-const isFullBleedDesktop = () => isWebUnified() && (S.vpPreset === "1280" || S.vpPreset === "fill");
+export const intrinsicWidthOf = (d = docs.get(S.curKey)) => {
+    const p = d && (d.key === S.curKey ? S.parsed : d.parsed);
+    const w = p && Number(p.intrinsicWidth);
+    return Number.isFinite(w) && w >= 320 && w <= 8000 ? Math.round(w) : null;
+};
+const isDesktopPreset = () => S.vpPreset === "1280" || S.vpPreset === "fill";
+export const isFixedDesktop = (d = docs.get(S.curKey)) =>
+    isWebUnified() && isDesktopPreset() && intrinsicWidthOf(d) !== null;
+const isFullBleedDesktop = (d = docs.get(S.curKey)) =>
+    isWebUnified() && isDesktopPreset() && intrinsicWidthOf(d) === null;
+const singlePageTop = () => (isPresentationMode() ? PPT_TOP : isWebUnified() ? (isFixedDesktop() ? FIXED_TOP : 0) : SP_TOP);
+const singlePageSide = () => (isWebUnified() ? (isFixedDesktop() ? FIXED_SIDE : 0) : SP_SIDE);
+const singlePageBottom = () => (isPresentationMode() ? PPT_BOTTOM : isWebUnified() ? (isFixedDesktop() ? FIXED_BOTTOM : 0) : SP_BOTTOM);
 export const fillViewportWidth = () =>
     canvas.clientWidth > 0 ? Math.max(360, Math.round(canvas.clientWidth - (isWebUnified() ? 0 : 32))) : DEFAULT_W;
+export const desktopWidthFor = (d = docs.get(S.curKey)) => intrinsicWidthOf(d) ?? fillViewportWidth();
 export const view = { x: 0, y: 0, z: 1 };
 export const canvas = $("canvas");
 
@@ -33,18 +46,32 @@ export function setPresentationSize(w, h) {
     if (pptSize.w === nw && pptSize.h === nh) return;
     pptSize = { w: nw, h: nh };
     S.viewTouched = false;
+    S.viewScrolled = false;
     layout();
 }
 // a frame has its own width, and a height that follows its content unless it was set by hand
-export const widthOf = (d) => (isPresentationMode() ? pptSize.w : (d.board && d.board.w) || d.frameW || DEFAULT_W);
+export const widthOf = (d) => (isPresentationMode() ? pptSize.w : (d.board && d.board.w) || d.frameW || intrinsicWidthOf(d) || DEFAULT_W);
 export const curWidth = () => widthOf(docs.get(S.curKey));
 /** A device's screen height for a frame width (desktop, tablet, phone): the live page (Interact) is shown on a screen that size. */
 export const deviceHeight = (w) => (w >= 1024 ? 800 : w >= 768 ? 1024 : 844);
+function previewHeightFor(d) {
+    const w = widthOf(d);
+    const base = deviceHeight(w);
+    if (!isWebUnified()) return base;
+    const W = canvas.clientWidth || 0;
+    const H = canvas.clientHeight || 0;
+    if (isFixedDesktop(d) && W > 0 && H > 0 && w > 0) {
+        const fitZ = Math.min(1, Math.max(MIN_Z, (W - FIXED_SIDE * 2) / w));
+        const availH = Math.max(0, H - FIXED_TOP - FIXED_BOTTOM);
+        return Math.max(base, Math.round(availH / fitZ));
+    }
+    return Math.max(base, H);
+}
 export const heightOfDoc = (d) => (isPresentationMode()
     ? pptSize.h
     : (d.board && d.board.h) || (d.key === S.curKey
         ? (S.mode === "preview"
-            ? (isWebUnified() ? Math.max(deviceHeight(widthOf(d)), canvas.clientHeight || 0) : deviceHeight(widthOf(d)))
+            ? previewHeightFor(d)
             : (isWebUnified() ? Math.max(MIN_H, canvas.clientHeight || 0, S.frameHeight) : Math.max(MIN_H, S.frameHeight)))
         : Math.max(MIN_H, d.height || 0)));
 export const canvasSize = () => [canvas.clientWidth, canvas.clientHeight];
@@ -66,22 +93,25 @@ export function positions() {
     return computeLayout([...docs.values()].map((d) => ({ id: d.key, kind: d.kind, parent: d.parent, group: pageGroupOf(d.key), board: d.board })), { frameW: DEFAULT_W, widthOf: (it) => widthOf(docs.get(it.id)), heightOf: (it) => heightOfDoc(docs.get(it.id)) });
 }
 
-export function applyView() {
-    $("plane").style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`;
-    $("plane").style.setProperty("--iz", String(1 / view.z));
-    // dot grid: always about 16-32 screen pixels apart (the spacing doubles or halves as you zoom), and whole pixels so the dots stay crisp
-    let dot = 24 * view.z;
-    while (dot < 16) dot *= 2;
-    while (dot >= 32) dot /= 2;
-    dot = Math.round(dot);
-    canvas.style.backgroundSize = `${dot}px ${dot}px`;
+export function applyView({ panOnly = false } = {}) {
+    const planeEl = $("plane");
+    planeEl.style.transform = `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.z})`;
+    if (!panOnly) {
+        planeEl.style.setProperty("--iz", String(1 / view.z));
+        // dot grid: always about 16-32 screen pixels apart (the spacing doubles or halves as you zoom), and whole pixels so the dots stay crisp
+        let dot = 24 * view.z;
+        while (dot < 16) dot *= 2;
+        while (dot >= 32) dot /= 2;
+        dot = Math.round(dot);
+        canvas.style.backgroundSize = `${dot}px ${dot}px`;
+    }
     canvas.style.backgroundPosition = `${Math.round(view.x)}px ${Math.round(view.y)}px`;
     updatePixelGrid();
-    if (S.sentZoom !== view.z) { S.sentZoom = view.z; send({ cmd: "view", zoom: view.z }); }
+    if (!panOnly && S.sentZoom !== view.z) { S.sentZoom = view.z; send({ cmd: "view", zoom: view.z }); }
     renderFrameSel(); // the selection is in screen pixels, so it is redrawn on every pan and zoom
-    syncZoomSel();
+    if (!panOnly) syncZoomSel();
     placeFloat();
-    window.dispatchEvent(new Event("wc-ui-change"));
+    if (!panOnly) window.dispatchEvent(new Event("wc-ui-change"));
 }
 
 /** From 400% every design pixel gets a hairline, over the designs and under the selection, like Figma's pixel grid. */
@@ -140,7 +170,7 @@ export function zoomAt(factor, cx, cy) {
     applyView();
 }
 
-export function fitTo(keys, maxZ = 1) {
+export function fitTo(keys, maxZ = 1, { preserveScroll = false } = {}) {
     if (isPresentationMode()) {
         const k = S.curKey;
         const d = docs.get(k);
@@ -167,10 +197,16 @@ export function fitTo(keys, maxZ = 1) {
         if (W <= 0) return;
         const w = widthOf(d);
         const side = singlePageSide();
-        const z = (isFullBleedDesktop() || S.vpPreset === "fill") ? 1 : Math.min(maxZ, Math.max(MIN_Z, (W - side * 2) / w));
+        const top = singlePageTop();
+        const prevZ = view.z || 1;
+        const scrollDesignY = preserveScroll ? Math.max(0, (top - p.y * prevZ - view.y) / prevZ) : 0;
+        const z = (isFullBleedDesktop(d) || (S.vpPreset === "fill" && !intrinsicWidthOf(d)))
+            ? 1
+            : Math.min(maxZ, Math.max(MIN_Z, (W - side * 2) / w));
         view.z = z;
         view.x = Math.round((W - w * z) / 2 - p.x * z);
-        view.y = Math.round(singlePageTop() - p.y * z);
+        view.y = Math.round(top - (p.y + scrollDesignY) * z);
+        clampSinglePageView();
         applyView();
         return;
     }
@@ -194,15 +230,17 @@ export function fitTo(keys, maxZ = 1) {
 /** Sizes and places every frame. The live frame and the previews all follow the same positions. */
 export function layout() {
     if (!S.selected) setTimeout(renderInspector, 0); // the page panel (shown while no element is selected) follows its size and position
-    if (isWebUnified()) document.documentElement.dataset.loomVp = String(S.vpPreset || "1280");
-    if (isSinglePage() && (S.vpPreset === "fill" || isFullBleedDesktop())) {
-        const d = docs.get(S.curKey);
-        if (d && canvas.clientWidth > 0) {
-            const fw = fillViewportWidth();
-            if (widthOf(d) !== fw) {
-                d.board = { ...(d.board || { x: 0, y: 0 }), w: fw };
-                delete d.board.h;
-            }
+    const curDoc = docs.get(S.curKey);
+    if (isWebUnified()) {
+        document.documentElement.dataset.loomVp = String(S.vpPreset || "1280");
+        document.documentElement.dataset.loomFixedFrame = isFixedDesktop(curDoc) ? "1" : "0";
+    }
+    if (isSinglePage() && curDoc && !curDoc.manualWidth && (S.vpPreset === "fill" || isDesktopPreset()) && !isPresentationMode()) {
+        const intrinsic = intrinsicWidthOf(curDoc);
+        const targetW = intrinsic ?? (canvas.clientWidth > 0 ? fillViewportWidth() : null);
+        if (targetW && widthOf(curDoc) !== targetW) {
+            curDoc.board = { ...(curDoc.board || { x: 0, y: 0 }), w: targetW };
+            delete curDoc.board.h;
         }
     }
     const pos = positions();
@@ -219,8 +257,8 @@ export function layout() {
     });
     placePills();
     if (isSinglePage()) {
-        if (!S.viewTouched || S.vpPreset === "fill" || isFullBleedDesktop()) {
-            fitTo([S.curKey], 1);
+        if (!S.viewTouched) {
+            fitTo([S.curKey], 1, { preserveScroll: Boolean(S.viewScrolled) });
         } else {
             clampSinglePageView();
             applyView();
@@ -244,20 +282,88 @@ export function placePills() {
     if (canvas.clientWidth < natural + right.offsetWidth + 12 * 3) right.style.top = "60px";
 }
 
-export function handleWheel({ dx, dy, zoomKey, cx, cy }) {
-    if (isSinglePage()) {
-        if (zoomKey) {
-            S.viewTouched = true;
-            zoomAt(Math.exp(-dy * 0.01), cx, cy);
+function normalizeWheelUnits(dx, dy, deltaMode) {
+    const H = canvas.clientHeight || 800;
+    const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? Math.max(320, H * 0.85) : 1;
+    return {
+        dx: Number.isFinite(dx) ? dx * unit : 0,
+        dy: Number.isFinite(dy) ? dy * unit : 0,
+    };
+}
+
+/**
+ * Soft-knee damping for single-page Detail Mode scrolling:
+ * - Fine trackpad deltas (<= 36px) stay responsive and linear (0.65x).
+ * - Discrete mouse-wheel notches (100-120px) and macOS accelerated spikes (300-1000px)
+ *   compress smoothly instead of teleporting across sections.
+ * - Multiplies by min(1, zoom) so zoomed-out fixed artboards don't scroll faster in design units.
+ */
+function dampSinglePagePan(raw, zoomScale) {
+    const abs = Math.abs(raw);
+    if (abs === 0) return 0;
+    const KNEE = 36;
+    const compressed = abs <= KNEE
+        ? abs * 0.65
+        : KNEE * 0.65 + Math.pow(abs - KNEE, 0.72) * 1.15;
+    return Math.sign(raw) * Math.min(compressed, 110) * zoomScale;
+}
+
+function computeWheelZoomStep(dy, deltaMode, ctrlKey, metaKey) {
+    const isPinch = Boolean(ctrlKey) && !metaKey && deltaMode === 0 && Math.abs(dy) < 50;
+    const rate = isPinch ? 0.006 : 0.0018;
+    const maxStep = isPinch ? 0.12 : 0.14;
+    return Math.max(-maxStep, Math.min(maxStep, -dy * rate));
+}
+
+const wheelPending = { raf: 0, dx: 0, dy: 0, zoomStep: 0, cx: 0, cy: 0 };
+
+function flushWheel() {
+    wheelPending.raf = 0;
+    const { dx, dy, zoomStep, cx, cy } = wheelPending;
+    wheelPending.dx = 0;
+    wheelPending.dy = 0;
+    wheelPending.zoomStep = 0;
+    if (zoomStep !== 0) {
+        S.viewTouched = true;
+        const clamped = Math.max(-0.22, Math.min(0.22, zoomStep));
+        zoomAt(Math.exp(clamped), cx, cy);
+    }
+    if (dx !== 0 || dy !== 0) {
+        if (isSinglePage()) {
+            const maxFramePan = 140;
+            view.x -= Math.max(-maxFramePan, Math.min(maxFramePan, dx));
+            view.y -= Math.max(-maxFramePan, Math.min(maxFramePan, dy));
+            S.viewScrolled = true;
+            clampSinglePageView();
+            applyView({ panOnly: true });
         } else {
+            S.viewTouched = true;
             view.x -= dx;
             view.y -= dy;
-            clampSinglePageView();
-            applyView();
+            applyView({ panOnly: true });
         }
+    }
+}
+
+export function handleWheel({ dx, dy, deltaMode = 0, zoomKey = false, ctrlKey = false, metaKey = false, cx = 0, cy = 0 }) {
+    const n = normalizeWheelUnits(dx, dy, deltaMode);
+    if (zoomKey) {
+        wheelPending.zoomStep += computeWheelZoomStep(n.dy, deltaMode, ctrlKey, metaKey);
+        wheelPending.cx = cx;
+        wheelPending.cy = cy;
+    } else if (n.dx !== 0 || n.dy !== 0) {
+        if (isSinglePage()) {
+            const zoomScale = Math.min(1, Math.max(0.45, view.z));
+            wheelPending.dx += dampSinglePagePan(n.dx, zoomScale);
+            wheelPending.dy += dampSinglePagePan(n.dy, zoomScale);
+        } else {
+            wheelPending.dx += n.dx;
+            wheelPending.dy += n.dy;
+        }
+    } else {
         return;
     }
-    S.viewTouched = true;
-    if (zoomKey) zoomAt(Math.exp(-dy * 0.01), cx, cy);
-    else { view.x -= dx; view.y -= dy; applyView(); }
+    if (!wheelPending.raf) {
+        wheelPending.raf = requestAnimationFrame(flushWheel);
+    }
 }

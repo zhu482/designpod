@@ -378,6 +378,12 @@
 /* ==========================================================================
    3. Mindmap Ethereal Mist Surfaces, Typography & Obsidian Active Ring
    ========================================================================== */
+.loom-wb-root g[plait-arrow-line="true"] g.text .plait-text-container {
+  background-color: var(--wb-canvas-bg, #ffffff);
+  box-shadow: 0 0 0 3px var(--wb-canvas-bg, #ffffff);
+  border-radius: 4px;
+}
+
 .loom-wb-root .plait-board-container .root .plait-text-container {
   font-size: 18px;
   min-height: 25px;

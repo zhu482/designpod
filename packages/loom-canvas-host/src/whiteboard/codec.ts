@@ -1042,6 +1042,8 @@ interface PreviewBox {
   fill?: string;
   stroke: string;
   strokeWidth?: number;
+  dashed?: boolean;
+  hasArrow?: boolean;
   text?: string;
   textColor?: string;
   points?: Point[];
@@ -1131,6 +1133,7 @@ function flattenChildrenToPreviewBoxes(
         fill: typeof el.fill === "string" ? el.fill : isDark ? "#1e2025" : "#ffffff",
         stroke: typeof el.strokeColor === "string" ? el.strokeColor : defaultStroke,
         strokeWidth: Number(el.strokeWidth ?? 1.5),
+        dashed: (el as { strokeStyle?: string }).strokeStyle === "dashed",
         text,
         textColor: el.fill === "#141518" ? "#ffffff" : isDark ? "#f5f5f7" : "#141518",
       });
@@ -1151,6 +1154,8 @@ function flattenChildrenToPreviewBoxes(
         h: Math.max(4, Math.max(...ys) - minY),
         stroke: typeof el.strokeColor === "string" ? el.strokeColor : defaultStroke,
         strokeWidth: Number(el.strokeWidth ?? 1.5),
+        dashed: (el as { strokeStyle?: string }).strokeStyle === "dashed",
+        hasArrow: isArrowLineElement(el),
         points: el.points,
       });
     }
@@ -1203,6 +1208,7 @@ export function renderWhiteboardFallbackDataUrl(
   for (const b of boxes) {
     ctx.strokeStyle = b.stroke;
     ctx.lineWidth = b.strokeWidth ?? 1.5;
+    ctx.setLineDash(b.dashed ? [6, 4] : []);
     if (b.kind === "line" && b.points && b.points.length >= 2) {
       ctx.beginPath();
       ctx.moveTo(b.points[0]![0], b.points[0]![1]);
@@ -1210,6 +1216,26 @@ export function renderWhiteboardFallbackDataUrl(
         ctx.lineTo(b.points[i]![0], b.points[i]![1]);
       }
       ctx.stroke();
+      if (b.hasArrow) {
+        const last = b.points[b.points.length - 1]!;
+        const prev = b.points[b.points.length - 2]!;
+        const angle = Math.atan2(last[1] - prev[1], last[0] - prev[0]);
+        const headLen = 9;
+        ctx.setLineDash([]);
+        ctx.fillStyle = b.stroke;
+        ctx.beginPath();
+        ctx.moveTo(last[0], last[1]);
+        ctx.lineTo(
+          last[0] - headLen * Math.cos(angle - Math.PI / 6),
+          last[1] - headLen * Math.sin(angle - Math.PI / 6),
+        );
+        ctx.lineTo(
+          last[0] - headLen * Math.cos(angle + Math.PI / 6),
+          last[1] - headLen * Math.sin(angle + Math.PI / 6),
+        );
+        ctx.closePath();
+        ctx.fill();
+      }
     } else if (b.kind === "ellipse") {
       ctx.beginPath();
       ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
@@ -1240,18 +1266,29 @@ export function renderWhiteboardFallbackDataUrl(
       }
       ctx.stroke();
     }
+    ctx.setLineDash([]);
 
     if (b.text && b.kind !== "line") {
-      ctx.fillStyle = b.textColor ?? b.stroke;
-      ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+      const lines = b.text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const primary = lines[0]?.slice(0, 24) ?? "";
+      const secondary = lines[1]?.slice(0, 28) ?? "";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(
-        b.text.split("\n")[0]?.slice(0, 22) ?? "",
-        b.x + b.w / 2,
-        b.y + b.h / 2,
-        b.w - 14,
-      );
+      if (secondary && b.h >= 52) {
+        ctx.fillStyle = b.textColor ?? b.stroke;
+        ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(primary, b.x + b.w / 2, b.y + b.h / 2 - 9, b.w - 16);
+        ctx.fillStyle = isDark ? "#a1a1aa" : "#78716c";
+        ctx.font = '400 11.5px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(secondary, b.x + b.w / 2, b.y + b.h / 2 + 10, b.w - 16);
+      } else {
+        ctx.fillStyle = b.textColor ?? b.stroke;
+        ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+        ctx.fillText(primary, b.x + b.w / 2, b.y + b.h / 2, b.w - 14);
+      }
     }
   }
 

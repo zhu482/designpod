@@ -1,7 +1,9 @@
-const SVG_FENCE_LANGUAGES = new Set(["svg", "xml+svg", "image/svg+xml"]);
+const SVG_FENCE_LANGUAGES = new Set(["svg", "xml+svg", "image/svg+xml", "diagram", "svg-diagram"]);
+const DIAGRAM_FENCE_LANGUAGES = new Set(["diagram", "svg-diagram"]);
 const MIN_PREVIEWABLE_LENGTH = 20;
 const SVG_DOCUMENT_RE = /<svg\b[^>]*>[\s\S]*<\/svg>/i;
 const SVG_OPEN_TAG_RE = /<svg\b([^>]*)>/i;
+const DIAGRAM_ATTR_RE = /\bdata-diagram(?:\s*=|\b)/i;
 const SCRIPT_TAG_RE = /<script\b[^>]*>[\s\S]*?<\/script\s*>|<script\b[^>]*\/>/gi;
 const FOREIGN_OBJECT_RE =
   /<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>|<foreignObject\b[^>]*\/>/gi;
@@ -13,6 +15,31 @@ const UNSAFE_URL_ATTR_RE =
 /** Returns true when a fenced code block language tag denotes an SVG document. */
 export function isSvgPreviewFence(language: string): boolean {
   return SVG_FENCE_LANGUAGES.has(language.trim().toLowerCase());
+}
+
+/** Returns true when a fenced code block explicitly targets the minimal architecture diagram renderer. */
+export function isSvgDiagramFence(language: string): boolean {
+  return DIAGRAM_FENCE_LANGUAGES.has(language.trim().toLowerCase());
+}
+
+/**
+ * Returns true when an SVG represents a clean architecture/flow diagram rather than a standalone
+ * icon or illustration, so the chat UI can render it borderless with hover-only controls.
+ */
+export function isDiagramSvgDocument(source: string, language = ""): boolean {
+  if (isSvgDiagramFence(language)) return true;
+  const openAttrs = SVG_OPEN_TAG_RE.exec(source)?.[1] ?? "";
+  if (DIAGRAM_ATTR_RE.test(openAttrs)) return true;
+  const { width } = parseSvgDimensions(source);
+  if (width < 480) return false;
+  const textCount = (source.match(/<text\b/gi) ?? []).length;
+  if (textCount < 3) return false;
+  const hasConnectors =
+    /<marker\b/i.test(source) ||
+    /\bmarker-end\s*=/i.test(source) ||
+    ((source.match(/<(?:rect|polygon)\b/gi) ?? []).length >= 3 &&
+      (source.match(/<(?:path|line|polyline)\b/gi) ?? []).length >= 2);
+  return hasConnectors;
 }
 
 /** Returns true when fenced SVG source looks like a complete `<svg>...</svg>` document. */
@@ -90,7 +117,11 @@ export function parseSvgDimensions(source: string): { width: number; height: num
 }
 
 /** Rasterizes sanitized SVG source to a PNG Blob in the browser for quick export. */
-export async function svgToPngBlob(source: string, scale = 2): Promise<Blob | null> {
+export async function svgToPngBlob(
+  source: string,
+  scale = 2,
+  background?: string,
+): Promise<Blob | null> {
   if (typeof window === "undefined" || typeof document === "undefined") return null;
   const dataUrl = buildSvgImageDataUrl(source);
   if (!dataUrl) return null;
@@ -114,6 +145,10 @@ export async function svgToPngBlob(source: string, scale = 2): Promise<Blob | nu
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
   ctx.clearRect(0, 0, targetWidth, targetHeight);
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, targetWidth, targetHeight);
+  }
   ctx.drawImage(image, 0, 0, targetWidth, targetHeight);
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
 }

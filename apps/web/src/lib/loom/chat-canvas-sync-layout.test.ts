@@ -2,7 +2,8 @@ import {
   CANVAS_GAP_Y,
   computeCreationZonePlacement,
   extractCanvasObstacleBoxes,
-  MOODBOARD_ORIGIN_X,
+  MOODBOARD_COL_GAP,
+  WIDESCREEN_BLOCK_GAP_X,
 } from "@loom/contracts/canvas-layout";
 import type { ThreadMessage } from "@opendesignbot/contracts";
 import { describe, expect, it } from "vitest";
@@ -18,7 +19,6 @@ import {
   MOODBOARD_BUFFER_TO_CREATION,
   MOODBOARD_ORIGIN_Y,
   MOODBOARD_RIGHT_EDGE,
-  MOODBOARD_STRIDE_X,
 } from "./chat-canvas-sync-layout";
 import { extractMarkdownFromBytes, parseDelimitedTableData } from "./chat-file-parser";
 
@@ -70,18 +70,19 @@ describe("chat-canvas-sync-layout", () => {
       chatSyncZone: "moodboard",
     });
 
-    // All three start at MOODBOARD_ORIGIN_Y filling col 2 -> col 1 -> col 0
+    // All three start at MOODBOARD_ORIGIN_Y filling right-to-left with tight 48px col gaps
     expect(first.y).toBe(MOODBOARD_ORIGIN_Y);
     expect(second.y).toBe(MOODBOARD_ORIGIN_Y);
     expect(third.y).toBe(MOODBOARD_ORIGIN_Y);
-    expect(first.x + s1.width).toBeLessThanOrEqual(MOODBOARD_RIGHT_EDGE);
-    expect(80 - (first.x + s1.width)).toBeGreaterThanOrEqual(MOODBOARD_BUFFER_TO_CREATION);
-    expect(second.x).toBeLessThan(first.x);
-    expect(third.x).toBeLessThan(second.x);
+    expect(first.x + s1.width).toBe(MOODBOARD_RIGHT_EDGE);
+    expect(80 - (first.x + s1.width)).toBe(MOODBOARD_BUFFER_TO_CREATION);
+    expect(first.x - (second.x + s2.width)).toBe(MOODBOARD_COL_GAP);
+    expect(second.x - (third.x + s3.width)).toBe(MOODBOARD_COL_GAP);
 
-    // 4th image picks col 2 (16:9 image has smallest height: 260 vs 360 & 360)
-    const fourth = computeMoodboardPosition(images, [], estimateImageDisplaySize(800, 800));
-    expect(fourth.x).toBe(first.x);
+    // 4th image picks col 0 (16:9 image has smallest height: 260 vs 360 & 340) and right-aligns cleanly
+    const s4 = estimateImageDisplaySize(800, 800);
+    const fourth = computeMoodboardPosition(images, [], s4);
+    expect(fourth.x + s4.width).toBe(MOODBOARD_RIGHT_EDGE);
     expect(fourth.y).toBeGreaterThan(first.y + 200);
   });
 
@@ -344,44 +345,43 @@ describe("chat-canvas-sync-layout", () => {
     expect(docxMd).toBe("# Hello Docx\n\nBody text");
   });
 
-  it("packs narrow 9:16 images tightly with 32px spacing instead of wide 516px grid jumps", () => {
+  it("packs narrow 9:16 images cleanly with 48px Organize spacing instead of 32px or 516px jumps", () => {
     const images: ExistingCanvasImageLike[] = [];
     const first = computeCreationZonePosition(images, [], { width: 203, height: 360 });
     expect(first).toEqual({ x: 80, y: 80 });
     images.push({ id: "img-1", x: first.x, y: first.y, naturalWidth: 270, naturalHeight: 480 });
 
     const second = computeCreationZonePosition(images, [], { width: 203, height: 360 });
-    // Estimated width for 270x480 is 203; 80 + 203 + 32 = 315
-    expect(second).toEqual({ x: 315, y: 80 });
+    // Estimated width for 270x480 is 203; 80 + 203 + 48 = 331
+    expect(second).toEqual({ x: 331, y: 80 });
   });
 
-  it("packs inspiration image+prompt pairs compactly (32px apart) and wraps wide webpages cleanly", () => {
+  it("packs same-modality clusters with 48px spacing and wraps wide cards cleanly within row width", () => {
     const pairWidth = 203 + 24 + 340; // 567
     const nodes = [
       { id: "insp-img-box", x: 80, y: 80, width: 203, height: 360 },
-      { id: "insp-prompt-box", x: 307, y: 80, width: 340, height: 360 },
+      { id: "insp-prompt-box", x: 331, y: 80, width: 340, height: 360 },
     ];
     const nextPair = computeCreationZonePosition([], nodes, { width: pairWidth, height: 360 });
-    // Right edge of first prompt card is 307 + 340 = 647 -> next lands at 647 + 32 = 679 (not 1112!)
-    expect(nextPair).toEqual({ x: 679, y: 80 });
+    // Right edge of first prompt card is 331 + 340 = 671 -> next lands at 671 + 48 = 719
+    expect(nextPair).toEqual({ x: 719, y: 80 });
 
-    // Adding wide 640px webpage after 2 occupied 640px cards (1280+ wide) wraps cleanly to row 2
+    // Adding wide 640px card after 2 occupied 640px cards wraps cleanly to row 2 with 48px gap
     const wideNodes = [
       { id: "w1", x: 80, y: 80, width: 640, height: 400 },
-      { id: "w2", x: 752, y: 80, width: 640, height: 400 },
+      { id: "w2", x: 768, y: 80, width: 640, height: 400 },
     ];
     const w3 = computeCreationZonePosition([], wideNodes, { width: 640, height: 400 });
-    // Row 1 ends at 1392; 1392 + 32 + 640 = 2064 > 80 + 1680 -> wraps to row 2: y = 80 + 400 + CANVAS_GAP_Y
+    // Row 1 ends at 1408; 1408 + 48 + 640 = 2096 > 80 + 1680 -> wraps to row 2: y = 80 + 400 + 48
     expect(w3).toEqual({ x: 80, y: 80 + 400 + CANVAS_GAP_Y });
   });
 
-  it("keeps moodboard pinned to fixed right-to-left columns and prevents -1650px recursive drift", () => {
+  it("keeps moodboard pinned right-to-left with 48px cols and ignores far-left outliers", () => {
     const strayLeftCard: ExistingCanvasImageLike[] = [
       { id: "unmarked-left", x: -4784, y: 80, naturalWidth: 270, naturalHeight: 480 },
     ];
-    const rightmostColX = MOODBOARD_ORIGIN_X + 2 * MOODBOARD_STRIDE_X;
     const pos1 = computeMoodboardPosition(strayLeftCard, [], { width: 203, height: 360 });
-    expect(pos1).toEqual({ x: rightmostColX, y: 80 });
+    expect(pos1).toEqual({ x: MOODBOARD_RIGHT_EDGE - 203, y: 80 });
 
     const pos2 = computeMoodboardPosition(
       [
@@ -398,10 +398,10 @@ describe("chat-canvas-sync-layout", () => {
       [],
       { width: 203, height: 360 },
     );
-    expect(pos2).toEqual({ x: rightmostColX - MOODBOARD_STRIDE_X, y: 80 });
+    expect(pos2).toEqual({ x: pos1.x - MOODBOARD_COL_GAP - 203, y: 80 });
   });
 
-  it("keeps same-project standalone outputs cohesive (no 6-lane scattering), stacks upstream children vertically, and never backfills historical holes", () => {
+  it("separates distinct modalities by 200px blocks, stacks upstream children vertically, and never backfills historical holes", () => {
     const images: ExistingCanvasImageLike[] = [
       { id: "ai-img-1", x: 80, y: 80, width: 320, height: 320, chatSyncZone: "creation" },
     ];
@@ -409,7 +409,7 @@ describe("chat-canvas-sync-layout", () => {
       {
         id: "ai-vid-1",
         kind: "video",
-        x: 432,
+        x: 600,
         y: 80,
         width: 480,
         height: 320,
@@ -417,16 +417,16 @@ describe("chat-canvas-sync-layout", () => {
       },
     ];
 
-    // Webpage joins the cohesive frontier beside existing cards instead of scattering thousands of px away
+    // Webpage opens a clean +200px block beside existing video block at y=80
     const firstPage = computeCreationZonePosition(
       images,
       basicNodes,
       { width: 640, height: 400 },
       { artifactGroup: "page" },
     );
-    expect(firstPage).toEqual({ x: 432 + 480 + 32, y: 80 });
+    expect(firstPage).toEqual({ x: 600 + 480 + WIDESCREEN_BLOCK_GAP_X, y: 80 });
 
-    // Downstream video generated from ai-img-1 sits directly right of ai-img-1 (drops below ai-vid-1 cleanly in the same column, never overlapping)
+    // Downstream video generated from ai-img-1 sits directly right of ai-img-1 (drops below ai-vid-1 cleanly at y = 80 + 320 + 48)
     const downstreamVid1 = computeCreationZonePlacement(
       { images, basicNodes },
       { width: 480, height: 320 },
@@ -435,7 +435,7 @@ describe("chat-canvas-sync-layout", () => {
     expect(downstreamVid1.x).toBe(80 + 320 + 96);
     expect(downstreamVid1.y).toBe(80 + 320 + CANVAS_GAP_Y);
 
-    // Second sibling child of ai-img-1 stacks cleanly below downstreamVid1 with identical left edge
+    // Second sibling child of ai-img-1 stacks cleanly below downstreamVid1 with 48px vertical gap
     const edges = [{ source: "ai-img-1", target: "downstream-vid-1" }];
     const withChild = [
       ...basicNodes,
@@ -459,7 +459,8 @@ describe("chat-canvas-sync-layout", () => {
       y: downstreamVid1.y + 320 + CANVAS_GAP_Y,
     });
 
-    // Historical hole in Row 1 (card at x=80 deleted while Row 2 exists at y=500) must NEVER be backfilled
+    // Historical hole in Row 1 (card at x=80 deleted while Row 2 exists at y=500) must NEVER be backfilled;
+    // next card aligns laser-straight with Row 1 Col 1 (x=560) at y=500.
     const holeSceneNodes = [
       {
         id: "row1-right",
@@ -485,7 +486,7 @@ describe("chat-canvas-sync-layout", () => {
       { width: 420, height: 320 },
       { artifactGroup: "text" },
     );
-    expect(nextAfterHole).toEqual({ x: 80 + 420 + 32, y: 500 });
+    expect(nextAfterHole).toEqual({ x: 560, y: 500 });
   });
 
   it("prefers natural aspect dimensions over stale 320x240 image boxes so tall images never overlap", () => {
@@ -534,6 +535,41 @@ describe("chat-canvas-sync-layout", () => {
       { width: 206, height: 360 },
       { artifactGroup: "image" },
     );
-    expect(nextPos.y).toBeGreaterThanOrEqual(80 + 360 + CANVAS_GAP_Y);
+    // New standalone image must NOT dive backward behind wideBlocker — opens cleanly at the Right Frontier (+200px, y=80)
+    expect(nextPos.x).toBeGreaterThanOrEqual(320 + 1440 + WIDESCREEN_BLOCK_GAP_X);
+    expect(nextPos.y).toBe(80);
+  });
+
+  it("anchors skyline frontier to the primary workspace island instead of being hijacked by remote outlier images at x=10156", () => {
+    const pos = computeCreationZonePlacement(
+      {
+        basicNodes: [
+          {
+            id: "main-web",
+            kind: "page",
+            x: 661,
+            y: 80,
+            width: 454,
+            height: 1674,
+            chatSyncZone: "creation",
+          },
+        ],
+        images: [
+          {
+            id: "far-outlier",
+            x: 10156,
+            y: 5201,
+            width: 320,
+            height: 240,
+            chatSyncZone: "creation",
+          },
+        ],
+      },
+      { width: 640, height: 360 },
+      { artifactGroup: "presentation" },
+    );
+    expect(pos.x).toBeGreaterThanOrEqual(661 + 454);
+    expect(pos.x).toBeLessThan(2000);
+    expect(pos.y).toBe(80);
   });
 });

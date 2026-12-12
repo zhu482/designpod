@@ -16,6 +16,7 @@ vi.mock("@xyflow/react", () => ({
 }));
 
 import { setAgentTaskSubmitter } from "../platform/agent-bridge";
+import { setArtifactOpener } from "../platform/artifact-bridge";
 import { setCanvasHostContext } from "../platform/api-base";
 import { CanvasCompatProvider } from "../platform/canvas-compat";
 import { CanvasLocaleProvider } from "../platform/canvas-locale";
@@ -98,6 +99,7 @@ describe("All canvas card composers & silent submissions", () => {
 
   afterEach(() => {
     setAgentTaskSubmitter(null);
+    setArtifactOpener(null);
     setCanvasHostContext(null);
     vi.unstubAllGlobals();
     act(() => {
@@ -110,6 +112,7 @@ describe("All canvas card composers & silent submissions", () => {
     node: CanvasBasicNode,
     onPatch = vi.fn(),
     onSpawnDerivedNode?: BasicCanvasNodeData["onSpawnDerivedNode"],
+    uiHostOverrides?: Partial<CanvasUiHost>,
   ) {
     const flowNode = buildBasicCanvasNode({
       node,
@@ -121,7 +124,7 @@ describe("All canvas card composers & silent submissions", () => {
       onPickImage: vi.fn(),
       onAddConnectedNode: vi.fn(),
     });
-    const uiHost = createTestUiHost();
+    const uiHost = { ...createTestUiHost(), ...uiHostOverrides };
     await act(async () => {
       root.render(
         <CanvasLocaleProvider locale="zh-CN">
@@ -330,6 +333,43 @@ describe("All canvas card composers & silent submissions", () => {
       format: "presentation",
     });
     expect(editor!.value).toBe("");
+  });
+
+  it("renders awaiting_confirmation checkpoint CTA and resumes via useSavedPrompt without spawning a derived card", async () => {
+    const ckptPage: CanvasBasicNode = {
+      id: "page-ckpt",
+      kind: "page",
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: "包豪斯官网",
+      text: "做一个包豪斯展览官网",
+      generation: {
+        requestId: "req-ckpt-1",
+        status: "awaiting_confirmation",
+        previewPath: "outputs/pages/ckpt.html",
+        detail: "蓝图与规范已就绪，可直接编辑左侧过程卡后继续生成",
+      },
+    };
+    const onPatch = vi.fn();
+    const onSpawnDerivedNode = vi.fn(() => "should-not-spawn");
+    await renderBasicNode(ckptPage, onPatch, onSpawnDerivedNode);
+
+    const continueBtn = [...container.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes("按左侧蓝图继续生成"),
+    );
+    expect(continueBtn).toBeDefined();
+
+    await act(async () => {
+      continueBtn!.click();
+      await Promise.resolve();
+    });
+
+    expect(onSpawnDerivedNode).not.toHaveBeenCalled();
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    const [, display] = submitSpy.mock.calls[0]!;
+    expect(display.canvasArtifactGeneration.nodeId).toBe("page-ckpt");
   });
 
   it("Webpage card locks linked upstream chips while allowing removal of local + chips via onPatch", async () => {
@@ -861,5 +901,144 @@ describe("All canvas card composers & silent submissions", () => {
     } finally {
       progressiveHtmlStreamStore.clearPolishingStatus("page-v");
     }
+  });
+
+  it("renders dragged persisted artifact immediately as ready while HEAD with credentials: include is still pending", async () => {
+    let resolveHead!: (res: Response) => void;
+    const headCalls: Array<{ url: string; credentials?: RequestCredentials }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+        if (init?.method === "HEAD") {
+          headCalls.push({ url, credentials: init.credentials });
+          return new Promise<Response>((resolve) => {
+            resolveHead = resolve;
+          });
+        }
+        return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+      }),
+    );
+
+    const draggedArtifactNode: CanvasBasicNode = {
+      id: "basic-artifact-drag-1",
+      kind: "page",
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: "工业史档案",
+      artifactFormat: "html",
+      projectFilePath: "outputs/pages/industrial.html",
+      artifact: {
+        id: "project-file:outputs/pages/industrial.html",
+        projectId: "proj-test",
+        title: "工业史档案",
+        summary: "网页产物 · 14.7 KB",
+        renderer: "html",
+        preview: { artifactFormat: "html" },
+        resource: {
+          kind: "project-file",
+          path: "outputs/pages/industrial.html",
+          mimeType: "text/html",
+        },
+        capabilities: ["edit", "export", "download"],
+        status: "ready",
+        updatedAt: "2026-12-11T00:00:00.000Z",
+      },
+    };
+
+    await renderBasicNode(draggedArtifactNode);
+
+    // Even before HEAD resolves, card must NOT flash the empty AI draft surface.
+    expect(container.textContent).not.toContain("进入详情可视化精修，或在下方让 AI 生成网页");
+    expect(container.querySelector('[data-testid="canvas-preview-loading"]')).toBeNull();
+    expect(container.querySelector("iframe.basic-output-live-preview")).not.toBeNull();
+    expect(headCalls.length).toBeGreaterThanOrEqual(1);
+    expect(headCalls[0]?.credentials).toBe("include");
+
+    await act(async () => {
+      resolveHead(new Response(null, { status: 200, headers: { etag: '"ind-1"' } }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.querySelector("iframe.basic-output-live-preview")).not.toBeNull();
+  });
+
+  it("transitions persisted artifact to missing state on 404 without showing empty draft or overwriting on detail click", async () => {
+    const createWebPageFile = vi.fn(async () => undefined);
+    const openArtifactSpy = vi.fn(async () => undefined);
+    setArtifactOpener(openArtifactSpy);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "HEAD") {
+          return new Response(null, { status: 404 });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+
+    const missingArtifactNode: CanvasBasicNode = {
+      id: "basic-artifact-missing-1",
+      kind: "page",
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: "已删除网页",
+      artifactFormat: "html",
+      projectFilePath: "outputs/pages/deleted.html",
+      artifact: {
+        id: "project-file:outputs/pages/deleted.html",
+        projectId: "proj-test",
+        title: "已删除网页",
+        summary: "网页产物 · 10 KB",
+        renderer: "html",
+        preview: { artifactFormat: "html" },
+        resource: {
+          kind: "project-file",
+          path: "outputs/pages/deleted.html",
+          mimeType: "text/html",
+        },
+        capabilities: ["edit", "export", "download"],
+        status: "ready",
+        updatedAt: "2026-12-11T00:00:00.000Z",
+      },
+    };
+
+    await renderBasicNode(missingArtifactNode, vi.fn(), undefined, { createWebPageFile });
+
+    expect(container.querySelector('[data-testid="canvas-preview-missing"]')).not.toBeNull();
+    expect(container.textContent).toContain("文件不存在或已被移动");
+    expect(container.textContent).not.toContain("进入详情可视化精修，或在下方让 AI 生成网页");
+
+    const frame = container.querySelector(".basic-output-frame");
+    await act(async () => {
+      frame?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(createWebPageFile).not.toHaveBeenCalled();
+    expect(openArtifactSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps genuinely empty draft page card in empty state when no project file exists", async () => {
+    const emptyDraftNode: CanvasBasicNode = {
+      id: "basic-draft-1",
+      kind: "page",
+      x: 0,
+      y: 0,
+      width: 640,
+      height: 496,
+      title: "新建网页",
+      artifactFormat: "html",
+    };
+
+    await renderBasicNode(emptyDraftNode);
+
+    expect(container.textContent).toContain("进入详情可视化精修，或在下方让 AI 生成网页");
+    expect(container.querySelector('[data-testid="canvas-preview-missing"]')).toBeNull();
+    expect(container.querySelector('[data-testid="canvas-preview-loading"]')).toBeNull();
   });
 });

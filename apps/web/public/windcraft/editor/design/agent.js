@@ -284,9 +284,128 @@ export function agentMain() {
         });
     }
 
+    // ── Presentation Direct-Edit Mode (Keynote / PowerPoint feel, scoped strictly to slides) ──
+    const isSlideMode = () => Boolean(
+        document.querySelector("style[data-loom-slide-canvas], [data-loom-slide-shell], [data-loom-slide-root]")
+    );
+    const isSlideCanvasElement = (el) => Boolean(
+        el && (
+            el === document.body ||
+            el === document.documentElement ||
+            (el.hasAttribute && (
+                el.hasAttribute("data-loom-slide-stage") ||
+                el.hasAttribute("data-loom-slide-shell") ||
+                el.hasAttribute("data-loom-slide-root")
+            ))
+        )
+    );
+    const SLIDE_INLINE_TAGS = new Set(["SPAN", "B", "STRONG", "EM", "I", "U", "MARK", "CODE", "SMALL", "SUB", "SUP", "BR", "TIME", "ABBR"]);
+    const SLIDE_TEXT_BLOCK_TAGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6", "P", "LI", "BLOCKQUOTE", "FIGCAPTION", "BUTTON", "A", "TD", "TH", "DT", "DD", "LABEL"]);
+    const SLIDE_MEDIA_LEAF_TAGS = new Set(["IMG", "VIDEO", "AUDIO", "CANVAS", "HR", "WC-MODEL", "INPUT", "TEXTAREA", "SELECT"]);
+    const SLIDE_NON_INLINE_CHILD_RE = /^(DIV|SECTION|ARTICLE|HEADER|FOOTER|NAV|MAIN|ASIDE|UL|OL|TABLE|SVG|IMG|VIDEO|AUDIO|CANVAS|IFRAME|WC-MODEL|FIGURE|FORM)$/i;
+
+    function hasOnlyInlineContent(el) {
+        if (!el || el.nodeType !== 1) return false;
+        return ![...el.children].some((c) => SLIDE_NON_INLINE_CHILD_RE.test(c.tagName));
+    }
+
+    function hasVisibleSlideSurface(el) {
+        if (!el || el.nodeType !== 1 || isSlideCanvasElement(el)) return false;
+        const r = pageRect(el);
+        if (r.w >= 1160 && r.h >= 640) return false;
+        const cs = getComputedStyle(el);
+        const bg = cs.backgroundColor;
+        const hasBg = Boolean(bg && bg !== "transparent" && !/^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i.test(bg));
+        const hasBgImg = Boolean(cs.backgroundImage && cs.backgroundImage !== "none");
+        const hasBorder = (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none")
+            || (parseFloat(cs.borderRightWidth) > 0 && cs.borderRightStyle !== "none")
+            || (parseFloat(cs.borderBottomWidth) > 0 && cs.borderBottomStyle !== "none")
+            || (parseFloat(cs.borderLeftWidth) > 0 && cs.borderLeftStyle !== "none");
+        const hasShadow = Boolean(cs.boxShadow && cs.boxShadow !== "none");
+        return hasBg || hasBgImg || hasBorder || hasShadow;
+    }
+
+    function canDirectTextEdit(el) {
+        if (!el || isSlideCanvasElement(el) || isLocked(el) || NO_TEXT.test(el.tagName)) return false;
+        if (isField(el)) return true;
+        if (el.closest && el.closest("svg")) return false;
+        if (!el.textContent || !el.textContent.trim()) return false;
+        if (isTextual(el) && hasOnlyInlineContent(el)) return true;
+        return SLIDE_TEXT_BLOCK_TAGS.has(el.tagName) && hasOnlyInlineContent(el);
+    }
+
+    function resolveSlideTarget(raw) {
+        let t = raw;
+        if (t && t.nodeType !== 1) t = t.parentElement;
+        if (!t || isOverlay(t) || t === root || isSlideCanvasElement(t)) return document.body;
+        while (t && !isSlideCanvasElement(t) && isLocked(t)) t = t.parentElement;
+        if (!t || isSlideCanvasElement(t)) return document.body;
+
+        // Charts / icons stay a single cohesive SVG object
+        const sv = t.closest && t.closest("svg");
+        if (sv && !isSlideCanvasElement(sv)) return sv;
+
+        // Direct media / form / hr leaves
+        if (SLIDE_MEDIA_LEAF_TAGS.has(t.tagName)) return t;
+
+        // Inline spans inside a semantic heading/paragraph/text-block promote to the whole text block
+        if (SLIDE_INLINE_TAGS.has(t.tagName)) {
+            let cur = t;
+            while (cur.parentElement && !isSlideCanvasElement(cur.parentElement)) {
+                const p = cur.parentElement;
+                if (SLIDE_TEXT_BLOCK_TAGS.has(p.tagName) && hasOnlyInlineContent(p)) return p;
+                if (SLIDE_INLINE_TAGS.has(p.tagName)) { cur = p; continue; }
+                if (hasOnlyInlineContent(p) && p.textContent && p.textContent.trim()) return p;
+                break;
+            }
+            return t;
+        }
+
+        // Direct text-bearing blocks (h1-h6, p, kicker divs, labels, captions)
+        if (canDirectTextEdit(t)) return t;
+
+        // Container div: select only if it has visible card chrome; otherwise walk up for a visible card or deselect
+        let cur = t;
+        while (cur && !isSlideCanvasElement(cur)) {
+            if (hasVisibleSlideSurface(cur)) return cur;
+            cur = cur.parentElement;
+        }
+        return document.body;
+    }
+
+    function placeCaretAtPoint(target, x, y) {
+        const sel = getSelection();
+        if (!sel) return;
+        let range = null;
+        if (document.caretRangeFromPoint) {
+            range = document.caretRangeFromPoint(x, y);
+        } else if (document.caretPositionFromPoint) {
+            const pos = document.caretPositionFromPoint(x, y);
+            if (pos && pos.offsetNode) {
+                range = document.createRange();
+                range.setStart(pos.offsetNode, pos.offset);
+                range.collapse(true);
+            }
+        }
+        if (range && target.contains(range.startContainer)) {
+            sel.removeAllRanges();
+            sel.addRange(range);
+        } else if (target.childNodes.length) {
+            const r = document.createRange();
+            r.selectNodeContents(target);
+            r.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(r);
+        }
+    }
+
     // the box selected shows what it holds: its children, dashed (the one under the pointer is outlined solid by the hover box)
     let kidsKey = "";
     function drawKids() {
+        if (isSlideMode()) {
+            if (kidsKey !== "") { kidsKey = ""; kidLayer.textContent = ""; }
+            return;
+        }
         const el = sels.length === 1 ? sels[0] : null;
         const isModel = Boolean(el && el.tagName === "WC-MODEL");
         const kids = !el || el === document.body || tool !== "move" || editing || gesture || isModel ? [] : realKids(el).slice(0, 60).filter((k) => k !== hov);
@@ -531,6 +650,7 @@ export function agentMain() {
         return h.axis === "x" ? { x: r.x + r.w / 2 - Math.max(r.w, min) / 2, y: r.y, w: Math.max(r.w, min), h: r.h } : { x: r.x, y: r.y + r.h / 2 - Math.max(r.h, min) / 2, w: r.w, h: Math.max(r.h, min) };
     }
     function gapAt(e) {
+        if (isSlideMode()) return null;
         const x = e.clientX + window.scrollX, y = e.clientY + window.scrollY;
         const padW = px(28), padH = px(18);
         return gapList.find((h) => {
@@ -619,6 +739,7 @@ export function agentMain() {
     function drawGapHandles() {
         gapLayer.innerHTML = "";
         gapList = [];
+        if (isSlideMode()) return;
         const el = primary();
         if (!el || sels.length !== 1 || el === document.body || tool !== "move" || editing || isLocked(el)) return;
         if (gesture && gesture.type !== "gap") return;
@@ -1263,6 +1384,7 @@ export function agentMain() {
     // lock is an attribute on the element, so it is saved with the design. It can still be chosen in the Layers panel, to unlock it.
     const isLocked = (el) => Boolean(el && el.closest && el.closest("[data-wc-locked]"));
     const targetOf = (e) => {
+        if (isSlideMode()) return resolveSlideTarget(e.target);
         let t = e.target;
         if (t && t.nodeType !== 1) t = t.parentElement;
         if (!t || isOverlay(t) || t === root) return document.body;
@@ -1300,6 +1422,16 @@ export function agentMain() {
         const top = document.body; // the top level is what sits directly in the page, wrapper or not: the outermost box can always be picked
         // from the selection outwards, the first box that holds `t` is the level: what is picked is that box's child under the pointer
         // (so the cards beside a selected card, or the sections around it, can each be picked with one click)
+        if (isSlideMode()) {
+            const target = resolveSlideTarget(el);
+            if (!target || target === document.body) return;
+            setSelection([target]);
+            if (canDirectTextEdit(target)) {
+                startEdit(target, isField(target));
+                if (!isField(target)) placeCaretAtPoint(target, e.clientX, e.clientY);
+            }
+            return;
+        }
         const cur = sels.length === 1 && alive(sels[0]) ? sels[0] : null;
         let from = top;
         if (inside && inside !== t && inside.contains(t) && top.contains(inside)) from = inside;
@@ -2658,6 +2790,7 @@ export function agentMain() {
             setPart(null); // pressed beside it: the scene is what is selected again
         }
         if (editing) finishEdit(); else dropTextSelection();
+        try { window.focus(); } catch (_) {}
         try { root.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
         e.preventDefault();
         if (picking) { // the click names the element an interaction acts on: it is not a selection
@@ -2688,6 +2821,19 @@ export function agentMain() {
         if (e.shiftKey) setSelection(sels.includes(t) ? sels.filter((s) => s !== t) : [...sels, t]);
         else if (!sels.includes(t)) setSelection([t]);
         startMove(e, sels.length ? sels : [t]);
+        if (
+            gesture &&
+            isSlideMode() &&
+            !e.shiftKey &&
+            !e.altKey &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            sels.length === 1 &&
+            sels[0] === t &&
+            canDirectTextEdit(t)
+        ) {
+            gesture.slideClickEdit = { el: t, x: e.clientX, y: e.clientY };
+        }
     }, true);
 
     // the pointer over the empty part of the design: the editor outlines the frame, as it does for a frame that isn't open
@@ -2713,15 +2859,20 @@ export function agentMain() {
                 gapHot = hotNow;
                 if (gh) { hov = null; redraw(); hoverFrame(false); return; }
                 hov = targetOf(e);
-                // over the box that is selected: the child under the pointer is outlined (a double-click goes into it)
-                const cur = sels.length === 1 ? sels[0] : null, raw = e.target && e.target.nodeType === 1 && !isOverlay(e.target) ? e.target : null;
-                if (hov && cur && hov === cur && raw && raw !== cur && cur.contains(raw) && !isTextual(cur) && !e.metaKey && !e.ctrlKey) hov = childOf(cur, raw.closest("svg") || raw);
+                if (isSlideMode()) {
+                    root.style.cursor = hov && hov !== document.body && canDirectTextEdit(hov) ? "text" : (CURSOR[tool] || "default");
+                } else {
+                    // over the box that is selected: the child under the pointer is outlined (a double-click goes into it)
+                    const cur = sels.length === 1 ? sels[0] : null, raw = e.target && e.target.nodeType === 1 && !isOverlay(e.target) ? e.target : null;
+                    if (hov && cur && hov === cur && raw && raw !== cur && cur.contains(raw) && !isTextual(cur) && !e.metaKey && !e.ctrlKey) hov = childOf(cur, raw.closest("svg") || raw);
+                }
                 redraw();
             }
             hoverFrame(!editing && tool === "move" && hov === document.body);
             return;
         }
-        if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < 3 && g.type !== "rotate") return;
+        const moveThreshold = g.slideClickEdit ? 5 : 3;
+        if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < moveThreshold && g.type !== "rotate") return;
         g.moved = true;
         if (!g.notified) { g.notified = true; post({ type: "gesture", on: true }); }
         if (g.type === "draw") {
@@ -2818,7 +2969,12 @@ export function agentMain() {
             return askConvert([item]);
         }
         if (g.moved) changed();
-        else post({ type: "selected", info: describe(primary()) });
+        else if (g.slideClickEdit && alive(g.slideClickEdit.el)) {
+            const { el, x, y } = g.slideClickEdit;
+            post({ type: "selected", info: describe(el) });
+            startEdit(el, isField(el));
+            if (!isField(el)) placeCaretAtPoint(el, x, y);
+        } else post({ type: "selected", info: describe(primary()) });
     }
     document.addEventListener("pointerup", onUp, true);
     // leaving the frame must also drop the hover highlight (no pointermove arrives once the pointer is outside)
@@ -2852,6 +3008,16 @@ export function agentMain() {
             if (part === el) { if (on) setPart(el, mode === "view" ? "move" : "view"); else setPart(null); } // the model again: look around it (again: back to the tools); beside it: the scene
             else if (sels.length === 1 && sels[0] === el) { if (on) setPart(el, "move"); } // the scene is selected: the model in it is picked
             else setSelection([el]);
+            return;
+        }
+        if (isSlideMode()) {
+            const target = resolveSlideTarget(el);
+            if (!target || target === document.body) return;
+            setSelection([target]);
+            if (canDirectTextEdit(target)) {
+                startEdit(target, isField(target));
+                if (!isField(target)) placeCaretAtPoint(target, e.clientX, e.clientY);
+            }
             return;
         }
         const cur = sels.length === 1 && alive(sels[0]) ? sels[0] : null;
@@ -3232,7 +3398,17 @@ export function agentMain() {
     // the editor owns the plane: scrolling pans it and Ctrl/Cmd + scroll (or a pinch) zooms it
     window.addEventListener("wheel", (e) => {
         e.preventDefault();
-        post({ type: "wheel", x: e.clientX, y: e.clientY, dx: e.deltaX, dy: e.deltaY, zoom: e.ctrlKey || e.metaKey });
+        post({
+            type: "wheel",
+            x: e.clientX,
+            y: e.clientY,
+            dx: e.deltaX,
+            dy: e.deltaY,
+            deltaMode: e.deltaMode,
+            zoom: e.ctrlKey || e.metaKey,
+            ctrlKey: e.ctrlKey,
+            metaKey: e.metaKey,
+        });
     }, { passive: false });
 
     document.addEventListener("keyup", (e) => {

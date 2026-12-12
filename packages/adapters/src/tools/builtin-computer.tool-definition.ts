@@ -372,7 +372,7 @@ export const computerTools: ConnectorTool[] = [
   {
     name: "connect_app",
     description:
-      "Show an inline card to connect an app in this chat when you need an unconnected app or the user asks to connect one. Then wait for the user instead of directing them elsewhere.",
+      "Show an inline card to connect or configure an app directly in this chat whenever you need an unconnected app, the user asks to connect one, or the user asks whether ODB supports a catalog app that is not yet connected. Then wait for the user instead of directing them elsewhere.",
     inputSchema: {
       type: "object",
       properties: { app: { type: "string", minLength: 1, maxLength: 100 } },

@@ -13,7 +13,13 @@ import type {
   ArtifactTextOptions,
   CanvasResultSnapshot,
 } from "@loom/contracts";
-import { canvasArtifactProjection, PROJECT_LAYOUT, projectLayoutPath } from "@loom/contracts";
+import {
+  canvasArtifactProjection,
+  dispatchLoomToast,
+  humanizeErrorMessage,
+  PROJECT_LAYOUT,
+  projectLayoutPath,
+} from "@loom/contracts";
 import type { Node, NodeProps } from "@xyflow/react";
 import { Handle, NodeResizer, Position } from "@xyflow/react";
 import {
@@ -37,6 +43,7 @@ import {
   Pencil,
   Pointer,
   Presentation,
+  RefreshCw,
   Smartphone,
   Sparkles,
   Tablet,
@@ -93,6 +100,14 @@ import type { CanvasChartData, CanvasTableData } from "./DataMediaCanvasNodes";
 import { AudioCanvasNode, ChartCanvasNode, TableCanvasNode } from "./DataMediaCanvasNodes";
 import type { DesignSystemCardSnapshot } from "./DesignSystemCanvasNode";
 import { DesignSystemCanvasNode } from "./DesignSystemCanvasNode";
+import type { CanvasFigmaSource } from "./figma-canvas-card";
+import {
+  buildFigmaCardLocalAttachments,
+  buildFigmaSourceFromResult,
+  buildFigmaSyncUrl,
+  computeFigmaCardSize,
+  resolveNodeFigmaSource,
+} from "./figma-canvas-card";
 import type { ImageConnectedNodeKind, ImageConnectedNodeOrigin } from "./ImageAssetNode";
 import type { CanvasReferenceResource } from "./ImageReferenceResourcePicker";
 import { canvasTextDocumentPath } from "./model/canvas-text-files";
@@ -218,6 +233,8 @@ export type CanvasBasicNode = {
   /** Bound Loom Design System Asset ID & lightweight visual snapshot. */
   designSystemId?: string;
   designSystemSnapshot?: DesignSystemCardSnapshot;
+  /** Authoritative Figma source metadata persisted for one-click re-sync and AI context. */
+  figmaSource?: CanvasFigmaSource;
   /** Once entered, a text card remains in its inline editor across selection changes and reloads. */
   textEntryMode?: "edit";
   textInstruction?: string;
@@ -295,6 +312,11 @@ export type CanvasBasicNode = {
   chatSyncZone?: "creation" | "moodboard";
   /** User-defined ordering of linked input paths (persisted via drag-reorder). */
   linkedAttachmentOrder?: string[];
+  /** Process-artifact role metadata populated by the dynamic provenance planner. */
+  processRole?: "insight" | "moodboard" | "design-spec" | "blueprint";
+  processForCardId?: string;
+  /** Roles explicitly removed/dismissed by the user so AI will not resurrect them on regenerate. */
+  dismissedProcessRoles?: Array<"insight" | "moodboard" | "design-spec" | "blueprint">;
   /** Deterministic fingerprint of linked inputs when this card last generated. */
   lastGeneratedInputsHash?: string;
   /** Canvas-native shot order and generation intent. Media remains in image/video nodes. */
@@ -325,9 +347,10 @@ export type CanvasBasicNode = {
     candidateText?: string;
     runId?: string;
     appliedRequestId?: string;
-    status: "running" | "succeeded" | "failed" | "canceled";
+    status: "running" | "awaiting_confirmation" | "succeeded" | "failed" | "canceled";
     previewPath?: string;
     totalSlides?: number;
+    detail?: string;
     error?: string;
   };
 };
@@ -1293,65 +1316,75 @@ function TextArtifactNode({
             />
           </div>
         )}
-      {!getCanvasHostContext().preview && isSoleSelected && !isEmpty && !editorFocused && !running && (
-        <div
-          className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
-          role="group"
-          aria-label={bn().actions.editText}
-          onPointerDown={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => event.stopPropagation()}
-        >
-          {!isPdf ? (
+      {!getCanvasHostContext().preview &&
+        isSoleSelected &&
+        !isEmpty &&
+        !editorFocused &&
+        !running && (
+          <div
+            className="minimax-image-upload basic-output-edit basic-output-primary-actions nodrag nopan"
+            role="group"
+            aria-label={bn().actions.editText}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+          >
+            {!isPdf ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="basic-output-open loom-tooltip"
+                data-tooltip={bn().actions.editText}
+                onClick={enterTextEditing}
+              >
+                <Pencil size={14.5} strokeWidth={1.75} aria-hidden="true" />
+                <span>{bn().actions.editText}</span>
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="ghost"
               className="basic-output-open loom-tooltip"
-              data-tooltip={bn().actions.editText}
-              onClick={enterTextEditing}
+              data-tooltip={
+                isPdf
+                  ? isZh
+                    ? "查看 PDF 文档"
+                    : "View PDF"
+                  : isZh
+                    ? "打开详情文档"
+                    : "Open detail"
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                void openEditor();
+              }}
             >
-              <Pencil size={14.5} strokeWidth={1.75} aria-hidden="true" />
-              <span>{bn().actions.editText}</span>
+              <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
+              <span>{isZh ? "预览" : "Preview"}</span>
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            className="basic-output-open loom-tooltip"
-            data-tooltip={
-              isPdf ? (isZh ? "查看 PDF 文档" : "View PDF") : isZh ? "打开详情文档" : "Open detail"
-            }
-            onClick={(event) => {
-              event.stopPropagation();
-              void openEditor();
-            }}
-          >
-            <Maximize2 size={14.5} strokeWidth={1.75} aria-hidden="true" />
-            <span>{isZh ? "预览" : "Preview"}</span>
-          </Button>
-          <span className="basic-output-primary-divider" aria-hidden="true" />
-          <CanvasSendToChatButton node={item} />
-          <CanvasSaveAssetButton nodeId={item.id} />
-          <span className="basic-output-primary-divider" aria-hidden="true" />
-          <CanvasCardMoreMenu
-            extraItems={
-              isPdf
-                ? []
-                : [
-                    {
-                      id: "copy-full-text",
-                      label: isZh ? "复制全文" : "Copy text",
-                      icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
-                      onSelect: () => {
-                        if (item.text?.trim()) void navigator.clipboard?.writeText(item.text);
+            <span className="basic-output-primary-divider" aria-hidden="true" />
+            <CanvasSendToChatButton node={item} />
+            <CanvasSaveAssetButton nodeId={item.id} />
+            <span className="basic-output-primary-divider" aria-hidden="true" />
+            <CanvasCardMoreMenu
+              extraItems={
+                isPdf
+                  ? []
+                  : [
+                      {
+                        id: "copy-full-text",
+                        label: isZh ? "复制全文" : "Copy text",
+                        icon: <Copy size={14} strokeWidth={1.75} aria-hidden="true" />,
+                        onSelect: () => {
+                          if (item.text?.trim()) void navigator.clipboard?.writeText(item.text);
+                        },
                       },
-                    },
-                  ]
-            }
-            onDuplicate={() => data.onDuplicate(item.id)}
-            onRemove={() => data.onRemove(item.id)}
-          />
-        </div>
-      )}
+                    ]
+              }
+              onDuplicate={() => data.onDuplicate(item.id)}
+              onRemove={() => data.onRemove(item.id)}
+            />
+          </div>
+        )}
       {showInlineEditor ? (
         <div
           ref={inlineEditorRef}
@@ -1834,7 +1867,11 @@ export function resolveHtmlPageCardWidth(
   if (isEmptyPage && node.width === 640) {
     return HTML_PAGE_CARD_SIZE.width;
   }
-  if (node.viewportPreset === "mobile" || node.viewportPreset === "tablet") {
+  if (
+    node.viewportPreset === "mobile" ||
+    node.viewportPreset === "tablet" ||
+    resolveNodeFigmaSource(node)
+  ) {
     return Math.max(node.width || 0, 360);
   }
   return Math.max(node.width || 0, HTML_PAGE_CARD_SIZE.width);
@@ -1860,6 +1897,7 @@ function PageBody({
   onPresentationOptionsChange,
   onWebpageOptionsChange,
   onGeneration,
+  onNaturalSizeChange,
   onNaturalHeightChange,
 }: {
   node: CanvasBasicNode;
@@ -1890,6 +1928,7 @@ function PageBody({
     generation: CanvasBasicNode["generation"],
     lastGeneratedInputsHash?: string,
   ) => void;
+  onNaturalSizeChange?: (size: { width: number; height: number }) => void;
   onNaturalHeightChange?: (height: number) => void;
 }) {
   const uiHost = useCanvasUiHost();
@@ -1908,9 +1947,6 @@ function PageBody({
   const [attachedElements, setAttachedElements] = React.useState<WebpageElementAnchor[]>([]);
   const [versionMenuOpen, setVersionMenuOpen] = React.useState(false);
   const [restoringVersionId, setRestoringVersionId] = React.useState<string | null>(null);
-  const [naturalHeight, setNaturalHeight] = React.useState<number>(
-    () => WEBPAGE_FOLD_HEIGHTS[node.viewportPreset ?? "desktop"],
-  );
   const [, setHistoryTick] = React.useState(0);
   const historyRef = React.useRef<HtmlHistoryStack>(new HtmlHistoryStack());
   const cancelReference = React.useRef<(() => void) | void>(undefined);
@@ -1926,6 +1962,31 @@ function PageBody({
   const isPresentation = format === "presentation";
   const viewportPreset: WebpageViewportPreset = node.viewportPreset ?? "desktop";
   const viewportWidth = WEBPAGE_VIEWPORT_WIDTHS[viewportPreset];
+  const figmaSource = React.useMemo(
+    () => (!isPresentation ? resolveNodeFigmaSource(node) : undefined),
+    [isPresentation, node],
+  );
+  const figmaIntrinsicSize =
+    !isPresentation && viewportPreset === "desktop" ? figmaSource?.frameSize : undefined;
+  const [contentSize, setContentSize] = React.useState<{ width: number; height: number }>(() => ({
+    width: figmaIntrinsicSize?.width ?? viewportWidth,
+    height: figmaIntrinsicSize?.height ?? WEBPAGE_FOLD_HEIGHTS[viewportPreset],
+  }));
+  const previewPath = node.projectFilePath || node.generation?.previewPath;
+  React.useEffect(() => {
+    setContentSize({
+      width: figmaIntrinsicSize?.width ?? viewportWidth,
+      height: figmaIntrinsicSize?.height ?? WEBPAGE_FOLD_HEIGHTS[viewportPreset],
+    });
+  }, [
+    viewportPreset,
+    viewportWidth,
+    previewPath,
+    figmaIntrinsicSize?.width,
+    figmaIntrinsicSize?.height,
+  ]);
+  const effectiveViewportWidth = viewportPreset === "desktop" ? contentSize.width : viewportWidth;
+  const naturalHeight = contentSize.height;
   const cardWidth = resolveHtmlPageCardWidth(node);
   const cardHeight = Math.max(node.height || HTML_PAGE_CARD_SIZE.height, 240);
   const presentationOptions: NonNullable<CanvasBasicNode["presentationOptions"]> =
@@ -2051,15 +2112,23 @@ function PageBody({
   );
   const nodeGenStatus = node.generation?.status;
   const nodeGenTerminal =
-    nodeGenStatus === "succeeded" || nodeGenStatus === "failed" || nodeGenStatus === "canceled";
+    nodeGenStatus === "succeeded" ||
+    nodeGenStatus === "failed" ||
+    nodeGenStatus === "canceled" ||
+    nodeGenStatus === "awaiting_confirmation";
   const progressStatus =
     !nodeGenTerminal && generationProgress?.binding.requestId === node.generation?.requestId
       ? generationProgress?.status
       : undefined;
   const running =
     busy || progressStatus === "running" || (!progressStatus && nodeGenStatus === "running");
+  const awaitingConfirmation =
+    !running &&
+    (progressStatus === "awaiting_confirmation" || nodeGenStatus === "awaiting_confirmation");
   const failed =
-    !running && (progressStatus ? progressStatus === "failed" : nodeGenStatus === "failed");
+    !running &&
+    !awaitingConfirmation &&
+    (progressStatus ? progressStatus === "failed" : nodeGenStatus === "failed");
   const liveStream = useProgressiveHtmlStream(node.id);
   const polishingStatus = useCardPolishingStatus(node.id);
   const showProgressiveStream = Boolean(running && liveStream?.html);
@@ -2107,17 +2176,34 @@ function PageBody({
     (progressStatus ? generationProgress?.error : undefined) ||
     node.generation?.error ||
     bn().status.retryAfterEdit;
-  const previewPath = node.projectFilePath || node.generation?.previewPath;
+  type PreviewFileStatus = "empty" | "loading" | "ready" | "missing";
+
   const totalSlides = node.generation?.totalSlides ?? 0;
   const [filePreviewRevision, setFilePreviewRevision] = React.useState(0);
   const fileFingerprintRef = React.useRef("");
   const previewFrameRef = React.useRef<HTMLIFrameElement | null>(null);
   const eventPreviewRevision = generationProgress?.previewRevision ?? 0;
   const previewRevision = Math.max(eventPreviewRevision, filePreviewRevision);
-  // Candidate progress is not evidence that the published project file exists.
-  const [verifiedPreviewUrl, setVerifiedPreviewUrl] = React.useState("");
   const previewUrl = previewPath ? projectFileUrl(previewPath) : "";
-  const previewReady = Boolean(previewUrl && verifiedPreviewUrl === previewUrl);
+  const hasPersistedArtifact = Boolean(
+    previewUrl &&
+      !running &&
+      (node.artifact?.status === "ready" || node.generation?.status === "succeeded"),
+  );
+  const [probeState, setProbeState] = React.useState<{
+    url: string;
+    status: PreviewFileStatus;
+  }>({ url: "", status: "empty" });
+  const [probeNonce, setProbeNonce] = React.useState(0);
+  const probeRef = React.useRef<() => Promise<void>>(async () => undefined);
+  const previewStatus: PreviewFileStatus = !previewUrl
+    ? "empty"
+    : probeState.url === previewUrl && probeState.status !== "loading"
+      ? probeState.status
+      : hasPersistedArtifact
+        ? "ready"
+        : "loading";
+  const previewReady = previewStatus === "ready";
   const [justFinished, setJustFinished] = React.useState(false);
   const [streamingClickHint, setStreamingClickHint] = React.useState(false);
   const prevRunningRef = React.useRef(running);
@@ -2166,7 +2252,10 @@ function PageBody({
     setFilePreviewRevision(0);
   }, [previewUrl]);
   React.useEffect(() => {
-    if (!previewUrl) return;
+    if (!previewUrl) {
+      probeRef.current = async () => undefined;
+      return;
+    }
     let disposed = false;
     let inFlight = false;
     // Completed previews still get their initial probe. Live revisions catch up
@@ -2177,13 +2266,24 @@ function PageBody({
       if (disposed || inFlight || deferLiveRefresh()) return;
       inFlight = true;
       try {
-        const response = await fetch(previewUrl, { method: "HEAD", cache: "no-store" });
+        const response = await fetch(previewUrl, {
+          method: "HEAD",
+          cache: "no-store",
+          credentials: "include",
+        });
         if (disposed || deferLiveRefresh()) return;
         if (!response.ok) {
-          setVerifiedPreviewUrl("");
+          if (response.status === 404) {
+            setProbeState({
+              url: previewUrl,
+              status: hasPersistedArtifact ? "missing" : "empty",
+            });
+          } else if (!hasPersistedArtifact) {
+            setProbeState({ url: previewUrl, status: "empty" });
+          }
           return;
         }
-        setVerifiedPreviewUrl(previewUrl);
+        setProbeState({ url: previewUrl, status: "ready" });
         const fingerprint = [
           response.headers.get("etag"),
           response.headers.get("last-modified"),
@@ -2191,16 +2291,29 @@ function PageBody({
         ]
           .filter(Boolean)
           .join(":");
-        if (fingerprint !== fileFingerprintRef.current || !fileFingerprintRef.current) {
+        if (!fileFingerprintRef.current) {
+          fileFingerprintRef.current = fingerprint;
+          if (!hasPersistedArtifact) {
+            setFilePreviewRevision((revision) => revision + 1);
+          }
+        } else if (fingerprint !== fileFingerprintRef.current) {
           fileFingerprintRef.current = fingerprint;
           setFilePreviewRevision((revision) => revision + 1);
         }
       } catch {
-        // The stable output path returns 404 until the first valid preview exists.
+        // On transient network errors, never downgrade a known persisted artifact into an empty card.
+        if (!disposed && !hasPersistedArtifact) {
+          setProbeState((prev) =>
+            prev.url === previewUrl && prev.status === "ready"
+              ? prev
+              : { url: previewUrl, status: "empty" },
+          );
+        }
       } finally {
         inFlight = false;
       }
     };
+    probeRef.current = probe;
     void probe();
     let refreshTimer: number | null = null;
     const unsubCanvasUpdate = onLoomCanvasEvent("loom:canvas-refresh-now", (detailEvent) => {
@@ -2234,7 +2347,15 @@ function PageBody({
       unsubCanvasUpdate();
       window.clearInterval(timer);
     };
-  }, [previewUrl, running, node.id, polishingStatus?.phase, isCanvasInteractionActive]);
+  }, [
+    previewUrl,
+    running,
+    node.id,
+    hasPersistedArtifact,
+    probeNonce,
+    polishingStatus?.phase,
+    isCanvasInteractionActive,
+  ]);
   React.useEffect(() => {
     if (!previewPath) return;
     const normalizedPreviewPath = previewPath.replace(/\\/g, "/").replace(/^\/+/, "");
@@ -2246,14 +2367,199 @@ function PageBody({
           ? detailEvent.path.replace(/\\/g, "/").replace(/^\/+/, "")
           : "";
       if (!savedPath || savedPath !== normalizedPreviewPath) return;
-      if (previewUrl) setVerifiedPreviewUrl(previewUrl);
+      if (previewUrl) setProbeState({ url: previewUrl, status: "ready" });
       setFilePreviewRevision((revision) => revision + 1);
     });
   }, [isPresentation, previewPath, previewUrl]);
   const [openingDetail, setOpeningDetail] = React.useState(false);
+  const [figmaSyncing, setFigmaSyncing] = React.useState(false);
+  const [figmaSavingDs, setFigmaSavingDs] = React.useState(false);
+  const [figmaSavedDs, setFigmaSavedDs] = React.useState(false);
+  const [figmaCopying, setFigmaCopying] = React.useState(false);
+  const [figmaCopied, setFigmaCopied] = React.useState(false);
+  const figmaSyncUrl = React.useMemo(() => buildFigmaSyncUrl(figmaSource), [figmaSource]);
+
+  const handleCopyWebpageToFigma = React.useCallback(async () => {
+    if (!uiHost?.copyWebpageToFigma || figmaCopying || running) return;
+    setFigmaCopying(true);
+    try {
+      await uiHost.copyWebpageToFigma({
+        title: node.title || "Webpage",
+        viewportWidth: effectiveViewportWidth,
+        frame: previewFrameRef.current,
+        previewUrl: previewUrl || undefined,
+        path: previewPath || undefined,
+      });
+      setFigmaCopied(true);
+    } catch (error) {
+      dispatchLoomToast({
+        tone: "error",
+        message: humanizeErrorMessage(
+          error,
+          isZh ? "复制到 Figma 失败，请重试" : "Failed to copy webpage to Figma",
+        ),
+      });
+    } finally {
+      setFigmaCopying(false);
+    }
+  }, [
+    effectiveViewportWidth,
+    figmaCopying,
+    isZh,
+    node.title,
+    previewPath,
+    previewUrl,
+    running,
+    uiHost,
+  ]);
+
+  const handleSyncFigmaLatest = React.useCallback(async () => {
+    if (!figmaSyncUrl || !uiHost?.importFigmaUrl || figmaSyncing || running) return;
+    setFigmaSyncing(true);
+    try {
+      const result = await uiHost.importFigmaUrl({
+        url: figmaSyncUrl,
+        bypassCache: true,
+      });
+      if (!result) return;
+      if ("tokenRequired" in result) {
+        dispatchLoomToast({
+          tone: "info",
+          message:
+            result.reason === "rejected"
+              ? isZh
+                ? "Figma Token 已失效，请在设置中重新连接"
+                : "Your Figma token stopped working. Reconnect in Settings."
+              : isZh
+                ? "请先在设置中连接 Figma Token 再同步最新稿"
+                : "Connect a Figma token in Settings to sync the latest design.",
+        });
+        emitLoomCanvasEvent("loom:figma-setup-requested", { reason: result.reason });
+        return;
+      }
+      if (!result.previewHtmlPath) return;
+      const nextSize = computeFigmaCardSize(result.frameSize, {
+        width: cardWidth,
+        height: cardHeight,
+      });
+      const nextSource = buildFigmaSourceFromResult(result);
+      const summary = isZh
+        ? `Figma ${result.inventory.frameCount || 1} 画板 · ${result.inventory.nodeCount} 节点`
+        : `Figma ${result.inventory.frameCount || 1} frame(s) · ${result.inventory.nodeCount} nodes`;
+      onPatch({
+        title: result.label || node.title,
+        width: nextSize.width,
+        height: nextSize.height,
+        projectFilePath: result.previewHtmlPath,
+        figmaSource: nextSource,
+        localAttachments: buildFigmaCardLocalAttachments(result, isZh),
+        artifact: {
+          id: `project-file:${result.previewHtmlPath}`,
+          projectId: getCanvasHostContext().projectId,
+          title: result.label || node.title,
+          summary,
+          renderer: "html",
+          preview: { artifactFormat: "html" },
+          resource: {
+            kind: "project-file",
+            path: result.previewHtmlPath,
+            mimeType: "text/html; charset=utf-8",
+          },
+          capabilities: ["edit", "export", "download"],
+          status: "ready",
+          updatedAt: new Date().toISOString(),
+        },
+      });
+      setFigmaSavedDs(false);
+      setFilePreviewRevision((revision) => revision + 1);
+      dispatchLoomToast({
+        tone: "success",
+        message: isZh
+          ? `已同步 Figma 最新稿「${result.label}」`
+          : `Synced latest Figma design "${result.label}"`,
+      });
+    } catch (error) {
+      dispatchLoomToast({
+        tone: "error",
+        message: humanizeErrorMessage(
+          error,
+          isZh ? "同步 Figma 最新稿失败" : "Failed to sync latest Figma design",
+        ),
+      });
+    } finally {
+      setFigmaSyncing(false);
+    }
+  }, [
+    figmaSyncUrl,
+    uiHost,
+    figmaSyncing,
+    running,
+    isZh,
+    cardWidth,
+    cardHeight,
+    onPatch,
+    node.title,
+  ]);
+
+  const handleSaveFigmaDesignSystem = React.useCallback(async () => {
+    if (!figmaSource || !uiHost?.importDesignSystemMarkdown || figmaSavingDs) return;
+    setFigmaSavingDs(true);
+    try {
+      const dsPath = figmaSource.designSystemPath || `${figmaSource.snapshotDir}/DESIGN.md`;
+      let markdown = "";
+      for (const candidatePath of [dsPath, figmaSource.contextPath]) {
+        if (!candidatePath) continue;
+        const url = projectFileUrl(candidatePath);
+        if (!url) continue;
+        const res = await fetch(url, { cache: "no-store", credentials: "include" }).catch(
+          () => null,
+        );
+        if (res?.ok) {
+          const text = (await res.text()).trim();
+          if (text) {
+            markdown = text;
+            break;
+          }
+        }
+      }
+      if (!markdown) {
+        throw new Error(
+          isZh
+            ? "未找到该 Figma 快照的 DESIGN.md 文件"
+            : "DESIGN.md not found for this Figma snapshot",
+        );
+      }
+      const saved = await uiHost.importDesignSystemMarkdown({
+        name: node.title?.trim() || "Figma Design System",
+        markdown,
+        source: "figma",
+        tags: ["figma"],
+      });
+      if (saved) {
+        setFigmaSavedDs(true);
+        emitLoomCanvasEvent("loom:design-systems-updated", { id: saved.id, name: saved.name });
+        dispatchLoomToast({
+          tone: "success",
+          message: isZh
+            ? `已将「${saved.name}」存为设计规范`
+            : `Saved "${saved.name}" as Design System`,
+        });
+      }
+    } catch (error) {
+      dispatchLoomToast({
+        tone: "error",
+        message: humanizeErrorMessage(
+          error,
+          isZh ? "保存设计规范失败" : "Failed to save design system",
+        ),
+      });
+    } finally {
+      setFigmaSavingDs(false);
+    }
+  }, [figmaSource, uiHost, figmaSavingDs, isZh, node.title]);
 
   async function openHtmlDetail(kind: "web" | "presentation") {
-    if (running || openingDetail) return;
+    if (running || openingDetail || previewStatus === "missing") return;
     const safeNodeSuffix =
       node.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(-12) || Date.now().toString(36);
     const defaultPath =
@@ -2263,7 +2569,7 @@ function PageBody({
     const targetPath = previewPath || defaultPath;
     setOpeningDetail(true);
     try {
-      if (!previewReady) {
+      if (previewStatus === "empty" && !hasPersistedArtifact) {
         if (kind === "presentation") {
           await uiHost?.createPresentationFile?.({ path: targetPath, title: node.title });
         } else {
@@ -2274,7 +2580,7 @@ function PageBody({
         onProjectFilePathChange(targetPath);
       }
       const nextUrl = projectFileUrl(targetPath);
-      if (nextUrl) setVerifiedPreviewUrl(nextUrl);
+      if (nextUrl) setProbeState({ url: nextUrl, status: "ready" });
       setFilePreviewRevision((revision) => revision + 1);
       await openArtifact({ kind: "project-file", path: targetPath, mimeType: "text/html" });
     } finally {
@@ -2511,16 +2817,25 @@ function PageBody({
   }
 
   const lastStreamHeightPatchAtRef = React.useRef(0);
-  const handleContentHeightChange = React.useCallback(
-    (measured: number) => {
-      setNaturalHeight(measured);
-      onNaturalHeightChange?.(measured);
+  const applyMeasuredContentSize = React.useCallback(
+    (nextWidth: number, nextHeight: number) => {
+      const safeWidth =
+        viewportPreset === "desktop" && nextWidth >= 320 ? Math.round(nextWidth) : viewportWidth;
+      const safeHeight = Math.max(240, Math.round(nextHeight));
+      setContentSize((prev) =>
+        prev.width === safeWidth && Math.abs(prev.height - safeHeight) <= 4
+          ? prev
+          : { width: safeWidth, height: safeHeight },
+      );
+      onNaturalSizeChange?.({ width: safeWidth, height: safeHeight });
+      onNaturalHeightChange?.(safeHeight);
       if (isPresentation) return;
       if (running && !showProgressiveStream) return;
       const targetHeight = computeWebpageCardHeight({
         cardWidth,
         viewportPreset,
-        naturalHeight: measured,
+        naturalHeight: safeHeight,
+        designWidth: safeWidth,
         collapsed: node.contentCollapsed,
       });
       const currentHeight = node.height || HTML_PAGE_CARD_SIZE.height;
@@ -2544,11 +2859,25 @@ function PageBody({
       showProgressiveStream,
       cardWidth,
       viewportPreset,
+      viewportWidth,
       node.contentCollapsed,
       node.height,
       onPatch,
+      onNaturalSizeChange,
       onNaturalHeightChange,
     ],
+  );
+  const handleContentSizeChange = React.useCallback(
+    (next: { width: number; height: number }) => {
+      applyMeasuredContentSize(next.width, next.height);
+    },
+    [applyMeasuredContentSize],
+  );
+  const handleContentHeightChange = React.useCallback(
+    (measured: number) => {
+      applyMeasuredContentSize(effectiveViewportWidth, measured);
+    },
+    [applyMeasuredContentSize, effectiveViewportWidth],
   );
 
   const handleToggleViewport = React.useCallback(
@@ -2556,15 +2885,20 @@ function PageBody({
       if (nextPreset === viewportPreset) return;
       const nextWidth =
         nextPreset === "mobile" ? 390 : nextPreset === "tablet" ? 520 : HTML_PAGE_CARD_SIZE.width;
+      const nextDesignWidth =
+        nextPreset === "desktop" && figmaSource?.frameSize?.width
+          ? figmaSource.frameSize.width
+          : WEBPAGE_VIEWPORT_WIDTHS[nextPreset];
       const nextHeight = computeWebpageCardHeight({
         cardWidth: nextWidth,
         viewportPreset: nextPreset,
         naturalHeight,
+        designWidth: nextDesignWidth,
         collapsed: node.contentCollapsed,
       });
       onPatch({ viewportPreset: nextPreset, width: nextWidth, height: nextHeight });
     },
-    [viewportPreset, naturalHeight, node.contentCollapsed, onPatch],
+    [viewportPreset, naturalHeight, node.contentCollapsed, figmaSource?.frameSize?.width, onPatch],
   );
 
   const handleAttachElementToComposer = React.useCallback(
@@ -2586,10 +2920,18 @@ function PageBody({
       cardWidth,
       viewportPreset,
       naturalHeight,
+      designWidth: effectiveViewportWidth,
       collapsed: nextCollapsed,
     });
     onPatch({ contentCollapsed: nextCollapsed, height: nextHeight });
-  }, [node.contentCollapsed, cardWidth, viewportPreset, naturalHeight, onPatch]);
+  }, [
+    node.contentCollapsed,
+    cardWidth,
+    viewportPreset,
+    naturalHeight,
+    effectiveViewportWidth,
+    onPatch,
+  ]);
 
   const handlePersistHtml = React.useCallback(
     async (html: string, notify = false) => {
@@ -2953,7 +3295,9 @@ function PageBody({
                   nearby,
                   active,
                   viewportWidth: isPresentation ? undefined : viewportWidth,
+                  ...(figmaIntrinsicSize ? { intrinsicSize: figmaIntrinsicSize } : {}),
                   allowPointerEvents: allowWebPointerEvents,
+                  onContentSizeChange: isPresentation ? undefined : handleContentSizeChange,
                   onContentHeightChange: isPresentation ? undefined : handleContentHeightChange,
                   onFrameReady: preparePreviewFrame,
                 })
@@ -2981,7 +3325,16 @@ function PageBody({
                   )}
                 </div>
               )}
-              {polishingStatus ? (
+              {figmaSyncing ? (
+                <div
+                  className="basic-output-stream-pill nodrag nopan"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span className="basic-output-stream-dot" aria-hidden="true" />
+                  <span>{isZh ? "正在同步 Figma 最新稿…" : "Syncing latest from Figma…"}</span>
+                </div>
+              ) : polishingStatus ? (
                 <div
                   className={`basic-output-stream-pill${polishingStatus.phase === "done" ? " is-done" : ""} nodrag nopan`}
                   data-polish-phase={polishingStatus.phase}
@@ -3059,7 +3412,53 @@ function PageBody({
               ) : null}
             </>
           ) : running ? (
-            <CanvasOutputStatus detail={progressDetail} />
+            <>
+              <CanvasOutputStatus detail={liveStream?.statusText || progressDetail} />
+              <div
+                className="basic-output-stream-pill nodrag nopan"
+                role="status"
+                aria-live="polite"
+              >
+                <span className="basic-output-stream-dot" aria-hidden="true" />
+                <span>{liveStream?.statusText || progressDetail || bn().status.generating}</span>
+              </div>
+            </>
+          ) : awaitingConfirmation ? (
+            <div
+              className="basic-output-checkpoint nodrag nopan"
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                height: "100%",
+                padding: "24px 20px",
+                textAlign: "center",
+                gap: 10,
+              }}
+            >
+              <OutputIcon format={format} size={22} />
+              <strong style={{ fontSize: 14, fontWeight: 600 }}>
+                {isZh ? "蓝图与规范已就绪" : "Blueprint & spec ready"}
+              </strong>
+              <span style={{ fontSize: 12, opacity: 0.72, maxWidth: 280, lineHeight: 1.5 }}>
+                {node.generation?.detail ||
+                  (isZh
+                    ? "可直接编辑或删改左侧过程卡，满意后一键按你的版本生成"
+                    : "Edit upstream cards on the left if needed, then continue generation")}
+              </span>
+              <Button
+                variant="default"
+                size="sm"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void submit({ useSavedPrompt: true });
+                }}
+              >
+                {isZh ? "按左侧蓝图继续生成" : "Continue from blueprint"}
+              </Button>
+            </div>
           ) : failed ? (
             <CanvasFailedState
               kind={isPresentation ? "presentation" : "page"}
@@ -3068,6 +3467,82 @@ function PageBody({
                 void submit({ useSavedPrompt: true });
               }}
             />
+          ) : previewStatus === "loading" ? (
+            <div
+              className="basic-output-loading-skeleton"
+              data-testid="canvas-preview-loading"
+              aria-busy="true"
+              aria-label={isZh ? "正在加载预览" : "Loading preview"}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                padding: 24,
+                height: "100%",
+                boxSizing: "border-box",
+                background: "var(--openbot-bg-surface, #ffffff)",
+              }}
+            >
+              <div
+                style={{
+                  width: "42%",
+                  height: 14,
+                  borderRadius: 7,
+                  background: "var(--openbot-border-subtle, #e2e8f0)",
+                }}
+              />
+              <div
+                style={{
+                  width: "100%",
+                  height: "42%",
+                  borderRadius: 12,
+                  background: "var(--openbot-bg-grouped, #f1f5f9)",
+                }}
+              />
+              <div
+                style={{
+                  width: "76%",
+                  height: 10,
+                  borderRadius: 5,
+                  background: "var(--openbot-border-subtle, #e2e8f0)",
+                }}
+              />
+            </div>
+          ) : previewStatus === "missing" ? (
+            <div
+              className="basic-output-missing-file nodrag nopan"
+              data-testid="canvas-preview-missing"
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                height: "100%",
+                padding: "24px 20px",
+                textAlign: "center",
+                gap: 10,
+              }}
+            >
+              <OutputIcon format={format} size={22} />
+              <strong style={{ fontSize: 13.5, fontWeight: 600 }}>
+                {isZh ? "文件不存在或已被移动" : "File not found or moved"}
+              </strong>
+              <span style={{ fontSize: 12, opacity: 0.7, maxWidth: 260, lineHeight: 1.5 }}>
+                {previewPath}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setProbeNonce((n) => n + 1);
+                  void probeRef.current();
+                }}
+              >
+                {isZh ? "重试加载" : "Retry"}
+              </Button>
+            </div>
           ) : (
             <CanvasEmptyCardSurface
               icon={<OutputIcon format={format} size={22} />}
@@ -3094,7 +3569,7 @@ function PageBody({
           mode={interactionMode}
           frameRef={previewFrameRef}
           previewPath={previewPath}
-          viewportWidth={viewportWidth}
+          viewportWidth={effectiveViewportWidth}
           cardWidth={cardWidth}
           cardHeight={cardHeight}
           history={historyRef.current}
@@ -3272,7 +3747,115 @@ function PageBody({
             </>
           ) : null}
           <span className="basic-output-primary-divider" aria-hidden="true" />
+          {!isPresentation && previewReady && figmaSource ? (
+            <>
+              {figmaSyncUrl && uiHost?.importFigmaUrl ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="loom-tooltip"
+                  data-testid="figma-card-sync-latest"
+                  data-tooltip={isZh ? "同步 Figma 最新稿" : "Sync latest from Figma"}
+                  aria-label={isZh ? "同步 Figma 最新稿" : "Sync latest from Figma"}
+                  disabled={figmaSyncing || running}
+                  onClick={() => {
+                    void handleSyncFigmaLatest();
+                  }}
+                >
+                  <RefreshCw
+                    size={14.5}
+                    strokeWidth={1.75}
+                    className={figmaSyncing ? "animate-spin" : undefined}
+                    aria-hidden="true"
+                  />
+                </Button>
+              ) : null}
+              {uiHost?.importDesignSystemMarkdown ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="loom-tooltip"
+                  data-testid="figma-card-save-design-system"
+                  data-tooltip={
+                    figmaSavedDs
+                      ? isZh
+                        ? "已存为设计规范"
+                        : "Saved to Design Systems"
+                      : isZh
+                        ? "提取为设计规范 (DESIGN.md)"
+                        : "Save as Design System (DESIGN.md)"
+                  }
+                  aria-label={isZh ? "提取为设计规范" : "Save as Design System"}
+                  disabled={figmaSavingDs}
+                  onClick={() => {
+                    void handleSaveFigmaDesignSystem();
+                  }}
+                >
+                  {figmaSavedDs ? (
+                    <Check size={14.5} strokeWidth={2.2} aria-hidden="true" />
+                  ) : (
+                    <Palette size={14.5} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </Button>
+              ) : null}
+              <span className="basic-output-primary-divider" aria-hidden="true" />
+            </>
+          ) : null}
           <CanvasSendToChatButton node={node} />
+          {!isPresentation && previewReady && uiHost?.copyWebpageToFigma ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="loom-tooltip"
+              data-testid="webpage-copy-to-figma"
+              data-tooltip={
+                figmaCopied
+                  ? isZh
+                    ? "已复制到剪贴板，去 Figma 按 ⌘V 粘贴"
+                    : "Copied to clipboard. Press ⌘V in Figma."
+                  : isZh
+                    ? "复制到 Figma（按 ⌘V 粘贴为可编辑图层）"
+                    : "Copy to Figma (press ⌘V to paste editable layers)"
+              }
+              aria-label={isZh ? "复制到 Figma" : "Copy to Figma"}
+              disabled={figmaCopying || running}
+              onClick={() => {
+                void handleCopyWebpageToFigma();
+              }}
+            >
+              {figmaCopying ? (
+                <RefreshCw
+                  size={14.5}
+                  strokeWidth={1.75}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              ) : figmaCopied ? (
+                <Check size={14.5} strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <svg
+                  width={14.5}
+                  height={14.5}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z" />
+                  <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z" />
+                  <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z" />
+                  <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z" />
+                  <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z" />
+                </svg>
+              )}
+            </Button>
+          ) : null}
           {previewReady ? <CanvasSaveAssetButton nodeId={node.id} /> : null}
           {onDuplicate || onRemove ? (
             <>
@@ -3523,19 +4106,36 @@ function PageCanvasNode({
   const slideCount = item.generation?.totalSlides || item.presentationOptions?.pages;
   const viewportPreset: WebpageViewportPreset = item.viewportPreset ?? "desktop";
   const viewportWidth = WEBPAGE_VIEWPORT_WIDTHS[viewportPreset];
-  const [naturalHeight, setNaturalHeight] = React.useState<number>(
-    () => WEBPAGE_FOLD_HEIGHTS[viewportPreset],
-  );
+  const figmaSource = !isPresentation ? resolveNodeFigmaSource(item) : undefined;
+  const figmaIntrinsicSize =
+    !isPresentation && viewportPreset === "desktop" ? figmaSource?.frameSize : undefined;
+  const [contentSize, setContentSize] = React.useState<{ width: number; height: number }>(() => ({
+    width: figmaIntrinsicSize?.width ?? viewportWidth,
+    height: figmaIntrinsicSize?.height ?? WEBPAGE_FOLD_HEIGHTS[viewportPreset],
+  }));
+  React.useEffect(() => {
+    setContentSize({
+      width: figmaIntrinsicSize?.width ?? viewportWidth,
+      height: figmaIntrinsicSize?.height ?? WEBPAGE_FOLD_HEIGHTS[viewportPreset],
+    });
+  }, [
+    viewportPreset,
+    viewportWidth,
+    item.projectFilePath,
+    figmaIntrinsicSize?.width,
+    figmaIntrinsicSize?.height,
+  ]);
+  const effectiveViewportWidth = viewportPreset === "desktop" ? contentSize.width : viewportWidth;
   const displayHeight = item.contentCollapsed
     ? WEBPAGE_FOLD_HEIGHTS[viewportPreset]
-    : naturalHeight;
+    : contentSize.height;
   const metaBadge = isPresentation
     ? slideCount
       ? isZh
         ? `${slideCount} 页`
         : `${slideCount} slides`
       : "16:9"
-    : `${viewportWidth} × ${displayHeight}`;
+    : `${effectiveViewportWidth} × ${displayHeight}`;
 
   return (
     <CanvasOutputNode
@@ -3597,7 +4197,7 @@ function PageCanvasNode({
             ...(lastGeneratedInputsHash ? { lastGeneratedInputsHash } : {}),
           })
         }
-        onNaturalHeightChange={setNaturalHeight}
+        onNaturalSizeChange={setContentSize}
       />
     </CanvasOutputNode>
   );
@@ -4170,7 +4770,11 @@ function StoryboardArtifactNode({
           generationType={item.storyboardGenerationType || "general"}
           prompt={item.storyboardPrompt || ""}
           linkedAttachments={allLinkedSources}
-          generation={item.generation}
+          generation={
+            item.generation && item.generation.status !== "awaiting_confirmation"
+              ? { ...item.generation, status: item.generation.status }
+              : undefined
+          }
           onGenerationTypeChange={(storyboardGenerationType) =>
             data.onPatch(item.id, { storyboardGenerationType })
           }

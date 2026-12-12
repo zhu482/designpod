@@ -145,4 +145,27 @@ describe("canvas-focus-context", () => {
     expect(ctx.hiddenContext).toContain("file: docs/spec.md");
     expect(ctx.hiddenContext).toContain("摘要：配色 #141518 主色");
   });
+
+  it("emits authoritative Figma snapshot guidance when a Figma design card is focused", () => {
+    const cards = parseFocusedCanvasCards([
+      {
+        id: "basic-page-figma-1",
+        title: "Duet IDE",
+        kind: "page",
+        filePath: "figma/Duet-IDE/preview.html",
+        figmaSnapshotDir: "figma/Duet-IDE",
+        figmaDesignSystemPath: "figma/Duet-IDE/DESIGN.md",
+        figmaContextPath: "figma/Duet-IDE/DESIGN-context.md",
+        figmaThumbnailPath: "figma/Duet-IDE/thumbnail.png",
+      },
+    ]);
+
+    const ctx = buildFocusedCanvasCardsContext(cards);
+    expect(ctx.tags).toEqual([{ kind: "focus", label: "Duet IDE · Webpage" }]);
+    expect(ctx.hiddenContext).toContain("Focused Figma Design Card: Duet IDE");
+    expect(ctx.hiddenContext).toContain("DESIGN.md=figma/Duet-IDE/DESIGN.md");
+    expect(ctx.hiddenContext).toContain("tree=figma/Duet-IDE/tree.json");
+    expect(ctx.hiddenContext).toContain("preview_image=figma/Duet-IDE/thumbnail.png");
+    expect(ctx.hiddenContext).toContain("Do NOT read or dump raw SVG markup from preview.html");
+  });
 });

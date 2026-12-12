@@ -111,6 +111,8 @@ addEventListener("message", async (e) => {
     api.setPreviewMode(m.preview);
   } else if (api && m.t === "setAltKey") {
     api.setAltKey(m.down);
+  } else if (api && m.t === "hostKey") {
+    api.handleHostKey(m);
   } else if (api && m.t === "save") {
     api.save();
   } else if (api && m.t === "release") {

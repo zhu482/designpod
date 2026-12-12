@@ -4,7 +4,7 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "description": "Hand work to your Open DesignBot agents from a terminal or script.",
+  "description": "Hand work to your DesignPod agents from a terminal or script.",
   "engines": {
     "node": ">=24"
   },
@@ -12,6 +12,7 @@
     "access": "public"
   },
   "bin": {
+    "designpod": "./dist/odb.js",
     "odb": "./dist/odb.js",
     "loom": "./dist/odb.js"
   },

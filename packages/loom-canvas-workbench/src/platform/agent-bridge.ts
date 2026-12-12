@@ -75,7 +75,9 @@ export type CanvasTextGenerationResult = {
 export type CanvasArtifactGenerationResult = {
   binding: CanvasArtifactGenerationBinding;
   assistantMessageId: string;
-  status: 'running' | 'succeeded' | 'failed' | 'canceled';
+  status: 'running' | 'awaiting_confirmation' | 'succeeded' | 'failed' | 'canceled';
+  /** Current backend job phase, used to show lightweight plan-pause affordance during planning. */
+  phase?: 'planning' | 'awaiting_confirmation' | 'generating' | 'saving' | 'done' | 'failed';
   /** Successful writes to the stable preview file. Drives iframe refresh only. */
   previewRevision?: number;
   /** Short factual status from the live agent event stream. */

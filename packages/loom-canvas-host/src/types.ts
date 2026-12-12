@@ -135,6 +135,7 @@ export interface LoomCollectorBrowserState {
   readonly canGoForward: boolean;
   readonly viewportMode: "mobile" | "desktop";
   readonly loadError?: string | null | undefined;
+  readonly active?: boolean | undefined;
 }
 
 export type LoomCollectorBrowserEvent =
@@ -184,6 +185,14 @@ export interface LoomCanvasBackend {
     dataUrl: string;
     variant?: string | undefined;
   }) => Promise<{ thumbnailUrl: string } | null>;
+  readonly prewarmWorkspaceThumbnails?: (input: {
+    agentId: string;
+    paths: readonly string[];
+    checkOnly?: boolean | undefined;
+  }) => Promise<{
+    ready: Record<string, string>;
+    queued: readonly string[];
+  } | null>;
   readonly savePersonalAssetThumbnail?: (input: {
     assetId: string;
     revision: number;
@@ -206,6 +215,31 @@ export interface LoomCanvasBackend {
   }>;
   readonly listDesignSystems?: () => Promise<readonly DesignSystemAssetSummary[]>;
   readonly getDesignSystem?: (id: string) => Promise<DesignSystemAsset>;
+  readonly importFigmaFile?: (input: {
+    agentId: string;
+    filename: string;
+    base64: string;
+    source?: "offline-fig" | "clipboard" | undefined;
+    clipboardMeta?: Record<string, unknown> | undefined;
+    fallbackThumbnailBase64?: string | undefined;
+    notes?: string | undefined;
+  }) => Promise<import("@loom/contracts").LoomFigmaImportResult>;
+  /** Imports a Figma share link via the user's Figma token; reports when a token is needed. */
+  readonly importFigmaUrl?: (input: {
+    agentId: string;
+    url: string;
+    notes?: string | undefined;
+    bypassCache?: boolean | undefined;
+  }) => Promise<
+    | import("@loom/contracts").LoomFigmaImportResult
+    | { tokenRequired: true; reason: "missing" | "rejected" }
+  >;
+  readonly importDesignSystemMarkdown?: (input: {
+    name: string;
+    markdown: string;
+    source?: string | undefined;
+    tags?: readonly string[] | undefined;
+  }) => Promise<{ readonly id: string; readonly name: string }>;
   readonly listLibraryFiles?: () => Promise<readonly LoomLibraryFileItem[]>;
   readonly createPersonalAsset?: (input: {
     name: string;
@@ -321,6 +355,12 @@ export interface LoomCanvasBackend {
   readonly searchBrandInspiration?: (
     input?: WebInspirationQueryInput,
   ) => Promise<WebInspirationResponse>;
+  readonly searchDatavizInspiration?: (
+    input?: WebInspirationQueryInput,
+  ) => Promise<WebInspirationResponse>;
+  readonly searchSlidesInspiration?: (
+    input?: WebInspirationQueryInput,
+  ) => Promise<WebInspirationResponse>;
   readonly addInspirationToCanvas?: (input: {
     readonly agentId: string;
     readonly projectId?: string | null | undefined;
@@ -395,7 +435,8 @@ export interface LoomCanvasTextGenerationResult {
 export interface LoomCanvasArtifactGenerationResult {
   binding: LoomArtifactGenerationBinding;
   assistantMessageId: string;
-  status: "running" | "succeeded" | "failed" | "canceled";
+  status: "running" | "awaiting_confirmation" | "succeeded" | "failed" | "canceled";
+  phase?: "planning" | "awaiting_confirmation" | "generating" | "saving" | "done" | "failed";
   previewRevision?: number;
   detail?: string;
   outputPath?: string;

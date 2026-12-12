@@ -1,19 +1,33 @@
-import { i18n, type MessageDescriptor } from "@lingui/core";
+import type { MessageDescriptor } from "@lingui/core";
+import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import type {
+  CuratedAppCatalogEntry,
+  CuratedAppCategory,
+  CuratedAppConnectMode,
+} from "@opendesignbot/core";
+import { CURATED_APP_CATALOG, CURATED_APP_CATEGORIES } from "@opendesignbot/core";
 import { LOOM_OFFICIAL_VISUAL_SKILLS } from "./loom-official-visual-skills";
 
-export type LoomCuratedAppCategory = "design" | "docs" | "efficiency";
+export type LoomCuratedAppCategory = CuratedAppCategory;
 
 export interface LoomCuratedApp {
   readonly id: string;
   readonly name: string;
+  readonly rawName: string;
+  readonly nameZh: string | null;
+  readonly aliases: readonly string[];
+  readonly domains: readonly string[];
   readonly description: string;
   readonly category: LoomCuratedAppCategory;
   readonly categoryLabel: string;
+  readonly connectMode: CuratedAppConnectMode;
   readonly endpoint: string;
+  readonly cliAppId: string | null;
+  readonly tokenHelpUrl: string | null;
   readonly homepage: string;
-  readonly logo: string;
-  readonly auth: "oauth" | "none";
+  readonly logo: string | null;
+  readonly auth: "oauth" | "none" | "token" | "cli";
 }
 
 export type LoomCuratedAssistantRole = "planning" | "brand" | "ux" | "motion" | "research";
@@ -33,13 +47,7 @@ export interface LoomCuratedAssistant {
   readonly iconKey: "chief" | "research" | "builder" | "brand" | "launch" | "product";
 }
 
-export type LoomCuratedSkillCategory =
-  | "slides"
-  | "image"
-  | "web"
-  | "video"
-  | "brand"
-  | "research";
+export type LoomCuratedSkillCategory = "slides" | "image" | "web" | "video" | "brand" | "research";
 
 export interface LoomCuratedSkillPreset {
   readonly label: string;
@@ -77,11 +85,15 @@ export interface LoomCuratedSkill {
 
 const APP_CATEGORY_LABELS: Record<LoomCuratedAppCategory, MessageDescriptor> = {
   design: msg`Design Tools`,
+  office: msg`Office & Chat`,
   docs: msg`Docs & Knowledge`,
   efficiency: msg`Collaboration & Dev`,
 };
 
-const SKILL_CATEGORY_LABELS: Record<Exclude<LoomCuratedSkillCategory, "research">, MessageDescriptor> = {
+const SKILL_CATEGORY_LABELS: Record<
+  Exclude<LoomCuratedSkillCategory, "research">,
+  MessageDescriptor
+> = {
   image: msg`Image Generation`,
   web: msg`Web & Prototypes`,
   video: msg`Storyboards & Motion`,
@@ -92,9 +104,7 @@ const SKILL_CATEGORY_LABELS: Record<Exclude<LoomCuratedSkillCategory, "research"
 export const LOOM_CURATED_SKILL_CATEGORIES: ReadonlyArray<{
   readonly id: LoomCuratedSkillCategory;
   readonly label: string;
-}> = (
-  ["image", "web", "video", "brand", "slides"] as const
-).map((id) => ({
+}> = (["image", "web", "video", "brand", "slides"] as const).map((id) => ({
   id,
   get label() {
     return i18n._(SKILL_CATEGORY_LABELS[id]);
@@ -104,209 +114,135 @@ export const LOOM_CURATED_SKILL_CATEGORIES: ReadonlyArray<{
 export const LOOM_CURATED_APP_CATEGORIES: ReadonlyArray<{
   id: LoomCuratedAppCategory;
   label: string;
-}> = (
-  ["design", "docs", "efficiency"] as const
-).map((id) => ({
+}> = CURATED_APP_CATEGORIES.map((id) => ({
   id,
   get label() {
     return i18n._(APP_CATEGORY_LABELS[id]);
   },
 }));
 
-function defineCuratedApp(app: {
-  id: string;
-  name: string;
-  description: MessageDescriptor;
-  category: LoomCuratedAppCategory;
-  endpoint: string;
-  homepage: string;
-  logo: string;
-  auth: "oauth" | "none";
-}): LoomCuratedApp {
+const CURATED_APP_DESCRIPTIONS: Readonly<Record<string, MessageDescriptor>> = {
+  figma: msg`Connect Figma with a Personal Access Token (Framelink MCP) to read frames, styles, and design tokens on any plan.`,
+  "figma-desktop": msg`Connect directly to the local Figma Desktop Dev Mode MCP server (127.0.0.1:3845) for live selection sync.`,
+  "google-stitch": msg`Connect Google Stitch via its official remote MCP server to read screens, variants, and UI specs.`,
+  "google-slides": msg`Sign in once via Google Workspace CLI (gws) to read and structure Google Slides decks for design delivery.`,
+  mastergo: msg`Read MasterGo design layers, component specs, and DSL tokens directly into your ODB canvas.`,
+  pixso: msg`Inspect active Pixso design boards, layer trees, and slice assets for rapid UI generation.`,
+  lanhu: msg`Extract Lanhu design annotations, slice assets, and Axure product specs directly in chat.`,
+  mobbin: msg`Search 600,000+ real shipped mobile and web UI screens to ground prototypes in proven patterns.`,
+  miro: msg`Read team brainstorm boards, sticky notes, and user flows to turn diagrams into designs.`,
+  canva: msg`Browse Canva brand poster templates and multi-size social assets, then export finished designs.`,
+  webflow: msg`Manage Webflow site pages, CMS collections, and live web publishing workflows.`,
+  framer: msg`Connect Framer projects for page structure, interactive motion, and collaborative publishing.`,
+  lottiefiles: msg`Search and import lightweight Lottie vector animations for web prototypes and UI motion.`,
+  "21st-dev": msg`Generate and adapt polished React + Tailwind UI components from 21st.dev curated inspiration.`,
+  storybook: msg`Read live Storybook component manifests, props, and variants to keep AI output on-system.`,
+  blender: msg`Control local Blender scenes, 3D geometry, materials, and lighting via MCP for 3D visual workflows.`,
+  unsplash: msg`Search royalty-free high-resolution photography for moodboards, hero banners, and brand decks.`,
+  feishu: msg`Sign in with Feishu QR to read cloud docs, group requests, and deliver designs back to chats.`,
+  dingtalk: msg`Sign in with DingTalk to read docs, follow group requirements, and share deliverables back.`,
+  wecom: msg`Connect WeCom webhook or enterprise key to deliver design reviews and assets to team chats.`,
+  gmail: msg`Sign in once via Google Workspace CLI (gws) to search threads, read client briefs, and draft replies.`,
+  "google-calendar": msg`Sign in once via Google Workspace CLI (gws) to check design review schedules and milestone dates.`,
+  slack: msg`Search Slack channel threads, gather feedback, and post finished design updates in workspace channels.`,
+  intercom: msg`Inspect customer support conversations and real UX pain points directly from Intercom.`,
+  discord: msg`Connect Discord Bot token to read community feedback threads and share design updates.`,
+  "google-drive": msg`Sign in once via Google Workspace CLI (gws) to search folders, inspect shared specs, and pull assets.`,
+  "google-docs": msg`Sign in once via Google Workspace CLI (gws) to read PRDs and research briefs from Google Docs.`,
+  "google-sheets": msg`Sign in once via Google Workspace CLI (gws) to inspect structured tables, copy matrices, and trackers.`,
+  notion: msg`Search and edit PRDs, design review notes, knowledge bases, and multi-view databases.`,
+  "tencent-docs": msg`Read and update Tencent SmartCanvas docs and SmartSheet tables directly from your assistant.`,
+  yuque: msg`Search Yuque knowledge bases, read product docs, and write structured design notes.`,
+  airtable: msg`Read campaign schedules, content pipelines, and structured asset tables for batch creative work.`,
+  atlassian: msg`Connect Jira tickets and Confluence spaces to keep product and design context in sync.`,
+  context7: msg`Look up up-to-date official docs and examples for Tailwind, Motion, and frontend UI libraries.`,
+  deepwiki: msg`Instantly query system architecture and module documentation for any open-source GitHub repo.`,
+  firecrawl: msg`Extract clean Markdown and structure from any public webpage for competitor teardowns and cloning.`,
+  playwright: msg`Drive a real browser locally to inspect live prototypes, capture responsive screenshots, and verify UI.`,
+  youtube: msg`Extract video transcripts and key product walkthrough notes directly from YouTube links.`,
+  tavily: msg`Run real-time AI web search and deep page extraction for market research and design grounding.`,
+  asana: msg`Sync Asana project tasks, design review checklists, and launch timelines with your assistant.`,
+  hubspot: msg`Read HubSpot CRM campaign metrics, landing page funnels, and customer segments for growth design.`,
+  posthog: msg`Inspect product funnels, retention metrics, and user behavior data before iterating on UX.`,
+  linear: msg`Sync design QA issues, release cycles, and priorities with automatic status tracking.`,
+  github: msg`Inspect repositories, open design-token update PRs, and review UI diff branches.`,
+  vercel: msg`Check frontend deployment status, live preview URLs, and build logs to share prototypes fast.`,
+  "exa-search": msg`High-signal semantic web search and page extraction for competitor and trend research.`,
+  supabase: msg`Query database schemas, edge functions, and runtime logs to wire up prototype data.`,
+  cloudflare: msg`Browse Cloudflare Workers, R2 object storage configuration, and edge deployment docs.`,
+};
+
+function authKindFor(entry: CuratedAppCatalogEntry): LoomCuratedApp["auth"] {
+  if (entry.connectMode === "remote_mcp_oauth") return "oauth";
+  if (entry.connectMode === "remote_mcp_none") return "none";
+  if (entry.connectMode === "remote_mcp_token") return "token";
+  if (
+    entry.cliAppId === "feishu" ||
+    entry.cliAppId === "dingtalk" ||
+    entry.cliAppId === "google-workspace"
+  ) {
+    return "cli";
+  }
+  if (
+    entry.cliAppId === "playwright" ||
+    entry.cliAppId === "storybook" ||
+    entry.cliAppId === "blender" ||
+    entry.cliAppId === "youtube"
+  ) {
+    return "none";
+  }
+  return "token";
+}
+
+function isZhLocaleActive(): boolean {
+  return (i18n.locale ?? "").toLowerCase().startsWith("zh");
+}
+
+function toCuratedApp(
+  entry: CuratedAppCatalogEntry,
+  options: { useEntryText?: boolean } = {},
+): LoomCuratedApp {
+  const descriptor = CURATED_APP_DESCRIPTIONS[entry.id];
   return {
-    id: app.id,
-    name: app.name,
+    id: entry.id,
+    get name() {
+      return isZhLocaleActive() ? (entry.nameZh ?? entry.name) : entry.name;
+    },
+    rawName: entry.name,
+    nameZh: entry.nameZh ?? null,
+    aliases: entry.aliases,
+    domains: entry.domains,
     get description() {
-      return i18n._(app.description);
+      if (isZhLocaleActive() && entry.descriptionZh) {
+        return entry.descriptionZh;
+      }
+      if (options.useEntryText) return entry.description;
+      return descriptor ? i18n._(descriptor) : entry.description;
     },
-    category: app.category,
+    category: entry.category,
     get categoryLabel() {
-      return i18n._(APP_CATEGORY_LABELS[app.category]);
+      return i18n._(APP_CATEGORY_LABELS[entry.category]);
     },
-    endpoint: app.endpoint,
-    homepage: app.homepage,
-    logo: app.logo,
-    auth: app.auth,
+    connectMode: entry.connectMode,
+    endpoint: entry.endpoint ?? "",
+    cliAppId: entry.cliAppId ?? null,
+    tokenHelpUrl: entry.tokenHelpUrl ?? null,
+    homepage: entry.homepage,
+    logo: entry.logo,
+    auth: authKindFor(entry),
   };
 }
 
-export const LOOM_CURATED_APPS: readonly LoomCuratedApp[] = [
-  // Design
-  defineCuratedApp({
-    id: "figma",
-    name: "Figma",
-    description: msg`Read canvas layers, design tokens, and component variables via Figma's official MCP server.`,
-    category: "design",
-    endpoint: "https://mcp.figma.com/mcp",
-    homepage: "https://figma.com",
-    logo: "/loom/apps/figma.png",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "canva",
-    name: "Canva",
-    description: msg`Browse Canva brand poster templates and multi-size social assets, then export finished designs.`,
-    category: "design",
-    endpoint: "https://mcp.canva.com/mcp",
-    homepage: "https://canva.com",
-    logo: "/loom/apps/canva.jpg",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "webflow",
-    name: "Webflow",
-    description: msg`Manage Webflow site pages, CMS collections, and live web publishing workflows.`,
-    category: "design",
-    endpoint: "https://mcp.webflow.com/mcp",
-    homepage: "https://webflow.com",
-    logo: "/loom/apps/webflow.png",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "framer",
-    name: "Framer",
-    description: msg`Connect Framer projects for page structure, interactive motion, and collaborative publishing.`,
-    category: "design",
-    endpoint: "https://mcp.framer.com/mcp",
-    homepage: "https://framer.com",
-    logo: "/loom/apps/framer.jpg",
-    auth: "oauth",
-  }),
+export function mapCuratedAppEntriesToLoomApps(
+  entries: readonly CuratedAppCatalogEntry[],
+  options: { useEntryText?: boolean } = {},
+): readonly LoomCuratedApp[] {
+  return entries.map((entry) => toCuratedApp(entry, options));
+}
 
-  // Docs
-  defineCuratedApp({
-    id: "notion",
-    name: "Notion",
-    description: msg`Search and edit PRDs, design review notes, knowledge bases, and multi-view databases.`,
-    category: "docs",
-    endpoint: "https://mcp.notion.com/mcp",
-    homepage: "https://notion.so",
-    logo: "/loom/apps/notion.png",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "atlassian",
-    name: "Atlassian",
-    description: msg`Connect Jira tickets and Confluence spaces to keep product and design context in sync.`,
-    category: "docs",
-    endpoint: "https://mcp.atlassian.com/v1/mcp",
-    homepage: "https://atlassian.com",
-    logo: "/loom/apps/atlassian.svg",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "context7",
-    name: "Context7",
-    description: msg`Look up up-to-date official docs and examples for Tailwind, Motion, and frontend UI libraries.`,
-    category: "docs",
-    endpoint: "https://mcp.context7.com/mcp",
-    homepage: "https://context7.com",
-    logo: "/loom/apps/context7.png",
-    auth: "none",
-  }),
-  defineCuratedApp({
-    id: "deepwiki",
-    name: "DeepWiki",
-    description: msg`Instantly query system architecture and module documentation for any open-source GitHub repo.`,
-    category: "docs",
-    endpoint: "https://mcp.deepwiki.com/mcp",
-    homepage: "https://deepwiki.com",
-    logo: "/loom/apps/deepwiki.png",
-    auth: "none",
-  }),
-
-  // Efficiency & Dev
-  defineCuratedApp({
-    id: "linear",
-    name: "Linear",
-    description: msg`Sync design QA issues, release cycles, and priorities with automatic status tracking.`,
-    category: "efficiency",
-    endpoint: "https://mcp.linear.app/mcp",
-    homepage: "https://linear.app",
-    logo: "/loom/apps/linear.jpg",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "github",
-    name: "GitHub",
-    description: msg`Inspect repositories, open design-token update PRs, and review UI diff branches.`,
-    category: "efficiency",
-    endpoint: "https://api.githubcopilot.com/mcp/",
-    homepage: "https://github.com",
-    logo: "/loom/apps/github.svg",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "vercel",
-    name: "Vercel",
-    description: msg`Check frontend deployment status, live preview URLs, and build logs to share prototypes fast.`,
-    category: "efficiency",
-    endpoint: "https://mcp.vercel.com",
-    homepage: "https://vercel.com",
-    logo: "/loom/apps/vercel.png",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "exa-search",
-    name: "Exa Search",
-    description: msg`High-signal semantic web search and page extraction for competitor and trend research.`,
-    category: "efficiency",
-    endpoint: "https://mcp.exa.ai/mcp",
-    homepage: "https://exa.ai",
-    logo: "/loom/apps/exa-search.png",
-    auth: "none",
-  }),
-  defineCuratedApp({
-    id: "supabase",
-    name: "Supabase",
-    description: msg`Query database schemas, edge functions, and runtime logs to wire up prototype data.`,
-    category: "efficiency",
-    endpoint: "https://mcp.supabase.com/mcp",
-    homepage: "https://supabase.com",
-    logo: "/loom/apps/supabase.png",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "cloudflare",
-    name: "Cloudflare",
-    description: msg`Browse Cloudflare Workers, R2 object storage configuration, and edge deployment docs.`,
-    category: "efficiency",
-    endpoint: "https://docs.mcp.cloudflare.com/mcp",
-    homepage: "https://cloudflare.com",
-    logo: "/loom/apps/cloudflare.png",
-    auth: "none",
-  }),
-  defineCuratedApp({
-    id: "stripe",
-    name: "Stripe",
-    description: msg`Inspect product subscriptions, billing plans, customer records, and payment status.`,
-    category: "efficiency",
-    endpoint: "https://mcp.stripe.com",
-    homepage: "https://stripe.com",
-    logo: "/loom/apps/stripe.png",
-    auth: "oauth",
-  }),
-  defineCuratedApp({
-    id: "sentry",
-    name: "Sentry",
-    description: msg`Track production errors, stack traces, and frontend interaction performance issues.`,
-    category: "efficiency",
-    endpoint: "https://mcp.sentry.dev/mcp",
-    homepage: "https://sentry.io",
-    logo: "/loom/apps/sentry.svg",
-    auth: "oauth",
-  }),
-];
+export const LOOM_CURATED_APPS: readonly LoomCuratedApp[] = CURATED_APP_CATALOG.map((entry) =>
+  toCuratedApp(entry),
+);
 
 const ASSISTANT_ROLE_LABELS: Record<LoomCuratedAssistantRole, MessageDescriptor> = {
   planning: msg`Lead Strategy`,
@@ -319,9 +255,7 @@ const ASSISTANT_ROLE_LABELS: Record<LoomCuratedAssistantRole, MessageDescriptor>
 export const LOOM_CURATED_ASSISTANT_ROLES: ReadonlyArray<{
   readonly id: LoomCuratedAssistantRole;
   readonly label: string;
-}> = (
-  ["planning", "brand", "ux", "motion", "research"] as const
-).map((id) => ({
+}> = (["planning", "brand", "ux", "motion", "research"] as const).map((id) => ({
   id,
   get label() {
     return i18n._(ASSISTANT_ROLE_LABELS[id]);

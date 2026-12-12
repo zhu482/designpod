@@ -158,4 +158,44 @@ describe("web markdown diagrams", () => {
     );
     expect(container.querySelector('[data-testid="chat-diagram"] img')).not.toBeNull();
   });
+
+  it("renders structured diagram fences synchronously and exports native editable whiteboard JSON", async () => {
+    const onSendToCanvas = vi.fn();
+    const spec = JSON.stringify({
+      type: "tree",
+      title: "产品能力树",
+      root: { title: "ODB", children: ["流程图", "架构图", "思维导图"] },
+    });
+    await act(async () => {
+      root.render(
+        <ChatMarkdown onSendToCanvas={onSendToCanvas}>{`\`\`\`diagram\n${spec}\n\`\`\``}</ChatMarkdown>,
+      );
+    });
+
+    const wrap = container.querySelector('[data-testid="chat-structured-diagram-preview"]');
+    expect(wrap?.getAttribute("data-diagram-type")).toBe("tree");
+    const img = wrap?.querySelector("img");
+    expect(img?.getAttribute("src")).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+
+    const sendBtn = wrap?.querySelector<HTMLButtonElement>('[data-testid="chat-send-to-canvas-btn"]');
+    expect(sendBtn).not.toBeNull();
+    await act(async () => {
+      sendBtn!.click();
+      await flush();
+    });
+
+    expect(onSendToCanvas).toHaveBeenCalledTimes(1);
+    const payload = onSendToCanvas.mock.calls[0]?.[0] as {
+      kind: string;
+      title?: string;
+      whiteboardJson: string;
+      svg: string;
+    };
+    expect(payload.kind).toBe("whiteboard");
+    expect(payload.title).toBe("产品能力树");
+    expect(payload.svg).toContain('data-diagram="tree"');
+    const wb = JSON.parse(payload.whiteboardJson) as { format: string; stats: { mindmaps: number } };
+    expect(wb.format).toBe("loom-whiteboard-v3");
+    expect(wb.stats.mindmaps).toBe(1);
+  });
 });

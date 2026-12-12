@@ -62,6 +62,7 @@ import type {
   LoomCliProviderId,
   LoomCliProviderStatus,
   LoomFigmaImportResult,
+  LoomFigmaTokenStatus,
   LoomLocalModelProbeResponse,
   LoomMediaConfigSaveInput,
   LoomMediaConfigSnapshot,
@@ -96,6 +97,7 @@ import type {
   LoomWorkflowUpdateInput,
 } from "@loom/contracts/workflow-graph";
 import type { Bot } from "@opendesignbot/contracts";
+import type { CuratedAppCatalogEntry } from "@opendesignbot/core";
 import { desktopBridge } from "../platform/desktop";
 import { clearSpaceSelection, selectedSpaceId, withSpaceHeaders } from "../query/rpc";
 import type { LoomCuratedAssistant, LoomCuratedSkill } from "./loom-marketplace-catalog";
@@ -235,7 +237,13 @@ async function loomJsonFetch<T>(
         : TRANSIENT_GATEWAY_STATUSES.has(status)
           ? t`Service connection temporarily interrupted (${status}). Please try again.`
           : `ODB API ${status}`;
-      throw new Error(msg);
+      const code =
+        parsed &&
+        typeof parsed === "object" &&
+        typeof (parsed as { code?: unknown }).code === "string"
+          ? (parsed as { code: string }).code
+          : undefined;
+      throw Object.assign(new Error(msg), { status, ...(code ? { code } : {}) });
     }
     return parsed as T;
   }
@@ -472,12 +480,56 @@ export const loomFigmaApi = {
     agentId: string;
     filename: string;
     base64: string;
+    source?: "offline-fig" | "clipboard";
+    clipboardMeta?: Record<string, unknown>;
+    fallbackThumbnailBase64?: string;
     notes?: string;
   }): Promise<LoomFigmaImportResult> {
     return loomJsonFetch("/api/loom/figma/import-file", {
       method: "POST",
       body: JSON.stringify(input),
     });
+  },
+  async tokenStatus(): Promise<LoomFigmaTokenStatus> {
+    const res = await loomJsonFetch<{ ok: boolean; status: LoomFigmaTokenStatus }>(
+      "/api/loom/figma/token-status",
+    );
+    return res.status;
+  },
+  async saveToken(token: string): Promise<LoomFigmaTokenStatus> {
+    const res = await loomJsonFetch<{ ok: boolean; status: LoomFigmaTokenStatus }>(
+      "/api/loom/figma/token",
+      { method: "POST", body: JSON.stringify({ token }) },
+    );
+    invalidateLoomCache("figmaToken", "appClis");
+    return res.status;
+  },
+  async clearToken(): Promise<LoomFigmaTokenStatus> {
+    const res = await loomJsonFetch<{ ok: boolean; status: LoomFigmaTokenStatus }>(
+      "/api/loom/figma/token",
+      { method: "DELETE" },
+    );
+    invalidateLoomCache("figmaToken", "appClis");
+    return res.status;
+  },
+  /** Resolves `{ tokenRequired }` instead of throwing when Figma must be connected first. */
+  async importUrl(input: {
+    agentId: string;
+    url: string;
+    notes?: string;
+    bypassCache?: boolean;
+  }): Promise<LoomFigmaImportResult | { tokenRequired: true; reason: "missing" | "rejected" }> {
+    try {
+      return await loomJsonFetch<LoomFigmaImportResult>("/api/loom/figma/import-url", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (code === "FIGMA_TOKEN_REQUIRED") return { tokenRequired: true, reason: "missing" };
+      if (code === "FIGMA_TOKEN_REJECTED") return { tokenRequired: true, reason: "rejected" };
+      throw error;
+    }
   },
 };
 
@@ -910,6 +962,46 @@ export const loomInspirationApi = {
       body: JSON.stringify(input),
     });
   },
+  searchDatavizInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    const params = new URLSearchParams();
+    if (input.tone && input.tone !== "all") params.set("tone", input.tone);
+    if (input.category) params.set("category", input.category);
+    if (input.style) params.set("style", input.style);
+    if (input.sourceId) params.set("sourceId", input.sourceId);
+    if (input.q) params.set("q", input.q);
+    if (input.sort) params.set("sort", input.sort);
+    if (input.seed !== undefined) params.set("seed", String(input.seed));
+    if (input.offset !== undefined) params.set("offset", String(input.offset));
+    if (input.limit !== undefined) params.set("limit", String(input.limit));
+    const qs = params.toString();
+    return loomJsonFetch(`/api/loom/inspiration/dataviz/search${qs ? `?${qs}` : ""}`);
+  },
+  refreshDatavizInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return loomJsonFetch("/api/loom/inspiration/dataviz/refresh", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  searchSlidesInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    const params = new URLSearchParams();
+    if (input.tone && input.tone !== "all") params.set("tone", input.tone);
+    if (input.category) params.set("category", input.category);
+    if (input.style) params.set("style", input.style);
+    if (input.sourceId) params.set("sourceId", input.sourceId);
+    if (input.q) params.set("q", input.q);
+    if (input.sort) params.set("sort", input.sort);
+    if (input.seed !== undefined) params.set("seed", String(input.seed));
+    if (input.offset !== undefined) params.set("offset", String(input.offset));
+    if (input.limit !== undefined) params.set("limit", String(input.limit));
+    const qs = params.toString();
+    return loomJsonFetch(`/api/loom/inspiration/slides/search${qs ? `?${qs}` : ""}`);
+  },
+  refreshSlidesInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return loomJsonFetch("/api/loom/inspiration/slides/refresh", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
   resolveInspirationVideoUrl(rawUrl?: string | null): string | undefined {
     const trimmed = rawUrl?.trim();
     if (!trimmed || !/^https?:\/\//i.test(trimmed)) return undefined;
@@ -1018,7 +1110,13 @@ export interface LoomCanvasArtifactJob {
   readonly format: "html" | "presentation";
   readonly outputPath: string;
   readonly status: "running" | "succeeded" | "failed";
-  readonly phase?: "planning" | "generating" | "saving" | "done" | "failed";
+  readonly phase?:
+    | "planning"
+    | "awaiting_confirmation"
+    | "generating"
+    | "saving"
+    | "done"
+    | "failed";
   readonly detail?: string;
   readonly error?: string;
   readonly streamRevision?: number;
@@ -1043,6 +1141,7 @@ export interface LoomCanvasArtifactGenerateInput {
   cardId?: string;
   upstreamCardIds?: readonly string[];
   title?: string;
+  stopAfterPlan?: boolean;
   images?: Array<{ name?: string; mimeType?: string; base64: string }>;
 }
 
@@ -1178,10 +1277,20 @@ export const loomCanvasAiApi = {
           ...(input.cardId ? { cardId: input.cardId } : {}),
           ...(input.upstreamCardIds?.length ? { upstreamCardIds: input.upstreamCardIds } : {}),
           ...(input.title ? { title: input.title } : {}),
+          ...(input.stopAfterPlan ? { stopAfterPlan: true } : {}),
           images: input.images,
         }),
       },
       { retryTransientGateway: true },
+    ),
+
+  pauseArtifactJobAfterPlan: (
+    agentId: string,
+    jobId: string,
+  ): Promise<{ ok: boolean; stopAfterPlan?: boolean; reason?: string }> =>
+    loomJsonFetch<{ ok: boolean; stopAfterPlan?: boolean; reason?: string }>(
+      `/api/loom/agents/${encodeURIComponent(agentId)}/canvas/generate-artifact/jobs/${encodeURIComponent(jobId)}/pause-after-plan`,
+      { method: "POST" },
     ),
 
   getGenerateArtifactJob: (
@@ -1702,6 +1811,28 @@ export function createOdbLoomBackend(options: {
         return null;
       }
     },
+    prewarmWorkspaceThumbnails: async (input) => {
+      try {
+        const res = await loomJsonFetch<{
+          ok?: boolean;
+          ready?: Record<string, string>;
+          queued?: string[];
+        }>(`/api/loom/agents/${encodeURIComponent(input.agentId)}/thumbnails/prewarm`, {
+          method: "POST",
+          body: JSON.stringify({
+            paths: input.paths,
+            ...(input.checkOnly ? { checkOnly: true } : {}),
+          }),
+        });
+        if (!res) return null;
+        return {
+          ready: res.ready ?? {},
+          queued: Array.isArray(res.queued) ? res.queued : [],
+        };
+      } catch {
+        return null;
+      }
+    },
     savePersonalAssetThumbnail: async (input) => {
       try {
         const res = await loomPersonalAssetsApi.saveThumbnail(input);
@@ -1778,11 +1909,19 @@ export function createOdbLoomBackend(options: {
       const res = await loomDesignSystemsApi.get(id);
       return res.asset;
     },
+    importFigmaFile: (input) => loomFigmaApi.importFile(input),
+    importFigmaUrl: (input) => loomFigmaApi.importUrl(input),
+    importDesignSystemMarkdown: async (input) => {
+      const res = await loomDesignSystemsApi.importMarkdown(input);
+      return { id: res.asset.id, name: res.asset.name };
+    },
     getInspirationCapabilities: () => loomInspirationApi.getCapabilities(),
     searchInspirationGallery: (input) => loomInspirationApi.searchGallery(input),
     getInspirationGalleryFacets: (input) => loomInspirationApi.getGalleryFacets(input),
     searchWebInspiration: (input) => loomInspirationApi.searchWebInspiration(input),
     searchBrandInspiration: (input) => loomInspirationApi.searchBrandInspiration(input),
+    searchDatavizInspiration: (input) => loomInspirationApi.searchDatavizInspiration(input),
+    searchSlidesInspiration: (input) => loomInspirationApi.searchSlidesInspiration(input),
     addInspirationToCanvas: (input) => loomInspirationApi.addToCanvas(input),
     fetchInspirationOriginalImage: (input) => loomInspirationApi.fetchOriginalImage(input),
     resolveInspirationImageUrl: (raw) => resolveInspirationImageUrl(raw),
@@ -2294,3 +2433,115 @@ export async function fetchAssistantsCatalog(options?: {
   const qs = options?.refresh ? "?refresh=1" : "";
   return loomJsonFetch<LoomAssistantsCatalogResponse>(`/api/loom/assistants/catalog${qs}`);
 }
+
+export interface LoomCuratedAppsCatalogResponse {
+  readonly items: CuratedAppCatalogEntry[];
+  readonly totalCount: number;
+  readonly updatedAt: string | null;
+  readonly source: "cloud" | "cache";
+}
+
+export async function fetchCuratedAppsCatalog(options?: {
+  refresh?: boolean;
+}): Promise<LoomCuratedAppsCatalogResponse> {
+  const qs = options?.refresh ? "?refresh=1" : "";
+  return loomJsonFetch<LoomCuratedAppsCatalogResponse>(`/api/loom/curated-apps/catalog${qs}`);
+}
+
+export interface LoomAppCliStatus {
+  readonly id: string;
+  readonly name: string;
+  readonly binary: string;
+  readonly authMode: "browser_login" | "token" | "none";
+  readonly installed: boolean;
+  readonly authenticated: boolean;
+  readonly accountLabel: string | null;
+  readonly version: string | null;
+  readonly configuredAt: string | null;
+  readonly tokenHelpUrl: string | null;
+  readonly busy: boolean;
+  readonly lastError: string | null;
+}
+
+export const LOOM_APP_CLIS_QUERY_KEY = LOOM_QUERY_KEYS.appClis;
+
+export const loomAppClisApi = {
+  async listStatus(options?: { refresh?: boolean }): Promise<LoomAppCliStatus[]> {
+    const qs = options?.refresh ? "?refresh=1" : "";
+    const res = await loomJsonFetch<{ ok: boolean; items: LoomAppCliStatus[] }>(
+      `/api/loom/app-clis/status${qs}`,
+    );
+    return res.items ?? [];
+  },
+  async install(appId: string): Promise<LoomAppCliStatus> {
+    const res = await loomJsonFetch<{ ok: boolean; status: LoomAppCliStatus }>(
+      `/api/loom/app-clis/${encodeURIComponent(appId)}/install`,
+      { method: "POST" },
+    );
+    invalidateLoomCache("appClis");
+    return res.status;
+  },
+  async login(appId: string): Promise<{
+    status: LoomAppCliStatus;
+    authUrl?: string;
+    pending: boolean;
+  }> {
+    const res = await loomJsonFetch<{
+      ok: boolean;
+      status: LoomAppCliStatus;
+      authUrl?: string;
+      pending: boolean;
+    }>(`/api/loom/app-clis/${encodeURIComponent(appId)}/login`, {
+      method: "POST",
+    });
+    invalidateLoomCache("appClis");
+    return {
+      status: res.status,
+      pending: res.pending,
+      ...(res.authUrl ? { authUrl: res.authUrl } : {}),
+    };
+  },
+  async configureToken(
+    appId: string,
+    input: {
+      token: string;
+      endpoint?: string;
+      botId?: string;
+      threadId?: string;
+      messageId?: string;
+    },
+  ): Promise<{ ok: boolean; mcpRegistered: boolean; status?: LoomAppCliStatus }> {
+    const res = await loomJsonFetch<{
+      ok: boolean;
+      mcpRegistered: boolean;
+      status?: LoomAppCliStatus;
+    }>(`/api/loom/app-clis/${encodeURIComponent(appId)}/configure-token`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    invalidateLoomCache("appClis", "botSkills");
+    return res;
+  },
+  async completeChatConnect(
+    appId: string,
+    input: { botId: string; threadId: string; messageId?: string; providerSlug?: string },
+  ): Promise<LoomAppCliStatus> {
+    const res = await loomJsonFetch<{ ok: boolean; status: LoomAppCliStatus }>(
+      `/api/loom/app-clis/${encodeURIComponent(appId)}/complete-chat-connect`,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      },
+    );
+    invalidateLoomCache("appClis", "botSkills");
+    return res.status;
+  },
+  async disconnect(appId: string): Promise<LoomAppCliStatus> {
+    const res = await loomJsonFetch<{ ok: boolean; status: LoomAppCliStatus }>(
+      `/api/loom/app-clis/${encodeURIComponent(appId)}/disconnect`,
+      { method: "POST" },
+    );
+    invalidateLoomCache("appClis");
+    return res.status;
+  },
+};

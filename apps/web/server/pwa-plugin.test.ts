@@ -47,6 +47,8 @@ describe("PWA build", () => {
     const manifest = webManifest();
     expect(manifest).toMatchObject({
       id: "/",
+      name: "DesignPod",
+      short_name: "DesignPod",
       scope: "/",
       start_url: "/",
       display: "standalone",

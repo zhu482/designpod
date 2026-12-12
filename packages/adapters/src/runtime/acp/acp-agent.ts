@@ -89,6 +89,7 @@ export interface AcpAgentDescriptor {
     env: Record<string, string>;
     signal: AbortSignal;
     onDelta?: (delta: string) => void;
+    onActivity?: () => void;
   }): Promise<string>;
   /**
    * Whether an error answering a resume means the CLI has no such session, where it says so in a

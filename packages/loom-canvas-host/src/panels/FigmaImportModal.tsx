@@ -224,12 +224,15 @@ export interface LoomFigmaImportModalHostProps {
   onStageUrlPrompt: (promptText: string) => void;
   onOpenPluginSetup: (slug: FigmaPluginSlug) => void;
   onConnectMcpServer?: ((serverId: string) => Promise<void> | void) | undefined;
+  onSaveAsDesignSystem?: ((input: { name: string; markdown: string }) => Promise<void> | void) | undefined;
 }
 
 export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
   const [tab, setTab] = React.useState<"file" | "url">("file");
   const [dragOver, setDragOver] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
+  const [savingDesignSystem, setSavingDesignSystem] = React.useState(false);
+  const [savedDesignSystem, setSavedDesignSystem] = React.useState(false);
   const [connectingServerId, setConnectingServerId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [selectedFilename, setSelectedFilename] = React.useState("");
@@ -330,6 +333,7 @@ export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
 
     setError(null);
     setImporting(true);
+    setSavedDesignSystem(false);
     setSelectedFilename(file.name);
     setSelectedFileSize(file.size);
     try {
@@ -587,6 +591,37 @@ export function LoomFigmaImportModalView(props: LoomFigmaImportModalHostProps) {
                       <li key={`${idx}-${w}`}>{w}</li>
                     ))}
                   </ul>
+                ) : null}
+
+                {props.onSaveAsDesignSystem && importResult.designSystemMarkdown ? (
+                  <div style={{ marginTop: 10, display: "flex", justifyContent: "flex-end" }}>
+                    <button
+                      type="button"
+                      className="loom-figma-btn-secondary"
+                      disabled={savingDesignSystem || savedDesignSystem}
+                      onClick={() => {
+                        if (!importResult.designSystemMarkdown) return;
+                        setSavingDesignSystem(true);
+                        void Promise.resolve(
+                          props.onSaveAsDesignSystem!({
+                            name: importResult.label,
+                            markdown: importResult.designSystemMarkdown,
+                          }),
+                        )
+                          .then(() => setSavedDesignSystem(true))
+                          .catch((err) =>
+                            setError(err instanceof Error ? err.message : String(err)),
+                          )
+                          .finally(() => setSavingDesignSystem(false));
+                      }}
+                    >
+                      {savedDesignSystem
+                        ? t("已存为设计规范", "Saved as DESIGN.md")
+                        : savingDesignSystem
+                          ? t("保存中…", "Saving…")
+                          : t("存为设计规范 (DESIGN.md)", "Save as DESIGN.md")}
+                    </button>
+                  </div>
                 ) : null}
               </div>
             ) : null}

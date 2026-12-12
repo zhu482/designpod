@@ -196,6 +196,11 @@ msgid "{0} / {scopeTotalCount} specs"
 msgstr "{0} / {scopeTotalCount} specs"
 
 #. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "{0} access token"
+msgstr "{0} access token"
+
+#. placeholder {0}: app.name
 #. placeholder {1}: errorText(oauthErr, t`OAuth setup needed`)
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "{0} added ({1}). Manage it in Custom MCP."
@@ -243,19 +248,31 @@ msgid "{0} chars"
 msgstr "{0} chars"
 
 #. placeholder {0}: app.name
+#. placeholder {0}: matched.name
+#. placeholder {0}: res.status.name
+#. placeholder {1}: matched.accountLabel
+#. placeholder {1}: res.status.accountLabel
+#: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "{0} connected ({1})."
+msgstr "{0} connected ({1})."
+
+#. placeholder {0}: app.name
+#. placeholder {0}: matched.name
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "{0} connected to workspace."
 msgstr "{0} connected to workspace."
+
+#. placeholder {0}: res.status.name
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "{0} connected."
+msgstr "{0} connected."
 
 #. placeholder {0}: block.name
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "{0} connection"
 msgstr "{0} connection"
-
-#. placeholder {0}: spec.label
-#: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
-msgid "{0} custom model"
-msgstr "{0} custom model"
 
 #. placeholder {0}: draft.source
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -307,6 +324,11 @@ msgstr "{0} images to summarize"
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "{0} in credits added"
 msgstr "{0} in credits added"
+
+#. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "{0} installed and ready."
+msgstr "{0} installed and ready."
 
 #. placeholder {0}: bot.name
 #: apps/web/src/components/call/IncomingCall.tsx
@@ -484,11 +506,6 @@ msgstr "{0} TB"
 #: apps/web/src/pages/shell/loom/LoomSkillPreviewModal.tsx
 msgid "{0} thumbnail {slideNumber}"
 msgstr "{0} thumbnail {slideNumber}"
-
-#. placeholder {0}: titles.slice(0, 2).join(", ")
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "{0}, and more"
-msgstr "{0}, and more"
 
 #. placeholder {0}: schedule(routine.crons)
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
@@ -684,6 +701,14 @@ msgstr "{diffHr}h ago"
 #: apps/web/src/pages/shell/loom/LoomDailyReportView.tsx
 msgid "{diffMin}m ago"
 msgstr "{diffMin}m ago"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "{displayName} access token"
+msgstr "{displayName} access token"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "{displayName} connection"
+msgstr "{displayName} connection"
 
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "{displayName} progress"
@@ -936,6 +961,14 @@ msgstr "{provider} rejected the API key. Check your connection settings."
 msgid "{provider} took too long to respond. Try again."
 msgstr "{provider} took too long to respond. Try again."
 
+#: apps/web/src/lib/loom/media-model-options.ts
+msgid "{providerLabel} custom model"
+msgstr "{providerLabel} custom model"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{rangeText} · {turnCount} turns"
+msgstr "{rangeText} · {turnCount} turns"
+
 #. placeholder {0}: scopedProviders.length
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
 msgid "{readyCount}/{0} ready"
@@ -1043,6 +1076,7 @@ msgstr "{stage} (installing in background, no manual commands needed)"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "{star} stars"
 msgstr "{star} stars"
@@ -1094,6 +1128,10 @@ msgstr "{toolCount, plural, one {# tool} other {# tools}}"
 #: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
 msgid "{totalUsageCalls} calls"
 msgstr "{totalUsageCalls} calls"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "{turnCount} earlier turns"
+msgstr "{turnCount} earlier turns"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "{typeLabel} rule"
@@ -1258,11 +1296,6 @@ msgstr "# {title} · Design Specs\n"
 "\n"
 "## Layout Notes\n"
 "{summary}"
-
-#. placeholder {0}: overflowCards.length
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "+{0} more cards"
-msgstr "+{0} more cards"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "+{hiddenCount} more"
@@ -1452,10 +1485,6 @@ msgstr "A bit of everything"
 msgid "A command's output"
 msgstr "A command's output"
 
-#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
-msgid "A kanban board of tickets your bots can work on"
-msgstr "A kanban board of tickets your bots can work on"
-
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "A model approves routine actions and asks you about the rest."
@@ -1616,6 +1645,10 @@ msgstr "Active Assistant Skills · {0}"
 msgid "Active in workspace"
 msgstr "Active in workspace"
 
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Active invitations"
+msgstr "Active invitations"
+
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Active: 8px / 32px spacing grid (click to hide)"
 msgstr "Active: 8px / 32px spacing grid (click to hide)"
@@ -1748,6 +1781,10 @@ msgstr "Add condition"
 msgid "Add custom"
 msgstr "Add custom"
 
+#: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
+msgid "Add custom API"
+msgstr "Add custom API"
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Add Custom MCP"
 msgstr "Add Custom MCP"
@@ -1862,6 +1899,10 @@ msgstr "Add Skill"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Add skills"
 msgstr "Add skills"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Add step"
+msgstr "Add step"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Add style"
@@ -2075,6 +2116,11 @@ msgstr "Address line 2"
 msgid "Adds"
 msgstr "Adds"
 
+#. placeholder {0}: workflowScope.selectedNode.title
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Adjust \"{0}\", or type / for workflow actions…"
+msgstr "Adjust \"{0}\", or type / for workflow actions…"
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Adjust assigned assistants"
 msgstr "Adjust assigned assistants"
@@ -2097,10 +2143,6 @@ msgstr "Advanced"
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Advanced Triggers & Model"
 msgstr "Advanced Triggers & Model"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Aesthetic blend:"
-msgstr "Aesthetic blend:"
 
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
@@ -2230,10 +2272,6 @@ msgstr "AI generated"
 msgid "AI generation"
 msgstr "AI generation"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "AI image style anchor (de-branded Prompt DNA)"
-msgstr "AI image style anchor (de-branded Prompt DNA)"
-
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "AI index pending ({unanalyzedCount})"
 msgstr "AI index pending ({unanalyzedCount})"
@@ -2286,6 +2324,7 @@ msgstr "AI reverse prompt submitted"
 msgid "AI step"
 msgstr "AI step"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "AI Step"
 msgstr "AI Step"
@@ -2302,10 +2341,6 @@ msgstr "AI Summary"
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "AI summary failed: {0}"
 msgstr "AI summary failed: {0}"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "AI updated canvas cards: {summaryList}"
-msgstr "AI updated canvas cards: {summaryList}"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "AI-generated summary or manual notes…"
@@ -2331,6 +2366,7 @@ msgstr "Alibaba DashScope"
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 #: apps/web/src/pages/shell/loom/LoomInspirationConfigModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -2387,6 +2423,10 @@ msgstr "All bots"
 msgid "All Brands"
 msgstr "All Brands"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "All Charts"
+msgstr "All Charts"
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "All Connectors"
 msgstr "All Connectors"
@@ -2422,6 +2462,10 @@ msgstr "All Sections"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "All Skills"
 msgstr "All Skills"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "All Slides"
+msgstr "All Slides"
 
 #: apps/web/src/pages/shell/loom/LoomDailyReportView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -2703,6 +2747,10 @@ msgstr "API Credentials & Endpoint"
 msgid "API key"
 msgstr "API key"
 
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "API Key (optional)"
+msgstr "API Key (optional)"
+
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "API key for {provider}"
 msgstr "API key for {provider}"
@@ -2747,6 +2795,7 @@ msgstr "App icon"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Appearance"
 msgstr "Appearance"
 
@@ -2785,6 +2834,10 @@ msgstr "Apply now"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Applying…"
 msgstr "Applying…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Approval"
+msgstr "Approval"
 
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Approval model"
@@ -2840,6 +2893,14 @@ msgid "Apps & MCP Connections"
 msgstr "Apps & MCP Connections"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Architecture & Diagrams"
+msgstr "Architecture & Diagrams"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Architecture & Process"
+msgstr "Architecture & Process"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Architecture & Spatial"
 msgstr "Architecture & Spatial"
 
@@ -2856,13 +2917,14 @@ msgstr "archived"
 msgid "Archived"
 msgstr "Archived"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Are.na"
+msgstr "Are.na"
+
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 msgid "Arguments"
 msgstr "Arguments"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Arrange by connections"
-msgstr "Arrange by connections"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Arrange Canvas"
@@ -2875,6 +2937,10 @@ msgstr "Arrange video clips, trim duration, and add music to the canvas timeline
 #: apps/web/src/pages/shell/loom/LoomScreenshotOverlay.tsx
 msgid "Arrow"
 msgstr "Arrow"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Artifact"
+msgstr "Artifact"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -2894,6 +2960,10 @@ msgstr "Ask"
 #: apps/web/src/pages/shell/loom/LoomDailyReportView.tsx
 msgid "Ask AI"
 msgstr "Ask AI"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Ask AI to expand, reorganize, or edit the selected whiteboard items…"
+msgstr "Ask AI to expand, reorganize, or edit the selected whiteboard items…"
 
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Ask before opening untrusted sites"
@@ -2945,6 +3015,7 @@ msgstr "Asset"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Asset Details"
 msgstr "Asset Details"
@@ -2962,6 +3033,7 @@ msgstr "Asset Library · No Matches"
 msgid "Asset name"
 msgstr "Asset name"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Asset Name"
 msgstr "Asset Name"
@@ -2970,6 +3042,7 @@ msgstr "Asset Name"
 msgid "Asset Relationship Graph · No Nodes"
 msgstr "Asset Relationship Graph · No Nodes"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Assets"
 msgstr "Assets"
@@ -3071,6 +3144,7 @@ msgstr "Attached design system \"{0}\" to chat"
 
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 msgid "Attachment"
 msgstr "Attachment"
 
@@ -3092,6 +3166,10 @@ msgstr "Audio"
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Audit log"
 msgstr "Audit log"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
+msgstr "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Auth & Onboarding"
@@ -3185,6 +3263,7 @@ msgid "Authorize your {0} account"
 msgstr "Authorize your {0} account"
 
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Auto"
 msgstr "Auto"
@@ -3257,6 +3336,7 @@ msgstr "Auto-read replies"
 msgid "Auto-run AI analysis after saving (extracts tags & visual prompts)"
 msgstr "Auto-run AI analysis after saving (extracts tags & visual prompts)"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Auto-run AI analysis after saving (generates tags & visual prompts)"
 msgstr "Auto-run AI analysis after saving (generates tags & visual prompts)"
@@ -3352,6 +3432,11 @@ msgstr "Avoid packing large blocks of text into images"
 msgid "Avoid: {0}"
 msgstr "Avoid: {0}"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/chat/message-cards.tsx
+msgid "Awaiting browser sign-in"
+msgstr "Awaiting browser sign-in"
+
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
 msgid "Awaiting confirmation"
 msgstr "Awaiting confirmation"
@@ -3373,6 +3458,7 @@ msgstr "Award-winning creative websites showcasing standout motion, typography, 
 msgid "Azure resource or URL"
 msgstr "Azure resource or URL"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "B2B"
 msgstr "B2B"
@@ -3386,6 +3472,7 @@ msgstr "B2B"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 #: apps/web/src/pages/NavLinkPage.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 #: apps/web/src/pages/plugins/AdminPluginsPage.tsx
@@ -3399,7 +3486,6 @@ msgstr "B2B"
 #: apps/web/src/pages/shell/loom/LoomBotSettingsPanel.tsx
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Back"
 msgstr "Back"
 
@@ -3498,7 +3584,12 @@ msgstr "Balanced editorial whitespace"
 msgid "Balanced reasoning"
 msgstr "Balanced reasoning"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Bar & Column"
+msgstr "Bar & Column"
+
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/OrganizationModelsSettings.tsx
 msgid "Base URL"
@@ -3568,7 +3659,6 @@ msgid "Block unexpected popups"
 msgstr "Block unexpected popups"
 
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
-#: apps/web/src/pages/space/ticket-status.ts
 msgid "Blocked"
 msgstr "Blocked"
 
@@ -3588,21 +3678,10 @@ msgstr "Blue"
 msgid "Blue · Indigo"
 msgstr "Blue · Indigo"
 
-#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
 #: apps/web/src/pages/shell/app-rail.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
-#: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Board"
 msgstr "Board"
-
-#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
-msgid "Board & Workflows"
-msgstr "Board & Workflows"
-
-#: apps/web/src/pages/space/Board.tsx
-msgid "Board view"
-msgstr "Board view"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Body"
@@ -3611,6 +3690,10 @@ msgstr "Body"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Body Text"
 msgstr "Body Text"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Bold Brand"
+msgstr "Bold Brand"
 
 #: apps/web/src/pages/shell/computers/use-computer-controls.tsx
 #: packages/i18n/src/computer-preview.ts
@@ -3812,10 +3895,6 @@ msgstr "Browse Canva brand poster templates and multi-size social assets, then e
 msgid "Browse Cloudflare Workers, R2 object storage configuration, and edge deployment docs."
 msgstr "Browse Cloudflare Workers, R2 object storage configuration, and edge deployment docs."
 
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Browse curated design sites, inspect live colors and typography, and capture straight to your canvas."
-msgstr "Browse curated design sites, inspect live colors and typography, and capture straight to your canvas."
-
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Browse Inspiration"
 msgstr "Browse Inspiration"
@@ -3835,6 +3914,7 @@ msgstr "Browse the inspiration gallery and remix references onto the canvas"
 
 #: apps/web/src/lib/loom/loom-api-client.ts
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Browser"
@@ -4012,6 +4092,7 @@ msgstr "Can't read images"
 #: apps/web/src/components/messages/markdown-link-prompt.tsx
 #: apps/web/src/components/pages/PageAppButton.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
@@ -4026,9 +4107,11 @@ msgstr "Can't read images"
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/create-bot-dialog.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationConfigModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
@@ -4196,7 +4279,6 @@ msgstr "Canvas image"
 msgid "Canvas Layout"
 msgstr "Canvas Layout"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Canvas layout & appearance"
 msgstr "Canvas layout & appearance"
@@ -4204,6 +4286,10 @@ msgstr "Canvas layout & appearance"
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Canvas only"
 msgstr "Canvas only"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Canvas Op"
+msgstr "Canvas Op"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Canvas rendering error"
@@ -4235,8 +4321,12 @@ msgstr "Captured visual design tokens for layout, color, and typography referenc
 msgid "Capturing page palette, typography, materials, and contrast audit…"
 msgstr "Capturing page palette, typography, materials, and contrast audit…"
 
-#: apps/web/src/components/vault/kinds.tsx
+#. js-lingui-explicit-id
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "canvas.card.kind.generic"
+msgstr "Card"
+
+#: apps/web/src/components/vault/kinds.tsx
 msgid "Card"
 msgstr "Card"
 
@@ -4345,13 +4435,30 @@ msgstr "Chart"
 msgid "Chart failed to render: {error}"
 msgstr "Chart failed to render: {error}"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Chart Type"
+msgstr "Chart Type"
+
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 msgid "Chart.svg"
 msgstr "Chart.svg"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Charts & Diagrams"
+msgstr "Charts & Diagrams"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Charts and diagrams filters"
+msgstr "Charts and diagrams filters"
+
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/chat-header.tsx
+msgid "Chat"
+msgstr "Chat"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
 msgid "Chat"
 msgstr "Chat"
 
@@ -4413,9 +4520,7 @@ msgid "Chat Settings"
 msgstr "Chat Settings"
 
 #. placeholder {0}: bot.name
-#. placeholder {0}: ownerBot.name
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Chat with {0}"
 msgstr "Chat with {0}"
 
@@ -4475,6 +4580,10 @@ msgstr "Check image/video models, CLI tools, browser policy, and readiness statu
 msgid "Check in."
 msgstr "Check in."
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Check sign-in"
+msgstr "Check sign-in"
+
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check the MCP event arguments"
 msgstr "Check the MCP event arguments"
@@ -4521,6 +4630,7 @@ msgstr "Checking connection…"
 
 #: apps/web/src/components/computers/ComputersUnavailableHint.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Checking…"
 msgstr "Checking…"
@@ -4728,10 +4838,18 @@ msgstr "Clear search"
 msgid "Clear selection"
 msgstr "Clear selection"
 
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Clear workflow conversation"
+msgstr "Clear workflow conversation"
+
 #. placeholder {0}: spec.label
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Cleared {0} key"
 msgstr "Cleared {0} key"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Cleared workflow conversation"
+msgstr "Cleared workflow conversation"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
@@ -5075,6 +5193,7 @@ msgid "Collapse the chat drawer when clicking outside or switching windows while
 msgstr "Collapse the chat drawer when clicking outside or switching windows while keeping the edge dock."
 
 #: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Collapse to input"
 msgstr "Collapse to input"
 
@@ -5127,7 +5246,6 @@ msgid "Command menu"
 msgstr "Command menu"
 
 #: apps/web/src/components/pages/PageReviewComments.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Comment"
 msgstr "Comment"
 
@@ -5160,6 +5278,14 @@ msgstr "Compact message actions"
 msgid "Compact utility density"
 msgstr "Compact utility density"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Comparison & Matrix"
+msgstr "Comparison & Matrix"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Compatible /v1/audio/generations or custom music relay API"
+msgstr "Compatible /v1/audio/generations or custom music relay API"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Competitor"
 msgstr "Competitor"
@@ -5171,6 +5297,16 @@ msgstr "Competitor Analysis"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "Complete"
+
+#. placeholder {0}: res.status.name
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Complete {0} sign-in in your browser, then return here to continue."
+msgstr "Complete {0} sign-in in your browser, then return here to continue."
+
+#. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "Complete {0} sign-in in your browser, then return here."
+msgstr "Complete {0} sign-in in your browser, then return here."
 
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Complete authorization in your browser"
@@ -5244,6 +5380,7 @@ msgid "Concise"
 msgstr "Concise"
 
 #: apps/web/src/lib/loom/loom-workflow-bridge.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Condition"
 msgstr "Condition"
@@ -5312,12 +5449,12 @@ msgstr "Configure the multi-bot screen-edge dock and quick-toggle shortcut."
 msgid "Configure trigger cadence and instructions to run automatically and report back"
 msgstr "Configure trigger cadence and instructions to run automatically and report back"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Configured"
 msgstr "Configured"
 
 #. placeholder {0}: view.maskedKey
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Configured · {0}"
 msgstr "Configured · {0}"
 
@@ -5400,12 +5537,15 @@ msgstr "Confirmed styles and rules below are automatically applied when generati
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connect"
 msgstr "Connect"
 
+#. placeholder {0}: app.name
 #. placeholder {0}: list.data.calendarLabel
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "Connect {0}"
 msgstr "Connect {0}"
@@ -5483,6 +5623,14 @@ msgstr "Connect apps"
 msgid "Connect Claude Code, Cursor, Codex, or scripts to Open DesignBot via MCP and API keys."
 msgstr "Connect Claude Code, Cursor, Codex, or scripts to Open DesignBot via MCP and API keys."
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect directly to the local Figma Desktop Dev Mode MCP server (127.0.0.1:3845) for live selection sync."
+msgstr "Connect directly to the local Figma Desktop Dev Mode MCP server (127.0.0.1:3845) for live selection sync."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect Discord Bot token to read community feedback threads and share design updates."
+msgstr "Connect Discord Bot token to read community feedback threads and share design updates."
+
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connect external tools and MCP services so your design assistants can read design files, docs, and project status directly from the canvas."
 msgstr "Connect external tools and MCP services so your design assistants can read design files, docs, and project status directly from the canvas."
@@ -5496,6 +5644,10 @@ msgid "Connect Feishu, DingTalk, WeCom, Slack, Telegram or webhooks for workflow
 msgstr "Connect Feishu, DingTalk, WeCom, Slack, Telegram or webhooks for workflow notifications."
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect Figma with a Personal Access Token (Framelink MCP) to read frames, styles, and design tokens on any plan."
+msgstr "Connect Figma with a Personal Access Token (Framelink MCP) to read frames, styles, and design tokens on any plan."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Connect Framer projects for page structure, interactive motion, and collaborative publishing."
 msgstr "Connect Framer projects for page structure, interactive motion, and collaborative publishing."
 
@@ -5503,6 +5655,10 @@ msgstr "Connect Framer projects for page structure, interactive motion, and coll
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
 msgid "Connect from \"{0}\" branch"
 msgstr "Connect from \"{0}\" branch"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect Google Stitch via its official remote MCP server to read screens, variants, and UI specs."
+msgstr "Connect Google Stitch via its official remote MCP server to read screens, variants, and UI specs."
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNotifyCard.tsx
 msgid "Connect in Settings"
@@ -5533,12 +5689,17 @@ msgid "Connect OAuth"
 msgstr "Connect OAuth"
 
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 msgid "Connect or manage providers"
 msgstr "Connect or manage providers"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
 msgstr "Connect this model's provider first."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Connect WeCom webhook or enterprise key to deliver design reviews and assets to team chats."
+msgstr "Connect WeCom webhook or enterprise key to deliver design reviews and assets to team chats."
 
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 msgid "Connect your existing official subscription directly with no platform markup. Local CLI tools are auto-scanned on the main page."
@@ -5548,6 +5709,10 @@ msgstr "Connect your existing official subscription directly with no platform ma
 #: packages/i18n/src/run-error.ts
 msgid "Connect your own API key in Models or choose Open DesignBot credits in Billing."
 msgstr "Connect your own API key in Models to continue."
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Connect your team workspace"
+msgstr "Connect your team workspace"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -5559,9 +5724,11 @@ msgstr "Connected"
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connected"
@@ -5571,6 +5738,10 @@ msgstr "Connected"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Connected · {0}"
 msgstr "Connected · {0}"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Connected · {accountLabel}"
+msgstr "Connected · {accountLabel}"
 
 #. placeholder {0}: selected.name
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
@@ -5615,7 +5786,9 @@ msgstr "Connecting to the screen…"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 #: apps/web/src/pages/plugins/source-form.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Connecting…"
 msgstr "Connecting…"
@@ -5691,7 +5864,12 @@ msgstr "Contains {tracksCount} tracks / scenes · Add to canvas to continue edit
 msgid "Contains code to run"
 msgstr "Contains code to run"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Contemporary Editorial"
+msgstr "Contemporary Editorial"
+
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Content"
 msgstr "Content"
 
@@ -5712,6 +5890,7 @@ msgstr "Context references & team members"
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 #: apps/web/src/components/integrations/IntegrationSetup.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 #: apps/web/src/pages/auth/Auth.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -5753,9 +5932,17 @@ msgstr "Continuously updated web design gallery focused on modern, cutting-edge 
 msgid "Control handed back to AI"
 msgstr "Control handed back to AI"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Control local Blender scenes, 3D geometry, materials, and lighting via MCP for 3D visual workflows."
+msgstr "Control local Blender scenes, 3D geometry, materials, and lighting via MCP for 3D visual workflows."
+
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Controls interface copy and date/time formatting."
 msgstr "Controls interface copy and date/time formatting."
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Conversation timeline"
+msgstr "Conversation timeline"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Conversations"
@@ -5827,7 +6014,6 @@ msgstr "Copied URL"
 msgid "Copied, open again"
 msgstr "Copied, open again"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
@@ -5959,6 +6145,11 @@ msgstr "Copywriting"
 msgid "Core"
 msgstr "Core"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Cosmos"
+msgstr "Cosmos"
+
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Cost"
 msgstr "Cost"
@@ -6059,14 +6250,21 @@ msgstr "Could not complete the update. Try again."
 msgid "Could not connect"
 msgstr "Could not connect"
 
+#. placeholder {0}: app.name
 #. placeholder {0}: nameOf(failed.provider)
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Could not connect {0}"
 msgstr "Could not connect {0}"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Could not connect app"
 msgstr "Could not connect app"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not connect this app"
+msgstr "Could not connect this app"
 
 #: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Could not connect this provider"
@@ -6126,6 +6324,8 @@ msgstr "Could not create canvas context"
 msgid "Could not create group"
 msgstr "Could not create group"
 
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Could not create invite link"
 msgstr "Could not create invite link"
@@ -6235,6 +6435,10 @@ msgstr "Could not enable tools"
 msgid "Could not export the log."
 msgstr "Could not export the log."
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not finish connecting this app"
+msgstr "Could not finish connecting this app"
+
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 msgid "Could not grant access"
 msgstr "Could not grant access"
@@ -6255,8 +6459,6 @@ msgstr "Could not install plugin"
 msgid "Could not install skill"
 msgstr "Could not install skill"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Could not invite"
 msgstr "Could not invite"
@@ -6564,6 +6766,10 @@ msgstr "Could not save"
 msgid "Could not save {0}"
 msgstr "Could not save {0}"
 
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Could not save access token"
+msgstr "Could not save access token"
+
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Could not save Auto Review"
 msgstr "Could not save Auto Review"
@@ -6634,6 +6840,10 @@ msgstr "Could not save the credential"
 msgid "Could not save this choice"
 msgstr "Could not save this choice"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not save token"
+msgstr "Could not save token"
+
 #: apps/web/src/pages/plugins/domain-search.tsx
 msgid "Could not search catalog"
 msgstr "Could not search catalog"
@@ -6662,6 +6872,10 @@ msgstr "Could not show the webhook key"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "Could not sign in"
 msgstr "Could not sign in"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Could not sign in to this app"
+msgstr "Could not sign in to this app"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Could not start OAuth"
@@ -6798,10 +7012,6 @@ msgstr "Couldn’t submit the draft"
 msgid "Couldn't update bot style"
 msgstr "Couldn't update bot style"
 
-#: apps/web/src/pages/settings/LabsSettingsPanel.tsx
-msgid "Couldn't update Labs"
-msgstr "Couldn't update Labs"
-
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Couldn't update messaging settings"
 msgstr "Couldn't update messaging settings"
@@ -6821,6 +7031,10 @@ msgid "Country"
 msgstr "Country"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Cover & Section"
+msgstr "Cover & Section"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Covers & Social Banners"
 msgstr "Covers & Social Banners"
 
@@ -6837,7 +7051,6 @@ msgstr "Craft Rules"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 #: apps/web/src/pages/shell/sidebar/shell-sidebar.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-header.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Create"
 msgstr "Create"
 
@@ -6857,6 +7070,10 @@ msgstr "Create a personal access token"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create a section and move {0} into it."
 msgstr "Create a section and move {0} into it."
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
+msgstr "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
 
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Create bot"
@@ -6894,6 +7111,10 @@ msgstr "Create Skill"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Create space"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Create workflow"
+msgstr "Create workflow"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Create your first skill with AI"
@@ -7007,6 +7228,11 @@ msgstr "Cron"
 msgid "Culture & Media"
 msgstr "Culture & Media"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Curated"
+msgstr "Curated"
+
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "Curated AI visual prompt library for quick composition and style keywords."
 msgstr "Curated AI visual prompt library for quick composition and style keywords."
@@ -7047,7 +7273,6 @@ msgstr "Curatorial Note / Summary"
 msgid "Currency"
 msgstr "Currency"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 #: apps/web/src/pages/shell/workspace-hub-panel.tsx
 msgid "Current"
@@ -7143,6 +7368,10 @@ msgid "Custom Image"
 msgstr "Custom Image"
 
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Image API"
+msgstr "Custom Image API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Custom model ID"
 msgstr "Custom model ID"
 
@@ -7153,6 +7382,14 @@ msgstr "Custom multi-step automated creative workflow"
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Custom Music"
 msgstr "Custom Music"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Music API"
+msgstr "Custom Music API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom name"
+msgstr "Custom name"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Custom questions"
@@ -7165,6 +7402,10 @@ msgstr "Custom URL"
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "Custom Video"
 msgstr "Custom Video"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Custom Video API"
+msgstr "Custom Video API"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Custom webhook"
@@ -7271,6 +7512,10 @@ msgstr "Data"
 msgid "Data"
 msgstr "Data"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Data Charts"
+msgstr "Data Charts"
+
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Data table"
 msgstr "Data table"
@@ -7340,6 +7585,10 @@ msgstr "Decline"
 #: apps/web/src/components/messages/ToolQuestionCard.tsx
 msgid "Declined"
 msgstr "Declined"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dedicated workflow conversation"
+msgstr "Dedicated workflow conversation"
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Deep extract"
@@ -7415,6 +7664,7 @@ msgstr "Default from OpenClaw"
 
 #: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Default image model"
 msgstr "Default image model"
@@ -7472,6 +7722,7 @@ msgstr "Default scope"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Default Space"
 msgstr "Default Space"
@@ -7547,6 +7798,7 @@ msgstr "Delete {0} selected assets?"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: item.name
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
@@ -7581,6 +7833,10 @@ msgstr "Delete channel \"{0}\"?"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Delete connection"
 msgstr "Delete connection"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Delete custom API"
+msgstr "Delete custom API"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Delete daily report for {date}?"
@@ -7723,6 +7979,11 @@ msgstr "Deleted \"{0}\""
 msgid "Deleted \"{0}\" (added to server sync deletion list)"
 msgstr "Deleted \"{0}\" (added to server sync deletion list)"
 
+#. placeholder {0}: spec.label
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Deleted {0}"
+msgstr "Deleted {0}"
+
 #. placeholder {0}: targets.length
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Deleted {0} asset(s)"
@@ -7807,6 +8068,10 @@ msgid "Describe changes for the selected element…"
 msgstr "Describe changes for the selected element…"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Describe changes for the selected excerpt…"
+msgstr "Describe changes for the selected excerpt…"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Describe changes for the selected section…"
 msgstr "Describe changes for the selected section…"
 
@@ -7850,6 +8115,10 @@ msgstr "Describe the page structure, visual style, or core interactions…"
 msgid "Describe the scene, composition, lighting, or aspect ratio…"
 msgstr "Describe the scene, composition, lighting, or aspect ratio…"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the step to add and where it should connect…"
+msgstr "Describe the step to add and where it should connect…"
+
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Describe the style in 1–2 sentences, e.g., warm paper texture illustration, muted palette, clean composition"
 msgstr "Describe the style in 1–2 sentences, e.g., warm paper texture illustration, muted palette, clean composition"
@@ -7857,6 +8126,10 @@ msgstr "Describe the style in 1–2 sentences, e.g., warm paper texture illustra
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Describe the video shot, subject motion, and camera movement…"
 msgstr "Describe the video shot, subject motion, and camera movement…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Describe the workflow goal, trigger, and desired outputs…"
+msgstr "Describe the workflow goal, trigger, and desired outputs…"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Describe what the assistant should do or avoid; it applies automatically to the selected content type"
@@ -7867,7 +8140,6 @@ msgid "Describe what this assistant specializes in…"
 msgstr "Describe what this assistant specializes in…"
 
 #: apps/web/src/pages/shell/loom/LoomBotSettingsPanel.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Description"
 msgstr "Description"
 
@@ -7891,6 +8163,10 @@ msgstr "Design"
 #: apps/web/src/pages/Shell.tsx
 msgid "Design & creative news"
 msgstr "Design & creative news"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Design and save a new runnable workflow from your goal"
+msgstr "Design and save a new runnable workflow from your goal"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Design Assistants"
@@ -7936,6 +8212,10 @@ msgstr "Design Spec · {assetName}"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Design Specs"
 msgstr "Design Specs"
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Design system"
+msgstr "Design system"
 
 #: apps/web/src/components/messages/ChatEntityPill.tsx
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
@@ -7992,10 +8272,6 @@ msgstr "Design system view switcher"
 msgid "Design systems"
 msgstr "Design systems"
 
-#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
-msgid "Design Systems"
-msgstr "Design Systems"
-
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Design systems filter sidebar"
 msgstr "Design systems filter sidebar"
@@ -8024,6 +8300,11 @@ msgstr "Designing page structure and visual style…"
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Designing webpage…"
 msgstr "Designing webpage…"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Designspiration"
+msgstr "Designspiration"
 
 #: apps/web/src/components/DesktopUpdates.tsx
 msgid "Desktop app"
@@ -8079,6 +8360,10 @@ msgstr "Developer"
 msgid "Device & System"
 msgstr "Device & System"
 
+#: apps/web/src/lib/loom/use-chat-canvas-sync.ts
+msgid "Diagram"
+msgstr "Diagram"
+
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Dictate"
 msgstr "Dictate"
@@ -8103,6 +8388,7 @@ msgstr "Did you mean <0>{emailSuggestion}</0>?"
 msgid "Didn't catch that."
 msgstr "Didn't catch that."
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "DingTalk"
 msgstr "DingTalk"
@@ -8204,6 +8490,11 @@ msgstr "Disconnect Self-hosted"
 msgid "Disconnect voice provider?"
 msgstr "Disconnect voice provider?"
 
+#. placeholder {0}: app.name
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "Disconnected {0}."
+msgstr "Disconnected {0}."
+
 #: apps/web/src/pages/model-settings/use-model-settings.ts
 msgid "Disconnected {disconnectName}."
 msgstr "Disconnected {disconnectName}."
@@ -8217,10 +8508,6 @@ msgstr "Disconnecting calendar…"
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Disconnecting…"
 msgstr "Disconnecting…"
-
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Discover & Capture Design Inspiration"
-msgstr "Discover & Capture Design Inspiration"
 
 #: apps/web/src/components/account/PasskeyOffer.tsx
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
@@ -8287,6 +8574,16 @@ msgstr "Do"
 msgid "Do not disturb (mute popups)"
 msgstr "Do not disturb (mute popups)"
 
+#. placeholder {0}: activeTab.name
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Doc · {0}"
+msgstr "Doc · {0}"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Dock chat to right floating panel"
+msgstr "Dock chat to right floating panel"
+
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Dock Configuration"
 msgstr "Dock Configuration"
@@ -8319,6 +8616,7 @@ msgstr "Docs & Knowledge"
 #: apps/web/src/components/messages/AskAssetPicker.tsx
 #: apps/web/src/lib/loom/chat-canvas-sync-layout.ts
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
@@ -8355,7 +8653,6 @@ msgstr "Don't suggest again"
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
-#: apps/web/src/pages/space/ticket-status.ts
 #: packages/i18n/src/activity.ts
 msgid "Done"
 msgstr "Done"
@@ -8363,6 +8660,10 @@ msgstr "Done"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Done selecting"
 msgstr "Done selecting"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Donut & Pie"
+msgstr "Donut & Pie"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
@@ -8462,6 +8763,15 @@ msgstr "Drag dock vertically"
 msgid "Drag edge to reposition dock, double-click to center"
 msgstr "Drag edge to reposition dock, double-click to center"
 
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Drag header to move, double-click to reset position"
+msgstr "Drag header to move, double-click to reset position"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag horizontally to resize, double-click to reset"
+msgstr "Drag horizontally to resize, double-click to reset"
+
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Drag the handle or use arrows to reorder; saved automatically"
 msgstr "Drag the handle or use arrows to reorder; saved automatically"
@@ -8469,6 +8779,10 @@ msgstr "Drag the handle or use arrows to reorder; saved automatically"
 #: apps/web/src/pages/shell/composer/composer-queue-tray.tsx
 msgid "Drag to reorder"
 msgstr "Drag to reorder"
+
+#: apps/web/src/pages/shell/chat/chat-column.tsx
+msgid "Drag to resize chat width"
+msgstr "Drag to resize chat width"
 
 #: apps/web/src/pages/shell/chat/chat-column.tsx
 msgid "Drag to resize chat window"
@@ -8482,6 +8796,10 @@ msgstr "Drag to select region · Esc to exit"
 msgid "Drag vertically to resize, double-click to reset"
 msgstr "Drag vertically to resize, double-click to reset"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Draw a mind map, flowchart, or brainstorm on this whiteboard…"
+msgstr "Draw a mind map, flowchart, or brainstorm on this whiteboard…"
+
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Drawing whiteboard · {sizeSuffix}"
 msgstr "Drawing whiteboard · {sizeSuffix}"
@@ -8489,6 +8807,10 @@ msgstr "Drawing whiteboard · {sizeSuffix}"
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Drawing whiteboard…"
 msgstr "Drawing whiteboard…"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Drive a real browser locally to inspect live prototypes, capture responsive screenshots, and verify UI."
+msgstr "Drive a real browser locally to inspect live prototypes, capture responsive screenshots, and verify UI."
 
 #: apps/web/src/pages/shell/composer/use-composer-file-drop.tsx
 msgid "Drop to add to chat"
@@ -8514,6 +8836,10 @@ msgstr "E-commerce · Product"
 msgid "E-commerce & Consumer"
 msgstr "E-commerce & Consumer"
 
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "e.g. Company Gateway / Local ComfyUI"
+msgstr "e.g. Company Gateway / Local ComfyUI"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "e.g. Daily Design Digest / Weekday Release Check"
 msgstr "e.g. Daily Design Digest / Weekday Release Check"
@@ -8534,6 +8860,7 @@ msgstr "e.g. Hero Poster"
 msgid "e.g. Lead with the conclusion before details; list affected areas before making code changes…"
 msgstr "e.g. Lead with the conclusion before details; list affected areas before making code changes…"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "e.g. Minimal · UI"
 msgstr "e.g. Minimal · UI"
@@ -8551,6 +8878,7 @@ msgstr "e.g. order.created"
 msgid "e.g. Poster · Brand"
 msgstr "e.g. Poster · Brand"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "e.g. UI Reference · Bug Report"
 msgstr "e.g. UI Reference · Bug Report"
@@ -8682,6 +9010,10 @@ msgstr "Edit time"
 msgid "Edit with AI"
 msgstr "Edit with AI"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Edit, polish, expand, or ask about this document…"
+msgstr "Edit, polish, expand, or ask about this document…"
+
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Editor & Canvas"
 msgstr "Editor & Canvas"
@@ -8707,8 +9039,6 @@ msgstr "Elements & Features"
 msgid "ElevenLabs"
 msgstr "ElevenLabs"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
@@ -8907,6 +9237,10 @@ msgstr "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Enter a whole number from 1 to 1000 for the image limit."
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Enter an access token first."
+msgstr "Enter an access token first."
+
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Enter an HTTPS URL"
 msgstr "Enter an HTTPS URL"
@@ -8952,10 +9286,6 @@ msgid "Enter this code at {host}"
 msgstr "Enter this code at {host}"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Enter URL (e.g. godly.website) or search \"minimal architecture\" or \"SaaS dashboard\"…"
-msgstr "Enter URL (e.g. godly.website) or search \"minimal architecture\" or \"SaaS dashboard\"…"
-
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Enter URL or search inspiration…"
 msgstr "Enter URL or search inspiration…"
 
@@ -8963,6 +9293,7 @@ msgstr "Enter URL or search inspiration…"
 msgid "Enter value"
 msgstr "Enter value"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 msgid "Enter workspace"
 msgstr "Enter workspace"
@@ -8970,6 +9301,10 @@ msgstr "Enter workspace"
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Enter workspace .fig file path or describe frames to import…"
 msgstr "Enter workspace .fig file path or describe frames to import…"
+
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Enter your access token first."
+msgstr "Enter your access token first."
 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Enter your name"
@@ -9218,10 +9553,6 @@ msgstr "Expand trigger"
 msgid "Expected value {0}"
 msgstr "Expected value {0}"
 
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Experimental features."
-msgstr "Experimental features."
-
 #: apps/web/src/components/messages/CloudAgentCard.tsx
 msgid "expired"
 msgstr "expired"
@@ -9243,6 +9574,10 @@ msgstr "Expires {expiry}"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Expiry"
 msgstr "Expiry"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Explore all supported node types, triggers, configured models, and channels"
+msgstr "Explore all supported node types, triggers, configured models, and channels"
 
 #: apps/web/src/components/audit/AuditLog.tsx
 #: apps/web/src/components/settings/AccountDataSettings.tsx
@@ -9357,6 +9692,10 @@ msgstr "Extra large"
 msgid "Extra large (uses {rate}× hours)"
 msgstr "Extra large (uses {rate}× hours)"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Extract clean Markdown and structure from any public webpage for competitor teardowns and cloning."
+msgstr "Extract clean Markdown and structure from any public webpage for competitor teardowns and cloning."
+
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 msgid "Extract Design System"
 msgstr "Extract Design System"
@@ -9365,12 +9704,20 @@ msgstr "Extract Design System"
 msgid "Extract DESIGN.md design system from this page"
 msgstr "Extract DESIGN.md design system from this page"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Extract Lanhu design annotations, slice assets, and Axure product specs directly in chat."
+msgstr "Extract Lanhu design annotations, slice assets, and Axure product specs directly in chat."
+
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Extract Spec"
 msgstr "Extract Spec"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Extract video transcripts and key product walkthrough notes directly from YouTube links."
+msgstr "Extract video transcripts and key product walkthrough notes directly from YouTube links."
 
 #. placeholder {0}: res.asset.name
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
@@ -9450,6 +9797,10 @@ msgstr "Failed to add to canvas, please try again later"
 msgid "Failed to cancel task"
 msgstr "Failed to cancel task"
 
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to clear conversation"
+msgstr "Failed to clear conversation"
+
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Failed to configure local CLI model"
 msgstr "Failed to configure local CLI model"
@@ -9518,6 +9869,10 @@ msgstr "Failed to fetch image"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Failed to hide item"
 msgstr "Failed to hide item"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Failed to initialize workflow copilot"
+msgstr "Failed to initialize workflow copilot"
 
 #: apps/web/src/pages/shell/loom/use-loom-projects.ts
 msgid "Failed to load canvas projects"
@@ -9670,6 +10025,7 @@ msgstr "Failed to save to Library"
 msgid "Failed to save to library, please try again later"
 msgstr "Failed to save to library, please try again later"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Failed to save to Library. Please try again later."
 msgstr "Failed to save to Library. Please try again later."
@@ -9856,6 +10212,7 @@ msgstr "Feed Settings"
 msgid "Feedback sent"
 msgstr "Feedback sent"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Feishu"
 msgstr "Feishu"
@@ -10051,6 +10408,10 @@ msgstr "Finish setting up"
 msgid "Finish signing in to {0} in the browser. If the connection stays pending, select Reconnect."
 msgstr "Finish signing in to {0} in the browser. If the connection stays pending, select Reconnect."
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Finish signing in via your browser, then return here to continue."
+msgstr "Finish signing in via your browser, then return here to continue."
+
 #: apps/web/src/components/messages/CloudAgentCard.tsx
 msgid "finished"
 msgstr "finished"
@@ -10067,10 +10428,6 @@ msgstr "Finishing MCP connection…"
 #: apps/web/src/components/design-system/design-system-filters.ts
 msgid "Fintech"
 msgstr "Fintech"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "First impression & visual soul"
-msgstr "First impression & visual soul"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Fit to view"
@@ -10106,10 +10463,6 @@ msgid "Focused canvas"
 msgstr "Focused canvas"
 
 #: apps/web/src/pages/shell/composer/composer.tsx
-msgid "Focused card"
-msgstr "Focused card"
-
-#: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Focused project"
 msgstr "Focused project"
 
@@ -10136,6 +10489,10 @@ msgstr "Footer"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Forgot password?"
 msgstr "Forgot password?"
+
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Form"
+msgstr "Form"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Form entry"
@@ -10240,6 +10597,7 @@ msgstr "Frosted Glass"
 msgid "Full name"
 msgstr "Full name"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Full Site"
@@ -10339,6 +10697,10 @@ msgstr "Generate an image card on the current canvas with live preview"
 msgid "Generate an interactive webpage or prototype card on the canvas"
 msgstr "Generate an interactive webpage or prototype card on the canvas"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Generate and adapt polished React + Tailwind UI components from 21st.dev curated inspiration."
+msgstr "Generate and adapt polished React + Tailwind UI components from 21st.dev curated inspiration."
+
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "Generate Calendar Link"
 msgstr "Generate Calendar Link"
@@ -10399,21 +10761,9 @@ msgstr "Generated Pages & Hosted Sites"
 msgid "Generating image…"
 msgstr "Generating image…"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Generating presentation in background; card will update automatically"
-msgstr "Generating presentation in background; card will update automatically"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Generating storyboard in background; card will update automatically"
-msgstr "Generating storyboard in background; card will update automatically"
-
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 msgid "Generating video…"
 msgstr "Generating video…"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Generating webpage in background; card will update automatically"
-msgstr "Generating webpage in background; card will update automatically"
 
 #: apps/web/src/components/messages/LoomCanvasCardInlinePreview.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
@@ -10435,6 +10785,10 @@ msgstr "Generation timed out. Retry on canvas."
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Generous gallery breathing room"
 msgstr "Generous gallery breathing room"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Geo & Maps"
+msgstr "Geo & Maps"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Get a new code"
@@ -10463,6 +10817,11 @@ msgstr "Get permission to record and share the transcript with this Space."
 #: apps/web/src/pages/onboarding/permission-step.tsx
 msgid "Get started"
 msgstr "Get started"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Get token"
+msgstr "Get token"
 
 #: apps/web/src/components/computers/ComputerUpdateProgress.tsx
 msgid "Getting ready"
@@ -10533,6 +10892,10 @@ msgstr "Go to bot"
 msgid "Google Gemini"
 msgstr "Google Gemini"
 
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Google Workspace"
+msgstr "Google Workspace"
+
 #: apps/web/src/pages/auth/AdminAccessPage.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 #: apps/web/src/pages/settings/LoomScreenshotSettingsPanel.tsx
@@ -10593,9 +10956,10 @@ msgstr "Grok CLI"
 msgid "Group"
 msgstr "Group"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Group by type"
-msgstr "Group by type"
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "canvas.card.kind.group"
+msgstr "Group"
 
 #: apps/web/src/pages/shell/workspace-hub-panel.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
@@ -10714,13 +11078,13 @@ msgstr "Health & Lifestyle"
 msgid "Hear a sample"
 msgstr "Hear a sample"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Heatmaps & Matrices"
+msgstr "Heatmaps & Matrices"
+
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Hero composition"
 msgstr "Hero composition"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Hero composition:"
-msgstr "Hero composition:"
 
 #: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
 msgid "Hero fold"
@@ -10738,10 +11102,6 @@ msgstr "Hero section"
 msgid "Hero Section"
 msgstr "Hero Section"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Hero structure & section cadence"
-msgstr "Hero structure & section cadence"
-
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Hi, this is how I'll sound when I read replies out loud."
@@ -10751,6 +11111,7 @@ msgid "Hidden"
 msgstr "Hidden"
 
 #: apps/web/src/components/vault/VaultItemDetail.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Hide"
 msgstr "Hide"
@@ -10811,7 +11172,6 @@ msgstr "Hide webhook key"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
-#: apps/web/src/pages/space/ticket-priority.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "High"
 msgstr "High"
@@ -10895,7 +11255,8 @@ msgstr "HTTP MCP Client Config (Claude Code / Cursor / Codex)"
 msgid "HTTPS URL"
 msgstr "HTTPS URL"
 
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Huaban"
 msgstr "Huaban"
 
@@ -10971,6 +11332,11 @@ msgstr "image"
 msgid "Image"
 msgstr "Image"
 
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgctxt "composer-model-mode"
+msgid "Image"
+msgstr "Image"
+
 #: apps/web/src/pages/shell/composer/inline-attachments.ts
 msgid "Image {index}"
 msgstr "Image {index}"
@@ -10993,6 +11359,10 @@ msgstr "Image file must be 10 MB or smaller."
 msgid "Image Generation"
 msgstr "Image Generation"
 
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Image group"
+msgstr "Image group"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "Image input is not configured for this model."
@@ -11002,6 +11372,7 @@ msgstr "Image input is not configured for this model."
 msgid "Image input is not configured for this model."
 msgstr "Image input is not configured for this model."
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Image preview"
 msgstr "Image preview"
@@ -11030,10 +11401,6 @@ msgstr "Image{0}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Image/Video/Doc/Board/Web/Slides"
 msgstr "Image/Video/Doc/Board/Web/Slides"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Imagery style & placement rules"
-msgstr "Imagery style & placement rules"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowAssetCard.tsx
@@ -11109,14 +11476,6 @@ msgstr "Imported Figma design"
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
 msgid "Importing…"
 msgstr "Importing…"
-
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "In progress"
-msgstr "In progress"
-
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "In review"
-msgstr "In review"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -11218,6 +11577,10 @@ msgstr "Input connected"
 msgid "Input field example"
 msgstr "Input field example"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
+msgstr "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
+
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Insert workflow"
 msgstr "Insert workflow"
@@ -11227,8 +11590,16 @@ msgid "Insert Workflow"
 msgstr "Insert Workflow"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
-msgid "Inspect product subscriptions, billing plans, customer records, and payment status."
-msgstr "Inspect product subscriptions, billing plans, customer records, and payment status."
+msgid "Inspect active Pixso design boards, layer trees, and slice assets for rapid UI generation."
+msgstr "Inspect active Pixso design boards, layer trees, and slice assets for rapid UI generation."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Inspect customer support conversations and real UX pain points directly from Intercom."
+msgstr "Inspect customer support conversations and real UX pain points directly from Intercom."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Inspect product funnels, retention metrics, and user behavior data before iterating on UX."
+msgstr "Inspect product funnels, retention metrics, and user behavior data before iterating on UX."
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Inspect repositories, open design-token update PRs, and review UI diff branches."
@@ -11432,6 +11803,7 @@ msgstr "Integration domain"
 msgid "Integrations"
 msgstr "Integrations"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Intended Use"
 msgstr "Intended Use"
@@ -11477,14 +11849,10 @@ msgstr "Invalid Cron expression (expected 5 fields, e.g. 0 9 * * 1-5)"
 msgid "Invalid test payload JSON format"
 msgstr "Invalid test payload JSON format"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Invitation sent"
 msgstr "Invitation sent"
 
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 msgid "Invite"
 msgstr "Invite"
@@ -11509,10 +11877,9 @@ msgstr "Invite link copied"
 msgid "Invite people"
 msgstr "Invite people"
 
-#. placeholder {0}: organization.name
-#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
-msgid "Invite teammates to {0} by email."
-msgstr "Invite teammates to {0} by email."
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Invite teammates to collaborate in real time, or join another team."
+msgstr "Invite teammates to collaborate in real time, or join another team."
 
 #: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
@@ -11522,6 +11889,10 @@ msgstr "Invited"
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 msgid "Isolated"
 msgstr "Isolated"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
+msgstr "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Isolated preview: no access to your account"
@@ -11574,6 +11945,10 @@ msgstr "Join {organizationName}"
 msgid "Join {spaceName}"
 msgstr "Join {spaceName}"
 
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Join a team"
+msgstr "Join a team"
+
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
 msgid "Join meeting"
 msgstr "Join meeting"
@@ -11581,6 +11956,12 @@ msgstr "Join meeting"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Join or create an organization workspace to view full activity logs and export audit records here."
 msgstr "Join or create an organization workspace to view full activity logs and export audit records here."
+
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+#: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Join team"
+msgstr "Join team"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -11625,10 +12006,6 @@ msgstr "Just now"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Kajimelo"
 msgstr "Kajimelo"
-
-#: apps/web/src/pages/space/Board.tsx
-msgid "Kanban"
-msgstr "Kanban"
 
 #. Keeps the account's current timezone instead of switching
 #: apps/web/src/pages/shell/timezone-prompt.tsx
@@ -11676,6 +12053,10 @@ msgstr "Key options"
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Keynote Minimal"
+msgstr "Keynote Minimal"
+
 #: apps/web/src/components/vault/kinds.tsx
 msgid "Keys"
 msgstr "Keys"
@@ -11693,6 +12074,14 @@ msgstr "Kling"
 msgid "Knowledge"
 msgstr "Knowledge"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "KPI & Metrics"
+msgstr "KPI & Metrics"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "KPI Metric Cards"
+msgstr "KPI Metric Cards"
+
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "Label"
@@ -11701,10 +12090,6 @@ msgstr "Label"
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Label (e.g. Design Team)"
 msgstr "Label (e.g. Design Team)"
-
-#: apps/web/src/pages/settings/settings-nav.ts
-msgid "Labs"
-msgstr "Labs"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
@@ -11920,6 +12305,10 @@ msgstr "Library view switcher"
 msgid "Light"
 msgstr "Light"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Line & Area"
+msgstr "Line & Area"
+
 #: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
 msgid "Lineage"
 msgstr "Lineage"
@@ -11928,6 +12317,8 @@ msgstr "Lineage"
 msgid "Lineage & Entity Details"
 msgstr "Lineage & Entity Details"
 
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: packages/i18n/src/search.ts
 msgid "Link"
 msgstr "Link"
@@ -11997,7 +12388,6 @@ msgstr "Load from local .md file"
 
 #: apps/web/src/components/audit/AuditLog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
-#: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Load more"
 msgstr "Load more"
 
@@ -12049,6 +12439,10 @@ msgstr "Loading calendar…"
 #: apps/web/src/components/messages/AskAssetPicker.tsx
 msgid "Loading canvas assets…"
 msgstr "Loading canvas assets…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading charts & diagrams…"
+msgstr "Loading charts & diagrams…"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Loading connected channels..."
@@ -12115,9 +12509,17 @@ msgstr "Loading model name…"
 msgid "Loading more brand launches…"
 msgstr "Loading more brand launches…"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading more charts & diagrams…"
+msgstr "Loading more charts & diagrams…"
+
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Loading more inspiration…"
 msgstr "Loading more inspiration…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading more presentations…"
+msgstr "Loading more presentations…"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Loading more web inspiration…"
@@ -12143,6 +12545,10 @@ msgstr "Loading personal library…"
 #: apps/web/src/pages/plugins/plugin-browse.tsx
 msgid "Loading plugins…"
 msgstr "Loading plugins…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Loading presentations…"
+msgstr "Loading presentations…"
 
 #: apps/web/src/components/messages/ArtifactFileCard.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
@@ -12379,7 +12785,6 @@ msgstr "Loop cap"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowConditionCard.tsx
-#: apps/web/src/pages/space/ticket-priority.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Low"
 msgstr "Low"
@@ -12559,6 +12964,10 @@ msgstr "Mark as unread"
 msgid "Mark as Unread"
 msgstr "Mark as Unread"
 
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Markdown source"
+msgstr "Markdown source"
+
 #: apps/web/src/components/messages/markdown-copy.tsx
 msgid "Markdown table"
 msgstr "Markdown table"
@@ -12667,6 +13076,10 @@ msgstr "Measured —"
 msgid "Measured {0}"
 msgstr "Measured {0}"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Media"
+msgstr "Media"
+
 #: apps/web/src/components/design-system/design-system-filters.ts
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Media & Content"
@@ -12755,6 +13168,7 @@ msgstr "Mentions: {mentions}"
 
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 #: apps/web/src/pages/shell/composer/composer.tsx
 #: packages/i18n/src/search.ts
 msgid "Message"
@@ -12936,11 +13350,16 @@ msgstr "Missed call"
 msgid "Missed Run Policy"
 msgstr "Missed Run Policy"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Missing MCP endpoint for this app."
+msgstr "Missing MCP endpoint for this app."
+
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Mist"
 msgstr "Mist"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Mobile"
 msgstr "Mobile"
@@ -13035,6 +13454,10 @@ msgstr "Model platforms"
 #: apps/web/src/pages/shell/loom/LoomWorkflowModelPopover.tsx
 msgid "Model providers"
 msgstr "Model providers"
+
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+msgid "Model type"
+msgstr "Model type"
 
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 msgid "Model: {model}"
@@ -13212,10 +13635,6 @@ msgstr "Motion & Video"
 msgid "Motion & Visual"
 msgstr "Motion & Visual"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Motion choreography"
-msgstr "Motion choreography"
-
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Motion Curves"
 msgstr "Motion Curves"
@@ -13235,6 +13654,11 @@ msgstr "Move {label} down"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Move {label} up"
 msgstr "Move {label} up"
+
+#: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Move chat to bottom center"
+msgstr "Move chat to bottom center"
 
 #: apps/web/src/pages/model-settings/MediaModelRoleList.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -13261,6 +13685,10 @@ msgstr "Move up"
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 msgid "Multi-bot screen-edge dock"
 msgstr "Multi-bot screen-edge dock"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Multi-Chart Infographics"
+msgstr "Multi-Chart Infographics"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Multi-select"
@@ -13379,10 +13807,6 @@ msgstr "Navigation"
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Navigation Bar"
 msgstr "Navigation Bar"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Navigation:"
-msgstr "Navigation:"
 
 #: apps/web/src/lib/chat/roster-status.ts
 msgid "Needs an answer"
@@ -13596,10 +14020,6 @@ msgstr "New space"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "New Style Board"
 msgstr "New Style Board"
-
-#: apps/web/src/pages/space/Board.tsx
-msgid "New ticket"
-msgstr "New ticket"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New variable"
@@ -13915,6 +14335,10 @@ msgstr "No matching assistants found. Try another keyword or switch role filters
 msgid "No matching brand launch items under the current filters."
 msgstr "No matching brand launch items under the current filters."
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "No matching charts or diagrams under the current filters."
+msgstr "No matching charts or diagrams under the current filters."
+
 #: apps/web/src/components/design-system/LoomChatDesignSystemPickerModal.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "No matching design systems"
@@ -13950,6 +14374,10 @@ msgstr "No matching official skills found"
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "No matching personal skills found"
 msgstr "No matching personal skills found"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "No matching presentation slides under the current filters."
+msgstr "No matching presentation slides under the current filters."
 
 #: apps/web/src/pages/model-settings/providers-section.tsx
 msgid "No matching providers"
@@ -14046,6 +14474,7 @@ msgid "No preview available"
 msgstr "No preview available"
 
 #: apps/web/src/pages/model-settings/MediaModelRoleList.tsx
+#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
 msgid "No ready engines"
 msgstr "No ready engines"
 
@@ -14144,10 +14573,6 @@ msgstr "No text prompt attached to this inspiration"
 msgid "No thread storage data yet."
 msgstr "No thread storage data yet."
 
-#: apps/web/src/pages/space/Board.tsx
-msgid "No tickets yet"
-msgstr "No tickets yet"
-
 #: apps/web/src/pages/shell/loom/LoomWorkflowLlmCard.tsx
 msgid "No tools · Fast & cost-effective"
 msgstr "No tools · Fast & cost-effective"
@@ -14208,10 +14633,6 @@ msgstr "Node output copied"
 msgid "None"
 msgstr "None"
 
-#: apps/web/src/pages/space/ticket-priority.ts
-msgid "Normal"
-msgstr "Normal"
-
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not a valid skill"
 msgstr "Not a valid skill"
@@ -14229,12 +14650,18 @@ msgstr "Not authorized"
 msgid "Not checked yet"
 msgstr "Not checked yet"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Not configured"
 msgstr "Not configured"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
+msgid "Not connected"
+msgstr "Not connected"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "Not connected"
 msgstr "Not connected"
 
@@ -14290,7 +14717,7 @@ msgstr "Not now"
 msgid "Not on an HTTPS site"
 msgstr "Not on an HTTPS site"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 #: apps/web/src/pages/model-settings/MediaModelRoleList.tsx
 msgid "Not ready"
 msgstr "Not ready"
@@ -14331,9 +14758,11 @@ msgid "Not working"
 msgstr "Not working"
 
 #: apps/web/src/lib/loom/loom-workflow-bridge.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 msgid "Note"
 msgstr "Note"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Note the context or ideas for this screenshot to find it later…"
 msgstr "Note the context or ideas for this screenshot to find it later…"
@@ -14351,6 +14780,7 @@ msgstr "Note why you saved this item for easier search later…"
 msgid "Notes"
 msgstr "Notes"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Notes / Description"
 msgstr "Notes / Description"
@@ -14390,6 +14820,7 @@ msgstr "Notification title"
 msgid "Notifications"
 msgstr "Notifications"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowNotifyCard.tsx
 msgid "Notify"
 msgstr "Notify"
@@ -14457,6 +14888,10 @@ msgstr "of each month"
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
 msgstr "Off"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Office & Chat"
+msgstr "Office & Chat"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Official"
@@ -14630,7 +15065,6 @@ msgstr "Opaque"
 #: apps/web/src/pages/settings/PaymentWalletSettingsPanel.tsx
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Open"
 msgstr "Open"
 
@@ -14738,6 +15172,11 @@ msgstr "Open in main window"
 msgid "Open in system browser"
 msgstr "Open in system browser"
 
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Open invite link"
+msgstr "Open invite link"
+
 #: apps/web/src/pages/shell/loom/LoomBotSettingsPanel.tsx
 msgid "Open Library"
 msgstr "Open Library"
@@ -14775,9 +15214,17 @@ msgstr "OpenAI"
 msgid "OpenAI / Anthropic Compatible"
 msgstr "OpenAI / Anthropic Compatible"
 
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "OpenAI /v1/videos or compatible video relay API"
+msgstr "OpenAI /v1/videos or compatible video relay API"
+
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
 msgid "OpenAI API"
 msgstr "OpenAI API"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "OpenAI-compatible /v1/images/generations & /edits API"
+msgstr "OpenAI-compatible /v1/images/generations & /edits API"
 
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -14825,6 +15272,10 @@ msgstr "OpenRouter One-Click Auth"
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Opens your browser's print dialog. Choose Save as PDF as the destination."
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optimize workflow"
+msgstr "Optimize workflow"
+
 #: apps/web/src/pages/shell/loom/LoomWorkflowApprovalCard.tsx
 msgid "Option A"
 msgstr "Option A"
@@ -14854,6 +15305,14 @@ msgstr "Optional header value"
 msgid "Optional HMAC secret"
 msgstr "Optional HMAC secret"
 
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Optional MCP endpoint"
+msgstr "Optional MCP endpoint"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Optional step"
+msgstr "Optional step"
+
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Optional: add asset title, tags, or specify cards to save…"
 msgstr "Optional: add asset title, tags, or specify cards to save…"
@@ -14861,6 +15320,10 @@ msgstr "Optional: add asset title, tags, or specify cards to save…"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Optional: add requirements, preferences, or revision notes…"
 msgstr "Optional: add requirements, preferences, or revision notes…"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: ask about a specific node type or integration…"
+msgstr "Optional: ask about a specific node type or integration…"
 
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Optional: describe the module or error you hit…"
@@ -14874,9 +15337,21 @@ msgstr "Optional: edit or add prompt…"
 msgid "Optional: enter prompt, background copy, or asset instructions..."
 msgstr "Optional: enter prompt, background copy, or asset instructions..."
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: enter test input brief or describe a step failure…"
+msgstr "Optional: enter test input brief or describe a step failure…"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Optional: extra instructions passed to the workflow start node…"
 msgstr "Optional: extra instructions passed to the workflow start node…"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Optional: sign in with one click so your AI can read docs and deliver designs directly."
+msgstr "Optional: sign in with one click so your AI can read docs and deliver designs directly."
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Optional: specify what you want to improve or speed up…"
+msgstr "Optional: specify what you want to improve or speed up…"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowAssetCard.tsx
 msgid "Optional: type @ to reference assets above (e.g., match @Image1 palette, keep @Image2 subject)"
@@ -14894,6 +15369,10 @@ msgstr "Or paste an API key"
 #: apps/web/src/components/design-system/design-system-filters.ts
 msgid "Orange · Warm"
 msgstr "Orange · Warm"
+
+#: apps/web/src/pages/shell/chat/message-cards.tsx
+msgid "Org"
+msgstr "Org"
 
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
@@ -15013,8 +15492,6 @@ msgstr "Own computer"
 #: apps/web/src/components/pages/SharePopover.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
-#: apps/web/src/pages/space/board-views.tsx
-#: apps/web/src/pages/space/Board.tsx
 #: packages/i18n/src/identity-display.ts
 msgid "Owner"
 msgstr "Owner"
@@ -15065,11 +15542,13 @@ msgstr "Page link"
 msgid "Page not found"
 msgstr "Page not found"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Page Scope"
 msgstr "Page Scope"
 
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Page Sections"
 msgstr "Page Sections"
@@ -15173,6 +15652,10 @@ msgstr "Passwords do not match"
 msgid "Paste a replacement key"
 msgstr "Paste a replacement key"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Paste access token"
+msgstr "Paste access token"
+
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Paste code"
 msgstr "Paste code"
@@ -15185,9 +15668,18 @@ msgstr "Paste DESIGN.md content"
 msgid "Paste DESIGN.md following v2.4 / standard YAML spec…"
 msgstr "Paste DESIGN.md following v2.4 / standard YAML spec…"
 
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Paste invite link (e.g. http://.../join/...)"
+msgstr "Paste invite link (e.g. http://.../join/...)"
+
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Paste or upload DESIGN.md content"
 msgstr "Paste or upload DESIGN.md content"
+
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Paste personal access token"
+msgstr "Paste personal access token"
 
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
 msgid "Paste screenshots or drag images directly. Reply images support HD preview."
@@ -15196,6 +15688,10 @@ msgstr "Paste screenshots or drag images directly. Reply images support HD previ
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Paste the code it shows you"
 msgstr "Paste the code it shows you"
+
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Paste the invite link shared by your teammate to join their organization and shared workspace. Your own personal workspace will remain untouched."
+msgstr "Paste the invite link shared by your teammate to join their organization and shared workspace. Your own personal workspace will remain untouched."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Paste the reply"
@@ -15274,6 +15770,7 @@ msgid "Personal & Preferences"
 msgstr "Personal & Preferences"
 
 #: apps/web/src/pages/plugins/source-form.tsx
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
 msgid "Personal access token"
 msgstr "Personal access token"
 
@@ -15308,6 +15805,7 @@ msgstr "Phone call"
 
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
 msgid "Photo"
 msgstr "Photo"
 
@@ -15384,6 +15882,15 @@ msgstr "Pinned"
 msgid "Pinned {0} / {1}"
 msgstr "Pinned {0} / {1}"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Pinterest"
+msgstr "Pinterest"
+
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Pixso MCP endpoint"
+msgstr "Pixso MCP endpoint"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Plain HTTP does not pair this computer. Use HTTPS, or a loopback server."
 msgstr "Plain HTTP does not pair this computer. Use HTTPS, or a loopback server."
@@ -15415,6 +15922,7 @@ msgstr "Planning presentation structure and outline…"
 msgid "Planning storyboard…"
 msgstr "Planning storyboard…"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Platform"
 msgstr "Platform"
@@ -15467,6 +15975,10 @@ msgstr "Please enter a channel name"
 msgid "Please enter a target URL for external webhook delivery"
 msgstr "Please enter a target URL for external webhook delivery"
 
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Please enter a valid team invite link (e.g. https://.../join/...)"
+msgstr "Please enter a valid team invite link (e.g. https://.../join/...)"
+
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 msgid "Please enter an asset name"
 msgstr "Please enter an asset name"
@@ -15474,6 +15986,10 @@ msgstr "Please enter an asset name"
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Please enter both applicable scenario and visual traits before saving"
 msgstr "Please enter both applicable scenario and visual traits before saving"
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "Please enter both Base URL and custom model ID before saving."
+msgstr "Please enter both Base URL and custom model ID before saving."
 
 #: apps/web/src/pages/onboarding/permission-step.tsx
 msgid "Please open macOS System Settings → Privacy & Security → Accessibility and enable Open DesignBot (or restart the desktop app)."
@@ -15535,6 +16051,10 @@ msgstr "Point its source at the new webhook"
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "Polished animated components and micro-interactions built for product landing pages."
 msgstr "Polished animated components and micro-interactions built for product landing pages."
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Polishing visual details…"
+msgstr "Polishing visual details…"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Portfolio"
@@ -15615,19 +16135,29 @@ msgstr "Preparing clip project…"
 msgid "Preparing transcript…"
 msgstr "Preparing transcript…"
 
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Preparing workflow copilot…"
+msgstr "Preparing workflow copilot…"
+
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Presentation"
 msgstr "Presentation"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Presentation generated and added to canvas card"
-msgstr "Presentation generated and added to canvas card"
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Presentation filters"
+msgstr "Presentation filters"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Presentations"
+msgstr "Presentations"
+
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "gallery.channel.presentations"
 msgstr "Presentations"
 
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
@@ -15747,11 +16277,6 @@ msgstr "Primary Button"
 msgid "Primary Container"
 msgstr "Primary Container"
 
-#: apps/web/src/pages/space/board-views.tsx
-#: apps/web/src/pages/space/Board.tsx
-msgid "Priority"
-msgstr "Priority"
-
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Privacy policy"
 msgstr "Privacy policy"
@@ -15776,6 +16301,10 @@ msgstr "Processing…"
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Product · Product Strategy"
 msgstr "Product · Product Strategy"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Product & Case Study"
+msgstr "Product & Case Study"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Product Landing"
@@ -15808,6 +16337,10 @@ msgstr "Program: {name}"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Progress {0}/{1} steps"
 msgstr "Progress {0}/{1} steps"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Progress & Gauges"
+msgstr "Progress & Gauges"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
 msgid "Project files"
@@ -15939,6 +16472,10 @@ msgstr "Push to Messaging"
 msgid "Push Webhook"
 msgstr "Push Webhook"
 
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "QR Sign-in"
+msgstr "QR Sign-in"
+
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "QR-linked or cloud channel"
 msgstr "QR-linked or cloud channel"
@@ -15947,7 +16484,6 @@ msgstr "QR-linked or cloud channel"
 msgid "Query database schemas, edge functions, and runtime logs to wire up prototype data."
 msgstr "Query database schemas, edge functions, and runtime logs to wire up prototype data."
 
-#: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/shell/composer/composer-queue-tray.tsx
 msgid "Queue"
 msgstr "Queue"
@@ -15981,10 +16517,6 @@ msgstr "Quick extract (~8s)"
 msgid "Quick model picker in composer"
 msgstr "Quick model picker in composer"
 
-#: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
-msgid "Quick open URL or search inspiration"
-msgstr "Quick open URL or search inspiration"
-
 #: apps/web/src/pages/model-settings/providers-section.tsx
 msgid "Quick-connect available providers"
 msgstr "Quick-connect available providers"
@@ -15997,6 +16529,10 @@ msgstr "Quickly look up typefaces and font pairings used in well-known brand log
 msgid "Quiet if unchanged"
 msgstr "Quiet if unchanged"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Quiet Luxury"
+msgstr "Quiet Luxury"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Quota Limit Policy"
 msgstr "Quota Limit Policy"
@@ -16004,6 +16540,10 @@ msgstr "Quota Limit Policy"
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Quote selection"
 msgstr "Quote selection"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Radar & Polar"
+msgstr "Radar & Polar"
 
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -16044,16 +16584,40 @@ msgid "Read aloud"
 msgstr "Read aloud"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
-msgid "Read canvas layers, design tokens, and component variables via Figma's official MCP server."
-msgstr "Read canvas layers, design tokens, and component variables via Figma's official MCP server."
+msgid "Read and update Tencent SmartCanvas docs and SmartSheet tables directly from your assistant."
+msgstr "Read and update Tencent SmartCanvas docs and SmartSheet tables directly from your assistant."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read campaign schedules, content pipelines, and structured asset tables for batch creative work."
+msgstr "Read campaign schedules, content pipelines, and structured asset tables for batch creative work."
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Read Feishu docs, wikis, and group requests straight into your canvas."
+msgstr "Read Feishu docs, wikis, and group requests straight into your canvas."
 
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Read from the page, not checked"
 msgstr "Read from the page, not checked"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read HubSpot CRM campaign metrics, landing page funnels, and customer segments for growth design."
+msgstr "Read HubSpot CRM campaign metrics, landing page funnels, and customer segments for growth design."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read live Storybook component manifests, props, and variants to keep AI output on-system."
+msgstr "Read live Storybook component manifests, props, and variants to keep AI output on-system."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read MasterGo design layers, component specs, and DSL tokens directly into your ODB canvas."
+msgstr "Read MasterGo design layers, component specs, and DSL tokens directly into your ODB canvas."
+
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "Read replies aloud"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Read team brainstorm boards, sticky notes, and user flows to turn diagrams into designs."
+msgstr "Read team brainstorm boards, sticky notes, and user flows to turn diagrams into designs."
 
 #: apps/web/src/pages/shell/chat/transcript.tsx
 msgid "Reading context…"
@@ -16063,8 +16627,8 @@ msgstr "Reading context…"
 msgid "Reads"
 msgstr "Reads"
 
+#: apps/web/src/lib/loom/media-model-options.ts
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
@@ -16075,7 +16639,7 @@ msgstr "Reads"
 msgid "Ready"
 msgstr "Ready"
 
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+#: apps/web/src/lib/loom/media-model-options.ts
 msgid "Ready · {version}"
 msgstr "Ready · {version}"
 
@@ -16821,6 +17385,7 @@ msgid "Replying to {replyName}"
 msgstr "Replying to {replyName}"
 
 #: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Replying…"
 msgstr "Replying…"
 
@@ -16923,6 +17488,10 @@ msgstr "Reset Filters"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Reset filters to view all assets, or upload new reference files."
 msgstr "Reset filters to view all assets, or upload new reference files."
+
+#: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
+msgid "Reset layout"
+msgstr "Reset layout"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "Reset link"
@@ -17076,6 +17645,7 @@ msgstr "Retro Typography"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -17161,9 +17731,9 @@ msgstr "Right edge"
 msgid "Risk review"
 msgstr "Risk review"
 
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Rollback"
-msgstr "Rollback"
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Roadmap & Timeline"
+msgstr "Roadmap & Timeline"
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Rolled back to version {versionId}"
@@ -17226,6 +17796,10 @@ msgstr "Rules"
 msgid "Run"
 msgstr "Run"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Run / debug workflow"
+msgstr "Run / debug workflow"
+
 #: apps/web/src/pages/shell/loom/LoomScheduleView.tsx
 msgid "Run & Trigger History"
 msgstr "Run & Trigger History"
@@ -17242,6 +17816,10 @@ msgstr "Run History"
 #: apps/web/src/pages/shell/loom/LoomWorkflowTriggerCard.tsx
 msgid "Run Now"
 msgstr "Run Now"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Run real-time AI web search and deep page extraction for market research and design grounding."
+msgstr "Run real-time AI web search and deep page extraction for market research and design grounding."
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowLlmCard.tsx
 msgid "Run Step"
@@ -17282,6 +17860,7 @@ msgstr "Running · {0} models found"
 
 #. placeholder {0}: view.transcriptProps.workingRoutine
 #: apps/web/src/pages/Shell.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Running {0}…"
 msgstr "Running {0}…"
 
@@ -17334,6 +17913,11 @@ msgstr "Same as {botName}"
 msgid "Same as your account"
 msgstr "Same as your account"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Same Energy"
+msgstr "Same Energy"
+
 #: apps/web/src/pages/shell/loom/LoomSkillPreviewModal.tsx
 msgid "Sample Prompts & Style Presets"
 msgstr "Sample Prompts & Style Presets"
@@ -17341,6 +17925,10 @@ msgstr "Sample Prompts & Style Presets"
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Sandbox"
 msgstr "Sandbox"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Sankey & Funnel"
+msgstr "Sankey & Funnel"
 
 #: apps/web/src/components/design-system/design-system-filters.ts
 msgid "Sans"
@@ -17369,10 +17957,10 @@ msgstr "Saturday"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
 #: apps/web/src/pages/settings/LoomPersonalSettingsPanels.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 #: apps/web/src/pages/shell/composer/composer-queue-tray.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
-#: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
@@ -17383,6 +17971,10 @@ msgstr "Save"
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Save {0} to Library"
 msgstr "Save {0} to Library"
+
+#: apps/web/src/pages/shell/loom/LoomAppConnectModal.tsx
+msgid "Save & Connect"
+msgstr "Save & Connect"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Save & remember"
@@ -17443,6 +18035,7 @@ msgstr "Save File"
 msgid "Save form"
 msgstr "Save form"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Save Form"
 msgstr "Save Form"
@@ -17480,6 +18073,7 @@ msgstr "Save skill"
 msgid "Save to library"
 msgstr "Save to library"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Save to Library"
@@ -17491,10 +18085,12 @@ msgstr "Save to my Library"
 
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Save to Personal Library"
 msgstr "Save to Personal Library"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Save to Space"
 msgstr "Save to Space"
@@ -17518,7 +18114,14 @@ msgstr "Save work you like to Library first, then pick images here to lock in a 
 msgid "Saved"
 msgstr "Saved"
 
+#. placeholder {0}: imported.asset.name
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Saved \"{0}\" as Design System"
+msgstr "Saved \"{0}\" as Design System"
+
 #. placeholder {0}: detail.name
+#. placeholder {0}: saved.name || targetName
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Saved \"{0}\" to Library"
 msgstr "Saved \"{0}\" to Library"
@@ -17542,7 +18145,7 @@ msgstr "Saved ({0}) — enter a new key to replace"
 msgid "Saved {0} color(s) as a palette card on canvas"
 msgstr "Saved {0} color(s) as a palette card on canvas"
 
-#. placeholder {0}: spec.label
+#. placeholder {0}: labelDraft.trim() || spec.label
 #: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
 msgid "Saved {0} media configuration"
 msgstr "Saved {0} media configuration"
@@ -17568,6 +18171,7 @@ msgstr "Saved at"
 msgid "Saved CLI advanced settings"
 msgstr "Saved CLI advanced settings"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Saved items can be reused anytime from Library in the left sidebar"
 msgstr "Saved items can be reused anytime from Library in the left sidebar"
@@ -17635,6 +18239,11 @@ msgid "Saved."
 msgstr "Saved."
 
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Savee"
+msgstr "Savee"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 msgid "Saving image & details…"
 msgstr "Saving image & details…"
 
@@ -17642,6 +18251,7 @@ msgstr "Saving image & details…"
 msgid "Saving to library…"
 msgstr "Saving to library…"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Saving to Library…"
 msgstr "Saving to Library…"
@@ -17667,6 +18277,7 @@ msgstr "Saving..."
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/model-settings/providers-section.tsx
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
@@ -17704,6 +18315,10 @@ msgstr "Scanning page copy, please try again shortly"
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
 msgid "Scanning…"
 msgstr "Scanning…"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Scatter & Bubble"
+msgstr "Scatter & Bubble"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Scenario (optional)"
@@ -17834,6 +18449,7 @@ msgstr "Screenshot shortcut"
 msgid "Screenshot shortcut set to {0}"
 msgstr "Screenshot shortcut set to {0}"
 
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "screenshot, UI reference, todo"
 msgstr "screenshot, UI reference, todo"
@@ -17868,8 +18484,16 @@ msgid "Search & Discovery"
 msgstr "Search & Discovery"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search 600,000+ real shipped mobile and web UI screens to ground prototypes in proven patterns."
+msgstr "Search 600,000+ real shipped mobile and web UI screens to ground prototypes in proven patterns."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Search and edit PRDs, design review notes, knowledge bases, and multi-view databases."
 msgstr "Search and edit PRDs, design review notes, knowledge bases, and multi-view databases."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search and import lightweight Lottie vector animations for web prototypes and UI motion."
+msgstr "Search and import lightweight Lottie vector animations for web prototypes and UI motion."
 
 #: apps/web/src/pages/model-settings/AddProviderModal.tsx
 msgid "Search API providers or plans"
@@ -18090,6 +18714,10 @@ msgstr "Search public MCP directory for “{term}”"
 msgid "Search results"
 msgstr "Search results"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search royalty-free high-resolution photography for moodboards, hero banners, and brand decks."
+msgstr "Search royalty-free high-resolution photography for moodboards, hero banners, and brand decks."
+
 #: apps/web/src/pages/shell/sidebar/sidebar-header.tsx
 msgid "Search runs"
 msgstr "Search runs"
@@ -18113,6 +18741,18 @@ msgstr "Search settings..."
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Search skills or paste GitHub link"
 msgstr "Search skills or paste GitHub link"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search Slack channel threads, gather feedback, and post finished design updates in workspace channels."
+msgstr "Search Slack channel threads, gather feedback, and post finished design updates in workspace channels."
+
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Search slides, charts, diagrams, KPI, timelines"
+msgstr "Search slides, charts, diagrams, KPI, timelines"
+
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+msgid "Search slides, charts, diagrams, KPI…"
+msgstr "Search slides, charts, diagrams, KPI…"
 
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Search styles, fonts, materials, or tags…"
@@ -18145,6 +18785,10 @@ msgstr "Search websites, hero, 404, pricing…"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Search workflows"
 msgstr "Search workflows"
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Search Yuque knowledge bases, read product docs, and write structured design notes."
+msgstr "Search Yuque knowledge bases, read product docs, and write structured design notes."
 
 #. placeholder {0}: filters.query.trim()
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -18498,10 +19142,6 @@ msgstr "Sent"
 msgid "Sent external notification"
 msgstr "Sent external notification"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Sent instruction to assistant"
-msgstr "Sent instruction to assistant"
-
 #: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 msgid "Sent to canvas"
 msgstr "Sent to canvas"
@@ -18663,6 +19303,11 @@ msgstr "Share"
 msgid "Share “{title}”"
 msgstr "Share “{title}”"
 
+#. placeholder {0}: organization.name
+#: apps/web/src/components/spaces/InviteOrganizationMembersDialog.tsx
+msgid "Share an invite link so teammates can join {0}."
+msgstr "Share an invite link so teammates can join {0}."
+
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Share data with {name}?"
 msgstr "Share data with {name}?"
@@ -18710,6 +19355,11 @@ msgstr "Show"
 #: apps/web/src/pages/shell/chat/image-gallery.tsx
 msgid "Show {0}"
 msgstr "Show {0}"
+
+#. placeholder {0}: overflow.length
+#: apps/web/src/pages/shell/composer/composer-context-strip.tsx
+msgid "Show {0} more context items"
+msgstr "Show {0} more context items"
 
 #. placeholder {0}: uninstalledList.length
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
@@ -18808,6 +19458,11 @@ msgstr "Show webhook key"
 msgid "Showing all {0} brand launches"
 msgstr "Showing all {0} brand launches"
 
+#. placeholder {0}: items.length
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Showing all {0} charts & diagrams"
+msgstr "Showing all {0} charts & diagrams"
+
 #. placeholder {0}: filtered.length
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "Showing all {0} design systems"
@@ -18817,6 +19472,11 @@ msgstr "Showing all {0} design systems"
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Showing all {0} inspirations"
 msgstr "Showing all {0} inspirations"
+
+#. placeholder {0}: items.length
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Showing all {0} presentation slides"
+msgstr "Showing all {0} presentation slides"
 
 #. placeholder {0}: items.length
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -18845,10 +19505,12 @@ msgstr "Side question"
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
 #: apps/web/src/pages/plugins/manage-view.tsx
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -18875,6 +19537,34 @@ msgstr "Sign in at {host}"
 msgid "Sign in needed"
 msgstr "Sign in needed"
 
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to check design review schedules and milestone dates."
+msgstr "Sign in once via Google Workspace CLI (gws) to check design review schedules and milestone dates."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to inspect structured tables, copy matrices, and trackers."
+msgstr "Sign in once via Google Workspace CLI (gws) to inspect structured tables, copy matrices, and trackers."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to read and structure Google Slides decks for design delivery."
+msgstr "Sign in once via Google Workspace CLI (gws) to read and structure Google Slides decks for design delivery."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to read PRDs and research briefs from Google Docs."
+msgstr "Sign in once via Google Workspace CLI (gws) to read PRDs and research briefs from Google Docs."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to search folders, inspect shared specs, and pull assets."
+msgstr "Sign in once via Google Workspace CLI (gws) to search folders, inspect shared specs, and pull assets."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in once via Google Workspace CLI (gws) to search threads, read client briefs, and draft replies."
+msgstr "Sign in once via Google Workspace CLI (gws) to search threads, read client briefs, and draft replies."
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Sign in once via gws CLI to connect Drive, Docs, Sheets, Slides, Gmail, and Calendar."
+msgstr "Sign in once via gws CLI to connect Drive, Docs, Sheets, Slides, Gmail, and Calendar."
+
 #. placeholder {0}: descriptor.displayName
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0}"
@@ -18896,6 +19586,18 @@ msgstr "Sign in via terminal or set `XAI_API_KEY` to use text-to-image, text-to-
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Sign in with demo account"
 msgstr "Sign in with demo account"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Sign in with DingTalk to pull docs and share finished designs back to groups."
+msgstr "Sign in with DingTalk to pull docs and share finished designs back to groups."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in with DingTalk to read docs, follow group requirements, and share deliverables back."
+msgstr "Sign in with DingTalk to read docs, follow group requirements, and share deliverables back."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sign in with Feishu QR to read cloud docs, group requests, and deliver designs back to chats."
+msgstr "Sign in with Feishu QR to read cloud docs, group requests, and deliver designs back to chats."
 
 #: apps/web/src/components/account/PasskeySignIn.tsx
 msgid "Sign in with passkey"
@@ -18925,6 +19627,10 @@ msgstr "Sign-in cancelled. Try again."
 msgid "Sign-in failed: "
 msgstr "Sign-in failed: "
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Sign-in is not finished yet. Complete it in your browser, then check again."
+msgstr "Sign-in is not finished yet. Complete it in your browser, then check again."
+
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in page"
 msgstr "Sign-in page"
@@ -18934,6 +19640,7 @@ msgid "Signed"
 msgstr "Signed"
 
 #: apps/web/src/pages/model-settings/LoomCliProvidersSection.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 msgid "Signed in"
 msgstr "Signed in"
 
@@ -18958,6 +19665,10 @@ msgstr "Signed in, enabling…"
 #: apps/web/src/pages/onboarding/model-step.tsx
 msgid "Signing in"
 msgstr "Signing in"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Signing in…"
+msgstr "Signing in…"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Signing secret (optional)"
@@ -19044,6 +19755,7 @@ msgid "Skills / Knowledge"
 msgstr "Skills / Knowledge"
 
 #: apps/web/src/components/computers/ComputerCard.tsx
+#: apps/web/src/pages/onboarding/apps-step.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
 #: apps/web/src/pages/onboarding/permission-step.tsx
 #: apps/web/src/pages/shell/computers/computer-release-actions.tsx
@@ -19054,6 +19766,10 @@ msgstr "Skip"
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Skip and log"
 msgstr "Skip and log"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Skip for now"
+msgstr "Skip for now"
 
 #: apps/web/src/pages/shell/loom/LoomScheduleTaskModal.tsx
 msgid "Skip message when there are no updates"
@@ -19111,6 +19827,10 @@ msgstr "Slack Message"
 msgid "Slack Webhook"
 msgstr "Slack Webhook"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Slide Role"
+msgstr "Slide Role"
+
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Slide up to lock"
 msgstr "Slide up to lock"
@@ -19123,6 +19843,11 @@ msgstr "Slide up to lock"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Slides"
+msgstr "Slides"
+
+#. js-lingui-explicit-id
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "gallery.slides.scope.pages"
 msgstr "Slides"
 
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
@@ -19385,6 +20110,10 @@ msgstr "Start plan now"
 msgid "Start recording"
 msgstr "Start recording"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Start the active workflow, inspect status, or diagnose and rerun failed steps"
+msgstr "Start the active workflow, inspect status, or diagnose and rerun failed steps"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Start the connection from your MCP client."
 msgstr "Start the connection from your MCP client."
@@ -19432,13 +20161,15 @@ msgstr "Startup & Window"
 msgid "State or region"
 msgstr "State or region"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Statement & Closing"
+msgstr "Statement & Closing"
+
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 msgid "Static screenshot"
 msgstr "Static screenshot"
 
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/board-views.tsx
-#: apps/web/src/pages/space/Board.tsx
 #: packages/i18n/src/routine-approval.ts
 msgid "Status"
 msgstr "Status"
@@ -19452,6 +20183,10 @@ msgstr "Status & Authentication"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Status: {0} · Started {1}"
 msgstr "Status: {0} · Started {1}"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Step"
+msgstr "Step"
 
 #. placeholder {0}: prog.completed
 #. placeholder {0}: progress.completed
@@ -19554,10 +20289,6 @@ msgstr "Stored encrypted"
 msgid "Storyboard"
 msgstr "Storyboard"
 
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Storyboard generated and added to canvas card"
-msgstr "Storyboard generated and added to canvas card"
-
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Storyboards"
 msgstr "Storyboards"
@@ -19657,6 +20388,7 @@ msgstr "Subscription scope"
 msgid "Subscriptions"
 msgstr "Subscriptions"
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowNodeCard.tsx
 msgid "Subworkflow"
 msgstr "Subworkflow"
@@ -19756,6 +20488,10 @@ msgstr "Surprise Me"
 msgid "Swiss Grid"
 msgstr "Swiss Grid"
 
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Swiss International"
+msgstr "Swiss International"
+
 #. Switches the account's timezone to this device's
 #: apps/web/src/pages/shell/timezone-prompt.tsx
 msgid "Switch"
@@ -19851,6 +20587,10 @@ msgid "Sync"
 msgstr "Sync"
 
 #: apps/web/src/lib/loom/loom-marketplace-catalog.ts
+msgid "Sync Asana project tasks, design review checklists, and launch timelines with your assistant."
+msgstr "Sync Asana project tasks, design review checklists, and launch timelines with your assistant."
+
+#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
 msgid "Sync design QA issues, release cycles, and priorities with automatic status tracking."
 msgstr "Sync design QA issues, release cycles, and priorities with automatic status tracking."
 
@@ -19893,7 +20633,6 @@ msgstr "System screen recording permission granted. Global shortcut works in any
 #: apps/web/src/lib/loom/chat-canvas-sync-layout.ts
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Table"
 msgstr "Table"
 
@@ -19916,6 +20655,7 @@ msgstr "Tablet viewport 768px"
 #: apps/web/src/pages/shell/loom/LoomBrowserDetailWorkspace.tsx
 #: apps/web/src/pages/shell/loom/LoomInspirationDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 msgid "Tags (comma-separated)"
 msgstr "Tags (comma-separated)"
@@ -19967,7 +20707,6 @@ msgid "Task running — type and press Enter to queue…"
 msgstr "Task running — type and press Enter to queue…"
 
 #: apps/web/src/components/teach/TeachComputerOverlay.tsx
-#: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Teach a task"
 msgstr "Teach a task"
 
@@ -19984,9 +20723,21 @@ msgstr "Team"
 msgid "Team bots"
 msgstr "Team bots"
 
+#: apps/web/src/pages/shell/sidebar/workspace-page-rail.tsx
+msgid "Team collaboration"
+msgstr "Team collaboration"
+
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Team Computer"
+
+#: apps/web/src/components/spaces/JoinTeamDialog.tsx
+msgid "Team invite link"
+msgstr "Team invite link"
+
+#: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
+msgid "Team members"
+msgstr "Team members"
 
 #: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
 msgid "Team Shared"
@@ -19995,6 +20746,10 @@ msgstr "Team Shared"
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Teams message"
 msgstr "Teams message"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "Technical Schematic"
+msgstr "Technical Schematic"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "Telegram"
@@ -20092,10 +20847,6 @@ msgstr "Text"
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "TEXT"
 msgstr "TEXT"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Text generated and added to canvas card"
-msgstr "Text generated and added to canvas card"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowModelPopover.tsx
 msgid "Text only"
@@ -20263,6 +21014,7 @@ msgstr "Thinking: {0}"
 #: apps/web/src/pages/Shell.tsx
 #: apps/web/src/pages/shell/chat/transcript.tsx
 #: apps/web/src/pages/shell/loom/LoomAgentDock.tsx
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
 msgid "Thinking…"
 msgstr "Thinking…"
 
@@ -20340,6 +21092,10 @@ msgstr "This connection's request limit is too small. Choose another model."
 #: packages/i18n/src/run-error.ts
 msgid "This conversation is too long for the model. Retrying won't help. Start a new chat or shorten your message."
 msgstr "This conversation is too long for the model. Retrying won't help. Start a new chat or shorten your message."
+
+#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
+msgid "This custom API and its saved credentials will be removed from settings, canvas cards, and workflows."
+msgstr "This custom API and its saved credentials will be removed from settings, canvas cards, and workflows."
 
 #. placeholder {0}: pendingDelete.versionCount
 #: apps/web/src/pages/space/Artifacts.tsx
@@ -20609,10 +21365,6 @@ msgstr "Thu"
 msgid "Thursday"
 msgstr "Thursday"
 
-#: apps/web/src/pages/space/board-views.tsx
-msgid "Ticket"
-msgstr "Ticket"
-
 #: packages/i18n/src/routine-approval.ts
 msgid "Time zone"
 msgstr "Time zone"
@@ -20632,7 +21384,6 @@ msgid "Timing may differ"
 msgstr "Timing may differ"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowNotifyCard.tsx
-#: apps/web/src/pages/space/Board.tsx
 msgid "Title"
 msgstr "Title"
 
@@ -20650,10 +21401,6 @@ msgstr "To {0}"
 #: packages/i18n/src/vault.ts
 msgid "To add"
 msgstr "To add"
-
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "To do"
-msgstr "To do"
 
 #: apps/web/src/pages/settings/LoomNotificationChannelsPanel.tsx
 msgid "To push workflow notifications into Feishu, DingTalk, WeCom, or Slack groups, simply configure a notification channel above without server-side app setup."
@@ -20693,6 +21440,10 @@ msgstr "Toggle shortcut"
 msgid "Toggle sidebar"
 msgstr "Toggle sidebar"
 
+#: apps/web/src/pages/shell/loom/LoomMarketplaceView.tsx
+msgid "Token"
+msgstr "Token"
+
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Tokens"
 msgstr "Tokens"
@@ -20706,6 +21457,7 @@ msgstr "Tomorrow"
 msgid "Too many for one import. Untick some, then import the rest after."
 msgstr "Too many for one import. Untick some, then import the rest after."
 
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/browser-inspiration-catalog.ts
 msgid "Tool"
 msgstr "Tool"
@@ -20764,10 +21516,6 @@ msgstr "Topic watch"
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "Total"
 msgstr "Total"
-
-#: apps/web/src/lib/loom/loom-marketplace-catalog.ts
-msgid "Track production errors, stack traces, and frontend interaction performance issues."
-msgstr "Track production errors, stack traces, and frontend interaction performance issues."
 
 #: apps/web/src/pages/shell/composer/hold-to-talk.tsx
 msgid "Transcribing…"
@@ -20838,6 +21586,7 @@ msgid "Nlt+k3"
 msgstr "Trial ends {day}"
 
 #: apps/web/src/lib/loom/loom-workflow-bridge.ts
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Trigger"
 msgstr "Trigger"
@@ -20917,6 +21666,10 @@ msgstr "Tue"
 #: packages/i18n/src/cron.ts
 msgid "Tuesday"
 msgstr "Tuesday"
+
+#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
+msgid "Turn {turnIndex} of {totalTurns}"
+msgstr "Turn {turnIndex} of {totalTurns}"
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "Turn off"
@@ -21038,6 +21791,7 @@ msgid "Undo (⌘Z)"
 msgstr "Undo (⌘Z)"
 
 #. placeholder {0}: card.title
+#. placeholder {0}: workflowScope.selectedNode.title
 #: apps/web/src/pages/shell/composer/chat-composer-area.tsx
 msgid "Unfocus {0}"
 msgstr "Unfocus {0}"
@@ -21045,10 +21799,6 @@ msgstr "Unfocus {0}"
 #: apps/web/src/pages/shell/composer/composer.tsx
 msgid "Unfocus project"
 msgstr "Unfocus project"
-
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "Unfocus remaining cards"
-msgstr "Unfocus remaining cards"
 
 #: apps/web/src/pages/model-settings/LoomCliProviderDetailPage.tsx
 #: apps/web/src/pages/plugins/connector-detail.tsx
@@ -21390,10 +22140,6 @@ msgstr "Uploading…"
 msgid "Upstream input status"
 msgstr "Upstream input status"
 
-#: apps/web/src/pages/space/ticket-priority.ts
-msgid "Urgent"
-msgstr "Urgent"
-
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/space/LoomDesignAssetsView.tsx
 msgid "URL"
@@ -21638,6 +22384,10 @@ msgstr "Vector Graphic.svg"
 msgid "Verified"
 msgstr "Verified"
 
+#: apps/web/src/pages/shell/chat/curated-app-connect-card.tsx
+msgid "Verify again"
+msgstr "Verify again"
+
 #: apps/web/src/pages/plugins/source-form.tsx
 msgid "Verify and add"
 msgstr "Verify and add"
@@ -21657,11 +22407,6 @@ msgstr "Verifying…"
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Version"
 msgstr "Version"
-
-#. placeholder {0}: asset.versions.length
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Version history ({0})"
-msgstr "Version history ({0})"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryDetailModal.tsx
 msgid "Versions"
@@ -21727,6 +22472,14 @@ msgstr "View all"
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "View all brand launches"
 msgstr "View all brand launches"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "View all charts & diagrams"
+msgstr "View all charts & diagrams"
+
+#: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
+msgid "View all presentations"
+msgstr "View all presentations"
 
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "View all web inspiration"
@@ -21821,13 +22574,17 @@ msgstr "Visit site"
 msgid "Visit Website"
 msgstr "Visit Website"
 
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
+msgid "Visual"
+msgstr "Visual"
+
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Visual details polished"
+msgstr "Visual details polished"
+
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Visual Gallery"
 msgstr "Visual Gallery"
-
-#: apps/web/src/components/design-system/DesignSystemVisualizerCard.tsx
-msgid "Visual medium:"
-msgstr "Visual medium:"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 msgid "Visual references & style prompts"
@@ -21847,6 +22604,7 @@ msgid "Visual style"
 msgstr "Visual style"
 
 #: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
+#: apps/web/src/pages/shell/loom/LoomLibrarySaveDraftModal.tsx
 #: apps/web/src/pages/shell/loom/LoomScreenshotSaveLibraryModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebDetailModal.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
@@ -21973,6 +22731,7 @@ msgstr "Web Excerpt"
 msgid "Web Inspiration"
 msgstr "Web Inspiration"
 
+#: apps/web/src/pages/shell/loom/LoomInspirationView.tsx
 #: apps/web/src/pages/shell/loom/LoomWebInspirationView.tsx
 msgid "Web Platform"
 msgstr "Web Platform"
@@ -22042,10 +22801,6 @@ msgstr "Webhook URL copied"
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Webpage"
 msgstr "Webpage"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Webpage generated and added to canvas card"
-msgstr "Webpage generated and added to canvas card"
 
 #: apps/web/src/pages/shell/loom/LoomBotHabitsPanel.tsx
 msgid "Webpage Structure"
@@ -22246,6 +23001,7 @@ msgstr "Which LLMs your bots use."
 msgid "Which visual direction matters most?"
 msgstr "Which visual direction matters most?"
 
+#: apps/web/src/lib/loom/use-chat-canvas-sync.ts
 #: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 #: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
@@ -22254,6 +23010,11 @@ msgstr "Which visual direction matters most?"
 #: apps/web/src/pages/shell/loom/LoomWorkflowArtifactCard.tsx
 msgid "Whiteboard"
 msgstr "Whiteboard"
+
+#. placeholder {0}: activeTab.name
+#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
+msgid "Whiteboard · {0}"
+msgstr "Whiteboard · {0}"
 
 #: apps/web/src/pages/shell/loom/LoomLibraryView.tsx
 msgid "Whiteboards"
@@ -22279,12 +23040,9 @@ msgstr "With Audio"
 msgid "Woke"
 msgstr "Woke"
 
-#: apps/web/src/pages/space/ticket-status.ts
-msgid "Won't do"
-msgstr "Won't do"
-
 #: apps/web/src/components/messages/ChatEntityPill.tsx
 #: apps/web/src/components/messages/ToolActivityDisclosure.tsx
+#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
 #: apps/web/src/pages/shell/composer/loom-composer-ecosystem.ts
 msgid "Workflow"
 msgstr "Workflow"
@@ -22304,6 +23062,18 @@ msgstr "Workflow action redone"
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Workflow action undone"
 msgstr "Workflow action undone"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow canvas"
+msgstr "Workflow canvas"
+
+#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
+msgid "Workflow capabilities"
+msgstr "Workflow capabilities"
+
+#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
+msgid "Workflow Copilot"
+msgstr "Workflow Copilot"
 
 #: apps/web/src/pages/shell/loom/LoomWorkflowsView.tsx
 msgid "Workflow created"
@@ -22446,10 +23216,6 @@ msgstr "Writing style"
 #: apps/web/src/pages/settings/LoomWorkspaceSettingsPanels.tsx
 msgid "Writing Style & Global Instructions"
 msgstr "Writing Style & Global Instructions"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Writing text in background; card will update automatically"
-msgstr "Writing text in background; card will update automatically"
 
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 msgid "xAI Grok"
@@ -22707,276 +23473,190 @@ msgstr "Zoom in: {0}"
 msgid "Zoom out"
 msgstr "Zoom out"
 
-#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
-msgctxt "composer-model-mode"
-msgid "Chat"
-msgstr "Chat"
-
-#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
-msgctxt "composer-model-mode"
-msgid "Image"
-msgstr "Image"
-
-#: apps/web/src/pages/shell/composer/composer-model-picker.tsx
-msgid "Model type"
-msgstr "Model type"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Workflow Copilot"
-msgstr "Workflow Copilot"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Workflow canvas"
-msgstr "Workflow canvas"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Clear workflow conversation"
-msgstr "Clear workflow conversation"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Cleared workflow conversation"
-msgstr "Cleared workflow conversation"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Failed to clear conversation"
-msgstr "Failed to clear conversation"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Failed to initialize workflow copilot"
-msgstr "Failed to initialize workflow copilot"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Preparing workflow copilot…"
-msgstr "Preparing workflow copilot…"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Dedicated workflow conversation"
-msgstr "Dedicated workflow conversation"
-
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
-msgstr "Isolated from canvas chat. Describe a flow to create, inspect capabilities, optimize nodes, or run tests."
-
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "Adjust \"{0}\", or type / for workflow actions…"
-msgstr "Adjust \"{0}\", or type / for workflow actions…"
-
-#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
-msgid "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
-msgstr "Create a workflow, explore capabilities, or optimize steps (type / for commands)…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Media"
-msgstr "Media"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Approval"
-msgstr "Approval"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Artifact"
-msgstr "Artifact"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Canvas Op"
-msgstr "Canvas Op"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Step"
-msgstr "Step"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Create workflow"
-msgstr "Create workflow"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Design and save a new runnable workflow from your goal"
-msgstr "Design and save a new runnable workflow from your goal"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Describe the workflow goal, trigger, and desired outputs…"
-msgstr "Describe the workflow goal, trigger, and desired outputs…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optimize workflow"
-msgstr "Optimize workflow"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
-msgstr "Audit prompts, branching, approvals, and bottlenecks on the active workflow"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optional: specify what you want to improve or speed up…"
-msgstr "Optional: specify what you want to improve or speed up…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Add step"
-msgstr "Add step"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
-msgstr "Insert a new node (AI, approval, condition, artifact, notify) into this workflow"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Describe the step to add and where it should connect…"
-msgstr "Describe the step to add and where it should connect…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Workflow capabilities"
-msgstr "Workflow capabilities"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Explore all supported node types, triggers, configured models, and channels"
-msgstr "Explore all supported node types, triggers, configured models, and channels"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optional: ask about a specific node type or integration…"
-msgstr "Optional: ask about a specific node type or integration…"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Run / debug workflow"
-msgstr "Run / debug workflow"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Start the active workflow, inspect status, or diagnose and rerun failed steps"
-msgstr "Start the active workflow, inspect status, or diagnose and rerun failed steps"
-
-#: apps/web/src/pages/shell/composer/workflow-focus-context.ts
-msgid "Optional: enter test input brief or describe a step failure…"
-msgstr "Optional: enter test input brief or describe a step failure…"
-
-#: apps/web/src/pages/Shell.tsx
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Move chat to bottom center"
-msgstr "Move chat to bottom center"
-
-#: apps/web/src/pages/Shell.tsx
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Dock chat to right floating panel"
-msgstr "Dock chat to right floating panel"
-
-#: apps/web/src/pages/shell/chat/chat-column.tsx
-msgid "Drag to resize chat width"
-msgstr "Drag to resize chat width"
-
-#: apps/web/src/pages/shell/chat/chat-column.tsx
-msgid "Drag horizontally to resize, double-click to reset"
-msgstr "Drag horizontally to resize, double-click to reset"
-
-#: apps/web/src/pages/Shell.tsx
-#: apps/web/src/pages/shell/loom/WorkflowFloatingChatDock.tsx
-msgid "Drag header to move, double-click to reset position"
-msgstr "Drag header to move, double-click to reset position"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Doc · {0}"
-msgstr "Doc · {0}"
-
-#: apps/web/src/pages/shell/loom/LoomCanvasStage.tsx
-msgid "Edit, polish, expand, or ask about this document…"
-msgstr "Edit, polish, expand, or ask about this document…"
-
-#: apps/web/src/pages/shell/loom/LoomLibraryGraphView.tsx
-msgid "Reset layout"
-msgstr "Reset layout"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "Conversation timeline"
-msgstr "Conversation timeline"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "{turnCount} earlier turns"
-msgstr "{turnCount} earlier turns"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "Turn {turnIndex} of {totalTurns}"
-msgstr "Turn {turnIndex} of {totalTurns}"
-
-#: apps/web/src/pages/shell/chat/ConversationTimelineScrubber.tsx
-msgid "{rangeText} · {turnCount} turns"
-msgstr "{rangeText} · {turnCount} turns"
-
-
-#: apps/web/src/pages/model-settings/LoomMediaConfigSection.tsx
-msgid "Add custom API"
-msgstr "Add custom API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom Image API"
-msgstr "Custom Image API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom Video API"
-msgstr "Custom Video API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom Music API"
-msgstr "Custom Music API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "OpenAI-compatible /v1/images/generations & /edits API"
-msgstr "OpenAI-compatible /v1/images/generations & /edits API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "OpenAI /v1/videos or compatible video relay API"
-msgstr "OpenAI /v1/videos or compatible video relay API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Compatible /v1/audio/generations or custom music relay API"
-msgstr "Compatible /v1/audio/generations or custom music relay API"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Custom name"
-msgstr "Custom name"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "e.g. Company Gateway / Local ComfyUI"
-msgstr "e.g. Company Gateway / Local ComfyUI"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "API Key (optional)"
-msgstr "API Key (optional)"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "This custom API and its saved credentials will be removed from settings, canvas cards, and workflows."
-msgstr "This custom API and its saved credentials will be removed from settings, canvas cards, and workflows."
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Delete custom API"
-msgstr "Delete custom API"
-
-#. placeholder {0}: spec.label
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Deleted {0}"
-msgstr "Deleted {0}"
-
-#: apps/web/src/pages/model-settings/LoomMediaProviderDetailPage.tsx
-msgid "Please enter both Base URL and custom model ID before saving."
-msgstr "Please enter both Base URL and custom model ID before saving."
-
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Image group"
-msgstr "Image group"
-
-#. js-lingui-explicit-id
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "canvas.card.kind.group"
-msgstr "Group"
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Form"
-msgstr "Form"
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Design system"
-msgstr "Design system"
-
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "Visual"
-msgstr "Visual"
-
-#. js-lingui-explicit-id
-#: apps/web/src/pages/shell/composer/canvas-focus-context.ts
-msgid "canvas.card.kind.generic"
-msgstr "Card"
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Figma"
+msgstr "Figma"
+
+#: apps/web/src/pages/settings/settings-nav.ts
+msgid "Connect a Figma token so pasted frames and links look exactly like Figma."
+msgstr "Connect a Figma token so pasted frames and links look exactly like Figma."
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Server token"
+msgstr "Server token"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Without a token, pasted frames are rebuilt locally and links stay as links."
+msgstr "Without a token, pasted frames are rebuilt locally and links stay as links."
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Replace token"
+msgstr "Replace token"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Connect Figma"
+msgstr "Connect Figma"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "What connecting unlocks"
+msgstr "What connecting unlocks"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Pixel-exact frame paste"
+msgstr "Pixel-exact frame paste"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Copy a frame in Figma and paste it on the canvas. Figma renders it, so text wrapping, icons, masks and effects match the original."
+msgstr "Copy a frame in Figma and paste it on the canvas. Figma renders it, so text wrapping, icons, masks and effects match the original."
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Paste Figma links"
+msgstr "Paste Figma links"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Paste a Figma design link to place that frame on the canvas. Links without a node use the first frame of the file."
+msgstr "Paste a Figma design link to place that frame on the canvas. Links without a node use the first frame of the file."
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Design tokens for AI"
+msgstr "Design tokens for AI"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Colors, type, spacing and layout come from Figma directly, so DESIGN.md and AI generations follow the real file."
+msgstr "Colors, type, spacing and layout come from Figma directly, so DESIGN.md and AI generations follow the real file."
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Limits"
+msgstr "Limits"
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Figma limits how often a token can render files, and view-only seats get fewer requests. Unchanged frames are served from a local cache, and if Figma is unreachable the paste falls back to the local renderer."
+msgstr "Figma limits how often a token can render files, and view-only seats get fewer requests. Unchanged frames are served from a local cache, and if Figma is unreachable the paste falls back to the local renderer."
+
+#: apps/web/src/pages/settings/LoomFigmaSettingsPanel.tsx
+msgid "Disconnect Figma?"
+msgstr "Disconnect Figma?"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
+msgstr "Figma no longer accepts the saved token. Create a new one to keep pasting designs."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste frames and Figma links exactly as they look in Figma. Takes about a minute."
+msgstr "Paste frames and Figma links exactly as they look in Figma. Takes about a minute."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Open Figma settings"
+msgstr "Open Figma settings"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Sign in to Figma in your browser, then open Settings and choose Security."
+msgstr "Sign in to Figma in your browser, then open Settings and choose Security."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Open Figma"
+msgstr "Open Figma"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Generate a personal access token"
+msgstr "Generate a personal access token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Under Personal access tokens, click Generate new token. Read access to file content is enough. Copy the token right away, Figma only shows it once."
+msgstr "Under Personal access tokens, click Generate new token. Read access to file content is enough. Copy the token right away, Figma only shows it once."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste it here"
+msgstr "Paste it here"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Figma personal access token"
+msgstr "Figma personal access token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Could not verify this token"
+msgstr "Could not verify this token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "We check the token with Figma before saving it and store it encrypted."
+msgstr "We check the token with Figma before saving it and store it encrypted."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Save and connect"
+msgstr "Save and connect"
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Paste Figma frames and links onto the canvas exactly as they look in Figma."
+msgstr "Paste Figma frames and links onto the canvas exactly as they look in Figma."
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected ({0})."
+msgstr "Figma connected ({0})."
+
+#: apps/web/src/pages/onboarding/apps-step.tsx
+msgid "Figma connected."
+msgstr "Figma connected."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Shown only once"
+msgstr "Shown only once"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "1. Open Security"
+msgstr "1. Open Security"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "2. Select scopes"
+msgstr "2. Select scopes"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "3. Copy token"
+msgstr "3. Copy token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Configure a read-only token so pasted Figma frames and links match the original."
+msgstr "Configure a read-only token so pasted Figma frames and links match the original."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Token setup steps"
+msgstr "Token setup steps"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
+msgstr "Click your top-left avatar in Figma, open Settings, switch to Security, and click Generate new token."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
+msgstr "Set Expiration to 90 days, check current_user:read and file_content:read, then click Generate token."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Click Copy this token to copy the full figd_ token, then paste it into the box below."
+msgstr "Click Copy this token to copy the full figd_ token, then paste it into the box below."
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Paste Figma Token"
+msgstr "Paste Figma Token"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Valid format"
+msgstr "Valid format"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Starts with figd_"
+msgstr "Starts with figd_"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Read-only access, stored encrypted locally"
+msgstr "Read-only access, stored encrypted locally"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Clicked Generate new token, next"
+msgstr "Clicked Generate new token, next"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Generated token, next"
+msgstr "Generated token, next"
+
+#: apps/web/src/components/settings/FigmaTokenSetupDialog.tsx
+msgid "Focus token input"
+msgstr "Focus token input"

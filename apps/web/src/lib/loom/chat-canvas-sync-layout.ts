@@ -26,7 +26,7 @@ import {
 import type { ThreadMessage } from "@opendesignbot/contracts";
 import { classifyImportableFile, type SyncableModality } from "./chat-file-parser";
 
-export type ChatCanvasSyncKind = SyncableModality;
+export type ChatCanvasSyncKind = SyncableModality | "whiteboard";
 export type ChatCanvasSyncZone = CanvasPlacementZone;
 
 export type SyncableChatItem = {

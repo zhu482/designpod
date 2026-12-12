@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WebpageAuditIssue } from "@loom/engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+import { DECK_EVALUATOR_INSTRUCTIONS, DECK_REPAIR_RULES } from "./deck-evaluator.prompt.js";
 
 export interface VisualEvaluationResult {
   readonly passed: boolean;
@@ -20,12 +21,15 @@ const EVALUATOR_INSTRUCTIONS = [
   "  2. Hero visual looks like an unfinished placeholder OR relies on crude hand-drawn SVG illustrations instead of real imagery/product UI/bold typography.",
   "  3. Brand-swap failure (persuasive landing pages): swapping the brand name for an unrelated product leaves the hero completely unchanged (generic AI template/card wall).",
   "  4. 3-second failure: cannot identify the single hero focal point or primary action within 3 seconds.",
-  "Also catch reference polarity/typography/craft drift, cramped spacing, dead whitespace voids, decorative pastel icon circles, filler poetic copy with no real product meaning, or broken/missing expected assets.",
+  "Also catch reference polarity/typography/craft drift, text-on-text overlap, cramped or uniform spacing (weak intra-group vs inter-group proximity), broken left-alignment axes jumping across sections, undersized/over-wide/low-contrast body text, competing primary CTA buttons, dead whitespace voids, decorative pastel icon circles, filler poetic copy with no real product meaning, or broken/missing expected assets.",
   "Always include `keep` (1-2 strongest distinctive craft elements that surgical repair MUST preserve and NEVER flatten into blandness).",
   'Return ONLY strict JSON matching: {"passed": boolean, "vetoed": boolean, "score": number (1-10), "summary": string, "keep": string[] (1-2 distinctive strengths to preserve), "top_fixes": string[] (max 3 crisp, actionable CSS/HTML fixes; empty when passed=true)}.',
 ].join("\n");
 
-export function parseVisualEvaluationJson(raw: string): VisualEvaluationResult {
+export function parseVisualEvaluationJson(
+  raw: string,
+  options?: { readonly minPassScore?: number | undefined },
+): VisualEvaluationResult {
   const trimmed = raw.trim();
   if (!trimmed) {
     return { passed: true, score: 8, summary: "", topFixes: [], keep: [], skipped: true };
@@ -70,9 +74,12 @@ export function parseVisualEvaluationJson(raw: string): VisualEvaluationResult {
           .map((item) => item.trim())
           .slice(0, 2)
       : [];
+    const minPassScore = options?.minPassScore ?? 6.5;
     const explicitPassed =
-      typeof parsed.passed === "boolean" ? parsed.passed : score >= 7 && topFixes.length === 0;
-    const passed = !vetoed && explicitPassed && score >= 6.5;
+      typeof parsed.passed === "boolean"
+        ? parsed.passed
+        : score >= minPassScore && topFixes.length === 0;
+    const passed = !vetoed && explicitPassed && score >= minPassScore;
     const summary = typeof parsed.summary === "string" ? parsed.summary.trim().slice(0, 320) : "";
     return {
       passed,
@@ -147,6 +154,9 @@ export async function evaluateRenderedArtifactVisually(input: {
         .join("；")}`,
     );
   }
+  const hasSlicedDesktopBands = input.screenshots.some((img) =>
+    /^rendered-desktop-(?:hero|mid|lower)\./i.test(img.name),
+  );
   if (refImages.length > 0) {
     const refRange = refImages.length === 1 ? "第 1 张" : `前 ${refImages.length} 张`;
     const renderedStart = refImages.length + 1;
@@ -154,12 +164,21 @@ export async function evaluateRenderedArtifactVisually(input: {
       input.screenshots.length === 1
         ? `第 ${renderedStart} 张`
         : `第 ${renderedStart}–${combinedImages.length} 张`;
+    const bandNote = hasSlicedDesktopBands
+      ? "（桌面长页已按首屏/中段/尾段切分为高清可读分段，请逐段核查文字重叠、对比度、对齐轴线与间距节奏）"
+      : "";
     contextLines.push(
-      `附图顺序说明（务必分清参考图与待评成品）：\n- ${refRange}图（${refImages.map((img) => img.name).join("、")}）= 目标视觉参考图（只对标明暗极性、留白节奏、字体气质与表面工艺，绝不要求照抄原图文案/品牌）。\n- ${renderedRange}图（${input.screenshots.map((img) => img.name).join("、")}）= 本次生成的实机渲染成品图（请同框对照参考图严格挑刺，重点查明暗极性/工艺跑偏、首屏张力、留白层级、卡片墙退化、对比度与响应式适配，只输出 JSON）。`,
+      `附图顺序说明（务必分清参考图与待评成品）：\n- ${refRange}图（${refImages.map((img) => img.name).join("、")}）= 目标视觉参考图（只对标明暗极性、留白节奏、字体气质与表面工艺，绝不要求照抄原图文案/品牌）。\n- ${renderedRange}图（${input.screenshots.map((img) => img.name).join("、")}）= 本次生成的实机渲染成品图${bandNote}（请同框对照参考图严格挑刺，重点查明暗极性/工艺跑偏、文字重叠、正文发灰过小、首屏张力、对齐轴线、间距亲密性、卡片墙退化与响应式适配，只输出 JSON）。`,
+    );
+  } else if (input.format === "presentation") {
+    contextLines.push(
+      `附图是整套 deck 中有代表性的 ${input.screenshots.length} 页实机渲染图（文件名里的数字是页码）。请逐页判断焦点、层级、留白、版式节奏与整套一致性，并指出具体页码，只输出 JSON。`,
     );
   } else {
     contextLines.push(
-      "请直接看附带的实机渲染截图，判断首屏视觉张力、留白层级、字体反差、资产融入与移动端/幻灯片适配是否达标，只输出 JSON。",
+      hasSlicedDesktopBands
+        ? `附图包含本次生成的桌面分段高清渲染图与移动端截图（${input.screenshots.map((img) => img.name).join("、")}）。请逐段检查首屏视觉张力、文字重叠、正文对比度与字号、间距亲密性、对齐轴线一致性、主次按钮焦点、资产融入与移动端适配是否达标，只输出 JSON。`
+        : "请直接看附带的实机渲染截图，判断首屏视觉张力、文字重叠、正文对比度、间距亲密性、对齐轴线、字体反差、资产融入与移动端适配是否达标，只输出 JSON。",
     );
   }
 
@@ -172,7 +191,8 @@ export async function evaluateRenderedArtifactVisually(input: {
         threadId: evalRunId,
         runId: evalRunId,
         model: input.runModel,
-        instructions: EVALUATOR_INSTRUCTIONS,
+        instructions:
+          input.format === "presentation" ? DECK_EVALUATOR_INSTRUCTIONS : EVALUATOR_INSTRUCTIONS,
         prompt: contextLines.join("\n\n"),
         currentTurnImages: combinedImages,
         history: [],
@@ -196,7 +216,8 @@ export async function evaluateRenderedArtifactVisually(input: {
       }
     }
     const raw = chunks.join("").trim() || doneText || "";
-    return parseVisualEvaluationJson(raw);
+    const minPassScore = 7.5;
+    return parseVisualEvaluationJson(raw, { minPassScore });
   } catch {
     return { passed: true, score: 8, summary: "", topFixes: [], keep: [], skipped: true };
   }
@@ -210,6 +231,7 @@ export function buildVisualRepairPrompt(input: {
   readonly html: string;
   readonly format: "webpage" | "presentation";
   readonly blockingIssues: readonly WebpageAuditIssue[];
+  readonly warningIssues?: readonly WebpageAuditIssue[];
   readonly visualReview?: VisualEvaluationResult;
   readonly referenceCraftChecklist?: string;
   readonly hasReferenceImages?: boolean;
@@ -219,6 +241,11 @@ export function buildVisualRepairPrompt(input: {
   for (const issue of input.blockingIssues) {
     defectLines.push(
       `${defectLines.length + 1}. [硬伤 · ${issue.viewport} · ${issue.code}] ${issue.message}`,
+    );
+  }
+  for (const issue of input.warningIssues ?? []) {
+    defectLines.push(
+      `${defectLines.length + 1}. [排版与工艺告警 · ${issue.viewport} · ${issue.code}] ${issue.message}`,
     );
   }
   if (input.visualReview && !input.visualReview.passed) {
@@ -256,7 +283,8 @@ export function buildVisualRepairPrompt(input: {
     "精修要求（严格手术刀局部修补模式）：",
     "1. 只修上述缺陷与版式视觉瑕疵（对比度、留白节奏、去 AI 味、破版/溢出、JS 报错、资产嵌入），未涉及的优秀区块、文案、样式与交互 100% 保持原样。",
     '2. 严禁出现紫蓝渐变、渐变标题文字、霓虹发光阴影、科幻大写眉标、假呼吸点、虚构 99.9%/10,000+ 指标、Emoji 图标或大尺寸复杂手绘 SVG 插画/场景图（若存在 `slop-large-inline-svg`，必须删除该手绘 `<svg>`，改为干净的纯排版/UI 结构卡片或 `<img data-loom-image-prompt="..." data-loom-aspect="..." />` 真实生图槽位）。',
-    "3. 优先按以下精确补丁格式只输出 1~4 处最小改动（不要重写整份文件）：",
+    ...(input.format === "presentation" ? [DECK_REPAIR_RULES] : []),
+    `3. 优先按以下精确补丁格式只输出 1~${input.format === "presentation" ? 8 : 6} 处最小改动（不要重写整份文件）：`,
     "<<<SEARCH",
     "<原文中连续 2-5 行精确片段>",
     "===",

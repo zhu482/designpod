@@ -18,7 +18,6 @@ import {
   installedPluginParts,
   installedPluginSelection,
   managedAppFor,
-  matchesPluginQuery,
   organizationOfSpace,
 } from "@opendesignbot/core";
 import {
@@ -62,11 +61,15 @@ import {
   pluginSelection,
 } from "../../../components/integrations/plugin-marketplace";
 import { connectMcpOauth } from "../../../lib/integrations/mcp-connect";
+import type { LoomAppCliStatus } from "../../../lib/loom/loom-api-client";
 import {
   assignLoomSkillToBots,
   fetchAssistantsCatalog,
+  fetchCuratedAppsCatalog,
   fetchOfficialSkillsCatalog,
   getLoomBotSkills,
+  LOOM_APP_CLIS_QUERY_KEY,
+  loomAppClisApi,
 } from "../../../lib/loom/loom-api-client";
 import type {
   LoomCuratedApp,
@@ -83,15 +86,18 @@ import {
   LOOM_CURATED_ASSISTANTS,
   LOOM_CURATED_SKILL_CATEGORIES,
   LOOM_CURATED_SKILLS,
+  mapCuratedAppEntriesToLoomApps,
 } from "../../../lib/loom/loom-marketplace-catalog";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import { useBoundSpaceId, useSpaceRpc } from "../../../lib/query/space-rpc";
 import { errorText } from "../../../lib/query/user-error";
 import { useOrganizations } from "../../../lib/spaces/organizations";
+import { useEventListener } from "../../../lib/use-event-listener";
 import { ConnectorDetail } from "../../plugins/connector-detail";
 import { useCatalogBrowse } from "../../plugins/use-catalog-browse";
 import { usePluginConnections } from "../../plugins/use-plugin-connections";
 import { ShellTopBarSlot, useShellTopBar } from "../shell-topbar-context";
+import { LoomAppConnectModal } from "./LoomAppConnectModal";
 import {
   LoomSkillPreviewModal,
   MotionCurveVisualizer,
@@ -308,6 +314,8 @@ export function LoomMarketplaceView({
   const [detailKey, setDetailKey] = useState<{ connectorId: string; slug: string } | null>(null);
 
   const [connectingAppId, setConnectingAppId] = useState<string | null>(null);
+  const [tokenModalApp, setTokenModalApp] = useState<LoomCuratedApp | null>(null);
+  const [waitingCliAppId, setWaitingCliAppId] = useState<string | null>(null);
   const [appActionMessage, setAppActionMessage] = useState<{
     kind: "info" | "error";
     text: string;
@@ -399,6 +407,36 @@ export function LoomMarketplaceView({
   });
   const disabledByBot = botSkillsQuery.data ?? {};
 
+  const appClisQuery = useQuery({
+    queryKey: LOOM_APP_CLIS_QUERY_KEY,
+    queryFn: () => loomAppClisApi.listStatus(),
+    staleTime: 15_000,
+  });
+  const appCliById = useMemo(() => {
+    const map = new Map<string, LoomAppCliStatus>();
+    for (const item of appClisQuery.data ?? []) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [appClisQuery.data]);
+
+  useEventListener(window, "focus", () => {
+    if (!waitingCliAppId) return;
+    void loomAppClisApi.listStatus({ refresh: true }).then((items) => {
+      queryClient.setQueryData(LOOM_APP_CLIS_QUERY_KEY, items);
+      const matched = items.find((item) => item.id === waitingCliAppId);
+      if (matched?.authenticated) {
+        setWaitingCliAppId(null);
+        setAppActionMessage({
+          kind: "info",
+          text: matched.accountLabel
+            ? t`${matched.name} connected (${matched.accountLabel}).`
+            : t`${matched.name} connected to workspace.`,
+        });
+      }
+    });
+  });
+
   const officialSkillsQuery = useQuery({
     queryKey: ["loom", "official-skills", "catalog"],
     queryFn: () => fetchOfficialSkillsCatalog(),
@@ -409,6 +447,21 @@ export function LoomMarketplaceView({
     officialSkillsQuery.data && officialSkillsQuery.data.items.length > 0
       ? officialSkillsQuery.data.items
       : LOOM_CURATED_SKILLS;
+
+  const curatedAppsQuery = useQuery({
+    queryKey: ["loom", "curated-apps", "catalog", i18n.locale],
+    queryFn: () => fetchCuratedAppsCatalog(),
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+  const curatedApps = useMemo(
+    () =>
+      curatedAppsQuery.data && curatedAppsQuery.data.items.length > 0
+        ? mapCuratedAppEntriesToLoomApps(curatedAppsQuery.data.items, { useEntryText: true })
+        : LOOM_CURATED_APPS,
+    [curatedAppsQuery.data, i18n.locale],
+  );
 
   const assistantsQuery = useQuery({
     queryKey: ["loom", "assistants", "catalog", i18n.locale],
@@ -498,10 +551,15 @@ export function LoomMarketplaceView({
     }
   }, [activeTab]);
 
-  const curatedAppNames = useMemo(
-    () => new Set(LOOM_CURATED_APPS.map((app) => app.name.toLowerCase())),
-    [],
-  );
+  const curatedAppNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const app of curatedApps) {
+      names.add(app.rawName.toLowerCase());
+      names.add(app.name.toLowerCase());
+      if (app.nameZh) names.add(app.nameZh.toLowerCase());
+    }
+    return names;
+  }, [curatedApps]);
 
   const mcpByEndpoint = useMemo(() => {
     const map = new Map<string, (typeof mcpServers)[number]>();
@@ -514,37 +572,68 @@ export function LoomMarketplaceView({
 
   const curatedAppByEndpoint = useMemo(() => {
     const map = new Map<string, LoomCuratedApp>();
-    for (const app of LOOM_CURATED_APPS) {
-      map.set(normalizeEndpoint(app.endpoint), app);
+    for (const app of curatedApps) {
+      const key = normalizeEndpoint(app.endpoint);
+      if (key) map.set(key, app);
     }
     return map;
-  }, []);
+  }, [curatedApps]);
+
+  const isCuratedAppConnected = (app: LoomCuratedApp): boolean => {
+    if (app.connectMode === "local_cli") {
+      const cliStatus = app.cliAppId ? appCliById.get(app.cliAppId) : undefined;
+      if (cliStatus?.authenticated) return true;
+      return mcpServers.some(
+        (server) =>
+          server.slug.toLowerCase() === app.id.toLowerCase() &&
+          mcpServerConnection(server) === "connected",
+      );
+    }
+    const server = mcpByEndpoint.get(normalizeEndpoint(app.endpoint));
+    return Boolean(server && mcpServerConnection(server) === "connected");
+  };
 
   const connectedAppsCount = useMemo(() => {
     const connectedMcp = mcpServers.filter((s) => mcpServerConnection(s) === "connected").length;
+    const connectedClis = [...appCliById.values()].filter((item) => item.authenticated).length;
     const connectedManaged = catalog.filter(
       (item) => itemConnected(item) && !curatedAppNames.has(item.name.toLowerCase()),
     ).length;
-    return connectedMcp + connectedManaged;
-  }, [mcpServers, catalog, itemConnected, curatedAppNames]);
+    return connectedMcp + connectedClis + connectedManaged;
+  }, [mcpServers, appCliById, catalog, itemConnected, curatedAppNames]);
 
   const filteredCuratedApps = useMemo(() => {
     const q = browse.query.trim().toLowerCase();
-    return LOOM_CURATED_APPS.filter((app) => {
-      if (appScope === "connected") {
-        const server = mcpByEndpoint.get(normalizeEndpoint(app.endpoint));
-        if (!server || mcpServerConnection(server) !== "connected") return false;
-      }
+    return curatedApps.filter((app) => {
+      if (appScope === "connected" && !isCuratedAppConnected(app)) return false;
       if (appCategory !== "all" && app.category !== appCategory) return false;
       if (!q) return true;
       return (
         app.name.toLowerCase().includes(q) ||
+        app.rawName.toLowerCase().includes(q) ||
+        (app.nameZh ? app.nameZh.toLowerCase().includes(q) : false) ||
+        app.id.toLowerCase().includes(q) ||
         app.description.toLowerCase().includes(q) ||
         app.categoryLabel.toLowerCase().includes(q) ||
-        app.endpoint.toLowerCase().includes(q)
+        app.endpoint.toLowerCase().includes(q) ||
+        app.aliases.some(
+          (alias) => alias.toLowerCase().includes(q) || q.includes(alias.toLowerCase()),
+        ) ||
+        app.domains.some(
+          (domain) => domain.toLowerCase().includes(q) || q.includes(domain.toLowerCase()),
+        )
       );
     });
-  }, [appScope, appCategory, browse.query, mcpByEndpoint]);
+  }, [
+    curatedApps,
+    appScope,
+    appCategory,
+    browse.query,
+    mcpByEndpoint,
+    mcpServers,
+    appCliById,
+    i18n.locale,
+  ]);
 
   const connectorPlugins = useMemo(
     () =>
@@ -723,11 +812,70 @@ export function LoomMarketplaceView({
   ]);
 
   const totalAppsCount =
-    LOOM_CURATED_APPS.length + extraCatalogItems.length + connectorPlugins.length;
+    curatedApps.length + extraCatalogItems.length + connectorPlugins.length;
   const totalAssistantsCount = curatedAssistants.length + templates.length;
   const totalSkillsCount = officialSkills.length;
 
   async function handleConnectCuratedApp(app: LoomCuratedApp) {
+    if (
+      app.connectMode === "remote_mcp_token" ||
+      (app.connectMode === "local_cli" && app.auth === "token")
+    ) {
+      setAppActionMessage(null);
+      setTokenModalApp(app);
+      return;
+    }
+
+    if (app.connectMode === "local_cli" && app.cliAppId) {
+      const cliId = app.cliAppId;
+      const currentCli = appCliById.get(cliId);
+      setConnectingAppId(app.id);
+      setAppActionMessage(null);
+      try {
+        if (currentCli?.authenticated) {
+          await loomAppClisApi.disconnect(cliId);
+          setAppActionMessage({
+            kind: "info",
+            text: t`Disconnected ${app.name}.`,
+          });
+        } else if (app.auth === "none") {
+          await loomAppClisApi.install(cliId);
+          setAppActionMessage({
+            kind: "info",
+            text: t`${app.name} installed and ready.`,
+          });
+        } else {
+          const res = await loomAppClisApi.login(cliId);
+          if (res.status.authenticated) {
+            setAppActionMessage({
+              kind: "info",
+              text: res.status.accountLabel
+                ? t`${app.name} connected (${res.status.accountLabel}).`
+                : t`${app.name} connected to workspace.`,
+            });
+          } else {
+            if (res.authUrl) {
+              window.open(res.authUrl, "odb-cli-login", "popup,width=560,height=720");
+            }
+            setWaitingCliAppId(cliId);
+            setAppActionMessage({
+              kind: "info",
+              text: t`Complete ${app.name} sign-in in your browser, then return here.`,
+            });
+          }
+        }
+        await queryClient.invalidateQueries({ queryKey: LOOM_APP_CLIS_QUERY_KEY });
+      } catch (err) {
+        setAppActionMessage({
+          kind: "error",
+          text: errorText(err, t`Could not connect ${app.name}`),
+        });
+      } finally {
+        setConnectingAppId(null);
+      }
+      return;
+    }
+
     const existingServer = mcpByEndpoint.get(normalizeEndpoint(app.endpoint));
     if (existingServer) {
       if (app.auth === "oauth" && mcpServerConnection(existingServer) !== "connected") {
@@ -1096,12 +1244,27 @@ export function LoomMarketplaceView({
   const canImportGithubSkill = looksLikePluginSource(skillQuery);
 
   const renderCuratedAppCard = (app: LoomCuratedApp) => {
-    const server = mcpByEndpoint.get(normalizeEndpoint(app.endpoint));
+    const isCli = app.connectMode === "local_cli";
+    const cliStatus = isCli && app.cliAppId ? appCliById.get(app.cliAppId) : undefined;
+    const server = !isCli ? mcpByEndpoint.get(normalizeEndpoint(app.endpoint)) : undefined;
     const serverStatus = server ? mcpServerConnection(server) : null;
-    const connected = serverStatus === "connected";
-    const pendingAuth = Boolean(server && !connected);
+    const connected = isCli ? isCuratedAppConnected(app) : serverStatus === "connected";
+    const pendingAuth = Boolean(!isCli && server && !connected);
     const busy = connectingAppId === app.id;
-    const host = extractEndpointHost(app.endpoint);
+    const host = app.endpoint
+      ? extractEndpointHost(app.endpoint)
+      : (cliStatus?.accountLabel ?? app.domains[0] ?? extractEndpointHost(app.homepage));
+    const protocolBadge = isCli ? "CLI" : "MCP";
+    const authBadge =
+      app.auth === "oauth"
+        ? t`OAuth`
+        : app.auth === "token"
+          ? t`Token`
+          : app.auth === "cli"
+            ? app.cliAppId === "google-workspace"
+              ? t`Sign in`
+              : t`QR Sign-in`
+            : t`Direct`;
 
     return (
       <article
@@ -1122,7 +1285,7 @@ export function LoomMarketplaceView({
                   {app.name}
                 </h3>
                 <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-caption text-muted-foreground">
-                  MCP
+                  {protocolBadge}
                 </span>
               </div>
               <span className="text-label text-muted-foreground">{app.categoryLabel}</span>
@@ -1167,9 +1330,7 @@ export function LoomMarketplaceView({
 
         <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
           <span className="truncate font-mono text-label text-muted-foreground">{host}</span>
-          <span className="shrink-0 text-label font-medium text-muted-foreground">
-            {app.auth === "oauth" ? t`OAuth` : t`Direct`}
-          </span>
+          <span className="shrink-0 text-label font-medium text-muted-foreground">{authBadge}</span>
         </div>
       </article>
     );
@@ -1389,7 +1550,7 @@ export function LoomMarketplaceView({
                       {t`All ${totalAppsCount}`}
                     </button>
                     {LOOM_CURATED_APP_CATEGORIES.map((cat) => {
-                      const count = LOOM_CURATED_APPS.filter((a) => a.category === cat.id).length;
+                      const count = curatedApps.filter((a) => a.category === cat.id).length;
                       const active = appCategory === cat.id;
                       return (
                         <button
@@ -2879,6 +3040,19 @@ export function LoomMarketplaceView({
         </div>
       ) : null}
       {confirmDialog}
+      <LoomAppConnectModal
+        app={tokenModalApp}
+        open={Boolean(tokenModalApp)}
+        onClose={() => setTokenModalApp(null)}
+        onConnected={(message) => {
+          setAppActionMessage({ kind: "info", text: message });
+          void Promise.all([
+            refresh(),
+            queryClient.invalidateQueries({ queryKey: queries.mcp.servers.list.key() }),
+            queryClient.invalidateQueries({ queryKey: LOOM_APP_CLIS_QUERY_KEY }),
+          ]);
+        }}
+      />
     </div>
   );
 }

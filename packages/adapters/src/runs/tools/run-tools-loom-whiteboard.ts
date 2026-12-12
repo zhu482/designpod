@@ -22,6 +22,12 @@ import {
   inspectWhiteboard,
   updateWhiteboardElement,
 } from "@loom/engine/whiteboard-engine";
+import {
+  layoutDiagram,
+  mergeDiagramIntoWhiteboardJson,
+  normalizeDiagramSpec,
+  parseDiagramSpec,
+} from "@opendesignbot/core/diagram";
 import { detectImageMimeType } from "../../media/image-mime-type.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { loadLocalImageFileBytes } from "./loom-design/visual-tool-results.js";
@@ -266,7 +272,7 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
   if (!action) {
     return call.finish({
       error:
-        "action is required (inspect | draw_flowchart | draw_mindmap | add_elements | update_element | delete_elements | clear).",
+        "action is required (inspect | draw_diagram | draw_flowchart | draw_mindmap | add_elements | update_element | delete_elements | clear).",
     });
   }
 
@@ -286,10 +292,62 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
     }
 
     const allowCreate =
-      action === "draw_flowchart" || action === "draw_mindmap" || action === "add_elements";
+      action === "draw_diagram" ||
+      action === "draw_flowchart" ||
+      action === "draw_mindmap" ||
+      action === "add_elements";
     const target = await resolveWhiteboardTarget(ctx, call, allowCreate);
     if ("error" in target) return call.finish({ error: target.error });
     const title = optString(call.args.title);
+
+    if (action === "draw_diagram") {
+      const rawDiagram = call.args.diagram;
+      const spec =
+        typeof rawDiagram === "string"
+          ? parseDiagramSpec(rawDiagram)
+          : normalizeDiagramSpec(
+              rawDiagram && typeof rawDiagram === "object" && !Array.isArray(rawDiagram)
+                ? {
+                    ...(title ? { title } : {}),
+                    ...(rawDiagram as Record<string, unknown>),
+                  }
+                : {
+                    type: optString(call.args.type) ?? optString(call.args.diagram_type),
+                    ...(title ? { title } : {}),
+                    direction: optString(call.args.direction),
+                    groups: call.args.groups,
+                    nodes: call.args.nodes,
+                    edges: call.args.edges,
+                    root: call.args.root,
+                  },
+            );
+      if (!spec) {
+        return call.finish({
+          error:
+            "draw_diagram requires a valid diagram spec: { type: 'architecture' | 'flow', groups?, nodes, edges } or { type: 'tree', root }.",
+        });
+      }
+      const layout = layoutDiagram(spec);
+      const merged = mergeDiagramIntoWhiteboardJson(target.existingJson, spec, layout, {
+        replaceBoard: call.args.replace_board === true,
+        markdown: rawString(call.args.markdown),
+      });
+      const resolvedTitle = title ?? spec.title;
+      const persisted = await persistWhiteboardMutation(ctx, target, merged.json, resolvedTitle);
+      return call.finish({
+        ok: true,
+        action,
+        format: "loom-whiteboard-v3",
+        layoutUsed: spec.type,
+        ...persisted,
+        filePath: target.filePath,
+        nodeCount: merged.nodeCount,
+        edgeCount: merged.edgeCount,
+        elementCount: merged.elementCount,
+        addedIds: merged.addedIds,
+        note: "Layout, grouping, corridor routing, and typography are deterministically finalized by the unified ODB diagram engine — do not inspect or nudge element coordinates unless fixing a factual text mistake.",
+      });
+    }
 
     if (action === "draw_flowchart") {
       const dirRaw = optString(call.args.direction)?.toUpperCase();
@@ -357,6 +415,110 @@ async function loomWhiteboard(ctx: RunContext, call: ToolCall) {
             )
             .filter((g) => g.id.length > 0)
         : undefined;
+
+      const hasManualCoords =
+        Array.isArray(call.args.nodes) &&
+        (call.args.nodes as Array<Record<string, unknown>>).some(
+          (n) => optNumber(n.x) !== undefined || optNumber(n.y) !== undefined,
+        );
+      const canUseUnifiedEngine =
+        !rawString(call.args.mermaid) &&
+        diagramType !== "matrix" &&
+        diagramType !== "timeline" &&
+        call.args.auto_layout !== false &&
+        (!theme || theme === "mist") &&
+        !hasManualCoords &&
+        Array.isArray(call.args.nodes) &&
+        call.args.nodes.length > 0;
+
+      if (canUseUnifiedEngine) {
+        const unifiedNodes = (call.args.nodes as Array<Record<string, unknown>>).map((n) => {
+          const rawKind = (optString(n.kind) ?? optString(n.shape) ?? "").toLowerCase();
+          const kind =
+            rawKind === "decision" || rawKind === "diamond"
+              ? "decision"
+              : rawKind === "focus" || rawKind === "highlight"
+                ? "focus"
+                : rawKind === "muted" || rawKind === "note" || rawKind === "warning"
+                  ? "muted"
+                  : "card";
+          return {
+            id: optString(n.id),
+            title: optString(n.title) ?? optString(n.label) ?? "节点",
+            subtitle: optString(n.subtitle) ?? optString(n.note),
+            kind,
+            group: optString(n.group),
+            role: optString(n.role),
+          };
+        });
+        const unifiedEdges = Array.isArray(call.args.edges)
+          ? (call.args.edges as Array<Record<string, unknown>>).map((e) => {
+              const strokeStyle = (
+                optString(e.style) ??
+                optString(e.stroke_style) ??
+                optString(e.strokeStyle) ??
+                ""
+              ).toLowerCase();
+              return {
+                from: String(e.from ?? "").trim(),
+                to: String(e.to ?? "").trim(),
+                label: optString(e.label),
+                style: strokeStyle === "dashed" ? "dashed" : "solid",
+                emphasis: e.emphasis === true,
+              };
+            })
+          : [];
+        const unifiedGroups = Array.isArray(call.args.groups)
+          ? (call.args.groups as Array<Record<string, unknown>>)
+              .map((g) => ({
+                id: optString(g.id) ?? "",
+                title: optString(g.title) ?? optString(g.label) ?? "分组",
+                variant: optString(g.variant),
+                row: optNumber(g.row),
+              }))
+              .filter((g) => g.id.length > 0)
+          : undefined;
+        const unifiedType =
+          diagramType === "architecture" ||
+          diagramType === "stages" ||
+          (unifiedGroups && unifiedGroups.length > 0)
+            ? "architecture"
+            : "flow";
+        const unifiedSpec = normalizeDiagramSpec({
+          type: unifiedType,
+          ...(title ? { title } : {}),
+          direction: direction === "TD" ? "TD" : "LR",
+          groups: unifiedGroups,
+          nodes: unifiedNodes,
+          edges: unifiedEdges,
+        });
+        if (unifiedSpec) {
+          const layout = layoutDiagram(unifiedSpec);
+          const merged = mergeDiagramIntoWhiteboardJson(target.existingJson, unifiedSpec, layout, {
+            replaceBoard: call.args.replace_board === true,
+            markdown: rawString(call.args.markdown),
+          });
+          const persisted = await persistWhiteboardMutation(
+            ctx,
+            target,
+            merged.json,
+            title ?? unifiedSpec.title,
+          );
+          return call.finish({
+            ok: true,
+            action,
+            format: "loom-whiteboard-v3",
+            layoutUsed: unifiedSpec.type,
+            ...persisted,
+            filePath: target.filePath,
+            nodeCount: merged.nodeCount,
+            edgeCount: merged.edgeCount,
+            elementCount: merged.elementCount,
+            addedIds: merged.addedIds,
+            note: "Layout, grouping, corridor routing, and typography are deterministically finalized by the unified ODB diagram engine — do not inspect or nudge element coordinates unless fixing a factual text mistake.",
+          });
+        }
+      }
 
       const updated = drawWhiteboardFlowchart(target.existingJson, {
         title,

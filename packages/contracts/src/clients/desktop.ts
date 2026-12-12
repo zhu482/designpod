@@ -162,6 +162,8 @@ export interface OdbDesktopHtmlThumbnailInput {
   viewportWidth?: number;
   /** Maximum vertical CSS height in fullPage mode (defaults to 4800). */
   maxHeight?: number;
+  /** High priority (canvas/hover) preempts low priority (drawer background thumbnails). */
+  priority?: "high" | "low";
 }
 
 export interface OdbDesktopHtmlThumbnailResult {

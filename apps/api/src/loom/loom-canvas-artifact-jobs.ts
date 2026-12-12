@@ -8,8 +8,10 @@ import { readConfirmedLoomBotHabitsPrompt } from "@loom/engine/bot-habits";
 import { resolveUpstreamDesignSystemFromCanvasState } from "@loom/engine/canvas-context";
 import { LoomCanvasStore } from "@loom/engine/canvas-store";
 import { LoomDesignSystemStore } from "@loom/engine/design-system";
+import type { LoomInspirationService } from "@loom/engine/inspiration/inspiration-service";
 import type { LoomMediaService } from "@loom/engine/media/media-service";
 import type {
+  DeckReadingMode,
   HydratedInspirationReference,
   LoomMediaCapabilities,
   WebDesignReferenceResolution,
@@ -21,14 +23,27 @@ import {
   retrieveWebDesignReference,
 } from "@loom/engine/web-design";
 import type { AgentInputImage, AgentRunModel, AgentRuntime } from "@opendesignbot/adapter-kit";
+import type {
+  ArtifactImageSpec,
+  PresentationPipelineResult,
+  ProcessMilestonePayload,
+  SlideOutline,
+} from "@opendesignbot/adapters/loom-artifact-engine";
 import {
   buildLoomArtifactPrompt,
   detectLoomMediaCapabilities,
   encodeWorkspaceFileUrl,
   ensureDesignSystemCardLinkedOnCanvas,
   extractGeneratedArtifactHtml,
+  injectResolvedImageSlotsIntoHtml,
+  inspectTargetUpstreamProcessState,
+  orchestrateWebpageProcessMilestones,
+  preparePresentationDeckContext,
   runStreamingHtmlArtifactGeneration,
   selectAutoDesignSystemForArtifact,
+  stampTargetLastGeneratedInputsHash,
+  stripAppendedCanvasAttachmentBlocks,
+  syncProcessMilestoneOnCanvas,
 } from "@opendesignbot/adapters/loom-artifact-engine";
 import {
   auditAndPolishRenderedArtifact,
@@ -37,13 +52,20 @@ import {
 } from "@opendesignbot/adapters/loom-design-loop";
 import type { Actor } from "@opendesignbot/contracts";
 import type { Hono } from "hono";
+import { isOfficialFigmaSvgHtml, resolveUpstreamFigmaContext } from "./loom-figma-context.js";
 
 const RESTART_ERROR_ZH = "后台服务已重启，请点击重新生成";
 const RESTART_ERROR_EN = "Background service restarted; please click to regenerate";
 
 export type LoomCanvasArtifactFormat = "html" | "presentation";
 export type LoomCanvasArtifactJobStatus = "running" | "succeeded" | "failed";
-export type LoomCanvasArtifactJobPhase = "planning" | "generating" | "saving" | "done" | "failed";
+export type LoomCanvasArtifactJobPhase =
+  | "planning"
+  | "awaiting_confirmation"
+  | "generating"
+  | "saving"
+  | "done"
+  | "failed";
 export type LoomCanvasArtifactPolishPhase = "working" | "done" | "clear";
 
 export interface LoomCanvasArtifactJobRecord {
@@ -95,6 +117,8 @@ interface LiveArtifactStreamState {
   polishDetail?: string;
   polishRevised?: boolean;
   canvasSyncRevision?: number;
+  stopAfterPlan?: boolean;
+  streamingStarted?: boolean;
 }
 
 export interface MountLoomCanvasArtifactJobRoutesDeps {
@@ -121,8 +145,16 @@ export interface MountLoomCanvasArtifactJobRoutesDeps {
   }) => Promise<AgentRunModel>;
   readonly mediaService?: Pick<LoomMediaService, "generate" | "waitForTask" | "getConfig">;
   readonly mediaReady?: Promise<unknown>;
+  /** Shared inspiration service for PPT slides style anchors & dataviz structure references. */
+  readonly inspirationService?: LoomInspirationService;
   /** Test-only hook to exercise stream-driven image slots under Vitest. */
   readonly enableStreamSlotsInTests?: boolean;
+  /** Test-only hook to exercise the presentation outline planner under Vitest. */
+  readonly enableSlideOutlineInTests?: boolean;
+  /** Test-only hook to exercise full 4-stage PPT pipeline LLM steps under Vitest. */
+  readonly enablePresentationPipelineInTests?: boolean;
+  /** Test-only hook to exercise dynamic process-artifact milestone emission under Vitest. */
+  readonly enableProcessMilestonesInTests?: boolean;
   /** Test-only hook to exercise non-blocking background visual polish under Vitest. */
   readonly runAsyncPolishOverride?: (input: {
     html: string;
@@ -187,8 +219,12 @@ export function buildBackgroundArtifactPrompt(input: {
   preResolvedRef?: WebDesignReferenceResolution;
   hydratedRefs?: readonly HydratedInspirationReference[];
   projectConstitutionBlock?: string;
+  designPacketBlock?: string;
   habitsPrompt?: string;
   mediaCapabilities?: Partial<LoomMediaCapabilities>;
+  pendingImageSlots?: readonly ArtifactImageSpec[];
+  slideOutlineBlock?: string;
+  deckMode?: DeckReadingMode;
 }): string {
   return buildLoomArtifactPrompt({
     format: input.format === "presentation" ? "presentation" : "webpage",
@@ -199,6 +235,7 @@ export function buildBackgroundArtifactPrompt(input: {
     ...(input.projectConstitutionBlock
       ? { projectConstitutionBlock: input.projectConstitutionBlock }
       : {}),
+    ...(input.designPacketBlock ? { designPacketBlock: input.designPacketBlock } : {}),
     ...(input.habitsPrompt ? { habitsPrompt: input.habitsPrompt } : {}),
     ...(input.designSystem
       ? {
@@ -213,6 +250,9 @@ export function buildBackgroundArtifactPrompt(input: {
     ...(input.hydratedRefs ? { hydratedRefs: input.hydratedRefs } : {}),
     ...(input.existingHtml ? { existingContent: input.existingHtml } : {}),
     ...(input.mediaCapabilities ? { mediaCapabilities: input.mediaCapabilities } : {}),
+    ...(input.pendingImageSlots?.length ? { pendingImageSlots: input.pendingImageSlots } : {}),
+    ...(input.slideOutlineBlock ? { slideOutlineBlock: input.slideOutlineBlock } : {}),
+    ...(input.deckMode ? { deckMode: input.deckMode } : {}),
   });
 }
 
@@ -346,7 +386,11 @@ function loadJobsFromDisk(filePath: string): Map<string, LoomCanvasArtifactJobRe
       const format: LoomCanvasArtifactFormat =
         entry.format === "presentation" ? "presentation" : "html";
       const phase: LoomCanvasArtifactJobPhase =
-        normalizedStatus === "succeeded" ? "done" : "failed";
+        normalizedStatus === "succeeded"
+          ? entry.phase === "awaiting_confirmation"
+            ? "awaiting_confirmation"
+            : "done"
+          : "failed";
       jobs.set(entry.id, {
         id: entry.id,
         ownerKey: entry.ownerKey,
@@ -475,6 +519,7 @@ export function mountLoomCanvasArtifactJobRoutes(
       : [];
     const requestedTitle =
       typeof body.title === "string" && body.title.trim() ? body.title.trim() : undefined;
+    const stopAfterPlan = body.stopAfterPlan === true;
     const rawImages = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
     const isBotAgent = cleanAgent !== "default" && !cleanAgent.startsWith("group-");
     const compositeKey = `${cleanSpace}::${cleanAgent}`;
@@ -565,6 +610,7 @@ export function mountLoomCanvasArtifactJobRoutes(
     const liveState: LiveArtifactStreamState = {
       revision: 0,
       streamImageSlots: {},
+      ...(stopAfterPlan ? { stopAfterPlan: true } : {}),
     };
     jobs.set(jobId, initial);
     liveStreams.set(jobId, liveState);
@@ -572,7 +618,7 @@ export function mountLoomCanvasArtifactJobRoutes(
 
     const updateProgress = (phase: LoomCanvasArtifactJobPhase, detail: string) => {
       const current = jobs.get(jobId);
-      if (!current || current.status !== "running") return;
+      if (current?.status !== "running") return;
       jobs.set(jobId, {
         ...current,
         phase,
@@ -584,7 +630,7 @@ export function mountLoomCanvasArtifactJobRoutes(
     void (async () => {
       let receivedStreamFrame = false;
       const timer1 = setTimeout(() => {
-        if (receivedStreamFrame) return;
+        if (receivedStreamFrame || !liveState.streamingStarted) return;
         updateProgress(
           "generating",
           format === "presentation"
@@ -597,7 +643,7 @@ export function mountLoomCanvasArtifactJobRoutes(
         );
       }, 4_000);
       const timer2 = setTimeout(() => {
-        if (receivedStreamFrame) return;
+        if (receivedStreamFrame || !liveState.streamingStarted) return;
         updateProgress(
           "generating",
           format === "presentation"
@@ -645,19 +691,41 @@ export function mountLoomCanvasArtifactJobRoutes(
         // inherited from unlinked cards in the same project.
         const projectConstitution = loadProjectConstitution(workspacePath, resolvedProjectId);
         const projectConstitutionBlock = formatProjectConstitutionPromptBlock(projectConstitution);
-        let designSystemId = explicitDesignSystemId;
-        if (!designSystemId && (effectiveCardId || requestedUpstreamCardIds.length > 0)) {
+        let canvasStateSnapshot: unknown;
+        if (effectiveCardId || requestedUpstreamCardIds.length > 0) {
           try {
             const canvasSnap = await canvasStore.getCanvasState(compositeKey, resolvedProjectId);
-            const inherited = resolveUpstreamDesignSystemFromCanvasState(canvasSnap.state, [
-              effectiveCardId,
-              ...requestedUpstreamCardIds,
-            ]);
-            if (inherited?.designSystemId) {
-              designSystemId = inherited.designSystemId;
-            }
+            canvasStateSnapshot = canvasSnap.state;
           } catch {
-            // Non-fatal: fall through to semantic auto-match if canvas read fails.
+            // Non-fatal: fall through when canvas state cannot be read.
+          }
+        }
+        let designSystemId = explicitDesignSystemId;
+        if (!designSystemId && canvasStateSnapshot) {
+          const inherited = resolveUpstreamDesignSystemFromCanvasState(canvasStateSnapshot, [
+            effectiveCardId,
+            ...requestedUpstreamCardIds,
+          ]);
+          if (inherited?.designSystemId) {
+            designSystemId = inherited.designSystemId;
+          }
+        }
+        const upstreamFigma = await resolveUpstreamFigmaContext({
+          workspaceRoot: workspacePath,
+          canvasState: canvasStateSnapshot,
+          targetCardId: effectiveCardId,
+          upstreamCardIds: requestedUpstreamCardIds,
+          sourcePath,
+        }).catch(() => null);
+        if (upstreamFigma?.sourceIsFigmaSnapshot || isOfficialFigmaSvgHtml(existingHtml)) {
+          // Never feed a massive raw SVG wrapper as editable HTML; feed Figma DESIGN.md + tree + screenshot instead.
+          existingHtml = undefined;
+        }
+        if (upstreamFigma?.thumbnailPaths.length) {
+          for (const thumbPath of [...upstreamFigma.thumbnailPaths].reverse()) {
+            if (!imagePaths.includes(thumbPath)) {
+              imagePaths.unshift(thumbPath);
+            }
           }
         }
 
@@ -711,6 +779,10 @@ export function mountLoomCanvasArtifactJobRoutes(
           }
         }
 
+        if (!designSystem && upstreamFigma?.primaryDesignSystem) {
+          designSystem = upstreamFigma.primaryDesignSystem;
+        }
+
         const habitsPrompt = isBotAgent
           ? readConfirmedLoomBotHabitsPrompt(deps.dataDir, cleanSpace, cleanAgent, {
               types: format === "presentation" ? ["slides"] : ["webpage", "image"],
@@ -730,24 +802,27 @@ export function mountLoomCanvasArtifactJobRoutes(
           });
         }
 
-        // Auto-match DESIGN.md for webpage/presentation ONLY for this card (never locked project-wide)
-        const preResolvedRef = retrieveWebDesignReference({
-          prompt,
-          title: effectiveTitle,
-          dataDir: deps.dataDir,
-          spaceId: cleanSpace,
-          explicitDesignSystem: designSystem,
-        });
-        if (!designSystem) {
+        // Webpage-only auto-match DESIGN.md (NEVER hijack presentations with website DESIGN.md!).
+        const preResolvedRef =
+          format === "html"
+            ? retrieveWebDesignReference({
+                prompt,
+                title: effectiveTitle,
+                dataDir: deps.dataDir,
+                spaceId: cleanSpace,
+                explicitDesignSystem: designSystem,
+              })
+            : undefined;
+        if (format === "html" && !designSystem) {
           try {
             const pickedDs = await selectAutoDesignSystemForArtifact({
               dataDir: deps.dataDir,
               spaceId: cleanSpace,
               prompt,
               title: effectiveTitle,
-              track: preResolvedRef.track,
-              format: format === "presentation" ? "presentation" : "webpage",
-              preferredMatchedId: preResolvedRef.matchedDesignSystem?.id,
+              track: preResolvedRef!.track,
+              format: "webpage",
+              preferredMatchedId: preResolvedRef?.matchedDesignSystem?.id,
               runtime: deps.runtime,
               runModel: runModelForPolish,
               botId: isBotAgent ? cleanAgent : "canvas-card",
@@ -772,9 +847,8 @@ export function mountLoomCanvasArtifactJobRoutes(
           }
         }
 
-        // Materialize the applied Design System card onto the canvas FIRST (deduplicated by
-        // designSystemId) and link an explicit edge `DesignSystem -> TargetCard`, replacing any
-        // stale edge from another Design System card when the user switched systems.
+        // Materialize the applied Design System card onto the canvas ONLY when a real Design System
+        // asset was explicitly bound (for presentations or webpages) or auto-matched for a webpage.
         if (designSystemAsset) {
           const linkedDs = await ensureDesignSystemCardLinkedOnCanvas({
             canvasStore,
@@ -789,15 +863,16 @@ export function mountLoomCanvasArtifactJobRoutes(
             liveState.revision += 1;
           }
         }
-        // Match chat engine: never block generation startup with live URL scraping unless cache is empty.
+        // Skip random web inspiration screenshots when an upstream Figma design is already the visual anchor.
         const hydratedRefs =
           format === "html" &&
+          !upstreamFigma?.primaryDesignSystem &&
           preResolvedRef &&
           preResolvedRef.inspirationRefs.length > 0 &&
           !process.env.VITEST
             ? await hydrateInspirationReferences(preResolvedRef.inspirationRefs, {
                 dataDir: deps.dataDir,
-                maxRefs: 1,
+                maxRefs: designSystemAsset ? 1 : 3,
                 fetchLiveUrl: false,
               }).catch(() => [])
             : [];
@@ -816,8 +891,246 @@ export function mountLoomCanvasArtifactJobRoutes(
           deps.mediaReady,
         );
         const htmlTrack = format === "html" ? preResolvedRef?.track : undefined;
+
+        // Inspect live upstream process nodes & user-edit locks before running planners.
+        const upstreamProcessState = await inspectTargetUpstreamProcessState({
+          canvasStore,
+          agentKey: compositeKey,
+          projectId: resolvedProjectId,
+          targetCardId: effectiveCardId,
+        }).catch(() => undefined);
+        const hasStructuredUpstream = Boolean(
+          upstreamProcessState?.hasAnyProcessNodes ||
+            upstreamProcessState?.hasBoundLibraryDesignSystem,
+        );
+        const effectivePrompt = hasStructuredUpstream
+          ? stripAppendedCanvasAttachmentBlocks(prompt).cleanUserPrompt
+          : prompt;
+        const shouldEmitProcessMilestones = Boolean(
+          deps.enableProcessMilestonesInTests || !process.env.VITEST,
+        );
+        const processSlug =
+          outputPath
+            .replace(/^.*\//, "")
+            .replace(/\.html?$/i, "")
+            .replace(/[^a-zA-Z0-9\u4e00-\u9fff_-]+/g, "-") || "artifact";
+        const emitProcessMilestoneOnJobCanvas = async (
+          milestone: ProcessMilestonePayload,
+        ): Promise<{ readonly nodeId?: string } | undefined> => {
+          if (!shouldEmitProcessMilestones) return undefined;
+          const synced = await syncProcessMilestoneOnCanvas({
+            canvasStore,
+            agentKey: compositeKey,
+            projectId: resolvedProjectId,
+            targetCardId: effectiveCardId,
+            slug: processSlug,
+            milestone,
+          });
+          if (!synced) return undefined;
+          liveState.canvasSyncRevision = synced.revision;
+          liveState.revision += 1;
+          return { nodeId: synced.nodeId };
+        };
+
+        if (
+          format === "html" &&
+          !designSystem &&
+          upstreamProcessState?.designSpec?.lockedByUser &&
+          upstreamProcessState.designSpec.markdown.trim()
+        ) {
+          designSystem = {
+            name: upstreamProcessState.designSpec.title,
+            markdown: upstreamProcessState.designSpec.markdown,
+          };
+        }
+
+        // Preload caller-provided / explicit-DS reference images into memory once.
+        const baseReferenceImages = loadReferenceImagesFromPaths(imagePaths, 4);
+        if (
+          format === "html" &&
+          upstreamProcessState?.moodboard?.lockedByUser &&
+          upstreamProcessState.moodboard.images.length > 0
+        ) {
+          for (const img of upstreamProcessState.moodboard.images) {
+            if (!baseReferenceImages.some((b) => b.name === img.name)) {
+              baseReferenceImages.push(img);
+            }
+          }
+        }
+
+        // Unified independent PPT 4-stage pipeline (shared with chat `loom_generate_artifact`):
+        // Stage 1: Outline + 1 Aesthetic -> Stage 2: 2-3 Style Anchors + Deck DESIGN.md
+        // -> Stage 3A (parallel): Complex-page Structure Blueprints & Stage 3B (parallel): Early AI Images.
+        const earlyResolvedImages = new Map<string, string>();
+        let deckContext: PresentationPipelineResult | undefined;
+        let slideOutline: SlideOutline | undefined;
+        if (format === "presentation") {
+          deckContext = await preparePresentationDeckContext({
+            runtime: deps.runtime,
+            runModel: runModelForPolish,
+            botId: isBotAgent ? cleanAgent : "canvas-card",
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            title: effectiveTitle,
+            prompt: effectivePrompt,
+            existingContent: existingHtml,
+            explicitDesignSystem: designSystem,
+            explicitReferenceImages: baseReferenceImages,
+            allowVisionInput: true,
+            inspirationService: deps.inspirationService,
+            workspacePath,
+            outputPath,
+            mediaCapabilities,
+            resolvedImages: earlyResolvedImages,
+            upstreamProcessState,
+            forceFullPipeline: Boolean(upstreamProcessState?.hasAnyUserModification),
+            preserveUnchangedUpstream: Boolean(upstreamProcessState?.hasAnyProcessNodes),
+            skipEarlyImages: Boolean(liveState.stopAfterPlan),
+            onProcessMilestone: shouldEmitProcessMilestones
+              ? emitProcessMilestoneOnJobCanvas
+              : undefined,
+            ...(deps.mediaService
+              ? {
+                  mediaHost: {
+                    mediaService: deps.mediaService,
+                    mediaReady: deps.mediaReady,
+                    scopedKey: compositeKey,
+                    agentId: cleanAgent,
+                    projectId: resolvedProjectId,
+                    writeFile: (args) => canvasStore.writeFile(args),
+                  },
+                }
+              : {}),
+            onImageSlotReady: ({ slot, url }) => {
+              liveState.streamImageSlots[slot] = url;
+              liveState.revision += 1;
+            },
+            onProgress: (statusText) => {
+              updateProgress("planning", statusText);
+            },
+            enableOutlineInTests: deps.enableSlideOutlineInTests,
+            enablePipelineLlmInTests: deps.enablePresentationPipelineInTests,
+          });
+          slideOutline = deckContext.slideOutline;
+          if (!designSystem && deckContext.deckDesignSystem) {
+            designSystem = {
+              name: deckContext.deckDesignSystem.name,
+              markdown: deckContext.deckDesignSystem.markdown,
+            };
+          }
+        }
+
+        let webpageBlueprintBlock: string | undefined;
+        if (format === "html") {
+          const hasBoundLibraryDs = Boolean(
+            designSystemAsset ||
+              upstreamProcessState?.hasBoundLibraryDesignSystem ||
+              upstreamFigma?.primaryDesignSystem,
+          );
+          const hydratedImgObjs = hydratedRefs
+            .filter((r) => Boolean(r.screenshotPath))
+            .map((r) => {
+              const loaded = r.screenshotPath
+                ? loadReferenceImagesFromPaths([r.screenshotPath], 1)[0]
+                : undefined;
+              return loaded ? { image: loaded, label: r.ref.title || "灵感参考" } : undefined;
+            })
+            .filter((entry): entry is { image: AgentInputImage; label: string } => Boolean(entry));
+          const webOrchestrated = await orchestrateWebpageProcessMilestones({
+            runtime: deps.runtime,
+            runModel: runModelForPolish,
+            botId: isBotAgent ? cleanAgent : "canvas-card",
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            title: effectiveTitle,
+            prompt: effectivePrompt,
+            existingHtml,
+            track: htmlTrack,
+            hasBoundLibraryDesignSystem: hasBoundLibraryDs,
+            designSystem,
+            designSystemName: designSystem?.name,
+            hydratedInspirationImages: hydratedImgObjs,
+            upstreamProcessState,
+            preserveUnchangedUpstream: Boolean(upstreamProcessState?.hasAnyProcessNodes),
+            shouldEmitProcessMilestones,
+            emitMilestone: emitProcessMilestoneOnJobCanvas,
+            enableInTests: deps.enableProcessMilestonesInTests,
+          });
+          webpageBlueprintBlock = webOrchestrated.promptBlock;
+          if (webOrchestrated.designSystem) {
+            designSystem = webOrchestrated.designSystem;
+          }
+        }
+
+        if (liveState.stopAfterPlan) {
+          const pausedDetail = pickLoomText(
+            locale,
+            "蓝图与规范已就绪，可直接编辑左侧卡片后点继续生成",
+            "Blueprint & spec ready — review upstream cards and continue",
+          );
+          try {
+            const snap = await canvasStore.getCanvasState(compositeKey, resolvedProjectId);
+            const state = snap.state ?? {};
+            const basicNodes = Array.isArray(state.workbenchBasicNodes)
+              ? state.workbenchBasicNodes
+              : [];
+            let mutated = false;
+            const nextBasicNodes = basicNodes.map((node) => {
+              if (!isPlainObject(node)) return node;
+              const nodeId = typeof node.id === "string" ? node.id : "";
+              if (nodeId !== effectiveCardId) return node;
+              mutated = true;
+              const gen = isPlainObject(node.generation) ? node.generation : {};
+              return {
+                ...node,
+                generation: {
+                  ...gen,
+                  status: "awaiting_confirmation",
+                  detail: pausedDetail,
+                  updatedAt: Date.now(),
+                },
+              };
+            });
+            if (mutated) {
+              const patched = await canvasStore.patchCanvasState({
+                agentId: compositeKey,
+                projectId: resolvedProjectId,
+                changes: { workbenchBasicNodes: nextBasicNodes },
+                base: state,
+                expectedRevision: snap.revision,
+              });
+              liveState.canvasSyncRevision = patched.revision;
+              liveState.revision += 1;
+            }
+          } catch {
+            // Non-fatal: job record still reports awaiting_confirmation.
+          }
+          const current = jobs.get(jobId);
+          if (current) {
+            jobs.set(jobId, {
+              ...current,
+              status: "succeeded",
+              phase: "awaiting_confirmation",
+              detail: pausedDetail,
+              updatedAt: new Date().toISOString(),
+            });
+            persistJobsToDisk(storePath, jobs);
+          }
+          scheduleLiveStreamCleanup(jobId);
+          return;
+        }
+
+        const effectiveDesignPacketBlock = [
+          upstreamFigma?.promptBlock,
+          deckContext?.promptContextBlock,
+          webpageBlueprintBlock,
+        ]
+          .filter((part): part is string => Boolean(part?.trim()))
+          .join("\n\n")
+          .trim();
+
         const wrappedPrompt = buildBackgroundArtifactPrompt({
-          prompt,
+          prompt: effectivePrompt,
           format,
           outputPath,
           title: effectiveTitle,
@@ -826,17 +1139,42 @@ export function mountLoomCanvasArtifactJobRoutes(
           existingHtml,
           ...(format === "html" ? { preResolvedRef, hydratedRefs } : {}),
           ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
+          ...(effectiveDesignPacketBlock ? { designPacketBlock: effectiveDesignPacketBlock } : {}),
           ...(designSystem ? { designSystem } : {}),
           ...(habitsPrompt ? { habitsPrompt } : {}),
           mediaCapabilities,
+          ...(deckContext?.earlyImageSpecs.length
+            ? { pendingImageSlots: deckContext.earlyImageSpecs }
+            : {}),
+          ...(deckContext?.slideOutlineBlock
+            ? {
+                slideOutlineBlock: deckContext.slideOutlineBlock,
+                deckMode: deckContext.deckMode,
+              }
+            : deckContext
+              ? { deckMode: deckContext.deckMode }
+              : {}),
         });
 
-        // Preload reference images into memory once so both streaming & async polish can use them
-        // even after `tmpDir` is cleaned up.
-        const referenceImages = loadReferenceImagesFromPaths(imagePaths, 4);
+        const referenceImages =
+          format === "presentation" && deckContext
+            ? [...deckContext.referenceTurnImages]
+            : baseReferenceImages;
         const styleReferenceCandidate =
           (dsCoverPath ? loadReferenceImagesFromPaths([dsCoverPath], 1)[0] : undefined) ??
           referenceImages[0];
+
+        liveState.streamingStarted = true;
+        updateProgress(
+          "generating",
+          format === "presentation"
+            ? pickLoomText(locale, "正在编写幻灯片页面与排版…", "Authoring slide pages & layout…")
+            : pickLoomText(
+                locale,
+                "正在编写网页布局与交互代码…",
+                "Authoring webpage layout & interactions…",
+              ),
+        );
 
         let html: string;
         let resolvedImageUrls: string[] = [];
@@ -844,7 +1182,6 @@ export function mountLoomCanvasArtifactJobRoutes(
         let effectiveMediaRefsForPolish: readonly string[] = [];
 
         if (deps.runtime && runModelForPolish) {
-
           const streamResult = await runStreamingHtmlArtifactGeneration({
             runtime: deps.runtime,
             runModel: runModelForPolish,
@@ -861,6 +1198,32 @@ export function mountLoomCanvasArtifactJobRoutes(
             allowVisionInput: true,
             styleReferenceCandidate,
             mediaCapabilities,
+            resolvedImages: earlyResolvedImages,
+            ...(deckContext?.earlyImageSpecs.length
+              ? { pendingImageSpecs: deckContext.earlyImageSpecs }
+              : {}),
+            ...(slideOutline ? { slideOutline } : {}),
+            ...(deckContext?.slideOutlineBlock
+              ? { slideOutlineBlock: deckContext.slideOutlineBlock }
+              : {}),
+            ...(deckContext?.structureBlueprints
+              ? { deckStructureBlueprints: deckContext.structureBlueprints }
+              : {}),
+            ...(deckContext?.structureRefImageBySlide
+              ? { deckStructureRefImagesBySlide: deckContext.structureRefImageBySlide }
+              : {}),
+            ...(deckContext?.structureRefMetaBySlide
+              ? { deckStructureRefsBySlide: deckContext.structureRefMetaBySlide }
+              : {}),
+            ...(deckContext?.imageSlotBySlide
+              ? { deckImageSlotBySlide: deckContext.imageSlotBySlide }
+              : {}),
+            ...(deckContext?.resolvedImageVisualsBySlide
+              ? { deckGeneratedImagesBySlide: deckContext.resolvedImageVisualsBySlide }
+              : {}),
+            ...(deckContext?.resolvedImageInspectionsBySlide
+              ? { deckImageInspectionsBySlide: deckContext.resolvedImageInspectionsBySlide }
+              : {}),
             enableStreamSlotsInTests: deps.enableStreamSlotsInTests,
             ...(deps.mediaService
               ? {
@@ -888,8 +1251,20 @@ export function mountLoomCanvasArtifactJobRoutes(
             },
           });
 
-          html = streamResult.html;
-          resolvedImageUrls = [...streamResult.resolvedImages.values()];
+          if (deckContext) {
+            await deckContext.earlyImagePromise;
+          }
+          html =
+            deckContext && earlyResolvedImages.size > 0 && deckContext.earlyImageSpecs.length > 0
+              ? injectResolvedImageSlotsIntoHtml(
+                  streamResult.html,
+                  earlyResolvedImages,
+                  deckContext.earlyImageSpecs,
+                )
+              : streamResult.html;
+          resolvedImageUrls = [
+            ...new Set([...earlyResolvedImages.values(), ...streamResult.resolvedImages.values()]),
+          ];
           styleAnchorForPolish = streamResult.refinedMediaDna.styleAnchor;
           effectiveMediaRefsForPolish = streamResult.effectiveMediaImageRefs;
         } else {
@@ -986,6 +1361,16 @@ export function mountLoomCanvasArtifactJobRoutes(
               expectedRevision: snap.revision,
             });
           }
+          const stamped = await stampTargetLastGeneratedInputsHash({
+            canvasStore,
+            agentKey: compositeKey,
+            projectId: targetProjectId,
+            targetCardId: effectiveCardId,
+          }).catch(() => null);
+          if (stamped) {
+            liveState.canvasSyncRevision = stamped.revision;
+            liveState.revision += 1;
+          }
         } catch {
           // Non-fatal: frontend polling also reconciles on next load.
         }
@@ -1063,19 +1448,29 @@ export function mountLoomCanvasArtifactJobRoutes(
                     html: initialHtml,
                     title: effectiveTitle,
                     userPrompt: prompt,
+                    ...(slideOutline ? { slideOutline } : {}),
+                    ...(deckContext?.deckMode
+                      ? { deckMode: slideOutline?.mode ?? deckContext.deckMode }
+                      : {}),
                     cardId: effectiveCardId,
                     projectId: resolvedProjectId,
                     workspacePath,
                     designSystemName: designSystem?.name,
                     designSystemMarkdown: designSystem?.markdown,
                     webpageTrack: htmlTrack,
-                    ...(referenceImages.length > 0
-                      ? { referenceImages: referenceImages.slice(0, 2) }
-                      : {}),
+                    ...(format === "presentation" &&
+                    deckContext &&
+                    deckContext.styleAnchorImages.length > 0
+                      ? { referenceImages: deckContext.styleAnchorImages.slice(0, 2) }
+                      : referenceImages.length > 0
+                        ? { referenceImages: referenceImages.slice(0, 2) }
+                        : {}),
                     ...(resolvedImageUrls.length > 0
                       ? { embeddedAssetUrls: resolvedImageUrls }
                       : {}),
-                    ...(format === "html" && deps.mediaService && mediaCapabilities.hasImage
+                    ...((format === "html" || format === "presentation") &&
+                    deps.mediaService &&
+                    mediaCapabilities.hasImage
                       ? {
                           imageStyleAnchor: styleAnchorForPolish,
                           generateImage: async (req) => {
@@ -1188,4 +1583,41 @@ export function mountLoomCanvasArtifactJobRoutes(
     }
     return c.json({ job: toPublicJob(record, locale, liveStreams.get(jobId)) });
   });
+
+  app.post(
+    "/api/loom/agents/:agentId/canvas/generate-artifact/jobs/:jobId/pause-after-plan",
+    async (c) => {
+      const actor = await deps.sessionActor(c.req.raw);
+      if (!actor) return c.json({ ok: false, error: "Unauthorized" }, 401);
+      const locale = resolveRequestLocale(c.req.raw.headers);
+      const cleanAgent = sanitizeSegment(c.req.param("agentId"));
+      if (!cleanAgent) return c.json({ ok: false, error: "Invalid agentId" }, 400);
+      const jobId = c.req.param("jobId");
+      const record = jobs.get(jobId);
+      if (!record || record.ownerKey !== ownerKeyFor(actor, cleanAgent)) {
+        return c.json({ error: pickLoomText(locale, "任务不存在", "Job not found") }, 404);
+      }
+      const live = liveStreams.get(jobId);
+      if (
+        record.status !== "running" ||
+        record.phase !== "planning" ||
+        !live ||
+        live.streamingStarted
+      ) {
+        return c.json({ ok: false, reason: "already_generating" }, 409);
+      }
+      live.stopAfterPlan = true;
+      live.revision += 1;
+      jobs.set(jobId, {
+        ...record,
+        detail: pickLoomText(
+          locale,
+          "将在蓝图就绪后暂停等待你确认…",
+          "Will pause once blueprint is ready…",
+        ),
+        updatedAt: new Date().toISOString(),
+      });
+      return c.json({ ok: true, stopAfterPlan: true });
+    },
+  );
 }

@@ -51,10 +51,19 @@ html, body {
 ::-webkit-scrollbar { display: none !important; }
 `;
 
+interface CaptureQueueEntry {
+  readonly input: OdbDesktopHtmlThumbnailInput;
+  readonly callerSession: Session;
+  readonly senderOrigin: string | null;
+  readonly resolve: (result: OdbDesktopHtmlThumbnailResult) => void;
+}
+
 let captureWin: BrowserWindow | null = null;
 let captureSession: Session | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
-let serialTail: Promise<void> = Promise.resolve();
+let captureBusy = false;
+const highPriorityQueue: CaptureQueueEntry[] = [];
+const lowPriorityQueue: CaptureQueueEntry[] = [];
 let quitHookInstalled = false;
 
 function destroyCaptureWindow(): void {
@@ -294,9 +303,9 @@ async function runSingleCapture(
               }
             }),
           );
-          await Promise.race([waitImages, new Promise((r) => setTimeout(r, 3500))]);
+          await Promise.race([waitImages, new Promise((r) => setTimeout(r, 2500))]);
           if (document.fonts && document.fonts.ready) {
-            await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
+            await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]);
           }
           await new Promise((r) =>
             requestAnimationFrame(() => requestAnimationFrame(() => r(undefined))),
@@ -334,15 +343,38 @@ async function runSingleCapture(
   }
 }
 
+function drainCaptureQueue(): void {
+  if (captureBusy) return;
+  const next = highPriorityQueue.shift() ?? lowPriorityQueue.shift();
+  if (!next) return;
+  captureBusy = true;
+  void runSingleCapture(next.input, next.callerSession, next.senderOrigin)
+    .then(
+      (result) => next.resolve(result),
+      (error) =>
+        next.resolve({
+          ok: false,
+          error: error instanceof Error ? error.message : "Thumbnail capture failed",
+        }),
+    )
+    .finally(() => {
+      captureBusy = false;
+      drainCaptureQueue();
+    });
+}
+
 export function captureHtmlThumbnail(
   input: OdbDesktopHtmlThumbnailInput,
   callerSession: Session,
   senderOrigin: string | null,
 ): Promise<OdbDesktopHtmlThumbnailResult> {
-  const resultPromise = serialTail.then(() => runSingleCapture(input, callerSession, senderOrigin));
-  serialTail = resultPromise.then(
-    () => undefined,
-    () => undefined,
-  );
-  return resultPromise;
+  return new Promise<OdbDesktopHtmlThumbnailResult>((resolve) => {
+    const entry: CaptureQueueEntry = { input, callerSession, senderOrigin, resolve };
+    if (input.priority === "low") {
+      lowPriorityQueue.push(entry);
+    } else {
+      highPriorityQueue.push(entry);
+    }
+    drainCaptureQueue();
+  });
 }

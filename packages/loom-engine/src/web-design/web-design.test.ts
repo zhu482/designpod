@@ -48,6 +48,12 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     expect(pickFontPairing({ designSystemText: "Instrument Serif architectural studio" }).id).toBe(
       "editorial-magazine",
     );
+    // Regression: "sans-serif" in YAML fontFamily must NEVER falsely match the serif rule!
+    expect(
+      pickFontPairing({
+        designSystemText: 'typography:\n  display-xl:\n    fontFamily: "Inter, -apple-system, sans-serif"',
+      }).id,
+    ).toBe("tech-precision");
   });
 
   it("injects online webfont stylesheets & typography craft CSS idempotently", () => {
@@ -145,6 +151,53 @@ describe("web-design asset foundation (fonts & 6-family icons)", () => {
     expect(capturedPrompts[0]).toContain("atmospheric backdrop");
     expect(capturedPrompts[0]).toContain("#060709");
     expect(capturedPrompts[0]).toContain("strictly NO text");
+  });
+
+  it("strips hallucinated external stock image URLs (unsplash/placehold/picsum) during post-processing", async () => {
+    const raw = `<!doctype html><html><head><style>.hero{background-image:url('https://images.unsplash.com/photo-123');}</style></head><body><img src="https://images.unsplash.com/photo-456" alt="fake" /><img src="/api/files/real.png" alt="real" /></body></html>`;
+    const out = await postProcessGeneratedWebpageHtml(raw, {
+      allowOnlineIcons: false,
+      allowOnlineFonts: false,
+    });
+    expect(out.html).not.toContain("images.unsplash.com");
+    expect(out.html).toContain('src="/api/files/real.png"');
+    expect(out.html).toContain("background-image:none");
+  });
+
+  it("art-directs native transparent PNG cutout vs solid-ground opaque cutout, seamless-bleed, and illustrated-plate treatments", async () => {
+    const captured: string[] = [];
+    const raw = `<!doctype html><html><head></head><body>
+      <img data-loom-image-prompt="Bronze Qin sword relic" data-loom-treatment="cutout" data-loom-bg-hex="#FAF8F4" data-loom-aspect="1:1" />
+      <img data-loom-image-prompt="Misty dark mountain ridge" data-loom-treatment="seamless-bleed" data-loom-bg-hex="#191919" data-loom-aspect="16:9" />
+      <img data-loom-image-prompt="Warring States geographic relief" data-loom-treatment="illustrated-plate" data-loom-bg-hex="#191919" data-loom-aspect="4:3" />
+    </body></html>`;
+    const out = await postProcessGeneratedWebpageHtml(raw, {
+      allowOnlineIcons: false,
+      allowOnlineFonts: false,
+      generateImage: async (req) => {
+        captured.push(req.prompt);
+        return { url: `outputs/images/slot-${req.index}.png` };
+      },
+    });
+    expect(out.images.hydratedCount).toBe(3);
+    // Default (opaque model): must lock solid slide ground hex & NEVER ask for "Transparent background PNG"
+    expect(captured[0]).toContain("#FAF8F4");
+    expect(captured[0]).toContain("NO checkerboard pattern");
+    expect(captured[0]).not.toContain("Transparent background PNG");
+    expect(captured[1]).toContain("Seamless background-melted framing");
+    expect(captured[1]).toContain("#191919");
+    expect(captured[2]).toContain("Editorial lithograph");
+    expect(captured[2]).toContain("zero embedded labels");
+
+    // Native transparent model (e.g. gpt-image-2 / OpenAI): explicitly requests RGBA alpha=0 PNG
+    const nativePrompt = buildArtDirectedImagePrompt({
+      rawPrompt: "Titanium smart glasses",
+      treatment: "layered-depth",
+      cutout: true,
+      nativeTransparent: true,
+      bgHex: "#090D16",
+    });
+    expect(nativePrompt).toContain("Transparent background PNG (true RGBA alpha=0");
   });
 
   it("routes signature motion recipes across capability tiers and webpage/presentation surfaces", () => {

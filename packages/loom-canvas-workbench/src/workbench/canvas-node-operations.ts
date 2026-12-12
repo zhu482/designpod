@@ -4,6 +4,8 @@ import type { LoomCanvasNodeSummary } from "../platform/canvas-event-bus";
 import type { BasicCanvasNodeData } from "./BasicCanvasNode";
 import type { CanvasFormCardData } from "./CanvasFormCard";
 import type { CanvasWorkflowFlowFrameData } from "./CanvasWorkflowFlowFrame";
+import type { CanvasFigmaSource } from "./figma-canvas-card";
+import { resolveNodeFigmaSource } from "./figma-canvas-card";
 import type { ImageAssetData } from "./ImageAssetNode";
 import type { ImageGroupData } from "./ImageGroupNode";
 import type { WorkbenchCardData } from "./model/canvas-domain";
@@ -92,6 +94,7 @@ export function resolveCanvasNodeSummary(
       browserUrl?: string;
       browserTitle?: string;
       projectFilePath?: string;
+      figmaSource?: CanvasFigmaSource;
       imageUrl?: string;
       previewUrl?: string;
       src?: string;
@@ -182,6 +185,7 @@ export function resolveCanvasNodeSummary(
   }
   const rawExcerpt = data.node?.text || data.image?.prompt || "";
   const textExcerpt = rawExcerpt.replace(/\s+/g, " ").trim().slice(0, 220) || undefined;
+  const figmaSource = data.node ? resolveNodeFigmaSource(data.node) : undefined;
   return {
     id: node.id,
     title,
@@ -191,6 +195,16 @@ export function resolveCanvasNodeSummary(
     ...(filePath ? { filePath } : {}),
     ...(previewUrl ? { previewUrl } : {}),
     ...(textExcerpt ? { textExcerpt } : {}),
+    ...(figmaSource
+      ? {
+          figmaSnapshotDir: figmaSource.snapshotDir,
+          figmaDesignSystemPath:
+            figmaSource.designSystemPath || `${figmaSource.snapshotDir}/DESIGN.md`,
+          figmaContextPath:
+            figmaSource.contextPath || `${figmaSource.snapshotDir}/DESIGN-context.md`,
+          ...(figmaSource.thumbnailPath ? { figmaThumbnailPath: figmaSource.thumbnailPath } : {}),
+        }
+      : {}),
   };
 }
 
@@ -199,12 +213,19 @@ export function resolveCanvasNodeSummary(
  * Returns the number of nodes dispatched for deletion.
  */
 export function executeCanvasNodeDeletion(deletedNodes: readonly Node[]): number {
-  const removedRunGroups = new Set(
-    deletedNodes.filter((node) => node.type === "workflowRunGroup").map((node) => node.id),
+  const removedContainerIds = new Set(
+    deletedNodes
+      .filter(
+        (node) =>
+          node.type === "workflowRunGroup" ||
+          node.type === "organizationGroup" ||
+          node.type === "imageGroup",
+      )
+      .map((node) => node.id),
   );
   let deletedCount = 0;
   for (const node of deletedNodes) {
-    if (node.parentId && removedRunGroups.has(node.parentId)) continue;
+    if (node.parentId && removedContainerIds.has(node.parentId)) continue;
     if (!isCanvasDeletableNode(node)) continue;
     switch (node.type) {
       case "workbenchCard": {
@@ -227,7 +248,11 @@ export function executeCanvasNodeDeletion(deletedNodes: readonly Node[]): number
       }
       case "imageGroup": {
         const data = node.data as ImageGroupData;
-        data.onUngroup(data.group.id);
+        if (data.onRemove) {
+          data.onRemove(data.group.id);
+        } else {
+          data.onUngroup(data.group.id);
+        }
         deletedCount += 1;
         break;
       }
@@ -248,7 +273,12 @@ export function executeCanvasNodeDeletion(deletedNodes: readonly Node[]): number
         break;
       }
       case "organizationGroup": {
-        (node.data as OrganizationGroupData).onDissolve();
+        const data = node.data as OrganizationGroupData;
+        if (data.onRemove) {
+          data.onRemove();
+        } else {
+          data.onDissolve();
+        }
         deletedCount += 1;
         break;
       }

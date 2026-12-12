@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { AgentRuntime, AgentRuntimeEvent } from "@opendesignbot/adapter-kit";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
+import { sliceRenderedWebpageScreenshotsForVision } from "./artifact-audit-runner.js";
 import {
   buildVisualRepairPrompt,
   evaluateRenderedArtifactVisually,
@@ -265,5 +266,84 @@ describe("Option A independent visual evaluator", () => {
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("enforces 7.5 pass bar for webpages, slices tall desktop/mobile captures, and forwards craft warnings to repair", async () => {
+    const tallDesktop = await sharp({
+      create: { width: 1440, height: 5200, channels: 3, background: { r: 248, g: 247, b: 244 } },
+    })
+      .png()
+      .toBuffer();
+    const tallMobile = await sharp({
+      create: { width: 390, height: 2400, channels: 3, background: { r: 248, g: 247, b: 244 } },
+    })
+      .png()
+      .toBuffer();
+
+    const bands = await sliceRenderedWebpageScreenshotsForVision({
+      desktopBytes: new Uint8Array(tallDesktop),
+      mobileBytes: new Uint8Array(tallMobile),
+    });
+    expect(bands.map((b) => b.name)).toEqual([
+      "rendered-desktop-hero.webp",
+      "rendered-desktop-mid.webp",
+      "rendered-desktop-lower.webp",
+      "rendered-mobile-top.webp",
+    ]);
+
+    const capturedPrompts: string[] = [];
+    const mockRuntime: AgentRuntime = {
+      describe: () => ({ id: "mock-vision" }) as never,
+      abort: async () => {},
+      async *run(req): AsyncIterable<AgentRuntimeEvent> {
+        capturedPrompts.push(req.prompt);
+        yield {
+          type: "text",
+          text: '{"passed": true, "score": 6.8, "summary": "Section 2 has minor overlap.", "keep": ["Clean editorial palette"], "top_fixes": ["Separate colliding caption in section 2"]}',
+        };
+      },
+    };
+
+    const review = await evaluateRenderedArtifactVisually({
+      runtime: mockRuntime,
+      runModel: { provider: "mock", id: "vision-test" } as never,
+      botId: "bot-1",
+      spaceId: "space-1",
+      userId: "user-1",
+      format: "webpage",
+      title: "历史专题",
+      userPrompt: "做一个历史人物专题页",
+      deterministicIssues: [],
+      screenshots: bands,
+    });
+
+    expect(review.passed).toBe(false);
+    expect(review.score).toBe(6.8);
+    expect(review.topFixes).toEqual(["Separate colliding caption in section 2"]);
+    expect(capturedPrompts[0]).toContain("桌面分段高清渲染图");
+
+    const repairPrompt = buildVisualRepairPrompt({
+      html: "<!DOCTYPE html><html><body><p>Test</p></body></html>",
+      format: "webpage",
+      blockingIssues: [],
+      warningIssues: [
+        {
+          severity: "warning",
+          code: "body-too-small-or-wide",
+          message: "正文阅读尺失衡",
+          viewport: "desktop",
+        },
+        {
+          severity: "warning",
+          code: "non-tabular-numerals",
+          message: "表格数字未开启等宽数字",
+          viewport: "desktop",
+        },
+      ],
+      visualReview: review,
+    });
+    expect(repairPrompt).toContain("body-too-small-or-wide");
+    expect(repairPrompt).toContain("non-tabular-numerals");
+    expect(repairPrompt).toContain("1~6 处最小改动");
   });
 });

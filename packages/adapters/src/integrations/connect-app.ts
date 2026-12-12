@@ -1,5 +1,13 @@
 import type { AdapterContext, ManagedConnectorProvider } from "@opendesignbot/adapter-kit";
-import { appConnectCard, matchAppCatalog, matchesAppConnection } from "@opendesignbot/core";
+import type { MessageBlock } from "@opendesignbot/contracts";
+import {
+  appConnectCard,
+  CURATED_CLI_CONNECTOR_ID,
+  CURATED_MCP_CONNECTOR_ID,
+  findCuratedApp,
+  matchAppCatalog,
+  matchesAppConnection,
+} from "@opendesignbot/core";
 import type { PrismaClient, ThreadEvents } from "@opendesignbot/db";
 import {
   appendEventInTransaction,
@@ -8,6 +16,8 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@opendesignbot/db";
 import { bestEffort } from "@opendesignbot/logging";
+import { loadConnectedCuratedApps } from "../runs/assembly/unconnected-app-hint.js";
+import { isCuratedAppConnected } from "../tools/tool-search/curated-app-source.js";
 import { loadOrganizationReconnectCheck } from "./connection-context.js";
 import { DEFAULT_CONNECTOR_ID } from "./connector-registry.js";
 
@@ -15,7 +25,7 @@ const RECENT_MESSAGES = 50;
 
 /** Catalog data is the only source of card content; serialize dedupe with the message write. */
 export async function connectApp(
-  deps: { prisma: PrismaClient; events: ThreadEvents },
+  deps: { prisma: PrismaClient; events: ThreadEvents; dataDir?: string },
   providers: ManagedConnectorProvider[],
   context: AdapterContext,
   target: { id: string; spaceId: string; threadId: string; botId: string },
@@ -55,41 +65,84 @@ export async function connectApp(
       catalog.filter((item) => item.connected),
       app,
     ) ?? matchAppCatalog(catalog, app);
-  if (!entry) return { error: "No such app is available in the connector catalog." };
-  const provider = providers.find((provider) => provider.describe().id === entry.connectorId);
-  const matching = context.connectedConnections?.filter(
-    (row) =>
-      row.connectorId === entry.connectorId &&
-      row.externalId.toLowerCase() === entry.slug.toLowerCase(),
-  );
-  const sharedAccounts = matching?.filter((row) => row.organizationId) ?? [];
-  const shared = sharedAccounts[0];
-  const orgOnly = shared && !matching?.some((row) => !row.organizationId);
-  const checkShared =
-    orgOnly && provider
-      ? await bestEffort(
-          "check organization app sign-in",
-          loadOrganizationReconnectCheck(provider, {
-            ...context,
-            organizationId: shared.organizationId,
-          }),
-        )
-      : undefined;
-  const reconnect = orgOnly
-    ? checkShared &&
-      sharedAccounts.every((row) =>
-        checkShared({ provider: entry.slug, providerRef: row.providerRef ?? null }),
-      )
-    : entry.connected && ((await provider?.needsReconnect?.(context, entry.slug)) ?? false);
-  if (entry.connected && !reconnect)
-    return {
-      status: "connected",
-      message: "This app is already connected and its tools are available.",
+
+  let reconnect = false;
+  let block: Extract<MessageBlock, { kind: "app_connect" }>;
+  let matchConnectorId: string;
+  let matchProviderSlug: string;
+
+  if (entry) {
+    const provider = providers.find((provider) => provider.describe().id === entry.connectorId);
+    const matching = context.connectedConnections?.filter(
+      (row) =>
+        row.connectorId === entry.connectorId &&
+        row.externalId.toLowerCase() === entry.slug.toLowerCase(),
+    );
+    const sharedAccounts = matching?.filter((row) => row.organizationId) ?? [];
+    const shared = sharedAccounts[0];
+    const orgOnly = shared && !matching?.some((row) => !row.organizationId);
+    const checkShared =
+      orgOnly && provider
+        ? await bestEffort(
+            "check organization app sign-in",
+            loadOrganizationReconnectCheck(provider, {
+              ...context,
+              organizationId: shared.organizationId,
+            }),
+          )
+        : undefined;
+    reconnect = Boolean(
+      orgOnly
+        ? checkShared &&
+            sharedAccounts.every((row) =>
+              checkShared({ provider: entry.slug, providerRef: row.providerRef ?? null }),
+            )
+        : entry.connected && ((await provider?.needsReconnect?.(context, entry.slug)) ?? false),
+    );
+    if (entry.connected && !reconnect) {
+      return {
+        status: "connected",
+        message: "This app is already connected and its tools are available.",
+      };
+    }
+    block = {
+      ...appConnectCard({ ...entry, connected: false }),
+      ...(orgOnly ? { organizationConnectionId: shared.id } : {}),
     };
-  const block = {
-    ...appConnectCard({ ...entry, connected: false }),
-    ...(orgOnly ? { organizationConnectionId: shared.id } : {}),
-  };
+    matchConnectorId = entry.connectorId;
+    matchProviderSlug = entry.slug;
+  } else {
+    const curated = findCuratedApp(app);
+    if (!curated) return { error: "No such app is available in the connector catalog." };
+    const connected = await loadConnectedCuratedApps(
+      deps.prisma,
+      { spaceId: target.spaceId, userId: context.userId, botId: target.botId },
+      deps.dataDir,
+    );
+    if (isCuratedAppConnected(curated, connected)) {
+      return {
+        status: "connected",
+        message: "This app is already connected and its tools are available.",
+      };
+    }
+    const connectorId =
+      curated.connectMode === "local_cli" ? CURATED_CLI_CONNECTOR_ID : CURATED_MCP_CONNECTOR_ID;
+    block = {
+      kind: "app_connect",
+      connectorId,
+      provider: curated.id,
+      name: curated.name,
+      description: curated.description,
+      logo: curated.logo,
+      status: "pending",
+      connectMode: curated.connectMode,
+      endpoint: curated.endpoint ?? null,
+      tokenHelpUrl: curated.tokenHelpUrl ?? null,
+      cliAppId: curated.cliAppId ?? null,
+    };
+    matchConnectorId = connectorId;
+    matchProviderSlug = curated.id;
+  }
   const committed = await deps.prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM threads WHERE id = ${target.threadId} FOR UPDATE`;
     const nonce = `connect-app:${effectId}`;
@@ -109,7 +162,12 @@ export async function connectApp(
       recent.some((message) =>
         storedMessageBlocks(message).some(
           (candidate) =>
-            matchesAppConnection(candidate, entry.connectorId, entry.slug, DEFAULT_CONNECTOR_ID) &&
+            matchesAppConnection(
+              candidate,
+              matchConnectorId,
+              matchProviderSlug,
+              DEFAULT_CONNECTOR_ID,
+            ) &&
             candidate.status === "pending" &&
             candidate.organizationConnectionId === block.organizationConnectionId,
         ),

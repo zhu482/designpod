@@ -3,6 +3,7 @@
  *   - Design Systems (`DESIGN.md` — mother standard, projected deterministically)
  *   - Web Inspiration (16k+ full-sites, modules & mobile UI)
  *   - Brand VI Inspiration (1.9k+ logos, VI, packaging, campaigns)
+ *   - Dataviz & Diagram Inspiration (charts, KPI cards, infographics, architecture/flow diagrams)
  *   - Visual Gallery (new curated/original image intakes)
  *   - Personal Assets (user-uploaded files & AI-analyzed assets)
  *
@@ -28,7 +29,13 @@ import {
 
 export const UNIFIED_ASSET_TAXONOMY_VERSION = 1 as const;
 
-export type UnifiedAssetLibraryKind = "web" | "design-system" | "brand" | "gallery" | "personal";
+export type UnifiedAssetLibraryKind =
+  | "web"
+  | "design-system"
+  | "brand"
+  | "dataviz"
+  | "gallery"
+  | "personal";
 
 export interface TaxonomyOptionSpec<T extends string = string> {
   readonly id: T;
@@ -1529,6 +1536,485 @@ export const PERSONAL_CLEANLINESS_SPECS: readonly TaxonomyOptionSpec<PersonalCle
 ];
 
 // ---------------------------------------------------------------------------
+// 5.5 Dataviz & Diagram Inspiration Exclusive Dimensions
+// ---------------------------------------------------------------------------
+
+export type DatavizVizCategoryId = "chart" | "diagram";
+
+export type DatavizChartTypeId =
+  | "line-area"
+  | "bar-column"
+  | "donut-pie"
+  | "kpi-card"
+  | "progress-meter"
+  | "sankey-funnel"
+  | "heatmap-matrix"
+  | "scatter-bubble"
+  | "radar-polar"
+  | "data-table"
+  | "geo-map"
+  | "multi-chart-infographic"
+  | "node-workflow"
+  | "isometric-arch"
+  | "system-arch"
+  | "linear-flow"
+  | "cycle-loop"
+  | "tree-hierarchy"
+  | "timeline-roadmap"
+  | "matrix-quadrant";
+
+export type DatavizDataIntentId =
+  | "trend"
+  | "comparison"
+  | "composition"
+  | "flow-conversion"
+  | "distribution"
+  | "kpi-summary"
+  | "system-structure"
+  | "process-logic";
+
+export type DatavizSurfaceCraftId =
+  | "hairline-grid"
+  | "card-widget"
+  | "editorial-print"
+  | "isometric-3d"
+  | "flat-vector"
+  | "glow-accent";
+
+export type DatavizCarrierFitId =
+  | "ppt-slide"
+  | "ui-widget"
+  | "article-report"
+  | "landing-diagram";
+
+export const DATAVIZ_VIZ_CATEGORY_SPECS: readonly TaxonomyOptionSpec<DatavizVizCategoryId>[] = [
+  {
+    id: "chart",
+    labelZh: "数据图表",
+    labelEn: "Data Chart",
+    aliases: ["图表", "数据可视化", "统计图", "信息图", "chart", "dataviz", "infographic", "plot"],
+  },
+  {
+    id: "diagram",
+    labelZh: "架构与流程图",
+    labelEn: "Architecture & Diagram",
+    aliases: [
+      "架构图",
+      "流程图",
+      "逻辑图",
+      "拓扑图",
+      "示意图",
+      "diagram",
+      "architecture",
+      "flowchart",
+      "workflow",
+    ],
+  },
+];
+
+export const DATAVIZ_CHART_TYPE_SPECS: readonly TaxonomyOptionSpec<DatavizChartTypeId>[] = [
+  {
+    id: "line-area",
+    labelZh: "折线 / 面积图",
+    labelEn: "Line & Area",
+    aliases: [
+      "折线图",
+      "面积图",
+      "趋势图",
+      "曲线图",
+      "走势图",
+      "line chart",
+      "area chart",
+      "spline",
+      "sparkline",
+    ],
+  },
+  {
+    id: "bar-column",
+    labelZh: "柱状 / 条形图",
+    labelEn: "Bar & Column",
+    aliases: [
+      "柱状图",
+      "条形图",
+      "堆叠柱图",
+      "直方图",
+      "bar chart",
+      "column chart",
+      "histogram",
+      "stacked bar",
+    ],
+  },
+  {
+    id: "donut-pie",
+    labelZh: "环形 / 饼图",
+    labelEn: "Donut & Pie",
+    aliases: [
+      "环形图",
+      "饼图",
+      "圆环图",
+      "占比图",
+      "donut chart",
+      "pie chart",
+      "ring chart",
+      "radial ring",
+    ],
+  },
+  {
+    id: "kpi-card",
+    labelZh: "KPI 指标卡",
+    labelEn: "KPI Metric Cards",
+    aliases: [
+      "指标卡",
+      "数据卡片",
+      "数字卡",
+      "核心指标",
+      "kpi",
+      "metric card",
+      "stat card",
+      "scorecard",
+    ],
+  },
+  {
+    id: "progress-meter",
+    labelZh: "进度条 / 仪表盘",
+    labelEn: "Progress & Gauges",
+    aliases: [
+      "进度条",
+      "仪表盘组件",
+      "刻度盘",
+      "半圆仪表",
+      "progress bar",
+      "gauge",
+      "meter",
+      "radial gauge",
+      "dial",
+    ],
+  },
+  {
+    id: "sankey-funnel",
+    labelZh: "桑基 / 漏斗图",
+    labelEn: "Sankey & Funnel",
+    aliases: [
+      "桑基图",
+      "漏斗图",
+      "流向图",
+      "转化漏斗",
+      "sankey",
+      "funnel",
+      "alluvial",
+      "flow chart",
+      "chord",
+    ],
+  },
+  {
+    id: "heatmap-matrix",
+    labelZh: "热力 / 矩阵图",
+    labelEn: "Heatmaps & Matrices",
+    aliases: [
+      "热力图",
+      "矩阵图",
+      "日历热图",
+      "方格图",
+      "heatmap",
+      "calendar grid",
+      "matrix",
+      "contribution graph",
+      "treemap",
+    ],
+  },
+  {
+    id: "scatter-bubble",
+    labelZh: "散点 / 气泡图",
+    labelEn: "Scatter & Bubble",
+    aliases: [
+      "散点图",
+      "气泡图",
+      "点图",
+      "分布图",
+      "scatter plot",
+      "bubble chart",
+      "dot plot",
+      "beeswarm",
+    ],
+  },
+  {
+    id: "radar-polar",
+    labelZh: "雷达 / 极坐标",
+    labelEn: "Radar & Polar",
+    aliases: [
+      "雷达图",
+      "蛛网图",
+      "极坐标图",
+      "能力图",
+      "radar chart",
+      "spider chart",
+      "polar chart",
+      "nightingale",
+    ],
+  },
+  {
+    id: "data-table",
+    labelZh: "数据明细表",
+    labelEn: "Data Tables",
+    aliases: [
+      "数据表",
+      "对比表",
+      "排行榜",
+      "明细表",
+      "data table",
+      "comparison table",
+      "leaderboard",
+      "ranking table",
+    ],
+  },
+  {
+    id: "geo-map",
+    labelZh: "地理 / 地图可视化",
+    labelEn: "Geo & Maps",
+    aliases: [
+      "地图",
+      "地理图",
+      "世界地图",
+      "区域分布",
+      "choropleth",
+      "geo map",
+      "world map",
+      "map visualization",
+    ],
+  },
+  {
+    id: "multi-chart-infographic",
+    labelZh: "组合信息图",
+    labelEn: "Multi-Chart Infographics",
+    aliases: [
+      "信息图",
+      "组合图表",
+      "数据报告页",
+      "多图看板",
+      "infographic",
+      "data story",
+      "report page",
+      "editorial infographic",
+    ],
+  },
+  {
+    id: "node-workflow",
+    labelZh: "节点工作流图",
+    labelEn: "Node Workflow",
+    aliases: [
+      "工作流",
+      "节点图",
+      "连线图",
+      "编排图",
+      "node graph",
+      "workflow",
+      "pipeline",
+      "agent workflow",
+    ],
+  },
+  {
+    id: "isometric-arch",
+    labelZh: "等距分层架构图",
+    labelEn: "Isometric Architecture",
+    aliases: [
+      "等距架构",
+      "立体分层",
+      "2.5D架构",
+      "isometric",
+      "layered stack",
+      "3d architecture",
+    ],
+  },
+  {
+    id: "system-arch",
+    labelZh: "系统架构拓扑",
+    labelEn: "System Architecture",
+    aliases: [
+      "系统架构",
+      "技术架构",
+      "云架构",
+      "模块拓扑",
+      "system architecture",
+      "cloud architecture",
+      "block diagram",
+    ],
+  },
+  {
+    id: "linear-flow",
+    labelZh: "线性步骤流程",
+    labelEn: "Linear Flow",
+    aliases: ["步骤图", "线性流程", "流程图", "linear flow", "step flow", "process diagram"],
+  },
+  {
+    id: "cycle-loop",
+    labelZh: "闭环 / 飞轮图",
+    labelEn: "Cycle & Flywheel",
+    aliases: ["飞轮", "闭环图", "循环图", "cycle", "flywheel", "loop diagram"],
+  },
+  {
+    id: "tree-hierarchy",
+    labelZh: "树状层级图",
+    labelEn: "Tree & Hierarchy",
+    aliases: [
+      "树状图",
+      "组织架构",
+      "思维导图",
+      "层级图",
+      "tree diagram",
+      "org chart",
+      "hierarchy",
+      "mind map",
+    ],
+  },
+  {
+    id: "timeline-roadmap",
+    labelZh: "时间轴 / 路线图",
+    labelEn: "Timeline & Roadmap",
+    aliases: [
+      "时间轴",
+      "路线图",
+      "甘特图",
+      "里程碑",
+      "timeline",
+      "roadmap",
+      "gantt",
+      "milestone",
+    ],
+  },
+  {
+    id: "matrix-quadrant",
+    labelZh: "四象限 / 矩阵框架",
+    labelEn: "Matrix & Quadrant",
+    aliases: [
+      "四象限",
+      "象限图",
+      "2x2矩阵",
+      "quadrant",
+      "2x2 matrix",
+      "positioning map",
+      "venn",
+    ],
+  },
+];
+
+export const DATAVIZ_DATA_INTENT_SPECS: readonly TaxonomyOptionSpec<DatavizDataIntentId>[] = [
+  {
+    id: "trend",
+    labelZh: "趋势变化",
+    labelEn: "Trend Over Time",
+    aliases: ["趋势", "走势", "时间变化", "增长", "trend", "time series", "growth"],
+  },
+  {
+    id: "comparison",
+    labelZh: "对比排名",
+    labelEn: "Comparison & Ranking",
+    aliases: ["对比", "比较", "排名", "竞品对比", "comparison", "ranking", "benchmark"],
+  },
+  {
+    id: "composition",
+    labelZh: "构成占比",
+    labelEn: "Composition & Share",
+    aliases: ["占比", "构成", "份额", "比例", "composition", "share", "part to whole"],
+  },
+  {
+    id: "flow-conversion",
+    labelZh: "流向转化",
+    labelEn: "Flow & Conversion",
+    aliases: ["流向", "转化", "漏斗", "资金流", "flow", "conversion", "funnel", "sankey"],
+  },
+  {
+    id: "distribution",
+    labelZh: "分布相关性",
+    labelEn: "Distribution & Correlation",
+    aliases: ["分布", "相关性", "聚类", "地理分布", "distribution", "correlation", "density"],
+  },
+  {
+    id: "kpi-summary",
+    labelZh: "核心指标汇总",
+    labelEn: "KPI Summary",
+    aliases: ["指标汇总", "核心数据", "概览", "kpi", "summary", "metrics", "overview"],
+  },
+  {
+    id: "system-structure",
+    labelZh: "系统结构关系",
+    labelEn: "System Structure",
+    aliases: ["系统结构", "层级关系", "架构", "structure", "architecture", "hierarchy"],
+  },
+  {
+    id: "process-logic",
+    labelZh: "流程与逻辑",
+    labelEn: "Process & Logic",
+    aliases: ["流程", "逻辑", "步骤", "闭环", "process", "logic", "workflow", "steps"],
+  },
+];
+
+export const DATAVIZ_SURFACE_CRAFT_SPECS: readonly TaxonomyOptionSpec<DatavizSurfaceCraftId>[] = [
+  {
+    id: "hairline-grid",
+    labelZh: "极细工程线框",
+    labelEn: "Hairline Engineering Grid",
+    aliases: ["细线", "网格", "极细边框", "工程风", "hairline", "wireframe", "grid", "technical"],
+  },
+  {
+    id: "card-widget",
+    labelZh: "现代 UI 数据卡片",
+    labelEn: "Modern UI Card Widget",
+    aliases: ["卡片", "组件", "Bento", "UI卡片", "card", "widget", "bento", "ui component"],
+  },
+  {
+    id: "editorial-print",
+    labelZh: "刊物研报印刷风",
+    labelEn: "Editorial Print Report",
+    aliases: ["刊物", "研报", "杂志", "印刷", "新闻图", "editorial", "print", "magazine", "report"],
+  },
+  {
+    id: "isometric-3d",
+    labelZh: "等距 2.5D / 立体材质",
+    labelEn: "Isometric 3D",
+    aliases: ["等距", "立体", "3D", "2.5D", "isometric", "3d", "glass block"],
+  },
+  {
+    id: "flat-vector",
+    labelZh: "极简扁平矢量",
+    labelEn: "Flat Clean Vector",
+    aliases: ["扁平", "矢量", "纯色", "几何", "flat", "vector", "minimal vector"],
+  },
+  {
+    id: "glow-accent",
+    labelZh: "暗黑微光高亮",
+    labelEn: "Dark Glow Accent",
+    aliases: ["微光", "暗黑发光", "渐变高亮", "霓虹线", "glow", "neon accent", "luminous"],
+  },
+];
+
+export const DATAVIZ_CARRIER_FIT_SPECS: readonly TaxonomyOptionSpec<DatavizCarrierFitId>[] = [
+  {
+    id: "ppt-slide",
+    labelZh: "PPT / 演示页",
+    labelEn: "PPT & Pitch Deck",
+    aliases: ["ppt", "演示", "幻灯片", "汇报", "slide", "deck", "presentation"],
+  },
+  {
+    id: "ui-widget",
+    labelZh: "产品 UI 组件",
+    labelEn: "Product UI Widget",
+    aliases: ["ui组件", "卡片组件", "软件界面", "ui widget", "component", "app widget"],
+  },
+  {
+    id: "article-report",
+    labelZh: "研报 / 公众号配图",
+    labelEn: "Article & Research Report",
+    aliases: ["研报", "报告", "文章", "白皮书", "article", "report", "whitepaper", "editorial"],
+  },
+  {
+    id: "landing-diagram",
+    labelZh: "官网特性 / 架构展示",
+    labelEn: "Landing Page Diagram",
+    aliases: ["官网", "落地页", "特性图", "landing", "hero diagram", "product showcase"],
+  },
+];
+
+// ---------------------------------------------------------------------------
 // 6. Structured Taxonomy Interfaces
 // ---------------------------------------------------------------------------
 
@@ -1569,6 +2055,16 @@ export interface BrandAssetTaxonomy extends UnifiedAssetTaxonomyBase {
   readonly brandTexture: BrandTextureId;
 }
 
+export interface DatavizAssetTaxonomy extends UnifiedAssetTaxonomyBase {
+  readonly kind: "dataviz";
+  readonly vizCategory: DatavizVizCategoryId;
+  readonly chartType: DatavizChartTypeId;
+  readonly dataIntent: DatavizDataIntentId;
+  readonly surfaceCraft: DatavizSurfaceCraftId;
+  readonly carrierFit: DatavizCarrierFitId;
+  readonly orientation?: PersonalOrientationId | undefined;
+}
+
 export interface GalleryAssetTaxonomy extends UnifiedAssetTaxonomyBase {
   readonly kind: "gallery";
   readonly subjectType: GallerySubjectTypeId;
@@ -1593,6 +2089,7 @@ export interface PersonalAssetTaxonomy
 export type AnyUnifiedAssetTaxonomy =
   | WebAssetTaxonomy
   | BrandAssetTaxonomy
+  | DatavizAssetTaxonomy
   | GalleryAssetTaxonomy
   | PersonalAssetTaxonomy;
 
@@ -1825,6 +2322,62 @@ export function normalizeBrandAssetTaxonomy(
   };
 }
 
+export function normalizeDatavizAssetTaxonomy(
+  raw: Record<string, unknown>,
+  dimensions?: { readonly width?: number | null; readonly height?: number | null },
+): DatavizAssetTaxonomy | null {
+  const tone = matchTaxonomyOption(raw.tone, UNIFIED_TONE_SPECS);
+  const colorHue = matchTaxonomyOption(raw.colorHue, UNIFIED_COLOR_HUE_SPECS) ?? "neutral";
+  const domain = matchTaxonomyOptions(raw.domain, UNIFIED_DOMAIN_SPECS, 2);
+  const style = matchTaxonomyOptions(raw.style, UNIFIED_STYLE_SPECS, 3);
+  const density = matchTaxonomyOption(raw.density, UNIFIED_DENSITY_SPECS) ?? "comfortable";
+  const vizCategory = matchTaxonomyOption(raw.vizCategory, DATAVIZ_VIZ_CATEGORY_SPECS);
+  const chartType = matchTaxonomyOption(raw.chartType, DATAVIZ_CHART_TYPE_SPECS);
+  const dataIntent =
+    matchTaxonomyOption(raw.dataIntent, DATAVIZ_DATA_INTENT_SPECS) ??
+    (vizCategory === "diagram" ? "process-logic" : "kpi-summary");
+  const surfaceCraft =
+    matchTaxonomyOption(raw.surfaceCraft, DATAVIZ_SURFACE_CRAFT_SPECS) ?? "card-widget";
+  const carrierFit =
+    matchTaxonomyOption(raw.carrierFit, DATAVIZ_CARRIER_FIT_SPECS) ?? "ui-widget";
+  const orientation =
+    computeOrientationFromDimensions(dimensions?.width, dimensions?.height) ??
+    matchTaxonomyOption(raw.orientation, PERSONAL_ORIENTATION_SPECS) ??
+    undefined;
+  const mood = cleanStringArray(raw.mood, 4);
+  const visualKeywords = cleanStringArray(raw.visualKeywords, 8);
+  const visualKeywordsEn = cleanStringArray(raw.visualKeywordsEn, 8);
+  const visualSummary = cleanOptionalText(raw.visualSummary, 240);
+  const visualSummaryEn = cleanOptionalText(raw.visualSummaryEn, 280);
+  const aestheticScore = normalizeAestheticScore(raw.aestheticScore);
+
+  if (!tone || domain.length === 0 || style.length === 0 || !vizCategory || !chartType) {
+    return null;
+  }
+
+  return {
+    taxonomyVersion: UNIFIED_ASSET_TAXONOMY_VERSION,
+    kind: "dataviz",
+    tone,
+    colorHue,
+    domain,
+    style,
+    density,
+    ...(aestheticScore !== undefined ? { aestheticScore } : {}),
+    vizCategory,
+    chartType,
+    dataIntent,
+    surfaceCraft,
+    carrierFit,
+    ...(orientation ? { orientation } : {}),
+    ...(mood ? { mood } : {}),
+    ...(visualKeywords ? { visualKeywords } : {}),
+    ...(visualKeywordsEn ? { visualKeywordsEn } : {}),
+    ...(visualSummary ? { visualSummary } : {}),
+    ...(visualSummaryEn ? { visualSummaryEn } : {}),
+  };
+}
+
 export function normalizePersonalAssetTaxonomy(
   raw: Record<string, unknown>,
   dimensions?: { readonly width?: number | null; readonly height?: number | null },
@@ -1968,6 +2521,50 @@ export function validateBrandAssetTaxonomy(taxonomy: unknown): TaxonomyValidatio
   if (!hasValidId(t.campaignRole, BRAND_CAMPAIGN_ROLE_SPECS)) errors.push("invalid campaignRole");
   if (!hasValidId(t.brandTier, BRAND_TIER_SPECS)) errors.push("invalid brandTier");
   if (!hasValidId(t.brandTexture, BRAND_TEXTURE_SPECS)) errors.push("invalid brandTexture");
+  if (t.aestheticScore !== undefined && normalizeAestheticScore(t.aestheticScore) === undefined) {
+    errors.push("invalid aestheticScore (expected integer 1..9)");
+  }
+  if (typeof t.visualSummary !== "string" || t.visualSummary.trim().length < 8) {
+    warnings.push("visualSummary is empty or too short");
+  }
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+export function validateDatavizAssetTaxonomy(taxonomy: unknown): TaxonomyValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  if (!taxonomy || typeof taxonomy !== "object") {
+    return { ok: false, errors: ["missing taxonomy object"], warnings };
+  }
+  const t = taxonomy as Record<string, unknown>;
+  if (t.taxonomyVersion !== UNIFIED_ASSET_TAXONOMY_VERSION) {
+    errors.push(`taxonomyVersion must be ${UNIFIED_ASSET_TAXONOMY_VERSION}`);
+  }
+  if (!hasValidId(t.tone, UNIFIED_TONE_SPECS)) errors.push("invalid tone");
+  if (!hasValidId(t.colorHue, UNIFIED_COLOR_HUE_SPECS)) errors.push("invalid colorHue");
+  if (
+    !Array.isArray(t.domain) ||
+    t.domain.length === 0 ||
+    !t.domain.every((d) => hasValidId(d, UNIFIED_DOMAIN_SPECS))
+  ) {
+    errors.push("invalid domain[]");
+  }
+  if (
+    !Array.isArray(t.style) ||
+    t.style.length === 0 ||
+    !t.style.every((s) => hasValidId(s, UNIFIED_STYLE_SPECS))
+  ) {
+    errors.push("invalid style[]");
+  }
+  if (!hasValidId(t.density, UNIFIED_DENSITY_SPECS)) errors.push("invalid density");
+  if (!hasValidId(t.vizCategory, DATAVIZ_VIZ_CATEGORY_SPECS)) errors.push("invalid vizCategory");
+  if (!hasValidId(t.chartType, DATAVIZ_CHART_TYPE_SPECS)) errors.push("invalid chartType");
+  if (!hasValidId(t.dataIntent, DATAVIZ_DATA_INTENT_SPECS)) errors.push("invalid dataIntent");
+  if (!hasValidId(t.surfaceCraft, DATAVIZ_SURFACE_CRAFT_SPECS)) errors.push("invalid surfaceCraft");
+  if (!hasValidId(t.carrierFit, DATAVIZ_CARRIER_FIT_SPECS)) errors.push("invalid carrierFit");
+  if (t.orientation !== undefined && !hasValidId(t.orientation, PERSONAL_ORIENTATION_SPECS)) {
+    errors.push("invalid orientation");
+  }
   if (t.aestheticScore !== undefined && normalizeAestheticScore(t.aestheticScore) === undefined) {
     errors.push("invalid aestheticScore (expected integer 1..9)");
   }
@@ -2140,6 +2737,15 @@ export function taxonomyToSearchTerms(
       ...lookupBilingualTokens(taxonomy.brandTier, BRAND_TIER_SPECS),
       ...lookupBilingualTokens(taxonomy.brandTexture, BRAND_TEXTURE_SPECS),
     );
+  } else if (taxonomy.kind === "dataviz") {
+    terms.push(
+      ...lookupBilingualTokens(taxonomy.vizCategory, DATAVIZ_VIZ_CATEGORY_SPECS),
+      ...lookupBilingualTokens(taxonomy.chartType, DATAVIZ_CHART_TYPE_SPECS),
+      ...lookupBilingualTokens(taxonomy.dataIntent, DATAVIZ_DATA_INTENT_SPECS),
+      ...lookupBilingualTokens(taxonomy.surfaceCraft, DATAVIZ_SURFACE_CRAFT_SPECS),
+      ...lookupBilingualTokens(taxonomy.carrierFit, DATAVIZ_CARRIER_FIT_SPECS),
+      ...lookupBilingualTokens(taxonomy.orientation, PERSONAL_ORIENTATION_SPECS),
+    );
   } else if (taxonomy.kind === "gallery") {
     terms.push(
       ...lookupBilingualTokens(taxonomy.subjectType, GALLERY_SUBJECT_TYPE_SPECS),
@@ -2233,6 +2839,13 @@ export function countMatchedTaxonomyAxes(
     checkSingle(taxonomy.campaignRole, BRAND_CAMPAIGN_ROLE_SPECS);
     checkSingle(taxonomy.brandTier, BRAND_TIER_SPECS);
     checkSingle(taxonomy.brandTexture, BRAND_TEXTURE_SPECS);
+  } else if (taxonomy.kind === "dataviz") {
+    checkSingle(taxonomy.vizCategory, DATAVIZ_VIZ_CATEGORY_SPECS);
+    checkSingle(taxonomy.chartType, DATAVIZ_CHART_TYPE_SPECS);
+    checkSingle(taxonomy.dataIntent, DATAVIZ_DATA_INTENT_SPECS);
+    checkSingle(taxonomy.surfaceCraft, DATAVIZ_SURFACE_CRAFT_SPECS);
+    checkSingle(taxonomy.carrierFit, DATAVIZ_CARRIER_FIT_SPECS);
+    checkSingle(taxonomy.orientation, PERSONAL_ORIENTATION_SPECS);
   } else if (taxonomy.kind === "gallery") {
     checkSingle(taxonomy.subjectType, GALLERY_SUBJECT_TYPE_SPECS);
     checkSingle(taxonomy.renderMedium, GALLERY_RENDER_MEDIUM_SPECS);
@@ -2259,7 +2872,9 @@ function formatSpecLine(name: string, specs: readonly TaxonomyOptionSpec[], mult
   return `- "${name}": ${multi ? "数组，从以下枚举选 1~3 个" : "单选枚举"} [${choices}]`;
 }
 
-export function buildTaxonomyPromptSpec(kind: "web" | "brand" | "gallery" | "personal"): string {
+export function buildTaxonomyPromptSpec(
+  kind: "web" | "brand" | "dataviz" | "gallery" | "personal",
+): string {
   const baseLines = [
     formatSpecLine("tone", UNIFIED_TONE_SPECS),
     formatSpecLine("colorHue", UNIFIED_COLOR_HUE_SPECS),
@@ -2298,6 +2913,21 @@ export function buildTaxonomyPromptSpec(kind: "web" | "brand" | "gallery" | "per
       '- "visualKeywordsEn": 4~8 个对应英文视觉细词',
       '- "visualSummary": 一句话看图实话（20~60字，描述品牌载体、构图、色彩与质感工艺）',
       '- "visualSummaryEn": 1 concise English sentence describing the brand artifact, craft, and tone',
+    ].join("\n");
+  }
+
+  if (kind === "dataviz") {
+    return [
+      ...baseLines,
+      formatSpecLine("vizCategory", DATAVIZ_VIZ_CATEGORY_SPECS),
+      formatSpecLine("chartType", DATAVIZ_CHART_TYPE_SPECS),
+      formatSpecLine("dataIntent", DATAVIZ_DATA_INTENT_SPECS),
+      formatSpecLine("surfaceCraft", DATAVIZ_SURFACE_CRAFT_SPECS),
+      formatSpecLine("carrierFit", DATAVIZ_CARRIER_FIT_SPECS),
+      '- "visualKeywords": 4~8 个精准中文视觉细词（说明图表形态、配色、网格与材质）',
+      '- "visualKeywordsEn": 4~8 个对应英文视觉细词',
+      '- "visualSummary": 一句话看图实话（20~60字，描述图表类型、布局层次、配色与工艺）',
+      '- "visualSummaryEn": 1 concise English sentence describing the chart/diagram craft and layout',
     ].join("\n");
   }
 

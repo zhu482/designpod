@@ -20,7 +20,30 @@ const calls = vi.hoisted(() => ({
   approve: vi.fn(async () => ({ ok: true })),
   choose: vi.fn(),
   dismissFocus: vi.fn(),
+  configureToken: vi.fn(async () => ({ ok: true, mcpRegistered: false })),
+  cliListStatus: vi.fn(
+    async () => [] as Array<{ id: string; authenticated: boolean; accountLabel?: string | null }>,
+  ),
+  cliLogin: vi.fn(async () => ({
+    status: { authenticated: true } as { authenticated: boolean; accountLabel?: string | null },
+    pending: false,
+    authUrl: undefined as string | undefined,
+  })),
+  completeChatConnect: vi.fn(async () => ({ authenticated: true })),
 }));
+vi.mock("../../../lib/loom/loom-api-client", async (importActual) => {
+  const actual = await importActual<typeof import("../../../lib/loom/loom-api-client")>();
+  return {
+    ...actual,
+    loomAppClisApi: {
+      ...actual.loomAppClisApi,
+      listStatus: calls.cliListStatus,
+      configureToken: calls.configureToken,
+      login: calls.cliLogin,
+      completeChatConnect: calls.completeChatConnect,
+    },
+  };
+});
 vi.mock("../../../lib/query/rpc", () => {
   const rpc = {
     connections: {
@@ -397,6 +420,169 @@ describe("the onboarding choice card", () => {
       expect(card.host.textContent).toBe("");
     } finally {
       await card.cleanup();
+    }
+  });
+});
+
+describe("CuratedAppConnectCard via AppConnectCard", () => {
+  it("expands inline token input for MasterGo and saves encrypted credential", async () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <AppConnectCard
+            botId="bot-1"
+            threadId="thread-1"
+            messageId="msg-1"
+            block={{
+              kind: "app_connect",
+              connectorId: "curated-cli",
+              provider: "mastergo",
+              name: "MasterGo",
+              description: "Read MasterGo layers",
+              logo: null,
+              status: "pending",
+              connectMode: "local_cli",
+              cliAppId: "mastergo",
+              tokenHelpUrl: "https://mastergo.com",
+            }}
+          />,
+        ),
+      );
+      const connectBtn = host.querySelector("button")!;
+      expect(connectBtn.textContent).toBe("Connect");
+      await act(async () => connectBtn.click());
+
+      const input = host.querySelector<HTMLInputElement>('input[type="password"]')!;
+      expect(input).not.toBeNull();
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          input,
+          "mg-token-abc",
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      const saveBtn = [...host.querySelectorAll("button")].find((b) => b.textContent === "Save")!;
+      await act(async () => saveBtn.click());
+      expect(calls.configureToken).toHaveBeenCalledWith("mastergo", {
+        token: "mg-token-abc",
+        botId: "bot-1",
+        threadId: "thread-1",
+        messageId: "msg-1",
+      });
+      expect(host.textContent).toContain("Connected");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+
+  it("auto-syncs an already authenticated browser CLI on mount", async () => {
+    calls.cliListStatus
+      .mockReset()
+      .mockResolvedValue([{ id: "feishu", authenticated: true, accountLabel: "朱志恒" }]);
+    calls.completeChatConnect.mockReset().mockResolvedValue({ authenticated: true });
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <AppConnectCard
+            botId="bot-1"
+            threadId="thread-1"
+            messageId="msg-feishu-1"
+            block={{
+              kind: "app_connect",
+              connectorId: "curated-cli",
+              provider: "feishu",
+              name: "Feishu",
+              description: "Read Feishu docs",
+              logo: null,
+              status: "pending",
+              connectMode: "local_cli",
+              cliAppId: "feishu",
+            }}
+          />,
+        ),
+      );
+      expect(calls.cliListStatus).toHaveBeenCalledTimes(1);
+      expect(calls.completeChatConnect).toHaveBeenCalledWith("feishu", {
+        botId: "bot-1",
+        threadId: "thread-1",
+        providerSlug: "feishu",
+        messageId: "msg-feishu-1",
+      });
+      expect(host.textContent).toContain("CLI · MCP");
+      expect(host.textContent).toContain("Connected");
+      expect(host.textContent).toContain("朱志恒");
+      expect(host.querySelector("button")?.textContent).toBe("Verify again");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+
+  it("polls during browser login, shows Checking on manual click, and surfaces backend errors", async () => {
+    vi.useFakeTimers();
+    calls.cliListStatus.mockReset().mockResolvedValue([{ id: "feishu", authenticated: false }]);
+    calls.cliLogin.mockReset().mockResolvedValue({
+      status: { authenticated: false },
+      pending: true,
+      authUrl: "https://open.feishu.cn/oauth/test",
+    });
+    calls.completeChatConnect.mockReset();
+    vi.spyOn(window, "open").mockReturnValue(null);
+
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <AppConnectCard
+            botId="bot-1"
+            threadId="thread-1"
+            messageId="msg-feishu-2"
+            block={{
+              kind: "app_connect",
+              connectorId: "curated-cli",
+              provider: "feishu",
+              name: "Feishu",
+              description: "Read Feishu docs",
+              logo: null,
+              status: "pending",
+              connectMode: "local_cli",
+              cliAppId: "feishu",
+            }}
+          />,
+        ),
+      );
+      expect(host.textContent).toContain("Not connected");
+      await act(async () => host.querySelector("button")?.click());
+      expect(host.textContent).toContain("Awaiting browser sign-in");
+      expect(host.querySelector("button")?.textContent).toBe("Check sign-in");
+
+      // Manual check before sign-in completes surfaces clear feedback.
+      await act(async () => host.querySelector("button")?.click());
+      expect(host.textContent).toContain("Sign-in is not finished yet");
+
+      // Background poll detects completed login and fails loudly if completeChatConnect rejects.
+      calls.cliListStatus.mockResolvedValue([{ id: "feishu", authenticated: true }]);
+      calls.completeChatConnect.mockRejectedValueOnce(new Error("Tenant isolation failed"));
+      await act(async () => host.querySelector("button")?.click());
+      expect(host.textContent).toContain("Tenant isolation failed");
+
+      // Next poll succeeds and resolves to Connected + Verify again pill.
+      calls.completeChatConnect.mockResolvedValue({ authenticated: true });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_600);
+      });
+      expect(host.textContent).toContain("Connected");
+      expect(host.querySelector("button")?.textContent).toBe("Verify again");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
     }
   });
 });

@@ -38,7 +38,6 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { CollectorBrowserTab } from "./CollectorBrowserTab";
 import { FilterDropdown } from "./FilterDropdown";
-import { InspirationDrawerTab } from "./InspirationDrawerTab";
 import {
   formatMiniDocBadge,
   formatWorkspaceFileTitle,
@@ -47,6 +46,7 @@ import {
   PdfPageThumb,
   StaticHtmlThumb,
 } from "./html-thumbnail";
+import { InspirationDrawerTab } from "./InspirationDrawerTab";
 import { buildLoomFileUrl } from "./ipc-transport";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import { PersonalAssetsTab } from "./PersonalAssetsTab";
@@ -403,6 +403,10 @@ function WhiteboardThumbnail({
   );
 }
 
+function thumbRevisionKey(file: Pick<LoomCanvasFileInfo, "path" | "mtimeMs">): string {
+  return `${file.path}@${Math.floor(file.mtimeMs)}`;
+}
+
 function HtmlStaticFileThumb({
   agentId,
   file,
@@ -410,6 +414,10 @@ function HtmlStaticFileThumb({
   title,
   compact,
   backend,
+  resolvedThumbnailUrl,
+  priority = "low",
+  deferServerRender = false,
+  onNeedVisiblePrewarm,
 }: {
   agentId: string;
   file: LoomCanvasFileInfo;
@@ -417,6 +425,10 @@ function HtmlStaticFileThumb({
   title: string;
   compact?: boolean;
   backend: LoomCanvasBackend;
+  resolvedThumbnailUrl?: string | null;
+  priority?: "high" | "low";
+  deferServerRender?: boolean;
+  onNeedVisiblePrewarm?: (file: LoomCanvasFileInfo) => void;
 }) {
   const isPpt = isPresentationFile(file);
   const onPersist = React.useMemo(
@@ -428,16 +440,24 @@ function HtmlStaticFileThumb({
               path: file.path,
               mtimeMs: file.mtimeMs,
               dataUrl,
+              ...(isPpt ? { variant: "presentation" } : {}),
             })
         : undefined,
-    [agentId, backend, file.mtimeMs, file.path],
+    [agentId, backend, file.mtimeMs, file.path, isPpt],
+  );
+  const handleNeedPrewarm = React.useMemo(
+    () => (onNeedVisiblePrewarm ? () => onNeedVisiblePrewarm(file) : undefined),
+    [file, onNeedVisiblePrewarm],
   );
   return (
     <StaticHtmlThumb
       cacheKey={`ws:${agentId}:${file.path}@${Math.floor(file.mtimeMs)}`}
       sourceUrl={fileUrl}
-      cachedThumbnailUrl={file.thumbnailUrl ?? null}
+      cachedThumbnailUrl={resolvedThumbnailUrl ?? file.thumbnailUrl ?? null}
       isPresentation={isPpt}
+      priority={priority}
+      deferServerRender={deferServerRender}
+      onNeedVisiblePrewarm={handleNeedPrewarm}
       onPersist={onPersist}
       fallback={
         compact ? (
@@ -458,6 +478,9 @@ interface ProjectFileRowProps {
   backend: LoomCanvasBackend;
   viewMode: ViewMode;
   refsCount: number;
+  resolvedThumbnailUrl?: string | null;
+  deferServerHtmlThumb?: boolean;
+  onNeedVisiblePrewarm?: (file: LoomCanvasFileInfo) => void;
   isSelected: boolean;
   isDragging: boolean;
   isChecked: boolean;
@@ -485,6 +508,9 @@ const ProjectFileRow = React.memo(function ProjectFileRow({
   backend,
   viewMode,
   refsCount,
+  resolvedThumbnailUrl,
+  deferServerHtmlThumb = false,
+  onNeedVisiblePrewarm,
   isSelected,
   isDragging,
   isChecked,
@@ -562,6 +588,10 @@ const ProjectFileRow = React.memo(function ProjectFileRow({
               title={name}
               compact={compactThumb}
               backend={backend}
+              resolvedThumbnailUrl={resolvedThumbnailUrl}
+              priority="low"
+              deferServerRender={deferServerHtmlThumb}
+              onNeedVisiblePrewarm={onNeedVisiblePrewarm}
             />
           ) : kind === "sketch" ? (
             <WhiteboardThumbnail
@@ -666,6 +696,7 @@ const CanvasFileHoverLayer = React.memo(
       serverId?: string | undefined;
       locale?: string | null;
       backend: LoomCanvasBackend;
+      resolvedThumbs?: Record<string, string>;
       onLocateFile: (file: LoomCanvasFileInfo) => void;
       onOpenArtifact?: ((resource: LoomArtifactResource) => void | Promise<void>) | undefined;
       onRevealFile?: ((relativePath?: string) => Promise<boolean> | boolean) | undefined;
@@ -678,6 +709,7 @@ const CanvasFileHoverLayer = React.memo(
       serverId,
       locale,
       backend,
+      resolvedThumbs,
       onLocateFile,
       onOpenArtifact,
       onRevealFile,
@@ -861,6 +893,11 @@ const CanvasFileHoverLayer = React.memo(
                 fileUrl={previewUrl}
                 title={name}
                 backend={backend}
+                resolvedThumbnailUrl={
+                  resolvedThumbs?.[thumbRevisionKey(file)] ?? file.thumbnailUrl ?? null
+                }
+                priority="high"
+                deferServerRender={false}
               />
             ) : kind === "sketch" ? (
               <WhiteboardThumbnail
@@ -901,7 +938,10 @@ const CanvasFileHoverLayer = React.memo(
                 <span>{modifiedLabel}</span>
               </span>
               {folderDir ? (
-                <span className="loom-insp-hover-tag-pill loom-insp-hover-path-pill" title={file.path}>
+                <span
+                  className="loom-insp-hover-tag-pill loom-insp-hover-path-pill"
+                  title={file.path}
+                >
                   {folderDir}
                 </span>
               ) : null}
@@ -1138,9 +1178,38 @@ export function ProjectFilesDrawer({
     return () => window.clearTimeout(timer);
   }, [open, loadFiles, clearFilePreview]);
 
-  // Reset selection state when switching agent
+  // Reset selection state & thumbnail prewarm coordinator when switching agent
+  const [resolvedThumbs, setResolvedThumbs] = React.useState<Record<string, string>>({});
+  const prewarmPathKeyRef = React.useRef<Map<string, string>>(new Map());
+  const pendingPrewarmPathsRef = React.useRef<Set<string>>(new Set());
+  const queuedPrewarmPathsRef = React.useRef<Set<string>>(new Set());
+  const prewarmFlushTimerRef = React.useRef<number | null>(null);
+  const prewarmPollTimerRef = React.useRef<number | null>(null);
+  const prewarmPollCountRef = React.useRef(0);
+  const prewarmGenerationRef = React.useRef(0);
+
+  const clearPrewarmCoordinator = React.useCallback(() => {
+    prewarmGenerationRef.current += 1;
+    if (prewarmFlushTimerRef.current !== null) {
+      window.clearTimeout(prewarmFlushTimerRef.current);
+      prewarmFlushTimerRef.current = null;
+    }
+    if (prewarmPollTimerRef.current !== null) {
+      window.clearTimeout(prewarmPollTimerRef.current);
+      prewarmPollTimerRef.current = null;
+    }
+    pendingPrewarmPathsRef.current.clear();
+    queuedPrewarmPathsRef.current.clear();
+    prewarmPathKeyRef.current.clear();
+    prewarmPollCountRef.current = 0;
+  }, []);
+
+  React.useEffect(() => clearPrewarmCoordinator, [clearPrewarmCoordinator]);
+
   React.useEffect(() => {
     setFiles([]);
+    setResolvedThumbs({});
+    clearPrewarmCoordinator();
     setRenderLimit(INITIAL_RENDER_BATCH);
     setHasOpened(openRef.current);
     setSelectedBatch([]);
@@ -1149,7 +1218,114 @@ export function ProjectFilesDrawer({
     setRenameTarget(null);
     setMenu(null);
     clearFilePreview();
-  }, [agentId, clearFilePreview]);
+  }, [agentId, clearFilePreview, clearPrewarmCoordinator]);
+
+  React.useEffect(() => {
+    if (open && activeTab === "canvas") return;
+    if (prewarmFlushTimerRef.current !== null) {
+      window.clearTimeout(prewarmFlushTimerRef.current);
+      prewarmFlushTimerRef.current = null;
+    }
+    if (prewarmPollTimerRef.current !== null) {
+      window.clearTimeout(prewarmPollTimerRef.current);
+      prewarmPollTimerRef.current = null;
+    }
+  }, [activeTab, open]);
+
+  const applyPrewarmReady = React.useCallback((ready: Record<string, string>) => {
+    const entries = Object.entries(ready);
+    if (entries.length === 0) return;
+    setResolvedThumbs((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [relPath, thumbUrl] of entries) {
+        const revKey = prewarmPathKeyRef.current.get(relPath);
+        if (revKey && next[revKey] !== thumbUrl) {
+          next[revKey] = thumbUrl;
+          changed = true;
+        }
+        queuedPrewarmPathsRef.current.delete(relPath);
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const schedulePrewarmPoll = React.useCallback(() => {
+    if (!backend.prewarmWorkspaceThumbnails || !open || activeTab !== "canvas") return;
+    if (queuedPrewarmPathsRef.current.size === 0) return;
+    if (prewarmPollCountRef.current >= 20) return;
+    if (prewarmPollTimerRef.current !== null) return;
+    const gen = prewarmGenerationRef.current;
+    prewarmPollTimerRef.current = window.setTimeout(() => {
+      prewarmPollTimerRef.current = null;
+      if (gen !== prewarmGenerationRef.current || !open || activeTab !== "canvas") return;
+      const batch = Array.from(queuedPrewarmPathsRef.current).slice(0, 16);
+      if (batch.length === 0 || !backend.prewarmWorkspaceThumbnails) return;
+      prewarmPollCountRef.current += 1;
+      void backend
+        .prewarmWorkspaceThumbnails({ agentId, paths: batch, checkOnly: true })
+        .then((res) => {
+          if (!res || gen !== prewarmGenerationRef.current) return;
+          applyPrewarmReady(res.ready);
+          for (const donePath of batch) {
+            if (!res.queued.includes(donePath)) {
+              queuedPrewarmPathsRef.current.delete(donePath);
+            }
+          }
+          if (queuedPrewarmPathsRef.current.size > 0) {
+            schedulePrewarmPoll();
+          }
+        })
+        .catch(() => undefined);
+    }, 1200);
+  }, [activeTab, agentId, applyPrewarmReady, backend, open]);
+
+  const flushPrewarmBatch = React.useCallback(() => {
+    if (!backend.prewarmWorkspaceThumbnails || !open || activeTab !== "canvas") return;
+    const batch = Array.from(pendingPrewarmPathsRef.current).slice(0, 16);
+    if (batch.length === 0) return;
+    for (const relPath of batch) {
+      pendingPrewarmPathsRef.current.delete(relPath);
+    }
+    const gen = prewarmGenerationRef.current;
+    void backend
+      .prewarmWorkspaceThumbnails({ agentId, paths: batch })
+      .then((res) => {
+        if (!res || gen !== prewarmGenerationRef.current) return;
+        applyPrewarmReady(res.ready);
+        for (const relPath of res.queued) {
+          queuedPrewarmPathsRef.current.add(relPath);
+        }
+        if (pendingPrewarmPathsRef.current.size > 0 && prewarmFlushTimerRef.current === null) {
+          prewarmFlushTimerRef.current = window.setTimeout(() => {
+            prewarmFlushTimerRef.current = null;
+            flushPrewarmBatch();
+          }, 80);
+        }
+        if (queuedPrewarmPathsRef.current.size > 0) {
+          prewarmPollCountRef.current = 0;
+          schedulePrewarmPoll();
+        }
+      })
+      .catch(() => undefined);
+  }, [activeTab, agentId, applyPrewarmReady, backend, open, schedulePrewarmPoll]);
+
+  const requestVisiblePrewarm = React.useCallback(
+    (file: LoomCanvasFileInfo) => {
+      if (!backend.prewarmWorkspaceThumbnails || !open || activeTab !== "canvas") return;
+      const revKey = thumbRevisionKey(file);
+      prewarmPathKeyRef.current.set(file.path, revKey);
+      if (queuedPrewarmPathsRef.current.has(file.path)) return;
+      pendingPrewarmPathsRef.current.add(file.path);
+      if (prewarmFlushTimerRef.current === null) {
+        prewarmFlushTimerRef.current = window.setTimeout(() => {
+          prewarmFlushTimerRef.current = null;
+          flushPrewarmBatch();
+        }, 80);
+      }
+    },
+    [activeTab, backend.prewarmWorkspaceThumbnails, flushPrewarmBatch, open],
+  );
 
   const dedupedEntries = React.useMemo(
     () =>
@@ -1686,6 +1862,8 @@ export function ProjectFilesDrawer({
     backend.searchWebInspiration ||
       backend.searchInspirationGallery ||
       backend.searchBrandInspiration ||
+      backend.searchDatavizInspiration ||
+      backend.searchSlidesInspiration ||
       backend.listDesignSystems,
   );
   const hasCollectorTab = Boolean(backend.collectorBrowserNavigate);
@@ -2025,6 +2203,8 @@ export function ProjectFilesDrawer({
 
             {visibleEntries.slice(0, renderLimit).map((entry) => {
               const file = entry.file;
+              const revKey = thumbRevisionKey(file);
+              const resolvedThumbUrl = resolvedThumbs[revKey] ?? file.thumbnailUrl ?? null;
               return (
                 <ProjectFileRow
                   key={file.path}
@@ -2035,6 +2215,11 @@ export function ProjectFilesDrawer({
                   backend={backend}
                   viewMode={viewMode}
                   refsCount={entry.totalRefsCount}
+                  resolvedThumbnailUrl={resolvedThumbUrl}
+                  deferServerHtmlThumb={Boolean(backend.prewarmWorkspaceThumbnails)}
+                  onNeedVisiblePrewarm={
+                    backend.prewarmWorkspaceThumbnails ? requestVisiblePrewarm : undefined
+                  }
                   isSelected={selectedFilePath === file.path}
                   isDragging={draggingPath === file.path}
                   isChecked={selectedBatchSet.has(file.path)}
@@ -2306,6 +2491,7 @@ export function ProjectFilesDrawer({
         serverId={serverId}
         locale={locale}
         backend={backend}
+        resolvedThumbs={resolvedThumbs}
         onLocateFile={handleLocateFile}
         onOpenArtifact={onOpenArtifact}
         onRevealFile={onRevealFile}

@@ -67,6 +67,11 @@ import {
   voiceCallInstruction,
 } from "./run-instructions.prompt.js";
 import { loadSharedSpaceNote } from "./shared-space-note.js";
+import {
+  buildConnectedAppCliHint,
+  buildUnconnectedAppHint,
+  loadConnectedCuratedApps,
+} from "./unconnected-app-hint.js";
 
 export async function createRunContext(
   services: RunExecutorServices,
@@ -550,6 +555,30 @@ export async function buildTurnPrompt(
   const designDirectorProtocol = loomTurnEnabled
     ? buildDesignDirectorProtocol(detectDesignIntent(taskPrompt))
     : undefined;
+  const isUserOwnedTurn =
+    !ownerComputerRoutine &&
+    !nonOwnerChatRun &&
+    !parts.model.scripted &&
+    (run.trigger === "user" || run.trigger === "follow_up");
+  const canConnectApps =
+    isUserOwnedTurn && parts.tools.tools.some((tool) => tool.name === "connect_app");
+  const canRunAppCli = isUserOwnedTurn && Boolean(deps.dataDir);
+  const connectedCuratedApps =
+    canConnectApps || canRunAppCli
+      ? await loadConnectedCuratedApps(
+          deps.prisma,
+          { spaceId: run.spaceId, userId: run.userId, botId: ctx.bot.id },
+          deps.dataDir,
+        )
+      : undefined;
+  const unconnectedAppHint =
+    canConnectApps && connectedCuratedApps
+      ? buildUnconnectedAppHint(taskPrompt, connectedCuratedApps)
+      : undefined;
+  const connectedAppCliHint =
+    canRunAppCli && connectedCuratedApps
+      ? buildConnectedAppCliHint(taskPrompt, connectedCuratedApps)
+      : undefined;
   const prompt = [
     replyContext,
     parts.meetingContext,
@@ -557,6 +586,8 @@ export async function buildTurnPrompt(
     run.trigger === "reaction" && replyContext ? undefined : basePrompt,
     takeoverResume?.promptNote,
     approvalContinuation,
+    unconnectedAppHint,
+    connectedAppCliHint,
     // A hang-up turn is read, not heard: no spoken-reply constraint.
     voiceCall && !callEndRun ? voiceCallInstruction(disabledBuiltinTools) : undefined,
     // Per-turn, not in the system prompt: the timestamp changes every call and would break the cacheable prefix.

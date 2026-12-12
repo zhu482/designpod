@@ -12,6 +12,7 @@ import {
   MOODBOARD_COL_GAP,
   MOODBOARD_RIGHT_EDGE,
   WIDESCREEN_BLOCK_GAP_X,
+  WIDESCREEN_STACK_THRESHOLD_Y,
 } from '@loom/contracts/canvas-layout';
 import {
   computeSelectionTidyPositions,
@@ -65,6 +66,7 @@ function makeAiBasicNode(
   height: number,
   x = 80,
   y = 80,
+  artifactFormat?: 'html' | 'presentation',
 ): Node {
   return {
     id,
@@ -75,6 +77,7 @@ function makeAiBasicNode(
       node: {
         id,
         kind,
+        ...(artifactFormat ? { artifactFormat } : {}),
         title: id,
         x,
         y,
@@ -456,6 +459,45 @@ const byId = (positions: Array<{ id: string; x: number; y: number }>) =>
   assert.equal(branchMap.get('bw-1')!.y, CREATION_ORIGIN_Y);
   assert.equal(branchMap.get('bw-2')!.y, CREATION_ORIGIN_Y);
   assert.ok(branchMap.get('bw-2')!.x > branchMap.get('bw-1')!.x + 640);
+}
+
+// 10. Presentation separates into a bounded 2-col block while HTML webpages sit on the far Right Wing
+{
+  const ds = makeAiBasicNode('ds-craft', 'design-system', 860, 980, 80, -1040);
+  const deck1 = makeAiBasicNode('deck-1', 'page', 534, 300, 80, 80, 'presentation');
+  const deck2 = makeAiBasicNode('deck-2', 'page', 534, 300, 700, 4000, 'presentation');
+  const deck3 = makeAiBasicNode('deck-3', 'page', 534, 300, 1400, 4000, 'presentation');
+  const web1 = makeAiBasicNode('web-1', 'page', 534, 2900, 2000, 80, 'html');
+  const web2 = makeAiBasicNode('web-2', 'page', 534, 2800, 2600, 80, 'html');
+  const edges: Edge[] = [{ id: 'e-ds-deck1', source: 'ds-craft', target: 'deck-1' }];
+
+  const map = byId(computeTidyPositions([ds, deck1, deck2, deck3, web1, web2], edges));
+  // Presentations form a compact 2-col block (deck1, deck2 in row 1; deck3 in row 2)
+  assert.equal(map.get('deck-1')!.y, CREATION_ORIGIN_Y);
+  assert.equal(map.get('deck-2')!.y, CREATION_ORIGIN_Y);
+  assert.equal(map.get('deck-3')!.x, map.get('deck-1')!.x);
+  assert.ok(map.get('deck-3')!.y > CREATION_ORIGIN_Y + 300);
+  // HTML webpages sit strictly to the right of the presentation block, all top-aligned at y=80
+  assert.equal(map.get('web-1')!.y, CREATION_ORIGIN_Y);
+  assert.equal(map.get('web-2')!.y, CREATION_ORIGIN_Y);
+  assert.ok(map.get('web-1')!.x >= map.get('deck-2')!.x + 534 + WIDESCREEN_BLOCK_GAP_X);
+}
+
+// 11. Short bounded workflow chains stack vertically up to 1480px budget instead of stretching endlessly
+{
+  const nodes: Node[] = [];
+  const edges: Edge[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    nodes.push(makeAiImage(`wf-a-${i}`, 80, 80 + i * 400));
+    nodes.push(makeAiBasicNode(`wf-b-${i}`, 'text', 420, 300, 500, 80 + i * 400));
+    edges.push({ id: `e-wf-${i}`, source: `wf-a-${i}`, target: `wf-b-${i}` });
+  }
+  const map = byId(computeTidyPositions(nodes, edges));
+  const xs = new Set([0, 1, 2, 3].map(i => map.get(`wf-a-${i}`)!.x));
+  assert.equal(xs.size, 2, '4 short 320px flows stack cleanly into 2 balanced columns within 1480px');
+  for (let i = 0; i < 4; i += 1) {
+    assert.ok(map.get(`wf-a-${i}`)!.y - CREATION_ORIGIN_Y + 320 <= WIDESCREEN_STACK_THRESHOLD_Y);
+  }
 }
 
 console.log('canvas-organize-layout.test.ts passed');

@@ -67,6 +67,7 @@ export const SURGICAL_PATCH_INSTRUCTIONS = [
   "2. Keep patches minimal and focused strictly on what the user asked to change.",
   "3. Never omit, summarize, or use '...' placeholders inside <<<SEARCH or === blocks.",
   "4. Preserve all existing image URLs, design tokens, and responsive behavior unless explicitly asked to change them.",
+  "5. When editing or replacing any <svg>, <defs>, <section>, or <style> block, ALWAYS include the complete matching opening and closing tags (never leave orphaned </defs>, <g>, <text>, or </svg> fragments).",
 ].join("\n");
 
 const LOCAL_IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|avif)(?:[?#][^\s"'`)]*)?$/i;
@@ -244,6 +245,48 @@ function findTrimmedLineMatchSpan(
   return null;
 }
 
+const BALANCED_CONTAINER_TAGS = ["svg", "defs", "style", "script", "section"] as const;
+
+function countTagBalance(html: string, tag: string): { open: number; close: number } {
+  const openRe = new RegExp(`<${tag}(?=[\\s>/])[^>]*>`, "gi");
+  const closeRe = new RegExp(`<\\/${tag}\\s*>`, "gi");
+  let open = 0;
+  for (const m of html.matchAll(openRe)) {
+    // Ignore self-closing tags like <svg .../>
+    if (!/\/\s*>$/.test(m[0])) open += 1;
+  }
+  const close = (html.match(closeRe) ?? []).length;
+  return { open, close };
+}
+
+function hasOrphanedSvgChildOutsideSvg(html: string): boolean {
+  const withoutSvgs = html.replace(/<svg(?:\s[^>]*)?>[\s\S]*?<\/svg\s*>/gi, "");
+  return /<\/(?:svg|defs)\s*>|<(?:defs|pattern|linearGradient|radialGradient)(?=[\s>])/i.test(
+    withoutSvgs,
+  );
+}
+
+/**
+ * Returns a non-null reason if applying a patch introduces structural HTML/SVG corruption
+ * (such as chopping off the opening `<svg><defs>` while leaving `</defs><g><text>...</svg>`
+ * orphaned outside `<svg>` as raw text).
+ */
+function detectStructuralTagCorruption(before: string, after: string): string | null {
+  for (const tag of BALANCED_CONTAINER_TAGS) {
+    const prev = countTagBalance(before, tag);
+    const next = countTagBalance(after, tag);
+    const prevBalanced = prev.open === prev.close;
+    const nextBalanced = next.open === next.close;
+    if (!nextBalanced && (prevBalanced || Math.abs(next.open - next.close) > Math.abs(prev.open - prev.close))) {
+      return `Patched HTML broke <${tag}> tag balance (open=${next.open}, close=${next.close}).`;
+    }
+  }
+  if (!hasOrphanedSvgChildOutsideSvg(before) && hasOrphanedSvgChildOutsideSvg(after)) {
+    return "Patched HTML left orphaned SVG elements (</defs>, <pattern>, or </svg>) outside <svg>.";
+  }
+  return null;
+}
+
 export function applySurgicalPatches(
   original: string,
   blocks: readonly SurgicalPatchBlock[],
@@ -262,23 +305,36 @@ export function applySurgicalPatches(
   let current = original.replace(/\r\n/g, "\n");
   let appliedCount = 0;
   let failedCount = 0;
+  let lastCorruptionReason: string | undefined;
 
   for (const block of blocks) {
+    let candidate: string | null = null;
     const exactIdx = current.indexOf(block.search);
     if (exactIdx !== -1) {
-      current = `${current.slice(0, exactIdx)}${block.replace}${current.slice(exactIdx + block.search.length)}`;
-      appliedCount += 1;
+      candidate = `${current.slice(0, exactIdx)}${block.replace}${current.slice(exactIdx + block.search.length)}`;
+    } else {
+      const fuzzySpan = findTrimmedLineMatchSpan(current, block.search);
+      if (fuzzySpan) {
+        candidate = `${current.slice(0, fuzzySpan.start)}${block.replace}${current.slice(fuzzySpan.end)}`;
+      }
+    }
+
+    if (candidate === null) {
+      failedCount += 1;
       continue;
     }
 
-    const fuzzySpan = findTrimmedLineMatchSpan(current, block.search);
-    if (fuzzySpan) {
-      current = `${current.slice(0, fuzzySpan.start)}${block.replace}${current.slice(fuzzySpan.end)}`;
-      appliedCount += 1;
-      continue;
+    if (format !== "document") {
+      const corruption = detectStructuralTagCorruption(current, candidate);
+      if (corruption) {
+        lastCorruptionReason = corruption;
+        failedCount += 1;
+        continue;
+      }
     }
 
-    failedCount += 1;
+    current = candidate;
+    appliedCount += 1;
   }
 
   if (appliedCount === 0) {
@@ -287,7 +343,8 @@ export function applySurgicalPatches(
       appliedCount: 0,
       failedCount,
       changed: false,
-      failureReason: "None of the SEARCH blocks matched the existing file.",
+      failureReason:
+        lastCorruptionReason ?? "None of the SEARCH blocks matched the existing file.",
     };
   }
 

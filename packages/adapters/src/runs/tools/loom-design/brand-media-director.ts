@@ -275,7 +275,7 @@ export function planBrandCoherentImageSpecs(input: {
   // When streaming HTML-declared slot hydration is enabled for webpages, let the HTML layout
   // itself declare exact aspect ratios, text safe-zones, and art-directed prompts mid-stream
   // rather than blind-generating generic 16:9 + 4:3 images before the layout exists.
-  if (input.format === "webpage" && input.preferHtmlDeclaredSlots) {
+  if (input.preferHtmlDeclaredSlots) {
     return [];
   }
 

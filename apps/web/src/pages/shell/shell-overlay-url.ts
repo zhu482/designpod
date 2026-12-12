@@ -27,6 +27,7 @@ const SETTINGS_SECTIONS = [
   "confirmations",
   "vault",
   "api-mcp",
+  "figma",
   "messaging",
   "wallet",
   "usage",

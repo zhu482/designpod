@@ -17,9 +17,9 @@ export function webManifest() {
   }));
   return {
     id: "/",
-    name: "Open DesignBot",
-    short_name: "Open DesignBot",
-    description: "Your team of always-on agents.",
+    name: "DesignPod",
+    short_name: "DesignPod",
+    description: "Open-source AI design bot & infinite canvas for teams.",
     start_url: "/",
     scope: "/",
     display: "standalone",

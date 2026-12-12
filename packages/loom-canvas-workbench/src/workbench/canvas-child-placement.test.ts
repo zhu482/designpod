@@ -4,13 +4,13 @@ import {
   placeBatchCardsInGrid,
 } from "@loom/contracts/canvas-layout";
 import { describe, expect, it } from "vitest";
+import type { CanvasChildPlacementScene } from "./canvas-child-placement";
 import {
   CHILD_CARD_GAP_X,
   CHILD_CARD_GAP_Y,
   collectVisibleCanvasObstacles,
   placeChildCardBesideParent,
   resolveVisibleParentAnchor,
-  type CanvasChildPlacementScene,
 } from "./canvas-child-placement";
 import { isCardInsideViewportBounds, placeCardInViewport } from "./viewport-card-placement";
 
@@ -112,12 +112,18 @@ describe("unified canvas child-card placement", () => {
     const scene: CanvasChildPlacementScene = {
       instances: [],
       images: [
-        { id: "img-a", name: "a.png", x: 120, y: 120, naturalWidth: 400, naturalHeight: 400, groupId: "grp-1" },
+        {
+          id: "img-a",
+          name: "a.png",
+          x: 120,
+          y: 120,
+          naturalWidth: 400,
+          naturalHeight: 400,
+          groupId: "grp-1",
+        },
       ],
       basicNodes: [],
-      imageGroups: [
-        { id: "grp-1", x: 100, y: 100, width: 640, height: 420, memberIds: ["img-a"] },
-      ],
+      imageGroups: [{ id: "grp-1", x: 100, y: 100, width: 640, height: 420, memberIds: ["img-a"] }],
     };
 
     const anchor = resolveVisibleParentAnchor(scene, "img-a")!;
@@ -175,7 +181,9 @@ describe("unified canvas child-card placement", () => {
     });
     const farPlaced = computeUnifiedCardPlacement(
       {
-        instances: [{ id: "visual-dog", kind: "visual", x: 11562, y: 2491, width: 350, height: 350 }],
+        instances: [
+          { id: "visual-dog", kind: "visual", x: 11562, y: 2491, width: 350, height: 350 },
+        ],
       },
       { width: 420, height: 340 },
       "creation",
@@ -198,14 +206,14 @@ describe("unified canvas child-card placement", () => {
     expect(overlapsDog).toBe(false);
   });
 
-  it("arranges multi-file drops into a non-overlapping row-aware compact grid while keeping single drop at cursor", () => {
+  it("arranges multi-file drops into a column-aligned 48x48 matrix while keeping single drop at cursor", () => {
     const single = placeBatchCardsInGrid({
       origin: { x: 400, y: 300 },
       items: [{ width: 320, height: 240 }],
     });
     expect(single).toEqual([{ x: 400, y: 300 }]);
 
-    // 5 mixed portrait + landscape cards should form a 3x2 grid (3 in row 1, 2 in row 2).
+    // 5 mixed portrait + landscape cards form a 3x2 column-aligned matrix (Col 0 width=300, Col 1 width=420).
     const items = [
       { width: 240, height: 360 }, // portrait
       { width: 420, height: 260 }, // landscape
@@ -218,20 +226,26 @@ describe("unified canvas child-card placement", () => {
       items,
     });
     expect(positions).toHaveLength(5);
-    // Row 1 shares y=100 and never overlaps horizontally.
     expect(positions[0]).toEqual({ x: 100, y: 100 });
-    expect(positions[1]).toEqual({ x: 100 + 240 + 24, y: 100 });
-    expect(positions[2]).toEqual({ x: 100 + 240 + 24 + 420 + 24, y: 100 });
-    // Row 2 clears the tallest item in Row 1 (height=360) + gapY=32.
-    expect(positions[3]).toEqual({ x: 100, y: 100 + 360 + 32 });
-    expect(positions[4]).toEqual({ x: 100 + 300 + 24, y: 100 + 360 + 32 });
+    expect(positions[1]).toEqual({ x: 100 + 300 + 48, y: 100 });
+    expect(positions[2]).toEqual({ x: 100 + 300 + 48 + 420 + 48, y: 100 });
+    // Row 2 clears tallest item in Row 1 (height=360) + gapY=48, and Col 1 aligns flush with Row 1 Col 1.
+    expect(positions[3]).toEqual({ x: 100, y: 100 + 360 + 48 });
+    expect(positions[4]).toEqual({ x: 100 + 300 + 48, y: 100 + 360 + 48 });
   });
 
   it("avoids imageGroups and organizationGroups in shared AI creation placement", () => {
     const placed = computeUnifiedCardPlacement(
       {
         images: [
-          { id: "grouped-1", x: 100, y: 100, naturalWidth: 400, naturalHeight: 400, groupId: "grp-1" },
+          {
+            id: "grouped-1",
+            x: 100,
+            y: 100,
+            naturalWidth: 400,
+            naturalHeight: 400,
+            groupId: "grp-1",
+          },
         ],
         imageGroups: [{ id: "grp-1", x: 80, y: 80, width: 720, height: 420 }],
       },
@@ -281,7 +295,17 @@ describe("unified canvas child-card placement", () => {
     const scene: CanvasChildPlacementScene = {
       instances: [],
       images: [],
-      basicNodes: [{ id: "tall-doc", kind: "text", title: "Tall Doc", x: 100, y: 100, width: 320, height: 240 }],
+      basicNodes: [
+        {
+          id: "tall-doc",
+          kind: "text",
+          title: "Tall Doc",
+          x: 100,
+          y: 100,
+          width: 320,
+          height: 240,
+        },
+      ],
       measuredSizes: new Map([["tall-doc", { width: 420, height: 780 }]]),
     };
     const obstacles = collectVisibleCanvasObstacles(scene);
@@ -293,6 +317,37 @@ describe("unified canvas child-card placement", () => {
       obstacles,
       avoidSingleOverlap: true,
     });
-    expect(single[0]!.x).toBeGreaterThanOrEqual(100 + 420 + 24);
+    expect(single[0]!.x).toBeGreaterThanOrEqual(100 + 420 + 48);
+  });
+
+  it("enforces Creation Zone floor (x>=80, y>=80) and horizontal Right-Wing clearance for webpages in placeCardInViewport", () => {
+    // User panned over negative Moodboard / Top Design System Shelf coordinates and hit manual '+'
+    const placedFromNegative = placeCardInViewport({
+      bounds: { left: -600, top: -800, right: 600, bottom: 500 },
+      center: { x: -100, y: -200 },
+      width: 460,
+      height: 300,
+      occupied: [],
+      zoneFloor: { minX: 80, minY: 80 },
+    });
+    expect(placedFromNegative.x).toBeGreaterThanOrEqual(80);
+    expect(placedFromNegative.y).toBeGreaterThanOrEqual(80);
+
+    // Packed viewport with 4000px-tall webpages: manual webpage MUST scan rightward at y=80, never drop below y=4000
+    const tallOccupied = [
+      { x: 80, y: 80, width: 640, height: 4000 },
+      { x: 752, y: 80, width: 640, height: 4000 },
+    ];
+    const placedPage = placeCardInViewport({
+      bounds: { left: 80, top: 80, right: 1400, bottom: 900 },
+      center: { x: 700, y: 400 },
+      width: 534,
+      height: 300,
+      occupied: tallOccupied,
+      zoneFloor: { minX: 80, minY: 80 },
+      preserveBottomClearance: true,
+    });
+    expect(placedPage.y).toBe(80);
+    expect(placedPage.x).toBeGreaterThanOrEqual(752 + 640 + 32);
   });
 });

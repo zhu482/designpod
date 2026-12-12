@@ -81,6 +81,7 @@ export function CollectorBrowserTab({
     width: number;
     height: number;
   } | null>(null);
+  const [streamStalled, setStreamStalled] = React.useState(false);
   const [extractingImages, setExtractingImages] = React.useState(false);
   const [extractedImages, setExtractedImages] = React.useState<
     readonly { src: string; alt: string; width: number; height: number }[] | null
@@ -284,6 +285,10 @@ export function CollectorBrowserTab({
       options?: { url?: string },
     ) => {
       if (!backend.collectorBrowserNavigate) return;
+      if (action === "home" || action === "load" || action === "reload") {
+        setLiveFrame(null);
+        setStreamStalled(false);
+      }
       try {
         const next = await backend.collectorBrowserNavigate({
           action,
@@ -325,8 +330,17 @@ export function CollectorBrowserTab({
   // Connect live SSE screencast stream when running via agent-browser backend
   React.useEffect(() => {
     if (!usesStreamMode || !active || !hasStreamPage || !backend.collectorBrowserStreamUrl) {
+      setStreamStalled(false);
       return;
     }
+    setStreamStalled(false);
+    let receivedFrame = false;
+    const stallTimer = window.setTimeout(() => {
+      if (!receivedFrame) {
+        setStreamStalled(true);
+      }
+    }, 10_000);
+
     const source = new EventSource(backend.collectorBrowserStreamUrl, { withCredentials: true });
     source.addEventListener("frame", (event) => {
       try {
@@ -335,6 +349,8 @@ export function CollectorBrowserTab({
           metadata?: { deviceWidth?: number; deviceHeight?: number };
         };
         if (msg.data) {
+          receivedFrame = true;
+          setStreamStalled(false);
           setLiveFrame((prev) => ({
             src: `data:image/jpeg;base64,${msg.data}`,
             width: msg.metadata?.deviceWidth ?? prev?.width ?? 430,
@@ -354,12 +370,24 @@ export function CollectorBrowserTab({
           if (!editingAddressRef.current) {
             setAddressDraft(formatDisplayUrl(msg.state.url));
           }
+          if (!msg.state.url) {
+            setLiveFrame(null);
+            setStreamStalled(false);
+          }
         }
       } catch {
         // Ignore malformed SSE payload
       }
     });
+    source.onerror = () => {
+      if (!receivedFrame) {
+        window.setTimeout(() => {
+          if (!receivedFrame) setStreamStalled(true);
+        }, 3_000);
+      }
+    };
     return () => {
+      window.clearTimeout(stallTimer);
       source.close();
     };
   }, [active, backend.collectorBrowserStreamUrl, hasStreamPage, usesStreamMode]);
@@ -610,6 +638,10 @@ export function CollectorBrowserTab({
                 <button type="button" className="is-primary" onClick={() => void navigate("reload")}>
                   {t("重试", "Retry")}
                 </button>
+                <button type="button" onClick={() => void navigate("home")}>
+                  <Home size={12} />
+                  {t("返回首页", "Back home")}
+                </button>
                 <button type="button" onClick={handleOpenInBuiltIn}>
                   <ExternalLink size={12} />
                   {t("在外部打开", "Open externally")}
@@ -709,7 +741,26 @@ export function CollectorBrowserTab({
                   />
                 ) : (
                   <div className="loom-collector-live-placeholder">
-                    <span>{t("正在加载实时网页画面…", "Loading live page stream…")}</span>
+                    <span>
+                      {streamStalled
+                        ? t("实时画面暂未就绪，可能因后台重启或页面无响应", "Live stream unavailable or timed out")
+                        : t("正在加载实时网页画面…", "Loading live page stream…")}
+                    </span>
+                    {streamStalled ? (
+                      <div className="loom-collector-error-actions">
+                        <button
+                          type="button"
+                          className="is-primary"
+                          onClick={() => void navigate("reload")}
+                        >
+                          {t("重新加载", "Reload")}
+                        </button>
+                        <button type="button" onClick={() => void navigate("home")}>
+                          <Home size={12} />
+                          {t("返回首页", "Back home")}
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 )
               ) : null}

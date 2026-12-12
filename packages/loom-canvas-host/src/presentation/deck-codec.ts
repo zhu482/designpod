@@ -43,6 +43,8 @@ export interface LoomPresentationSlide {
   styleAttr: string;
   classAttr: string;
   notes: string;
+  /** Preserved `data-loom-slide` key (e.g. `"2"`, `"3"`) so `[data-loom-slide="N"]` scoped CSS matches in single-slide editor, print, PPTX, and serialized outputs. */
+  loomSlideAttr?: string | undefined;
 }
 
 export interface LoomPresentationDeck {
@@ -270,10 +272,21 @@ export function parsePresentationDeck(
         .trim();
     }
 
+    const rawSlideKeys = candidates.map((el) => el.getAttribute("data-loom-slide")?.trim() || "");
+    const hasClobberedDuplicateOnes =
+      candidates.length > 1 &&
+      rawSlideKeys.every((k) => k === "1") &&
+      (/\[data-loom-slide=["']?2["']?\]/i.test(headMarkup) ||
+        /data-loom-slide-css=["']?2["']?/i.test(headMarkup));
+
     const slides = candidates.map((el, index) => {
       const explicitId = el.getAttribute("data-slide-id")?.trim();
       const explicitTitle =
         el.getAttribute("data-slide-title")?.trim() || el.getAttribute("aria-label")?.trim();
+      const rawSlideKey = rawSlideKeys[index];
+      const loomSlideAttr = hasClobberedDuplicateOnes
+        ? String(index + 1)
+        : rawSlideKey || el.getAttribute("data-slide")?.trim() || String(index + 1);
       const rawClass = (el.getAttribute("class") || "")
         .split(/\s+/)
         .filter((token) => token && !TRANSIENT_SLIDE_STATE_CLASSES.has(token))
@@ -308,6 +321,7 @@ export function parsePresentationDeck(
         styleAttr: rawStyle,
         classAttr: rawClass,
         notes,
+        loomSlideAttr,
       };
     });
     return {
@@ -363,9 +377,10 @@ export function buildSingleSlideDocument(
   const activeClasses = resolveDeckActiveClasses(deck.headMarkup);
   const rootClass = ["loom-slide", ...activeClasses, slide.classAttr].filter(Boolean).join(" ");
   const extraStyle = slide.styleAttr ? `${escapeAttr(slide.styleAttr)};` : "";
+  const slideKey = slide.loomSlideAttr?.trim() || "1";
   const slideContent = hasRootWrapper
-    ? sizedBody
-    : `<div data-loom-slide-root="1" data-loom-slide-wrapper="1" class="${escapeAttr(rootClass)}" style="width:${width}px;height:${height}px;box-sizing:border-box;overflow:hidden;position:relative;inset:auto;${extraStyle}">${sizedBody}</div>`;
+    ? `<section data-loom-slide="${escapeAttr(slideKey)}" data-slide="${escapeAttr(slideKey)}" data-loom-slide-shell="1" class="${escapeAttr(rootClass)}" style="width:${width}px;height:${height}px;box-sizing:border-box;overflow:hidden;position:relative;inset:auto;${extraStyle}">${sizedBody}</section>`
+    : `<div data-loom-slide="${escapeAttr(slideKey)}" data-slide="${escapeAttr(slideKey)}" data-loom-slide-root="1" data-loom-slide-wrapper="1" class="${escapeAttr(rootClass)}" style="width:${width}px;height:${height}px;box-sizing:border-box;overflow:hidden;position:relative;inset:auto;${extraStyle}">${sizedBody}</div>`;
   const hasStage = Boolean(deck.stageClassAttr || deck.stageStyleAttr);
   const stageClassAttr = deck.stageClassAttr ? ` class="${escapeAttr(deck.stageClassAttr)}"` : "";
   const stageStyle = deck.stageStyleAttr ? `${escapeAttr(deck.stageStyleAttr)};` : "";
@@ -391,11 +406,13 @@ export function buildSingleSlideDocument(
       display: block;
     }
     [data-loom-slide-stage],
+    [data-loom-slide-shell],
     [data-loom-slide-root] {
       width: ${width}px;
       height: ${height}px;
       box-sizing: border-box;
     }
+    [data-loom-slide-shell],
     [data-loom-slide-root] {
       position: relative !important;
       inset: auto !important;
@@ -405,8 +422,9 @@ export function buildSingleSlideDocument(
       pointer-events: auto !important;
       transform: none !important;
       transition: none !important;
+      box-shadow: none !important;
     }
-    :where([data-loom-slide-root]) {
+    :where([data-loom-slide-shell], [data-loom-slide-root]) {
       display: block;
     }
   </style>
@@ -450,25 +468,42 @@ export function extractSlideFromSingleDocument(
   let bodyHtml = containerEl.innerHTML.trim();
   let classAttr = previous.classAttr;
   let styleAttr = previous.styleAttr;
+  let loomSlideAttr = previous.loomSlideAttr;
 
-  if (rootEl && containerEl.children.length === 1 && rootEl.hasAttribute("data-loom-slide-root")) {
+  const extractCleanWrapperClass = (el: Element): string =>
+    (el.getAttribute("class") || "")
+      .split(/\s+/)
+      .filter((token) => token && !TRANSIENT_SLIDE_STATE_CLASSES.has(token))
+      .join(" ");
+
+  const extractCleanWrapperStyle = (el: Element): string =>
+    (el.getAttribute("style") || "")
+      .split(";")
+      .map((part) => part.trim())
+      .filter((part) => {
+        if (!part) return false;
+        const colon = part.indexOf(":");
+        if (colon < 0) return false;
+        const prop = part.slice(0, colon).trim().toLowerCase();
+        return !WRAPPER_STYLE_KEYS.has(prop);
+      })
+      .join("; ");
+
+  if (rootEl && containerEl.children.length === 1 && rootEl.hasAttribute("data-loom-slide-shell")) {
+    bodyHtml = rootEl.innerHTML.trim();
+    classAttr = extractCleanWrapperClass(rootEl);
+    styleAttr = extractCleanWrapperStyle(rootEl);
+    loomSlideAttr = rootEl.getAttribute("data-loom-slide")?.trim() || previous.loomSlideAttr;
+  } else if (
+    rootEl &&
+    containerEl.children.length === 1 &&
+    rootEl.hasAttribute("data-loom-slide-root")
+  ) {
     if (rootEl.hasAttribute("data-loom-slide-wrapper")) {
       bodyHtml = rootEl.innerHTML.trim();
-      classAttr = (rootEl.getAttribute("class") || "")
-        .split(/\s+/)
-        .filter((token) => token && !TRANSIENT_SLIDE_STATE_CLASSES.has(token))
-        .join(" ");
-      styleAttr = (rootEl.getAttribute("style") || "")
-        .split(";")
-        .map((part) => part.trim())
-        .filter((part) => {
-          if (!part) return false;
-          const colon = part.indexOf(":");
-          if (colon < 0) return false;
-          const prop = part.slice(0, colon).trim().toLowerCase();
-          return !WRAPPER_STYLE_KEYS.has(prop);
-        })
-        .join("; ");
+      classAttr = extractCleanWrapperClass(rootEl);
+      styleAttr = extractCleanWrapperStyle(rootEl);
+      loomSlideAttr = rootEl.getAttribute("data-loom-slide")?.trim() || previous.loomSlideAttr;
     } else {
       bodyHtml = rootEl.outerHTML.trim();
       classAttr = "";
@@ -483,6 +518,7 @@ export function extractSlideFromSingleDocument(
     classAttr,
     styleAttr,
     notes: previous.notes,
+    ...(loomSlideAttr ? { loomSlideAttr } : {}),
   };
 }
 
@@ -491,7 +527,7 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
     deck.slides.length > 0 ? deck.slides : [createBlankSlide(0, undefined, "", locale)];
   const { width, height } = getPresentationAspectRatio(deck.aspectRatio);
   const pages = safeSlides
-    .map((slide) => {
+    .map((slide, index) => {
       const sizedBody = resizeSlideBodyHtml(slide.bodyHtml, width, height);
       const hasRootWrapper = /data-loom-slide-root\s*=/.test(sizedBody);
       const cls = ["loom-print-slide", deck.stageClassAttr, slide.classAttr]
@@ -502,7 +538,8 @@ export function buildPrintableDeckHtml(deck: LoomPresentationDeck, locale?: stri
         : `<div data-loom-slide-root="1" class="h-full w-full">${sizedBody}</div>`;
       const combinedStyle = [deck.stageStyleAttr, slide.styleAttr].filter(Boolean).join("; ");
       const styleAttr = combinedStyle ? ` style="${escapeAttr(combinedStyle)}"` : "";
-      return `<section class="${escapeAttr(cls)}"${styleAttr}>${inner}</section>`;
+      const slideKey = slide.loomSlideAttr?.trim() || String(index + 1);
+      return `<section class="${escapeAttr(cls)}" data-loom-slide="${escapeAttr(slideKey)}" data-slide="${escapeAttr(slideKey)}"${styleAttr}>${inner}</section>`;
     })
     .join("\n");
 
@@ -592,7 +629,8 @@ export function serializePresentationDeck(
       const combinedStyle = [deck.stageStyleAttr, slide.styleAttr].filter(Boolean).join("; ");
       const styleAttr = combinedStyle ? ` style="${escapeAttr(combinedStyle)}"` : "";
       const notesAttr = slide.notes ? ` data-speaker-notes="${escapeAttr(slide.notes)}"` : "";
-      return `    <section class="${escapeAttr(cls)}" data-loom-slide="1" data-slide-id="${escapeAttr(slide.id)}" data-slide-title="${escapeAttr(slide.title)}"${notesAttr}${styleAttr}>
+      const slideKey = slide.loomSlideAttr?.trim() || String(index + 1);
+      return `    <section class="${escapeAttr(cls)}" data-loom-slide="${escapeAttr(slideKey)}" data-slide="${escapeAttr(slideKey)}" data-slide-id="${escapeAttr(slide.id)}" data-slide-title="${escapeAttr(slide.title)}"${notesAttr}${styleAttr}>
       ${content}
     </section>`;
     })

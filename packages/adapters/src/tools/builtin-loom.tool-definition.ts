@@ -244,7 +244,7 @@ export const loomTools: ConnectorTool[] = [
           type: "array",
           items: { type: "string" },
           description:
-            "Workspace paths, `personal-asset:<id>`, or `inspiration:gallery|web|brand:<id>`.",
+            "Workspace paths, `personal-asset:<id>`, or `inspiration:gallery|web|brand|dataviz|slides:<id>`.",
         },
         project_id: {
           type: "string",
@@ -1970,7 +1970,7 @@ export const loomTools: ConnectorTool[] = [
   {
     name: "loom_inspiration",
     description:
-      "Browse Inspiration Center (gallery/web/brand showcases, prompts, news & Daily Reports) and pin refs to canvas.",
+      "Browse Inspiration Center (gallery/web/brand/dataviz/slides showcases, prompts, news & Daily Reports) and pin refs to canvas.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1984,6 +1984,8 @@ export const loomTools: ConnectorTool[] = [
             "search_web",
             "get_web_facets",
             "search_brand",
+            "search_dataviz",
+            "search_slides",
             "read_news",
             "read_ai_digest",
             "list_daily_reports",
@@ -1992,6 +1994,12 @@ export const loomTools: ConnectorTool[] = [
             "manage_sources",
           ],
           description: "Action.",
+        },
+        mode: {
+          type: "string",
+          enum: ["search", "anchor_set"],
+          description:
+            "Slides mode: use 'anchor_set' with action='search_slides' to fetch 3 cohesive 8-9pt slides from the same aesthetic (Cover + KPI/Chart + Arch/Bento) to lock Deck DESIGN.md.",
         },
         q: { type: "string", description: "Keyword." },
         queries: {
@@ -2295,6 +2303,7 @@ export const loomTools: ConnectorTool[] = [
           type: "string",
           enum: [
             "inspect",
+            "draw_diagram",
             "draw_flowchart",
             "draw_mindmap",
             "add_elements",
@@ -2302,7 +2311,8 @@ export const loomTools: ConnectorTool[] = [
             "delete_elements",
             "clear",
           ],
-          description: "Whiteboard operation to execute.",
+          description:
+            "Whiteboard operation to execute. Prefer 'draw_diagram' for studio-grade multi-stage architectures, flows, and trees with supply lanes, multi-row corridor buses, and feedback loops.",
         },
         project_id: {
           type: "string",
@@ -2325,6 +2335,22 @@ export const loomTools: ConnectorTool[] = [
           type: "boolean",
           description:
             "If true, replaces existing whiteboard contents instead of appending (default false).",
+        },
+        diagram: {
+          type: "object",
+          description:
+            "For action='draw_diagram': unified structured diagram spec ({ type: 'architecture'|'flow'|'tree', direction?: 'LR'|'TD', title?, groups?: [{ id, title, variant?: 'stage'|'supply', row?: number }], nodes?: [{ id, group?, title, subtitle?, kind?: 'default'|'focus'|'decision'|'muted' }], edges?: [{ from, to, label?, style?: 'solid'|'dashed', emphasis?: 'spine'|'normal', role?: 'flow'|'supply'|'loop' }], root?: { title, subtitle?, children: [...] } }). Top-level groups/nodes/edges/root fields are also accepted directly.",
+        },
+        type: {
+          type: "string",
+          enum: ["architecture", "flow", "tree"],
+          description:
+            "For action='draw_diagram': diagram type when passing top-level fields instead of nested `diagram`.",
+        },
+        root: {
+          type: "object",
+          description:
+            "For action='draw_diagram' with type='tree': recursive tree root ({ title, subtitle?, children: [...] }).",
         },
         mermaid: {
           type: "string",
@@ -2468,6 +2494,42 @@ export const loomTools: ConnectorTool[] = [
         },
       },
       required: ["action"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_app_cli",
+    description:
+      "Run an authenticated local app CLI (Feishu lark-cli, DingTalk dws, Google Workspace gws) on the host to read docs, wikis, bitables, Drive files, calendars, or group messages, and send updates after user confirmation.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        app: {
+          type: "string",
+          enum: ["feishu", "dingtalk", "google-workspace"],
+          description: "Connected local app CLI ID.",
+        },
+        args: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 1,
+          maxItems: 64,
+          description:
+            "CLI arguments array passed directly without a shell (e.g. ['docs', '+fetch', '--doc', '<url>', '--doc-format', 'markdown']).",
+        },
+        confirm_write: {
+          type: "boolean",
+          description:
+            "Set true ONLY after the user explicitly confirmed an outbound message or write action.",
+        },
+        timeout_ms: {
+          type: "integer",
+          minimum: 1000,
+          maximum: 60000,
+          description: "Optional timeout in ms (default 25000).",
+        },
+      },
+      required: ["app", "args"],
       additionalProperties: false,
     },
   },

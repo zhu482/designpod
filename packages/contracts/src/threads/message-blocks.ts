@@ -133,8 +133,16 @@ export type AskAction = z.infer<typeof AskActionSchema>;
 
 export const AskAssetPickerSchema = z.object({
   enabled: z.boolean(),
-  sources: z.array(z.enum(["canvas", "library", "upload"])).min(1).max(3).optional(),
-  kinds: z.array(z.enum(["image", "video", "document", "all"])).min(1).max(4).optional(),
+  sources: z
+    .array(z.enum(["canvas", "library", "upload"]))
+    .min(1)
+    .max(3)
+    .optional(),
+  kinds: z
+    .array(z.enum(["image", "video", "document", "all"]))
+    .min(1)
+    .max(4)
+    .optional(),
   maxItems: z.number().int().min(1).max(8).optional(),
   label: z.string().max(120).optional(),
 });
@@ -233,6 +241,12 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     description: z.string(),
     logo: z.string().nullable(),
     status: z.enum(["pending", "connected"]),
+    connectMode: z
+      .enum(["remote_mcp_oauth", "remote_mcp_none", "remote_mcp_token", "local_cli"])
+      .optional(),
+    endpoint: z.string().nullable().optional(),
+    tokenHelpUrl: z.string().nullable().optional(),
+    cliAppId: z.string().nullable().optional(),
   }),
   z.object({
     kind: z.literal("connect"),

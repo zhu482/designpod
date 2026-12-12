@@ -160,6 +160,31 @@ export async function prepareImageForModel(
   return { data: encoded.data, mimeType: encoded.mimeType };
 }
 
+/**
+ * Normalizes reference images (especially `.webp` inspiration assets) into provider-universal
+ * PNG/JPEG (`<= maxEdge`) before passing them in `currentTurnImages` to sub-models.
+ * Some OpenAI-compatible/xAI vision gateways reject raw `image/webp` payloads.
+ */
+export async function normalizeReferenceImageForModel(
+  bytes: Uint8Array,
+  declaredMimeType: AttachmentImageMimeType,
+  maxEdge: number = DEFAULT_MULTI_IMAGE_MAX_EDGE,
+): Promise<{ data: Uint8Array; mimeType: AttachmentImageMimeType }> {
+  const format = detectImageMimeType(bytes) ?? declaredMimeType;
+  if (
+    process.env.VITEST ||
+    ((format === "image/jpeg" || format === "image/png") &&
+      bytes.byteLength <= MODEL_IMAGE_MAX_RAW_BYTES)
+  ) {
+    return { data: bytes, mimeType: format };
+  }
+  const encoded = await encodeForModel(bytes, format, maxEdge);
+  if (!encoded) {
+    return { data: bytes, mimeType: format };
+  }
+  return { data: new Uint8Array(encoded.data), mimeType: encoded.mimeType };
+}
+
 async function encodeForModel(
   bytes: Uint8Array,
   format: string,

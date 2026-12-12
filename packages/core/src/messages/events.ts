@@ -433,6 +433,7 @@ const LOOM_WEB_TOOLS = new Set([
   "loom_inspiration",
 ]);
 const LOOM_WORKFLOW_TOOLS = new Set([
+  "loom_app_cli",
   "loom_list_workflows",
   "loom_save_workflow",
   "loom_run_workflow",
@@ -650,6 +651,7 @@ const LOOM_BASE_LABELS: Readonly<Record<string, string>> = {
   loom_import_figma: "导入 Figma 设计稿",
   loom_notification: "消息渠道",
   loom_habits: "审美习惯",
+  loom_app_cli: "本地应用 CLI",
 };
 
 /**
@@ -686,6 +688,13 @@ export function formatLoomToolStepLabel(
     if (lower === "loom_export_artifact") {
       const format = readLoomArgString(args, "format")?.toUpperCase();
       if (format) return `导出交付产物 · ${format}`;
+    }
+    if (lower === "loom_app_cli") {
+      const app = readLoomArgString(args, "app")?.toLowerCase();
+      if (app === "feishu") return "调用飞书 CLI";
+      if (app === "dingtalk") return "调用钉钉 CLI";
+      if (app === "google-workspace") return "调用 Google Workspace CLI";
+      return "调用本地应用 CLI";
     }
     return base;
   }

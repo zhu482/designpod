@@ -29,5 +29,6 @@ export function classifyImportableFile(
 ): SyncableModality | null {
   const kind = classifyImportableCanvasFile(mimeType, fileName);
   if (kind === "pdf") return "text";
+  if (kind === "figma") return null;
   return kind;
 }

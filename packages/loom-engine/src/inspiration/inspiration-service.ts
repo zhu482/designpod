@@ -35,7 +35,12 @@ import type {
   WebInspirationResponse,
 } from "@loom/contracts/inspiration";
 import { isDailyReportKind } from "@loom/contracts/inspiration";
-import { isLoomVisualGalleryEnabled, resolveBrandInspirationMirrorBase } from "../cloud-mirror.js";
+import {
+  isLoomVisualGalleryEnabled,
+  resolveBrandInspirationMirrorBase,
+  resolveDatavizInspirationMirrorBase,
+  resolveSlidesInspirationMirrorBase,
+} from "../cloud-mirror.js";
 import { PromptGalleryCollector } from "./collector.js";
 import { isValidReportDate } from "./daily-report/report.js";
 import { DailyReportService } from "./daily-report/service.js";
@@ -68,7 +73,13 @@ import {
   PURPOSE_TO_JIMENG_SCENE,
 } from "./taxonomy.js";
 import { ThumbProxy } from "./thumb-proxy.js";
-import { BRAND_INSPIRATION_CATEGORIES, WebInspirationService } from "./web-inspiration-service.js";
+import {
+  BRAND_INSPIRATION_CATEGORIES,
+  DATAVIZ_INSPIRATION_CATEGORIES,
+  SLIDES_INSPIRATION_CATEGORIES,
+  SLIDES_INSPIRATION_STYLES,
+  WebInspirationService,
+} from "./web-inspiration-service.js";
 
 const ORIGINAL_IMAGE_MIMES = [
   "image/png",
@@ -160,6 +171,8 @@ export class LoomInspirationService {
   readonly dailyReport: DailyReportService;
   readonly webInspiration: WebInspirationService;
   readonly brandInspiration: WebInspirationService;
+  readonly datavizInspiration: WebInspirationService;
+  readonly slidesInspiration: WebInspirationService;
   #seedChecked = false;
   readonly #resourcesDir: string | null;
   private jimengSceneRefreshedAt = new Map<string, number>();
@@ -213,6 +226,29 @@ export class LoomInspirationService {
         mirrorBaseResolver: resolveBrandInspirationMirrorBase,
         canonicalFullSiteCategories: [],
         canonicalModuleCategories: BRAND_INSPIRATION_CATEGORIES,
+        disableInlineFallback: true,
+      },
+    );
+    this.datavizInspiration = new WebInspirationService(
+      path.join(this.inspirationDir, "dataviz-inspiration"),
+      {
+        fileName: "dataviz-inspiration.json",
+        imageApiPrefix: "/api/loom/inspiration/dataviz/image",
+        mirrorBaseResolver: resolveDatavizInspirationMirrorBase,
+        canonicalFullSiteCategories: [],
+        canonicalModuleCategories: DATAVIZ_INSPIRATION_CATEGORIES,
+        disableInlineFallback: true,
+      },
+    );
+    this.slidesInspiration = new WebInspirationService(
+      path.join(this.inspirationDir, "slides-inspiration"),
+      {
+        fileName: "slides-inspiration.json",
+        imageApiPrefix: "/api/loom/inspiration/slides/image",
+        mirrorBaseResolver: resolveSlidesInspirationMirrorBase,
+        canonicalFullSiteCategories: [],
+        canonicalModuleCategories: SLIDES_INSPIRATION_CATEGORIES,
+        canonicalStyles: SLIDES_INSPIRATION_STYLES,
         disableInlineFallback: true,
       },
     );
@@ -685,5 +721,156 @@ export class LoomInspirationService {
     filename: string,
   ): Promise<{ contentType: string; body: Buffer } | null> {
     return this.brandInspiration.getImage(filename);
+  }
+
+  searchDatavizInspiration(
+    input: WebInspirationQueryInput = {},
+    options?: { diversify?: boolean; locale?: string | null },
+  ): WebInspirationResponse {
+    return this.datavizInspiration.search(input, options);
+  }
+
+  getDatavizInspirationItem(id: string) {
+    return this.datavizInspiration.getItemById(id);
+  }
+
+  refreshDatavizInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return this.datavizInspiration.refresh(input);
+  }
+
+  getDatavizInspirationImage(
+    filename: string,
+  ): Promise<{ contentType: string; body: Buffer } | null> {
+    return this.datavizInspiration.getImage(filename);
+  }
+
+  searchSlidesInspiration(
+    input: WebInspirationQueryInput = {},
+    options?: { diversify?: boolean; locale?: string | null },
+  ): WebInspirationResponse {
+    return this.slidesInspiration.search(input, options);
+  }
+
+  getSlidesInspirationItem(id: string) {
+    return this.slidesInspiration.getItemById(id);
+  }
+
+  refreshSlidesInspiration(input: WebInspirationQueryInput = {}): Promise<WebInspirationResponse> {
+    return this.slidesInspiration.refresh(input);
+  }
+
+  getSlidesInspirationImage(
+    filename: string,
+  ): Promise<{ contentType: string; body: Buffer } | null> {
+    return this.slidesInspiration.getImage(filename);
+  }
+
+  /**
+   * Pick a cohesive 3-slide Deck Style Anchor Set from the SAME design aesthetic & polarity:
+   * Anchor 1 (Cover/Section) + Anchor 2 (Metrics/Chart) + Anchor 3 (Architecture/Bento/Case).
+   * AI inspects all 3 anchors in one tool turn to lock a consistent deck-level DESIGN.md.
+   */
+  pickSlidesAnchorSet(input: {
+    readonly style?: string | undefined;
+    readonly tone?: "light" | "dark" | "all" | undefined;
+    readonly q?: string | undefined;
+    readonly seed?: number | undefined;
+  }): {
+    readonly aesthetic: string;
+    readonly tone: "light" | "dark" | "all";
+    readonly totalInAesthetic: number;
+    readonly items: ReturnType<WebInspirationService["search"]>["items"];
+  } {
+    const aliasMap: Record<string, string> = {
+      "swiss-international": "国际瑞士网格",
+      swiss: "国际瑞士网格",
+      "swiss international": "国际瑞士网格",
+      "contemporary-editorial": "当代编辑社论",
+      editorial: "当代编辑社论",
+      "contemporary editorial": "当代编辑社论",
+      "keynote-minimal": "科技发布会",
+      keynote: "科技发布会",
+      "keynote minimal": "科技发布会",
+      "technical-schematic": "工程蓝图",
+      technical: "工程蓝图",
+      schematic: "工程蓝图",
+      "technical schematic": "工程蓝图",
+      "bold-brand": "先锋品牌视觉",
+      bold: "先锋品牌视觉",
+      "bold brand": "先锋品牌视觉",
+      "quiet-luxury": "静奢画册",
+      luxury: "静奢画册",
+      "quiet luxury": "静奢画册",
+    };
+    const rawStyle = input.style?.trim() ?? "";
+    let resolvedStyle =
+      SLIDES_INSPIRATION_STYLES.find((s) => s === rawStyle) ?? aliasMap[rawStyle.toLowerCase()];
+    if (!resolvedStyle && input.q) {
+      const qLow = input.q.toLowerCase();
+      if (/工程|架构|蓝图|研发|系统|sdk|infra|blueprint|schematic/.test(qLow)) {
+        resolvedStyle = "工程蓝图";
+      } else if (/奢|高端|画册|建筑|美妆|地产|艺术|luxury|minimalist/.test(qLow)) {
+        resolvedStyle = "静奢画册";
+      } else if (/杂志|编辑|人文|咨询|研报|年报|editorial|report/.test(qLow)) {
+        resolvedStyle = "当代编辑社论";
+      } else if (/品牌|创意|营销|潮|撞色|brand|campaign|studio/.test(qLow)) {
+        resolvedStyle = "先锋品牌视觉";
+      } else if (/发布|路演|ai|科技|产品|keynote|launch|pitch/.test(qLow)) {
+        resolvedStyle = "科技发布会";
+      }
+    }
+    if (!resolvedStyle) {
+      resolvedStyle = "国际瑞士网格";
+    }
+    const tone = input.tone === "light" || input.tone === "dark" ? input.tone : "all";
+
+    const poolRes = this.slidesInspiration.search(
+      {
+        style: resolvedStyle,
+        ...(tone !== "all" ? { tone } : {}),
+        limit: 160,
+        ...(input.seed !== undefined ? { sort: "random" as const, seed: input.seed } : {}),
+      },
+      { diversify: true },
+    );
+    const pool = poolRes.items;
+    const scoreOf = (it: (typeof pool)[number]): number => {
+      const tax = it.taxonomy as { aestheticScore?: number } | undefined;
+      return typeof tax?.aestheticScore === "number" ? tax.aestheticScore : 7;
+    };
+    // Prefer 8-9pt top picks for Deck DESIGN.md anchors, falling back to 7pt if sparse
+    const ranked = [...pool].sort((a, b) => scoreOf(b) - scoreOf(a));
+    const topPool = ranked.filter((it) => scoreOf(it) >= 8);
+    const primaryPool = topPool.length >= 3 ? topPool : ranked;
+
+    const slotGroups: ReadonlyArray<readonly string[]> = [
+      ["封面 / 章节过渡", "观点宣言 / 结尾"],
+      ["核心指标 / KPI", "数据图表", "对比 / 矩阵"],
+      ["架构 / 流程拆解", "要点 / Bento 卡片", "产品 / 案例展示", "路线图 / 时间轴"],
+    ];
+    const picked: Array<(typeof pool)[number]> = [];
+    const usedIds = new Set<string>();
+    for (const roles of slotGroups) {
+      const match =
+        primaryPool.find((it) => !usedIds.has(it.id) && roles.includes(it.category)) ??
+        ranked.find((it) => !usedIds.has(it.id) && roles.includes(it.category));
+      if (match) {
+        picked.push(match);
+        usedIds.add(match.id);
+      }
+    }
+    for (const it of primaryPool) {
+      if (picked.length >= 3) break;
+      if (!usedIds.has(it.id)) {
+        picked.push(it);
+        usedIds.add(it.id);
+      }
+    }
+    return {
+      aesthetic: resolvedStyle,
+      tone,
+      totalInAesthetic: poolRes.total,
+      items: picked,
+    };
   }
 }

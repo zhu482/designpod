@@ -1,13 +1,7 @@
 // @vitest-environment jsdom
-import {
-  INSPIRATION_DRAG_MIME,
-  INSPIRATION_DROP_EVENT,
-  type InspirationCanvasDragPayload,
-} from "@loom/contracts";
-import type {
-  DesignSystemAsset,
-  DesignSystemAssetSummary,
-} from "@loom/contracts/design-system";
+import type { InspirationCanvasDragPayload } from "@loom/contracts";
+import { INSPIRATION_DRAG_MIME, INSPIRATION_DROP_EVENT } from "@loom/contracts";
+import type { DesignSystemAsset, DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type { WebInspirationResponse } from "@loom/contracts/inspiration";
 import { act, StrictMode } from "react";
 import type { Root } from "react-dom/client";
@@ -21,10 +15,7 @@ vi.mock("./whiteboard", () => ({
   renderWhiteboardEnvelopeFallbackDataUrl: () => null,
 }));
 
-import {
-  distributeMasonryColumns,
-  registerInspirationDropListener,
-} from "./InspirationDrawerTab";
+import { distributeMasonryColumns, registerInspirationDropListener } from "./InspirationDrawerTab";
 import { ProjectFilesDrawer } from "./ProjectFilesDrawer";
 import type { LoomCanvasBackend } from "./types";
 
@@ -199,8 +190,7 @@ function createMockBackend(overrides: Partial<LoomCanvasBackend> = {}): LoomCanv
       relPath: "assets/insp-1.webp",
       src: "/api/loom/files/agent/agent-1/assets/insp-1.webp",
     })),
-    resolveInspirationImageUrl: (raw) =>
-      raw ? `/proxy?u=${encodeURIComponent(raw)}` : "",
+    resolveInspirationImageUrl: (raw) => (raw ? `/proxy?u=${encodeURIComponent(raw)}` : ""),
     resolveInspirationVideoUrl: (raw) => (raw ? `/video?u=${encodeURIComponent(raw)}` : undefined),
     ...overrides,
   };
@@ -261,9 +251,7 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
     expect(container.querySelector('[data-testid="inspiration-channel-visual"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="inspiration-channel-web"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="inspiration-channel-brand"]')).not.toBeNull();
-    expect(
-      container.querySelector('[data-testid="inspiration-channel-design-system"]'),
-    ).toBeNull();
+    expect(container.querySelector('[data-testid="inspiration-channel-design-system"]')).toBeNull();
 
     const openFullBtn = container.querySelector(
       'button[title="打开完整灵感库"]',
@@ -432,9 +420,9 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
       await act(async () => {
         scopeBtn.click();
       });
-      const sectionChip = Array.from(
-        document.body.querySelectorAll(".loom-insp-filter-chip"),
-      ).find((el) => el.textContent?.includes("页面区块")) as HTMLButtonElement;
+      const sectionChip = Array.from(document.body.querySelectorAll(".loom-insp-filter-chip")).find(
+        (el) => el.textContent?.includes("页面区块"),
+      ) as HTMLButtonElement;
       expect(sectionChip).not.toBeNull();
       await act(async () => {
         sectionChip.click();
@@ -608,8 +596,8 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
       act(() => {
         purposeTrigger.click();
       });
-      const chip = Array.from(document.body.querySelectorAll(".loom-insp-filter-chip")).find(
-        (el) => el.textContent?.includes("场景·空间"),
+      const chip = Array.from(document.body.querySelectorAll(".loom-insp-filter-chip")).find((el) =>
+        el.textContent?.includes("场景·空间"),
       ) as HTMLButtonElement | undefined;
       expect(chip).toBeDefined();
       await act(async () => {
@@ -902,5 +890,130 @@ describe("ProjectFilesDrawer + InspirationDrawerTab", () => {
       globalThis.fetch = originalFetch;
       vi.useRealTimers();
     }
+  });
+
+  it("merges charts & diagrams under the 演示 channel in the canvas drawer", async () => {
+    const searchSlidesInspiration = vi.fn(
+      async (): Promise<WebInspirationResponse> => ({
+        items: [
+          {
+            id: "slide-1",
+            title: "Executive Summary Deck",
+            thumbnailUrl: "https://example.com/slide-1.webp",
+            scope: "module",
+            carrier: "screenshot",
+            liveUrl: "https://example.com/slide-1",
+            category: "封面 / 章节过渡",
+            styles: ["国际瑞士网格"],
+            tags: ["deck"],
+            sourceId: "slides",
+            sourceName: "Slides",
+            fetchedAt: 1,
+          },
+        ],
+        total: 1,
+        scopeCounts: { all: 1, fullSite: 0, module: 1 },
+        carrierCounts: { all: 1, livePage: 0, screenshot: 1 },
+        fullSiteCategories: [],
+        moduleCategories: [{ value: "封面 / 章节过渡", count: 1 }],
+        styles: [{ value: "国际瑞士网格", count: 1 }],
+        sources: [],
+        updatedAt: null,
+        refreshing: false,
+      }),
+    );
+    const searchDatavizInspiration = vi.fn(
+      async (): Promise<WebInspirationResponse> => ({
+        items: [
+          {
+            id: "dv-1",
+            title: "Cloud System Architecture",
+            thumbnailUrl: "https://example.com/dv-1.webp",
+            scope: "module",
+            carrier: "screenshot",
+            liveUrl: "https://example.com/dv-1",
+            category: "架构与流程图",
+            styles: ["极简克制"],
+            tags: ["diagram"],
+            sourceId: "dataviz",
+            sourceName: "Dataviz",
+            fetchedAt: 1,
+          },
+        ],
+        total: 1,
+        scopeCounts: { all: 1, fullSite: 0, module: 1 },
+        carrierCounts: { all: 1, livePage: 0, screenshot: 1 },
+        fullSiteCategories: [],
+        moduleCategories: [{ value: "架构与流程图", count: 1 }],
+        styles: [{ value: "极简克制", count: 1 }],
+        sources: [],
+        updatedAt: null,
+        refreshing: false,
+      }),
+    );
+    const backend = createMockBackend({
+      searchSlidesInspiration,
+      searchDatavizInspiration,
+    });
+
+    await act(async () => {
+      root.render(
+        <ProjectFilesDrawer
+          open
+          agentId="agent-1"
+          projectId="default"
+          locale="zh-CN"
+          backend={backend}
+          width={320}
+          onWidthChange={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+    await flushMicrotasks();
+
+    const inspTabBtn = Array.from(
+      container.querySelectorAll('.loom-assets-seg-tabs [role="tab"]'),
+    ).find((el) => el.textContent?.trim() === "灵感") as HTMLButtonElement;
+    await act(async () => {
+      inspTabBtn.click();
+    });
+    await flushMicrotasks();
+
+    expect(container.querySelector('[data-testid="inspiration-channel-dataviz"]')).toBeNull();
+    const slidesTabBtn = container.querySelector(
+      '[data-testid="inspiration-channel-slides"]',
+    ) as HTMLButtonElement;
+    expect(slidesTabBtn).not.toBeNull();
+    expect(slidesTabBtn.textContent?.trim()).toBe("演示");
+
+    await act(async () => {
+      slidesTabBtn.click();
+    });
+    await flushMicrotasks();
+
+    expect(searchSlidesInspiration).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Executive Summary Deck");
+
+    const scopeBtn = container.querySelector(
+      '[data-testid="inspiration-filter-slides-scope"]',
+    ) as HTMLButtonElement;
+    expect(scopeBtn).not.toBeNull();
+    await act(async () => {
+      scopeBtn.click();
+    });
+    await flushMicrotasks();
+
+    const datavizOpt = Array.from(document.body.querySelectorAll("button")).find((btn) =>
+      btn.textContent?.includes("图表与架构图"),
+    );
+    expect(datavizOpt).toBeDefined();
+    await act(async () => {
+      datavizOpt?.click();
+    });
+    await flushMicrotasks();
+
+    expect(searchDatavizInspiration).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Cloud System Architecture");
   });
 });

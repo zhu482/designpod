@@ -116,15 +116,19 @@ export async function loadInspirationItemImageBytes(
   inspirationService: LoomInspirationService,
   item: {
     readonly id?: string;
+    readonly imagePath?: string | null | undefined;
     readonly thumbnailUrl?: string | null | undefined;
     readonly imageUrl?: string | null | undefined;
     readonly fallbackUrl?: string | null | undefined;
-    readonly kind: "gallery" | "web" | "brand";
+    readonly kind: "gallery" | "web" | "brand" | "dataviz" | "slides";
   },
 ): Promise<Uint8Array | undefined> {
+  const resolveLocalFilename = (): string | undefined =>
+    extractLastPathSegment(item.imagePath ?? undefined) ??
+    extractLastPathSegment(item.thumbnailUrl ?? undefined);
   try {
     if (item.kind === "web") {
-      const filename = extractLastPathSegment(item.thumbnailUrl ?? undefined);
+      const filename = resolveLocalFilename();
       if (filename) {
         const res = await withTimeout(
           inspirationService.getWebInspirationImage(filename),
@@ -137,10 +141,36 @@ export async function loadInspirationItemImageBytes(
     }
 
     if (item.kind === "brand") {
-      const filename = extractLastPathSegment(item.thumbnailUrl ?? undefined);
+      const filename = resolveLocalFilename();
       if (filename) {
         const res = await withTimeout(
           inspirationService.getBrandInspirationImage(filename),
+          DEFAULT_FETCH_TIMEOUT_MS,
+        );
+        if (res?.body && res.body.byteLength > 0 && res.body.byteLength <= MAX_PREVIEW_BYTES) {
+          return new Uint8Array(res.body);
+        }
+      }
+    }
+
+    if (item.kind === "dataviz") {
+      const filename = resolveLocalFilename();
+      if (filename) {
+        const res = await withTimeout(
+          inspirationService.getDatavizInspirationImage(filename),
+          DEFAULT_FETCH_TIMEOUT_MS,
+        );
+        if (res?.body && res.body.byteLength > 0 && res.body.byteLength <= MAX_PREVIEW_BYTES) {
+          return new Uint8Array(res.body);
+        }
+      }
+    }
+
+    if (item.kind === "slides") {
+      const filename = resolveLocalFilename();
+      if (filename) {
+        const res = await withTimeout(
+          inspirationService.getSlidesInspirationImage(filename),
           DEFAULT_FETCH_TIMEOUT_MS,
         );
         if (res?.body && res.body.byteLength > 0 && res.body.byteLength <= MAX_PREVIEW_BYTES) {

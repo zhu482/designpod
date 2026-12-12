@@ -104,6 +104,7 @@ async function runGrokZeroToolOneShot(input: {
   env: Record<string, string>;
   signal: AbortSignal;
   onDelta?: (delta: string) => void;
+  onActivity?: () => void;
 }): Promise<string> {
   input.signal.throwIfAborted();
   const tempDir = await mkdtemp(join(tmpdir(), "odb-grok-oneshot-"));
@@ -181,6 +182,7 @@ async function runGrokZeroToolOneShot(input: {
           return;
         }
         if (parsed.type === "stream_event" && parsed.event && typeof parsed.event === "object") {
+          input.onActivity?.();
           const ev = parsed.event as {
             type?: unknown;
             delta?: { type?: unknown; text?: unknown };

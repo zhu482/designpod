@@ -2,19 +2,18 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as readline from "node:readline";
+import type {
+  DesignSystemColorHue,
+  DesignSystemFontStyle,
+  DesignSystemTone,
+} from "@loom/contracts/design-system-filters";
 import {
-  type DesignSystemColorHue,
-  type DesignSystemFontStyle,
-  type DesignSystemTone,
   EMPTY_DESIGN_SYSTEM_FILTERS,
   matchesDesignSystemFilters,
 } from "@loom/contracts/design-system-filters";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
-import {
-  openLibraryAsset,
-  searchLibraryAssets,
-  type SearchableLibraryAssetKind,
-} from "./agent-tools/library-assets.js";
+import type { SearchableLibraryAssetKind } from "./agent-tools/library-assets.js";
+import { openLibraryAsset, searchLibraryAssets } from "./agent-tools/library-assets.js";
 import { sanitizeLoomSegment } from "./atomic-fs.js";
 import { applyQueuedOp, LoomCanvasStore } from "./canvas-store.js";
 import { isLoomVisualGalleryEnabled } from "./cloud-mirror.js";
@@ -164,7 +163,10 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        project_id: { type: "string", description: "Canvas project ID (defaults to active project)." },
+        project_id: {
+          type: "string",
+          description: "Canvas project ID (defaults to active project).",
+        },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
       additionalProperties: false,
@@ -204,10 +206,19 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
       type: "object",
       properties: {
         title: { type: "string", description: "Card display title." },
-        kind: { type: "string", description: "Card kind (e.g. note, table, webpage, presentation)." },
+        kind: {
+          type: "string",
+          description: "Card kind (e.g. note, table, webpage, presentation).",
+        },
         content: { type: "string", description: "Inline text or Markdown content for the card." },
-        file_path: { type: "string", description: "Optional workspace-relative file path linked to the card." },
-        project_id: { type: "string", description: "Target canvas project ID (defaults to active project)." },
+        file_path: {
+          type: "string",
+          description: "Optional workspace-relative file path linked to the card.",
+        },
+        project_id: {
+          type: "string",
+          description: "Target canvas project ID (defaults to active project).",
+        },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
       required: ["title"],
@@ -228,10 +239,18 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
           items: { type: "string" },
           description: "Filter by exact tag names.",
         },
-        kind: { type: "string", description: "Filter by asset kind (e.g. image, video, text, webpage)." },
+        kind: {
+          type: "string",
+          description: "Filter by asset kind (e.g. image, video, text, webpage).",
+        },
         folder_id: { type: "string", description: "Optional folder ID filter (or 'root')." },
         space_id: { type: "string", description: "Optional shared space ID filter." },
-        limit: { type: "integer", minimum: 1, maximum: 20, description: "Maximum number of hits (1-20)." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 20,
+          description: "Maximum number of hits (1-20).",
+        },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
       additionalProperties: false,
@@ -244,7 +263,10 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        asset_id: { type: "string", description: "Target asset ID returned by loom_library_search." },
+        asset_id: {
+          type: "string",
+          description: "Target asset ID returned by loom_library_search.",
+        },
         stage_to_workspace: {
           type: "boolean",
           description: "Copy the asset file into the Loom workspace (default true).",
@@ -301,7 +323,12 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum tasks to return (1-50)." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 50,
+          description: "Maximum tasks to return (1-50).",
+        },
         agent_id: { type: "string", description: "Target assistant agent ID." },
       },
       additionalProperties: false,
@@ -408,15 +435,24 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
   },
   {
     name: "loom_inspiration_search",
-    description: "Search Loom's curated visual Inspiration Gallery for style and prompt references.",
+    description:
+      "Search Loom's curated visual Inspiration Gallery for style and prompt references.",
     inputSchema: {
       type: "object",
       properties: {
         q: { type: "string", description: "Style, subject, or aesthetic search query." },
         purpose: { type: "string", description: "Optional usage/purpose bucket filter." },
         style: { type: "string", description: "Optional visual style bucket filter." },
-        aspect: { type: "string", description: "Optional aspect ratio filter (e.g. 16:9, 3:4, 1:1)." },
-        limit: { type: "integer", minimum: 1, maximum: 30, description: "Maximum results to return (1-30)." },
+        aspect: {
+          type: "string",
+          description: "Optional aspect ratio filter (e.g. 16:9, 3:4, 1:1).",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 30,
+          description: "Maximum results to return (1-30).",
+        },
       },
       additionalProperties: false,
     },
@@ -429,27 +465,49 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
       type: "object",
       properties: {
         q: { type: "string", description: "Search keyword (Chinese or English)." },
-        platform: { type: "string", enum: ["all", "web", "mobile"], description: "Platform filter." },
+        platform: {
+          type: "string",
+          enum: ["all", "web", "mobile"],
+          description: "Platform filter.",
+        },
         web_scope: {
           type: "string",
           enum: ["all", "full-site", "section", "b-end"],
           description: "Page scope bucket filter.",
         },
-        tone: { type: "string", enum: ["all", "light", "dark"], description: "Theme polarity filter." },
+        tone: {
+          type: "string",
+          enum: ["all", "light", "dark"],
+          description: "Theme polarity filter.",
+        },
         industry: { type: "string", description: "Industry filter." },
         category: { type: "string", description: "Web category filter." },
         style: { type: "string", description: "Visual style filter." },
-        scope: { type: "string", enum: ["all", "full-site", "module"], description: "Scope filter." },
-        carrier: { type: "string", enum: ["all", "live-page", "screenshot"], description: "Carrier filter." },
+        scope: {
+          type: "string",
+          enum: ["all", "full-site", "module"],
+          description: "Scope filter.",
+        },
+        carrier: {
+          type: "string",
+          enum: ["all", "live-page", "screenshot"],
+          description: "Carrier filter.",
+        },
         sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
-        limit: { type: "integer", minimum: 1, maximum: 40, description: "Maximum results (1-40, default 12)." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 40,
+          description: "Maximum results (1-40, default 12).",
+        },
       },
       additionalProperties: false,
     },
   },
   {
     name: "loom_inspiration_brand_search",
-    description: "Search Loom's curated Brand Identity & VI showcase library by keyword, category, and style.",
+    description:
+      "Search Loom's curated Brand Identity & VI showcase library by keyword, category, and style.",
     inputSchema: {
       type: "object",
       properties: {
@@ -457,7 +515,86 @@ const LOOM_MCP_TOOLS: LoomMcpToolDefinition[] = [
         category: { type: "string", description: "Brand category filter." },
         style: { type: "string", description: "Visual style filter." },
         sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
-        limit: { type: "integer", minimum: 1, maximum: 40, description: "Maximum results (1-40, default 12)." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 40,
+          description: "Maximum results (1-40, default 12).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_inspiration_dataviz_search",
+    description:
+      "Search Loom's curated Data Visualization, Charts, KPI Cards & Architecture Diagrams library by keyword, category, tone, and style.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: {
+          type: "string",
+          description:
+            "Search keyword (Chinese or English, e.g. 折线图, KPI, sankey, workflow diagram).",
+        },
+        tone: {
+          type: "string",
+          enum: ["all", "light", "dark"],
+          description: "Theme polarity filter.",
+        },
+        category: { type: "string", description: "Chart or diagram category filter." },
+        style: { type: "string", description: "Visual style filter." },
+        sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 40,
+          description: "Maximum results (1-40, default 12).",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "loom_inspiration_slides_search",
+    description:
+      "Search Loom's curated 16:9 PPT Single-Slide Inspiration library (9 slide roles x 6 design aesthetics) or fetch a 3-slide same-aesthetic anchor_set to lock a deck-level DESIGN.md.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: {
+          type: "string",
+          description:
+            "Search keyword (Chinese or English, e.g. 封面, KPI, 架构图, bento, roadmap).",
+        },
+        mode: {
+          type: "string",
+          enum: ["search", "anchor_set"],
+          description:
+            "Use 'anchor_set' to fetch 3 cohesive 8-9pt slides from the same aesthetic (Cover + KPI/Chart + Arch/Bento).",
+        },
+        tone: {
+          type: "string",
+          enum: ["all", "light", "dark"],
+          description: "Theme polarity filter.",
+        },
+        category: {
+          type: "string",
+          description:
+            "Slide role filter (9 roles, e.g. 封面 / 章节过渡, 核心指标 / KPI, 架构 / 流程拆解).",
+        },
+        style: {
+          type: "string",
+          description:
+            "Deck aesthetic filter (6 aesthetics: 国际瑞士网格, 当代编辑社论, 科技发布会, 工程蓝图, 先锋品牌视觉, 静奢画册).",
+        },
+        sort: { type: "string", enum: ["latest", "random"], description: "Sort order." },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: 40,
+          description: "Maximum results (1-40, default 12).",
+        },
       },
       additionalProperties: false,
     },
@@ -486,7 +623,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
     return dir;
   });
 
-  const cipher = createCipher(process.env.OPENDESIGNBOT_ENCRYPTION_KEY ?? process.env.LOOM_ENCRYPTION_KEY ?? "");
+  const cipher = createCipher(
+    process.env.OPENDESIGNBOT_ENCRYPTION_KEY ?? process.env.LOOM_ENCRYPTION_KEY ?? "",
+  );
   const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore);
   let mediaInitPromise: Promise<void> | null = null;
   const ensureMediaReady = () => {
@@ -497,7 +636,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
   let assetStore: LoomPersonalAssetStore | null = null;
   const getAssetStore = () => {
     if (!assetStore) {
-      assetStore = new LoomPersonalAssetStore(join(engineDataRoot, "personal-assets", defaultSpaceKey));
+      assetStore = new LoomPersonalAssetStore(
+        join(engineDataRoot, "personal-assets", defaultSpaceKey),
+      );
     }
     return assetStore;
   };
@@ -513,7 +654,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
   let designSystemStore: LoomDesignSystemStore | null = null;
   const getDesignSystemStore = () => {
     if (!designSystemStore) {
-      designSystemStore = new LoomDesignSystemStore(join(engineDataRoot, "design-systems", defaultSpaceKey));
+      designSystemStore = new LoomDesignSystemStore(
+        join(engineDataRoot, "design-systems", defaultSpaceKey),
+      );
     }
     return designSystemStore;
   };
@@ -605,7 +748,12 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
           const content = typeof args.content === "string" ? args.content : "";
           const op: LoomCanvasRecord =
             kind === "table"
-              ? { type: "add-table", title, ...(content ? { text: content } : {}), ...(filePath ? { file: filePath } : {}) }
+              ? {
+                  type: "add-table",
+                  title,
+                  ...(content ? { text: content } : {}),
+                  ...(filePath ? { file: filePath } : {}),
+                }
               : kind === "webpage" || kind === "presentation"
                 ? {
                     type: "add-page",
@@ -646,7 +794,9 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               ...(Array.isArray(args.tags)
                 ? { tags: args.tags.filter((t): t is string => typeof t === "string") }
                 : {}),
-              ...(typeof args.kind === "string" ? { kind: args.kind as SearchableLibraryAssetKind } : {}),
+              ...(typeof args.kind === "string"
+                ? { kind: args.kind as SearchableLibraryAssetKind }
+                : {}),
               ...(cleanStr(args.folder_id) ? { folder_id: cleanStr(args.folder_id) } : {}),
               ...(cleanStr(args.space_id) ? { space_id: cleanStr(args.space_id) } : {}),
               ...(typeof args.limit === "number" ? { limit: args.limit } : {}),
@@ -720,7 +870,10 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
                   locale,
                 )
               : saved;
-          return okResult({ ok: true, asset: { id: finalAsset.id, name: finalAsset.name, kind: finalAsset.kind } });
+          return okResult({
+            ok: true,
+            asset: { id: finalAsset.id, name: finalAsset.name, kind: finalAsset.kind },
+          });
         }
         case "loom_media_list_models": {
           await ensureMediaReady();
@@ -742,15 +895,21 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             defaultMusicModel: config.defaultMusicModel ?? null,
             imageModels:
               surface === "all" || surface === "image"
-                ? catalog.image.filter((m) => isReady(m.provider)).map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
+                ? catalog.image
+                    .filter((m) => isReady(m.provider))
+                    .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
                 : [],
             videoModels:
               surface === "all" || surface === "video"
-                ? catalog.video.filter((m) => isReady(m.provider)).map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
+                ? catalog.video
+                    .filter((m) => isReady(m.provider))
+                    .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
                 : [],
             musicModels:
               surface === "all" || surface === "music"
-                ? (catalog.music ?? []).filter((m) => isReady(m.provider)).map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
+                ? (catalog.music ?? [])
+                    .filter((m) => isReady(m.provider))
+                    .map((m) => ({ id: m.id, label: m.label, provider: m.provider }))
                 : [],
           });
         }
@@ -764,7 +923,11 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
             typeof args.limit === "number" && Number.isFinite(args.limit)
               ? Math.max(1, Math.min(50, Math.trunc(args.limit)))
               : 20;
-          return okResult({ ok: true, total: listed.tasks.length, tasks: listed.tasks.slice(0, limit) });
+          return okResult({
+            ok: true,
+            total: listed.tasks.length,
+            tasks: listed.tasks.slice(0, limit),
+          });
         }
         case "loom_workflow_list": {
           const workflows = getWorkflowStore()
@@ -906,6 +1069,53 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
               : 12;
           const res = getInspiration().searchBrandInspiration({
             ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+            ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
+            ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+            ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
+            limit,
+          });
+          return okResult({ ok: true, ...res });
+        }
+        case "loom_inspiration_dataviz_search": {
+          const sortRaw = cleanStr(args.sort);
+          const toneRaw = cleanStr(args.tone);
+          const limit =
+            typeof args.limit === "number" && Number.isFinite(args.limit)
+              ? Math.max(1, Math.min(40, Math.round(args.limit)))
+              : 12;
+          const res = getInspiration().searchDatavizInspiration({
+            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+            ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
+              ? { tone: toneRaw }
+              : {}),
+            ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
+            ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+            ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
+            limit,
+          });
+          return okResult({ ok: true, ...res });
+        }
+        case "loom_inspiration_slides_search": {
+          const mode = cleanStr(args.mode);
+          const toneRaw = cleanStr(args.tone);
+          const tone =
+            toneRaw === "light" || toneRaw === "dark" || toneRaw === "all" ? toneRaw : undefined;
+          if (mode === "anchor_set") {
+            const anchor = getInspiration().pickSlidesAnchorSet({
+              ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
+              ...(tone ? { tone } : {}),
+              ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+            });
+            return okResult({ ok: true, mode: "anchor_set", ...anchor });
+          }
+          const sortRaw = cleanStr(args.sort);
+          const limit =
+            typeof args.limit === "number" && Number.isFinite(args.limit)
+              ? Math.max(1, Math.min(40, Math.round(args.limit)))
+              : 12;
+          const res = getInspiration().searchSlidesInspiration({
+            ...(cleanStr(args.q) ? { q: cleanStr(args.q) } : {}),
+            ...(tone ? { tone } : {}),
             ...(cleanStr(args.category) ? { category: cleanStr(args.category) } : {}),
             ...(cleanStr(args.style) ? { style: cleanStr(args.style) } : {}),
             ...(sortRaw === "latest" || sortRaw === "random" ? { sort: sortRaw } : {}),
@@ -1131,11 +1341,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
       ),
       arguments: [],
       build: () => ({
-        description: pickLoomText(
-          locale,
-          "Loom 工作区全貌巡检",
-          "Loom workspace readiness audit",
-        ),
+        description: pickLoomText(locale, "Loom 工作区全貌巡检", "Loom workspace readiness audit"),
         messages: [
           {
             role: "user",

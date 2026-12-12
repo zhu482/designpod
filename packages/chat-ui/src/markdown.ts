@@ -19,6 +19,7 @@ export type CanvasCardRef = {
 export type MarkdownCanvasPayload =
   | { kind: "svg"; source: string; title?: string }
   | { kind: "mermaid"; source: string; svg: string; title?: string }
+  | { kind: "whiteboard"; whiteboardJson: string; svg: string; source: string; title?: string }
   | { kind: "html"; source: string; title?: string }
   | { kind: "table"; columns: string[]; rows: string[][]; title?: string };
 

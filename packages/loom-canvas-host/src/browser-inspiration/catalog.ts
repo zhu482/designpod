@@ -533,14 +533,28 @@ export const BROWSER_INSPIRATION_SITES: readonly BrowserInspirationSite[] = [
   },
 ];
 
+const LOCAL_FILE_EXT_RE =
+  /\.(?:html?|htm|md|markdown|json|ya?ml|txt|csv|tsx?|jsx?|css|svg|png|jpe?g|webp|gif|pdf|pptx?)$/i;
+
+function looksLikeHostSegment(raw: string): boolean {
+  const hostPart = raw.split(/[/?#]/, 1)[0]?.trim() ?? "";
+  if (!hostPart) return false;
+  if (/^localhost(?::\d+)?$/i.test(hostPart)) return true;
+  if (/^\[::1\](?::\d+)?$/.test(hostPart)) return true;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/.test(hostPart)) return true;
+  // Require a dot inside the host segment itself (never a path suffix like `outputs/pages/foo.html`)
+  // and exclude bare filenames like `index.html`.
+  const hostWithoutPort = hostPart.replace(/:\d+$/, "");
+  if (!hostWithoutPort.includes(".")) return false;
+  if (LOCAL_FILE_EXT_RE.test(hostWithoutPort)) return false;
+  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(hostWithoutPort);
+}
+
 export function resolveBrowserAddressInput(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (
-    !/\s/.test(trimmed) &&
-    (trimmed.includes(".") || /^localhost(:\d+)?(\/|$)/i.test(trimmed))
-  ) {
+  if (!/\s/.test(trimmed) && looksLikeHostSegment(trimmed)) {
     return `https://${trimmed}`;
   }
   return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;

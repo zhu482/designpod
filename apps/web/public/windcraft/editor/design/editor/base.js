@@ -25,6 +25,7 @@ S.lastKey = "";
 S.lastTime = 0;
 S.loadSeq = 0;
 S.viewTouched = false;
+S.viewScrolled = false;
 S.sentZoom = 0;
 S.tool = "move";
 S.vpPreset = "1280";

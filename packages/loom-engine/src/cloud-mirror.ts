@@ -123,6 +123,30 @@ export function resolveBrandInspirationMirrorBase(
   return assetsMirror ? `${assetsMirror}/brand-inspiration` : null;
 }
 
+export function resolveDatavizInspirationMirrorBase(
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const explicit = env.LOOM_DATAVIZ_INSPIRATION_CDN_BASE?.trim();
+  if (explicit) {
+    if (isDisabledFlag(explicit)) return null;
+    return normalizeHttpBase(explicit);
+  }
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/dataviz-inspiration` : null;
+}
+
+export function resolveSlidesInspirationMirrorBase(
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const explicit = env.LOOM_SLIDES_INSPIRATION_CDN_BASE?.trim();
+  if (explicit) {
+    if (isDisabledFlag(explicit)) return null;
+    return normalizeHttpBase(explicit);
+  }
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/slides-inspiration` : null;
+}
+
 export function resolvePluginMarketplaceMirrorBase(
   env: NodeJS.ProcessEnv = process.env,
 ): string | null {
@@ -155,4 +179,14 @@ export function resolveAssistantsMirrorBase(env: NodeJS.ProcessEnv = process.env
   }
   const assetsMirror = resolveLoomAssetsMirrorUrl(env);
   return assetsMirror ? `${assetsMirror}/assistants` : null;
+}
+
+export function resolveCuratedAppsMirrorBase(env: NodeJS.ProcessEnv = process.env): string | null {
+  const explicit = env.LOOM_CURATED_APPS_CDN_BASE?.trim();
+  if (explicit) {
+    if (isDisabledFlag(explicit)) return null;
+    return normalizeHttpBase(explicit);
+  }
+  const assetsMirror = resolveLoomAssetsMirrorUrl(env);
+  return assetsMirror ? `${assetsMirror}/curated-apps` : null;
 }

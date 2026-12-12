@@ -1903,6 +1903,79 @@ function expireStaleAiGeneratingCards(
   };
 }
 
+/**
+ * Removes empty 0-live-member organizationGroups / imageGroups left behind by earlier bugs
+ * and cleans up any stale edges referencing those removed container IDs.
+ */
+function pruneEmptyGhostGroups(state: LoomCanvasRecord): LoomCanvasRecord | null {
+  const orgGroups = asNodeList(state.workbenchOrganizationGroups);
+  const imgGroups = asNodeList(state.workbenchImageGroups);
+  if (orgGroups.length === 0 && imgGroups.length === 0) return null;
+
+  const liveIds = new Set<string>();
+  for (const list of [
+    asNodeList(state.workbenchBasicNodes),
+    asNodeList(state.workbenchImages),
+    asNodeList(state.workbenchInstances),
+  ]) {
+    for (const item of list) {
+      if (typeof item.id === "string" && item.id) liveIds.add(item.id);
+    }
+  }
+
+  let changed = false;
+  const removedGroupIds = new Set<string>();
+  const cleanGroupList = (groups: readonly LoomCanvasRecord[]): LoomCanvasRecord[] => {
+    const kept: LoomCanvasRecord[] = [];
+    for (const group of groups) {
+      if (!Array.isArray(group.memberIds)) {
+        kept.push(group);
+        continue;
+      }
+      const nextMembers = group.memberIds.filter(
+        (member): member is string => typeof member === "string" && liveIds.has(member),
+      );
+      if (nextMembers.length !== group.memberIds.length) {
+        changed = true;
+      }
+      if (nextMembers.length === 0) {
+        changed = true;
+        if (typeof group.id === "string" && group.id) {
+          removedGroupIds.add(group.id);
+        }
+        continue;
+      }
+      kept.push(
+        nextMembers.length === group.memberIds.length
+          ? group
+          : { ...group, memberIds: nextMembers },
+      );
+    }
+    return kept;
+  };
+
+  const nextOrgGroups = orgGroups.length > 0 ? cleanGroupList(orgGroups) : orgGroups;
+  const nextImgGroups = imgGroups.length > 0 ? cleanGroupList(imgGroups) : imgGroups;
+  if (!changed) return null;
+
+  const edges = asNodeList(state.workbenchEdges);
+  const nextEdges =
+    removedGroupIds.size > 0
+      ? edges.filter(
+          (edge) =>
+            !removedGroupIds.has(String(edge.source ?? "")) &&
+            !removedGroupIds.has(String(edge.target ?? "")),
+        )
+      : edges;
+
+  return {
+    ...state,
+    ...(orgGroups.length > 0 ? { workbenchOrganizationGroups: nextOrgGroups } : {}),
+    ...(imgGroups.length > 0 ? { workbenchImageGroups: nextImgGroups } : {}),
+    ...(edges.length !== nextEdges.length ? { workbenchEdges: nextEdges } : {}),
+  };
+}
+
 function buildGenerationRecord(
   id: string,
   status: "generating" | "failed",
@@ -2530,7 +2603,7 @@ export function applyQueuedOp(
       {
         edges,
         ...groupOpts,
-        artifactGroup: "page",
+        artifactGroup: format === "presentation" ? "presentation" : "page",
         upstreamNodeId,
         viewport,
         preserveBottomClearance: format !== "presentation",
@@ -3728,6 +3801,37 @@ export function applyQueuedOp(
     if (nextDrafts && Object.hasOwn(nextDrafts, id)) {
       delete nextDrafts[id];
     }
+    const emptiedGroupIds = new Set<string>();
+    const nextGroups = groups
+      .filter((item) => item.id !== id)
+      .map((item): LoomCanvasRecord => ({
+        ...item,
+        ...(Array.isArray(item.memberIds)
+          ? { memberIds: item.memberIds.filter((member) => member !== id) }
+          : {}),
+      }))
+      .filter((item) => {
+        if (Array.isArray(item.memberIds) && item.memberIds.length === 0) {
+          if (typeof item.id === "string" && item.id) emptiedGroupIds.add(item.id);
+          return false;
+        }
+        return true;
+      });
+    const nextImageGroups = imageGroups
+      .filter((item) => item.id !== id)
+      .map((item): LoomCanvasRecord => ({
+        ...item,
+        ...(Array.isArray(item.memberIds)
+          ? { memberIds: item.memberIds.filter((member) => member !== id) }
+          : {}),
+      }))
+      .filter((item) => {
+        if (Array.isArray(item.memberIds) && item.memberIds.length === 0) {
+          if (typeof item.id === "string" && item.id) emptiedGroupIds.add(item.id);
+          return false;
+        }
+        return true;
+      });
     return {
       ...state,
       workbenchBasicNodes: basicNodes.filter((item) => item.id !== id),
@@ -3737,23 +3841,15 @@ export function applyQueuedOp(
         (item) =>
           item.id !== id && !(item.sourceInstanceId === id && item.embeddedInSource === true),
       ),
-      workbenchOrganizationGroups: groups
-        .filter((item) => item.id !== id)
-        .map((item) => ({
-          ...item,
-          ...(Array.isArray(item.memberIds)
-            ? { memberIds: item.memberIds.filter((member) => member !== id) }
-            : {}),
-        })),
-      workbenchImageGroups: imageGroups
-        .filter((item) => item.id !== id)
-        .map((item) => ({
-          ...item,
-          ...(Array.isArray(item.memberIds)
-            ? { memberIds: item.memberIds.filter((member) => member !== id) }
-            : {}),
-        })),
-      workbenchEdges: edges.filter((edge) => edge.source !== id && edge.target !== id),
+      workbenchOrganizationGroups: nextGroups,
+      workbenchImageGroups: nextImageGroups,
+      workbenchEdges: edges.filter(
+        (edge) =>
+          edge.source !== id &&
+          edge.target !== id &&
+          !emptiedGroupIds.has(String(edge.source ?? "")) &&
+          !emptiedGroupIds.has(String(edge.target ?? "")),
+      ),
     };
   }
 
@@ -4066,7 +4162,7 @@ export function applyQueuedOp(
         width: Math.max(120, finiteNumber(node.width, defaultSize.width)),
         height: Math.max(80, finiteNumber(node.height, defaultSize.height)),
         nodeKind: typeof node.kind === "string" ? node.kind : undefined,
-        artifactGroup: inferArtifactGroupFromNodeKind(node.kind),
+        artifactGroup: inferArtifactGroupFromNodeKind(node.kind, node.artifactFormat),
         chatSyncZone: resolveZone(node),
       });
     }
@@ -5125,7 +5221,8 @@ export class LoomCanvasStore {
     }
 
     if (opFiles.length === 0) {
-      const healed = expireStaleAiGeneratingCards(doc.state, Date.now(), locale);
+      const expired = expireStaleAiGeneratingCards(doc.state, Date.now(), locale);
+      const healed = pruneEmptyGhostGroups(expired ?? doc.state) ?? expired;
       if (healed) {
         doc = {
           version: 1,
@@ -5164,6 +5261,12 @@ export class LoomCanvasStore {
       } catch {
         await unlink(fullOp).catch(() => undefined);
       }
+    }
+
+    const prunedAfterOps = pruneEmptyGhostGroups(nextState);
+    if (prunedAfterOps) {
+      nextState = prunedAfterOps;
+      mutated = true;
     }
 
     if (mutated) {

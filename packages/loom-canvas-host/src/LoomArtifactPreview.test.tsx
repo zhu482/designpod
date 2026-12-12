@@ -13,9 +13,10 @@ vi.mock("./whiteboard", () => ({
   renderWhiteboardEnvelopeFallbackDataUrl: () => null,
 }));
 
-import { dispatchWebPageSaved } from "./webpage";
-import { createLoomCanvasUiHost } from "./LoomCanvasUiHost";
+import { serializeDocumentHtml } from "../../loom-canvas-workbench/src/workbench/webpage-dom-editor";
+import { createLoomCanvasUiHost, stabilizeLiveCanvasIframeDocument } from "./LoomCanvasUiHost";
 import type { LoomCanvasBackend } from "./types";
+import { dispatchWebPageSaved } from "./webpage";
 
 const STUB_BACKEND = {
   saveWorkspaceThumbnail: vi.fn(async () => null),
@@ -273,7 +274,9 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
     ).toBe(initialThumbSrc);
 
     // Preload finishes -> primary image seamlessly swaps to updated thumbnail
-    const stillPreloading = hostEl?.querySelector<HTMLImageElement>('img[data-thumb-preload="true"]');
+    const stillPreloading = hostEl?.querySelector<HTMLImageElement>(
+      'img[data-thumb-preload="true"]',
+    );
     expect(stillPreloading).not.toBeNull();
     act(() => {
       stillPreloading?.dispatchEvent(new Event("load"));
@@ -334,5 +337,111 @@ describe("LoomArtifactPreview single-live static screenshot policy", () => {
     expect(
       hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])")?.style.opacity,
     ).toBe("1");
+  });
+
+  it("adopts wide 1728x7673 thumbnail dimensions without re-fetching thumbnail URL and mounts live iframe at 1728px", () => {
+    const clientWidthSpy = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(600);
+    const clientHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockReturnValue(2664);
+
+    try {
+      const uiHost = createLoomCanvasUiHost(STUB_BACKEND, {
+        agentId: "bot-1",
+        locale: "zh-CN",
+      });
+      const renderPreview = uiHost.renderArtifactPreview!;
+      const onContentSizeChange = vi.fn();
+
+      const renderCard = (active: boolean) => {
+        act(() => {
+          root?.render(
+            <div style={{ width: 600, height: 2664 }}>
+              {renderPreview({
+                src: "/api/loom/files/agent/bot-1/figma/MacBook-Pro-16-1/preview.html?live=1",
+                title: "MacBook Pro 16",
+                presentation: false,
+                detail: true,
+                nearby: true,
+                active,
+                viewportWidth: 1440,
+                allowPointerEvents: false,
+                onContentSizeChange,
+                onFrameReady: vi.fn(),
+              })}
+            </div>,
+          );
+        });
+      };
+
+      renderCard(false);
+      const img = hostEl?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])");
+      expect(img).not.toBeNull();
+      const thumbSrcBefore = img?.getAttribute("src") ?? "";
+      expect(thumbSrcBefore).toContain("w=1440");
+
+      Object.defineProperty(img!, "naturalWidth", { configurable: true, value: 1728 });
+      Object.defineProperty(img!, "naturalHeight", { configurable: true, value: 7673 });
+      act(() => {
+        img?.dispatchEvent(new Event("load"));
+      });
+
+      expect(onContentSizeChange).toHaveBeenCalledWith({ width: 1728, height: 7673 });
+      expect(
+        hostEl
+          ?.querySelector<HTMLImageElement>("img:not([data-thumb-preload])")
+          ?.getAttribute("src"),
+      ).toBe(thumbSrcBefore);
+
+      renderCard(true);
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+      const iframe = hostEl?.querySelector("iframe");
+      expect(iframe).not.toBeNull();
+      expect(iframe?.style.width).toBe("1728px");
+      expect(iframe?.style.height).toBe("7673px");
+      expect(iframe?.style.transform).toContain(`scale(${600 / 1728})`);
+    } finally {
+      clientWidthSpy.mockRestore();
+      clientHeightSpy.mockRestore();
+    }
+  });
+
+  it("pins .min-h-screen and vh declarations to foldHeight and strips stabilizer artifacts on serialize", () => {
+    const styleEl = document.createElement("style");
+    styleEl.textContent = ".hero{min-height:100vh;padding-top:10svh;}";
+    const section = document.createElement("section");
+    section.id = "h";
+    section.className = "min-h-screen";
+    section.setAttribute("style", "height: calc(100vh - 40px); color: red;");
+    section.textContent = "Hi";
+    document.head.appendChild(styleEl);
+    document.body.appendChild(section);
+
+    try {
+      stabilizeLiveCanvasIframeDocument(document, 900);
+
+      const stabilizer = document.querySelector("style[data-loom-canvas-stabilizer]");
+      expect(stabilizer).not.toBeNull();
+      expect(stabilizer?.textContent).toContain(".min-h-screen{min-height:900px !important;}");
+      expect(stabilizer?.textContent).toContain(".hero{min-height:900px;padding-top:90px;}");
+      const token = section.getAttribute("data-loom-vh-id");
+      expect(token).toBe("v1");
+      expect(stabilizer?.textContent).toContain(
+        '[data-loom-vh-id="v1"]{height:calc(900px - 40px) !important;}',
+      );
+
+      const serialized = serializeDocumentHtml(document);
+      expect(serialized).not.toContain("data-loom-canvas-stabilizer");
+      expect(serialized).not.toContain("data-loom-vh-id");
+      expect(serialized).toContain("min-height:100vh");
+    } finally {
+      document.querySelector("style[data-loom-canvas-stabilizer]")?.remove();
+      styleEl.remove();
+      section.remove();
+    }
   });
 });

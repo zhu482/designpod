@@ -23,6 +23,7 @@ export * from './workflow-result-projection.js';
 export * from './api/execution-snapshot.js';
 export * from './canvas-bindings.js';
 export * from './canvas-card-meta.js';
+export * from './figma-clipboard.js';
 export * from './canvas-layout.js';
 export * from './asset-taxonomy.js';
 export * from './design-system.js';

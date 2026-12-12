@@ -227,7 +227,8 @@ export function decodeBinarySchema(input: Uint8Array): KiwiSchema {
       throw new Error(`Invalid Kiwi definition kind: ${kindByte}`);
     }
     const fieldCount = bb.readVarUint();
-    const fields: Array<{ name: string; typeId: number | null; isArray: boolean; value: number }> = [];
+    const fields: Array<{ name: string; typeId: number | null; isArray: boolean; value: number }> =
+      [];
     for (let j = 0; j < fieldCount; j += 1) {
       const fieldName = bb.readString();
       const rawType = bb.readVarInt();
@@ -438,10 +439,14 @@ export function encodeKiwiMessage(
         bb.writeString(typeof v === "string" ? v : String(v ?? ""));
         return;
       case "int64":
-        bb.writeVarInt64(BigInt(typeof v === "bigint" || typeof v === "number" || typeof v === "string" ? v : 0));
+        bb.writeVarInt64(
+          BigInt(typeof v === "bigint" || typeof v === "number" || typeof v === "string" ? v : 0),
+        );
         return;
       case "uint64":
-        bb.writeVarUint64(BigInt(typeof v === "bigint" || typeof v === "number" || typeof v === "string" ? v : 0));
+        bb.writeVarUint64(
+          BigInt(typeof v === "bigint" || typeof v === "number" || typeof v === "string" ? v : 0),
+        );
         return;
       default: {
         const def = byName.get(type);

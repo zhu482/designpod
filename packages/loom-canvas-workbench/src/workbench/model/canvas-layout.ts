@@ -180,7 +180,8 @@ function classifyNodeArtifactGroup(node: Node): CanvasArtifactGroup {
     const kind = String(workbenchKind(node));
     if (kind === 'visual') return 'image';
     if (kind === 'video') return 'video';
-    if (kind === 'web' || kind === 'presentation') return 'page';
+    if (kind === 'presentation') return 'presentation';
+    if (kind === 'web') return 'page';
     return 'text';
   }
   if (
@@ -200,7 +201,7 @@ function classifyNodeArtifactGroup(node: Node): CanvasArtifactGroup {
     const basic = (node.data as BasicCanvasNodeData | undefined)?.node;
     if (basic?.kind === 'image') return 'image';
     if (basic?.kind === 'video' || basic?.kind === 'clip') return 'video';
-    if (basic?.kind === 'page') return 'page';
+    if (basic?.kind === 'page') return basic.artifactFormat === 'presentation' ? 'presentation' : 'page';
     if (basic?.kind === 'storyboard') return 'storyboard';
     if (basic?.kind === 'sketch') return 'sketch';
     if (basic?.kind === 'table') return 'table';
@@ -488,9 +489,12 @@ function layoutColumnAlignedGridLocal(
   const hasTallMonolith = sorted.some(
     node => Math.round(tidyNodeSize(node).h) >= TALL_MONOLITH_HEIGHT,
   );
+  const allPresentations = sorted.every(
+    node => classifyNodeArtifactGroup(node) === 'presentation',
+  );
   const cols = hasTallMonolith
     ? sorted.length
-    : maxItemWidth >= 900
+    : maxItemWidth >= 900 || allPresentations
       ? Math.min(2, sorted.length)
       : sorted.length <= 3
         ? sorted.length
@@ -580,6 +584,7 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
     readonly id: string;
     readonly width: number;
     readonly height: number;
+    readonly allowStack?: boolean | undefined;
     readonly positions: CanvasLayoutPosition[];
   };
   const blocks: LocalBlock[] = [];
@@ -604,7 +609,13 @@ export function computeTidyPositions(nodes: Node[], edges: Edge[]): CanvasLayout
       width = Math.max(width, pos.x + size.w);
       height = Math.max(height, pos.y + size.h);
     }
-    blocks.push({ id: `flow-${i}`, width, height, positions: localPos });
+    blocks.push({
+      id: `flow-${i}`,
+      width,
+      height,
+      allowStack: height < TALL_MONOLITH_HEIGHT,
+      positions: localPos,
+    });
   }
 
   if (standaloneAi.length > 0) {
@@ -727,6 +738,7 @@ export function computeSelectionTidyPositions(
     readonly id: string;
     readonly width: number;
     readonly height: number;
+    readonly allowStack?: boolean | undefined;
     readonly positions: CanvasLayoutPosition[];
   };
   const blocks: LocalBlock[] = [];
@@ -753,7 +765,13 @@ export function computeSelectionTidyPositions(
       width = Math.max(width, pos.x + size.w);
       height = Math.max(height, pos.y + size.h);
     }
-    blocks.push({ id: `sel-flow-${i}`, width, height, positions: localPos });
+    blocks.push({
+      id: `sel-flow-${i}`,
+      width,
+      height,
+      allowStack: height < TALL_MONOLITH_HEIGHT,
+      positions: localPos,
+    });
   }
 
   if (standaloneSelected.length > 0) {

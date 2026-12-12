@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import type { LoomImageRole, LoomImageSafeZone } from "@loom/engine/web-design";
+import type {
+  LoomImageRole,
+  LoomImageSafeZone,
+  LoomImageTreatment,
+} from "@loom/engine/web-design";
+import { isLoomImageTreatment } from "@loom/engine/web-design";
 import type { AgentInputImage } from "@opendesignbot/adapter-kit";
 
 export interface StreamingHtmlImageSlot {
@@ -8,6 +13,7 @@ export interface StreamingHtmlImageSlot {
   readonly aspectRatio: string;
   readonly safeZone?: LoomImageSafeZone | undefined;
   readonly role?: LoomImageRole | undefined;
+  readonly treatment?: LoomImageTreatment | undefined;
   readonly cutout: boolean;
   readonly bgHex?: string | undefined;
   readonly index: number;
@@ -119,7 +125,14 @@ export function extractDeclaredImageSlotsFromHtml(
     const rawRole = readHtmlAttr(attrs, "data-loom-image-role");
     const role: LoomImageRole | undefined =
       rawRole === "atmosphere" || rawRole === "subject" ? rawRole : undefined;
-    const cutout = readHtmlAttr(attrs, "data-loom-cutout") === "true";
+    const rawTreatment = readHtmlAttr(attrs, "data-loom-treatment");
+    const treatment: LoomImageTreatment | undefined = isLoomImageTreatment(rawTreatment)
+      ? rawTreatment
+      : undefined;
+    const cutout =
+      readHtmlAttr(attrs, "data-loom-cutout") === "true" ||
+      treatment === "cutout" ||
+      treatment === "layered-depth";
     const rawBg = readHtmlAttr(attrs, "data-loom-bg-hex");
     const bgHex = rawBg && /^#[0-9a-fA-F]{6}$/.test(rawBg) ? rawBg.toUpperCase() : undefined;
 
@@ -129,6 +142,7 @@ export function extractDeclaredImageSlotsFromHtml(
       aspectRatio,
       ...(safeZone ? { safeZone } : {}),
       ...(role ? { role } : {}),
+      ...(treatment ? { treatment } : {}),
       cutout,
       ...(bgHex ? { bgHex } : {}),
       index: slots.length,

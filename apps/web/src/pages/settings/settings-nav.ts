@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import type { LucideIcon as PhosphorIcon } from "lucide-react";
 import {
   ArrowLeftRight as ArrowsLeftRight,
   Bell,
@@ -10,11 +11,11 @@ import {
   Cpu,
   CreditCard,
   MousePointerClick as CursorClick,
+  Frame as FigmaIcon,
   Gauge,
   Settings as GearSix,
   Globe,
   HardDrive as HardDrives,
-  type LucideIcon as PhosphorIcon,
   KeyRound as Key,
   Palette,
   Plug,
@@ -148,6 +149,15 @@ export function useSettingsNavItems(available: {
         "http",
         "客户端",
       ],
+    },
+    {
+      id: "figma",
+      label: t`Figma`,
+      icon: FigmaIcon,
+      scope: "global",
+      group: "global_ai",
+      description: t`Connect a Figma token so pasted frames and links look exactly like Figma.`,
+      keywords: ["figma", "design", "token", "paste", "svg"],
     },
 
     // 2. Workspace (scoped to active workspace)

@@ -6,9 +6,9 @@ import {
   CANVAS_GAP_Y,
   CREATION_ORIGIN_X,
   CREATION_ORIGIN_Y,
+  computeCreationZonePlacement,
   DESIGN_SYSTEM_SHELF_BOTTOM_Y,
   DESIGN_SYSTEM_SHELF_GAP_X,
-  computeCreationZonePlacement,
 } from "@loom/contracts/canvas-layout";
 import type { LoomCanvasRecord } from "@loom/contracts/ipc";
 import { describe, expect, it } from "vitest";
@@ -545,10 +545,42 @@ describe("applyQueuedOp add-image layout", () => {
   it("keeps 4+ tall monolith webpages horizontal at y=80 in both flow and type auto-layout modes", () => {
     const baseState: LoomCanvasRecord = {
       workbenchBasicNodes: [
-        { id: "deck-1", kind: "page", chatSyncZone: "creation", x: 80, y: 80, width: 534, height: 300 },
-        { id: "web-1", kind: "page", chatSyncZone: "creation", x: 700, y: 80, width: 640, height: 4000 },
-        { id: "web-2", kind: "page", chatSyncZone: "creation", x: 1400, y: 80, width: 640, height: 1800 },
-        { id: "web-3", kind: "page", chatSyncZone: "creation", x: 80, y: 4200, width: 640, height: 3800 },
+        {
+          id: "deck-1",
+          kind: "page",
+          chatSyncZone: "creation",
+          x: 80,
+          y: 80,
+          width: 534,
+          height: 300,
+        },
+        {
+          id: "web-1",
+          kind: "page",
+          chatSyncZone: "creation",
+          x: 700,
+          y: 80,
+          width: 640,
+          height: 4000,
+        },
+        {
+          id: "web-2",
+          kind: "page",
+          chatSyncZone: "creation",
+          x: 1400,
+          y: 80,
+          width: 640,
+          height: 1800,
+        },
+        {
+          id: "web-3",
+          kind: "page",
+          chatSyncZone: "creation",
+          x: 80,
+          y: 4200,
+          width: 640,
+          height: 3800,
+        },
       ],
       workbenchImages: [],
       workbenchInstances: [],
@@ -572,6 +604,245 @@ describe("applyQueuedOp add-image layout", () => {
       for (let i = 1; i < sorted.length; i += 1) {
         expect(sorted[i]!.x).toBeGreaterThan(sorted[i - 1]!.x + sorted[i - 1]!.width);
       }
+    }
+  });
+
+  it("replays live 40-card board: new presentation opens on the Right Frontier without pile-diving, webpage extends +200px, and new images form a fresh 48px frontier grid", () => {
+    const tidyState: LoomCanvasRecord = {
+      workbenchViewport: { x: -2400, y: 200, scale: 0.3 },
+      workbenchBasicNodes: [
+        {
+          id: "basic-text-1",
+          kind: "text",
+          chatSyncZone: "creation",
+          x: 80,
+          y: 80,
+          width: 460,
+          height: 340,
+        },
+        {
+          id: "ds-craft",
+          kind: "design-system",
+          chatSyncZone: "creation",
+          x: 9144,
+          y: -1040,
+          width: 860,
+          height: 980,
+        },
+        {
+          id: "deck-1",
+          kind: "page",
+          artifactFormat: "presentation",
+          chatSyncZone: "creation",
+          x: 9307,
+          y: 80,
+          width: 534,
+          height: 300,
+        },
+        {
+          id: "web-1",
+          kind: "page",
+          artifactFormat: "html",
+          chatSyncZone: "creation",
+          x: 9889,
+          y: 80,
+          width: 534,
+          height: 2901,
+        },
+        {
+          id: "web-2",
+          kind: "page",
+          artifactFormat: "html",
+          chatSyncZone: "creation",
+          x: 10471,
+          y: 80,
+          width: 534,
+          height: 1449,
+        },
+        {
+          id: "web-3",
+          kind: "page",
+          artifactFormat: "html",
+          chatSyncZone: "creation",
+          x: 11053,
+          y: 80,
+          width: 534,
+          height: 2802,
+        },
+      ],
+      workbenchImages: [
+        { id: "img-cluster-1", x: 8219, y: 80, width: 420, height: 260, chatSyncZone: "creation" },
+        { id: "img-cluster-2", x: 8687, y: 80, width: 420, height: 260, chatSyncZone: "creation" },
+      ],
+      workbenchInstances: [],
+      workbenchEdges: [{ id: "e-craft-deck", source: "ds-craft", target: "deck-1" }],
+    };
+
+    // 1. Adding a new Presentation does NOT wedge backward behind 3 tall webpages — opens cleanly on the Right Frontier at +200px, y=80
+    const afterPres = applyQueuedOp(tidyState, {
+      type: "add-page",
+      id: "deck-2",
+      format: "presentation",
+      file: "outputs/presentations/deck-2.html",
+      width: 640,
+      height: 360,
+    });
+    const presNode = (
+      afterPres!.workbenchBasicNodes as Array<{ id: string; x: number; y: number }>
+    ).find((n) => n.id === "deck-2")!;
+    expect(presNode.x).toBe(11053 + 534 + 200);
+    expect(presNode.y).toBe(CREATION_ORIGIN_Y);
+
+    // 1b. Another Presentation in the active frontier batch joins deck-2's 48px frontier grid
+    const afterPres3 = applyQueuedOp(afterPres!, {
+      type: "add-page",
+      id: "deck-3",
+      format: "presentation",
+      file: "outputs/presentations/deck-3.html",
+      width: 640,
+      height: 360,
+    });
+    const pres3 = (
+      afterPres3!.workbenchBasicNodes as Array<{ id: string; x: number; y: number }>
+    ).find((n) => n.id === "deck-3")!;
+    expect(pres3.x).toBe(presNode.x + 640 + 48);
+    expect(pres3.y).toBe(CREATION_ORIGIN_Y);
+
+    // 2. Adding a new HTML webpage opens a fresh block +200px right of deck-3 at y=80
+    const afterWeb = applyQueuedOp(afterPres3!, {
+      type: "add-page",
+      id: "web-4",
+      format: "html",
+      file: "outputs/pages/web-4.html",
+      width: 534,
+      height: 400,
+    });
+    const web4 = (
+      afterWeb!.workbenchBasicNodes as Array<{ id: string; x: number; y: number }>
+    ).find((n) => n.id === "web-4")!;
+    expect(web4.y).toBe(CREATION_ORIGIN_Y);
+    expect(web4.x).toBe(pres3.x + 640 + 200);
+
+    // 3. Adding new images opens a fresh image frontier block +200px right of web-4 at y=80, and pairs cleanly with 48px spacing
+    const afterImg = applyQueuedOp(afterWeb!, {
+      type: "add-image",
+      id: "img-cluster-3",
+      file: "outputs/images/new.png",
+      naturalWidth: 1024,
+      naturalHeight: 768,
+    });
+    const img3 = (
+      afterImg!.workbenchImages as Array<{ id: string; x: number; y: number; width: number }>
+    ).find((i) => i.id === "img-cluster-3")!;
+    expect(img3.y).toBe(CREATION_ORIGIN_Y);
+    expect(img3.x).toBe(web4.x + 534 + 200);
+
+    const afterImg4 = applyQueuedOp(afterImg!, {
+      type: "add-image",
+      id: "img-cluster-4",
+      file: "outputs/images/new-2.png",
+      naturalWidth: 1024,
+      naturalHeight: 768,
+    });
+    const img4 = (afterImg4!.workbenchImages as Array<{ id: string; x: number; y: number }>).find(
+      (i) => i.id === "img-cluster-4",
+    )!;
+    expect(img4.y).toBe(CREATION_ORIGIN_Y);
+    expect(img4.x).toBe(img3.x + img3.width + 48);
+  });
+
+  it("auto-removes emptied organizationGroups & imageGroups on delete-card and heals pre-existing empty ghost groups on read", async () => {
+    const stateWithGroups: LoomCanvasRecord = {
+      workbenchBasicNodes: [
+        { id: "web-target", kind: "page", x: 600, y: 80, width: 640, height: 400 },
+      ],
+      workbenchImages: [
+        { id: "ref-a", path: "inputs/references/a.png", x: 100, y: 120 },
+        { id: "ref-b", path: "inputs/references/b.png", x: 320, y: 120 },
+      ],
+      workbenchOrganizationGroups: [
+        {
+          id: "proc-moodboard-1",
+          name: "风格参考 · Test",
+          memberIds: ["ref-a"],
+          x: 80,
+          y: 80,
+          width: 464,
+          height: 200,
+        },
+      ],
+      workbenchImageGroups: [
+        {
+          id: "img-group-1",
+          memberIds: ["ref-b"],
+          x: 80,
+          y: 340,
+          width: 420,
+          height: 200,
+        },
+      ],
+      workbenchEdges: [
+        { id: "e-org", source: "proc-moodboard-1", target: "web-target" },
+        { id: "e-img", source: "img-group-1", target: "web-target" },
+      ],
+    };
+
+    const afterDeleteA = applyQueuedOp(stateWithGroups, { type: "delete", id: "ref-a" })!;
+    expect(afterDeleteA.workbenchOrganizationGroups).toEqual([]);
+    expect((afterDeleteA.workbenchEdges as Array<{ id: string }>).map((e) => e.id)).toEqual([
+      "e-img",
+    ]);
+
+    const afterDeleteB = applyQueuedOp(afterDeleteA, { type: "delete", id: "ref-b" })!;
+    expect(afterDeleteB.workbenchImageGroups).toEqual([]);
+    expect(afterDeleteB.workbenchEdges).toEqual([]);
+
+    // Pre-existing persisted canvas with 0-live-member ghost groups heals automatically on getCanvasState
+    const root = mkdtempSync(join(tmpdir(), "loom-ghost-group-"));
+    try {
+      const store = new LoomCanvasStore(() => root);
+      await store.patchCanvasState({
+        agentId: "space::bot",
+        projectId: "default",
+        changes: {
+          workbenchBasicNodes: [
+            { id: "web-1", kind: "page", x: 600, y: 80, width: 640, height: 400 },
+          ],
+          workbenchImages: [],
+          workbenchOrganizationGroups: [
+            {
+              id: "ghost-org-empty",
+              name: "风格参考 · 纽约国际主义",
+              memberIds: [],
+              x: 80,
+              y: 80,
+              width: 464,
+              height: 200,
+            },
+            {
+              id: "ghost-org-missing-members",
+              name: "风格参考 · 瑞士网格",
+              memberIds: ["deleted-anchor-1", "deleted-anchor-2"],
+              x: 80,
+              y: 340,
+              width: 464,
+              height: 200,
+            },
+          ],
+          workbenchEdges: [
+            { id: "e-ghost-1", source: "ghost-org-empty", target: "web-1" },
+            { id: "e-ghost-2", source: "ghost-org-missing-members", target: "web-1" },
+          ],
+        },
+        base: {},
+        expectedRevision: 0,
+      });
+
+      const healedSnap = await store.getCanvasState("space::bot", "default");
+      expect(healedSnap.state.workbenchOrganizationGroups).toEqual([]);
+      expect(healedSnap.state.workbenchEdges).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

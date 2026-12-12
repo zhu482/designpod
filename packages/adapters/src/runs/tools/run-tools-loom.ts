@@ -31,6 +31,7 @@ import {
 import { stageReferenceImageToWorkspace } from "./loom-design/design-packet.js";
 import { loadPersonalAssetPreview } from "./loom-design/visual-tool-results.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
+import { loomAppCliToolHandlers } from "./run-tools-loom-app-cli.js";
 import { loomArtifactToolHandlers } from "./run-tools-loom-artifact.js";
 import { loomBrowserToolHandlers } from "./run-tools-loom-browser.js";
 import { loomClipToolHandlers } from "./run-tools-loom-clip.js";
@@ -1314,6 +1315,7 @@ export const loomToolHandlers: ToolHandlers = {
   loom_use_library_asset: loomUseLibraryAsset,
   loom_save_library_asset: loomSaveLibraryAsset,
   ...loomArtifactToolHandlers,
+  ...loomAppCliToolHandlers,
   ...loomBrowserToolHandlers,
   ...loomClipToolHandlers,
   ...loomCollabToolHandlers,

@@ -179,4 +179,39 @@ describe("surgical-patch", () => {
     expect(prompt).toContain("/api/loom/files/agent/bot1/outputs/images/cat.png");
     expect(prompt).toContain("../images/dog.webp");
   });
+
+  it("rejects a surgical patch block that chops off opening <svg><defs> while leaving orphaned </defs><g><text>...</svg> outside <svg>", () => {
+    const deckHtml = `<!doctype html><html><body>
+      <section class="loom-slide" data-loom-slide="4">
+        <div class="s4-root">
+          <h1>性能对比</h1>
+          <svg viewBox="0 0 1152 400"><defs><pattern id="s4-hatch"><line x1="0" y1="0" x2="0" y2="7"/></pattern></defs><g><text x="8" y="28">01 / 速度</text></g></svg>
+        </div>
+      </section>
+    </body></html>`;
+
+    const res = applySurgicalPatches(
+      deckHtml,
+      [
+        {
+          // Bad patch: replaces opening <svg><defs> without replacing up to </svg>
+          search: '<svg viewBox="0 0 1152 400"><defs>',
+          replace: '<div class="s4-chart"><h2>生成耗时</h2></div>',
+        },
+        {
+          // Good sibling patch: must still apply cleanly while the corrupted block is skipped
+          search: "<h1>性能对比</h1>",
+          replace: "<h1>实测性能对比</h1>",
+        },
+      ],
+      "presentation",
+    );
+
+    expect(res.appliedCount).toBe(1);
+    expect(res.failedCount).toBe(1);
+    expect(res.content).toContain("<h1>实测性能对比</h1>");
+    // Original balanced <svg><defs>...</defs>...</svg> stays 100% intact
+    expect(res.content).toContain('<svg viewBox="0 0 1152 400"><defs>');
+    expect(res.content).not.toContain('</div><pattern id="s4-hatch"');
+  });
 });

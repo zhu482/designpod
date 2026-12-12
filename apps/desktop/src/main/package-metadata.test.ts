@@ -18,13 +18,13 @@ const packageJson = JSON.parse(
 
 describe("desktop package metadata", () => {
   it("shares the customer-facing name between Electron and electron-builder", () => {
-    expect(packageJson.productName).toBe("Open DesignBot");
+    expect(packageJson.productName).toBe("DesignPod");
     expect(packageJson.build?.productName).toBeUndefined();
   });
 
   it("registers the opendesignbot:// protocol scheme for packaged installers", () => {
     expect(packageJson.build?.protocols).toContainEqual({
-      name: "Open DesignBot",
+      name: "DesignPod",
       schemes: ["opendesignbot"],
     });
   });
@@ -36,19 +36,23 @@ describe("desktop package metadata", () => {
     });
   });
 
-  it.each(["es", "pl", "zh_CN"])("ships a %s version of every macOS permission prompt", (locale) => {
-    const strings = readFileSync(
-      path.resolve(import.meta.dirname, `../../assets/${locale}.lproj/InfoPlist.strings`),
-      "utf8",
-    );
-    const prompts = Object.keys(packageJson.build?.mac?.extendInfo ?? {}).filter((key) =>
-      key.endsWith("UsageDescription"),
-    );
-    expect(prompts.length).toBeGreaterThan(0);
-    for (const key of prompts) expect(strings, key).toMatch(new RegExp(`^"${key}" = ".+";$`, "m"));
-    expect(packageJson.build?.mac?.extraResources).toContainEqual({
-      from: `assets/${locale}.lproj`,
-      to: `${locale}.lproj`,
-    });
-  });
+  it.each(["es", "pl", "zh_CN"])(
+    "ships a %s version of every macOS permission prompt",
+    (locale) => {
+      const strings = readFileSync(
+        path.resolve(import.meta.dirname, `../../assets/${locale}.lproj/InfoPlist.strings`),
+        "utf8",
+      );
+      const prompts = Object.keys(packageJson.build?.mac?.extendInfo ?? {}).filter((key) =>
+        key.endsWith("UsageDescription"),
+      );
+      expect(prompts.length).toBeGreaterThan(0);
+      for (const key of prompts)
+        expect(strings, key).toMatch(new RegExp(`^"${key}" = ".+";$`, "m"));
+      expect(packageJson.build?.mac?.extraResources).toContainEqual({
+        from: `assets/${locale}.lproj`,
+        to: `${locale}.lproj`,
+      });
+    },
+  );
 });

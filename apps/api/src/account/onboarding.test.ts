@@ -445,3 +445,52 @@ it("leaves another member's connection card pending", async () => {
   expect(tx.message.update).not.toHaveBeenCalled();
   expect(tx.run.create).not.toHaveBeenCalled();
 });
+
+it("resolves a curated MCP app_connect card and queues follow-up once verified", async () => {
+  const f = fixture([]);
+  (f.deps.prisma as unknown as Record<string, unknown>).mcpServer = {
+    findMany: vi.fn(async () => [
+      { id: "srv-mobbin", slug: "mobbin", endpoint: "https://api.mobbin.com/mcp", allBots: true },
+    ]),
+  };
+  const card = {
+    id: "curated-card-msg",
+    seq: 1,
+    runId: "origin-run",
+    botId: "bot",
+    blocks: [
+      {
+        kind: "app_connect",
+        connectorId: "curated-mcp",
+        provider: "mobbin",
+        name: "Mobbin",
+        description: "UI screens",
+        logo: null,
+        status: "pending",
+      },
+    ],
+  };
+  f.tx.message.findMany.mockResolvedValue([card] as never);
+  f.tx.run.findMany.mockResolvedValue([
+    {
+      id: "origin-run",
+      botId: "bot",
+      status: "running",
+      trigger: "user",
+      sourceMessage: {
+        id: "req-1",
+        threadId: "thread",
+        role: "user",
+        authorUserId: f.actor.userId,
+      },
+    },
+  ]);
+
+  await markAppConnected(f.deps, f.actor, "bot", "mobbin", "curated-mcp", "thread", card.id);
+
+  expect(f.tx.message.update).toHaveBeenCalledWith({
+    where: { id: "curated-card-msg" },
+    data: { blocks: [expect.objectContaining({ provider: "mobbin", status: "connected" })] },
+  });
+  expect(f.tx.run.create).toHaveBeenCalledTimes(1);
+});

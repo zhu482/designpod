@@ -1,4 +1,3 @@
-import { isDynamicCustomMediaProviderId } from "../ipc.js";
 import type {
   LoomBrowserCaptureBridgeStatusResult,
   LoomCanvasChangedEvent,
@@ -36,11 +35,11 @@ import type {
   LoomPersonalAssetKind,
   LoomPersonalAssetListResult,
   LoomPersonalAssetPreviewAnalyzeResult,
-  LoomPersonalAssetsChangedEvent,
   LoomPersonalAssetSettings,
   LoomPersonalAssetSingleResult,
   LoomPersonalAssetSpace,
   LoomPersonalAssetSpacesResult,
+  LoomPersonalAssetsChangedEvent,
   LoomPersonalAssetVersion,
   LoomProjectBrief,
   LoomProjectCoverPreview,
@@ -56,8 +55,9 @@ import type {
   LoomProjectTodo,
   LoomUsePersonalAssetResult,
 } from "../ipc.js";
+import { isDynamicCustomMediaProviderId } from "../ipc.js";
+import type { DynamicRecord } from "./wire-primitives.js";
 import {
-  type DynamicRecord,
   decodeRecord,
   isBoolean,
   isDynamicRecord,
@@ -1086,14 +1086,47 @@ export function decodeLoomCanvasChangedEvent(raw: unknown): LoomCanvasChangedEve
 
 export function decodeLoomFigmaImportResult(raw: unknown): LoomFigmaImportResult {
   const record = decodeRecord(raw, "LoomFigmaImportResult");
+  const rawFrameSize =
+    record.frameSize && typeof record.frameSize === "object" && !Array.isArray(record.frameSize)
+      ? (record.frameSize as Record<string, unknown>)
+      : null;
+  const frameSize =
+    rawFrameSize &&
+    typeof rawFrameSize.width === "number" &&
+    Number.isFinite(rawFrameSize.width) &&
+    rawFrameSize.width > 0 &&
+    typeof rawFrameSize.height === "number" &&
+    Number.isFinite(rawFrameSize.height) &&
+    rawFrameSize.height > 0
+      ? { width: rawFrameSize.width, height: rawFrameSize.height }
+      : undefined;
   return {
     snapshotDir: requiredString(record, "snapshotDir"),
     contextPath: requiredString(record, "contextPath"),
+    ...(isString(record.designSystemPath) ? { designSystemPath: record.designSystemPath } : {}),
+    ...(isString(record.previewHtmlPath) ? { previewHtmlPath: record.previewHtmlPath } : {}),
+    ...(frameSize ? { frameSize } : {}),
+    ...(isString(record.designSystemMarkdown)
+      ? { designSystemMarkdown: record.designSystemMarkdown }
+      : {}),
+    ...(record.source === "clipboard" ||
+    record.source === "offline-fig" ||
+    record.source === "figma-url"
+      ? { source: record.source }
+      : {}),
     ...(isString(record.thumbnailPath) ? { thumbnailPath: record.thumbnailPath } : {}),
     ...(isString(record.thumbnailBase64) ? { thumbnailBase64: record.thumbnailBase64 } : {}),
     label: requiredString(record, "label"),
     files: Array.isArray(record.files) ? record.files.filter(isString) : [],
     inventory: decodeLoomFigmaInventory(record.inventory),
     suggestedPrompt: requiredString(record, "suggestedPrompt"),
+    ...(record.renderMode === "official-rest-svg" || record.renderMode === "offline-kiwi"
+      ? { renderMode: record.renderMode }
+      : {}),
+    ...(isString(record.fallbackReason) ? { fallbackReason: record.fallbackReason } : {}),
+    ...(isString(record.figmaFileKey) ? { figmaFileKey: record.figmaFileKey } : {}),
+    ...(isString(record.figmaNodeId) ? { figmaNodeId: record.figmaNodeId } : {}),
+    ...(isString(record.figmaLastModified) ? { figmaLastModified: record.figmaLastModified } : {}),
+    ...(isString(record.figmaUrl) ? { figmaUrl: record.figmaUrl } : {}),
   };
 }

@@ -162,7 +162,9 @@ export interface CanvasUiHost {
     /** True only when this card is the single focused/selected active canvas card (never true during multi-select). */
     active?: boolean;
     viewportWidth?: number;
+    intrinsicSize?: { readonly width: number; readonly height: number };
     allowPointerEvents?: boolean;
+    onContentSizeChange?: (size: { width: number; height: number }) => void;
     onContentHeightChange?: (naturalHeight: number) => void;
     onFrameReady: (frame: HTMLIFrameElement) => void;
   }) => React.ReactNode;
@@ -227,6 +229,41 @@ export interface CanvasUiHost {
   renderTemplateGrid?: CanvasResourceGridRenderer;
   /** Keep visible category names aligned with the Assets catalogue. */
   formatTemplateCategory?: (category: string) => string;
+  /** Import a raw Figma archive or native clipboard fig-kiwi stream into the workspace. */
+  importFigmaPayload?: (input: {
+    filename: string;
+    base64: string;
+    source?: "offline-fig" | "clipboard";
+    clipboardMeta?: Record<string, unknown>;
+    fallbackThumbnailBase64?: string;
+    notes?: string;
+  }) => Promise<import("@loom/contracts").LoomFigmaImportResult | null>;
+  /** Import a Figma share link through the official REST API (requires a Figma token). */
+  importFigmaUrl?: (input: {
+    url: string;
+    notes?: string;
+    bypassCache?: boolean;
+  }) => Promise<
+    | import("@loom/contracts").LoomFigmaImportResult
+    | { tokenRequired: true; reason: "missing" | "rejected" }
+    | null
+  >;
+  /** Persist synthesized DESIGN.md markdown into ODB's Design System library. */
+  importDesignSystemMarkdown?: (input: {
+    name: string;
+    markdown: string;
+    source?: string;
+    tags?: readonly string[];
+  }) => Promise<{ id: string; name: string } | null>;
+  /** Copy a rendered webpage into Figma's native editable clipboard layers (no plugin required). */
+  copyWebpageToFigma?: (input: {
+    title: string;
+    viewportWidth: number;
+    frame?: HTMLIFrameElement | null;
+    previewUrl?: string;
+    path?: string;
+    plainTextMarker?: string;
+  }) => Promise<{ nodeCount: number; imageCount: number }>;
 }
 
 const CanvasUiHostContext = React.createContext<CanvasUiHost | null>(null);

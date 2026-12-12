@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 export interface ExploreChannelOption<T extends string = string> {
   readonly id: T;
   readonly label: string | MessageDescriptor;
+  /** Optional zh-CN fallback when a newly added Lingui descriptor is not yet compiled in messages.po. */
+  readonly zhFallback?: string;
   readonly icon: LucideIcon;
   readonly testId?: string;
 }
@@ -13,8 +15,22 @@ export interface ExploreChannelOption<T extends string = string> {
 export interface ExploreSegmentedOption<T extends string = string> {
   readonly id: T;
   readonly label: string | MessageDescriptor;
+  readonly zhFallback?: string;
   readonly icon?: ReactNode;
   readonly title?: string;
+}
+
+export function resolveExploreLabel(
+  label: string | MessageDescriptor,
+  zhFallback: string | undefined,
+  i18n: ReturnType<typeof useLingui>["i18n"],
+): string {
+  if (typeof label === "string") return label;
+  const translated = i18n._(label);
+  if (zhFallback && i18n.locale.toLowerCase().startsWith("zh") && translated === label.message) {
+    return zhFallback;
+  }
+  return translated;
 }
 
 /**
@@ -95,7 +111,7 @@ export function ExploreChannelGroup<T extends string>({
                     active ? "font-medium text-foreground" : "font-normal"
                   }`}
                 >
-                  {typeof opt.label === "string" ? opt.label : i18n._(opt.label)}
+                  {resolveExploreLabel(opt.label, opt.zhFallback, i18n)}
                 </span>
               </span>
               <span
@@ -256,8 +272,8 @@ export function ExploreSegmentedBar<T extends string>({
             }`}
           >
             {opt.icon}
-            <span className="whitespace-nowrap">
-              {typeof opt.label === "string" ? opt.label : i18n._(opt.label)}
+            <span className="truncate whitespace-nowrap">
+              {resolveExploreLabel(opt.label, opt.zhFallback, i18n)}
             </span>
           </button>
         );

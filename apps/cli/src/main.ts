@@ -3,11 +3,12 @@ import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import type { PublicTask } from "@opendesignbot/contracts";
-import { ApiError, createClient, type Client } from "./client.js";
+import type { Client } from "./client.js";
+import { ApiError, createClient } from "./client.js";
 import { loadConfig, saveConfig } from "./config.js";
 import { waitFor } from "./wait.js";
 
-const USAGE = `Usage: loom|odb <command>
+const USAGE = `Usage: designpod <command>
 
   login [--url <server>] [--key <api key>]   Save the server and API key
   bots                                       List the bots you can use
@@ -19,13 +20,13 @@ const USAGE = `Usage: loom|odb <command>
 
   mcp tools                                  List all MCP tools exposed on /api/mcp
   mcp call <tool> [--args <json>] [--args-file <path|->]
-  mcp resources                              List readable ODB MCP resources
-  mcp read <uri>                             Read an ODB MCP resource URI
-  canvas read [--project <id>]               Read active ODB canvas project state
+  mcp resources                              List readable DesignPod MCP resources
+  mcp read <uri>                             Read a DesignPod MCP resource URI
+  canvas read [--project <id>]               Read active DesignPod canvas project state
   library search <query> [--limit <n>]       Search Personal Library assets
-  workflow list | get <id> | match <intent>  Query or intent-match ODB workflows
+  workflow list | get <id> | match <intent>  Query or intent-match DesignPod workflows
   ds list [--query <q>] | get <id>           Inspect Design Systems (DESIGN.md)
-  media models                               List ODB media models and diagnostics
+  media models                               List DesignPod media models and diagnostics
   inspiration search [--query <q>] [--limit <n>]
 
 <bot> is a bot's id or exact name. LOOM_URL/ODB_URL and LOOM_API_KEY/ODB_API_KEY override saved login.
@@ -126,20 +127,19 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
   }
 
   if (command === "login") {
-    const url = values.url ?? (await ask("Open DesignBot URL: "));
+    const url = values.url ?? (await ask("DesignPod URL: "));
     const key = values.key ?? (await ask("API key: ", true));
     if (!url || !key) throw new Error("Both a URL and an API key are needed");
     const config = { url: url.replace(/\/+$/, ""), key };
     const bots = await makeClient(config).bots();
     const file = await saveCfg(config);
-    out.write(
-      `Saved to ${file}. ${bots.length} bot${bots.length === 1 ? "" : "s"} available.\n`,
-    );
+    out.write(`Saved to ${file}. ${bots.length} bot${bots.length === 1 ? "" : "s"} available.\n`);
     return 0;
   }
 
   const config = await loadCfg();
-  if (!config) throw new Error("Run `loom login` or set LOOM_URL/ODB_URL and LOOM_API_KEY/ODB_API_KEY");
+  if (!config)
+    throw new Error("Run `designpod login` or set LOOM_URL/ODB_URL and LOOM_API_KEY/ODB_API_KEY");
   const client: Client = makeClient(config);
   const [sub, first, ...words] = rest;
 
@@ -177,7 +177,8 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
       ? (await readTextSource(values["prompt-file"])).trim()
       : "";
     const promptText = textFromFile || message.join(" ");
-    if (!bot || !promptText) throw new Error("Usage: loom chat <bot> <message> [--prompt-file <p>]");
+    if (!bot || !promptText)
+      throw new Error("Usage: designpod chat <bot> <message> [--prompt-file <p>]");
     let reply = "";
     for await (const text of client.chat(bot, promptText)) {
       if (values.json) reply += text;
@@ -193,7 +194,8 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
         ? (await readTextSource(values["prompt-file"])).trim()
         : "";
       const input = textFromFile || words.join(" ");
-      if (!input) throw new Error("Usage: loom task create <bot> <message> [--prompt-file <p>]");
+      if (!input)
+        throw new Error("Usage: designpod task create <bot> <message> [--prompt-file <p>]");
       const created = await client.createTask({
         bot: first,
         input,
@@ -225,9 +227,9 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
 
   if (command === "mcp") {
     if (sub === "tools") {
-      const res = await client.mcpRequest<{ tools?: Array<{ name: string; description?: string }> }>(
-        "tools/list",
-      );
+      const res = await client.mcpRequest<{
+        tools?: Array<{ name: string; description?: string }>;
+      }>("tools/list");
       if (values.json) out.write(`${JSON.stringify(res, null, 2)}\n`);
       else {
         for (const t of res.tools ?? []) {
@@ -273,7 +275,7 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
 
   if (command === "library" && sub === "search") {
     const queryText = [first, ...words].filter(Boolean).join(" ").trim() || values.query || "";
-    if (!queryText) throw new Error("Usage: loom library search <query> [--limit <n>]");
+    if (!queryText) throw new Error("Usage: designpod library search <query> [--limit <n>]");
     const limitNum = values.limit ? Number(values.limit) : undefined;
     return callMcpTool("loom_library_search", {
       query: queryText,
@@ -286,7 +288,7 @@ export async function main(argv: string[], deps: CliRuntimeDeps = {}): Promise<n
     if (sub === "get" && first) return callMcpTool("loom_workflow_get", { workflow_id: first });
     if (sub === "match") {
       const intent = [first, ...words].filter(Boolean).join(" ").trim();
-      if (!intent) throw new Error("Usage: loom workflow match <intent>");
+      if (!intent) throw new Error("Usage: designpod workflow match <intent>");
       return callMcpTool("loom_workflow_match_intent", { intent });
     }
   }
@@ -331,7 +333,7 @@ if (!process.env.VITEST) {
           : error instanceof Error
             ? error.message
             : String(error);
-      process.stderr.write(`loom: ${message}\n`);
+      process.stderr.write(`designpod: ${message}\n`);
       process.exitCode = 1;
     },
   );

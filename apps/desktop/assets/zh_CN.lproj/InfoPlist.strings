@@ -1,6 +1,6 @@
-"NSMicrophoneUsageDescription" = "Open DesignBot 需要使用麦克风，以便进行语音输入和与助手通话。";
-"NSSpeechRecognitionUsageDescription" = "Open DesignBot 需要使用语音识别，将你的语音转为文字用于听写和通话。";
-"NSCameraUsageDescription" = "Open DesignBot 需要使用摄像头，以便与助手进行视频通话或画面采集。";
-"NSAudioCaptureUsageDescription" = "Open DesignBot 需要采集系统音频，以便你在对话或任务中共享音频。";
-"NSLocalNetworkUsageDescription" = "Open DesignBot 需要访问本地网络，以连接本机工作区服务与浏览器工具。";
-"NSAppleEventsUsageDescription" = "Open DesignBot 需要与其他应用（如浏览器）协作，以完成你委托的自动化任务。";
+"NSMicrophoneUsageDescription" = "DesignPod 需要使用麦克风，以便进行语音输入和与助手通话。";
+"NSSpeechRecognitionUsageDescription" = "DesignPod 需要使用语音识别，将你的语音转为文字用于听写和通话。";
+"NSCameraUsageDescription" = "DesignPod 需要使用摄像头，以便与助手进行视频通话或画面采集。";
+"NSAudioCaptureUsageDescription" = "DesignPod 需要采集系统音频，以便你在对话或任务中共享音频。";
+"NSLocalNetworkUsageDescription" = "DesignPod 需要访问本地网络，以连接本机工作区服务与浏览器工具。";
+"NSAppleEventsUsageDescription" = "DesignPod 需要与其他应用（如浏览器）协作，以完成你委托的自动化任务。";

@@ -12,10 +12,10 @@ import { loomT } from "../../loom-i18n.js";
 import { parseComponentSource } from "../../playground/component-source.js";
 import { S, model, send } from "./base.js";
 import { assemble, commit, loadFrame, loadFrameOrSwapBody, step, updateChrome } from "./docs.js";
-import { anyDirty } from "./designs.js";
-import { save, setTool, setViewportPreset } from "./toolbar.js";
+import { anyDirty, docs } from "./designs.js";
+import { handleKey, save, setTool, setViewportPreset } from "./toolbar.js";
 import { setLeft, setPanel } from "./color-ui.js";
-import { fitTo, getPresentationSize, setPresentationSize, view } from "./plane.js";
+import { fitTo, getPresentationSize, layout, setPresentationSize, view } from "./plane.js";
 import { addToEmpty, detailsOf, saveDetails } from "./add-menu.js";
 import { elementRange } from "./code-panel.js";
 import { cmd } from "./frame-messages.js";
@@ -138,7 +138,20 @@ export const api = {
         const nextHtml = String(html);
         if (nextHtml === assembleCached()) return;
         fromHost = true;
-        try { S.parsed = parseComponentSource(nextHtml); commit(S.parsed.markup, "code"); loadFrameOrSwapBody(); } finally { fromHost = false; }
+        try {
+            const prevIntrinsic = S.parsed && S.parsed.intrinsicWidth;
+            S.parsed = parseComponentSource(nextHtml);
+            const curDoc = docs.get(S.curKey);
+            if (curDoc) curDoc.parsed = S.parsed;
+            commit(S.parsed.markup, "code");
+            loadFrameOrSwapBody();
+            if (S.parsed.intrinsicWidth !== prevIntrinsic) {
+                if (curDoc) curDoc.manualWidth = false;
+                S.viewTouched = false;
+                S.viewScrolled = false;
+                layout();
+            }
+        } finally { fromHost = false; }
     },
     loadSlide(html) {
         fromHost = true;
@@ -246,6 +259,7 @@ export const api = {
     },
     fitCanvas() {
         S.viewTouched = false;
+        S.viewScrolled = false;
         fitTo([S.curKey], 1);
         emitUiState();
     },
@@ -272,10 +286,14 @@ export const api = {
                 left: Boolean(S.leftOpen),
                 panel: !document.getElementById("panel")?.classList.contains("hidden"),
             };
+            S.viewTouched = false;
+            S.viewScrolled = false;
             setTool("interact");
             setLeft(false);
             setPanel(false);
         } else if (!next && S.mode === "preview") {
+            S.viewTouched = false;
+            S.viewScrolled = false;
             setTool("move");
             setLeft(savedPanelsBeforePreview ? savedPanelsBeforePreview.left : true);
             setPanel(savedPanelsBeforePreview ? savedPanelsBeforePreview.panel : true);
@@ -285,6 +303,18 @@ export const api = {
     },
     setAltKey(down) {
         send({ cmd: "altKey", down: Boolean(down) });
+    },
+    handleHostKey({ key, meta, shift, code }) {
+        const normKey = String(key || "").toLowerCase();
+        if (!normKey) return;
+        if (S.mode !== "edit" && normKey !== "escape") return;
+        handleKey({
+            key: normKey,
+            meta: Boolean(meta),
+            shift: Boolean(shift),
+            code: String(code || ""),
+        });
+        emitUiState();
     },
     isDirty: anyDirty,
     save,

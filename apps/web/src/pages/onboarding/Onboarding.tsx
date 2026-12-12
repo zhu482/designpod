@@ -6,13 +6,14 @@ import { linkedPlanSearch } from "../../lib/billing/plan-selection";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
+import { AppsStep } from "./apps-step";
 import { FirstBotRetry } from "./first-bot";
 import { ModelStep } from "./model-step";
 import { OnboardingLoadingSplash, OnboardingSplitCard } from "./OnboardingSplitCard";
 import { PermissionStep } from "./permission-step";
 import { useOnboardingModel } from "./use-onboarding-model";
 
-type OnboardingStepName = "model" | "permission" | "bot";
+type OnboardingStepName = "model" | "permission" | "apps" | "bot";
 
 export function OnboardingPage() {
   const { t } = useLingui();
@@ -25,7 +26,10 @@ export function OnboardingPage() {
   }, [search]);
   const fieldId = useId();
   const { step: routeStep } = useParams();
-  const linkedStep = routeStep === "model" || routeStep === "permission" ? routeStep : undefined;
+  const linkedStep =
+    routeStep === "model" || routeStep === "permission" || routeStep === "apps"
+      ? routeStep
+      : undefined;
   const [creatingBot, setCreatingBot] = useState(false);
   const step = creatingBot ? "bot" : (linkedStep ?? "loading");
   const [billingEnabled, setBillingEnabled] = useState(false);
@@ -127,6 +131,16 @@ export function OnboardingPage() {
     return (
       <PermissionStep
         onBack={() => goTo("model")}
+        onSkip={() => goTo("apps")}
+        onComplete={() => goTo("apps")}
+      />
+    );
+  }
+
+  if (step === "apps") {
+    return (
+      <AppsStep
+        onBack={() => goTo("permission")}
         onSkip={() => goTo("bot")}
         onComplete={() => goTo("bot")}
       />

@@ -1,0 +1,225 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  planWebpageProcessMilestones,
+  shouldSkipWebpageProcessPlanner,
+} from "./webpage-process-planner.js";
+
+describe("webpage-process-planner", () => {
+  it("keeps trivial single-component pages clean (0 process cards)", async () => {
+    const runtime = {
+      async *run() {
+        const text = JSON.stringify({
+          canvasMilestones: [],
+          positioning: "极简 404 错误提示页",
+          sections: [
+            { title: "错误提示主视觉", role: "hero", layout: "居中单屏", copyHook: "页面未找到" },
+          ],
+        });
+        yield { type: "text" as const, text };
+        yield { type: "done" as const, text };
+      },
+    };
+    const res = await planWebpageProcessMilestones({
+      runtime: runtime as never,
+      runModel: { provider: "openai", id: "gpt-5" } as never,
+      botId: "chief",
+      spaceId: "s",
+      userId: "u",
+      title: "404 页面",
+      prompt: "做一个极简 404 页面",
+      hasBoundLibraryDesignSystem: false,
+      enableInTests: true,
+    });
+    expect(res.canvasMilestones).toEqual([]);
+    expect(res.designSpecMarkdown).toBeUndefined();
+  });
+
+  it("emits only blueprint when a Brand Design System card is already bound", async () => {
+    const runtime = {
+      async *run() {
+        const text = JSON.stringify({
+          canvasMilestones: ["moodboard", "design-spec", "blueprint"],
+          positioning: "AI 工作台产品官网",
+          sections: [
+            {
+              title: "首屏价值主张",
+              role: "hero",
+              layout: "左文右画布预览",
+              copyHook: "画布即创作",
+            },
+            {
+              title: "核心工作流",
+              role: "features",
+              layout: "非对称图文分栏",
+              copyHook: "因果连线",
+            },
+            { title: "定价与对比", role: "pricing", layout: "双档对比栏", copyHook: "按需扩展" },
+            { title: "底部行动号召", role: "cta", layout: "大留白收束", copyHook: "立即体验" },
+          ],
+          designSpecMarkdown: "# Should be dropped because Brand DS is bound",
+        });
+        yield { type: "text" as const, text };
+        yield { type: "done" as const, text };
+      },
+    };
+    const res = await planWebpageProcessMilestones({
+      runtime: runtime as never,
+      runModel: { provider: "openai", id: "gpt-5" } as never,
+      botId: "chief",
+      spaceId: "s",
+      userId: "u",
+      title: "ODB 产品官网",
+      prompt: "做一个完整的多区块产品官网",
+      hasBoundLibraryDesignSystem: true,
+      designSystemName: "Ethereal Mist",
+      hydratedInspirationCount: 2,
+      enableInTests: true,
+    });
+    expect(res.canvasMilestones).toEqual(["blueprint"]);
+    expect(res.designSpecMarkdown).toBeUndefined();
+    expect(res.blueprintMarkdown).toContain("# 网页架构蓝图 · ODB 产品官网");
+    expect(res.blueprintMarkdown).toContain("引用设计规范");
+    expect(res.promptBlock).toContain("<webpage-blueprint");
+  });
+
+  it("emits moodboard + design-spec + blueprint when no Brand DS is bound and preserves locked user edits", async () => {
+    const generate = vi.fn(async function* () {
+      const text = JSON.stringify({
+        canvasMilestones: ["moodboard", "design-spec", "blueprint"],
+        positioning: "建筑师作品集官网",
+        sections: [
+          { title: "画册封面", role: "hero", layout: "全幅留白", copyHook: "光与混凝土" },
+          { title: "代表项目", role: "showcase", layout: "不对称双栏图版", copyHook: "2020-2026" },
+          {
+            title: "工作方法",
+            role: "process",
+            layout: "三段式发丝网格",
+            copyHook: "从场地到构造",
+          },
+          { title: "联系与工作室", role: "footer", layout: "极简页脚", copyHook: "预约会谈" },
+        ],
+        designSpecMarkdown: "# Webpage DESIGN.md\n:root { --bg: #F6F4EF; --accent: #C84B31; }",
+      });
+      yield { type: "text" as const, text };
+      yield { type: "done" as const, text };
+    });
+
+    const freshRes = await planWebpageProcessMilestones({
+      runtime: { run: generate } as never,
+      runModel: { provider: "openai", id: "gpt-5" } as never,
+      botId: "chief",
+      spaceId: "s",
+      userId: "u",
+      title: "建筑工作室官网",
+      prompt: "做一个极简建筑设计工作室官网",
+      hasBoundLibraryDesignSystem: false,
+      hydratedInspirationCount: 1,
+      enableInTests: true,
+    });
+    expect(freshRes.canvasMilestones).toEqual(["moodboard", "design-spec", "blueprint"]);
+    expect(freshRes.designSpecMarkdown).toContain("--bg: #F6F4EF");
+
+    const lockedRes = await planWebpageProcessMilestones({
+      runtime: { run: generate } as never,
+      runModel: { provider: "openai", id: "gpt-5" } as never,
+      botId: "chief",
+      spaceId: "s",
+      userId: "u",
+      title: "建筑工作室官网",
+      prompt: "重生成",
+      hasBoundLibraryDesignSystem: false,
+      upstreamProcessState: {
+        targetCardId: "web-1",
+        hasBoundLibraryDesignSystem: false,
+        hasAnyProcessNodes: true,
+        hasAnyUserModification: true,
+        blueprint: {
+          nodeId: "bp-1",
+          role: "blueprint",
+          title: "蓝图",
+          markdown: "# 网页架构蓝图\n\n## 1. 用户自定义首屏（hero）",
+          lockedByUser: true,
+          currentHash: "abc",
+        },
+      },
+      enableInTests: true,
+    });
+    expect(generate).toHaveBeenCalledTimes(1); // Skips LLM when user locked blueprint!
+    expect(lockedRes.promptBlock).toContain("用户自定义首屏");
+  });
+
+  it("fast-paths surgical/tiny tweaks and preserves unchanged sibling blueprint when user only edited design-spec", async () => {
+    expect(
+      shouldSkipWebpageProcessPlanner({
+        prompt: "把按钮颜色改成深蓝色",
+      }),
+    ).toBe(true);
+    expect(
+      shouldSkipWebpageProcessPlanner({
+        prompt: "调整底部联系方式文字",
+        existingHtml: "<!DOCTYPE html><html><body><div>existing</div></body></html>",
+      }),
+    ).toBe(true);
+    expect(
+      shouldSkipWebpageProcessPlanner({
+        prompt: "做一个建筑工作室数字特展官网首页",
+      }),
+    ).toBe(false);
+
+    const generate = vi.fn(async function* () {
+      yield { type: "done" as const, text: "{}" };
+    });
+
+    // User edited ONLY design-spec (blueprint stayed unchanged from AI) -> causal preservation MUST keep blueprint verbatim & inject insight!
+    const causalRes = await planWebpageProcessMilestones({
+      runtime: { run: generate } as never,
+      runModel: { provider: "openai", id: "gpt-5" } as never,
+      botId: "chief",
+      spaceId: "s",
+      userId: "u",
+      title: "建筑展官网",
+      prompt: "按新配色重生成",
+      hasBoundLibraryDesignSystem: false,
+      upstreamProcessState: {
+        targetCardId: "web-1",
+        hasBoundLibraryDesignSystem: false,
+        dismissedRoles: ["moodboard"],
+        hasAnyProcessNodes: true,
+        hasAnyUserModification: true,
+        insight: {
+          nodeId: "ins-1",
+          role: "insight",
+          title: "洞察",
+          markdown: "# 核心洞察\n- 突出真实尺寸对照",
+          lockedByUser: false,
+          currentHash: "h-ins",
+          aiSyncedHash: "h-ins",
+        },
+        designSpec: {
+          nodeId: "ds-1",
+          role: "design-spec",
+          title: "视觉规范",
+          markdown: "# Webpage DESIGN.md\n:root { --accent: #0055FF; }",
+          lockedByUser: true,
+          currentHash: "h-ds-edited",
+          aiSyncedHash: "h-ds-old",
+        },
+        blueprint: {
+          nodeId: "bp-1",
+          role: "blueprint",
+          title: "蓝图",
+          markdown: "# 网页架构蓝图\n## 1. 保留的原版首页区块（hero）",
+          lockedByUser: false,
+          currentHash: "h-bp",
+          aiSyncedHash: "h-bp",
+        },
+      },
+      enableInTests: true,
+    });
+    expect(generate).not.toHaveBeenCalled();
+    expect(causalRes.blueprintPreserved).toBe(true);
+    expect(causalRes.designSpecMarkdown).toContain("#0055FF");
+    expect(causalRes.promptBlock).toContain("保留的原版首页区块");
+    expect(causalRes.promptBlock).toContain("突出真实尺寸对照");
+  });
+});

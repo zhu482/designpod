@@ -1,6 +1,7 @@
 import type { Space } from "@opendesignbot/contracts";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { SetURLSearchParams } from "react-router-dom";
+import { useFigmaSetupRouting } from "../../lib/loom/figma-setup-request";
 import { desktopBridge } from "../../lib/platform/desktop";
 import type { ImportSetupTarget } from "./bots/import-setup-card";
 import type { SettingsSection, ShellOverlay } from "./shell-overlay-url";
@@ -47,6 +48,8 @@ export function useShellSettings({
   const openSettingsRef = useRef(openSettings);
   openSettingsRef.current = openSettings;
   useEffect(() => desktopBridge()?.settings?.onOpen(() => openSettingsRef.current("general")), []);
+  // Pages that need a Figma token (canvas link paste, Figma import) land on Settings > Figma.
+  useFigmaSetupRouting(() => openSettingsRef.current("figma"));
 
   // An import's setup checklist re-checks on each thread refresh, so refresh once setup closes.
   const importSetupOpen = useRef(false);

@@ -1,10 +1,17 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLinkPrompt } from "@opendesignbot/chat-ui/web";
 import type { MessageBlock } from "@opendesignbot/contracts";
-import { appConnectedInput, appConnectRequest, appConnectState, waitForSignIn } from "@opendesignbot/core";
-import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from "@opendesignbot/ui-web";
+import {
+  appConnectedInput,
+  appConnectRequest,
+  appConnectState,
+  CURATED_CLI_CONNECTOR_ID,
+  CURATED_MCP_CONNECTOR_ID,
+  waitForSignIn,
+} from "@opendesignbot/core";
+import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@opendesignbot/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { X, LocateFixed } from "lucide-react";
+import { LocateFixed, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BuiCard, SuccessPop } from "../../../components/ai/primitives";
 import { ErrorNotice } from "../../../components/ErrorNotice";
@@ -12,10 +19,7 @@ import { IconTooltip } from "../../../components/IconTooltip";
 import { OptionRow } from "../../../components/messages/OptionRow";
 import { connectMcpOauth } from "../../../lib/integrations/mcp-connect";
 import { chatImageCardId } from "../../../lib/loom/chat-canvas-sync-layout";
-import {
-  useLocateChatArtifact,
-  useSendToCanvas,
-} from "../../../lib/loom/loom-canvas-navigation";
+import { useLocateChatArtifact, useSendToCanvas } from "../../../lib/loom/loom-canvas-navigation";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { chartViewport } from "../../../lib/pages/chart-viewport";
 import { useArtifactImage } from "../../../lib/pages/use-artifact-image";
@@ -27,6 +31,7 @@ import type { ErrorDetails } from "../../../lib/query/user-error";
 import { errorDetails, errorText } from "../../../lib/query/user-error";
 import { useEventListener } from "../../../lib/use-event-listener";
 import { useNearViewport } from "../../../lib/use-near-viewport";
+import { CuratedAppConnectCard } from "./curated-app-connect-card";
 import { galleryImageKey, ImageLightbox, useOpenImage } from "./image-gallery";
 
 export function ChoiceCard({
@@ -155,6 +160,35 @@ export function AppConnectCard({
   messageId?: string;
   block: Extract<MessageBlock, { kind: "app_connect" }>;
 }) {
+  if (
+    block.connectorId === CURATED_MCP_CONNECTOR_ID ||
+    block.connectorId === CURATED_CLI_CONNECTOR_ID
+  ) {
+    return (
+      <CuratedAppConnectCard
+        botId={botId}
+        threadId={threadId}
+        messageId={messageId}
+        block={block}
+      />
+    );
+  }
+  return (
+    <ManagedAppConnectCard botId={botId} threadId={threadId} messageId={messageId} block={block} />
+  );
+}
+
+function ManagedAppConnectCard({
+  botId,
+  threadId,
+  messageId,
+  block,
+}: {
+  botId: string;
+  threadId: string;
+  messageId?: string;
+  block: Extract<MessageBlock, { kind: "app_connect" }>;
+}) {
   const { t } = useLingui();
   const [busy, setBusy] = useState(false);
   const [localStatus, setLocalStatus] = useState<"pending" | "connected">(block.status);
@@ -217,43 +251,82 @@ export function AppConnectCard({
       }
     }
   }
+  const statusLabel =
+    status === "connected" ? t`Connected` : busy ? t`Awaiting browser sign-in` : t`Not connected`;
+
   return (
     <BuiCard
       role="group"
       aria-label={t`${block.name} connection`}
-      className="w-full max-w-[440px] px-4 py-3.5"
+      className="w-full max-w-[440px] p-4 shadow-[0_10px_28px_rgba(20,21,24,0.05),0_1px_2px_rgba(20,21,24,0.03)]"
     >
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-start gap-3">
         {block.logo ? (
-          <img
-            src={block.logo}
-            alt=""
-            className="h-10 w-10 rounded-md bg-favicon-plate object-contain p-1"
-          />
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border/70 bg-card dark:bg-favicon-plate">
+            <img src={block.logo} alt="" className="h-5.5 w-5.5 object-contain" />
+          </span>
         ) : (
-          <span className="grid h-10 w-10 place-items-center rounded-md bg-muted text-body-lg text-foreground">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border/70 bg-card text-body-lg font-medium text-foreground">
             {Array.from(block.name)[0]?.toUpperCase()}
           </span>
         )}
-        <span className="min-w-0 flex-1">
-          <span className="block text-body-lg font-medium text-foreground">{block.name}</span>
-          <span className="block truncate text-body-sm text-muted-foreground">
-            {block.organizationConnectionId ? <Trans>Organization</Trans> : block.description}
-          </span>
-        </span>
-        {status === "connected" ? (
-          <SuccessPop label={t`Connected`} />
-        ) : canAuthorize ? (
-          <Button disabled={busy} onClick={() => void authorize()}>
-            {busy ? t`Waiting…` : block.organizationConnectionId ? t`Reconnect` : t`Connect`}
-          </Button>
-        ) : (
-          <span className="text-body-sm text-muted-foreground">
-            <Trans>Needs sign-in</Trans>
-          </span>
-        )}
+
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-body-lg font-semibold leading-tight text-foreground">
+                  {block.name}
+                </span>
+                <span className="font-mono text-label text-muted-foreground">
+                  {block.organizationConnectionId ? t`Org` : "OAuth"}
+                </span>
+              </div>
+
+              <div role="status" className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 shrink-0 rounded-full",
+                    status === "connected"
+                      ? "bg-success"
+                      : busy
+                        ? "bg-warning motion-safe:animate-pulse"
+                        : "bg-muted-foreground/45",
+                  )}
+                />
+                <span className="text-label text-muted-foreground">{statusLabel}</span>
+              </div>
+            </div>
+
+            {status === "connected" ? null : canAuthorize ? (
+              <Button size="sm" shape="pill" disabled={busy} onClick={() => void authorize()}>
+                {busy ? t`Waiting…` : block.organizationConnectionId ? t`Reconnect` : t`Connect`}
+              </Button>
+            ) : (
+              <span className="whitespace-nowrap text-body-sm text-muted-foreground">
+                <Trans>Needs sign-in</Trans>
+              </span>
+            )}
+          </div>
+
+          {block.organizationConnectionId ? (
+            <p className="text-body-sm leading-relaxed text-muted-foreground">
+              <Trans>Organization</Trans>
+            </p>
+          ) : block.description ? (
+            <p className="text-body-sm leading-relaxed text-muted-foreground">
+              {block.description}
+            </p>
+          ) : null}
+
+          {error ? (
+            <p role="alert" className="text-label text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </div>
       </div>
-      {error ? <p className="mt-2 text-label text-destructive">{error}</p> : null}
     </BuiCard>
   );
 }

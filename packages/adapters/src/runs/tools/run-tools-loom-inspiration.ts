@@ -488,6 +488,16 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             imageUrl.slice("/api/loom/inspiration/brand/image/".length),
           );
           resolvedBuf = await inspirationService.getBrandInspirationImage(filename);
+        } else if (imageUrl.startsWith("/api/loom/inspiration/dataviz/image/")) {
+          const filename = decodeURIComponent(
+            imageUrl.slice("/api/loom/inspiration/dataviz/image/".length),
+          );
+          resolvedBuf = await inspirationService.getDatavizInspirationImage(filename);
+        } else if (imageUrl.startsWith("/api/loom/inspiration/slides/image/")) {
+          const filename = decodeURIComponent(
+            imageUrl.slice("/api/loom/inspiration/slides/image/".length),
+          );
+          resolvedBuf = await inspirationService.getSlidesInspirationImage(filename);
         } else {
           resolvedBuf = await inspirationService.getOriginalImageBuffer({
             url: imageUrl,
@@ -709,9 +719,8 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
                 if (item.coverImageUrl) score += 1.5;
                 return { item, score };
               })
-              .filter(
-                (entry): entry is { item: (typeof baseDs)[number]; score: number } =>
-                  Boolean(entry),
+              .filter((entry): entry is { item: (typeof baseDs)[number]; score: number } =>
+                Boolean(entry),
               )
               .sort((a, b) => b.score - a.score);
             const fineDs = applyWebFineFiltersWithSoftFallback(
@@ -798,7 +807,9 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
               for (const entry of topCovers) {
                 if (!entry.bytes) continue;
                 const scoreBadge =
-                  entry.item.aestheticScore !== undefined ? ` · ${entry.item.aestheticScore}/9` : "";
+                  entry.item.aestheticScore !== undefined
+                    ? ` · ${entry.item.aestheticScore}/9`
+                    : "";
                 bridgedImages.push({
                   label: `${entry.item.title} (designSystemId=${entry.item.id}${scoreBadge})`,
                   bytes: entry.bytes,
@@ -911,6 +922,192 @@ async function loomInspiration(ctx: RunContext, call: ToolCall) {
             if (!entry.bytes) continue;
             previewImages.push({
               label: `${entry.item.title} (${entry.item.itemRef}${entry.item.liveUrl ? ` · ${entry.item.liveUrl}` : ""})`,
+              bytes: entry.bytes,
+            });
+          }
+        }
+        return call.finish(
+          await multiImageToolResult(
+            previewImages,
+            { ok: true, action, ...res, items: itemsWithRef },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 3, maxEdge: 1024 },
+          ),
+        );
+      }
+
+      case "search_dataviz": {
+        const sortRaw = optString(call.args.sort);
+        const toneRaw = optString(call.args.tone);
+        const query = {
+          ...(toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
+            ? { tone: toneRaw as "light" | "dark" | "all" }
+            : {}),
+          ...(optString(call.args.category) ? { category: optString(call.args.category) } : {}),
+          ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
+          ...(optString(call.args.source_id) ? { sourceId: optString(call.args.source_id) } : {}),
+          ...(() => {
+            const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
+              .filter(Boolean)
+              .join(" ")
+              .trim();
+            return mergedQ ? { q: mergedQ } : {};
+          })(),
+          ...(sortRaw === "random" || sortRaw === "latest"
+            ? { sort: sortRaw as "random" | "latest" }
+            : {}),
+          limit: Math.max(1, Math.min(40, Math.round(optNumber(call.args.limit) ?? 12))),
+        };
+        const res =
+          call.args.refresh === true
+            ? await inspirationService.refreshDatavizInspiration(query)
+            : inspirationService.searchDatavizInspiration(query, {
+                diversify: sortRaw !== "latest",
+              });
+        const itemsWithRef = res.items.map((item) => ({
+          ...item,
+          itemRef: `inspiration:dataviz:${item.id}`,
+          detailUrl: item.detailUrl,
+          thumbnailUrl: item.thumbnailUrl,
+        }));
+        const previewImages: MultiToolImageInput[] = [];
+        if (ctx.computer?.modelSeesImages) {
+          const topBytes = await Promise.all(
+            itemsWithRef.slice(0, 3).map(async (item) => ({
+              item,
+              bytes: await loadInspirationItemImageBytes(inspirationService, {
+                kind: "dataviz",
+                id: item.id,
+                thumbnailUrl: item.thumbnailUrl,
+              }),
+            })),
+          );
+          for (const entry of topBytes) {
+            if (!entry.bytes) continue;
+            previewImages.push({
+              label: `${entry.item.title} (${entry.item.itemRef})`,
+              bytes: entry.bytes,
+            });
+          }
+        }
+        return call.finish(
+          await multiImageToolResult(
+            previewImages,
+            { ok: true, action, ...res, items: itemsWithRef },
+            Boolean(ctx.computer?.modelSeesImages),
+            { maxImages: 3, maxEdge: 1024 },
+          ),
+        );
+      }
+
+      case "search_slides": {
+        const mode = optString(call.args.mode);
+        const toneRaw = optString(call.args.tone);
+        const tone =
+          toneRaw === "light" || toneRaw === "dark" || toneRaw === "all"
+            ? (toneRaw as "light" | "dark" | "all")
+            : undefined;
+        const mergedQ = [optString(call.args.q), ...(stringList(call.args.queries) ?? [])]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+
+        if (mode === "anchor_set") {
+          const anchorRes = inspirationService.pickSlidesAnchorSet({
+            ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
+            ...(tone ? { tone } : {}),
+            ...(mergedQ ? { q: mergedQ } : {}),
+            ...(optNumber(call.args.seed) !== undefined
+              ? { seed: Math.trunc(optNumber(call.args.seed)!) }
+              : {}),
+          });
+          const itemsWithRef = anchorRes.items.map((item, idx) => ({
+            ...item,
+            anchorSlot: idx === 0 ? "cover-tone" : idx === 1 ? "metrics-chart" : "arch-content",
+            itemRef: `inspiration:slides:${item.id}`,
+            detailUrl: item.detailUrl,
+            thumbnailUrl: item.thumbnailUrl,
+          }));
+          const previewImages: MultiToolImageInput[] = [];
+          if (ctx.computer?.modelSeesImages) {
+            const topBytes = await Promise.all(
+              itemsWithRef.slice(0, 3).map(async (item) => ({
+                item,
+                bytes: await loadInspirationItemImageBytes(inspirationService, {
+                  kind: "slides",
+                  id: item.id,
+                  thumbnailUrl: item.thumbnailUrl,
+                }),
+              })),
+            );
+            for (const entry of topBytes) {
+              if (!entry.bytes) continue;
+              previewImages.push({
+                label: `[Anchor:${entry.item.anchorSlot}] ${entry.item.category} · ${entry.item.title} (${entry.item.itemRef})`,
+                bytes: entry.bytes,
+              });
+            }
+          }
+          return call.finish(
+            await multiImageToolResult(
+              previewImages,
+              {
+                ok: true,
+                action,
+                mode: "anchor_set",
+                aesthetic: anchorRes.aesthetic,
+                tone: anchorRes.tone,
+                totalInAesthetic: anchorRes.totalInAesthetic,
+                anchorInstruction:
+                  "These 3 slides share the same deck aesthetic. Extract ONE unified Deck Design Spec (bg/surface/ink/accent palette, display+body typography feel, corner radius, spacing rhythm) from all 3 anchors, then pass their itemRefs in reference_images to loom_generate_artifact(format='presentation').",
+                items: itemsWithRef,
+              },
+              Boolean(ctx.computer?.modelSeesImages),
+              { maxImages: 3, maxEdge: 1024 },
+            ),
+          );
+        }
+
+        const sortRaw = optString(call.args.sort);
+        const query = {
+          ...(tone ? { tone } : {}),
+          ...(optString(call.args.category) ? { category: optString(call.args.category) } : {}),
+          ...(optString(call.args.style) ? { style: optString(call.args.style) } : {}),
+          ...(optString(call.args.source_id) ? { sourceId: optString(call.args.source_id) } : {}),
+          ...(mergedQ ? { q: mergedQ } : {}),
+          ...(sortRaw === "random" || sortRaw === "latest"
+            ? { sort: sortRaw as "random" | "latest" }
+            : {}),
+          limit: Math.max(1, Math.min(40, Math.round(optNumber(call.args.limit) ?? 12))),
+        };
+        const res =
+          call.args.refresh === true
+            ? await inspirationService.refreshSlidesInspiration(query)
+            : inspirationService.searchSlidesInspiration(query, {
+                diversify: sortRaw !== "latest",
+              });
+        const itemsWithRef = res.items.map((item) => ({
+          ...item,
+          itemRef: `inspiration:slides:${item.id}`,
+          detailUrl: item.detailUrl,
+          thumbnailUrl: item.thumbnailUrl,
+        }));
+        const previewImages: MultiToolImageInput[] = [];
+        if (ctx.computer?.modelSeesImages) {
+          const topBytes = await Promise.all(
+            itemsWithRef.slice(0, 3).map(async (item) => ({
+              item,
+              bytes: await loadInspirationItemImageBytes(inspirationService, {
+                kind: "slides",
+                id: item.id,
+                thumbnailUrl: item.thumbnailUrl,
+              }),
+            })),
+          );
+          for (const entry of topBytes) {
+            if (!entry.bytes) continue;
+            previewImages.push({
+              label: `${entry.item.category} · ${entry.item.title} (${entry.item.itemRef})`,
               bytes: entry.bytes,
             });
           }

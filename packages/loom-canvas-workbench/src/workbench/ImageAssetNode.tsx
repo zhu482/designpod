@@ -67,6 +67,8 @@ export type WorkbenchImage = {
   y: number;
   naturalWidth?: number;
   naturalHeight?: number;
+  width?: number;
+  height?: number;
   status?: 'ready' | 'generating' | 'failed';
   generatingStartedAt?: number;
   taskId?: string;
@@ -320,9 +322,19 @@ function ImageAssetNodeComponent({ data, selected }: NodeProps<Node<ImageAssetDa
 
   const display = React.useMemo(() => {
     if (data.displaySize) return data.displaySize;
+    if (
+      typeof image.width === 'number' &&
+      Number.isFinite(image.width) &&
+      image.width > 0 &&
+      typeof image.height === 'number' &&
+      Number.isFinite(image.height) &&
+      image.height > 0
+    ) {
+      return { width: Math.round(image.width), height: Math.round(image.height) };
+    }
     if (status !== 'ready' && image.ratio) return RATIO_SIZE[image.ratio];
     return getImageDisplaySize(natural.w, natural.h);
-  }, [data.displaySize, image.ratio, natural, status]);
+  }, [data.displaySize, image.height, image.ratio, image.width, natural, status]);
 
   const lastDraft = React.useRef(JSON.stringify({ prompt: promptDraft, models: [promptModel], ratios: [promptRatio],
     resolution: promptResolution, count: promptCount, references: extraReferences }));

@@ -1,26 +1,81 @@
 /**
  * Offline Figma `.fig` / `.jam` / `.deck` workspace importer.
  * Decodes local Figma archives into `<workspaceRoot>/figma/<slug>/` with:
+ * - `source.fig` (raw archive or fig-kiwi binary for reproducible re-decoding)
  * - `tree.json` (flattened layout & component hierarchy)
  * - `tokens.json` (extracted color, typography, radius, and spacing tokens)
  * - `assets/*` (all embedded raster/vector blobs)
  * - `thumbnail.png` (embedded file preview, if shipped)
- * - `DESIGN-context.md` (concise visual contract for the AI agent)
+ * - `preview.html` (high-fidelity visual preview)
+ * - `DESIGN.md` / `DESIGN-context.md`
  * - `meta.json`
  */
 
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { normalizeFigmaNodeId } from "@loom/contracts/figma-clipboard";
 import type { LoomFigmaImportResult, LoomFigmaInventory } from "@loom/contracts/ipc";
-import { decodeFigFile, type FigDecodedNode, type FigPaintColor } from "./fig-decode.js";
+import type { FigDecodedNode, FigPaintColor } from "./fig-decode.js";
+import { decodeFigFile } from "./fig-decode.js";
+import type { FigDecodeResult } from "./fig-types.js";
+import { buildFigmaPreviewHtml, downloadClipboardMetaImages } from "./figma-preview-html.js";
+import type { FigmaFetch, OfficialFigmaSnapshot } from "./figma-rest-import.js";
+import {
+  buildOfficialSvgPreviewHtml,
+  FigmaRestError,
+  fetchOfficialFigmaSnapshot,
+} from "./figma-rest-import.js";
 
-const DEFAULT_ASSET_MAX_BYTES = 12 * 1024 * 1024;
+type FigmaImportSource = NonNullable<LoomFigmaImportResult["source"]>;
+
+const DEFAULT_ASSET_MAX_BYTES = 25 * 1024 * 1024;
 const MAX_CONTEXT_COLORS = 24;
 const MAX_CONTEXT_COMPONENTS = 30;
 const MAX_CONTEXT_FRAMES = 24;
 const COMPONENT_NAME_RE =
   /(button|card|modal|dialog|input|nav|tab|menu|toast|badge|avatar|table|list|toolbar|sidebar|header|footer|chip|tooltip|dropdown|accordion|banner|hero|form|field)/i;
+const GENERIC_CANVAS_NAMES = new Set(["document", "internal only canvas", "page 1", "canvas"]);
+
+function formatAutoLayoutSummary(node: FigDecodedNode): string {
+  if (!node.autoLayout) return "";
+  const al = node.autoLayout;
+  const parts = [`AutoLayout ${al.mode}`];
+  if (al.spacing !== undefined) parts.push(`gap ${al.spacing}px`);
+  const pads = [al.paddingTop, al.paddingRight, al.paddingBottom, al.paddingLeft];
+  if (pads.some((v) => v !== undefined && v > 0)) {
+    parts.push(`pad [${pads.map((v) => v ?? 0).join(",")}]`);
+  }
+  if (al.primaryAxisAlign || al.counterAxisAlign) {
+    parts.push(`align ${al.primaryAxisAlign ?? "MIN"}/${al.counterAxisAlign ?? "MIN"}`);
+  }
+  if (al.primarySizing || al.counterSizing) {
+    parts.push(`sizing ${al.primarySizing ?? "AUTO"}/${al.counterSizing ?? "AUTO"}`);
+  }
+  return parts.join(" · ");
+}
+
+function resolveSmartFigmaLabel(
+  filename: string,
+  nodes: readonly FigDecodedNode[],
+  source: FigmaImportSource,
+): string {
+  const stem = path.basename(filename, path.extname(filename)).trim();
+  const isGeneric =
+    source !== "offline-fig" ||
+    !stem ||
+    /^(?:design|figma-clipboard|figma-import|clipboard)$/i.test(stem);
+  if (isGeneric) {
+    const candidate = nodes.find((n) => {
+      if (n.type === "DOCUMENT" || n.type === "CANVAS") return false;
+      const clean = n.name.trim();
+      if (!clean || GENERIC_CANVAS_NAMES.has(clean.toLowerCase())) return false;
+      return Boolean(n.box && n.box.w > 0 && n.box.h > 0);
+    });
+    if (candidate) return candidate.name.trim().slice(0, 64);
+  }
+  return stem || "figma-import";
+}
 
 interface TokenEntry {
   value: string;
@@ -42,11 +97,19 @@ function toHexColor(c: FigPaintColor, opacityOverride?: number): string {
 }
 
 function detectImageExt(bytes: Uint8Array): string {
-  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
     return "png";
   }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
-  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "gif";
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+    return "jpg";
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46)
+    return "gif";
   if (
     bytes.length >= 12 &&
     bytes[0] === 0x52 &&
@@ -63,7 +126,17 @@ function detectImageExt(bytes: Uint8Array): string {
   for (let i = 0; i < Math.min(bytes.length, 16); i += 1) {
     const c = bytes[i];
     if (c === 0x3c) return "svg";
-    if (c !== 0x20 && c !== 0x09 && c !== 0x0a && c !== 0x0d && c !== 0xef && c !== 0xbb && c !== 0xbf) break;
+    if (
+      c !== 0x20 &&
+      c !== 0x09 &&
+      c !== 0x0a &&
+      c !== 0x0d &&
+      c !== 0xef &&
+      c !== 0xbb &&
+      c !== 0xbf
+    ) {
+      break;
+    }
   }
   return "bin";
 }
@@ -120,10 +193,11 @@ function extractTokens(nodes: readonly FigDecodedNode[]) {
 }
 
 function sanitizeSlug(rawFilename: string): string {
-  const base = path.basename(rawFilename, path.extname(rawFilename));
+  const base = rawFilename.trim().replace(/\.(?:fig|jam|deck)$/i, "");
   const clean = base
     .trim()
     .replace(/[^\w\u4e00-\u9fff-]+/g, "-")
+    .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
   return clean || "figma-import";
@@ -139,7 +213,7 @@ function chooseSnapshotDir(workspaceRoot: string, rawFilename: string): string {
 }
 
 function buildInventory(
-  decoded: Awaited<ReturnType<typeof decodeFigFile>>,
+  decoded: FigDecodeResult,
   tokens: ReturnType<typeof extractTokens>,
   assetCount: number,
 ): LoomFigmaInventory {
@@ -166,6 +240,77 @@ function buildInventory(
   };
 }
 
+function buildFigmaDesignSystemMarkdown(args: {
+  label: string;
+  inventory: LoomFigmaInventory;
+  nodes: readonly FigDecodedNode[];
+  tokens: ReturnType<typeof extractTokens>;
+}): string {
+  const { label, inventory, nodes, tokens } = args;
+  const primaryColors = tokens.colors.slice(0, 10);
+  const autoLayoutFrames = nodes.filter((n) => n.autoLayout && n.box && n.box.w >= 40).slice(0, 12);
+  const components = Array.from(
+    new Set(
+      nodes
+        .filter(
+          (n) => n.type === "COMPONENT" || n.type === "INSTANCE" || COMPONENT_NAME_RE.test(n.name),
+        )
+        .map((n) => n.name.trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 20);
+
+  return [
+    `# ${label} Design System`,
+    "",
+    "## 1. Visual Overview & Origin",
+    `- Imported from Figma (${inventory.format}, ${inventory.nodeCount} nodes, ${inventory.frameCount} frames, ${inventory.componentCount} components).`,
+    "- Follow the extracted color palette, typography scale, AutoLayout spacing rhythm, and surface radii verbatim when generating new screens or iterations.",
+    "",
+    "## 2. Color Palette & Tokens",
+    ...(primaryColors.length
+      ? primaryColors.map(
+          (c, idx) =>
+            `- Color ${idx + 1}: \`${c.value}\` (used ${c.count}×${c.sampleNode ? `, e.g. ${c.sampleNode}` : ""})`,
+        )
+      : ["- Neutral monochrome surface palette."]),
+    "",
+    "## 3. Typography Scale",
+    ...(tokens.typography.length
+      ? tokens.typography.slice(0, 12).map((t) => `- \`${t.value}\` (${t.count}×)`)
+      : inventory.fonts.length
+        ? inventory.fonts.map((f) => `- ${f.family} (${f.styles.join(", ")})`)
+        : ["- System Sans UI"]),
+    "",
+    "## 4. Layout & AutoLayout Rhythm",
+    ...(tokens.spacing.length
+      ? [
+          `- Primary gaps: ${tokens.spacing
+            .slice(0, 8)
+            .map((s) => `${s.value}px`)
+            .join(", ")}`,
+        ]
+      : []),
+    ...(tokens.radii.length
+      ? [
+          `- Corner radii: ${tokens.radii
+            .slice(0, 8)
+            .map((r) => `${r.value}px`)
+            .join(", ")}`,
+        ]
+      : []),
+    ...(autoLayoutFrames.length
+      ? autoLayoutFrames.map((n) => `- ${n.name}: ${formatAutoLayoutSummary(n)}`)
+      : ["- Fixed-position layout frames."]),
+    "",
+    "## 5. Component Inventory",
+    ...(components.length
+      ? components.map((c) => `- ${c}`)
+      : ["- Derived from imported Figma frame hierarchy."]),
+    "",
+  ].join("\n");
+}
+
 function renderDesignContext(args: {
   label: string;
   relDir: string;
@@ -174,6 +319,7 @@ function renderDesignContext(args: {
   tokens: ReturnType<typeof extractTokens>;
   thumbnailPath?: string | undefined;
   notes?: string | undefined;
+  renderMode?: LoomFigmaImportResult["renderMode"];
 }): string {
   const { label, relDir, inventory, nodes, tokens, thumbnailPath, notes } = args;
   const topFrames = nodes
@@ -181,12 +327,14 @@ function renderDesignContext(args: {
     .slice(0, MAX_CONTEXT_FRAMES)
     .map(
       (n) =>
-        `- ${n.name} (${n.box!.w}×${n.box!.h}${n.autoLayout ? `, AutoLayout ${n.autoLayout.mode}` : ""})`,
+        `- ${n.name} (${n.box!.w}×${n.box!.h}${n.autoLayout ? `, ${formatAutoLayoutSummary(n)}` : ""})`,
     );
   const componentNames = Array.from(
     new Set(
       nodes
-        .filter((n) => n.type === "COMPONENT" || n.type === "INSTANCE" || COMPONENT_NAME_RE.test(n.name))
+        .filter(
+          (n) => n.type === "COMPONENT" || n.type === "INSTANCE" || COMPONENT_NAME_RE.test(n.name),
+        )
         .map((n) => n.name.trim())
         .filter(Boolean),
     ),
@@ -200,7 +348,9 @@ function renderDesignContext(args: {
     `# Figma Import: ${label}`,
     "",
     inventory.decoded
-      ? `Decoded offline from \`${inventory.format}\` archive (${inventory.nodeCount} nodes). Treat the extracted tokens, typography, frames, and embedded assets below as the visual specification.`
+      ? args.renderMode === "official-rest-svg"
+        ? `Rendered by Figma's official REST API (${inventory.nodeCount} nodes). \`preview.html\` / \`official.svg\` are pixel-exact; treat the tokens, typography and frames below as the visual specification.`
+        : `Decoded offline from \`${inventory.format}\` archive (${inventory.nodeCount} nodes). Treat the extracted tokens, typography, frames, and embedded assets below as the visual specification.`
       : "Only the embedded preview and assets could be recovered from this file (node tree did not decode). Reference the preview thumbnail and extracted assets below.",
     "",
     "## Snapshot Files",
@@ -222,7 +372,9 @@ function renderDesignContext(args: {
     "",
     "## Components",
     "",
-    componentNames.length ? componentNames.map((n) => `- ${n}`).join("\n") : "_No named components detected._",
+    componentNames.length
+      ? componentNames.map((n) => `- ${n}`).join("\n")
+      : "_No named components detected._",
     "",
     "## Color Palette",
     "",
@@ -278,34 +430,57 @@ function buildSuggestedPrompt(args: {
     `请先读取 \`${contextPath}\`、` +
       `\`${relDir}/tokens.json\` 和 \`${relDir}/tree.json\` 了解页面结构、组件与视觉 Token` +
       (inventory.assetCount > 0 ? `，图标与切图直接复用 \`${relDir}/assets/\` 里的原文件` : "") +
-      (thumbnailPath ? `，并对照 \`${thumbnailPath}\`（以及附上来的预览图）还原整体布局与质感。` : "。"),
+      (thumbnailPath
+        ? `，并对照 \`${thumbnailPath}\`（以及附上来的预览图）还原整体布局与质感。`
+        : "。"),
     `概括：${inventory.pageCount} 个页面 / ${inventory.frameCount} 个画板 / ${inventory.componentCount} 个组件 / ${inventory.nodeCount} 个节点。`,
   ];
   if (notes?.trim()) {
     parts.push(`我的补充要求：${notes.trim()}`);
   } else {
-    parts.push("请先帮我确认：需要还原成响应式网页/应用，还是提炼成可复用的设计规范？（可以直接告诉我你要调整的重点）");
+    parts.push(
+      "请先帮我确认：需要还原成响应式网页/应用，还是提炼成可复用的设计规范？（可以直接告诉我你要调整的重点）",
+    );
   }
   return parts.join("\n");
 }
 
-export async function importFigmaFromBytes(
-  bytes: Uint8Array,
-  opts: {
-    workspaceRoot: string;
-    filename: string;
-    notes?: string | undefined;
-    assetMaxBytes?: number | undefined;
-  },
+interface FigmaSnapshotOptions {
+  workspaceRoot: string;
+  filename: string;
+  source: FigmaImportSource;
+  notes?: string | undefined;
+  assetMaxBytes?: number | undefined;
+  clipboardMeta?: Record<string, unknown> | undefined;
+  fallbackThumbnailBytes?: Uint8Array | undefined;
+  /** Raw archive / fig-kiwi stream kept as `source.fig` for reproducible re-decoding. */
+  sourceBytes?: Uint8Array | undefined;
+  /** Figma's own render; when present it backs `preview.html` instead of the local renderer. */
+  official?: OfficialFigmaSnapshot | undefined;
+  fallbackReason?: string | undefined;
+  labelHint?: string | undefined;
+  figmaUrl?: string | undefined;
+}
+
+async function writeFigmaSnapshot(
+  decoded: FigDecodeResult,
+  opts: FigmaSnapshotOptions,
 ): Promise<LoomFigmaImportResult> {
   const workspaceRoot = path.resolve(opts.workspaceRoot);
-  const label = path.basename(opts.filename, path.extname(opts.filename)) || "figma-import";
+  const sourceKind = opts.source;
   const assetMaxBytes = opts.assetMaxBytes ?? DEFAULT_ASSET_MAX_BYTES;
+  const official = opts.official;
+  const renderMode = official ? ("official-rest-svg" as const) : ("offline-kiwi" as const);
 
-  const decoded = await decodeFigFile(bytes);
+  const label =
+    opts.labelHint?.trim().slice(0, 64) ||
+    resolveSmartFigmaLabel(opts.filename, decoded.nodes, sourceKind);
   const tokens = extractTokens(decoded.nodes);
 
-  const figmaDir = chooseSnapshotDir(workspaceRoot, opts.filename);
+  const figmaDir = chooseSnapshotDir(
+    workspaceRoot,
+    label === "figma-import" ? opts.filename : label,
+  );
   const assetsDir = path.join(figmaDir, "assets");
   await mkdir(assetsDir, { recursive: true });
 
@@ -313,33 +488,119 @@ export async function importFigmaFromBytes(
   const relDir = rel(figmaDir);
   const written: string[] = [];
 
-  await writeFile(path.join(figmaDir, "tree.json"), `${JSON.stringify(decoded.nodes, null, 2)}\n`, "utf8");
+  if (opts.sourceBytes && opts.sourceBytes.byteLength > 0) {
+    await writeFile(path.join(figmaDir, "source.fig"), opts.sourceBytes);
+    written.push(rel(path.join(figmaDir, "source.fig")));
+  }
+  await writeFile(
+    path.join(figmaDir, "tree.json"),
+    `${JSON.stringify(decoded.nodes, null, 2)}\n`,
+    "utf8",
+  );
   written.push(rel(path.join(figmaDir, "tree.json")));
-  await writeFile(path.join(figmaDir, "tokens.json"), `${JSON.stringify(tokens, null, 2)}\n`, "utf8");
+  await writeFile(
+    path.join(figmaDir, "tokens.json"),
+    `${JSON.stringify(tokens, null, 2)}\n`,
+    "utf8",
+  );
   written.push(rel(path.join(figmaDir, "tokens.json")));
 
+  // Official SVG already embeds its raster fills; only the local renderer needs image downloads.
   let assetCount = 0;
-  for (const [hash, data] of decoded.images) {
-    if (data.byteLength > assetMaxBytes) continue;
-    const ext = detectImageExt(data);
-    const safe = hash.replace(/[^a-z0-9]+/gi, "").slice(0, 64) || `asset-${assetCount}`;
-    const file = path.join(assetsDir, `${safe}.${ext}`);
-    await writeFile(file, data);
-    written.push(rel(file));
-    assetCount += 1;
+  const assetFileByHash = new Map<string, string>();
+  const runtimeWarnings: string[] = [...decoded.warnings];
+  if (!official) {
+    const usedImageHashes = new Set<string>();
+    for (const node of decoded.nodes) {
+      for (const p of [...(node.fills ?? []), ...(node.strokes ?? [])]) {
+        if (p.type === "IMAGE" && p.imageHash) usedImageHashes.add(p.imageHash.toLowerCase());
+      }
+    }
+    const resolvedImages = await downloadClipboardMetaImages(
+      opts.clipboardMeta,
+      decoded.images,
+      assetMaxBytes,
+      usedImageHashes,
+    );
+    for (const [hash, data] of resolvedImages) {
+      if (data.byteLength > assetMaxBytes) continue;
+      const ext = detectImageExt(data);
+      const safe = hash.replace(/[^a-z0-9]+/gi, "").slice(0, 64) || `asset-${assetCount}`;
+      const filename = `${safe}.${ext}`;
+      const file = path.join(assetsDir, filename);
+      await writeFile(file, data);
+      written.push(rel(file));
+      assetFileByHash.set(hash.toLowerCase(), `assets/${filename}`);
+      assetCount += 1;
+    }
+    const missingImages = [...usedImageHashes].filter((h) => !assetFileByHash.has(h));
+    if (missingImages.length > 0) {
+      runtimeWarnings.push(
+        `${missingImages.length} referenced Figma image(s) could not be downloaded.`,
+      );
+    }
   }
 
   let thumbnailPath: string | undefined;
   let thumbnailBase64: string | undefined;
-  if (decoded.thumbnail && decoded.thumbnail.byteLength > 0) {
+  const effectiveThumbnail =
+    decoded.thumbnail && decoded.thumbnail.byteLength > 0
+      ? decoded.thumbnail
+      : opts.fallbackThumbnailBytes && opts.fallbackThumbnailBytes.byteLength > 0
+        ? opts.fallbackThumbnailBytes
+        : null;
+  if (effectiveThumbnail) {
     const file = path.join(figmaDir, "thumbnail.png");
-    await writeFile(file, decoded.thumbnail);
+    await writeFile(file, effectiveThumbnail);
     thumbnailPath = rel(file);
-    thumbnailBase64 = Buffer.from(decoded.thumbnail).toString("base64");
+    thumbnailBase64 = Buffer.from(effectiveThumbnail).toString("base64");
     written.push(thumbnailPath);
   }
 
   const inventory = buildInventory(decoded, tokens, assetCount);
+
+  let previewHtmlPath: string | undefined;
+  let frameSize: { width: number; height: number } | undefined;
+  if (official) {
+    const svgFile = path.join(figmaDir, "official.svg");
+    await writeFile(svgFile, official.svg, "utf8");
+    written.push(rel(svgFile));
+    const previewFile = path.join(figmaDir, "preview.html");
+    await writeFile(
+      previewFile,
+      buildOfficialSvgPreviewHtml({
+        label,
+        svg: official.svg,
+        width: official.width,
+        height: official.height,
+      }),
+      "utf8",
+    );
+    previewHtmlPath = rel(previewFile);
+    frameSize = { width: Math.round(official.width), height: Math.round(official.height) };
+    written.push(previewHtmlPath);
+  } else if (decoded.decoded && decoded.nodes.length > 0) {
+    const preview = buildFigmaPreviewHtml({ label, nodes: decoded.nodes, assetFileByHash });
+    if (preview) {
+      const previewFile = path.join(figmaDir, "preview.html");
+      await writeFile(previewFile, preview.html, "utf8");
+      previewHtmlPath = rel(previewFile);
+      frameSize = preview.frameSize;
+      written.push(previewHtmlPath);
+    }
+  }
+
+  const designSystemMarkdown = buildFigmaDesignSystemMarkdown({
+    label,
+    inventory,
+    nodes: decoded.nodes,
+    tokens,
+  });
+  const designMdFile = path.join(figmaDir, "DESIGN.md");
+  await writeFile(designMdFile, designSystemMarkdown, "utf8");
+  const designSystemPath = rel(designMdFile);
+  written.push(designSystemPath);
+
   const contextFile = path.join(figmaDir, "DESIGN-context.md");
   const contextMd = renderDesignContext({
     label,
@@ -349,13 +610,27 @@ export async function importFigmaFromBytes(
     tokens,
     thumbnailPath,
     notes: opts.notes,
+    renderMode,
   });
   await writeFile(contextFile, contextMd, "utf8");
   const contextPath = rel(contextFile);
   written.push(contextPath);
 
   const meta = {
-    source: "offline-fig" as const,
+    source: sourceKind,
+    renderMode,
+    ...(opts.fallbackReason ? { fallbackReason: opts.fallbackReason } : {}),
+    ...(official
+      ? {
+          figma: {
+            fileKey: official.fileKey,
+            nodeId: official.nodeId,
+            fileName: official.fileName,
+            lastModified: official.lastModified ?? null,
+            fromCache: official.fromCache,
+          },
+        }
+      : {}),
     format: decoded.format,
     label,
     decoded: decoded.decoded,
@@ -363,17 +638,39 @@ export async function importFigmaFromBytes(
     nodeCount: decoded.nodeCount,
     assetCount,
     hasThumbnail: Boolean(thumbnailPath),
+    hasPreviewHtml: Boolean(previewHtmlPath),
+    ...(frameSize ? { frameSize } : {}),
+    ...(opts.clipboardMeta ? { clipboardMeta: opts.clipboardMeta } : {}),
     fonts: decoded.fonts,
-    warnings: decoded.warnings,
+    warnings: runtimeWarnings,
     figMeta: decoded.meta ?? null,
     exportedAt: new Date().toISOString(),
   };
   await writeFile(path.join(figmaDir, "meta.json"), `${JSON.stringify(meta, null, 2)}\n`, "utf8");
   written.push(rel(path.join(figmaDir, "meta.json")));
 
+  const metaFileKey =
+    official?.fileKey ||
+    (typeof opts.clipboardMeta?.fileKey === "string" && opts.clipboardMeta.fileKey.trim()
+      ? opts.clipboardMeta.fileKey.trim()
+      : undefined);
+  const metaNodeId = official?.nodeId || normalizeFigmaNodeId(opts.clipboardMeta?.selectedNodeData);
+  const resolvedFigmaUrl =
+    opts.figmaUrl ||
+    (metaFileKey
+      ? `https://www.figma.com/design/${encodeURIComponent(metaFileKey)}/design${
+          metaNodeId ? `?node-id=${encodeURIComponent(metaNodeId.replace(":", "-"))}` : ""
+        }`
+      : undefined);
+
   return {
     snapshotDir: relDir,
     contextPath,
+    designSystemPath,
+    ...(previewHtmlPath ? { previewHtmlPath } : {}),
+    ...(frameSize ? { frameSize } : {}),
+    designSystemMarkdown,
+    source: sourceKind,
     ...(thumbnailPath ? { thumbnailPath } : {}),
     ...(thumbnailBase64 ? { thumbnailBase64 } : {}),
     label,
@@ -387,5 +684,117 @@ export async function importFigmaFromBytes(
       inventory,
       notes: opts.notes,
     }),
+    renderMode,
+    ...(opts.fallbackReason ? { fallbackReason: opts.fallbackReason } : {}),
+    ...(metaFileKey ? { figmaFileKey: metaFileKey } : {}),
+    ...(metaNodeId ? { figmaNodeId: metaNodeId } : {}),
+    ...(official?.lastModified ? { figmaLastModified: official.lastModified } : {}),
+    ...(resolvedFigmaUrl ? { figmaUrl: resolvedFigmaUrl } : {}),
   };
+}
+
+function describeOfficialFailure(error: unknown): string {
+  if (error instanceof FigmaRestError) return `${error.code}: ${error.message}`;
+  return error instanceof Error ? error.message : String(error);
+}
+
+export interface FigmaOfficialRenderOptions {
+  /** User's Personal Access Token. When absent the offline decoder is used directly. */
+  figmaToken?: string | undefined;
+  /** Disk cache for official renders, keyed by file + node + Figma `lastModified`. */
+  restCacheDir?: string | undefined;
+  /** When true, skips the local render cache and fetches a fresh render from Figma. */
+  bypassCache?: boolean | undefined;
+  fetchImpl?: FigmaFetch | undefined;
+}
+
+/**
+ * Imports a `.fig` archive or Figma clipboard stream. With a Figma token and a clipboard that
+ * names its file + node, Figma's official render is used (pixel-exact); any REST failure (bad
+ * token, view-only rate limit, offline) falls back to the local decoder so paste never fails.
+ */
+export async function importFigmaFromBytes(
+  bytes: Uint8Array,
+  opts: {
+    workspaceRoot: string;
+    filename: string;
+    notes?: string | undefined;
+    assetMaxBytes?: number | undefined;
+    source?: "offline-fig" | "clipboard" | undefined;
+    clipboardMeta?: Record<string, unknown> | undefined;
+    fallbackThumbnailBytes?: Uint8Array | undefined;
+  } & FigmaOfficialRenderOptions,
+): Promise<LoomFigmaImportResult> {
+  const source = opts.source ?? "offline-fig";
+  const base: FigmaSnapshotOptions = {
+    workspaceRoot: opts.workspaceRoot,
+    filename: opts.filename,
+    source,
+    notes: opts.notes,
+    assetMaxBytes: opts.assetMaxBytes,
+    clipboardMeta: opts.clipboardMeta,
+    fallbackThumbnailBytes: opts.fallbackThumbnailBytes,
+    sourceBytes: bytes,
+  };
+
+  const meta = opts.clipboardMeta;
+  const fileKey = typeof meta?.fileKey === "string" ? meta.fileKey.trim() : "";
+  const nodeId = normalizeFigmaNodeId(meta?.selectedNodeData);
+  let fallbackReason: string | undefined;
+  if (opts.figmaToken?.trim() && fileKey && nodeId) {
+    try {
+      const official = await fetchOfficialFigmaSnapshot({
+        token: opts.figmaToken,
+        fileKey,
+        nodeId,
+        cacheDir: opts.restCacheDir,
+        fetchImpl: opts.fetchImpl,
+      });
+      return await writeFigmaSnapshot(official.decoded, {
+        ...base,
+        official,
+        labelHint: official.nodeName,
+      });
+    } catch (error) {
+      fallbackReason = describeOfficialFailure(error);
+    }
+  } else if (opts.figmaToken?.trim() && source === "clipboard") {
+    fallbackReason = "Clipboard did not include a Figma file key and node id.";
+  }
+
+  const decoded = await decodeFigFile(bytes);
+  return writeFigmaSnapshot(decoded, { ...base, ...(fallbackReason ? { fallbackReason } : {}) });
+}
+
+/**
+ * Imports a Figma share link through the official REST API. Requires a token; the caller is
+ * responsible for prompting the user to connect Figma when none is configured.
+ */
+export async function importFigmaFromUrl(
+  opts: {
+    workspaceRoot: string;
+    fileKey: string;
+    nodeId?: string | undefined;
+    figmaToken: string;
+    notes?: string | undefined;
+    sourceUrl?: string | undefined;
+  } & Omit<FigmaOfficialRenderOptions, "figmaToken">,
+): Promise<LoomFigmaImportResult> {
+  const official = await fetchOfficialFigmaSnapshot({
+    token: opts.figmaToken,
+    fileKey: opts.fileKey,
+    nodeId: opts.nodeId,
+    cacheDir: opts.restCacheDir,
+    bypassCache: opts.bypassCache,
+    fetchImpl: opts.fetchImpl,
+  });
+  return writeFigmaSnapshot(official.decoded, {
+    workspaceRoot: opts.workspaceRoot,
+    filename: `${official.nodeName || official.fileName}.fig`,
+    source: "figma-url",
+    notes: opts.notes,
+    official,
+    labelHint: official.nodeName,
+    figmaUrl: opts.sourceUrl,
+  });
 }

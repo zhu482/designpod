@@ -155,7 +155,16 @@ export function init() {
         }
         if (m.type === "wheel") {
             const pos = positions()[S.curKey] || { x: 0, y: 0 };
-            return handleWheel({ dx: m.dx, dy: m.dy, zoomKey: m.zoom, cx: view.x + (pos.x + m.x) * view.z, cy: view.y + (pos.y + m.y) * view.z });
+            return handleWheel({
+                dx: m.dx,
+                dy: m.dy,
+                deltaMode: m.deltaMode,
+                zoomKey: m.zoom,
+                ctrlKey: m.ctrlKey,
+                metaKey: m.metaKey,
+                cx: view.x + (pos.x + m.x) * view.z,
+                cy: view.y + (pos.y + m.y) * view.z,
+            });
         }
         if (m.type === "ready") {
             storyDrawer(null); // a fresh page: no story is open in the drawer
@@ -177,7 +186,7 @@ export function init() {
             renderLayers();
             updateChrome();
             layout();
-            if (!S.viewTouched) fitTo([S.curKey]);
+            if (!S.viewTouched && !S.viewScrolled) fitTo([S.curKey]);
             S.sentZoom = 0;
             applyView();
             requestAnimationFrame(() => requestAnimationFrame(hideBoot)); // the first paint of the fitted design, then the loading message goes
@@ -189,7 +198,6 @@ export function init() {
             if (viewportLoop(m.height)) return;
             S.frameHeight = m.height;
             layout();
-            if (!S.viewTouched) fitTo([S.curKey]);
         } else if (m.type === "changed") {
             S.tree = m.tree;
             if (m.silent) model.markup = m.html;
@@ -244,9 +252,10 @@ export function init() {
             setSpace(m.down);
         } else if (m.type === "selected") {
             if (m.info) setCanvasOnly(false); // an element of a frame is picked: that frame is the one being worked on
-            // once something is picked the person is working on the design: the view stays where it is from now on. Fitting it again
-            // whenever the height changes (an edit, a font arriving) would zoom and move the page under the pointer between two clicks.
-            if (m.info) S.viewTouched = true;
+            // once something is picked the person is working on the design: in multi-frame mode the view stays where it is
+            // (height changes would otherwise zoom/pan the board). In single-page mode fitTo() depends only on width and
+            // preserves scroll, so selecting an element keeps responsive sidebar auto-fit working smoothly.
+            if (m.info && !document.documentElement.classList.contains("loom-single-page")) S.viewTouched = true;
             // the same element reporting again (after an edit) keeps its open menu; a different one starts fresh
             const newSelection = !(S.selected && m.info && pathKey(S.selected.path) === pathKey(m.info.path));
             if (newSelection) {

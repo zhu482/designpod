@@ -33,6 +33,8 @@ export interface DesignSystemCardSnapshot {
   readonly displayFont?: string;
   readonly bodyFont?: string;
   readonly auditScore?: number;
+  readonly tags?: readonly string[];
+  readonly inlineParsed?: DesignSystemAsset["parsed"];
   readonly previewTheme?: {
     readonly isDark: boolean;
     readonly background: string;
@@ -113,7 +115,62 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
   const snap = item.designSystemSnapshot;
   const assetId = item.designSystemId || snap?.id || "";
 
-  const [asset, setAsset] = useState<DesignSystemAsset | null>(null);
+  const inlineAsset = useMemo<DesignSystemAsset | null>(() => {
+    if (!snap?.inlineParsed) return null;
+    const now = new Date().toISOString();
+    return {
+      id: assetId || item.id,
+      name: snap.name || item.title || "设计规范",
+      description: snap.description || "",
+      source: snap.source || "loom-deck-synthesis",
+      modality: "web",
+      density: "comfortable",
+      confidence: 0.92,
+      tags: snap.tags ?? [],
+      isPreset: false,
+      currentVersionId: "v1",
+      versionCount: 1,
+      markdown: item.text || "",
+      tokensCss: "",
+      parsed: snap.inlineParsed,
+      audit: {
+        gates: {
+          yamlParsedOk: true,
+          yamlError: null,
+          frontmatterOk: true,
+          symmetryOk: true,
+          contrastOk: true,
+          typoCompleteOk: true,
+          motionCleanOk: true,
+          sigComponentsOk: true,
+          dosDontsOk: true,
+          elementRadiiOk: true,
+          proseYamlConsistentOk: true,
+          materialsCraftOk: true,
+          visualizerFlatCoreOk: true,
+          strayProseHexes: [],
+          allPassed: true,
+        },
+        lightAudit: { total: 0, beforePass: 0, afterPass: 0, fixes: [] },
+        darkAudit: { total: 0, beforePass: 0, afterPass: 0, fixes: [] },
+        scoreBreakdown: {
+          schemaAndYaml: 20,
+          contrastAndSymmetry: 15,
+          typographyAndFallback: 15,
+          componentsAndMotion: 15,
+          guardrailsAndProvenance: 10,
+          colorFidelity: 25,
+        },
+        totalScore: snap.auditScore ?? 92,
+      },
+      versions: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+  }, [assetId, item.id, item.text, item.title, snap]);
+
+  const [fetchedAsset, setFetchedAsset] = useState<DesignSystemAsset | null>(null);
+  const asset = fetchedAsset ?? inlineAsset;
   const [themeMode, setThemeMode] = useState<"light" | "dark">(
     snap?.previewTheme?.isDark ? "dark" : "light",
   );
@@ -137,7 +194,9 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
   };
 
   useEffect(() => {
-    if (!assetId) return;
+    // Per-deck synthesized process specs embed `inlineParsed` directly and live in project files,
+    // not the global Design System library store — skip the library API lookup to avoid 404 noise.
+    if (!assetId || snap?.inlineParsed || assetId.startsWith("proc-design-spec-")) return;
     let active = true;
     void fetch(`/api/loom/design-systems/${encodeURIComponent(assetId)}`, {
       credentials: "include",
@@ -145,7 +204,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: { ok?: boolean; asset?: DesignSystemAsset } | null) => {
         if (!active || !payload?.ok || !payload.asset) return;
-        setAsset(payload.asset);
+        setFetchedAsset(payload.asset);
         const arch = String(payload.asset.parsed.materials.archetype || "");
         const prefersDark =
           payload.asset.parsed.v3?.polarity !== undefined
@@ -161,7 +220,7 @@ export const DesignSystemCanvasNode = memo(function DesignSystemCanvasNode({
     return () => {
       active = false;
     };
-  }, [assetId]);
+  }, [assetId, snap?.inlineParsed]);
 
   const model = useMemo(() => {
     const isDark = themeMode === "dark";

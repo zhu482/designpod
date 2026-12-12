@@ -6,10 +6,10 @@
     <key>CFBundleIdentifier</key>
     <string>dev.odb.desktop.speech</string>
     <key>CFBundleName</key>
-    <string>Open DesignBot</string>
+    <string>DesignPod</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>Open DesignBot turns what you say into text for dictation and voice calls with your bots.</string>
+    <string>DesignPod turns what you say into text for dictation and voice calls with your bots.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Open DesignBot uses the microphone for dictation and voice calls with your bots.</string>
+    <string>DesignPod uses the microphone for dictation and voice calls with your bots.</string>
   </dict>
 </plist>

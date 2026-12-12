@@ -17,6 +17,7 @@ interface DesktopThumbnailBridge {
     fullPage?: boolean;
     viewportWidth?: number;
     maxHeight?: number;
+    priority?: "high" | "low";
   }) => Promise<{ ok: boolean; dataUrl?: string; error?: string }>;
 }
 
@@ -138,7 +139,68 @@ export function isMonospaceDocFile(filePath: string, mimeType = ""): boolean {
 const MAX_MEMORY_THUMBS = 240;
 const htmlThumbMemoryCache = new Map<string, string | null>();
 const htmlThumbInFlight = new Map<string, Promise<string | null>>();
-let captureQueueTail: Promise<void> = Promise.resolve();
+
+export type ClientThumbnailPriority = "high" | "low";
+
+interface ClientCaptureTask {
+  readonly priority: ClientThumbnailPriority;
+  readonly signal?: AbortSignal | undefined;
+  readonly run: () => Promise<void>;
+  readonly onCancelled?: (() => void) | undefined;
+  cleanupAbort?: () => void;
+}
+
+const clientCaptureQueue: ClientCaptureTask[] = [];
+let clientCaptureRunning = false;
+
+function drainClientCaptureQueue(): void {
+  if (clientCaptureRunning) return;
+  while (clientCaptureQueue.length > 0) {
+    const highIdx = clientCaptureQueue.findIndex(
+      (item) => item.priority === "high" && !item.signal?.aborted,
+    );
+    const nextIdx = highIdx >= 0 ? highIdx : 0;
+    const next = clientCaptureQueue.splice(nextIdx, 1)[0];
+    if (!next) return;
+    next.cleanupAbort?.();
+    next.cleanupAbort = undefined;
+    if (next.signal?.aborted) {
+      next.onCancelled?.();
+      continue;
+    }
+    clientCaptureRunning = true;
+    void next
+      .run()
+      .catch(() => undefined)
+      .finally(() => {
+        clientCaptureRunning = false;
+        drainClientCaptureQueue();
+      });
+    return;
+  }
+}
+
+function enqueueClientCapture(task: ClientCaptureTask): void {
+  if (task.signal?.aborted) {
+    task.onCancelled?.();
+    return;
+  }
+  if (task.signal) {
+    const onAbort = () => {
+      const idx = clientCaptureQueue.indexOf(task);
+      if (idx >= 0) {
+        clientCaptureQueue.splice(idx, 1);
+        task.cleanupAbort?.();
+        task.cleanupAbort = undefined;
+        task.onCancelled?.();
+      }
+    };
+    task.signal.addEventListener("abort", onAbort, { once: true });
+    task.cleanupAbort = () => task.signal?.removeEventListener("abort", onAbort);
+  }
+  clientCaptureQueue.push(task);
+  drainClientCaptureQueue();
+}
 
 function setMemoryCache(key: string, value: string | null): void {
   htmlThumbMemoryCache.set(key, value);
@@ -203,7 +265,7 @@ export function deriveServerHtmlThumbnailUrl(
   }
   if (!/\.html?$/i.test(relPath)) return null;
   const mode = options?.isPresentation ? "presentation" : options?.fullPage ? "canvas" : "hero";
-  const w = Math.max(360, Math.min(1920, Math.round(options?.viewportWidth ?? 1280)));
+  const w = Math.max(360, Math.min(4096, Math.round(options?.viewportWidth ?? 1280)));
   const cacheRev =
     queryRev ||
     (options?.cacheKey?.includes("@")
@@ -221,10 +283,15 @@ export function requestStaticHtmlThumbnail(options: {
   viewportWidth?: number;
   outputWidth?: number;
   maxHeight?: number;
+  priority?: ClientThumbnailPriority;
+  signal?: AbortSignal;
   onPersist?: (dataUrl: string) => Promise<{ thumbnailUrl: string } | null>;
 }): Promise<string | null> {
   if (htmlThumbMemoryCache.has(options.cacheKey)) {
     return Promise.resolve(htmlThumbMemoryCache.get(options.cacheKey) ?? null);
+  }
+  if (options.signal?.aborted) {
+    return Promise.resolve(null);
   }
   const existing = htmlThumbInFlight.get(options.cacheKey);
   if (existing) return existing;
@@ -244,8 +311,18 @@ export function requestStaticHtmlThumbnail(options: {
     return Promise.resolve(null);
   }
 
+  const priority = options.priority ?? "high";
   const task = new Promise<string | null>((resolve) => {
+    const finishAborted = () => {
+      htmlThumbInFlight.delete(options.cacheKey);
+      resolve(null);
+    };
+
     const run = async () => {
+      if (options.signal?.aborted) {
+        finishAborted();
+        return;
+      }
       try {
         const result = await bridge.captureHtml!({
           url: toAbsoluteUrl(options.sourceUrl),
@@ -254,6 +331,7 @@ export function requestStaticHtmlThumbnail(options: {
           ...(options.fullPage ? { fullPage: true } : {}),
           ...(options.viewportWidth ? { viewportWidth: options.viewportWidth } : {}),
           ...(options.maxHeight ? { maxHeight: options.maxHeight } : {}),
+          priority,
         });
         if (result?.ok && result.dataUrl) {
           setMemoryCache(options.cacheKey, result.dataUrl);
@@ -288,7 +366,12 @@ export function requestStaticHtmlThumbnail(options: {
       }
     };
 
-    captureQueueTail = captureQueueTail.then(run, run);
+    enqueueClientCapture({
+      priority,
+      signal: options.signal,
+      run,
+      onCancelled: finishAborted,
+    });
   });
 
   htmlThumbInFlight.set(options.cacheKey, task);
@@ -306,37 +389,41 @@ export function prewarmWorkspaceHtmlThumbnail(input: {
 }): void {
   const bridge = getDesktopThumbnailBridge();
   if (!bridge?.captureHtml || !input.backend.saveWorkspaceThumbnail) return;
-  const run = async () => {
-    try {
-      let mtimeMs = input.mtimeMs ?? 0;
-      if (mtimeMs <= 0) {
-        const stat = await input.backend.statFile(input.agentId, input.path).catch(() => null);
-        if (stat?.exists && stat.mtimeMs > 0) mtimeMs = stat.mtimeMs;
+  enqueueClientCapture({
+    priority: "low",
+    run: async () => {
+      try {
+        let mtimeMs = input.mtimeMs ?? 0;
+        if (mtimeMs <= 0) {
+          const stat = await input.backend.statFile(input.agentId, input.path).catch(() => null);
+          if (stat?.exists && stat.mtimeMs > 0) mtimeMs = stat.mtimeMs;
+        }
+        if (mtimeMs <= 0) return;
+        const result = await bridge.captureHtml!({
+          html: input.html,
+          ...(input.baseUrl ? { baseUrl: toAbsoluteUrl(input.baseUrl) } : {}),
+          isPresentation: Boolean(input.isPresentation),
+          outputWidth: 560,
+          priority: "low",
+        });
+        if (!result?.ok || !result.dataUrl) return;
+        const cacheKey = `ws:${input.agentId}:${input.path}@${Math.floor(mtimeMs)}`;
+        setMemoryCache(cacheKey, result.dataUrl);
+        const saved = await input.backend.saveWorkspaceThumbnail!({
+          agentId: input.agentId,
+          path: input.path,
+          mtimeMs,
+          dataUrl: result.dataUrl,
+          ...(input.isPresentation ? { variant: "presentation" } : {}),
+        }).catch(() => null);
+        if (saved?.thumbnailUrl) {
+          setMemoryCache(cacheKey, saved.thumbnailUrl);
+        }
+      } catch {
+        // Best-effort background thumbnail prewarm.
       }
-      if (mtimeMs <= 0) return;
-      const result = await bridge.captureHtml!({
-        html: input.html,
-        ...(input.baseUrl ? { baseUrl: toAbsoluteUrl(input.baseUrl) } : {}),
-        isPresentation: Boolean(input.isPresentation),
-        outputWidth: 560,
-      });
-      if (!result?.ok || !result.dataUrl) return;
-      const cacheKey = `ws:${input.agentId}:${input.path}@${Math.floor(mtimeMs)}`;
-      setMemoryCache(cacheKey, result.dataUrl);
-      const saved = await input.backend.saveWorkspaceThumbnail!({
-        agentId: input.agentId,
-        path: input.path,
-        mtimeMs,
-        dataUrl: result.dataUrl,
-      }).catch(() => null);
-      if (saved?.thumbnailUrl) {
-        setMemoryCache(cacheKey, saved.thumbnailUrl);
-      }
-    } catch {
-      // Best-effort background thumbnail prewarm.
-    }
-  };
-  captureQueueTail = captureQueueTail.then(run, run);
+    },
+  });
 }
 
 export function StaticHtmlThumb({
@@ -344,6 +431,9 @@ export function StaticHtmlThumb({
   sourceUrl,
   cachedThumbnailUrl,
   isPresentation = false,
+  priority = "low",
+  deferServerRender = false,
+  onNeedVisiblePrewarm,
   onPersist,
   fallback,
   className,
@@ -352,11 +442,16 @@ export function StaticHtmlThumb({
   sourceUrl: string | null;
   cachedThumbnailUrl?: string | null;
   isPresentation?: boolean;
+  priority?: ClientThumbnailPriority;
+  /** When true in browser mode, wait for external prewarm coordinator instead of firing /thumbnails/render <img> sockets. */
+  deferServerRender?: boolean;
+  onNeedVisiblePrewarm?: () => void;
   onPersist?: (dataUrl: string) => Promise<{ thumbnailUrl: string } | null>;
   fallback: React.ReactNode;
   className?: string;
 }) {
   const hostRef = React.useRef<HTMLSpanElement | null>(null);
+  const prewarmNotifiedRef = React.useRef(false);
   const [visible, setVisible] = React.useState(false);
   const [imgFailed, setImgFailed] = React.useState(false);
   const [src, setSrc] = React.useState<string | null>(() => {
@@ -366,7 +461,9 @@ export function StaticHtmlThumb({
 
   React.useEffect(() => {
     setImgFailed(false);
+    prewarmNotifiedRef.current = false;
     if (cachedThumbnailUrl) {
+      setMemoryCache(cacheKey, cachedThumbnailUrl);
       setSrc(cachedThumbnailUrl);
       return;
     }
@@ -401,19 +498,40 @@ export function StaticHtmlThumb({
   React.useEffect(() => {
     if (!visible || src || !sourceUrl) return;
     if (htmlThumbMemoryCache.has(cacheKey) && htmlThumbMemoryCache.get(cacheKey) === null) return;
+    if (deferServerRender && !hasDesktopThumbnailBridge()) {
+      if (!prewarmNotifiedRef.current) {
+        prewarmNotifiedRef.current = true;
+        onNeedVisiblePrewarm?.();
+      }
+      return;
+    }
+    const controller = new AbortController();
     let active = true;
     void requestStaticHtmlThumbnail({
       cacheKey,
       sourceUrl,
       isPresentation,
+      priority,
+      signal: controller.signal,
       onPersist,
     }).then((resolved) => {
       if (active && resolved) setSrc(resolved);
     });
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [cacheKey, isPresentation, onPersist, sourceUrl, src, visible]);
+  }, [
+    cacheKey,
+    deferServerRender,
+    isPresentation,
+    onNeedVisiblePrewarm,
+    onPersist,
+    priority,
+    sourceUrl,
+    src,
+    visible,
+  ]);
 
   return (
     <span

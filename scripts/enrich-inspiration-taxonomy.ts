@@ -33,13 +33,15 @@ import {
   buildTaxonomyPromptSpec,
   normalizeAestheticScore,
   normalizeBrandAssetTaxonomy,
+  normalizeDatavizAssetTaxonomy,
   normalizeWebAssetTaxonomy,
   UNIFIED_ASSET_TAXONOMY_VERSION,
   validateBrandAssetTaxonomy,
+  validateDatavizAssetTaxonomy,
   validateWebAssetTaxonomy,
 } from "../packages/loom-contracts/src/asset-taxonomy.js";
 
-type CatalogKind = "web" | "brand";
+type CatalogKind = "web" | "brand" | "dataviz";
 
 interface CatalogItem extends Record<string, unknown> {
   id: string;
@@ -91,6 +93,14 @@ const DEFAULT_INPUTS: Record<CatalogKind, string> = {
     "brand-inspiration",
     "brand-inspiration.json",
   ),
+  dataviz: path.join(
+    REPO_ROOT,
+    "data",
+    "loom-engine",
+    "loom-inspiration",
+    "dataviz-inspiration",
+    "dataviz-inspiration.json",
+  ),
 };
 const DEFAULT_CDN_BASE = "https://assets.bezier.top";
 
@@ -117,8 +127,8 @@ function parseArgs() {
     const a = args[i]!;
     if (a === "--kind" && args[i + 1]) {
       const val = args[++i]!.trim().toLowerCase();
-      if (val !== "web" && val !== "brand") {
-        throw new Error(`Invalid --kind "${val}" (expected "web" or "brand")`);
+      if (val !== "web" && val !== "brand" && val !== "dataviz") {
+        throw new Error(`Invalid --kind "${val}" (expected "web", "brand", or "dataviz")`);
       }
       kind = val;
     } else if (a === "--input" && args[i + 1]) {
@@ -181,7 +191,9 @@ function validateCatalog(items: readonly CatalogItem[], kind: CatalogKind, stric
     const result =
       kind === "web"
         ? validateWebAssetTaxonomy(item.taxonomy)
-        : validateBrandAssetTaxonomy(item.taxonomy);
+        : kind === "brand"
+          ? validateBrandAssetTaxonomy(item.taxonomy)
+          : validateDatavizAssetTaxonomy(item.taxonomy);
     if (result.ok) {
       valid++;
     } else {
@@ -218,7 +230,12 @@ function resolveCandidateImageUrls(item: CatalogItem, kind: CatalogKind): string
   const urls: string[] = [];
   if (typeof item.imagePath === "string" && item.imagePath.trim()) {
     const clean = item.imagePath.trim().replace(/^\/+/, "");
-    const subdir = kind === "web" ? "web-inspiration" : "brand-inspiration";
+    const subdir =
+      kind === "web"
+        ? "web-inspiration"
+        : kind === "brand"
+          ? "brand-inspiration"
+          : "dataviz-inspiration";
     urls.push(`${DEFAULT_CDN_BASE}/${subdir}/${clean}`);
   }
   if (typeof item.thumbnailUrl === "string" && /^https?:\/\//i.test(item.thumbnailUrl.trim())) {
@@ -455,7 +472,12 @@ function runApplyBatch(
     const normalized =
       opts.kind === "web"
         ? normalizeWebAssetTaxonomy(enrichedInput, "web")
-        : normalizeBrandAssetTaxonomy(enrichedInput);
+        : opts.kind === "brand"
+          ? normalizeBrandAssetTaxonomy(enrichedInput)
+          : normalizeDatavizAssetTaxonomy(enrichedInput, {
+              width: typeof target.imageWidth === "number" ? target.imageWidth : undefined,
+              height: typeof target.imageHeight === "number" ? target.imageHeight : undefined,
+            });
     if (!normalized) {
       rejected++;
       console.error(`[apply-warn] ${entry.id}: normalization returned null`);
@@ -464,7 +486,9 @@ function runApplyBatch(
     const validation =
       opts.kind === "web"
         ? validateWebAssetTaxonomy(normalized)
-        : validateBrandAssetTaxonomy(normalized);
+        : opts.kind === "brand"
+          ? validateBrandAssetTaxonomy(normalized)
+          : validateDatavizAssetTaxonomy(normalized);
     if (!validation.ok) {
       rejected++;
       console.error(`[apply-warn] ${entry.id}: ${validation.errors.join("; ")}`);

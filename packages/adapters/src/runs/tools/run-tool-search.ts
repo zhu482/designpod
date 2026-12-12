@@ -2,11 +2,13 @@ import type { ToolSearchRequest, ToolSearchResult } from "@opendesignbot/adapter
 import { PAID_SERVICE_SEARCH_LIMIT } from "../../payments/paid-service-tools.js";
 import { appCatalogSource } from "../../tools/tool-search/app-catalog-source.js";
 import { connectorCatalogSource } from "../../tools/tool-search/connector-catalog-source.js";
+import { curatedAppSource } from "../../tools/tool-search/curated-app-source.js";
 import { paidServiceSource } from "../../tools/tool-search/paid-service-source.js";
 import type { ToolSearchSource } from "../../tools/tool-search/tool-search.js";
 import { searchToolSources } from "../../tools/tool-search/tool-search.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
+import { loadConnectedCuratedApps } from "../assembly/unconnected-app-hint.js";
 import { modelCreditBillingEnabled } from "../turn/run-model.js";
 
 /**
@@ -17,7 +19,7 @@ export async function searchRunTools(
   ctx: RunContext,
   request: ToolSearchRequest,
 ): Promise<ToolSearchResult> {
-  const sources = runSearchSources(ctx, request.source);
+  const sources = await runSearchSources(ctx, request.source);
   if (request.source === "paid_services" && !sources.length)
     return { hits: [], unavailableSources: ["paid services"] };
   const result = await searchToolSources(
@@ -34,11 +36,11 @@ export async function searchRunTools(
   return result;
 }
 
-function runSearchSources(
+async function runSearchSources(
   ctx: RunContext,
   source: ToolSearchRequest["source"],
-): ToolSearchSource[] {
-  const { deps, context, runId } = ctx;
+): Promise<ToolSearchSource[]> {
+  const { deps, context, runId, run } = ctx;
   const offered = (name: string) => ctx.tools.offered.some((tool) => tool.name === name);
   const paid = ctx.providers.paidServices;
   const paidSource =
@@ -54,6 +56,14 @@ function runSearchSources(
     );
   const apps = deps.connectors?.managedProviders?.() ?? [];
   if (apps.length && offered("connect_app")) sources.push(appCatalogSource(apps, context));
+  if (offered("connect_app")) {
+    const connected = await loadConnectedCuratedApps(
+      deps.prisma,
+      { spaceId: run.spaceId, userId: run.userId, botId: ctx.bot.id },
+      deps.dataDir,
+    );
+    sources.push(curatedAppSource(connected));
+  }
   if (paidSource) sources.push(paidSource);
   return sources;
 }

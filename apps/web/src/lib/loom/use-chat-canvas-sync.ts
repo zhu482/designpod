@@ -1,7 +1,12 @@
 import { t } from "@lingui/core/macro";
+import {
+  buildLoomFileUrl,
+  REASONING_PREVIEW_VERSION,
+  reasoningPreviewPngPath,
+} from "@loom/canvas-host";
 import type { LoomCanvasJsonValue } from "@loom/canvas-host/canvas";
-import { buildLoomFileUrl } from "@loom/canvas-host/canvas";
 import { emitLoomCanvasEvent, getCanvasNodeIdForFile } from "@loom/canvas-workbench";
+import { svgToPngBlob } from "@opendesignbot/chat-ui/svg-preview";
 import type { CanvasCardRef } from "@opendesignbot/chat-ui/web";
 import type { ThreadMessage } from "@opendesignbot/contracts";
 import { isAttachmentImageMimeType } from "@opendesignbot/contracts";
@@ -65,6 +70,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 export type SendToCanvasPayload =
   | { kind: "svg"; source: string; title?: string }
   | { kind: "mermaid"; source: string; svg: string; title?: string }
+  | { kind: "whiteboard"; whiteboardJson: string; svg: string; source: string; title?: string }
   | { kind: "html"; source: string; title?: string }
   | { kind: "table"; columns: string[]; rows: string[][]; title?: string }
   | {
@@ -118,6 +124,8 @@ function safeFileExt(name: string, mimeType: string | undefined, kind: ChatCanva
       return "svg";
     case "audio":
       return "mp3";
+    case "whiteboard":
+      return "json";
     case "text":
       return "md";
   }
@@ -176,6 +184,7 @@ type DirectSyncPayload = {
   readonly chartData?:
     | { svg?: string; spec?: Record<string, unknown>; data?: unknown[] }
     | undefined;
+  readonly whiteboardSvg?: string | undefined;
 };
 
 function resolvePendingAttachmentKind(
@@ -252,6 +261,7 @@ export function useChatCanvasSync({
         artifactId?: string | undefined;
         tableData?: CanvasTableData | undefined;
         chartData?: { svg?: string; spec?: Record<string, unknown>; data?: unknown[] } | undefined;
+        whiteboardSvg?: string | undefined;
       },
       nextImages: Array<ExistingCanvasImageLike & Record<string, unknown>>,
       nextBasicNodes: Array<ExistingCanvasBasicNodeLike & Record<string, unknown>>,
@@ -286,13 +296,15 @@ export function useChatCanvasSync({
       const folder = spec.zone === "moodboard" ? "chat-sync/moodboard" : "chat-sync/outputs";
       const stem = spec.artifactId ?? spec.hash16;
       const relPath =
-        spec.kind === "text"
-          ? isPdf
-            ? `${folder}/${stem}.pdf`
-            : isWord
-              ? `${folder}/${stem}.${ext}`
-              : `${folder}/${stem}.md`
-          : `${folder}/${stem}.${ext}`;
+        spec.kind === "whiteboard"
+          ? `${folder}/${stem}.reasoning.json`
+          : spec.kind === "text"
+            ? isPdf
+              ? `${folder}/${stem}.pdf`
+              : isWord
+                ? `${folder}/${stem}.${ext}`
+                : `${folder}/${stem}.md`
+            : `${folder}/${stem}.${ext}`;
 
       if (spec.kind === "image") {
         await backend.writeFile({
@@ -463,6 +475,57 @@ export function useChatCanvasSync({
           projectFilePath: relPath,
           sourceMime: "image/svg+xml",
           chartData,
+          chatSyncZone: spec.zone,
+          chatSyncHash: spec.hash16,
+          ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
+        });
+      } else if (spec.kind === "whiteboard") {
+        let text = new TextDecoder("utf-8", { fatal: false }).decode(spec.bytes);
+        if (spec.whiteboardSvg) {
+          try {
+            const pngBlob = await svgToPngBlob(spec.whiteboardSvg, 2, "#ffffff");
+            if (pngBlob) {
+              const previewPath = reasoningPreviewPngPath(relPath);
+              const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+              await backend.writeFile({
+                agentId,
+                path: previewPath,
+                base64: bytesToBase64(pngBytes),
+              });
+              try {
+                const parsed = JSON.parse(text) as Record<string, unknown>;
+                parsed.previewPngPath = previewPath;
+                parsed.previewVersion = REASONING_PREVIEW_VERSION;
+                text = `${JSON.stringify(parsed, null, 2)}\n`;
+              } catch {
+                // keep original json if non-object
+              }
+            }
+          } catch {
+            // Non-fatal: fallback thumbnail renderer handles missing preview PNG.
+          }
+        }
+        await backend.writeFile({
+          agentId,
+          path: relPath,
+          text,
+        });
+        const width = 540;
+        const height = 360;
+        const pos =
+          spec.zone === "moodboard"
+            ? computeMoodboardPosition(nextImages, nextBasicNodes, { width, height })
+            : placeInCreation({ width, height }, "chart");
+        nextBasicNodes.push({
+          id: spec.cardId,
+          kind: "sketch",
+          x: pos.x,
+          y: pos.y,
+          width,
+          height,
+          title: stripExtension(spec.name).replace(/\.reasoning$/i, "") || t`Whiteboard`,
+          projectFilePath: relPath,
+          sourceMime: "application/json",
           chatSyncZone: spec.zone,
           chatSyncHash: spec.hash16,
           ...(spec.artifactId ? { chatArtifactIds: [spec.artifactId] } : { chatArtifactIds: [] }),
@@ -1186,6 +1249,7 @@ export function useChatCanvasSync({
       let bytes: Uint8Array;
       let tableData: { columns: string[]; rows: string[][] } | undefined;
       let chartData: { svg?: string; spec?: Record<string, unknown>; data?: unknown[] } | undefined;
+      let whiteboardSvg: string | undefined;
 
       if (payload.kind === "svg") {
         kind = "image";
@@ -1197,6 +1261,12 @@ export function useChatCanvasSync({
         name = payload.title?.trim() || t`Flowchart.svg`;
         mimeType = "image/svg+xml";
         bytes = encoder.encode(payload.svg);
+      } else if (payload.kind === "whiteboard") {
+        kind = "whiteboard";
+        name = `${payload.title?.trim() || t`Diagram`}.reasoning.json`;
+        mimeType = "application/json";
+        bytes = encoder.encode(payload.whiteboardJson);
+        whiteboardSvg = payload.svg;
       } else if (payload.kind === "html") {
         kind = "page";
         name = payload.title?.trim() || t`Web Preview.html`;
@@ -1250,6 +1320,7 @@ export function useChatCanvasSync({
               hash16,
               ...(tableData ? { tableData } : {}),
               ...(chartData ? { chartData } : {}),
+              ...(whiteboardSvg ? { whiteboardSvg } : {}),
             },
           ],
           { forceRestore: true },

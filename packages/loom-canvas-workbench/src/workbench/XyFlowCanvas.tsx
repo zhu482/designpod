@@ -6,8 +6,13 @@ import {
   RichInlinePillChip,
   RichInlineSurface,
 } from "@loom/components";
-import type { ProjectFileDragPayload } from "@loom/contracts";
+import type {
+  ParsedFigmaClipboardPayload,
+  ParsedFigmaShareUrl,
+  ProjectFileDragPayload,
+} from "@loom/contracts";
 import {
+  extractFigmaClipboardPayload,
   IMAGE_GENERATION_RATIOS,
   IMAGE_GENERATION_RESOLUTIONS,
   INSPIRATION_DRAG_MIME,
@@ -15,6 +20,7 @@ import {
   PERSONAL_ASSET_DRAG_MIME,
   PERSONAL_ASSET_DROP_EVENT,
   PROJECT_FILE_DRAG_MIME,
+  parseFigmaShareUrl,
   parseProjectFileDragPayload,
 } from "@loom/contracts";
 import type {
@@ -68,6 +74,7 @@ import { xy } from "../locales/xyflow-canvas";
 import { getCanvasHostContext } from "../platform/api-base";
 import { emitLoomCanvasEvent, onLoomCanvasEvent } from "../platform/canvas-event-bus";
 import { useCanvasMediaCatalog } from "../platform/media-catalog";
+import { useCanvasUiHost } from "../platform/ui-host";
 import { AdaptiveCanvasBackground } from "./AdaptiveCanvasBackground";
 import { CanvasAddNodeMenu } from "./CanvasAddNodeMenu";
 import addMenuStyles from "./CanvasAddNodeMenu.module.css";
@@ -1691,6 +1698,14 @@ type CanvasSurfaceProps = {
   onViewportPersist: (viewport: CanvasViewport) => void;
   onFilesDrop?: (files: File[], flowPosition: { x: number; y: number }) => void;
   onPasteText?: (text: string, flowPosition: { x: number; y: number }) => void;
+  onPasteFigmaClipboard?: (
+    payload: ParsedFigmaClipboardPayload & { fallbackImageFile?: File },
+    flowPosition: { x: number; y: number },
+  ) => void;
+  onPasteFigmaUrl?: (
+    parsed: ParsedFigmaShareUrl,
+    flowPosition: { x: number; y: number },
+  ) => void;
   getTaskDraft?: (instanceId: string) => TaskDraft | undefined;
   onPasteClipboard?: (
     snapshot: CanvasClipboardSnapshot,
@@ -1823,6 +1838,8 @@ function CanvasSurface({
   onViewportPersist,
   onFilesDrop,
   onPasteText,
+  onPasteFigmaClipboard,
+  onPasteFigmaUrl,
   getTaskDraft,
   onPasteClipboard,
   onBatchSaveAssets,
@@ -1994,10 +2011,13 @@ function CanvasSurface({
     const timer = window.setTimeout(() => setConnectionNotice(""), 3500);
     return () => window.clearTimeout(timer);
   }, [connectionNotice, isConnecting]);
+  const uiHost = useCanvasUiHost();
   const isChineseLocale = useCanvasLocale() !== "en";
   const showQuickNotice = React.useCallback((message: string) => {
     setConnectionNotice(message);
   }, []);
+  const figmaCopySeqRef = React.useRef(0);
+  const figmaCopyPendingRef = React.useRef(false);
   const emptySelectedNodesRef = React.useRef<Node[]>([]);
 
   const [isMarqueeSelecting, setIsMarqueeSelecting] = React.useState(false);
@@ -4699,13 +4719,75 @@ function CanvasSurface({
       });
       if (!snapshot) return;
       clipboardSnapshotRef.current = snapshot;
+      const copySeq = ++figmaCopySeqRef.current;
+
+      // Always write the internal canvas marker immediately so fast Cmd+C -> Cmd+V inside ODB
+      // works instantaneously with zero async race against Figma layer serialization.
       try {
         void navigator.clipboard?.writeText(CANVAS_CLIPBOARD_MARKER).catch(() => undefined);
       } catch {
         // Clipboard write may require secure context
       }
+
+      // Single populated webpage card: also populate Figma native HTML layers alongside the
+      // internal canvas marker so Cmd+V in Figma pastes editable layers while Cmd+V in ODB
+      // still clones the canvas card.
+      const singleTarget = targetNodes.length === 1 ? targetNodes[0] : null;
+      const singleBasic =
+        singleTarget?.type === "basicCanvas"
+          ? (singleTarget.data as { node?: CanvasBasicNode } | undefined)?.node
+          : undefined;
+      if (
+        singleTarget &&
+        singleBasic?.kind === "page" &&
+        singleBasic.artifactFormat !== "presentation" &&
+        singleBasic.projectFilePath &&
+        uiHost?.copyWebpageToFigma
+      ) {
+        const viewportWidth =
+          singleBasic.viewportPreset === "mobile"
+            ? 390
+            : singleBasic.viewportPreset === "tablet"
+              ? 768
+              : 1440;
+        const escapedId =
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? CSS.escape(singleTarget.id)
+            : singleTarget.id.replace(/["\\]/g, "\\$&");
+        const liveFrame =
+          typeof document !== "undefined"
+            ? document.querySelector<HTMLIFrameElement>(
+                `.react-flow__node[data-id="${escapedId}"] iframe`,
+              )
+            : null;
+        figmaCopyPendingRef.current = true;
+        void uiHost
+          .copyWebpageToFigma({
+            title: singleBasic.title || "Webpage",
+            viewportWidth,
+            frame: liveFrame,
+            path: singleBasic.projectFilePath,
+            plainTextMarker: CANVAS_CLIPBOARD_MARKER,
+          })
+          .catch(() => {
+            if (copySeq !== figmaCopySeqRef.current) return;
+            try {
+              void navigator.clipboard?.writeText(CANVAS_CLIPBOARD_MARKER).catch(() => undefined);
+            } catch {
+              // Clipboard write may require secure context
+            }
+          })
+          .finally(() => {
+            if (copySeq === figmaCopySeqRef.current) {
+              figmaCopyPendingRef.current = false;
+            }
+          });
+        return;
+      }
+
+      figmaCopyPendingRef.current = false;
     },
-    [edges, getTaskDraft, nodes],
+    [edges, getTaskDraft, nodes, uiHost],
   );
 
   const onNodeDragStart: OnNodeDrag<Node> = React.useCallback(
@@ -4834,6 +4916,8 @@ function CanvasSurface({
       });
       if (snapshot) {
         clipboardSnapshotRef.current = snapshot;
+        figmaCopySeqRef.current += 1;
+        figmaCopyPendingRef.current = false;
         try {
           void navigator.clipboard?.writeText(CANVAS_CLIPBOARD_MARKER).catch(() => undefined);
         } catch {
@@ -4982,29 +5066,27 @@ function CanvasSurface({
       const clipboard = event.clipboardData;
       if (!clipboard) return;
 
-      // 1. Pasted image / screenshot files
-      const imageFiles: File[] = [];
-      for (const file of Array.from(clipboard.files ?? [])) {
-        if (file.type.startsWith("image/")) imageFiles.push(file);
-      }
-      if (imageFiles.length === 0) {
-        for (const item of Array.from(clipboard.items ?? [])) {
-          if (item.kind === "file" && item.type.startsWith("image/")) {
-            const file = item.getAsFile();
-            if (file) imageFiles.push(file);
+      const collectImageFiles = (): File[] => {
+        const collected: File[] = [];
+        for (const file of Array.from(clipboard.files ?? [])) {
+          if (file.type.startsWith("image/")) collected.push(file);
+        }
+        if (collected.length === 0) {
+          for (const item of Array.from(clipboard.items ?? [])) {
+            if (item.kind === "file" && item.type.startsWith("image/")) {
+              const file = item.getAsFile();
+              if (file) collected.push(file);
+            }
           }
         }
-      }
-      if (imageFiles.length > 0 && onFilesDrop) {
-        event.preventDefault();
-        onFilesDrop(imageFiles, resolvePasteFlowPoint());
-        return;
-      }
+        return collected;
+      };
 
-      // 2. Internal canvas copy/cut snapshot or plain text paste
+      // 0a. Internal canvas copy/cut marker takes priority over self-exported Figma HTML
+      // so Cmd+C -> Cmd+V inside ODB clones the canvas card instead of re-importing via Figma.
       const text = clipboard.getData("text/plain") || "";
       if (
-        (text === CANVAS_CLIPBOARD_MARKER || !text.trim()) &&
+        (text === CANVAS_CLIPBOARD_MARKER || figmaCopyPendingRef.current) &&
         clipboardSnapshotRef.current &&
         clipboardSnapshotRef.current.entries.length > 0
       ) {
@@ -5012,15 +5094,61 @@ function CanvasSurface({
         pasteClipboardSnapshot();
         return;
       }
-      if (text.trim() && onPasteText) {
+
+      // 0b. Native Figma clipboard (<!--(figmeta)...--><!--(figma)...--> Kiwi binary in text/html)
+      const htmlData = clipboard.getData("text/html") || "";
+      const figmaPayload = htmlData ? extractFigmaClipboardPayload(htmlData) : null;
+      if (figmaPayload && onPasteFigmaClipboard) {
+        const fallbackImageFile = collectImageFiles()[0];
         event.preventDefault();
-        onPasteText(text, resolvePasteFlowPoint());
+        onPasteFigmaClipboard(
+          {
+            ...figmaPayload,
+            ...(fallbackImageFile ? { fallbackImageFile } : {}),
+          },
+          resolvePasteFlowPoint(),
+        );
+        return;
+      }
+
+      // 1. Pasted image / screenshot files
+      const imageFiles = collectImageFiles();
+      if (imageFiles.length > 0 && onFilesDrop) {
+        event.preventDefault();
+        onFilesDrop(imageFiles, resolvePasteFlowPoint());
+        return;
+      }
+
+      // 2. Empty plain text internal fallback or plain text / Figma URL paste
+      if (
+        !text.trim() &&
+        clipboardSnapshotRef.current &&
+        clipboardSnapshotRef.current.entries.length > 0
+      ) {
+        event.preventDefault();
+        pasteClipboardSnapshot();
+        return;
+      }
+      const trimmedText = text.trim();
+      if (trimmedText) {
+        const figmaUrl = parseFigmaShareUrl(trimmedText);
+        if (figmaUrl && onPasteFigmaUrl) {
+          event.preventDefault();
+          onPasteFigmaUrl(figmaUrl, resolvePasteFlowPoint());
+          return;
+        }
+        if (onPasteText) {
+          event.preventDefault();
+          onPasteText(text, resolvePasteFlowPoint());
+        }
       }
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
   }, [
     onFilesDrop,
+    onPasteFigmaClipboard,
+    onPasteFigmaUrl,
     onPasteText,
     pasteClipboardSnapshot,
     resolvePasteFlowPoint,

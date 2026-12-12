@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -226,6 +226,44 @@ describe("LoomAgentBrowserService control takeover & cross-process sync", () => 
       // verify navigate("home") works again once taken over.
       const homeState = await apiService.navigate("locked-tab", { action: "home" });
       expect(homeState.url).toBe("");
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("scrubs corrupted single-label pseudo URLs restored from disk and rejects invalid hostnames", async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "loom-browser-corrupt-"));
+    try {
+      const svc = new LoomAgentBrowserService(tmpDir);
+      const controlDir = path.join(tmpDir, "loom-browser", "profiles", "_control");
+      await mkdir(controlDir, { recursive: true });
+      await writeFile(
+        path.join(controlDir, "f9fdc5523575b919-collector.json"),
+        JSON.stringify({
+          controlMode: "idle",
+          aiActivity: null,
+          url: "https://outputs/pages/page-and-brick.html",
+          title: "",
+          active: false,
+          viewportMode: "desktop",
+          viewportWidth: 1440,
+          viewportHeight: 900,
+          updatedAt: Date.now(),
+        }),
+        "utf8",
+      );
+
+      const state = svc.getState("f9fdc5523575b919-collector", "mobile");
+      expect(state.url).toBe("");
+      expect(state.loadError).toBeNull();
+      expect(state.active).toBe(false);
+
+      await expect(
+        svc.navigate("f9fdc5523575b919-collector", {
+          action: "load",
+          url: "https://outputs/pages/page-and-brick.html",
+        }),
+      ).rejects.toThrow(/无效网页域名/);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }

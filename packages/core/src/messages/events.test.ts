@@ -1309,6 +1309,7 @@ describe("Loom localized labels and step classification", () => {
       "设计规范 · 从网页提取",
     );
     expect(formatLoomToolStepLabel("loom_import_figma")).toBe("导入 Figma 设计稿");
+    expect(formatLoomToolStepLabel("loom_app_cli", { app: "feishu" })).toBe("调用飞书 CLI");
     expect(humanizeToolName("loom_list_media_models")).toBe("工作区诊断与模型检查");
     expect(appendToolStep([], "导入 Figma 设计稿")).toEqual([
       { label: "导入 Figma 设计稿", count: 1 },

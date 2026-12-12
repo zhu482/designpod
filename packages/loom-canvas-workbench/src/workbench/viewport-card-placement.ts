@@ -39,6 +39,8 @@ type ViewportCardPlacementInput = {
   height: number;
   occupied: CanvasRect[];
   gap?: number;
+  zoneFloor?: { readonly minX?: number; readonly minY?: number };
+  preserveBottomClearance?: boolean;
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -52,10 +54,12 @@ function overlapsWithGap(
   gapX: number,
   gapY: number = gapX,
 ) {
-  return candidate.x < occupied.x + occupied.width + gapX
-    && candidate.x + candidate.width + gapX > occupied.x
-    && candidate.y < occupied.y + occupied.height + gapY
-    && candidate.y + candidate.height + gapY > occupied.y;
+  return (
+    candidate.x < occupied.x + occupied.width + gapX &&
+    candidate.x + candidate.width + gapX > occupied.x &&
+    candidate.y < occupied.y + occupied.height + gapY &&
+    candidate.y + candidate.height + gapY > occupied.y
+  );
 }
 
 export function isCardInsideViewportBounds(
@@ -89,11 +93,7 @@ export function focusedNodeViewport({
   const availableHeight = Math.max(1, viewportHeight - top - bottom);
   const width = Math.max(1, node.width);
   const height = Math.max(1, node.height);
-  const zoom = clamp(
-    Math.min(availableWidth / width, availableHeight / height),
-    minZoom,
-    maxZoom,
-  );
+  const zoom = clamp(Math.min(availableWidth / width, availableHeight / height), minZoom, maxZoom);
   const centerX = left + availableWidth / 2;
   const centerY = top + availableHeight / 2;
 
@@ -119,12 +119,20 @@ export function placeCardInViewport({
   width,
   height,
   occupied,
-  gap = 32,
+  gap = 48,
+  zoneFloor,
+  preserveBottomClearance = false,
 }: ViewportCardPlacementInput) {
   const gapX = Math.max(16, Math.round(gap));
-  const gapY = Math.max(gapX, 44); // leave breathing room for floating card headers
-  const minX = Math.round(bounds.left);
-  const minY = Math.round(bounds.top);
+  const gapY = Math.max(gapX, 48); // leave breathing room for floating card headers
+  const minX = Math.max(
+    Math.round(bounds.left),
+    zoneFloor?.minX !== undefined ? Math.round(zoneFloor.minX) : Number.NEGATIVE_INFINITY,
+  );
+  const minY = Math.max(
+    Math.round(bounds.top),
+    zoneFloor?.minY !== undefined ? Math.round(zoneFloor.minY) : Number.NEGATIVE_INFINITY,
+  );
   const maxX = Math.max(minX, Math.round(bounds.right - width));
   const maxY = Math.max(minY, Math.round(bounds.bottom - height));
   const origin = {
@@ -132,9 +140,24 @@ export function placeCardInViewport({
     y: Math.round(clamp(center.y - height / 2, minY, maxY)),
   };
 
+  const bottomClearanceDepth = Math.max(height + 1200, 2600);
+  const hasBottomBlocker = (x: number, y: number): boolean => {
+    if (!preserveBottomClearance) return false;
+    return occupied.some(
+      (rect) =>
+        x < rect.x + rect.width + gapX &&
+        x + width + gapX > rect.x &&
+        rect.y >= y &&
+        rect.y < y + bottomClearanceDepth,
+    );
+  };
+
   const isFree = (x: number, y: number): boolean => {
     const candidate = { x, y, width, height };
-    return !occupied.some((rect) => overlapsWithGap(candidate, rect, gapX, gapY));
+    return (
+      !occupied.some((rect) => overlapsWithGap(candidate, rect, gapX, gapY)) &&
+      !hasBottomBlocker(x, y)
+    );
   };
 
   // Fast path: viewport center is completely clear.
@@ -206,47 +229,64 @@ export function placeCardInViewport({
     (max, r) => Math.max(max, Math.round(r.x + r.width)),
     Math.round(bounds.right),
   );
-  const clusterTop = cluster.reduce(
-    (min, r) => Math.min(min, Math.round(r.y)),
-    minY,
-  );
+  const clusterTop = cluster.reduce((min, r) => Math.min(min, Math.round(r.y)), minY);
   const clusterBottom = cluster.reduce(
     (max, r) => Math.max(max, Math.round(r.y + r.height)),
     Math.round(bounds.bottom),
   );
-  const clusterLeft = cluster.reduce(
-    (min, r) => Math.min(min, Math.round(r.x)),
-    minX,
-  );
+  const clusterLeft = cluster.reduce((min, r) => Math.min(min, Math.round(r.x)), minX);
 
   // 2a. Column immediately to the right of the visible cluster (top-aligned with cluster/viewport)
-  const rightStartX = clusterRight + Math.max(gapX, 48);
+  const rightStartX = Math.max(minX, clusterRight + Math.max(gapX, 48));
   const rightAnchorY = Math.max(minY, clusterTop);
-  for (let col = 0; col < 16; col += 1) {
-    const cx = rightStartX + col * (width + gapX);
+  const clusterHasTallMonolith = clusterBottom - clusterTop >= 1200;
+  let cxRight = rightStartX;
+  for (let col = 0; col < 64; col += 1) {
     let cy = rightAnchorY;
-    for (let row = 0; row < 6; row += 1) {
-      if (isFree(cx, cy)) return { x: cx, y: cy };
+    const maxRows = preserveBottomClearance ? 1 : 6;
+    let nextXJump = cxRight + width + gapX;
+    for (let row = 0; row < maxRows; row += 1) {
+      if (clusterHasTallMonolith && cy + height > rightAnchorY + 1480) break;
+      if (isFree(cxRight, cy)) return { x: cxRight, y: cy };
       const blocker = occupied.find((rect) =>
-        overlapsWithGap({ x: cx, y: cy, width, height }, rect, gapX, gapY),
+        overlapsWithGap({ x: cxRight, y: cy, width, height }, rect, gapX, gapY),
       );
-      if (!blocker) return { x: cx, y: cy };
-      cy = Math.max(cy + height + gapY, Math.round(blocker.y + blocker.height + gapY));
+      if (blocker) {
+        nextXJump = Math.max(nextXJump, Math.round(blocker.x + blocker.width + gapX));
+        if (preserveBottomClearance) break;
+        cy = Math.max(cy + height + gapY, Math.round(blocker.y + blocker.height + gapY));
+      } else {
+        // Only blocked below (preserveBottomClearance): jump past obstacles in this x-column within runway depth.
+        for (const rect of occupied) {
+          if (
+            cxRight < rect.x + rect.width + gapX &&
+            cxRight + width + gapX > rect.x &&
+            rect.y >= cy &&
+            rect.y < cy + bottomClearanceDepth
+          ) {
+            nextXJump = Math.max(nextXJump, Math.round(rect.x + rect.width + gapX));
+          }
+        }
+        break;
+      }
     }
+    cxRight = nextXJump;
   }
 
-  // 2b. Row immediately below the visible cluster
-  const belowStartY = clusterBottom + Math.max(gapY, 48);
-  for (let row = 0; row < 16; row += 1) {
-    const cy = belowStartY + row * (height + gapY);
-    let cx = Math.max(minX, clusterLeft);
-    for (let col = 0; col < 8; col += 1) {
-      if (isFree(cx, cy)) return { x: cx, y: cy };
-      const blocker = occupied.find((rect) =>
-        overlapsWithGap({ x: cx, y: cy, width, height }, rect, gapX, gapY),
-      );
-      if (!blocker) return { x: cx, y: cy };
-      cx = Math.max(cx + width + gapX, Math.round(blocker.x + blocker.width + gapX));
+  // 2b. Row immediately below the visible cluster (never when bottom clearance or tall monoliths disallow dropping below)
+  if (!preserveBottomClearance && !clusterHasTallMonolith) {
+    const belowStartY = Math.max(minY, clusterBottom + Math.max(gapY, 48));
+    for (let row = 0; row < 16; row += 1) {
+      const cy = belowStartY + row * (height + gapY);
+      let cx = Math.max(minX, clusterLeft);
+      for (let col = 0; col < 8; col += 1) {
+        if (isFree(cx, cy)) return { x: cx, y: cy };
+        const blocker = occupied.find((rect) =>
+          overlapsWithGap({ x: cx, y: cy, width, height }, rect, gapX, gapY),
+        );
+        if (!blocker) return { x: cx, y: cy };
+        cx = Math.max(cx + width + gapX, Math.round(blocker.x + blocker.width + gapX));
+      }
     }
   }
 
@@ -255,5 +295,5 @@ export function placeCardInViewport({
     (max, r) => Math.max(max, Math.round(r.x + r.width)),
     origin.x,
   );
-  return { x: globalMaxRight + Math.max(gapX, 48), y: rightAnchorY };
+  return { x: Math.max(minX, globalMaxRight + Math.max(gapX, 48)), y: rightAnchorY };
 }

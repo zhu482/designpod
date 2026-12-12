@@ -143,6 +143,43 @@ export const BRAND_INSPIRATION_CATEGORIES = [
   "Logo 与字体",
 ] as const;
 
+export const DATAVIZ_INSPIRATION_CATEGORIES = [
+  "折线 / 面积图",
+  "柱状 / 条形图",
+  "环形 / 饼图",
+  "KPI 指标卡",
+  "进度条 / 仪表盘",
+  "桑基 / 漏斗图",
+  "热力 / 矩阵图",
+  "散点 / 气泡图",
+  "雷达 / 极坐标",
+  "数据明细表",
+  "地理 / 地图可视化",
+  "组合信息图",
+  "架构与流程图",
+] as const;
+
+export const SLIDES_INSPIRATION_CATEGORIES = [
+  "封面 / 章节过渡",
+  "核心指标 / KPI",
+  "数据图表",
+  "对比 / 矩阵",
+  "要点 / Bento 卡片",
+  "产品 / 案例展示",
+  "架构 / 流程拆解",
+  "路线图 / 时间轴",
+  "观点宣言 / 结尾",
+] as const;
+
+export const SLIDES_INSPIRATION_STYLES = [
+  "国际瑞士网格",
+  "当代编辑社论",
+  "科技发布会",
+  "工程蓝图",
+  "先锋品牌视觉",
+  "静奢画册",
+] as const;
+
 export const WEB_STYLE_BUCKETS = [
   "极简克制",
   "编辑杂志",
@@ -231,6 +268,37 @@ export const WEB_INSPIRATION_LABEL_EN: Readonly<Record<string, string>> = {
   "OG 社交分享卡": "OG Social Cards",
   封面与社媒头图: "Covers & Social Banners",
   "Logo 与字体": "Logos & Typography",
+  // Dataviz & Diagram categories
+  "折线 / 面积图": "Line & Area",
+  "柱状 / 条形图": "Bar & Column",
+  "环形 / 饼图": "Donut & Pie",
+  "KPI 指标卡": "KPI Metric Cards",
+  "进度条 / 仪表盘": "Progress & Gauges",
+  "桑基 / 漏斗图": "Sankey & Funnel",
+  "热力 / 矩阵图": "Heatmaps & Matrices",
+  "散点 / 气泡图": "Scatter & Bubble",
+  "雷达 / 极坐标": "Radar & Polar",
+  数据明细表: "Data Tables",
+  "地理 / 地图可视化": "Geo & Maps",
+  组合信息图: "Multi-Chart Infographics",
+  架构与流程图: "Architecture & Diagrams",
+  // PPT Slides categories (9 roles)
+  "封面 / 章节过渡": "Cover & Section",
+  "核心指标 / KPI": "KPI & Metrics",
+  数据图表: "Data Charts",
+  "对比 / 矩阵": "Comparison & Matrix",
+  "要点 / Bento 卡片": "Features & Bento",
+  "产品 / 案例展示": "Product & Case Study",
+  "架构 / 流程拆解": "Architecture & Process",
+  "路线图 / 时间轴": "Roadmap & Timeline",
+  "观点宣言 / 结尾": "Statement & Closing",
+  // PPT Slides design aesthetics (6 aesthetics)
+  国际瑞士网格: "Swiss International",
+  当代编辑社论: "Contemporary Editorial",
+  科技发布会: "Keynote Minimal",
+  工程蓝图: "Technical Schematic",
+  先锋品牌视觉: "Bold Brand",
+  静奢画册: "Quiet Luxury",
   // Style buckets
   极简克制: "Minimal",
   编辑杂志: "Editorial",
@@ -813,6 +881,7 @@ export interface WebInspirationServiceOptions {
   readonly mirrorBaseResolver?: () => string | null;
   readonly canonicalFullSiteCategories?: readonly string[];
   readonly canonicalModuleCategories?: readonly string[];
+  readonly canonicalStyles?: readonly string[];
   readonly disableInlineFallback?: boolean;
 }
 
@@ -823,6 +892,7 @@ export class WebInspirationService {
   private readonly mirrorBaseResolver: () => string | null;
   private readonly canonicalFullSiteCategories: readonly string[];
   private readonly canonicalModuleCategories: readonly string[];
+  private readonly canonicalStyles: readonly string[];
   private readonly disableInlineFallback: boolean;
   private inflight: Promise<void> | null = null;
   private fileCache: {
@@ -849,6 +919,7 @@ export class WebInspirationService {
     this.canonicalFullSiteCategories =
       options.canonicalFullSiteCategories ?? WEB_FULL_SITE_CATEGORIES;
     this.canonicalModuleCategories = options.canonicalModuleCategories ?? WEB_MODULE_CATEGORIES;
+    this.canonicalStyles = options.canonicalStyles ?? WEB_STYLE_BUCKETS;
     this.disableInlineFallback = options.disableInlineFallback === true;
   }
 
@@ -1306,7 +1377,7 @@ export class WebInspirationService {
         styleCountMap.set(s, (styleCountMap.get(s) ?? 0) + 1);
       }
     }
-    const styles = buildOrderedFacets(WEB_STYLE_BUCKETS, styleCountMap);
+    const styles = buildOrderedFacets(this.canonicalStyles, styleCountMap);
     const industryCountMap = countBy(scopedBase, (i) => i.industry ?? "");
     const industries = buildOrderedFacets(WEB_INDUSTRY_BUCKETS, industryCountMap);
     const toneLightCount = scopedBase.filter((i) => resolveTone(i) === "light").length;

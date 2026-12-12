@@ -1,5 +1,5 @@
-import { implement, ORPCError } from "@orpc/server";
-import { type LoomLocale, pickLoomText } from "@loom/engine";
+import type { LoomLocale } from "@loom/engine";
+import { pickLoomText } from "@loom/engine";
 import { SecretStoreUnavailableError } from "@opendesignbot/adapter-kit";
 import type { CatalogReads } from "@opendesignbot/adapters";
 import {
@@ -61,6 +61,7 @@ import {
 } from "@opendesignbot/contracts";
 import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@opendesignbot/db";
 import { bestEffort } from "@opendesignbot/logging";
+import { implement, ORPCError } from "@orpc/server";
 import { procedureSecurityEvent } from "../auth/security-audit.js";
 import { createAgentImportServices } from "../bots/agent-import-services.js";
 import { createAgentSkillsService } from "../bots/agent-skills.js";
@@ -125,6 +126,7 @@ export function createRouterContext(deps: RouterDeps) {
     events: deps.events,
     connectors: deps.connectors,
     jobs: deps.jobs,
+    dataDir: deps.dataDir,
   };
   const mcpOAuth = deps.mcpOAuth ?? new McpOAuthBroker(deps.prisma, deps.secrets);
   const {

@@ -1,9 +1,9 @@
 {
   "name": "@opendesignbot/desktop",
-  "productName": "Open DesignBot",
+  "productName": "DesignPod",
   "version": "0.16.0",
   "author": {
-    "name": "Open DesignBot"
+    "name": "DesignPod"
   },
   "license": "Apache-2.0",
   "type": "module",
@@ -44,7 +44,7 @@
     "afterPack": "scripts/after-pack.mjs",
     "protocols": [
       {
-        "name": "Open DesignBot",
+        "name": "DesignPod",
         "schemes": [
           "opendesignbot"
         ]
@@ -79,12 +79,12 @@
       "entitlements": "assets/entitlements.mac.plist",
       "entitlementsInherit": "assets/entitlements.mac.plist",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Open DesignBot uses the microphone for dictation and voice calls with your bots.",
-        "NSSpeechRecognitionUsageDescription": "Open DesignBot turns what you say into text for dictation and voice calls with your bots.",
-        "NSCameraUsageDescription": "Open DesignBot uses the camera for video calls and visual capture with your bots.",
-        "NSAudioCaptureUsageDescription": "Open DesignBot captures system audio when you share audio with your bots.",
-        "NSLocalNetworkUsageDescription": "Open DesignBot accesses local services and browsers on this Mac to power your workspace.",
-        "NSAppleEventsUsageDescription": "Open DesignBot interacts with other apps such as your browser when you ask a bot to automate a task."
+        "NSMicrophoneUsageDescription": "DesignPod uses the microphone for dictation and voice calls with your bots.",
+        "NSSpeechRecognitionUsageDescription": "DesignPod turns what you say into text for dictation and voice calls with your bots.",
+        "NSCameraUsageDescription": "DesignPod uses the camera for video calls and visual capture with your bots.",
+        "NSAudioCaptureUsageDescription": "DesignPod captures system audio when you share audio with your bots.",
+        "NSLocalNetworkUsageDescription": "DesignPod accesses local services and browsers on this Mac to power your workspace.",
+        "NSAppleEventsUsageDescription": "DesignPod interacts with other apps such as your browser when you ask a bot to automate a task."
       },
       "extraResources": [
         {

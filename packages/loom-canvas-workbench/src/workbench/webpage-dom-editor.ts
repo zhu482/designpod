@@ -17,7 +17,7 @@ export const WEBPAGE_FOLD_HEIGHTS: Record<WebpageViewportPreset, number> = {
 };
 
 export const WEBPAGE_LONG_PAGE_THRESHOLD = 1600;
-export const WEBPAGE_MAX_AUTO_HEIGHT = 8000;
+export const WEBPAGE_MAX_AUTO_HEIGHT = 16000;
 export const WEBPAGE_MIN_CARD_HEIGHT = 240;
 
 export type WebpageElementAnchor = {
@@ -156,10 +156,12 @@ const BLOCK_CHILD_TAGS = new Set([
 const SKIP_TAGS = new Set(["HTML", "BODY", "HEAD", "SCRIPT", "STYLE", "META", "LINK", "NOSCRIPT"]);
 
 const EDITOR_STYLE_ATTR = "data-loom-editor-style";
+export const CANVAS_STABILIZER_STYLE_ATTR = "data-loom-canvas-stabilizer";
 const EDITOR_TRANSIENT_ATTRS = [
   "data-loom-hover",
   "data-loom-selected",
   "data-loom-editing",
+  "data-loom-vh-id",
   "contenteditable",
 ];
 
@@ -387,16 +389,20 @@ export function computeWebpageCardHeight(input: {
   cardWidth: number;
   viewportPreset: WebpageViewportPreset;
   naturalHeight: number;
+  designWidth?: number;
   collapsed?: boolean;
 }): number {
-  const viewportWidth = WEBPAGE_VIEWPORT_WIDTHS[input.viewportPreset];
+  const effectiveWidth =
+    input.designWidth && input.designWidth > 0
+      ? input.designWidth
+      : WEBPAGE_VIEWPORT_WIDTHS[input.viewportPreset];
   const foldHeight = WEBPAGE_FOLD_HEIGHTS[input.viewportPreset];
   const clampedNatural = Math.max(
     foldHeight,
     Math.min(WEBPAGE_MAX_AUTO_HEIGHT, Math.ceil(input.naturalHeight || foldHeight)),
   );
   const effectiveHeight = input.collapsed ? foldHeight : clampedNatural;
-  const scale = Math.max(0.1, input.cardWidth / viewportWidth);
+  const scale = Math.max(0.1, input.cardWidth / effectiveWidth);
   return Math.max(WEBPAGE_MIN_CARD_HEIGHT, Math.round(effectiveHeight * scale));
 }
 
@@ -601,7 +607,9 @@ export function deleteWebpageElement(el: Element): boolean {
 
 export function serializeDocumentHtml(doc: Document): string {
   const clone = doc.documentElement.cloneNode(true) as HTMLElement;
-  for (const styleEl of Array.from(clone.querySelectorAll(`style[${EDITOR_STYLE_ATTR}]`))) {
+  for (const styleEl of Array.from(
+    clone.querySelectorAll(`style[${EDITOR_STYLE_ATTR}], style[${CANVAS_STABILIZER_STYLE_ATTR}]`),
+  )) {
     styleEl.remove();
   }
   const allElements = [clone, ...Array.from(clone.querySelectorAll("*"))];

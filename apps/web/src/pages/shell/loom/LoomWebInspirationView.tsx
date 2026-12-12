@@ -9,6 +9,7 @@ import type {
   WebInspirationWebScope,
 } from "@loom/contracts/inspiration";
 import {
+  BarChart3,
   Globe,
   Image as ImageIcon,
   Layers,
@@ -16,6 +17,7 @@ import {
   Megaphone,
   Pipette,
   Play,
+  Presentation,
 } from "lucide-react";
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveGalleryImageSources } from "../../../lib/loom/gallery-image-url";
@@ -28,15 +30,24 @@ import {
   ExploreFilterSection,
   ExploreSegmentedBar,
   LoomExploreFilterSidebar,
+  resolveExploreLabel,
 } from "./LoomExploreFilterSidebar";
 import { LoomWebDetailModal } from "./LoomWebDetailModal";
 
-export type GalleryChannel = "visual" | "web" | "brand" | "design-system";
+export type GalleryChannel = "visual" | "web" | "brand" | "dataviz" | "slides" | "design-system";
+export type PresentationSubScope = "slides" | "dataviz";
 
 export const GALLERY_CHANNEL_OPTIONS: readonly ExploreChannelOption<GalleryChannel>[] = [
   { id: "visual", label: msg`Visual Gallery`, icon: ImageIcon, testId: "gallery-channel-visual" },
   { id: "web", label: msg`UI Inspiration`, icon: Globe, testId: "gallery-channel-web" },
   { id: "brand", label: msg`Brand Launch`, icon: Megaphone, testId: "gallery-channel-brand" },
+  {
+    id: "slides",
+    label: msg({ id: "gallery.channel.presentations", message: "Presentations" }),
+    zhFallback: "\u6f14\u793a",
+    icon: Presentation,
+    testId: "gallery-channel-slides",
+  },
 ];
 
 const webInspirationCache = new Map<string, WebInspirationResponse>();
@@ -121,6 +132,40 @@ const WEB_BUCKET_LABEL_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> 
   "OG \u793e\u4ea4\u5206\u4eab\u5361": msg`OG Share Cards`, // OG 社交分享卡
   "\u5c01\u9762\u4e0e\u793e\u5a92\u5934\u56fe": msg`Covers & Social Banners`, // 封面与社媒头图
   "Logo \u4e0e\u5b57\u4f53": msg`Logos & Typography`, // Logo 与字体
+
+  // Dataviz & Diagram categories
+  "\u6298\u7ebf / \u9762\u79ef\u56fe": msg`Line & Area`, // 折线 / 面积图
+  "\u67f1\u72b6 / \u6761\u5f62\u56fe": msg`Bar & Column`, // 柱状 / 条形图
+  "\u73af\u5f62 / \u997c\u56fe": msg`Donut & Pie`, // 环形 / 饼图
+  "KPI \u6307\u6807\u5361": msg`KPI Metric Cards`, // KPI 指标卡
+  "\u8fdb\u5ea6\u6761 / \u4eea\u8868\u76d8": msg`Progress & Gauges`, // 进度条 / 仪表盘
+  "\u6851\u57fa / \u6f0f\u6597\u56fe": msg`Sankey & Funnel`, // 桑基 / 漏斗图
+  "\u70ed\u529b / \u77e9\u9635\u56fe": msg`Heatmaps & Matrices`, // 热力 / 矩阵图
+  "\u6563\u70b9 / \u6c14\u6ce1\u56fe": msg`Scatter & Bubble`, // 散点 / 气泡图
+  "\u96f7\u8fbe / \u6781\u5750\u6807": msg`Radar & Polar`, // 雷达 / 极坐标
+  "\u6570\u636e\u660e\u7ec6\u8868": msg`Data Tables`, // 数据明细表
+  "\u5730\u7406 / \u5730\u56fe\u53ef\u89c6\u5316": msg`Geo & Maps`, // 地理 / 地图可视化
+  "\u7ec4\u5408\u4fe1\u606f\u56fe": msg`Multi-Chart Infographics`, // 组合信息图
+  "\u67b6\u6784\u4e0e\u6d41\u7a0b\u56fe": msg`Architecture & Diagrams`, // 架构与流程图
+
+  // PPT Slides categories (9 roles)
+  "\u5c01\u9762 / \u7ae0\u8282\u8fc7\u6e21": msg`Cover & Section`,
+  "\u6838\u5fc3\u6307\u6807 / KPI": msg`KPI & Metrics`,
+  "\u6570\u636e\u56fe\u8868": msg`Data Charts`,
+  "\u5bf9\u6bd4 / \u77e9\u9635": msg`Comparison & Matrix`,
+  "\u8981\u70b9 / Bento \u5361\u7247": msg`Features & Bento`,
+  "\u4ea7\u54c1 / \u6848\u4f8b\u5c55\u793a": msg`Product & Case Study`,
+  "\u67b6\u6784 / \u6d41\u7a0b\u62c6\u89e3": msg`Architecture & Process`,
+  "\u8def\u7ebf\u56fe / \u65f6\u95f4\u8f74": msg`Roadmap & Timeline`,
+  "\u89c2\u70b9\u5ba3\u8a00 / \u7ed3\u5c3e": msg`Statement & Closing`,
+
+  // PPT Slides aesthetics (6 styles)
+  "\u56fd\u9645\u745e\u58eb\u7f51\u683c": msg`Swiss International`,
+  "\u5f53\u4ee3\u7f16\u8f91\u793e\u8bba": msg`Contemporary Editorial`,
+  "\u79d1\u6280\u53d1\u5e03\u4f1a": msg`Keynote Minimal`,
+  "\u5de5\u7a0b\u84dd\u56fe": msg`Technical Schematic`,
+  "\u5148\u950b\u54c1\u724c\u89c6\u89c9": msg`Bold Brand`,
+  "\u9759\u5962\u753b\u518c": msg`Quiet Luxury`,
 
   // Visual styles
   "\u6781\u7b80\u514b\u5236": msg`Minimalist`, // 极简克制
@@ -277,7 +322,11 @@ const WebInspirationCard = memo(function WebInspirationCard({
               referrerPolicy="no-referrer"
               onLoad={() => setLoaded(true)}
               onError={() => {
-                if (!useFallbackSrc && imgSources.fallback && imgSources.fallback !== imgSources.primary) {
+                if (
+                  !useFallbackSrc &&
+                  imgSources.fallback &&
+                  imgSources.fallback !== imgSources.primary
+                ) {
                   setUseFallbackSrc(true);
                   return;
                 }
@@ -409,6 +458,7 @@ export function LoomWebInspirationView({
   mode = "web",
   initialPlatform = "web",
   initialWebScope = "section",
+  initialSlidesScope = "slides",
   fullSiteCount,
   visualGalleryEnabled = true,
   searchQuery,
@@ -420,9 +470,10 @@ export function LoomWebInspirationView({
   onExtractDesignSystem,
   onAddToCanvas,
 }: {
-  mode?: "web" | "brand";
+  mode?: "web" | "brand" | "dataviz" | "slides";
   initialPlatform?: WebInspirationPlatform;
   initialWebScope?: "all" | WebInspirationWebScope;
+  initialSlidesScope?: PresentationSubScope;
   fullSiteCount?: number;
   visualGalleryEnabled?: boolean;
   searchQuery: string;
@@ -436,6 +487,14 @@ export function LoomWebInspirationView({
 }) {
   const { t, i18n } = useLingui();
   const isBrandMode = mode === "brand";
+  const isPresentationChannel = mode === "slides" || mode === "dataviz";
+  const isWebMode = mode === "web";
+  const [slidesScope, setSlidesScope] = useState<PresentationSubScope>(() =>
+    mode === "dataviz" ? "dataviz" : initialSlidesScope,
+  );
+  const isDatavizMode = isPresentationChannel && slidesScope === "dataviz";
+  const isSlidesMode = isPresentationChannel && slidesScope === "slides";
+  const activeFeedKey = isPresentationChannel ? slidesScope : mode;
   const [platform, setPlatform] = useState<WebInspirationPlatform>(initialPlatform);
   const [webScope, setWebScope] = useState<"all" | WebInspirationWebScope>(initialWebScope);
   const [tone, setTone] = useState<"all" | WebInspirationTone>("all");
@@ -488,7 +547,7 @@ export function LoomWebInspirationView({
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const isMobileView = !isBrandMode && platform === "mobile";
+    const isMobileView = isWebMode && platform === "mobile";
     const updateCols = (width: number) => {
       if (isMobileView) {
         if (width >= 1380) setColumnCount(5);
@@ -509,7 +568,7 @@ export function LoomWebInspirationView({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [isBrandMode, platform]);
+  }, [isWebMode, platform]);
 
   // Stable row-major column assignment: cards never jump columns when images load or pages append
   const columns = useMemo(() => {
@@ -535,14 +594,18 @@ export function LoomWebInspirationView({
       const append = opts?.append === true;
       const offset = append ? (opts?.offset ?? 0) : 0;
       const query = {
-        ...(isBrandMode
-          ? {}
-          : {
+        ...(isWebMode
+          ? {
               platform,
               ...(platform === "web" && webScope !== "all" ? { webScope } : {}),
               ...(tone !== "all" ? { tone } : {}),
               ...(industry ? { industry } : {}),
-            }),
+            }
+          : isDatavizMode || isSlidesMode
+            ? {
+                ...(tone !== "all" ? { tone } : {}),
+              }
+            : {}),
         category,
         style,
         ...(sourceId ? { sourceId } : {}),
@@ -552,7 +615,7 @@ export function LoomWebInspirationView({
         offset,
         limit: PAGE_SIZE,
       };
-      const cacheKey = `${mode}:${i18n.locale}:${JSON.stringify(query)}`;
+      const cacheKey = `${activeFeedKey}:${i18n.locale}:${JSON.stringify(query)}`;
       if (opts?.forceRefresh) {
         webInspirationCache.clear();
       } else if (!opts?.silent && !append) {
@@ -578,9 +641,17 @@ export function LoomWebInspirationView({
           ? opts?.forceRefresh
             ? await loomInspirationApi.refreshBrandInspiration(query)
             : await loomInspirationApi.searchBrandInspiration(query)
-          : opts?.forceRefresh
-            ? await loomInspirationApi.refreshWebInspiration(query)
-            : await loomInspirationApi.searchWebInspiration(query);
+          : isDatavizMode
+            ? opts?.forceRefresh
+              ? await loomInspirationApi.refreshDatavizInspiration(query)
+              : await loomInspirationApi.searchDatavizInspiration(query)
+            : isSlidesMode
+              ? opts?.forceRefresh
+                ? await loomInspirationApi.refreshSlidesInspiration(query)
+                : await loomInspirationApi.searchSlidesInspiration(query)
+              : opts?.forceRefresh
+                ? await loomInspirationApi.refreshWebInspiration(query)
+                : await loomInspirationApi.searchWebInspiration(query);
         if (!append) {
           if (!res.refreshing && res.items.length > 0) {
             webInspirationCache.set(cacheKey, res);
@@ -629,11 +700,14 @@ export function LoomWebInspirationView({
       }
     },
     [
+      activeFeedKey,
       category,
       i18n.locale,
       industry,
       isBrandMode,
-      mode,
+      isDatavizMode,
+      isSlidesMode,
+      isWebMode,
       onRefreshingChange,
       platform,
       searchQuery,
@@ -673,7 +747,18 @@ export function LoomWebInspirationView({
   useEffect(() => {
     setSelectedIdx(null);
     scrollContainerRef.current?.scrollTo({ top: 0 });
-  }, [category, industry, platform, searchQuery, sort, sourceId, style, tone, webScope]);
+  }, [
+    category,
+    industry,
+    platform,
+    searchQuery,
+    slidesScope,
+    sort,
+    sourceId,
+    style,
+    tone,
+    webScope,
+  ]);
 
   const totalMatched = data?.total ?? items.length;
   const hasMore = items.length < totalMatched;
@@ -702,6 +787,22 @@ export function LoomWebInspirationView({
   const styles = data?.styles ?? [];
   const industries = data?.industries ?? [];
   const sources = data?.sources ?? [];
+
+  const presentationScopeOptions: readonly ExploreSegmentedOption<PresentationSubScope>[] = useMemo(
+    () => [
+      {
+        id: "slides",
+        label: msg({ id: "gallery.slides.scope.pages", message: "Slides" }),
+        zhFallback: "\u6f14\u793a\u9875",
+      },
+      {
+        id: "dataviz",
+        label: msg`Charts & Diagrams`,
+        title: t`Charts & Diagrams`,
+      },
+    ],
+    [t],
+  );
 
   const platformOptions: readonly ExploreSegmentedOption<WebInspirationPlatform>[] = useMemo(
     () => [
@@ -784,16 +885,14 @@ export function LoomWebInspirationView({
 
   // Dynamically linked categories matching active platform & web scope
   const visibleCategories = useMemo(() => {
-    if (isBrandMode) return moduleCategories;
+    if (isBrandMode || isDatavizMode || isSlidesMode) return moduleCategories;
     if (contextualCategories.length > 0) return contextualCategories;
     return moduleCategories;
-  }, [contextualCategories, isBrandMode, moduleCategories]);
+  }, [contextualCategories, isBrandMode, isDatavizMode, isSlidesMode, moduleCategories]);
 
   const COLLAPSED_ALL_CATEGORY_LIMIT = 8;
   const canCollapseCategories =
-    !isBrandMode &&
-    platform === "web" &&
-    webScope === "all" &&
+    ((isWebMode && platform === "web" && webScope === "all") || isDatavizMode || isSlidesMode) &&
     visibleCategories.length > COLLAPSED_ALL_CATEGORY_LIMIT;
   const selectedOutsideCollapsed =
     canCollapseCategories &&
@@ -809,19 +908,23 @@ export function LoomWebInspirationView({
 
   const allCategoryLabel = isBrandMode
     ? t`All Brands`
-    : platform === "mobile"
-      ? t`All Mobile`
-      : webScope === "full-site"
-        ? t`All Full Sites`
-        : webScope === "section"
-          ? t`All Sections`
-          : webScope === "b-end"
-            ? t`All B2B`
-            : t`All Web`;
+    : isDatavizMode
+      ? t`All Charts`
+      : isSlidesMode
+        ? resolveExploreLabel(msg`All Slides`, "\u5168\u90e8\u6f14\u793a\u9875", i18n)
+        : platform === "mobile"
+          ? t`All Mobile`
+          : webScope === "full-site"
+            ? t`All Full Sites`
+            : webScope === "section"
+              ? t`All Sections`
+              : webScope === "b-end"
+                ? t`All B2B`
+                : t`All Web`;
   const hasFilters = Boolean(
-    (!isBrandMode && platform === "web" && webScope !== "all") ||
+    (isWebMode && platform === "web" && webScope !== "all") ||
       (!isBrandMode && tone !== "all") ||
-      (!isBrandMode && industry) ||
+      (isWebMode && industry) ||
       category ||
       style ||
       sourceId ||
@@ -842,7 +945,15 @@ export function LoomWebInspirationView({
     <div className="flex min-h-0 flex-1">
       {/* Unified Filter Sidebar (matches Visual Gallery & Daily News pixel-for-pixel) */}
       <LoomExploreFilterSidebar
-        ariaLabel={isBrandMode ? t`Brand launch filters` : t`UI inspiration filters`}
+        ariaLabel={
+          isBrandMode
+            ? t`Brand launch filters`
+            : isDatavizMode
+              ? t`Charts and diagrams filters`
+              : isSlidesMode
+                ? resolveExploreLabel(msg`Presentation filters`, "\u6f14\u793a\u7b5b\u9009", i18n)
+                : t`UI inspiration filters`
+        }
       >
         {/* 1. Primary Gallery Channel Switcher */}
         <ExploreChannelGroup
@@ -853,12 +964,35 @@ export function LoomWebInspirationView({
               ? GALLERY_CHANNEL_OPTIONS
               : GALLERY_CHANNEL_OPTIONS.filter((opt) => opt.id !== "visual")
           }
-          activeId={mode}
+          activeId={isPresentationChannel ? "slides" : mode}
           onSelect={onSwitchChannel}
         />
 
+        {/* 2. Presentation Sub-Scope (Presentations channel only: Slides vs Charts & Diagrams) */}
+        {isPresentationChannel ? (
+          <ExploreFilterSection
+            title={t`Content`}
+            actionLabel={hasFilters ? t`Reset` : undefined}
+            onAction={resetFilters}
+          >
+            <ExploreSegmentedBar
+              ariaLabel={t`Content`}
+              columns={2}
+              options={presentationScopeOptions}
+              activeId={slidesScope}
+              onSelect={(nextScope) => {
+                if (nextScope === slidesScope) return;
+                setSlidesScope(nextScope);
+                setCategory(undefined);
+                setStyle(undefined);
+                setCategoriesExpanded(false);
+              }}
+            />
+          </ExploreFilterSection>
+        ) : null}
+
         {/* 2. Platform Switch (UI mode only: Web vs Mobile) */}
-        {!isBrandMode ? (
+        {isWebMode ? (
           <ExploreFilterSection
             title={t`Platform`}
             actionLabel={hasFilters ? t`Reset` : undefined}
@@ -881,7 +1015,7 @@ export function LoomWebInspirationView({
         ) : null}
 
         {/* 2.5 Web Page Scope (Web platform only: Full Site / Sections / B2B) */}
-        {!isBrandMode && platform === "web" ? (
+        {isWebMode && platform === "web" ? (
           <ExploreFilterSection title={t`Page Scope`}>
             <ExploreSegmentedBar
               ariaLabel={t`Page Scope`}
@@ -905,9 +1039,17 @@ export function LoomWebInspirationView({
           </ExploreFilterSection>
         ) : null}
 
-        {/* 3. Page Category / Launch Purpose (Equal-Width 2-Column Borderless Mist Pills) */}
+        {/* 3. Page Category / Launch Purpose / Chart Type (Equal-Width 2-Column Borderless Mist Pills) */}
         <ExploreFilterSection
-          title={isBrandMode ? t`Campaign Purpose` : t`Page Category`}
+          title={
+            isBrandMode
+              ? t`Campaign Purpose`
+              : isDatavizMode
+                ? t`Chart Type`
+                : isSlidesMode
+                  ? resolveExploreLabel(msg`Slide Role`, "\u9875\u578b", i18n)
+                  : t`Page Category`
+          }
           actionLabel={
             isBrandMode
               ? hasFilters
@@ -1018,7 +1160,7 @@ export function LoomWebInspirationView({
         ) : null}
 
         {/* 5. Industry (UI mode only, collapsible so sidebar stays breathable) */}
-        {!isBrandMode && industries.length > 0 ? (
+        {isWebMode && industries.length > 0 ? (
           <ExploreFilterSection
             title={t`Industry`}
             actionLabel={isIndustriesExpanded ? t`Collapse` : t`Expand (${industries.length})`}
@@ -1056,16 +1198,40 @@ export function LoomWebInspirationView({
           <div className="flex flex-1 items-center justify-center py-24 text-body-sm text-muted-foreground">
             <LoaderCircle className="mr-2 size-4 animate-spin" />
             <span>
-              {isBrandMode ? t`Loading brand launch inspiration…` : t`Loading web inspiration…`}
+              {isBrandMode
+                ? t`Loading brand launch inspiration…`
+                : isDatavizMode
+                  ? t`Loading charts & diagrams…`
+                  : isSlidesMode
+                    ? resolveExploreLabel(
+                        msg`Loading presentations…`,
+                        "\u6b63\u5728\u52a0\u8f7d\u6f14\u793a\u7075\u611f\u2026",
+                        i18n,
+                      )
+                    : t`Loading web inspiration…`}
             </span>
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/60 bg-card/75 py-20 text-center">
-            <Globe className="size-7 text-muted-foreground/60" />
+            {isDatavizMode ? (
+              <BarChart3 className="size-7 text-muted-foreground/60" />
+            ) : isSlidesMode ? (
+              <Presentation className="size-7 text-muted-foreground/60" />
+            ) : (
+              <Globe className="size-7 text-muted-foreground/60" />
+            )}
             <p className="text-body-sm text-muted-foreground">
               {isBrandMode
                 ? t`No matching brand launch items under the current filters.`
-                : t`No matching web inspiration items under the current filters.`}
+                : isDatavizMode
+                  ? t`No matching charts or diagrams under the current filters.`
+                  : isSlidesMode
+                    ? resolveExploreLabel(
+                        msg`No matching presentation slides under the current filters.`,
+                        "\u5f53\u524d\u7b5b\u9009\u6761\u4ef6\u4e0b\u6682\u65e0\u5339\u914d\u7684\u6f14\u793a\u9875\u3002",
+                        i18n,
+                      )
+                    : t`No matching web inspiration items under the current filters.`}
             </p>
             {hasFilters ? (
               <button
@@ -1073,7 +1239,17 @@ export function LoomWebInspirationView({
                 onClick={resetFilters}
                 className="rounded-full bg-primary px-4 py-1.5 text-label font-medium text-primary-foreground hover:bg-primary/90"
               >
-                {isBrandMode ? t`View all brand launches` : t`View all web inspiration`}
+                {isBrandMode
+                  ? t`View all brand launches`
+                  : isDatavizMode
+                    ? t`View all charts & diagrams`
+                    : isSlidesMode
+                      ? resolveExploreLabel(
+                          msg`View all presentations`,
+                          "\u67e5\u770b\u5168\u90e8\u6f14\u793a\u9875",
+                          i18n,
+                        )
+                      : t`View all web inspiration`}
               </button>
             ) : null}
           </div>
@@ -1092,7 +1268,7 @@ export function LoomWebInspirationView({
                       item={item}
                       index={index}
                       extracting={extractingId === item.id}
-                      hideExtractDesignSystem={isBrandMode}
+                      hideExtractDesignSystem={isBrandMode || isDatavizMode}
                       onSelect={setSelectedIdx}
                       onExtractDesignSystem={handleExtractDesignSystemSync}
                       onAddToCanvas={onAddToCanvas}
@@ -1112,7 +1288,15 @@ export function LoomWebInspirationView({
                   <span>
                     {isBrandMode
                       ? t`Loading more brand launches…`
-                      : t`Loading more web inspiration…`}
+                      : isDatavizMode
+                        ? t`Loading more charts & diagrams…`
+                        : isSlidesMode
+                          ? resolveExploreLabel(
+                              msg`Loading more presentations…`,
+                              "\u6b63\u5728\u52a0\u8f7d\u66f4\u591a\u6f14\u793a\u9875\u2026",
+                              i18n,
+                            )
+                          : t`Loading more web inspiration…`}
                   </span>
                 </span>
               ) : hasMore ? (
@@ -1127,7 +1311,13 @@ export function LoomWebInspirationView({
                 <span>
                   {isBrandMode
                     ? t`Showing all ${items.length} brand launches`
-                    : t`Showing all ${items.length} web inspiration items`}
+                    : isDatavizMode
+                      ? t`Showing all ${items.length} charts & diagrams`
+                      : isSlidesMode
+                        ? i18n.locale.toLowerCase().startsWith("zh")
+                          ? `\u5df2\u5c55\u793a\u5168\u90e8 ${items.length} \u9875\u6f14\u793a\u7075\u611f`
+                          : t`Showing all ${items.length} presentation slides`
+                        : t`Showing all ${items.length} web inspiration items`}
                 </span>
               )}
             </div>
@@ -1153,7 +1343,7 @@ export function LoomWebInspirationView({
                 .primary || undefined
             : undefined
         }
-        hideExtractDesignSystem={isBrandMode}
+        hideExtractDesignSystem={isBrandMode || isDatavizMode}
         onClose={() => setSelectedIdx(null)}
         onPrev={
           items.length > 1

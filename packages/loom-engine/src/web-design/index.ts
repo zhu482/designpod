@@ -1,4 +1,9 @@
 export * from "./craft-directives.js";
+export * from "./deck-audit.js";
+export * from "./deck-audit-codes.js";
+export * from "./deck-audit-eval.js";
+export * from "./deck-audit-script.js";
+export * from "./deck-spec.js";
 export * from "./font-catalog.js";
 export * from "./icon-catalog.js";
 export * from "./image-hydrator.js";
@@ -6,6 +11,7 @@ export * from "./inline-html-assets.js";
 export * from "./inspiration-retriever.js";
 export * from "./motion-recipes.js";
 export * from "./render-html-thumbnail.js";
+export * from "./slides-craft.js";
 export * from "./video-hydrator.js";
 export * from "./visual-audit.js";
 
@@ -25,11 +31,28 @@ export interface PostProcessWebpageResult {
   readonly images: Omit<HydrateImagesResult, "html">;
 }
 
+const HALLUCINATED_STOCK_IMG_TAG_RE =
+  /<img\b[^>]*\bsrc\s*=\s*(?:"https?:\/\/(?:[a-z0-9-]+\.)?(?:unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder\.com|placeholder\.com|dummyimage\.com)[^"]*"|'https?:\/\/(?:[a-z0-9-]+\.)?(?:unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder\.com|placeholder\.com|dummyimage\.com)[^']*')[^>]*\/?>/gi;
+const HALLUCINATED_STOCK_BG_URL_RE =
+  /url\(\s*["']?https?:\/\/(?:[a-z0-9-]+\.)?(?:unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder\.com|placeholder\.com|dummyimage\.com)[^)"']*["']?\s*\)/gi;
+
+/**
+ * Strips hallucinated external placeholder/stock image URLs (unsplash/placehold/picsum)
+ * so generated webpages and slide decks never ship broken third-party `<img>` boxes.
+ */
+export function stripHallucinatedExternalStockImages(html: string): string {
+  if (!html) return html;
+  return html
+    .replace(HALLUCINATED_STOCK_IMG_TAG_RE, "")
+    .replace(HALLUCINATED_STOCK_BG_URL_RE, "none");
+}
+
 /**
  * Deterministic post-processor for Loom-generated HTML webpages:
  * 1. Replaces `<i data-loom-icon="lucide:cpu"></i>` tags with exact crisp vector SVGs (6 families + offline fallback)
  * 2. Resolves `<img data-loom-image-prompt="..." data-loom-safe-zone="...">` slots in parallel when an image generator is available
- * 3. Injects curated online open-source webfont stylesheets + local fallback stacks + typography craft CSS
+ * 3. Strips any hallucinated external stock/placeholder image URLs (`unsplash.com` / `placehold.co` / `picsum.photos`)
+ * 4. Injects curated online open-source webfont stylesheets + local fallback stacks + typography craft CSS
  */
 export async function postProcessGeneratedWebpageHtml(
   html: string,
@@ -52,7 +75,8 @@ export async function postProcessGeneratedWebpageHtml(
     designSystemText: options?.designSystemText,
     styleAnchor: options?.imageStyleAnchor,
   });
-  const fontRes = injectWebFontsIntoHtml(imageRes.html, {
+  const sanitizedImagesHtml = stripHallucinatedExternalStockImages(imageRes.html);
+  const fontRes = injectWebFontsIntoHtml(sanitizedImagesHtml, {
     pairing: options?.fontPairing,
     fontFamilyHint: options?.fontFamilyHint,
     designSystemText: options?.designSystemText,

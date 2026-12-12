@@ -1,6 +1,6 @@
-"NSMicrophoneUsageDescription" = "Open DesignBot używa mikrofonu do dyktowania i rozmów głosowych z Twoimi botami.";
-"NSSpeechRecognitionUsageDescription" = "Open DesignBot zamienia mowę na tekst podczas dyktowania i rozmów głosowych z Twoimi botami.";
-"NSCameraUsageDescription" = "Open DesignBot używa kamery do połączeń wideo i przechwytywania obrazu dla Twoich botów.";
-"NSAudioCaptureUsageDescription" = "Open DesignBot przechwytuje dźwięk systemowy, gdy udostępniasz go swoim botom.";
-"NSLocalNetworkUsageDescription" = "Open DesignBot uzyskuje dostęp do lokalnych usług i przeglądarek na tym Macu w celu obsługi przestrzeni roboczej.";
-"NSAppleEventsUsageDescription" = "Open DesignBot współpracuje z innymi aplikacjami, takimi jak przeglądarka, gdy zlecisz botowi automatyzację zadania.";
+"NSMicrophoneUsageDescription" = "DesignPod używa mikrofonu do dyktowania i rozmów głosowych z Twoimi botami.";
+"NSSpeechRecognitionUsageDescription" = "DesignPod zamienia mowę na tekst podczas dyktowania i rozmów głosowych z Twoimi botami.";
+"NSCameraUsageDescription" = "DesignPod używa kamery do połączeń wideo i przechwytywania obrazu dla Twoich botów.";
+"NSAudioCaptureUsageDescription" = "DesignPod przechwytuje dźwięk systemowy, gdy udostępniasz go swoim botom.";
+"NSLocalNetworkUsageDescription" = "DesignPod uzyskuje dostęp do lokalnych usług i przeglądarek na tym Macu w celu obsługi przestrzeni roboczej.";
+"NSAppleEventsUsageDescription" = "DesignPod współpracuje z innymi aplikacjami, takimi jak przeglądarka, gdy zlecisz botowi automatyzację zadania.";

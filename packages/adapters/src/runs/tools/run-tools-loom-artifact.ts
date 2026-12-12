@@ -43,6 +43,7 @@ import type { RunContext } from "../assembly/run-context.js";
 import type {
   ArtifactImageSpec,
   LoomArtifactFormat,
+  ProcessMilestonePayload,
 } from "./loom-design/artifact-generation-engine.js";
 import {
   buildLoomArtifactPrompt,
@@ -54,8 +55,12 @@ import {
   extractGeneratedArtifactHtml,
   extractGeneratedDocumentMarkdown,
   injectResolvedImageSlotsIntoHtml,
+  inspectTargetUpstreamProcessState,
+  orchestrateWebpageProcessMilestones,
   runStreamingHtmlArtifactGeneration,
   selectAutoDesignSystemForArtifact,
+  stampTargetLastGeneratedInputsHash,
+  syncProcessMilestoneOnCanvas,
 } from "./loom-design/artifact-generation-engine.js";
 import { auditAndPolishRenderedArtifact } from "./loom-design/artifact-visual-loop.js";
 import {
@@ -64,10 +69,13 @@ import {
   planBrandCoherentImageSpecs,
 } from "./loom-design/brand-media-director.js";
 import { resolveDesignPacketForArtifact } from "./loom-design/design-packet.js";
+import type { PresentationPipelineResult } from "./loom-design/presentation-pipeline.js";
+import { preparePresentationDeckContext } from "./loom-design/presentation-pipeline.js";
 import {
   formatProjectConstitutionPromptBlock,
   loadProjectConstitution,
 } from "./loom-design/project-constitution.js";
+import type { SlideOutline } from "./loom-design/slide-outline.js";
 import {
   composeMediaReferencePaths,
   finalizeDeclaredImageSlotsInHtml,
@@ -389,7 +397,20 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
     typeof call.args.slides === "number" && Number.isFinite(call.args.slides)
       ? Math.round(call.args.slides)
       : undefined;
-  const preferredTier = parseArtifactMediaTier(call.args.media_tier);
+  const rawPreferredTier = parseArtifactMediaTier(call.args.media_tier);
+  // Presentation guardrail: Chat LLM occasionally passes `media_tier: "code-only"` on simple
+  // deck prompts (e.g. "自我介绍 PPT"), silently disabling Stage 3B AI cover/editorial imagery
+  // and causing slide authors to hallucinate broken stock URLs. Only honor `code-only` on decks
+  // when the user prompt explicitly requests text-only / no images.
+  const rawDesignBriefText = typeof call.args.design_brief === "string" ? call.args.design_brief : "";
+  const userExplicitlyForbidsImages =
+    /不要配图|不配图|不用配图|别配图|不需要配图|纯文字|无图|\bno\s+images?\b|\btext[- ]?only\b/i.test(
+      `${prompt}\n${rawDesignBriefText}`,
+    );
+  const preferredTier =
+    format === "presentation" && rawPreferredTier === "code-only" && !userExplicitlyForbidsImages
+      ? "auto"
+      : rawPreferredTier;
   const editMode = parseArtifactEditMode(call.args.edit_mode);
   const targetSelector =
     typeof call.args.target_selector === "string" && call.args.target_selector.trim()
@@ -663,10 +684,11 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
               explicitDesignSystem: designSystem,
             })
         : undefined;
-    // Respect explicit inspiration choices: when the orchestrating AI explicitly chose a web
-    // inspiration reference and NO Design System was bound, do NOT silently override its visual
-    // direction with an auto-matched Design System behind its back.
-    if (!designSystemAsset && !hasExplicitInspirationIds && dsStore && format !== "document") {
+    // Respect explicit inspiration choices and native PPT 3-anchor grounding:
+    // - When generating a webpage with explicit inspiration refs and NO Design System, do NOT override.
+    // - When generating a presentation with NO explicit Design System, use our curated PPT 3-anchor
+    //   slides library instead of hijacking the deck with a random website DESIGN.md + web screenshots.
+    if (!designSystemAsset && !hasExplicitInspirationIds && dsStore && format === "webpage") {
       try {
         const track = preResolvedRef?.track ?? classifyWebpageTrack(`${initialTitle}\n${prompt}`);
         const pickedDs = await selectAutoDesignSystemForArtifact({
@@ -675,7 +697,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           prompt,
           title: initialTitle,
           track,
-          format: format === "presentation" ? "presentation" : "webpage",
+          format: "webpage",
           preferredMatchedId: preResolvedRef?.matchedDesignSystem?.id,
           runtime,
           runModel,
@@ -733,7 +755,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           hasImageProvider: Boolean(mediaCapabilities.hasImage),
           effectiveMediaTier,
           isRevision: Boolean(existingContent) && editMode !== "rewrite",
-          preferHtmlDeclaredSlots: format === "webpage",
+          preferHtmlDeclaredSlots: format !== "document",
           dna: mediaDna,
         });
 
@@ -892,7 +914,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       !process.env.VITEST
         ? await hydrateInspirationReferences(preResolvedRef.inspirationRefs, {
             dataDir,
-            maxRefs: 1,
+            maxRefs: designSystemAsset ? 1 : 3,
             fetchLiveUrl: false,
           }).catch(() => [])
         : [];
@@ -1077,15 +1099,236 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       dsRefImages[0] ?? (hydratedRefs.length > 0 ? referenceCompareImages[0] : undefined);
     let effectiveMediaImageRefs: readonly string[] = brandImageRefs;
 
+    // Unified independent PPT 4-stage pipeline + Webpage adaptive process-artifact milestones
+    // (shared with Canvas Card generation).
+    const upstreamProcessState =
+      format === "presentation" || format === "webpage"
+        ? await inspectTargetUpstreamProcessState({
+            canvasStore,
+            agentKey: scoped.key,
+            projectId,
+            targetCardId: cardIdForJob,
+          }).catch(() => undefined)
+        : undefined;
+    const shouldEmitProcessMilestones = !process.env.VITEST;
+    const processSlug = slugifyFilePart(initialTitle, format);
+    const emitProcessMilestoneOnChatCanvas = async (
+      milestone: ProcessMilestonePayload,
+    ): Promise<{ readonly nodeId?: string } | undefined> => {
+      if (!shouldEmitProcessMilestones) return undefined;
+      const synced = await syncProcessMilestoneOnCanvas({
+        canvasStore,
+        agentKey: scoped.key,
+        projectId,
+        targetCardId: cardIdForJob,
+        slug: processSlug,
+        milestone,
+      });
+      if (!synced) return undefined;
+      await notifyLoomCanvasUpdated(ctx, {
+        projectId,
+        revision: synced.revision,
+        nodeIds: [synced.nodeId, cardIdForJob],
+        phase: "creating",
+      }).catch(() => undefined);
+      return { nodeId: synced.nodeId };
+    };
+
+    if (
+      format === "webpage" &&
+      !designSystem &&
+      upstreamProcessState?.designSpec?.lockedByUser &&
+      upstreamProcessState.designSpec.markdown.trim()
+    ) {
+      designSystem = {
+        name: upstreamProcessState.designSpec.title,
+        markdown: upstreamProcessState.designSpec.markdown,
+      };
+    }
+    if (
+      format === "webpage" &&
+      upstreamProcessState?.moodboard?.lockedByUser &&
+      upstreamProcessState.moodboard.images.length > 0
+    ) {
+      for (const img of upstreamProcessState.moodboard.images) {
+        appendUniqueTurnImage(img);
+      }
+    }
+
+    let deckContext: PresentationPipelineResult | undefined;
+    let slideOutline: SlideOutline | undefined;
+    if (format === "presentation") {
+      deckContext = await preparePresentationDeckContext({
+        runtime,
+        runModel,
+        botId,
+        spaceId,
+        userId,
+        traceId,
+        title: initialTitle,
+        prompt,
+        slides,
+        existingContent,
+        designBrief: designPacket.designBriefText,
+        explicitDesignSystem: designSystem,
+        explicitReferenceImages: referenceTurnImages,
+        allowVisionInput: modelSeesImages,
+        inspirationService: !process.env.VITEST ? services.getInspirationService() : undefined,
+        workspacePath: workspacePath ?? undefined,
+        outputPath,
+        mediaCapabilities,
+        effectiveMediaTier,
+        resolvedImages,
+        upstreamProcessState,
+        forceFullPipeline:
+          editMode === "rewrite" || Boolean(upstreamProcessState?.hasAnyUserModification),
+        preserveUnchangedUpstream: Boolean(upstreamProcessState?.hasAnyProcessNodes),
+        onProcessMilestone: shouldEmitProcessMilestones
+          ? emitProcessMilestoneOnChatCanvas
+          : undefined,
+        mediaHost: {
+          mediaService: services.mediaService,
+          mediaReady: services.mediaReady,
+          scopedKey: scoped.key,
+          agentId: scoped.agentId,
+          projectId,
+          writeFile: (args) => canvasStore.writeFile(args),
+        },
+        onImageSlotReady: async ({ slot, url }) => {
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId,
+            revision: 0,
+            nodeIds: [cardIdForJob],
+            phase: "streaming",
+            kind: format,
+            title: initialTitle,
+            streamPatch: {
+              cardId: cardIdForJob,
+              imageSlot: { slot, url },
+            },
+          }).catch(() => undefined);
+        },
+        onProgress: async (statusText) => {
+          watchdog.touch();
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId,
+            revision: 0,
+            nodeIds: [cardIdForJob],
+            phase: "streaming",
+            kind: format,
+            title: initialTitle,
+            streamPatch: { cardId: cardIdForJob, statusText },
+          }).catch(() => undefined);
+        },
+        signal: linkedSignal,
+      });
+      watchdog.touch();
+      slideOutline = deckContext.slideOutline;
+      if (!designSystem && deckContext.deckDesignSystem) {
+        designSystem = {
+          name: deckContext.deckDesignSystem.name,
+          markdown: deckContext.deckDesignSystem.markdown,
+        };
+      }
+      for (const img of deckContext.styleAnchorImages) {
+        appendUniqueTurnImage(img);
+      }
+      for (const img of deckContext.structureRefImages) {
+        appendUniqueTurnImage(img);
+      }
+    }
+
+    let webpageBlueprintBlock: string | undefined;
+    if (format === "webpage") {
+      const hydratedInspirationImages: Array<{
+        readonly image: AgentInputImage;
+        readonly label: string;
+      }> = [];
+      for (const item of hydratedRefs) {
+        if (!item.screenshotPath || !item.screenshotMimeType) continue;
+        try {
+          const bytes = readFileSync(item.screenshotPath);
+          if (bytes.length > 0) {
+            hydratedInspirationImages.push({
+              image: {
+                name: path.basename(item.screenshotPath),
+                mimeType: item.screenshotMimeType,
+                data: new Uint8Array(bytes),
+              },
+              label: item.ref.title || `灵感参考 ${hydratedInspirationImages.length + 1}`,
+            });
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
+      const hasBoundLibraryDs = Boolean(
+        designSystemAsset || upstreamProcessState?.hasBoundLibraryDesignSystem,
+      );
+      const webOrchestrated = await orchestrateWebpageProcessMilestones({
+        runtime,
+        runModel,
+        botId,
+        spaceId,
+        userId,
+        traceId,
+        title: initialTitle,
+        prompt,
+        existingHtml: existingContent,
+        editMode,
+        track: webpageTrack,
+        hasBoundLibraryDesignSystem: hasBoundLibraryDs,
+        designSystem,
+        designSystemName: designSystem?.name,
+        hydratedInspirationImages,
+        upstreamProcessState,
+        preserveUnchangedUpstream: Boolean(upstreamProcessState?.hasAnyProcessNodes),
+        shouldEmitProcessMilestones,
+        emitMilestone: emitProcessMilestoneOnChatCanvas,
+        signal: linkedSignal,
+      });
+      watchdog.touch();
+      webpageBlueprintBlock = webOrchestrated.promptBlock;
+      if (webOrchestrated.designSystem) {
+        designSystem = webOrchestrated.designSystem;
+      }
+    }
+
+    const effectiveReferenceCompareImages: readonly AgentInputImage[] =
+      format === "presentation" && deckContext && deckContext.styleAnchorImages.length > 0
+        ? deckContext.styleAnchorImages.slice(0, 2)
+        : referenceCompareImages;
+    const effectiveStyleRefCandidate =
+      primaryStyleRefCandidate ??
+      (format === "presentation" ? deckContext?.styleAnchorImages[0] : undefined);
+
+    const allPendingImageSpecs: readonly ArtifactImageSpec[] = [
+      ...effectiveImageSpecs,
+      ...(deckContext?.earlyImageSpecs ?? []),
+    ];
+
+    const effectiveDesignPacketBlock = [
+      designPacket.promptBlock,
+      deckContext?.promptContextBlock,
+      webpageBlueprintBlock,
+    ]
+      .filter((part): part is string => Boolean(part?.trim()))
+      .join("\n\n")
+      .trim();
     const builtPrompt = buildLoomArtifactPrompt({
       format,
       title: initialTitle,
       prompt,
       slides,
+      ...(deckContext?.slideOutlineBlock
+        ? { slideOutlineBlock: deckContext.slideOutlineBlock, deckMode: deckContext.deckMode }
+        : deckContext
+          ? { deckMode: deckContext.deckMode }
+          : {}),
       dataDir,
       spaceId: scoped.spaceKey,
       ...(projectConstitutionBlock ? { projectConstitutionBlock } : {}),
-      ...(designPacket.promptBlock ? { designPacketBlock: designPacket.promptBlock } : {}),
+      ...(effectiveDesignPacketBlock ? { designPacketBlock: effectiveDesignPacketBlock } : {}),
       designSystem,
       ...(hasDesignSystemCoverImage ? { designSystemHasCoverImage: true } : {}),
       ...(hasDesignSystemFullPageSlices ? { designSystemHasFullPageSlices: true } : {}),
@@ -1096,7 +1339,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
       existingContent,
       mediaCapabilities,
       preferredTier,
-      ...(effectiveImageSpecs.length > 0 ? { pendingImageSlots: effectiveImageSpecs } : {}),
+      ...(allPendingImageSpecs.length > 0 ? { pendingImageSlots: allPendingImageSpecs } : {}),
       ...(videoSpecs.length > 0 ? { pendingVideoSlots: videoSpecs } : {}),
     });
 
@@ -1288,7 +1531,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
           webpageTrack,
           referenceTurnImages,
           allowVisionInput: modelSeesImages,
-          styleReferenceCandidate: primaryStyleRefCandidate,
+          styleReferenceCandidate: effectiveStyleRefCandidate,
           brandImageRefs,
           mediaCapabilities,
           effectiveMediaTier,
@@ -1301,7 +1544,29 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             writeFile: (args) => canvasStore.writeFile(args),
           },
           resolvedImages,
-          pendingImageSpecs: effectiveImageSpecs,
+          pendingImageSpecs: allPendingImageSpecs,
+          ...(slideOutline ? { slideOutline } : {}),
+          ...(deckContext?.slideOutlineBlock
+            ? { slideOutlineBlock: deckContext.slideOutlineBlock }
+            : {}),
+          ...(deckContext?.structureBlueprints
+            ? { deckStructureBlueprints: deckContext.structureBlueprints }
+            : {}),
+          ...(deckContext?.structureRefImageBySlide
+            ? { deckStructureRefImagesBySlide: deckContext.structureRefImageBySlide }
+            : {}),
+          ...(deckContext?.structureRefMetaBySlide
+            ? { deckStructureRefsBySlide: deckContext.structureRefMetaBySlide }
+            : {}),
+          ...(deckContext?.imageSlotBySlide
+            ? { deckImageSlotBySlide: deckContext.imageSlotBySlide }
+            : {}),
+          ...(deckContext?.resolvedImageVisualsBySlide
+            ? { deckGeneratedImagesBySlide: deckContext.resolvedImageVisualsBySlide }
+            : {}),
+          ...(deckContext?.resolvedImageInspectionsBySlide
+            ? { deckImageInspectionsBySlide: deckContext.resolvedImageInspectionsBySlide }
+            : {}),
           signal: linkedSignal,
           onActivity: () => watchdog.touch(),
           onStreamPreview: async ({ html: previewHtml, statusText }) => {
@@ -1340,7 +1605,14 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         launchedImageTasks.push(...streamResult.launchedImageTasks);
 
         watchdog.touch();
-        await Promise.allSettled([imageJobsPromise, videoJobsPromise]);
+        await Promise.allSettled([
+          imageJobsPromise,
+          videoJobsPromise,
+          deckContext?.earlyImagePromise ?? Promise.resolve(),
+        ]);
+        if (deckContext?.earlyLaunchedTasks.length) {
+          launchedImageTasks.push(...deckContext.earlyLaunchedTasks);
+        }
         watchdog.touch();
 
         const withExtraImages =
@@ -1348,7 +1620,7 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             ? injectResolvedImageSlotsIntoHtml(
                 streamResult.html,
                 resolvedImages,
-                effectiveImageSpecs,
+                allPendingImageSpecs,
               )
             : streamResult.html;
         generatedBody =
@@ -1515,6 +1787,22 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
         title: finalTitle,
         ...(finished.delta ? { delta: finished.delta } : {}),
       });
+      if (format === "presentation" || format === "webpage") {
+        const stamped = await stampTargetLastGeneratedInputsHash({
+          canvasStore,
+          agentKey: scoped.key,
+          projectId: finished.projectId,
+          targetCardId: finished.nodeId,
+        }).catch(() => null);
+        if (stamped) {
+          await notifyLoomCanvasUpdated(ctx, {
+            projectId: finished.projectId,
+            revision: stamped.revision,
+            nodeIds: [finished.nodeId],
+            phase: "updated",
+          }).catch(() => undefined);
+        }
+      }
 
       // Step 4b: Non-Blocking Progressive Visual QA & 1-Pass Surgical Polish.
       // The card is already unlocked & interactive; a subtle bottom pill shows live polish progress
@@ -1550,6 +1838,10 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             html: generatedBody,
             title: finalTitle,
             userPrompt: prompt,
+            ...(slideOutline ? { slideOutline } : {}),
+            ...(deckContext?.deckMode
+              ? { deckMode: slideOutline?.mode ?? deckContext.deckMode }
+              : {}),
             cardId: cardIdForJob,
             projectId,
             workspacePath: workspacePath ?? undefined,
@@ -1559,13 +1851,11 @@ export async function loomGenerateArtifact(ctx: RunContext, call: ToolCall) {
             webpageTrack,
             ...(referenceFidelityTarget ? { referenceFidelityTarget } : {}),
             ...(referenceCraftChecklist ? { referenceCraftChecklist } : {}),
-            ...(referenceCompareImages.length > 0
-              ? { referenceImages: referenceCompareImages }
+            ...(effectiveReferenceCompareImages.length > 0
+              ? { referenceImages: effectiveReferenceCompareImages }
               : {}),
             embeddedAssetUrls: protectedAssetUrls,
-            ...(format === "webpage" &&
-            mediaCapabilities.hasImage &&
-            effectiveMediaTier !== "code-only"
+            ...(mediaCapabilities.hasImage && effectiveMediaTier !== "code-only"
               ? {
                   imageStyleAnchor: refinedMediaDna.styleAnchor,
                   generateImage: async (req) => {

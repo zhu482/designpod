@@ -268,11 +268,50 @@ export function sanitizeBrowserSessionId(raw: string): string {
   return clean || "collector";
 }
 
+const LOCAL_FILE_EXT_RE =
+  /\.(?:html?|htm|md|markdown|json|ya?ml|txt|csv|tsx?|jsx?|css|svg|png|jpe?g|webp|gif|pdf|pptx?)$/i;
+
+function looksLikeHostSegment(raw: string): boolean {
+  const hostPart = raw.split(/[/?#]/, 1)[0]?.trim() ?? "";
+  if (!hostPart) return false;
+  if (/^localhost(?::\d+)?$/i.test(hostPart)) return true;
+  if (/^\[::1\](?::\d+)?$/.test(hostPart)) return true;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/.test(hostPart)) return true;
+  const hostWithoutPort = hostPart.replace(/:\d+$/, "");
+  if (!hostWithoutPort.includes(".")) return false;
+  if (LOCAL_FILE_EXT_RE.test(hostWithoutPort)) return false;
+  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(hostWithoutPort);
+}
+
+function isValidWebHostname(hostname: string): boolean {
+  const clean = hostname.trim().toLowerCase();
+  if (!clean) return false;
+  if (clean === "localhost" || clean === "::1" || clean === "[::1]") return true;
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(clean)) return true;
+  if (clean.includes(":")) return true; // IPv6
+  if (!clean.includes(".")) return false;
+  if (LOCAL_FILE_EXT_RE.test(clean)) return false;
+  return true;
+}
+
+function isValidPersistedHttpUrl(raw: string): boolean {
+  if (!raw.trim()) return false;
+  try {
+    const parsed = new URL(raw);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      isValidWebHostname(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function normalizeUrlInput(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "";
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (!/\s/.test(trimmed) && (trimmed.includes(".") || /^localhost(:\d+)?(\/|$)/i.test(trimmed))) {
+  if (!/\s/.test(trimmed) && looksLikeHostSegment(trimmed)) {
     return `https://${trimmed}`;
   }
   return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
@@ -288,6 +327,15 @@ function assertSafeHttpUrl(url: string, locale?: string | null): string {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error(
       pickLoomText(locale, "仅支持 http / https 网页地址", "Only http / https URLs are supported"),
+    );
+  }
+  if (!isValidWebHostname(parsed.hostname)) {
+    throw new Error(
+      pickLoomText(
+        locale,
+        `无效网页域名「${parsed.hostname}」；如果是本地画布文件，请切换到「画布」页签查看。`,
+        `Invalid web hostname "${parsed.hostname}". For local workspace files, switch to the Canvas tab.`,
+      ),
     );
   }
   return parsed.toString();
@@ -343,6 +391,7 @@ interface PersistedControlRecord {
   url: string;
   title: string;
   active: boolean;
+  loadError?: string | null;
   viewportMode: LoomBrowserViewportMode;
   viewportWidth: number;
   viewportHeight: number;
@@ -368,6 +417,7 @@ interface InternalSession {
   cursorSeq: number;
   lastControlSignature: string;
   lastControlStatKey: string;
+  autoRecovering: boolean;
   controlPollTimer: ReturnType<typeof setInterval> | null;
   aiIdleTimer: ReturnType<typeof setTimeout> | null;
   readonly listeners: Set<(msg: LoomBrowserStreamMessage) => void>;
@@ -714,6 +764,7 @@ export class LoomAgentBrowserService {
       cursorSeq: 0,
       lastControlSignature: "",
       lastControlStatKey: "",
+      autoRecovering: false,
       controlPollTimer: null,
       aiIdleTimer: null,
       listeners: new Set(),
@@ -739,6 +790,7 @@ export class LoomAgentBrowserService {
       state.url,
       state.title,
       state.active ? 1 : 0,
+      state.loadError ?? "",
     ].join("|");
   }
 
@@ -749,6 +801,7 @@ export class LoomAgentBrowserService {
       url: session.state.url,
       title: session.state.title,
       active: session.state.active,
+      loadError: session.state.loadError ?? null,
       viewportMode: session.state.viewportMode,
       viewportWidth: session.state.viewportWidth,
       viewportHeight: session.state.viewportHeight,
@@ -786,15 +839,35 @@ export class LoomAgentBrowserService {
       nextActivity = null;
     }
 
+    const restoredUrl =
+      typeof parsed.url === "string" && parsed.url
+        ? isValidPersistedHttpUrl(parsed.url)
+          ? parsed.url
+          : ""
+        : undefined;
+    const restoredLoadError =
+      restoredUrl === ""
+        ? null
+        : typeof parsed.loadError === "string" && parsed.loadError.trim()
+          ? parsed.loadError
+          : parsed.loadError === null
+            ? null
+            : session.state.loadError;
+
     const nextState: LoomBrowserSessionState = {
       ...session.state,
       controlMode: nextMode,
       aiActivity: nextActivity,
-      ...(typeof parsed.url === "string" && parsed.url ? { url: parsed.url } : {}),
-      ...(typeof parsed.title === "string" && parsed.title ? { title: parsed.title } : {}),
-      ...(typeof parsed.active === "boolean"
+      ...(restoredUrl !== undefined ? { url: restoredUrl } : {}),
+      ...(restoredUrl === ""
+        ? { title: "", active: false }
+        : typeof parsed.title === "string" && parsed.title
+          ? { title: parsed.title }
+          : {}),
+      ...(restoredUrl !== "" && typeof parsed.active === "boolean"
         ? { active: parsed.active || session.state.active }
         : {}),
+      loadError: restoredLoadError,
       ...(parsed.viewportMode === "mobile" ||
       parsed.viewportMode === "tablet" ||
       parsed.viewportMode === "desktop"
@@ -1336,6 +1409,37 @@ export class LoomAgentBrowserService {
     }
     if (session.state.active && session.state.url) {
       void this.#ensureUpstreamSocket(session);
+    } else if (
+      !session.state.active &&
+      session.state.url &&
+      !session.state.loading &&
+      !session.state.loadError &&
+      !session.autoRecovering
+    ) {
+      if (!isValidPersistedHttpUrl(session.state.url)) {
+        const cleared = this.#updateState(session, {
+          url: "",
+          title: "",
+          loading: false,
+          loadError: null,
+          active: false,
+        });
+        listener({ type: "state", state: cleared });
+        void this.#persistControlState(session);
+      } else {
+        session.autoRecovering = true;
+        void this.navigate(
+          session.sessionId,
+          { action: "reload" },
+          defaultMode,
+          session.spaceId,
+          { locale: session.locale },
+        )
+          .catch(() => undefined)
+          .finally(() => {
+            session.autoRecovering = false;
+          });
+      }
     }
     void this.#syncFromDiskControl(session);
     if (!session.controlPollTimer) {
@@ -1503,8 +1607,14 @@ export class LoomAgentBrowserService {
         return modeState;
       }
 
-      if (input.action === "load") {
-        const normalized = normalizeUrlInput(input.url ?? "");
+      const effectiveAction =
+        input.action === "reload" && !session.state.active && session.state.url
+          ? "load"
+          : input.action;
+
+      if (effectiveAction === "load") {
+        const rawTargetUrl = input.action === "reload" ? session.state.url : (input.url ?? "");
+        const normalized = normalizeUrlInput(rawTargetUrl);
         if (!normalized) return session.state;
         const safeUrl = (
           await assertOutboundHttpUrl(assertSafeHttpUrl(normalized, session.locale))

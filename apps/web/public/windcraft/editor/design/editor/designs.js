@@ -512,12 +512,15 @@ export function rememberCustom(d) {
 }
 
 /** Sets the live frame's width and/or height (null height = follow the content). Used by the frame toolbar. */
-export function setFrameSize(sz) {
+export function setFrameSize(sz, { manual = true } = {}) {
     const d = docs.get(S.curKey);
     const p = positions()[S.curKey];
     const b = { x: p.x, y: p.y, ...(d.board || {}) };
     const oldW = widthOf(d);
-    if ("w" in sz) b.w = clampSize(sz.w, 8000);
+    if ("w" in sz) {
+        b.w = clampSize(sz.w, 8000);
+        d.manualWidth = Boolean(manual);
+    }
     if ("h" in sz) { if (sz.h === null) delete b.h; else b.h = clampSize(sz.h, 20000); }
     d.board = b;
     if (b.w !== undefined && b.w !== oldW) remeasureHeight(d);

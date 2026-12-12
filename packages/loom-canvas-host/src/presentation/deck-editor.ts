@@ -1,4 +1,5 @@
 import { pickLocaleText } from "../locale-utils";
+import { forwardHostEditorKeyDown, type HostKeyForwardMessage } from "../webpage/host-key-forwarder";
 import type { LoomWebSelectionContext } from "../webpage/web-editor";
 
 export interface MountLoomPresentationEditorOptions {
@@ -74,6 +75,7 @@ type HostToSlideEditorMessage =
   | { t: "setLocale"; locale: string }
   | { t: "setPanelOpen"; open: boolean }
   | { t: "setAltKey"; down: boolean }
+  | HostKeyForwardMessage
   | { t: "release" }
   | { t: "rpcResult"; id: unknown; ok: true; value: RpcResultValue };
 
@@ -332,8 +334,16 @@ export function mountLoomPresentationEditor(
 
   const isContainerHidden = () => container.closest("[hidden], [inert]") !== null;
   const onWindowKeyDown = (event: KeyboardEvent) => {
-    if (disposed || event.key !== "Alt" || isContainerHidden()) return;
-    postToEditor({ t: "setAltKey", down: true });
+    if (disposed || isContainerHidden() || !container.isConnected) return;
+    if (event.key === "Alt") {
+      postToEditor({ t: "setAltKey", down: true });
+      return;
+    }
+    forwardHostEditorKeyDown({
+      event,
+      selectedTag: currentSelection?.tag,
+      postHostKey: (msg) => postToEditor(msg),
+    });
   };
   const onWindowKeyUp = (event: KeyboardEvent) => {
     if (disposed || event.key !== "Alt" || isContainerHidden()) return;

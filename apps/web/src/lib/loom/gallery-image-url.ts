@@ -32,6 +32,20 @@ export function resolveGalleryImageSources(
       fallback: clean,
     };
   }
+  const datavizMatch = /^\/api\/loom\/inspiration\/dataviz\/image\/([^/?#]+)$/.exec(clean);
+  if (datavizMatch?.[1]) {
+    return {
+      primary: `${PUBLIC_GALLERY_CDN_ORIGIN}/dataviz-inspiration/images/${datavizMatch[1]}`,
+      fallback: clean,
+    };
+  }
+  const slidesMatch = /^\/api\/loom\/inspiration\/slides\/image\/([^/?#]+)$/.exec(clean);
+  if (slidesMatch?.[1]) {
+    return {
+      primary: `${PUBLIC_GALLERY_CDN_ORIGIN}/slides-inspiration/images/${slidesMatch[1]}`,
+      fallback: clean,
+    };
+  }
   const dsMatch = /^\/api\/loom\/design-systems\/media\/([^/?#]+)$/.exec(clean);
   if (dsMatch?.[1]) {
     return {

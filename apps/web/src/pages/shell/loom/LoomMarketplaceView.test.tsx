@@ -8,52 +8,73 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { api, connectMcpOauthMock, getLoomBotSkillsMock, assignLoomSkillToBotsMock } = vi.hoisted(
-  () => ({
-    api: {
-      connections: {
-        catalog: vi.fn(),
-        list: vi.fn(),
-        tools: vi.fn(),
-      },
-      capabilities: {
-        list: vi.fn(),
-        catalogSearch: vi.fn(),
-        sourcePresets: vi.fn(),
-      },
-      mcp: {
-        servers: {
-          list: vi.fn(),
-          create: vi.fn(),
-        },
-        assignments: { list: vi.fn() },
-      },
-      marketplace: {
-        catalog: vi.fn(),
-      },
-      bots: {
-        templates: vi.fn(),
-        createFromTemplate: vi.fn(),
-        create: vi.fn(),
-        get: vi.fn(),
-        list: vi.fn(),
-      },
-      agentSkills: {
-        list: vi.fn(),
-        create: vi.fn(),
-        remove: vi.fn(),
-      },
-      organizations: {
-        list: vi.fn(),
-      },
+const {
+  api,
+  connectMcpOauthMock,
+  getLoomBotSkillsMock,
+  assignLoomSkillToBotsMock,
+  listAppClisStatusMock,
+  installAppCliMock,
+  loginAppCliMock,
+  configureAppCliTokenMock,
+} = vi.hoisted(() => ({
+  api: {
+    connections: {
+      catalog: vi.fn(),
+      list: vi.fn(),
+      tools: vi.fn(),
     },
-    connectMcpOauthMock: vi.fn(),
-    getLoomBotSkillsMock: vi.fn(async (): Promise<Record<string, string[]>> => ({})),
-    assignLoomSkillToBotsMock: vi.fn(
-      async (): Promise<Record<string, string[]>> => ({ "bot-2": ["hallmark"] }),
-    ),
-  }),
-);
+    capabilities: {
+      list: vi.fn(),
+      catalogSearch: vi.fn(),
+      sourcePresets: vi.fn(),
+    },
+    mcp: {
+      servers: {
+        list: vi.fn(),
+        create: vi.fn(),
+      },
+      assignments: { list: vi.fn() },
+    },
+    marketplace: {
+      catalog: vi.fn(),
+    },
+    bots: {
+      templates: vi.fn(),
+      createFromTemplate: vi.fn(),
+      create: vi.fn(),
+      get: vi.fn(),
+      list: vi.fn(),
+    },
+    agentSkills: {
+      list: vi.fn(),
+      create: vi.fn(),
+      remove: vi.fn(),
+    },
+    organizations: {
+      list: vi.fn(),
+    },
+  },
+  connectMcpOauthMock: vi.fn(),
+  getLoomBotSkillsMock: vi.fn(async (): Promise<Record<string, string[]>> => ({})),
+  assignLoomSkillToBotsMock: vi.fn(
+    async (): Promise<Record<string, string[]>> => ({ "bot-2": ["hallmark"] }),
+  ),
+  listAppClisStatusMock: vi.fn(async () => []),
+  installAppCliMock: vi.fn(async () => ({
+    id: "feishu",
+    installed: true,
+    authenticated: false,
+  })),
+  loginAppCliMock: vi.fn(async () => ({
+    status: { id: "feishu", installed: true, authenticated: true },
+    launched: true,
+  })),
+  configureAppCliTokenMock: vi.fn(async () => ({
+    status: { id: "mastergo", installed: true, authenticated: true },
+    mcpServerId: "mcp-mastergo-1",
+  })),
+}));
 
 vi.mock("../../../lib/query/rpc", () => ({
   rpc: api,
@@ -65,6 +86,21 @@ vi.mock("../../../lib/query/rpc", () => ({
 vi.mock("../../../lib/loom/loom-api-client", () => ({
   getLoomBotSkills: getLoomBotSkillsMock,
   assignLoomSkillToBots: assignLoomSkillToBotsMock,
+  fetchCuratedAppsCatalog: vi.fn(async () => ({
+    items: [],
+    totalCount: 0,
+    updatedAt: null,
+    source: "cache" as const,
+  })),
+  LOOM_APP_CLIS_QUERY_KEY: ["loom", "app-clis", "status"] as const,
+  loomAppClisApi: {
+    listStatus: listAppClisStatusMock,
+    install: installAppCliMock,
+    login: loginAppCliMock,
+    configureToken: configureAppCliTokenMock,
+    completeChatConnect: vi.fn(async () => ({ ok: true })),
+    disconnect: vi.fn(async () => ({ ok: true })),
+  },
 }));
 
 vi.mock("../../../lib/spaces/organizations", () => ({
@@ -111,6 +147,13 @@ vi.mock("@opendesignbot/ui-web", () => ({
   AlertDialogFooter: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   AlertDialogHeader: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   AlertDialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
+  Dialog: ({ open, children }: { open?: boolean; children?: ReactNode }) =>
+    open ? <div role="dialog">{children}</div> : null,
+  DialogContent: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  DialogDescription: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+  DialogHeader: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  DialogTitle: ({ children }: { children?: ReactNode }) => <h2>{children}</h2>,
+  Input: (props: ComponentProps<"input">) => <input {...props} />,
   BotAvatar: ({ identity }: { identity?: string }) => (
     <span data-testid={`bot-avatar-${identity ?? "unknown"}`} />
   ),
@@ -233,9 +276,10 @@ async function renderMarketplace(
   api.capabilities.catalogSearch.mockResolvedValue({ results: [] });
   api.capabilities.sourcePresets.mockResolvedValue([]);
   api.mcp.servers.list.mockResolvedValue([]);
-  api.mcp.servers.create.mockResolvedValue({ id: "mcp-figma-1", name: "Figma" });
+  api.mcp.servers.create.mockResolvedValue({ id: "mcp-notion-1", name: "Notion" });
   api.mcp.assignments.list.mockResolvedValue([]);
   connectMcpOauthMock.mockResolvedValue("connected");
+  listAppClisStatusMock.mockResolvedValue([]);
   api.marketplace.catalog.mockResolvedValue({
     entries: [],
     unavailableRegistries: [],
@@ -309,43 +353,148 @@ afterEach(() => {
 });
 
 describe("LoomMarketplaceView", () => {
-  it("renders curated apps, filters by search, and connects Figma via MCP + OAuth", async () => {
+  it("renders curated apps, connects Figma via PAT modal, connects Notion via MCP + OAuth, and filters Google ecosystem apps", async () => {
     const view = await renderMarketplace();
     try {
       expect(view.container.textContent).toContain("Figma");
+      expect(view.container.textContent).toContain("Google Stitch");
+      expect(view.container.textContent).toContain("Google Drive");
       expect(view.container.textContent).toContain("Notion");
       expect(view.container.textContent).toContain("Linear");
       expect(view.container.textContent).not.toContain("Workspace integrations");
 
       const figmaCard = view.container.querySelector('[data-testid="curated-app-figma"]')!;
-      const connectBtn = figmaCard.querySelector("button")!;
       await act(async () => {
-        connectBtn.click();
+        figmaCard.querySelector("button")?.click();
+      });
+      await act(flush);
+      expect(view.container.querySelector('[role="dialog"]')).not.toBeNull();
+      expect(view.container.textContent).not.toContain("https://mcp.figma.com/mcp");
+
+      await act(async () => {
+        const cancelBtn = [...view.container.querySelectorAll('[role="dialog"] button')].find(
+          (btn) => btn.textContent?.includes("Cancel"),
+        ) as HTMLButtonElement | undefined;
+        cancelBtn?.click();
+      });
+      await act(flush);
+
+      const notionCard = view.container.querySelector('[data-testid="curated-app-notion"]')!;
+      await act(async () => {
+        notionCard.querySelector("button")?.click();
       });
       await act(flush);
 
       expect(api.mcp.servers.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          name: "Figma",
+          name: "Notion",
           transport: "streamable_http",
-          endpoint: "https://mcp.figma.com/mcp",
+          endpoint: "https://mcp.notion.com/mcp",
         }),
       );
-      expect(connectMcpOauthMock).toHaveBeenCalledWith("mcp-figma-1");
+      expect(connectMcpOauthMock).toHaveBeenCalledWith("mcp-notion-1");
 
       const search = view.container.querySelector<HTMLInputElement>(
         'input[aria-label="Search apps"]',
       )!;
       await act(async () => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-        setter?.call(search, "Figma");
+        setter?.call(search, "stitch");
         search.dispatchEvent(new Event("input", { bubbles: true }));
       });
       await act(flush);
 
-      expect(view.container.textContent).toContain("Figma");
+      expect(view.container.textContent).toContain("Google Stitch");
       expect(view.container.textContent).not.toContain("Linear");
+
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(search, "谷歌云盘");
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(flush);
+
+      expect(view.container.textContent).toContain("Google Drive");
     } finally {
+      await view.unmount();
+    }
+  });
+
+  it("supports domestic app search aliases and connects Feishu CLI and MasterGo token", async () => {
+    const view = await renderMarketplace();
+    try {
+      expect(view.container.textContent).toContain("Feishu");
+      expect(view.container.textContent).toContain("MasterGo");
+
+      const search = view.container.querySelector<HTMLInputElement>(
+        'input[aria-label="Search apps"]',
+      )!;
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(search, "飞书");
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(flush);
+
+      expect(view.container.textContent).toContain("Feishu");
+      expect(view.container.textContent).not.toContain("Figma");
+
+      const feishuCard = view.container.querySelector('[data-testid="curated-app-feishu"]')!;
+      const connectBtn = feishuCard.querySelector("button")!;
+      await act(async () => {
+        connectBtn.click();
+      });
+      await act(flush);
+
+      expect(loginAppCliMock).toHaveBeenCalledWith("feishu");
+      expect(view.container.textContent).toContain("Feishu connected to workspace.");
+
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(search, "mastergo");
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(flush);
+
+      const mastergoCard = view.container.querySelector('[data-testid="curated-app-mastergo"]')!;
+      await act(async () => {
+        mastergoCard.querySelector("button")?.click();
+      });
+      await act(flush);
+
+      expect(view.container.querySelector('[role="dialog"]')).not.toBeNull();
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("renders app icons and switches app names and descriptions when locale toggles zh-CN <-> en", async () => {
+    const view = await renderMarketplace();
+    try {
+      const feishuImg = view.container.querySelector<HTMLImageElement>(
+        '[data-testid="curated-app-feishu"] img',
+      );
+      expect(feishuImg?.getAttribute("src")).toBe("/loom/apps/feishu.png");
+      expect(view.container.textContent).toContain("Google Drive");
+
+      await act(async () => {
+        i18n.activate("zh-CN");
+      });
+      // Force re-filter / re-render with active zh-CN locale
+      const search = view.container.querySelector<HTMLInputElement>(
+        'input[aria-label="Search apps"]',
+      )!;
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+        setter?.call(search, "谷歌");
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(flush);
+
+      expect(view.container.textContent).toContain("Google 云端硬盘");
+      expect(view.container.textContent).toContain("Google Workspace 官方 CLI");
+    } finally {
+      i18n.activate("en");
       await view.unmount();
     }
   });

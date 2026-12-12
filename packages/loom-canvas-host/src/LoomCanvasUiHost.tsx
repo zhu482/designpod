@@ -10,6 +10,7 @@ import { useAnchoredFloatingPosition } from "@loom/components";
 import { Check, FilePenLine } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
+import { copyWebpageToFigmaClipboard } from "./figma-export";
 import {
   getCachedStaticHtmlThumbnail,
   hasDesktopThumbnailBridge,
@@ -38,6 +39,195 @@ import {
 
 const WEB_VIEWPORT = { designWidth: 1440, designHeight: 900 };
 const DECK_VIEWPORT = { designWidth: 1280, designHeight: 720 };
+const MAX_WEB_DOC_HEIGHT = 16000;
+const MAX_WEB_DOC_WIDTH = 8000;
+const CANVAS_STABILIZER_STYLE_ATTR = "data-loom-canvas-stabilizer";
+const VIEWPORT_WIDTH_META_RE = /(?:^|[\s,;])width\s*=\s*(\d{3,4})(?:\.\d+)?(?=$|[\s,;])/i;
+const INLINE_WIDTH_PX_RE = /(?:^|;)\s*width\s*:\s*(\d{3,4}(?:\.\d+)?)\s*px\b/i;
+const VH_UNIT_RE = /(-?\d+(?:\.\d+)?)[sdl]?vh\b/i;
+const VH_UNIT_GLOBAL_RE = /(-?\d+(?:\.\d+)?)[sdl]?vh\b/gi;
+const SCREEN_SIZED_CLASSES = [
+  "h-screen",
+  "min-h-screen",
+  "max-h-screen",
+  "h-dvh",
+  "min-h-dvh",
+  "max-h-dvh",
+  "h-svh",
+  "min-h-svh",
+  "max-h-svh",
+  "h-lvh",
+  "min-h-lvh",
+  "max-h-lvh",
+  "h-[100vh]",
+  "min-h-[100vh]",
+  "h-[100dvh]",
+  "min-h-[100dvh]",
+] as const;
+
+function buildScreenHeightOverrideCss(foldHeight: number): string {
+  return SCREEN_SIZED_CLASSES.map((cls) => {
+    const escaped = cls.replace(/[[\]]/g, "\\$&");
+    const prop = cls.startsWith("min-")
+      ? "min-height"
+      : cls.startsWith("max-")
+        ? "max-height"
+        : "height";
+    return `.${escaped}{${prop}:${foldHeight}px !important;}`;
+  }).join("");
+}
+
+function replaceVhUnits(value: string, foldHeight: number): string {
+  return value.replace(VH_UNIT_GLOBAL_RE, (_m, num: string) => {
+    const px = Math.round(Number(num) * foldHeight) / 100;
+    return `${px}px`;
+  });
+}
+
+function splitCssDeclarations(rawStyle: string): Array<{ prop: string; value: string }> {
+  const out: Array<{ prop: string; value: string }> = [];
+  let start = 0;
+  let parenDepth = 0;
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i <= rawStyle.length; i += 1) {
+    const ch = i < rawStyle.length ? rawStyle[i]! : ";";
+    if (quote) {
+      if (ch === quote && rawStyle[i - 1] !== "\\") quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "(") {
+      parenDepth += 1;
+      continue;
+    }
+    if (ch === ")" && parenDepth > 0) {
+      parenDepth -= 1;
+      continue;
+    }
+    if (ch === ";" && parenDepth === 0) {
+      const segment = rawStyle.slice(start, i).trim();
+      start = i + 1;
+      if (!segment) continue;
+      const colonIdx = segment.indexOf(":");
+      if (colonIdx <= 0) continue;
+      const prop = segment.slice(0, colonIdx).trim();
+      const value = segment.slice(colonIdx + 1).trim();
+      if (prop && value) out.push({ prop, value });
+    }
+  }
+  return out;
+}
+
+function collectStylesheetVhOverrides(
+  rules: CSSRuleList | undefined,
+  foldHeight: number,
+  out: string[],
+): void {
+  if (!rules) return;
+  for (const rule of Array.from(rules)) {
+    // CSSStyleRule (type === 1)
+    if ("selectorText" in rule && "style" in rule) {
+      const styleRule = rule as CSSStyleRule;
+      const overrides: string[] = [];
+      for (let i = 0; i < styleRule.style.length; i += 1) {
+        const prop = styleRule.style.item(i);
+        if (!prop) continue;
+        const val = styleRule.style.getPropertyValue(prop);
+        if (!VH_UNIT_RE.test(val)) continue;
+        const converted = replaceVhUnits(val, foldHeight);
+        const prio = styleRule.style.getPropertyPriority(prop);
+        overrides.push(`${prop}:${converted}${prio ? ` !${prio}` : ""};`);
+      }
+      if (overrides.length > 0 && styleRule.selectorText) {
+        out.push(`${styleRule.selectorText}{${overrides.join("")}}`);
+      }
+      continue;
+    }
+    // CSSMediaRule / CSSGroupingRule (has cssRules)
+    if ("cssRules" in rule) {
+      const grouping = rule as CSSGroupingRule;
+      const inner: string[] = [];
+      collectStylesheetVhOverrides(grouping.cssRules, foldHeight, inner);
+      if (inner.length > 0) {
+        if ("conditionText" in grouping && grouping.conditionText) {
+          const atName = grouping.type === 12 ? "@supports" : "@media";
+          out.push(`${atName} ${grouping.conditionText}{${inner.join("")}}`);
+        } else {
+          out.push(...inner);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Stabilizes a live scaled canvas preview iframe so it renders identically to a static thumbnail:
+ * - hides scrollbars (`scrollbar-width: none` / `::-webkit-scrollbar`)
+ * - pins Tailwind `.h-screen` / `.min-h-screen` / `*vh` rules and inline `vh` declarations to
+ *   the desktop/tablet/mobile fold height instead of expanding to the tall full-page iframe height.
+ * Never mutates original stylesheets or inline `style` attributes; all overrides live inside a
+ * single `<style data-loom-canvas-stabilizer>` tag and transient `data-loom-vh-id` markers that
+ * `serializeDocumentHtml` strips automatically on save.
+ */
+export function stabilizeLiveCanvasIframeDocument(doc: Document, foldHeight: number): void {
+  const safeFold = Math.max(320, Math.round(foldHeight));
+  const chunks: string[] = [
+    "::-webkit-scrollbar{display:none!important}html,body{scrollbar-width:none!important}",
+    buildScreenHeightOverrideCss(safeFold),
+  ];
+
+  for (const sheet of Array.from(doc.styleSheets ?? [])) {
+    const owner = sheet.ownerNode;
+    if (owner instanceof Element && owner.hasAttribute(CANVAS_STABILIZER_STYLE_ATTR)) continue;
+    try {
+      collectStylesheetVhOverrides(sheet.cssRules, safeFold, chunks);
+    } catch {
+      /* Ignore cross-origin stylesheet restrictions. */
+    }
+  }
+
+  for (const prev of Array.from(doc.querySelectorAll("[data-loom-vh-id]"))) {
+    const rawStyle = prev.getAttribute("style") || "";
+    if (!VH_UNIT_RE.test(rawStyle)) {
+      prev.removeAttribute("data-loom-vh-id");
+    }
+  }
+
+  let vhIdx = 0;
+  for (const el of Array.from(doc.querySelectorAll('[style*="vh" i]'))) {
+    const rawStyle = el.getAttribute("style") || "";
+    if (!VH_UNIT_RE.test(rawStyle)) continue;
+    const decls = splitCssDeclarations(rawStyle);
+    const overrides: string[] = [];
+    for (const { prop, value } of decls) {
+      if (!VH_UNIT_RE.test(value)) continue;
+      const cleanVal = value.replace(/\s*!important\s*$/i, "").trim();
+      overrides.push(`${prop}:${replaceVhUnits(cleanVal, safeFold)} !important;`);
+    }
+    if (overrides.length > 0) {
+      vhIdx += 1;
+      const token = `v${vhIdx}`;
+      el.setAttribute("data-loom-vh-id", token);
+      chunks.push(`[data-loom-vh-id="${token}"]{${overrides.join("")}}`);
+    }
+  }
+
+  const nextCss = chunks.join("\n");
+  const container = doc.head || doc.documentElement;
+  if (!container) return;
+  let styleEl = doc.querySelector<HTMLStyleElement>(`style[${CANVAS_STABILIZER_STYLE_ATTR}]`);
+  if (!styleEl) {
+    styleEl = doc.createElement("style");
+    styleEl.setAttribute(CANVAS_STABILIZER_STYLE_ATTR, "true");
+    container.appendChild(styleEl);
+  }
+  if (styleEl.textContent !== nextCss) {
+    styleEl.textContent = nextCss;
+  }
+}
 
 function defaultWebViewportHeight(viewportWidth: number): number {
   if (viewportWidth <= 420) return 844;
@@ -491,13 +681,80 @@ export function LoomTabs({
   );
 }
 
-function measureLiveWebDocumentHeight(doc: Document | null | undefined, fallback: number): number {
-  if (!doc) return fallback;
+function clampCanvasDocDimension(value: unknown, min: number, max: number): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : null;
+}
+
+export function measureLiveWebDocumentSize(
+  doc: Document | null | undefined,
+  requestedWidth: number,
+  fallbackHeight: number,
+  allowIntrinsicWidth = false,
+): { width: number; height: number } {
+  const safeReqW = Math.max(320, Math.round(requestedWidth));
+  const safeFallbackH = Math.max(
+    480,
+    Math.min(MAX_WEB_DOC_HEIGHT, Math.ceil(fallbackHeight || 900)),
+  );
+  if (!doc) return { width: safeReqW, height: safeFallbackH };
+
+  let width = safeReqW;
+  if (allowIntrinsicWidth) {
+    let detected: number | null = null;
+    const vpMeta = doc.querySelector('meta[name="viewport" i]');
+    if (vpMeta) {
+      const m = VIEWPORT_WIDTH_META_RE.exec(vpMeta.getAttribute("content") || "");
+      detected = m ? clampCanvasDocDimension(m[1], 320, MAX_WEB_DOC_WIDTH) : null;
+    }
+    if (!detected && doc.body) {
+      const bodyInline = doc.body.getAttribute("style") || "";
+      const bm = INLINE_WIDTH_PX_RE.exec(bodyInline);
+      detected = bm ? clampCanvasDocDimension(bm[1], 320, MAX_WEB_DOC_WIDTH) : null;
+    }
+    if (!detected) {
+      const figEl = doc.querySelector(".figma-canvas, .figma-official");
+      const figWin = doc.defaultView;
+      if (figEl instanceof HTMLElement) {
+        const inlineMatch = INLINE_WIDTH_PX_RE.exec(figEl.getAttribute("style") || "");
+        detected = inlineMatch
+          ? clampCanvasDocDimension(inlineMatch[1], 320, MAX_WEB_DOC_WIDTH)
+          : null;
+        if (!detected && figWin) {
+          detected = clampCanvasDocDimension(
+            Number.parseFloat(figWin.getComputedStyle(figEl).width),
+            320,
+            MAX_WEB_DOC_WIDTH,
+          );
+        }
+      }
+      if (!detected && doc.body?.hasAttribute("data-figma-render") && figWin) {
+        detected = clampCanvasDocDimension(
+          Number.parseFloat(figWin.getComputedStyle(doc.body).width),
+          320,
+          MAX_WEB_DOC_WIDTH,
+        );
+      }
+    }
+    if (!detected && doc.body?.hasAttribute("data-figma-render")) {
+      const sw = Math.max(doc.documentElement?.scrollWidth ?? 0, doc.body?.scrollWidth ?? 0);
+      if (sw > safeReqW + 2) {
+        detected = clampCanvasDocDimension(sw, 320, MAX_WEB_DOC_WIDTH);
+      }
+    }
+    if (detected && detected > 0) {
+      width = detected;
+    }
+  }
+
   const htmlHeight = doc.documentElement?.scrollHeight ?? 0;
   const bodyHeight = doc.body?.scrollHeight ?? 0;
-  const raw = Math.max(htmlHeight, bodyHeight, fallback);
-  if (!Number.isFinite(raw) || raw <= 0) return fallback;
-  return Math.max(480, Math.min(8000, Math.ceil(raw)));
+  const rawH = Math.max(htmlHeight, bodyHeight, safeFallbackH);
+  const height =
+    Number.isFinite(rawH) && rawH > 0
+      ? Math.max(480, Math.min(MAX_WEB_DOC_HEIGHT, Math.ceil(rawH)))
+      : safeFallbackH;
+  return { width, height };
 }
 
 function extractAgentRelPathFromFileUrl(baseSrc: string): string | null {
@@ -523,7 +780,9 @@ function LoomArtifactPreview({
   nearby,
   active = false,
   viewportWidth,
+  intrinsicSize,
   allowPointerEvents = false,
+  onContentSizeChange,
   onContentHeightChange,
   agentId,
   backend,
@@ -538,7 +797,9 @@ function LoomArtifactPreview({
   nearby: boolean;
   active?: boolean;
   viewportWidth?: number;
+  intrinsicSize?: { readonly width: number; readonly height: number };
   allowPointerEvents?: boolean;
+  onContentSizeChange?: (size: { width: number; height: number }) => void;
   onContentHeightChange?: (naturalHeight: number) => void;
   agentId: string;
   backend: Pick<LoomCanvasBackend, "saveWorkspaceThumbnail">;
@@ -551,6 +812,7 @@ function LoomArtifactPreview({
   const bodyObserverRef = React.useRef<ResizeObserver | null>(null);
   const heightDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastReportedThumbRef = React.useRef<string>("");
   const baseSrc = src.split("?")[0] ?? src;
   const relPath = React.useMemo(() => extractAgentRelPathFromFileUrl(baseSrc), [baseSrc]);
   const [size, setSize] = React.useState<{ width: number; height: number } | null>(null);
@@ -558,10 +820,22 @@ function LoomArtifactPreview({
   const [thumbRevision, setThumbRevision] = React.useState(0);
   const [savedMtimeMs, setSavedMtimeMs] = React.useState(0);
   const [retryAttempt, setRetryAttempt] = React.useState(0);
-  const effectiveWebWidth = viewportWidth ?? WEB_VIEWPORT.designWidth;
-  const defaultWebHeight = defaultWebViewportHeight(effectiveWebWidth);
-  const [webHeight, setWebHeight] = React.useState<number>(() => defaultWebHeight);
-  const thumbVariant = presentation ? "presentation" : `canvas-${effectiveWebWidth}`;
+  const requestedWebWidth = viewportWidth ?? WEB_VIEWPORT.designWidth;
+  const allowIntrinsicWidth = !presentation && requestedWebWidth >= 1280;
+  const defaultWebHeight = defaultWebViewportHeight(requestedWebWidth);
+  const initialIntrinsicW =
+    allowIntrinsicWidth && intrinsicSize?.width && intrinsicSize.width >= 320
+      ? Math.min(MAX_WEB_DOC_WIDTH, Math.round(intrinsicSize.width))
+      : requestedWebWidth;
+  const initialIntrinsicH =
+    allowIntrinsicWidth && intrinsicSize?.height && intrinsicSize.height >= 240
+      ? Math.min(MAX_WEB_DOC_HEIGHT, Math.max(480, Math.round(intrinsicSize.height)))
+      : defaultWebHeight;
+  const [webWidth, setWebWidth] = React.useState<number>(() => initialIntrinsicW);
+  const [webHeight, setWebHeight] = React.useState<number>(() => initialIntrinsicH);
+  // IMPORTANT: Keep thumbnail variant & query width keyed by requestedWebWidth (e.g. canvas-1440)
+  // so discovering a wide artboard width (e.g. 1728px) from the loaded image never triggers a cache miss.
+  const thumbVariant = presentation ? "presentation" : `canvas-${requestedWebWidth}`;
   const srcQueryKey = src.includes("?") ? src.slice(src.indexOf("?") + 1) : "";
   const thumbIdentityKey = `canvas:v2:${agentId}:${baseSrc}:${thumbVariant}`;
   const thumbCacheKey = `${thumbIdentityKey}:${srcQueryKey}:r${thumbRevision}:m${Math.floor(savedMtimeMs)}`;
@@ -582,9 +856,18 @@ function LoomArtifactPreview({
   readyRef.current = onFrameReady;
   const heightRef = React.useRef(onContentHeightChange);
   heightRef.current = onContentHeightChange;
-  const design = presentation
-    ? DECK_VIEWPORT
-    : { designWidth: effectiveWebWidth, designHeight: webHeight };
+  const sizeCbRef = React.useRef(onContentSizeChange);
+  sizeCbRef.current = onContentSizeChange;
+  const webWidthRef = React.useRef(webWidth);
+  webWidthRef.current = webWidth;
+  const intrinsicWidthRef = React.useRef<number | null>(
+    allowIntrinsicWidth && intrinsicSize?.width ? Math.round(intrinsicSize.width) : null,
+  );
+  intrinsicWidthRef.current =
+    allowIntrinsicWidth && intrinsicSize?.width && intrinsicSize.width >= 320
+      ? Math.min(MAX_WEB_DOC_WIDTH, Math.round(intrinsicSize.width))
+      : null;
+  const design = presentation ? DECK_VIEWPORT : { designWidth: webWidth, designHeight: webHeight };
 
   const clearRetryTimer = React.useCallback(() => {
     if (retryTimerRef.current) {
@@ -609,11 +892,31 @@ function LoomArtifactPreview({
     [clearRetryTimer],
   );
 
+  const intrinsicWVal = intrinsicSize?.width;
+  const intrinsicHVal = intrinsicSize?.height;
   React.useEffect(() => {
     if (!presentation) {
-      setWebHeight(defaultWebHeight);
+      const nextW =
+        allowIntrinsicWidth && intrinsicWVal && intrinsicWVal >= 320
+          ? Math.min(MAX_WEB_DOC_WIDTH, Math.round(intrinsicWVal))
+          : requestedWebWidth;
+      const nextH =
+        allowIntrinsicWidth && intrinsicHVal && intrinsicHVal >= 240
+          ? Math.min(MAX_WEB_DOC_HEIGHT, Math.max(480, Math.round(intrinsicHVal)))
+          : defaultWebHeight;
+      setWebWidth(nextW);
+      setWebHeight(nextH);
+      lastReportedThumbRef.current = "";
     }
-  }, [presentation, defaultWebHeight, baseSrc]);
+  }, [
+    presentation,
+    requestedWebWidth,
+    allowIntrinsicWidth,
+    intrinsicWVal,
+    intrinsicHVal,
+    defaultWebHeight,
+    baseSrc,
+  ]);
 
   React.useEffect(
     () => () => {
@@ -676,28 +979,89 @@ function LoomArtifactPreview({
     return () => observer.disconnect();
   }, []);
 
-  const syncWebHeight = React.useCallback(
+  const syncWebSize = React.useCallback(
     (target: HTMLIFrameElement | null) => {
       if (presentation || !target || !target.isConnected) return;
       try {
         const doc = target.contentDocument;
         if (!doc) return;
-        const measured = measureLiveWebDocumentHeight(doc, defaultWebHeight);
-        setWebHeight((prev) => (Math.abs(prev - measured) <= 4 ? prev : measured));
-        heightRef.current?.(measured);
+        stabilizeLiveCanvasIframeDocument(doc, defaultWebHeight);
+        let measured = measureLiveWebDocumentSize(
+          doc,
+          requestedWebWidth,
+          defaultWebHeight,
+          allowIntrinsicWidth,
+        );
+        // Preserve already-detected wide artboard width (e.g. from static thumbnail or intrinsicSize)
+        // when the document itself relies on CSS layout rather than explicit body width attributes.
+        const currentKnownW = allowIntrinsicWidth
+          ? Math.max(webWidthRef.current, intrinsicWidthRef.current ?? 0)
+          : requestedWebWidth;
+        if (measured.width === requestedWebWidth && currentKnownW > requestedWebWidth + 16) {
+          measured = { width: currentKnownW, height: measured.height };
+        }
+        if (measured.width !== target.clientWidth && measured.width > 0) {
+          target.style.width = `${measured.width}px`;
+          measured = {
+            width: measured.width,
+            height: measureLiveWebDocumentSize(doc, measured.width, defaultWebHeight, false).height,
+          };
+        }
+        target.style.width = `${measured.width}px`;
+        target.style.height = `${measured.height}px`;
+        const cw = containerRef.current?.clientWidth ?? 0;
+        if (cw > 0 && measured.width > 0) {
+          target.style.transform = `translate3d(0px, 0px, 0) scale(${cw / measured.width})`;
+        }
+        setWebWidth((prev) => (prev === measured.width ? prev : measured.width));
+        setWebHeight((prev) => (Math.abs(prev - measured.height) <= 4 ? prev : measured.height));
+        if (sizeCbRef.current) {
+          sizeCbRef.current({ width: measured.width, height: measured.height });
+        } else {
+          heightRef.current?.(measured.height);
+        }
       } catch {
         /* cross-origin fallback */
       }
     },
-    [presentation, defaultWebHeight],
+    [presentation, requestedWebWidth, defaultWebHeight, allowIntrinsicWidth],
   );
 
-  const scheduleSyncWebHeight = React.useCallback(
+  const scheduleSyncWebSize = React.useCallback(
     (target: HTMLIFrameElement | null) => {
       if (heightDebounceRef.current) clearTimeout(heightDebounceRef.current);
-      heightDebounceRef.current = setTimeout(() => syncWebHeight(target), 120);
+      heightDebounceRef.current = setTimeout(() => syncWebSize(target), 120);
     },
-    [syncWebHeight],
+    [syncWebSize],
+  );
+
+  const reportStaticThumbDimensions = React.useCallback(
+    (el: HTMLImageElement, srcForDedupe: string) => {
+      if (presentation || el.naturalWidth <= 0 || el.naturalHeight <= 0) return;
+      const sig = `${srcForDedupe}:${el.naturalWidth}x${el.naturalHeight}`;
+      if (lastReportedThumbRef.current === sig) return;
+      lastReportedThumbRef.current = sig;
+      const docW =
+        !hasDesktopThumbnailBridge() && allowIntrinsicWidth && el.naturalWidth >= 320
+          ? Math.min(MAX_WEB_DOC_WIDTH, Math.round(el.naturalWidth))
+          : allowIntrinsicWidth && intrinsicWidthRef.current
+            ? intrinsicWidthRef.current
+            : requestedWebWidth;
+      const docH = Math.min(
+        MAX_WEB_DOC_HEIGHT,
+        Math.round((el.naturalHeight / el.naturalWidth) * docW),
+      );
+      setWebWidth(docW);
+      if (docH >= 400) {
+        setWebHeight(docH);
+        if (sizeCbRef.current) {
+          sizeCbRef.current({ width: docW, height: docH });
+        } else {
+          heightRef.current?.(docH);
+        }
+      }
+    },
+    [presentation, allowIntrinsicWidth, requestedWebWidth],
   );
 
   const fit = React.useMemo(() => {
@@ -753,20 +1117,23 @@ function LoomArtifactPreview({
     const renderMode = presentation ? "presentation" : "canvas";
     const retrySuffix = retryAttempt > 0 ? `&try=${retryAttempt}` : "";
     const mtimeSuffix = savedMtimeMs > 0 ? `&m=${Math.floor(savedMtimeMs)}` : "";
-    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${effectiveWebWidth}&v=2&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`;
+    const renderUrl = `/api/loom/agents/${encodeURIComponent(agentId)}/thumbnails/render?path=${encodeURIComponent(relPath)}&mode=${renderMode}&w=${requestedWebWidth}&v=2&rev=${thumbRevision}${mtimeSuffix}${srcQueryKey ? `&q=${encodeURIComponent(srcQueryKey)}` : ""}${retrySuffix}`;
 
     if (hasDesktopThumbnailBridge()) {
-      const attemptCacheKey = retryAttempt > 0 ? `${thumbCacheKey}:try${retryAttempt}` : thumbCacheKey;
+      const attemptCacheKey =
+        retryAttempt > 0 ? `${thumbCacheKey}:try${retryAttempt}` : thumbCacheKey;
       const cached = getCachedStaticHtmlThumbnail(attemptCacheKey);
       if (typeof cached === "string" && cached) {
         setRequestedThumbSrc(cached);
         return;
       }
+      const controller = new AbortController();
       void (async () => {
         try {
           const check = await fetch(`${renderUrl}&cacheOnly=1`, {
             method: "GET",
             credentials: "include",
+            signal: controller.signal,
           });
           if (!cancelled && check.ok) {
             setCachedStaticHtmlThumbnail(attemptCacheKey, renderUrl);
@@ -777,14 +1144,17 @@ function LoomArtifactPreview({
           // Proceed to live desktop offscreen capture.
         }
         if (cancelled) return;
+        const captureW = webWidthRef.current;
         const captured = await requestStaticHtmlThumbnail({
           cacheKey: attemptCacheKey,
           sourceUrl: resolvedSrc,
           isPresentation: presentation,
           fullPage: !presentation,
-          viewportWidth: effectiveWebWidth,
-          outputWidth: presentation ? 800 : 1080,
-          maxHeight: 5600,
+          viewportWidth: captureW,
+          outputWidth: presentation ? 800 : Math.min(1920, Math.max(1080, captureW)),
+          maxHeight: MAX_WEB_DOC_HEIGHT,
+          priority: "high",
+          signal: controller.signal,
           onPersist: backend.saveWorkspaceThumbnail
             ? (dataUrl) =>
                 backend.saveWorkspaceThumbnail!({
@@ -807,17 +1177,20 @@ function LoomArtifactPreview({
           }
         }
       })();
-    } else {
-      setCachedStaticHtmlThumbnail(thumbCacheKey, renderUrl);
-      setRequestedThumbSrc(renderUrl);
+      return () => {
+        cancelled = true;
+        controller.abort();
+      };
     }
+    setCachedStaticHtmlThumbnail(thumbCacheKey, renderUrl);
+    setRequestedThumbSrc(renderUrl);
     return () => {
       cancelled = true;
     };
   }, [
     agentId,
     backend,
-    effectiveWebWidth,
+    requestedWebWidth,
     nearby,
     presentation,
     relPath,
@@ -900,14 +1273,13 @@ function LoomArtifactPreview({
         contain: "layout paint",
       }}
     >
-      {!live && !hasLoadedStaticThumb && !thumbFailed && Boolean(requestedThumbSrc) ? (
+      {!live && !hasLoadedStaticThumb && !thumbFailed && requestedThumbSrc ? (
         <div
           aria-hidden="true"
           style={{
             position: "absolute",
             inset: 0,
-            background:
-              "linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%)",
+            background: "linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%)",
             display: "flex",
             flexDirection: "column",
             gap: 12,
@@ -924,9 +1296,12 @@ function LoomArtifactPreview({
       {showStaticThumb && (!live || !frameLoaded) ? (
         <img
           ref={(el) => {
-            if (el && el.complete && el.naturalWidth > 0 && (!thumbLoaded || !displayedThumbSrc)) {
-              setThumbLoaded(true);
-              if (activePrimarySrc) setDisplayedThumbSrc(activePrimarySrc);
+            if (el && el.complete && el.naturalWidth > 0) {
+              if (!thumbLoaded || !displayedThumbSrc) {
+                setThumbLoaded(true);
+                if (activePrimarySrc) setDisplayedThumbSrc(activePrimarySrc);
+              }
+              if (activePrimarySrc) reportStaticThumbDimensions(el, activePrimarySrc);
             }
           }}
           src={activePrimarySrc!}
@@ -965,16 +1340,7 @@ function LoomArtifactPreview({
             if (activePrimarySrc) {
               setDisplayedThumbSrc(activePrimarySrc);
             }
-            if (presentation) return;
-            const el = event.currentTarget;
-            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
-              const inferredHeight = Math.round(
-                (el.naturalHeight / el.naturalWidth) * effectiveWebWidth,
-              );
-              if (inferredHeight >= 400) {
-                heightRef.current?.(inferredHeight);
-              }
-            }
+            reportStaticThumbDimensions(event.currentTarget, activePrimarySrc ?? "");
           }}
           onError={() => {
             setThumbLoaded(false);
@@ -1002,16 +1368,7 @@ function LoomArtifactPreview({
             setThumbLoaded(true);
             setThumbFailed(false);
             setRetryAttempt(0);
-            if (presentation) return;
-            const el = event.currentTarget;
-            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
-              const inferredHeight = Math.round(
-                (el.naturalHeight / el.naturalWidth) * effectiveWebWidth,
-              );
-              if (inferredHeight >= 400) {
-                heightRef.current?.(inferredHeight);
-              }
-            }
+            reportStaticThumbDimensions(event.currentTarget, preloadThumbSrc);
           }}
           onError={() => {
             scheduleThumbRetry(retryAttempt, false);
@@ -1042,15 +1399,14 @@ function LoomArtifactPreview({
           onLoad={async (event) => {
             const target = event.currentTarget;
             if (!target || !target.isConnected) return;
-            setFrameLoaded(true);
             if (!presentation) {
-              syncWebHeight(target);
+              syncWebSize(target);
               bodyObserverRef.current?.disconnect();
               bodyObserverRef.current = null;
               try {
                 const body = target.contentDocument?.body;
                 if (body && typeof ResizeObserver !== "undefined") {
-                  const ro = new ResizeObserver(() => scheduleSyncWebHeight(target));
+                  const ro = new ResizeObserver(() => scheduleSyncWebSize(target));
                   ro.observe(body);
                   bodyObserverRef.current = ro;
                 }
@@ -1058,6 +1414,7 @@ function LoomArtifactPreview({
                 /* ignore */
               }
             }
+            setFrameLoaded(true);
             readyRef.current(target);
             try {
               const fontsReady = target.isConnected
@@ -1069,7 +1426,7 @@ function LoomArtifactPreview({
                   new Promise((resolve) => setTimeout(resolve, 2500)),
                 ]);
               }
-              if (!presentation && target.isConnected) syncWebHeight(target);
+              if (!presentation && target.isConnected) syncWebSize(target);
             } catch {
               /* ignore */
             }
@@ -1665,6 +2022,108 @@ export function createLoomCanvasUiHost(
         return;
       }
       await backend.openExternalUrl(url);
+    },
+    ...(backend.importFigmaFile
+      ? {
+          importFigmaPayload: async (input) => {
+            const result = await backend.importFigmaFile!({
+              agentId: options.agentId,
+              filename: input.filename,
+              base64: input.base64,
+              ...(input.source ? { source: input.source } : {}),
+              ...(input.clipboardMeta ? { clipboardMeta: input.clipboardMeta } : {}),
+              ...(input.fallbackThumbnailBase64
+                ? { fallbackThumbnailBase64: input.fallbackThumbnailBase64 }
+                : {}),
+              ...(input.notes ? { notes: input.notes } : {}),
+            });
+            if (result.previewHtmlPath) {
+              try {
+                const htmlRes = await backend.readTextFile(options.agentId, result.previewHtmlPath);
+                if (htmlRes?.content) {
+                  prewarmWorkspaceHtmlThumbnail({
+                    agentId: options.agentId,
+                    path: result.previewHtmlPath,
+                    html: htmlRes.content,
+                    isPresentation: false,
+                    backend,
+                    baseUrl: buildLoomFileUrl(
+                      options.agentId,
+                      result.previewHtmlPath,
+                      options.serverId,
+                    ),
+                  });
+                }
+              } catch {
+                // Best-effort thumbnail prewarm; live iframe still renders immediately.
+              }
+            }
+            return result;
+          },
+        }
+      : {}),
+    ...(backend.importFigmaUrl
+      ? {
+          importFigmaUrl: async (input) => {
+            const result = await backend.importFigmaUrl!({
+              agentId: options.agentId,
+              url: input.url,
+              ...(input.notes ? { notes: input.notes } : {}),
+              ...(input.bypassCache ? { bypassCache: true } : {}),
+            });
+            if (!("tokenRequired" in result) && result.previewHtmlPath) {
+              try {
+                const htmlRes = await backend.readTextFile(options.agentId, result.previewHtmlPath);
+                if (htmlRes?.content) {
+                  prewarmWorkspaceHtmlThumbnail({
+                    agentId: options.agentId,
+                    path: result.previewHtmlPath,
+                    html: htmlRes.content,
+                    isPresentation: false,
+                    backend,
+                    baseUrl: buildLoomFileUrl(
+                      options.agentId,
+                      result.previewHtmlPath,
+                      options.serverId,
+                    ),
+                  });
+                }
+              } catch {
+                // Best-effort thumbnail prewarm; live iframe still renders immediately.
+              }
+            }
+            return result;
+          },
+        }
+      : {}),
+    ...(backend.importDesignSystemMarkdown
+      ? {
+          importDesignSystemMarkdown: async (input) => backend.importDesignSystemMarkdown!(input),
+        }
+      : {}),
+    copyWebpageToFigma: (input) => {
+      const resolvedUrl =
+        input.previewUrl ||
+        (input.path ? buildLoomFileUrl(options.agentId, input.path, options.serverId) : undefined);
+      return copyWebpageToFigmaClipboard({
+        title: input.title,
+        viewportWidth: input.viewportWidth,
+        frame: input.frame,
+        ...(resolvedUrl ? { previewUrl: resolvedUrl } : {}),
+        ...(input.path
+          ? {
+              loadHtml: async () => {
+                try {
+                  const textRes = await backend.readTextFile(options.agentId, input.path!);
+                  return textRes?.content || undefined;
+                } catch {
+                  return undefined;
+                }
+              },
+            }
+          : {}),
+        ...(input.plainTextMarker !== undefined ? { plainText: input.plainTextMarker } : {}),
+      });
     },
   };
 }

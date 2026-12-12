@@ -7,6 +7,84 @@ const TAILWIND_RE = /tailwindcss|@tailwindcss\/browser/i;
 
 const isTailwindScript = (s) => s.src && TAILWIND_RE.test(s.src);
 
+const VIEWPORT_WIDTH_RE = /(?:^|[\s,;])width\s*=\s*(\d{3,4})(?:\.\d+)?(?=$|[\s,;])/i;
+const INLINE_WIDTH_PX_RE = /(?:^|;)\s*width\s*:\s*(\d{3,4}(?:\.\d+)?)\s*px\b/i;
+const FIXED_ROOT_SELECTOR_RE = /^(?:body(?:\[[^\]]*\])?|\.figma-(?:canvas|official))$/i;
+
+function clampIntrinsicWidth(value) {
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 320 && n <= 8000 ? Math.round(n) : null;
+}
+
+/** Extracts top-level CSS rules (ignoring @media / @supports / @keyframes blocks) to find fixed artboard widths. */
+function detectCssIntrinsicWidth(cssText) {
+    const clean = String(cssText || "").replace(/\/\*[\s\S]*?\*\//g, "");
+    let i = 0;
+    const len = clean.length;
+    while (i < len) {
+        while (i < len && /\s/.test(clean[i])) i++;
+        if (i >= len) break;
+        const brace = clean.indexOf("{", i);
+        const semi = clean.indexOf(";", i);
+        if (brace < 0) break;
+        if (semi >= 0 && semi < brace) {
+            i = semi + 1;
+            continue;
+        }
+        const header = clean.slice(i, brace).trim();
+        let depth = 1;
+        let j = brace + 1;
+        while (j < len && depth > 0) {
+            if (clean[j] === "{") depth++;
+            else if (clean[j] === "}") depth--;
+            j++;
+        }
+        const body = clean.slice(brace + 1, Math.max(brace + 1, j - 1));
+        i = j;
+        if (!header || header.startsWith("@")) continue;
+        const selectors = header.split(",").map((s) => s.trim());
+        if (selectors.some((sel) => FIXED_ROOT_SELECTOR_RE.test(sel))) {
+            const match = INLINE_WIDTH_PX_RE.exec(body);
+            const width = match ? clampIntrinsicWidth(match[1]) : null;
+            if (width) return width;
+        }
+    }
+    return null;
+}
+
+/**
+ * Detects whether a document declares an intrinsic fixed design width (e.g. Figma exports with
+ * `<meta name="viewport" content="width=1440">` or `body { width: 1440px }`), returning null for
+ * responsive pages so desktop full-bleed behavior stays intact.
+ */
+export function detectIntrinsicWidth(dom, styles, bodyAttrs) {
+    const vpMeta = dom.querySelector('meta[name="viewport" i]');
+    if (vpMeta) {
+        const vpMatch = VIEWPORT_WIDTH_RE.exec(vpMeta.getAttribute("content") || "");
+        const vpWidth = vpMatch ? clampIntrinsicWidth(vpMatch[1]) : null;
+        if (vpWidth) return vpWidth;
+    }
+    if (bodyAttrs && typeof bodyAttrs.style === "string") {
+        const bodyMatch = INLINE_WIDTH_PX_RE.exec(bodyAttrs.style);
+        const bodyWidth = bodyMatch ? clampIntrinsicWidth(bodyMatch[1]) : null;
+        if (bodyWidth) return bodyWidth;
+    }
+    for (const s of styles || []) {
+        const cssWidth = detectCssIntrinsicWidth(s && s.text);
+        if (cssWidth) return cssWidth;
+    }
+    const visibleRoots = Array.from(dom.body.children).filter(
+        (el) => !/^(SCRIPT|STYLE|LINK|META|TITLE)$/i.test(el.tagName),
+    );
+    if (visibleRoots.length === 1) {
+        const rootStyle = visibleRoots[0].getAttribute("style") || "";
+        const rootMatch = INLINE_WIDTH_PX_RE.exec(rootStyle);
+        const rootWidth = rootMatch ? clampIntrinsicWidth(rootMatch[1]) : null;
+        if (rootWidth && rootWidth >= 900) return rootWidth;
+    }
+    return null;
+}
+
 /**
  * Splits whatever the user pasted (fragment, full document, with <style>,
  * <link>, <script>, body attributes) into separately usable parts.
@@ -17,6 +95,15 @@ export function parseComponentSource(code) {
     // first element (<!-- component --> on a copied snippet) would go before <html> and be lost from the code.
     const fragment = !/<(?:html|head|body)[\s>]/i.test(code || "") && !/^\s*<!doctype/i.test(code || "");
     const dom = new DOMParser().parseFromString(fragment ? `<body>${code || ""}` : code || "", "text/html");
+    const bodyAttrs = {};
+    if (hasBodyTag) {
+        Array.from(dom.body.attributes).forEach((a) => (bodyAttrs[a.name] = a.value));
+    }
+    const rawStyles = Array.from(dom.querySelectorAll("style")).map((el) => ({
+        type: el.getAttribute("type") || "",
+        text: el.textContent,
+    }));
+    const intrinsicWidth = detectIntrinsicWidth(dom, rawStyles, bodyAttrs);
     // what a document parse would have moved into <head> (and so out of the markup) stays out of it, as before
     if (fragment) dom.body.querySelectorAll(":scope > meta, :scope > title, :scope > base").forEach((el) => el.remove());
 
@@ -50,17 +137,13 @@ export function parseComponentSource(code) {
         el.remove();
     });
 
-    const bodyAttrs = {};
-    if (hasBodyTag) {
-        Array.from(dom.body.attributes).forEach((a) => (bodyAttrs[a.name] = a.value));
-    }
-
     return {
         markup: dom.body.innerHTML.trim(),
         styles,
         links,
         scripts,
         bodyAttrs,
+        intrinsicWidth,
         hasTailwindScript: scripts.some(isTailwindScript),
         hasCss: styles.length > 0 || links.length > 0,
         hasJs: scripts.some((s) => !isTailwindScript(s)),

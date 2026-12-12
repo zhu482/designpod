@@ -55,6 +55,10 @@ export interface LoomCanvasNodeSummary {
   filePath?: string;
   previewUrl?: string;
   textExcerpt?: string;
+  figmaSnapshotDir?: string;
+  figmaDesignSystemPath?: string;
+  figmaContextPath?: string;
+  figmaThumbnailPath?: string;
 }
 
 export interface LoomCanvasSelectionChangedDetail {
@@ -240,6 +244,10 @@ export interface LoomCanvasEventMap {
   "loom:open-routine": { routineId: string };
   "loom:trigger-screenshot": Record<string, unknown> | undefined;
   "loom:design-systems-updated": Record<string, unknown> | undefined;
+  /** Asks the shell to open Settings > Figma with the token setup dialog on top. */
+  "loom:figma-setup-requested": { reason?: "missing" | "rejected" } | undefined;
+  /** A Figma token was saved; canvases resume any link paste that was waiting for it. */
+  "loom:figma-token-connected": { accountLabel?: string } | undefined;
 }
 
 export type LoomCanvasEventName = keyof LoomCanvasEventMap;

@@ -117,15 +117,44 @@ export function extractPersonalAssetId(rawRef: string): string | undefined {
   return m?.[1];
 }
 
+export type ParsedInspirationKind = "gallery" | "web" | "brand" | "dataviz" | "slides";
+
 export function parseInspirationRef(
   rawRef: string,
-): { readonly kind: "gallery" | "web" | "brand"; readonly id: string } | undefined {
-  const m = rawRef.match(/^inspiration:(gallery|web|brand):(.+)$/);
-  if (!m?.[1] || !m[2]?.trim()) return undefined;
-  return {
-    kind: m[1] as "gallery" | "web" | "brand",
-    id: m[2].trim(),
-  };
+): { readonly kind: ParsedInspirationKind; readonly id: string } | undefined {
+  const m = rawRef.match(/^inspiration:(gallery|web|brand|dataviz|slides):(.+)$/);
+  if (m?.[1] && m[2]?.trim()) {
+    return {
+      kind: m[1] as ParsedInspirationKind,
+      id: m[2].trim(),
+    };
+  }
+  if (/^slides:pin:[a-f0-9]+$/i.test(rawRef)) {
+    return { kind: "slides", id: rawRef };
+  }
+  if (/^dataviz:pin:[a-f0-9]+$/i.test(rawRef)) {
+    return { kind: "dataviz", id: rawRef };
+  }
+  return undefined;
+}
+
+function lookupInspirationItemByKind(
+  inspirationService: LoomInspirationService,
+  kind: ParsedInspirationKind,
+  id: string,
+) {
+  switch (kind) {
+    case "gallery":
+      return inspirationService.getGalleryItem(id);
+    case "web":
+      return inspirationService.getWebInspirationItem(id);
+    case "brand":
+      return inspirationService.getBrandInspirationItem(id);
+    case "dataviz":
+      return inspirationService.getDatavizInspirationItem(id);
+    case "slides":
+      return inspirationService.getSlidesInspirationItem(id);
+  }
 }
 
 function encodeWorkspaceFileUrl(agentId: string, relPath: string): string {
@@ -187,12 +216,7 @@ export async function stageReferenceImageToWorkspace(input: {
 
   const insp = parseInspirationRef(ref);
   if (insp) {
-    const item =
-      insp.kind === "gallery"
-        ? input.inspirationService.getGalleryItem(insp.id)
-        : insp.kind === "web"
-          ? input.inspirationService.getWebInspirationItem(insp.id)
-          : input.inspirationService.getBrandInspirationItem(insp.id);
+    const item = lookupInspirationItemByKind(input.inspirationService, insp.kind, insp.id);
     const bytes = await loadInspirationItemImageBytes(input.inspirationService, {
       kind: insp.kind,
       id: insp.id,
@@ -385,12 +409,7 @@ export async function resolveDesignPacketForArtifact(input: {
 
     const insp = parseInspirationRef(ref);
     if (insp) {
-      const item =
-        insp.kind === "gallery"
-          ? input.inspirationService.getGalleryItem(insp.id)
-          : insp.kind === "web"
-            ? input.inspirationService.getWebInspirationItem(insp.id)
-            : input.inspirationService.getBrandInspirationItem(insp.id);
+      const item = lookupInspirationItemByKind(input.inspirationService, insp.kind, insp.id);
       const bytes = await loadInspirationItemImageBytes(input.inspirationService, {
         kind: insp.kind,
         id: insp.id,
@@ -476,13 +495,14 @@ export async function resolveDesignPacketForArtifact(input: {
             }
           }
         }
-      } else if (targetKind === "brand") {
-        const found = input.inspirationService.getBrandInspirationItem(targetId);
+      } else if (targetKind === "brand" || targetKind === "dataviz" || targetKind === "slides") {
+        const found = lookupInspirationItemByKind(input.inspirationService, targetKind, targetId);
         if (found) {
+          const thumbUrl = "thumbnailUrl" in found ? found.thumbnailUrl : undefined;
           const bytes = await loadInspirationItemImageBytes(input.inspirationService, {
-            kind: "brand",
+            kind: targetKind,
             id: found.id,
-            thumbnailUrl: found.thumbnailUrl,
+            thumbnailUrl: thumbUrl,
           });
           if (bytes) {
             const mime = detectImageMimeType(bytes);
@@ -491,7 +511,7 @@ export async function resolveDesignPacketForArtifact(input: {
                 referenceImages,
                 seenImageKeys,
                 {
-                  name: `brandref-${found.id.slice(0, 12)}.${extForImageMime(mime)}`,
+                  name: `${targetKind}ref-${found.id.slice(0, 12)}.${extForImageMime(mime)}`,
                   mimeType: mime,
                   data: bytes,
                 },

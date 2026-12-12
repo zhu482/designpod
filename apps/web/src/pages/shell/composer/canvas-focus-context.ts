@@ -10,6 +10,10 @@ export interface FocusedCanvasCard {
   readonly filePath?: string | undefined;
   readonly previewUrl?: string | undefined;
   readonly textExcerpt?: string | undefined;
+  readonly figmaSnapshotDir?: string | undefined;
+  readonly figmaDesignSystemPath?: string | undefined;
+  readonly figmaContextPath?: string | undefined;
+  readonly figmaThumbnailPath?: string | undefined;
 }
 
 export function canvasCardKindLabel(kind: string): string {
@@ -139,6 +143,22 @@ export function parseFocusedCanvasCards(rawNodes: unknown): FocusedCanvasCard[] 
       typeof rec.textExcerpt === "string" && rec.textExcerpt.trim()
         ? rec.textExcerpt.trim()
         : undefined;
+    const figmaSnapshotDir =
+      typeof rec.figmaSnapshotDir === "string" && rec.figmaSnapshotDir.trim()
+        ? rec.figmaSnapshotDir.trim()
+        : undefined;
+    const figmaDesignSystemPath =
+      typeof rec.figmaDesignSystemPath === "string" && rec.figmaDesignSystemPath.trim()
+        ? rec.figmaDesignSystemPath.trim()
+        : undefined;
+    const figmaContextPath =
+      typeof rec.figmaContextPath === "string" && rec.figmaContextPath.trim()
+        ? rec.figmaContextPath.trim()
+        : undefined;
+    const figmaThumbnailPath =
+      typeof rec.figmaThumbnailPath === "string" && rec.figmaThumbnailPath.trim()
+        ? rec.figmaThumbnailPath.trim()
+        : undefined;
 
     result.push({
       id,
@@ -149,6 +169,10 @@ export function parseFocusedCanvasCards(rawNodes: unknown): FocusedCanvasCard[] 
       ...(filePath ? { filePath } : {}),
       ...(previewUrl ? { previewUrl } : {}),
       ...(textExcerpt ? { textExcerpt } : {}),
+      ...(figmaSnapshotDir ? { figmaSnapshotDir } : {}),
+      ...(figmaDesignSystemPath ? { figmaDesignSystemPath } : {}),
+      ...(figmaContextPath ? { figmaContextPath } : {}),
+      ...(figmaThumbnailPath ? { figmaThumbnailPath } : {}),
     });
   }
 
@@ -182,6 +206,22 @@ export function buildFocusedCanvasCardsContext(cards: readonly FocusedCanvasCard
           `（重要：用户当前在画布上聚焦了这张浏览器卡片。当用户要求在此浏览器中搜索、浏览、点击、填表或找图时，必须亲自操作这张卡片：先调用 loom_browser_snapshot(node_id="${card.id}", session_id="${sessionId}") 查看当前可交互元素 @eN，再用 loom_browser_act(click/fill/press/scroll, node_id="${card.id}", session_id="${sessionId}") 在页面内真实点击与输入，最后用 loom_browser_collect 采集回画布。不要绕开浏览器改用 web_search/web_fetch，也不要另开第二张浏览器卡片。）`,
         ].join("\n"),
       );
+      continue;
+    }
+
+    if (card.figmaSnapshotDir) {
+      const dsPath = card.figmaDesignSystemPath || `${card.figmaSnapshotDir}/DESIGN.md`;
+      const ctxPath = card.figmaContextPath || `${card.figmaSnapshotDir}/DESIGN-context.md`;
+      const tokensPath = `${card.figmaSnapshotDir}/tokens.json`;
+      const treePath = `${card.figmaSnapshotDir}/tree.json`;
+      const figmaLines = [
+        `[Focused Figma Design Card: ${card.title} | node_id: ${card.id} | snapshot: ${card.figmaSnapshotDir}/]`,
+        `Authoritative Figma files: DESIGN.md=${dsPath}, context=${ctxPath}, tokens=${tokensPath}, tree=${treePath}${
+          card.figmaThumbnailPath ? `, preview_image=${card.figmaThumbnailPath}` : ""
+        }.`,
+        "Guidance: Read DESIGN.md and DESIGN-context.md (plus tree.json / tokens.json when exact copy, hierarchy, or AutoLayout metrics matter) to continue, modify, or expand this Figma design into clean responsive HTML/CSS or slides. Do NOT read or dump raw SVG markup from preview.html.",
+      ];
+      blocks.push(figmaLines.join("\n"));
       continue;
     }
 

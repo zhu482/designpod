@@ -13,7 +13,10 @@ const manifest = {
   repository,
   engines,
   publishConfig,
-  bin: { odb: bin.odb.replace("./dist/", "./") },
+  bin: {
+    designpod: bin.designpod.replace("./dist/", "./"),
+    odb: bin.odb.replace("./dist/", "./"),
+  },
   files: ["odb.js"],
 };
 writeFileSync(

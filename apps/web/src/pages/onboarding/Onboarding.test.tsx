@@ -13,6 +13,8 @@ let account = deferred<unknown>();
 
 vi.mock("../../lib/query/rpc", () => ({
   selectedSpaceId: () => null,
+  createSpaceRpc: () => ({}),
+  rpcForSpace: () => ({}),
   rpc: {
     onboarding: { firstBot: vi.fn() },
     me: vi.fn(() => {
@@ -104,6 +106,68 @@ vi.mock("../../lib/loom/loom-api-client", async (importActual) => {
       startAction: vi.fn(),
       getJob: vi.fn(),
       cancelJob: vi.fn(),
+    },
+    loomAppClisApi: {
+      listStatus: vi.fn(async () => [
+        {
+          id: "feishu",
+          name: "Feishu",
+          binary: "lark-cli",
+          authMode: "browser_login",
+          installed: false,
+          authenticated: false,
+          accountLabel: null,
+          version: null,
+          configuredAt: null,
+          tokenHelpUrl: null,
+          busy: false,
+          lastError: null,
+        },
+        {
+          id: "dingtalk",
+          name: "DingTalk",
+          binary: "dws",
+          authMode: "browser_login",
+          installed: false,
+          authenticated: false,
+          accountLabel: null,
+          version: null,
+          configuredAt: null,
+          tokenHelpUrl: null,
+          busy: false,
+          lastError: null,
+        },
+      ]),
+      install: vi.fn(),
+      login: vi.fn(async () => ({
+        status: {
+          id: "feishu",
+          name: "Feishu",
+          binary: "lark-cli",
+          authMode: "browser_login",
+          installed: true,
+          authenticated: true,
+          accountLabel: "Zhang San",
+          version: "1.0.0",
+          configuredAt: new Date().toISOString(),
+          tokenHelpUrl: null,
+          busy: false,
+          lastError: null,
+        },
+        pending: false,
+      })),
+      configureToken: vi.fn(),
+      completeChatConnect: vi.fn(),
+      disconnect: vi.fn(),
+    },
+    loomFigmaApi: {
+      tokenStatus: vi.fn(async () => ({ configured: false })),
+      saveToken: vi.fn(async () => ({
+        configured: true,
+        origin: "user",
+        accountLabel: "Li Si (li@example.com)",
+        maskedToken: "figd_••••1234",
+      })),
     },
   };
 });
@@ -416,8 +480,91 @@ it("lets a new local user skip both model setup and permissions to enter the app
     (btn) => btn.textContent?.trim() === "Skip",
   )!;
   await act(async () => skipPermission.click());
+  expect(pathname).toBe("/onboarding/apps");
+  expect(document.querySelector("h1")?.textContent).toBe("Connect your team workspace");
+
+  const skipApps = [...document.querySelectorAll("button")].find(
+    (btn) => btn.textContent?.trim() === "Skip",
+  )!;
+  await act(async () => skipApps.click());
   expect(rpc.onboarding.firstBot).toHaveBeenCalled();
   expect(pathname).toBe("/app/chief-skip");
+});
+
+it("lets a user sign in to Feishu on the optional apps onboarding step", async () => {
+  vi.mocked(rpc.onboarding.firstBot).mockResolvedValue({ botId: "chief-feishu" });
+  const root = mountRoot();
+  let pathname = "";
+  function Location() {
+    pathname = useLocation().pathname;
+    return null;
+  }
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={["/onboarding/apps"]}>
+        <Location />
+        <Routes>
+          <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+          <Route path="/app/:botId?" element={null} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  );
+  await act(async () =>
+    account.resolve({ needsModel: false, needsSignupSurvey: false, billingEnabled: false }),
+  );
+  const feishuCard = document.querySelector('[data-testid="onboarding-app-card-feishu"]')!;
+  expect(feishuCard).not.toBeNull();
+  const signInBtn = feishuCard.querySelector("button")!;
+  await act(async () => signInBtn.click());
+  expect(feishuCard.textContent).toContain("Zhang San");
+  const enterBtn = [...document.querySelectorAll("button")].find((btn) =>
+    btn.textContent?.includes("Enter workspace"),
+  )!;
+  await act(async () => enterBtn.click());
+  expect(pathname).toBe("/app/chief-feishu");
+});
+
+it("connects Figma in place on the apps onboarding step", async () => {
+  const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+  const { loomFigmaApi } = await import("../../lib/loom/loom-api-client");
+  const client = new QueryClient();
+  const root = mountRoot();
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/onboarding/apps"]}>
+          <Routes>
+            <Route path="/onboarding/:step?" element={<OnboardingPage />} />
+            <Route path="/app/:botId?" element={null} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    ),
+  );
+  await act(async () =>
+    account.resolve({ needsModel: false, needsSignupSurvey: false, billingEnabled: false }),
+  );
+  const figmaCard = document.querySelector('[data-testid="onboarding-app-card-figma"]')!;
+  expect(figmaCard).not.toBeNull();
+  expect(figmaCard.textContent).toContain("Not connected");
+  await act(async () => figmaCard.querySelector("button")!.click());
+  expect(document.querySelector('[data-testid="figma-token-setup-dialog"]')).not.toBeNull();
+  const input = document.querySelector<HTMLInputElement>('[data-testid="figma-token-input"]')!;
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(input, "figd_onboarding_token_1234567890");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>('[data-testid="figma-token-save"]')!.click();
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10);
+  });
+  expect(loomFigmaApi.saveToken).toHaveBeenCalledWith("figd_onboarding_token_1234567890");
+  expect(document.querySelector('[data-testid="figma-token-setup-dialog"]')).toBeNull();
+  expect(figmaCard.textContent).toContain("Li Si (li@example.com)");
 });
 
 it("wires real CLI selection (saveConfig + setRole), first-click subscription OAuth, and API connect", async () => {
@@ -672,6 +819,11 @@ it("allows switching between subscription OAuth providers without locking up and
   await act(async () => authAllBtn.click());
   expect(openScreen).toHaveBeenCalledTimes(2);
   expect(openAcc).toHaveBeenCalledTimes(2);
+  expect(pathname).toBe("/onboarding/apps");
+  const skipAppsBtn = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+    b.textContent?.includes("Skip for now"),
+  )!;
+  await act(async () => skipAppsBtn.click());
   expect(pathname).toBe("/app/chief-auth");
 
   delete window.odbDesktop;
@@ -813,7 +965,9 @@ it("supports local CLI search and direct download with live progress bar (never 
   expect(document.querySelector('[data-testid="onboarding-cli-card-gemini-cli"]')).toBeNull();
 
   // 1. Search filters local CLI list live
-  const searchInput = document.querySelector<HTMLInputElement>('input[aria-label="Search local CLIs"]')!;
+  const searchInput = document.querySelector<HTMLInputElement>(
+    'input[aria-label="Search local CLIs"]',
+  )!;
   expect(searchInput).not.toBeNull();
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(

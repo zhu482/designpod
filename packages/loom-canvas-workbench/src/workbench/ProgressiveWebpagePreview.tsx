@@ -104,7 +104,7 @@ export function ProgressiveWebpagePreview({
         doc.documentElement?.scrollHeight ?? 0,
         DEFAULT_WEB_DESIGN_HEIGHT,
       );
-      const clamped = Math.min(Math.max(DEFAULT_WEB_DESIGN_HEIGHT, Math.round(bodyH)), 7200);
+      const clamped = Math.min(Math.max(DEFAULT_WEB_DESIGN_HEIGHT, Math.round(bodyH)), 16000);
       setWebHeight((prev) => (Math.abs(prev - clamped) <= 16 ? prev : clamped));
       heightCbRef.current?.(clamped);
     } catch {

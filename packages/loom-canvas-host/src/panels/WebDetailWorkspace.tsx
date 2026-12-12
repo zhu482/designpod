@@ -1,5 +1,7 @@
-import { Eye, Monitor, PanelLeft, PanelRight, Smartphone, Tablet } from "lucide-react";
+import { Check, Eye, Monitor, PanelLeft, PanelRight, Smartphone, Tablet } from "lucide-react";
 import React from "react";
+import { copyWebpageToFigmaClipboard } from "../figma-export";
+import { buildLoomFileUrl } from "../ipc-transport";
 import { isZhLocale, pickLocaleText } from "../locale-utils";
 import type {
   LoomWebEditorHandle,
@@ -139,6 +141,41 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
   const [saveState, setSaveState] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
   const [editorPainted, setEditorPainted] = React.useState(false);
   const [editorUi, setEditorUi] = React.useState<LoomWebEditorUiState>(DEFAULT_WEB_UI_STATE);
+  const [figmaCopying, setFigmaCopying] = React.useState(false);
+  const [figmaCopied, setFigmaCopied] = React.useState(false);
+
+  const handleCopyDetailToFigma = React.useCallback(async () => {
+    if (figmaCopying) return;
+    setFigmaCopying(true);
+    try {
+      await handleRef.current?.flushSave();
+      const vpWidth = editorUi.viewport === "390" ? 390 : editorUi.viewport === "768" ? 768 : 1440;
+      const previewUrl = buildLoomFileUrl(props.agentId, props.filePath, props.serverId);
+      const html = latestEditorHtmlRef.current || props.initialHtml;
+      await copyWebpageToFigmaClipboard({
+        title: props.fileName || "Webpage",
+        viewportWidth: vpWidth,
+        previewUrl,
+        html,
+      });
+      setFigmaCopied(true);
+    } catch (error) {
+      const fallbackMsg = isEn ? "Failed to copy webpage to Figma" : "复制到 Figma 失败，请重试";
+      const msg = error instanceof Error && error.message ? error.message : fallbackMsg;
+      propsRef.current.toast?.error?.(msg);
+    } finally {
+      setFigmaCopying(false);
+    }
+  }, [
+    editorUi.viewport,
+    figmaCopying,
+    isEn,
+    props.agentId,
+    props.fileName,
+    props.filePath,
+    props.initialHtml,
+    props.serverId,
+  ]);
 
   const rawMode = props.rawMode ?? false;
 
@@ -443,6 +480,45 @@ export function LoomWebDetailWorkspace(props: LoomWebDetailWorkspaceProps) {
             >
               <Eye size={13} aria-hidden="true" />
               <span className="loom-web-vp-label">{isEn ? "Preview" : "预览"}</span>
+            </button>
+            <span className="loom-web-header-sep" aria-hidden="true" />
+            <button
+              type="button"
+              className="loom-web-hud-vp"
+              data-testid="detail-copy-to-figma"
+              disabled={figmaCopying}
+              title={
+                isEn
+                  ? "Copy current viewport to Figma (press ⌘V in Figma)"
+                  : "复制当前页面到 Figma（切到 Figma 按 ⌘V 粘贴）"
+              }
+              aria-label={isEn ? "Copy to Figma" : "复制到 Figma"}
+              onClick={() => {
+                void handleCopyDetailToFigma();
+              }}
+            >
+              {figmaCopied ? (
+                <Check size={13} aria-hidden="true" />
+              ) : (
+                <svg
+                  width={13}
+                  height={13}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.85}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z" />
+                  <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z" />
+                  <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z" />
+                  <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z" />
+                  <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z" />
+                </svg>
+              )}
+              <span className="loom-web-vp-label">{isEn ? "Copy to Figma" : "复制到 Figma"}</span>
             </button>
           </div>
         ) : null}

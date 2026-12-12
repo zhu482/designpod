@@ -1,32 +1,45 @@
 "use client";
 
-import { ReadonlyCanvasSurface } from "./workbench/XyFlowCanvas";
-
-import type { ProjectFileCanvasAddOptions } from "@loom/contracts";
-
+import { Button } from "@loom/components";
+import type {
+  LoomFigmaImportResult,
+  ParsedFigmaClipboardPayload,
+  ParsedFigmaShareUrl,
+  ProjectFile,
+  ProjectFileCanvasAddOptions,
+  ProjectFileDragPayload,
+  StoryboardAsset,
+  WorkflowCanvasRun,
+  WorkflowResultArtifact,
+  WorkflowResultInteractionResponse,
+  WorkflowResultSyncDetail,
+} from "@loom/contracts";
 import {
-  workflowGroupRuns,
-  activeWorkflowGroups,
-  dismissedWorkflowNodeIds,
-  workflowRunConnections,
-  arrangeWorkflowMembers,
-  workflowRunGroupId,
-  workflowQuestionNodeId,
-  workflowNodeOwners,
-  reconcileWorkflowGroups,
-  workflowGroupMoves,
-  type WorkflowRunGroupLayout,
-} from "./workbench/workflow-run-group";
-import type { WorkflowCanvasRun } from "@loom/contracts";
-import {
+  canvasArtifactProjection,
   dispatchLoomToast,
   humanizeErrorMessage,
+  PROJECT_FILE_ADD_TO_CANVAS_EVENT,
   PROJECT_LAYOUT,
+  parseProjectFileDragPayload,
   projectLayoutPath,
+  STORYBOARD_ASSETS_STATE_KEY,
+  WORKFLOW_RESULT_SYNC_EVENT,
+  withCanvasResultHistory,
+  workflowResultSupportsSurface,
 } from "@loom/contracts";
-import { storyboardStackStatus } from "./workbench/storyboard-stack-state";
-
-import React from "react";
+import {
+  CREATION_ORIGIN_X,
+  CREATION_ORIGIN_Y,
+  computeCreationZonePlacement,
+  computeDesignSystemShelfPlacement,
+  computeDownwardPushShifts,
+  extractCanvasObstacleBoxes,
+  inferArtifactGroupFromNodeKind,
+  placeBatchCardsInGrid,
+  resolveCanvasCardDefaultSize,
+} from "@loom/contracts/canvas-layout";
+import type { WorkflowEditorConfig } from "@loom/workbench-core";
+import type { Node as FlowNode } from "@xyflow/react";
 import {
   BookOpen,
   Check,
@@ -38,8 +51,8 @@ import {
   Film,
   Folder,
   Grip,
-  Image as LucideImage,
   LayoutGrid,
+  Image as LucideImage,
   Map as LucideMap,
   MessageCircle,
   PanelsTopLeft,
@@ -52,26 +65,72 @@ import {
   Waypoints,
   X,
 } from "lucide-react";
-import { CanvasAddNodeMenu } from "./workbench/CanvasAddNodeMenu";
-import { CanvasWorkflowPicker, WorkflowDockIcon } from "./workbench/CanvasWorkflowPicker";
-import { type CanvasFormCardNode, type CanvasFormWiredInput } from "./workbench/CanvasFormCard";
-import { type CanvasWorkflowFlowInstance } from "./workbench/CanvasWorkflowFlowFrame";
-import { buildSpreadWorkflowFlow } from "./workbench/workflow-to-canvas";
-import { useCanvasWorkflowFlowRuns } from "./workbench/useCanvasWorkflowFlowRuns";
-import { buildWorkflowGraphFromCanvasSelection } from "./workbench/canvas-to-workflow";
-import { useCanvasWorkflowBridge, type CanvasWorkflowSummary } from "./platform/workflow-bridge";
+import React from "react";
+// 回主页要用的路由与图标（画布顶栏的返回入口）
+import type { CanvasWorkflowPendingRequest } from "./CanvasWorkbenchSurface";
+import { IpHand, IpMinus, IpPlus, IpPointer, IpTidy } from "./icons/ip";
 import { localizeDaemonMessage } from "./locales/daemon-messages";
+import { canvasAddNodeChrome } from "./locales/node-catalog";
+import { workbenchShell } from "./locales/workbench-shell";
+import { workbenchShellExtra } from "./locales/workbench-shell-extra";
+import type {
+  AgentTaskDisplay,
+  CanvasArtifactGenerationResult,
+  CanvasTextGenerationResult,
+} from "./platform/agent-bridge";
 import {
-  storyboardVersionAttachments,
-  submitStoryboardVersion,
-} from "./workbench/storyboard-version-generation";
-import { applyCanvasImageReplacement } from "./workbench/canvas-image-replacement";
-import { duplicateCanvasPage } from "./workbench/canvas-page-duplication";
-import { commitCanvasImageEdit } from "./workbench/canvas-image-edit";
+  stageHostChatAttachments,
+  submitAgentTask,
+  tagFileWithCanvasNode,
+} from "./platform/agent-bridge";
 import {
-  resolveImageEditVisualModel,
-  visualModelToNativeMediaModel,
-} from "./workbench/visual-model-routing";
+  getCanvasHostContext,
+  platformFetch,
+  projectApiFetch,
+  projectFetch,
+  projectFileUrl,
+} from "./platform/api-base";
+import type { TextDocumentChange } from "./platform/artifact-bridge";
+import {
+  useCanvasFlush,
+  useCanvasHistory,
+  useCanvasSnapshot,
+  useCanvasState,
+} from "./platform/canvas-compat";
+import { emitLoomCanvasEvent, onLoomCanvasEvent } from "./platform/canvas-event-bus";
+import { uploadCanvasAttachment } from "./platform/canvas-file-upload";
+import { getCanvasActiveLocale, useCanvasLocale } from "./platform/canvas-locale";
+import { notifyCanvasToast } from "./platform/canvas-toast";
+import { ClipEditorHostContext } from "./platform/clip-editor-host";
+import {
+  getCanvasMediaSnapshot,
+  refreshCanvasMediaCatalog,
+  useCanvasMediaCatalog,
+} from "./platform/media-catalog";
+import { useCanvasMediaSubmission } from "./platform/media-submission";
+import { canvasObjectReference, registerCanvasObjects } from "./platform/object-bridge";
+import { requireCanvasPopoverRenderer, useCanvasUiHost } from "./platform/ui-host";
+import type { CanvasWorkflowSummary } from "./platform/workflow-bridge";
+import { useCanvasWorkflowBridge } from "./platform/workflow-bridge";
+import { Icon } from "./ui/Icon";
+import { buildAnnotationRegenerateTarget } from "./workbench/annotation-regenerate";
+import type { BasicCanvasNodeData } from "./workbench/BasicCanvasNode";
+import { BROWSER_CARD_DEFAULT_WIDTH } from "./workbench/BrowserCanvasNode";
+import { CanvasAddNodeMenu } from "./workbench/CanvasAddNodeMenu";
+import type { CanvasFormCardNode, CanvasFormWiredInput } from "./workbench/CanvasFormCard";
+import type { CanvasWorkflowFlowInstance } from "./workbench/CanvasWorkflowFlowFrame";
+import { CanvasWorkflowPicker, WorkflowDockIcon } from "./workbench/CanvasWorkflowPicker";
+import { ClipCanvasNode } from "./workbench/ClipCanvasNode";
+import type { CanvasArtifactLaunchRequest } from "./workbench/canvas-artifact";
+import { isCanvasArtifactFile, projectFileArtifactDescriptor } from "./workbench/canvas-artifact";
+import type { CanvasChildPlacementScene } from "./workbench/canvas-child-placement";
+import {
+  collectVisibleCanvasObstacles,
+  placeChildCardBesideParent,
+  resolveVisibleParentAnchor,
+} from "./workbench/canvas-child-placement";
+import type { CanvasClipboardSnapshot } from "./workbench/canvas-clipboard";
+import { materializeCanvasClipboardPaste } from "./workbench/canvas-clipboard";
 import {
   clearCutoutLinksOnRemove,
   failCanvasCutout,
@@ -80,120 +139,7 @@ import {
   stageCanvasCutout,
   submitCanvasCutout,
 } from "./workbench/canvas-cutout-submission";
-import { canvasArtifactProjection, withCanvasResultHistory } from "@loom/contracts";
-import {
-  fitGroupBounds,
-  groupCandidateReason,
-  planGroupGeometry,
-  planGroupDissolve,
-  type GroupMemberGeometry,
-} from "./workbench/canvas-group-operations";
-import {
-  addOrganizationMembers,
-  removeOrganizationMembers,
-  createOrganizationGroup,
-  organizationMembers,
-  organizationMove,
-  moveRelativeGroupMembers,
-  type OrganizationGroup,
-  type OrganizationGroupColor,
-} from "./workbench/canvas-organization-groups";
-import { computeAlignedNodePositions } from "./workbench/canvas-power-ops";
-import { snapshotImageGroupReferences } from "./workbench/canvas-group-reference";
-import { STORYBOARD_ASSETS_STATE_KEY, type StoryboardAsset } from "@loom/contracts";
-import {
-  assetsForStoryboard,
-  snapshotStoryboard,
-  storyboardAssetPrompt,
-  storyboardAssetImageRatio,
-  storyboardAssetGenerationAttachments,
-  isolateStoryboardAssets,
-  reconcileStoryboardAssetImages,
-  setStoryboardAssetAssociation,
-  storyboardShotReferences,
-  storyboardReferenceContext,
-  storyboardReferenceImage,
-  storyboardReferenceImageLabels,
-} from "./workbench/storyboard-assets";
-import { storyboardGroupId } from "./workbench/StoryboardAssetGroupNode";
-import {
-  commitGalleryPositions,
-  layoutStoryboardGalleries,
-  storyboardGroupChainEdges,
-  storyboardRelationGalleryLinks,
-  visibleStoryboardEdges,
-} from "./workbench/storyboard-gallery";
-import { useStoryboardRelations } from "./workbench/useStoryboardRelations";
-import {
-  selectedStoryboardShotImage,
-  storyboardFrame,
-  patchStoryboardFrame,
-  storyboardVideoFrames,
-} from "./workbench/storyboard-shot-images";
-import { StoryboardRelationOverlay } from "./workbench/StoryboardRelationOverlay";
-import type { Node as FlowNode } from "@xyflow/react";
-import { ClipEditorHostContext } from "./platform/clip-editor-host";
-import { ClipCanvasNode } from "./workbench/ClipCanvasNode";
-import {
-  appendClip,
-  CLIP_DEFAULT_IMAGE_DURATION,
-  CLIP_DEFAULT_MEDIA_DURATION,
-  createEmptyClipTimeline,
-} from "./workbench/clip-timeline";
-import type { BasicCanvasNodeData } from "./workbench/BasicCanvasNode";
-import { isCanvasElementVisible } from "./workbench/canvas-shortcuts";
-import { Button } from "@loom/components";
-import type {
-  ProjectFile,
-  ProjectFileDragPayload,
-  WorkflowResultArtifact,
-  WorkflowResultInteractionResponse,
-  WorkflowResultSyncDetail,
-} from "@loom/contracts";
-import {
-  WORKFLOW_RESULT_SYNC_EVENT,
-  PROJECT_FILE_ADD_TO_CANVAS_EVENT,
-  parseProjectFileDragPayload,
-  workflowResultSupportsSurface,
-} from "@loom/contracts";
-import {
-  computeDesignSystemShelfPlacement,
-  computeDownwardPushShifts,
-  extractCanvasObstacleBoxes,
-  placeBatchCardsInGrid,
-  resolveCanvasCardDefaultSize,
-} from "@loom/contracts/canvas-layout";
-import {
-  getCanvasHostContext,
-  projectApiFetch,
-  platformFetch,
-  projectFetch,
-  projectFileUrl,
-} from "./platform/api-base";
-import {
-  submitAgentTask,
-  stageHostChatAttachments,
-  tagFileWithCanvasNode,
-  type AgentTaskDisplay,
-  type CanvasArtifactGenerationResult,
-  type CanvasTextGenerationResult,
-} from "./platform/agent-bridge";
-import {
-  useCanvasHistory,
-  useCanvasState,
-  useCanvasFlush,
-  useCanvasSnapshot,
-} from "./platform/canvas-compat";
-import { emitLoomCanvasEvent, onLoomCanvasEvent } from "./platform/canvas-event-bus";
-import { notifyCanvasToast } from "./platform/canvas-toast";
-import { useCanvasMediaSubmission } from "./platform/media-submission";
-import {
-  getCanvasMediaSnapshot,
-  refreshCanvasMediaCatalog,
-  useCanvasMediaCatalog,
-} from "./platform/media-catalog";
-import { resolveVisualModelSelection } from "./workbench/visual-model-routing";
-import { uploadCanvasAttachment } from "./platform/canvas-file-upload";
+import { isDataFlowCanvasEdge } from "./workbench/canvas-edge-rules";
 import {
   classifyImportableFile,
   extractMarkdownFromBytes,
@@ -201,32 +147,18 @@ import {
   isWordDocumentFile,
   parseSpreadsheetBytes,
 } from "./workbench/canvas-file-import";
-import { HTML_PAGE_CARD_SIZE } from "./workbench/visual-node-size";
-import { BROWSER_CARD_DEFAULT_WIDTH } from "./workbench/BrowserCanvasNode";
+import { placeNewStoryboardBranch } from "./workbench/canvas-flow-layout";
+import type { GroupMemberGeometry } from "./workbench/canvas-group-operations";
 import {
-  DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT,
-  DESIGN_SYSTEM_CARD_DEFAULT_WIDTH,
-  type DesignSystemCardSnapshot,
-} from "./workbench/DesignSystemCanvasNode";
-import { requireCanvasPopoverRenderer, useCanvasUiHost } from "./platform/ui-host";
-import {
-  type CanvasClipboardSnapshot,
-  materializeCanvasClipboardPaste,
-} from "./workbench/canvas-clipboard";
-import { applyCanvasTextGenerationResults } from "./workbench/canvas-text-generation";
-import {
-  applyCanvasTextDocumentChange,
-  canvasTextDocumentPath,
-  canvasTextPatchWithCopyOnWrite,
-  normalizeCanvasProjectFilePath,
-  shareCanvasTextForDuplicate,
-} from "./workbench/model/canvas-text-files";
-import { registerCanvasObjects, canvasObjectReference } from "./platform/object-bridge";
-import {
-  isCanvasArtifactFile,
-  projectFileArtifactDescriptor,
-  type CanvasArtifactLaunchRequest,
-} from "./workbench/canvas-artifact";
+  fitGroupBounds,
+  groupCandidateReason,
+  planGroupDissolve,
+  planGroupGeometry,
+} from "./workbench/canvas-group-operations";
+import { snapshotImageGroupReferences } from "./workbench/canvas-group-reference";
+import { commitCanvasImageEdit } from "./workbench/canvas-image-edit";
+import { applyCanvasImageReplacement } from "./workbench/canvas-image-replacement";
+import type { CanvasLinkedAttachment } from "./workbench/canvas-linked-attachments";
 import {
   applyAttachmentOrder,
   classifyCanvasAttachmentMedia,
@@ -236,113 +168,66 @@ import {
   resolveCanvasSourceAttachments,
   sameLinkedAttachments,
   summarizeEdgePayload,
-  type CanvasLinkedAttachment,
 } from "./workbench/canvas-linked-attachments";
-import { isDataFlowCanvasEdge } from "./workbench/canvas-edge-rules";
+import type {
+  CanvasNodeCreationKind,
+  CanvasNodeCreationRequest,
+} from "./workbench/canvas-node-catalog";
+import { canvasNodeDefaultTitle } from "./workbench/canvas-node-catalog";
+import type {
+  OrganizationGroup,
+  OrganizationGroupColor,
+} from "./workbench/canvas-organization-groups";
+import {
+  addOrganizationMembers,
+  createOrganizationGroup,
+  findEmptiedOrganizationGroupIds,
+  moveRelativeGroupMembers,
+  organizationMembers,
+  organizationMove,
+  removeOrganizationMembers,
+} from "./workbench/canvas-organization-groups";
+import { duplicateCanvasPage } from "./workbench/canvas-page-duplication";
+import { computeAlignedNodePositions } from "./workbench/canvas-power-ops";
+import { isCanvasElementVisible } from "./workbench/canvas-shortcuts";
+import { applyCanvasTextGenerationResults } from "./workbench/canvas-text-generation";
+import { buildWorkflowGraphFromCanvasSelection } from "./workbench/canvas-to-workflow";
+import {
+  appendClip,
+  CLIP_DEFAULT_IMAGE_DURATION,
+  CLIP_DEFAULT_MEDIA_DURATION,
+  createEmptyClipTimeline,
+} from "./workbench/clip-timeline";
 import {
   inheritConnectedVisualDraftSettings,
   resolveConnectedVisualSourceDraft,
 } from "./workbench/connected-visual-draft";
-import { embedLegacyPrimaryImages } from "./workbench/image-primary-state";
-import { recoverNativeImageOutput } from "./workbench/native-media-recovery";
-import { IpHand, IpMinus, IpPlus, IpPointer, IpTidy } from "./icons/ip";
-import { Icon } from "./ui/Icon";
+import type { DesignSystemCardSnapshot } from "./workbench/DesignSystemCanvasNode";
 import {
-  XyFlowCanvas,
-  buildCardNode,
-  buildWorkflowPendingNode,
-  buildWorkflowStageNode,
-  buildImageGroupNode,
-  buildImageNode,
-  buildBasicCanvasNode,
-  STORYBOARD_CARD_DEFAULT_HEIGHT,
-  STORYBOARD_CARD_DEFAULT_WIDTH,
-  STORYBOARD_SOURCE_EXAMPLE,
-  TEXT_CARD_DEFAULT_HEIGHT,
-  TEXT_CARD_DEFAULT_WIDTH,
-  createCanvasArtifactNode,
-  creativeNodeId,
-  topicNodeId,
-  productNodeId,
-  workflowStageNodeId,
-  workflowResultItemHandleId,
-  articleNodeId,
-  evaluationNodeId,
-  imageFileUrl,
-  getImageDisplaySize,
-  layoutGroupMembers,
-  type CanvasEdge,
-  type CanvasInstance,
-  type CanvasViewport,
-  type CanvasLayoutPosition,
-  type CanvasInteractionMode,
-  type CanvasBasicNode,
-  type CanvasBasicNodeKind,
-  type FlowCanvasApi,
-  type ImageGroup,
-  type InstanceKind,
-  type WorkbenchImage,
-  type WorkbenchPromptCard,
-  type ContinueGenerateParams,
-  type ImageConnectedNodeKind,
-  type ImageConnectedNodeOrigin,
-  type WorkflowStageInteraction,
-} from "./workbench/XyFlowCanvas";
-import { findStoryboardPairPlacement } from "./workbench/storyboard-pair-placement";
-import type { WorkflowEditorConfig } from "@loom/workbench-core";
-import { buildAnnotationRegenerateTarget } from "./workbench/annotation-regenerate";
-import { getVideoFrameSize } from "./workbench/video-frame-size";
+  DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT,
+  DESIGN_SYSTEM_CARD_DEFAULT_WIDTH,
+} from "./workbench/DesignSystemCanvasNode";
 import {
-  WORKFLOW_RESULT_FALLBACK_ORIGIN,
-  resolveWorkflowBranchPosition,
-  resolveWorkflowResultPositions,
-  type WorkflowResultPosition,
-} from "./workbench/workflow-result-layout";
-import { materializedWorkflowArtifactLineage } from "./workbench/workflow-artifact-lineage";
+  buildFigmaCardLocalAttachments,
+  buildFigmaSourceFromResult,
+  computeFigmaCardSize,
+} from "./workbench/figma-canvas-card";
 import {
-  isCardInsideViewportBounds,
-  placeCardInViewport,
-} from "./workbench/viewport-card-placement";
-import {
-  collectVisibleCanvasObstacles,
-  placeChildCardBesideParent,
-  resolveVisibleParentAnchor,
-  type CanvasChildPlacementScene,
-} from "./workbench/canvas-child-placement";
+  rememberPendingFigmaUrlPaste,
+  takeReadyFigmaUrlPaste,
+} from "./workbench/figma-url-pending";
+import type {
+  CanvasReferenceResource,
+  ReferenceUploadFiles,
+} from "./workbench/ImageReferenceResourcePicker";
+import type { CanvasImageGenerationLaunchRequest } from "./workbench/image-generation-launch";
 import {
   deriveImageLineage,
   reconcileImageLineageEdges,
   resolveGenerationParent,
   resolveImageGenerationLineage,
 } from "./workbench/image-generation-lineage";
-import type {
-  CanvasReferenceResource,
-  ReferenceUploadFiles,
-} from "./workbench/ImageReferenceResourcePicker";
-// 回主页要用的路由与图标（画布顶栏的返回入口）
-import type { CanvasWorkflowPendingRequest } from "./CanvasWorkbenchSurface";
-import type { TextDocumentChange } from "./platform/artifact-bridge";
-import type { CanvasImageGenerationLaunchRequest } from "./workbench/image-generation-launch";
-import { cloneStoryboardPlan, parseSavedStoryboardPlan } from "./workbench/storyboard-card";
-import {
-  prepareReportStoryboards,
-  submitReportStoryboards,
-  isPendingReportStoryboard,
-} from "./workbench/report-storyboard-handoff";
-import { placeNewStoryboardBranch } from "./workbench/canvas-flow-layout";
-import {
-  createPresentationGenerationTask,
-  type CanvasPresentationGenerationLaunchRequest,
-} from "./workbench/presentation-generation-launch";
-import {
-  canvasNodeDefaultTitle,
-  type CanvasNodeCreationKind,
-  type CanvasNodeCreationRequest,
-} from "./workbench/canvas-node-catalog";
-import { getCanvasActiveLocale, useCanvasLocale } from "./platform/canvas-locale";
-import { canvasAddNodeChrome } from "./locales/node-catalog";
-import { workbenchShell } from "./locales/workbench-shell";
-import { workbenchShellExtra } from "./locales/workbench-shell-extra";
+import { embedLegacyPrimaryImages } from "./workbench/image-primary-state";
 import type {
   ActiveImageTask,
   TaskAttachment,
@@ -352,6 +237,18 @@ import type {
   VisualModel,
   VisualResolution,
 } from "./workbench/model/canvas-domain";
+import {
+  applyCanvasTextDocumentChange,
+  canvasTextDocumentPath,
+  canvasTextPatchWithCopyOnWrite,
+  normalizeCanvasProjectFilePath,
+  shareCanvasTextForDuplicate,
+} from "./workbench/model/canvas-text-files";
+import type {
+  ImageTask,
+  NativeMediaTask,
+  PendingWorkflowGeneration,
+} from "./workbench/model/workbench-model";
 import {
   backendStyleId,
   deliveryPendingHasMaterialized,
@@ -363,10 +260,129 @@ import {
   workflowInitialPendingNodeId,
   workflowPendingArtifactPosition,
   workflowRegenerationPendingNodeId,
-  type ImageTask,
-  type NativeMediaTask,
-  type PendingWorkflowGeneration,
 } from "./workbench/model/workbench-model";
+import { recoverNativeImageOutput } from "./workbench/native-media-recovery";
+import type { CanvasPresentationGenerationLaunchRequest } from "./workbench/presentation-generation-launch";
+import { createPresentationGenerationTask } from "./workbench/presentation-generation-launch";
+import {
+  isPendingReportStoryboard,
+  prepareReportStoryboards,
+  submitReportStoryboards,
+} from "./workbench/report-storyboard-handoff";
+import { storyboardGroupId } from "./workbench/StoryboardAssetGroupNode";
+import { StoryboardRelationOverlay } from "./workbench/StoryboardRelationOverlay";
+import {
+  assetsForStoryboard,
+  isolateStoryboardAssets,
+  reconcileStoryboardAssetImages,
+  setStoryboardAssetAssociation,
+  snapshotStoryboard,
+  storyboardAssetGenerationAttachments,
+  storyboardAssetImageRatio,
+  storyboardAssetPrompt,
+  storyboardReferenceContext,
+  storyboardReferenceImage,
+  storyboardReferenceImageLabels,
+  storyboardShotReferences,
+} from "./workbench/storyboard-assets";
+import { cloneStoryboardPlan, parseSavedStoryboardPlan } from "./workbench/storyboard-card";
+import {
+  commitGalleryPositions,
+  layoutStoryboardGalleries,
+  storyboardGroupChainEdges,
+  storyboardRelationGalleryLinks,
+  visibleStoryboardEdges,
+} from "./workbench/storyboard-gallery";
+import { findStoryboardPairPlacement } from "./workbench/storyboard-pair-placement";
+import {
+  patchStoryboardFrame,
+  selectedStoryboardShotImage,
+  storyboardFrame,
+  storyboardVideoFrames,
+} from "./workbench/storyboard-shot-images";
+import { storyboardStackStatus } from "./workbench/storyboard-stack-state";
+import {
+  storyboardVersionAttachments,
+  submitStoryboardVersion,
+} from "./workbench/storyboard-version-generation";
+import { useCanvasWorkflowFlowRuns } from "./workbench/useCanvasWorkflowFlowRuns";
+import { useStoryboardRelations } from "./workbench/useStoryboardRelations";
+import { getVideoFrameSize } from "./workbench/video-frame-size";
+import {
+  isCardInsideViewportBounds,
+  placeCardInViewport,
+} from "./workbench/viewport-card-placement";
+import {
+  resolveImageEditVisualModel,
+  resolveVisualModelSelection,
+  visualModelToNativeMediaModel,
+} from "./workbench/visual-model-routing";
+import { HTML_PAGE_CARD_SIZE } from "./workbench/visual-node-size";
+import { materializedWorkflowArtifactLineage } from "./workbench/workflow-artifact-lineage";
+import type { WorkflowResultPosition } from "./workbench/workflow-result-layout";
+import {
+  resolveWorkflowBranchPosition,
+  resolveWorkflowResultPositions,
+  WORKFLOW_RESULT_FALLBACK_ORIGIN,
+} from "./workbench/workflow-result-layout";
+import type { WorkflowRunGroupLayout } from "./workbench/workflow-run-group";
+import {
+  activeWorkflowGroups,
+  arrangeWorkflowMembers,
+  dismissedWorkflowNodeIds,
+  reconcileWorkflowGroups,
+  workflowGroupMoves,
+  workflowGroupRuns,
+  workflowNodeOwners,
+  workflowQuestionNodeId,
+  workflowRunConnections,
+  workflowRunGroupId,
+} from "./workbench/workflow-run-group";
+import { buildSpreadWorkflowFlow } from "./workbench/workflow-to-canvas";
+import type {
+  CanvasBasicNode,
+  CanvasBasicNodeKind,
+  CanvasEdge,
+  CanvasInstance,
+  CanvasInteractionMode,
+  CanvasLayoutPosition,
+  CanvasViewport,
+  ContinueGenerateParams,
+  FlowCanvasApi,
+  ImageConnectedNodeKind,
+  ImageConnectedNodeOrigin,
+  ImageGroup,
+  InstanceKind,
+  WorkbenchImage,
+  WorkbenchPromptCard,
+  WorkflowStageInteraction,
+} from "./workbench/XyFlowCanvas";
+import {
+  articleNodeId,
+  buildBasicCanvasNode,
+  buildCardNode,
+  buildImageGroupNode,
+  buildImageNode,
+  buildWorkflowPendingNode,
+  buildWorkflowStageNode,
+  createCanvasArtifactNode,
+  creativeNodeId,
+  evaluationNodeId,
+  getImageDisplaySize,
+  imageFileUrl,
+  layoutGroupMembers,
+  productNodeId,
+  ReadonlyCanvasSurface,
+  STORYBOARD_CARD_DEFAULT_HEIGHT,
+  STORYBOARD_CARD_DEFAULT_WIDTH,
+  STORYBOARD_SOURCE_EXAMPLE,
+  TEXT_CARD_DEFAULT_HEIGHT,
+  TEXT_CARD_DEFAULT_WIDTH,
+  topicNodeId,
+  workflowResultItemHandleId,
+  workflowStageNodeId,
+  XyFlowCanvas,
+} from "./workbench/XyFlowCanvas";
 
 // 团队知识库管理台。整页体量不小且不是主路径，懒加载，别拖慢画布首屏。
 
@@ -1000,6 +1016,7 @@ function FlowHome({
             ...(result.status === "succeeded" && result.outputPath
               ? { previewPath: result.outputPath, appliedRequestId: result.binding.requestId }
               : {}),
+            ...(result.detail ? { detail: result.detail } : {}),
             ...(result.error ? { error: result.error } : {}),
           },
         };
@@ -1212,7 +1229,9 @@ function FlowHome({
         node.id === nodeId
           ? {
               ...node,
-              title: detail.title?.trim() || (getCanvasActiveLocale() === "en" ? "Webpage summary" : "网页摘要"),
+              title:
+                detail.title?.trim() ||
+                (getCanvasActiveLocale() === "en" ? "Webpage summary" : "网页摘要"),
               text: detail.text!,
               textEntryMode: "edit",
             }
@@ -1842,7 +1861,10 @@ function FlowHome({
     };
 
     const canHandleCanvasShortcut = (target: EventTarget | null) => {
-      if (target instanceof HTMLElement && target.closest(".rk-loom-detail-pane, .loom-doc-editor-root")) {
+      if (
+        target instanceof HTMLElement &&
+        target.closest(".rk-loom-detail-pane, .loom-doc-editor-root")
+      ) {
         return false;
       }
       if (
@@ -2542,7 +2564,11 @@ function FlowHome({
     return placed;
   }
 
-  function currentViewportPlacementWithVisibility(width: number, height: number) {
+  function currentViewportPlacementWithVisibility(
+    width: number,
+    height: number,
+    options?: { preserveBottomClearance?: boolean },
+  ) {
     const rect = canvasHostRef.current?.getBoundingClientRect();
     if (!rect) return null;
     const padding = 24;
@@ -2556,6 +2582,8 @@ function FlowHome({
       width,
       height,
       occupied,
+      zoneFloor: { minX: CREATION_ORIGIN_X, minY: CREATION_ORIGIN_Y },
+      preserveBottomClearance: options?.preserveBottomClearance,
     });
     return {
       x: pos.x,
@@ -2685,9 +2713,12 @@ function FlowHome({
     const visiblePlacement =
       requestedPosition || shelfPlacement
         ? null
-        : currentViewportPlacementWithVisibility(width, height);
+        : currentViewportPlacementWithVisibility(width, height, {
+            preserveBottomClearance: kind === "page" && artifactFormat !== "presentation",
+          });
     let x = requestedPosition?.x ?? shelfPlacement?.x ?? visiblePlacement?.x ?? world.x - width / 2;
-    let y = requestedPosition?.y ?? shelfPlacement?.y ?? visiblePlacement?.y ?? world.y - height / 2;
+    let y =
+      requestedPosition?.y ?? shelfPlacement?.y ?? visiblePlacement?.y ?? world.y - height / 2;
     if (requestedPosition && collisionDirection !== "none") {
       const obstacles = collectVisibleCanvasObstacles(buildChildPlacementScene());
       const placed = placeChildCardBesideParent({
@@ -2775,6 +2806,459 @@ function FlowHome({
     flowApiRef.current?.activateNode(id);
     return id;
   }
+
+  async function encodeFileToBase64(file: File): Promise<string> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const chunk = 0x8000;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.length)));
+    }
+    return btoa(binary);
+  }
+
+  function extractFigmaTitleHintFromUrl(normalizedUrl: string): string | null {
+    try {
+      const parsed = new URL(normalizedUrl);
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      const rawSlug = parts[2];
+      if (!rawSlug) return null;
+      const decoded = decodeURIComponent(rawSlug).replace(/[-_]+/g, " ").trim();
+      return decoded ? decoded.slice(0, 48) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function createPendingFigmaLoadingCard(
+    flowPosition: { x: number; y: number },
+    title: string,
+    detail: string,
+  ): string {
+    const width = HTML_PAGE_CARD_SIZE.width;
+    const height = HTML_PAGE_CARD_SIZE.height;
+    const origin = {
+      x: Math.round(flowPosition.x - width / 2),
+      y: Math.round(flowPosition.y - height / 2),
+    };
+    const slot =
+      placeBatchCardsInGrid({
+        origin,
+        items: [{ width, height }],
+        obstacles: collectVisibleCanvasObstacles(buildChildPlacementScene()),
+      })[0] ?? origin;
+    const nodeId = `basic-page-figma-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const requestId = `figma-import-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const pendingNode: CanvasBasicNode = {
+      id: nodeId,
+      kind: "page",
+      chatSyncZone: "moodboard",
+      artifactFormat: "html",
+      x: slot.x,
+      y: slot.y,
+      width,
+      height,
+      title,
+      generation: {
+        requestId,
+        status: "running",
+        detail,
+      },
+    };
+    basicNodesRef.current = [...basicNodesRef.current, pendingNode];
+    setBasicNodes(basicNodesRef.current);
+    flowApiRef.current?.activateNode(nodeId);
+    revealCardIfOutOfView(nodeId, true);
+    return nodeId;
+  }
+
+  function removePendingFigmaLoadingCard(pendingId: string | undefined) {
+    if (!pendingId) return;
+    if (!basicNodesRef.current.some((node) => node.id === pendingId)) return;
+    basicNodesRef.current = basicNodesRef.current.filter((node) => node.id !== pendingId);
+    setBasicNodes(basicNodesRef.current);
+  }
+
+  function buildStagedFigmaCanvasEntry(
+    result: LoomFigmaImportResult,
+    flowPosition: { x: number; y: number },
+    preferredNodeId?: string,
+  ):
+    | { kind: "image"; width: number; height: number; node: WorkbenchImage }
+    | { kind: "basic"; width: number; height: number; node: CanvasBasicNode } {
+    const context = getCanvasHostContext();
+    const isZh = canvasLocale !== "en";
+    const attachments = buildFigmaCardLocalAttachments(result, isZh);
+    const figmaSource = buildFigmaSourceFromResult(result);
+
+    if (result.previewHtmlPath) {
+      const { width: cardW, height: cardH } = computeFigmaCardSize(
+        result.frameSize,
+        HTML_PAGE_CARD_SIZE,
+      );
+      const nodeId =
+        preferredNodeId ||
+        `basic-page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const summary = isZh
+        ? `Figma ${result.inventory.frameCount || 1} 画板 · ${result.inventory.nodeCount} 节点`
+        : `Figma ${result.inventory.frameCount || 1} frame(s) · ${result.inventory.nodeCount} nodes`;
+      return {
+        kind: "basic",
+        width: cardW,
+        height: cardH,
+        node: {
+          id: nodeId,
+          kind: "page",
+          chatSyncZone: "moodboard",
+          artifactFormat: "html",
+          x: Math.round(flowPosition.x - cardW / 2),
+          y: Math.round(flowPosition.y - cardH / 2),
+          width: cardW,
+          height: cardH,
+          title: result.label,
+          projectFilePath: result.previewHtmlPath,
+          sourceMime: "text/html; charset=utf-8",
+          figmaSource,
+          localAttachments: attachments,
+          generation: {
+            requestId: `figma-ready-${Date.now().toString(36)}`,
+            status: "succeeded",
+            previewPath: result.previewHtmlPath,
+          },
+          artifact: {
+            id: `project-file:${result.previewHtmlPath}`,
+            projectId: context.projectId,
+            title: result.label,
+            summary,
+            renderer: "html",
+            preview: { artifactFormat: "html" },
+            resource: {
+              kind: "project-file",
+              path: result.previewHtmlPath,
+              mimeType: "text/html; charset=utf-8",
+            },
+            capabilities: ["edit", "export", "download"],
+            status: "ready",
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    }
+
+    if (result.thumbnailPath) {
+      const src = projectFileUrl(result.thumbnailPath, context);
+      const width = 420;
+      const height = 280;
+      return {
+        kind: "image",
+        width,
+        height,
+        node: {
+          id: `img-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          src,
+          path: result.thumbnailPath,
+          name: result.label,
+          x: Math.round(flowPosition.x - width / 2),
+          y: Math.round(flowPosition.y - height / 2),
+          chatSyncZone: "moodboard",
+        },
+      };
+    }
+
+    const nodeId =
+      preferredNodeId ||
+      `basic-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    return {
+      kind: "basic",
+      width: TEXT_CARD_DEFAULT_WIDTH,
+      height: TEXT_CARD_DEFAULT_HEIGHT,
+      node: {
+        id: nodeId,
+        kind: "text",
+        chatSyncZone: "moodboard",
+        x: Math.round(flowPosition.x - TEXT_CARD_DEFAULT_WIDTH / 2),
+        y: Math.round(flowPosition.y - TEXT_CARD_DEFAULT_HEIGHT / 2),
+        width: TEXT_CARD_DEFAULT_WIDTH,
+        height: TEXT_CARD_DEFAULT_HEIGHT,
+        title: `Figma · ${result.label}`,
+        text: result.designSystemMarkdown || result.suggestedPrompt,
+        projectFilePath: result.contextPath,
+        figmaSource,
+        localAttachments: attachments,
+      },
+    };
+  }
+
+  function placeImportedFigmaResultOnCanvas(
+    result: LoomFigmaImportResult,
+    flowPosition: { x: number; y: number },
+    pendingNodeId?: string,
+  ) {
+    const existingPending = pendingNodeId
+      ? basicNodesRef.current.find((node) => node.id === pendingNodeId)
+      : undefined;
+    if (pendingNodeId && !existingPending) {
+      // User manually removed the loading placeholder card before import finished; respect cancellation.
+      return;
+    }
+
+    const stagedEntry = buildStagedFigmaCanvasEntry(
+      result,
+      flowPosition,
+      existingPending ? existingPending.id : undefined,
+    );
+    const slot = existingPending
+      ? { x: existingPending.x, y: existingPending.y }
+      : (placeBatchCardsInGrid({
+          origin: {
+            x: Math.round(flowPosition.x - stagedEntry.width / 2),
+            y: Math.round(flowPosition.y - stagedEntry.height / 2),
+          },
+          items: [{ width: stagedEntry.width, height: stagedEntry.height }],
+          obstacles: collectVisibleCanvasObstacles(buildChildPlacementScene()),
+        })[0] ?? {
+          x: Math.round(flowPosition.x - stagedEntry.width / 2),
+          y: Math.round(flowPosition.y - stagedEntry.height / 2),
+        });
+
+    history.run(() => {
+      if (stagedEntry.kind === "image") {
+        if (existingPending) {
+          basicNodesRef.current = basicNodesRef.current.filter(
+            (node) => node.id !== existingPending.id,
+          );
+          setBasicNodes(basicNodesRef.current);
+        }
+        const nextImg = { ...stagedEntry.node, x: slot.x, y: slot.y };
+        setImages((current) => [...(Array.isArray(current) ? current : []), nextImg]);
+      } else {
+        const nextNode = { ...stagedEntry.node, x: slot.x, y: slot.y };
+        basicNodesRef.current = existingPending
+          ? basicNodesRef.current.map((node) => (node.id === existingPending.id ? nextNode : node))
+          : [...basicNodesRef.current, nextNode];
+        setBasicNodes(basicNodesRef.current);
+      }
+    });
+    flowApiRef.current?.activateNode(stagedEntry.node.id);
+    revealCardIfOutOfView(stagedEntry.node.id, true);
+
+    const isZh = canvasLocale !== "en";
+    if (result.renderMode === "offline-kiwi" && result.fallbackReason) {
+      const reason = result.fallbackReason;
+      const missingContentScope = /file_content:read/i.test(reason);
+      const hint = missingContentScope
+        ? isZh
+          ? "Token 漏勾了 file_content:read 权限，请去 Figma Security 重新勾选 Files → File content: Read-only"
+          : "token is missing file_content:read scope — regenerate in Figma Security with File content: Read-only"
+        : reason.startsWith("not_found:")
+          ? isZh
+            ? "当前 Figma Token 账号下找不到该文件（请确认复制页与已绑定 Figma 账号一致）"
+            : "file not found under your connected Figma account (check that both match)"
+          : reason.startsWith("forbidden:") || reason.startsWith("unauthorized:")
+            ? isZh
+              ? "当前 Figma Token 无权访问该文件（请确认账号一致且勾选了 file_content:read）"
+              : "your Figma token cannot access this file (check account & file_content:read scope)"
+            : reason.startsWith("rate_limited:")
+              ? isZh
+                ? "Figma API 触发限流，已自动本地兜底"
+                : "Figma rate limit reached, used offline fallback"
+              : isZh
+                ? "官方渲染暂不可用，已自动本地兜底"
+                : "official render unavailable, used offline fallback";
+      dispatchLoomToast({
+        tone: "info",
+        message: isZh
+          ? `已用本地解码贴入「${result.label}」（${hint}）`
+          : `Pasted "${result.label}" offline (${hint})`,
+      });
+      return;
+    }
+    const renderTag =
+      result.renderMode === "official-rest-svg"
+        ? isZh
+          ? "官方 100% 渲染"
+          : "official render"
+        : isZh
+          ? "本地解码"
+          : "offline decode";
+    dispatchLoomToast({
+      tone: "success",
+      message: isZh
+        ? `已贴入 Figma「${result.label}」（${renderTag} · ${result.inventory.nodeCount} 节点）`
+        : `Pasted Figma "${result.label}" (${renderTag} · ${result.inventory.nodeCount} nodes)`,
+    });
+  }
+
+  async function handlePasteFigmaClipboard(
+    payload: ParsedFigmaClipboardPayload & { fallbackImageFile?: File },
+    flowPosition: { x: number; y: number },
+  ) {
+    const isZh = canvasLocale !== "en";
+    if (!uiHost?.importFigmaPayload) {
+      dispatchLoomToast({
+        tone: "info",
+        message: isZh
+          ? "当前画布环境未连接 Figma 解析服务，请使用「+ → 导入 Figma」上传 .fig 文件。"
+          : "Figma parser backend is unavailable here. Use '+ → Import Figma' instead.",
+      });
+      return;
+    }
+    const pendingId = createPendingFigmaLoadingCard(
+      flowPosition,
+      isZh ? "Figma 设计稿" : "Figma Design",
+      isZh ? "正在从 Figma 渲染画板…" : "Rendering Figma frame…",
+    );
+    try {
+      dispatchLoomToast({
+        tone: "info",
+        message: isZh ? "正在导入 Figma 画板…" : "Importing Figma frame…",
+      });
+      const fallbackThumbnailBase64 = payload.fallbackImageFile
+        ? await encodeFileToBase64(payload.fallbackImageFile)
+        : undefined;
+      const result = await uiHost.importFigmaPayload({
+        filename: "figma-clipboard.fig",
+        base64: payload.bufferBase64,
+        source: "clipboard",
+        ...(payload.meta ? { clipboardMeta: payload.meta } : {}),
+        ...(fallbackThumbnailBase64 ? { fallbackThumbnailBase64 } : {}),
+      });
+      if (!result) {
+        removePendingFigmaLoadingCard(pendingId);
+        return;
+      }
+      placeImportedFigmaResultOnCanvas(result, flowPosition, pendingId);
+    } catch (error) {
+      removePendingFigmaLoadingCard(pendingId);
+      dispatchLoomToast({
+        tone: "error",
+        message: humanizeErrorMessage(
+          error,
+          isZh ? "Figma 剪贴板解析失败" : "Failed to decode Figma clipboard",
+        ),
+      });
+    }
+  }
+
+  /** Plain reference card for links Figma's REST API cannot render (FigJam, Slides, Make). */
+  function addFigmaLinkCard(parsed: ParsedFigmaShareUrl, flowPosition: { x: number; y: number }) {
+    const isZh = canvasLocale !== "en";
+    const kindNames: Record<ParsedFigmaShareUrl["kind"], string> = isZh
+      ? {
+          design: "设计稿",
+          file: "文件",
+          board: "FigJam 白板",
+          slides: "Slides 演示",
+          proto: "原型",
+          make: "Figma Make",
+        }
+      : {
+          design: "Design",
+          file: "File",
+          board: "FigJam",
+          slides: "Slides",
+          proto: "Prototype",
+          make: "Figma Make",
+        };
+    const title = `Figma · ${kindNames[parsed.kind]}`;
+    const body = [
+      `# ${title}`,
+      "",
+      `- ${isZh ? "链接" : "URL"}: ${parsed.normalizedUrl}`,
+      `- File Key: \`${parsed.fileKey}\``,
+      ...(parsed.nodeId ? [`- Node ID: \`${parsed.nodeId}\``] : []),
+      "",
+      isZh
+        ? "> 提示：可将此卡片连线到右侧「网页 / PPT 卡片」让 AI 按链接参考结构与视觉还原（需启用 Figma MCP）；也可以直接在 Figma 中 `Cmd+C` 选中画板再回到画布 `Cmd+V` 离线秒解。"
+        : "> Tip: Connect this card to a Webpage or PPT card for AI reference (requires Figma MCP), or press `Cmd+C` on any frame in Figma and `Cmd+V` directly onto the canvas.",
+    ].join("\n");
+    const createdId = addPastedTextCard(body, flowPosition);
+    if (createdId) {
+      dispatchLoomToast({
+        tone: "success",
+        message: isZh
+          ? `已创建 ${title} 参考卡（也可直接在 Figma 中 Cmd+C 画板后贴入）`
+          : `Added ${title} link card (or copy frames in Figma and paste directly)`,
+      });
+    }
+  }
+
+  async function handlePasteFigmaUrl(
+    parsed: ParsedFigmaShareUrl,
+    flowPosition: { x: number; y: number },
+  ) {
+    const isZh = canvasLocale !== "en";
+    const renderable =
+      parsed.kind === "design" || parsed.kind === "file" || parsed.kind === "proto";
+    if (!renderable || !uiHost?.importFigmaUrl) {
+      addFigmaLinkCard(parsed, flowPosition);
+      return;
+    }
+    const titleHint =
+      extractFigmaTitleHintFromUrl(parsed.normalizedUrl) ||
+      (isZh ? "Figma 设计稿" : "Figma Design");
+    const pendingId = createPendingFigmaLoadingCard(
+      flowPosition,
+      titleHint,
+      isZh ? "正在从 Figma 官方渲染设计稿…" : "Rendering design from Figma…",
+    );
+    try {
+      dispatchLoomToast({
+        tone: "info",
+        message: isZh ? "正在通过 Figma 官方渲染导入链接…" : "Importing Figma link…",
+      });
+      const result = await uiHost.importFigmaUrl({ url: parsed.normalizedUrl });
+      if (!result) {
+        removePendingFigmaLoadingCard(pendingId);
+        return;
+      }
+      if ("tokenRequired" in result) {
+        removePendingFigmaLoadingCard(pendingId);
+        // Settings > Figma opens with the token dialog; once connected this paste resumes.
+        rememberPendingFigmaUrlPaste(parsed, flowPosition);
+        dispatchLoomToast({
+          tone: "info",
+          message:
+            result.reason === "rejected"
+              ? isZh
+                ? "Figma Token 已失效，请重新连接，连接后会自动贴入这个链接"
+                : "Your Figma token stopped working. Reconnect and this link will be placed automatically."
+              : isZh
+                ? "连接 Figma 后可直接贴入设计稿，连接完成会自动贴入这个链接"
+                : "Connect Figma to paste design links. This link will be placed once you connect.",
+        });
+        emitLoomCanvasEvent("loom:figma-setup-requested", { reason: result.reason });
+        return;
+      }
+      placeImportedFigmaResultOnCanvas(result, flowPosition, pendingId);
+    } catch (error) {
+      removePendingFigmaLoadingCard(pendingId);
+      dispatchLoomToast({
+        tone: "error",
+        message: humanizeErrorMessage(
+          error,
+          isZh ? "Figma 链接导入失败，已改为链接卡片" : "Could not import the Figma link",
+        ),
+      });
+      addFigmaLinkCard(parsed, flowPosition);
+    }
+  }
+
+  // A link pasted before Figma was connected is placed as soon as the token is saved, including
+  // when this canvas remounts after the user comes back from Settings.
+  const handlePasteFigmaUrlRef = React.useRef(handlePasteFigmaUrl);
+  handlePasteFigmaUrlRef.current = handlePasteFigmaUrl;
+  React.useEffect(() => {
+    const resume = () => {
+      const ready = takeReadyFigmaUrlPaste();
+      if (ready) void handlePasteFigmaUrlRef.current(ready.parsed, ready.flowPosition);
+    };
+    resume();
+    return onLoomCanvasEvent("loom:figma-token-connected", () => {
+      // Let the module-level listener mark the paste ready first.
+      queueMicrotask(resume);
+    });
+  }, []);
 
   const insertWorkflowFlow = React.useCallback(
     async (summary: CanvasWorkflowSummary) => {
@@ -3281,7 +3765,7 @@ function FlowHome({
         height: g.height,
       })),
     ];
-    let clipX = anchorX;
+    const clipX = anchorX;
     let clipY = anchorY;
     for (let attempt = 0; attempt < 30; attempt += 1) {
       const hit = obstacles.find(
@@ -3468,6 +3952,21 @@ function FlowHome({
       height: Math.max(80, origin.height),
     };
     const obstacles = collectVisibleCanvasObstacles(scene);
+    const sourceBasic = basicNodesRef.current.find((n) => n.id === sourceId);
+    const isTopShelfDsSource = Boolean(
+      sourceBasic &&
+        sourceBasic.kind === "design-system" &&
+        sourceBasic.y + (sourceBasic.height || DESIGN_SYSTEM_CARD_DEFAULT_HEIGHT) <=
+          CREATION_ORIGIN_Y,
+    );
+    const placementInput = {
+      basicNodes: basicNodesRef.current,
+      images: imagesRef.current,
+      instances: instancesRef.current,
+      organizationGroups: organizationGroupsRef.current,
+      imageGroups: imageGroupsRef.current,
+      edges: edgesRef.current,
+    };
     let targetId = "";
 
     if (
@@ -3500,17 +3999,35 @@ function FlowHome({
       const childSize = resolveCanvasCardDefaultSize(basicKind, {
         videoSize: getVideoFrameSize(),
       });
-      const placed = placeChildCardBesideParent({
-        parent: parentAnchor,
-        size: childSize,
-        obstacles,
-      });
+      const placed =
+        basicKind === "design-system"
+          ? computeDesignSystemShelfPlacement(placementInput, childSize, {
+              targetNodeIds: [sourceId],
+            })
+          : isTopShelfDsSource
+            ? computeCreationZonePlacement(placementInput, childSize, {
+                upstreamNodeId: sourceId,
+                artifactGroup:
+                  kind === "presentation"
+                    ? "presentation"
+                    : inferArtifactGroupFromNodeKind(basicKind),
+                preserveBottomClearance: kind === "page",
+              })
+            : placeChildCardBesideParent({
+                parent: parentAnchor,
+                size: childSize,
+                obstacles,
+                ...(kind === "page" ? { maxRowsPerColumn: 1 } : {}),
+              });
       targetId = addBasicNode(
         basicKind,
         kind === "presentation" ? "presentation" : kind === "page" ? "html" : undefined,
         placed,
         "none",
       );
+      if (basicKind === "design-system" || isTopShelfDsSource) {
+        revealCardIfOutOfView(targetId, false);
+      }
       if (kind === "text" && origin.textInstruction) {
         patchBasicNode(targetId, {
           textInstruction: origin.textInstruction,
@@ -3522,14 +4039,23 @@ function FlowHome({
       }
       if (kind === "video") patchBasicNode(targetId, { text: origin.prompt || "" });
     } else {
-      const placed = placeChildCardBesideParent({
-        parent: parentAnchor,
-        size: resolveCanvasCardDefaultSize("instance"),
-        obstacles,
-      });
+      const visualSize = resolveCanvasCardDefaultSize("instance");
+      const placed = isTopShelfDsSource
+        ? computeCreationZonePlacement(placementInput, visualSize, {
+            upstreamNodeId: sourceId,
+            artifactGroup: "image",
+          })
+        : placeChildCardBesideParent({
+            parent: parentAnchor,
+            size: visualSize,
+            obstacles,
+          });
       targetId = `visual-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const instance: CanvasInstance = { id: targetId, kind: "visual", x: placed.x, y: placed.y };
       persistInstances([...instancesRef.current, instance]);
+      if (isTopShelfDsSource) {
+        revealCardIfOutOfView(targetId, false);
+      }
 
       const sourceImage =
         imagesRef.current.find((image) => image.id === sourceId) ??
@@ -3684,6 +4210,27 @@ function FlowHome({
     }
   }
 
+  function recordDismissedProcessRole(role: unknown, targetCardId: unknown) {
+    if (
+      typeof targetCardId !== "string" ||
+      !targetCardId.trim() ||
+      (role !== "insight" && role !== "moodboard" && role !== "design-spec" && role !== "blueprint")
+    ) {
+      return;
+    }
+    const target = basicNodesRef.current.find((item) => item.id === targetCardId);
+    if (!target) return;
+    const prevRoles = Array.isArray(target.dismissedProcessRoles)
+      ? target.dismissedProcessRoles
+      : [];
+    if (prevRoles.includes(role)) return;
+    const nextNodes = basicNodesRef.current.map((item) =>
+      item.id === targetCardId ? { ...item, dismissedProcessRoles: [...prevRoles, role] } : item,
+    );
+    basicNodesRef.current = nextNodes;
+    setBasicNodes(nextNodes);
+  }
+
   function removeBasicNode(
     ...args: Parameters<typeof removeBasicNodeImpl>
   ): ReturnType<typeof removeBasicNodeImpl> {
@@ -3691,14 +4238,19 @@ function FlowHome({
   }
 
   function removeBasicNodeImpl(id: string) {
+    const removed = basicNodesRef.current.find((item) => item.id === id);
     const next = basicNodesRef.current.filter((item) => item.id !== id);
     basicNodesRef.current = next;
     setBasicNodes(next);
+    if (removed) {
+      recordDismissedProcessRole(removed.processRole, removed.processForCardId);
+    }
     setEdges((current) =>
       (Array.isArray(current) ? current : []).filter(
         (edge) => edge.source !== id && edge.target !== id,
       ),
     );
+    pruneEmptyOrgGroupsForRemovedIds([id]);
   }
 
   /**
@@ -3763,13 +4315,37 @@ function FlowHome({
       setBasicNodes(nextNodes);
       setEdges((current) => {
         const base = Array.isArray(current) ? current : [];
+        const inheritedEdges: CanvasEdge[] = [];
+        const seenSources = new Set<string>();
+        for (const edge of base) {
+          if (edge.target !== source.id || !edge.source || edge.source === id) continue;
+          const edgeData =
+            edge.data && typeof edge.data === "object"
+              ? (edge.data as Record<string, unknown>)
+              : undefined;
+          if (
+            edgeData?.edgeKind === "provenance" ||
+            edgeData?.paused === true ||
+            edgeData?.skipSourceContext === true
+          ) {
+            continue;
+          }
+          if (seenSources.has(edge.source)) continue;
+          seenSources.add(edge.source);
+          inheritedEdges.push({
+            id: `e-inherit-${edge.source}-${id}`,
+            source: edge.source,
+            target: id,
+            data: { edgeKind: "data" },
+          });
+        }
         const provenanceEdge: CanvasEdge = {
           id: `e-prov-${source.id}-${id}`,
           source: source.id,
           target: id,
           data: { edgeKind: "provenance", skipSourceContext: true },
         };
-        const nextEdges = [...base, provenanceEdge];
+        const nextEdges = [...base, ...inheritedEdges, provenanceEdge];
         edgesRef.current = nextEdges;
         return nextEdges;
       });
@@ -4002,7 +4578,9 @@ function FlowHome({
       );
     } else {
       notifyCanvasToast(
-        canvasLocale === "en" ? "No saveable content in selected cards" : "选中卡片暂无可存入资料库的内容",
+        canvasLocale === "en"
+          ? "No saveable content in selected cards"
+          : "选中卡片暂无可存入资料库的内容",
         "error",
       );
     }
@@ -4011,12 +4589,12 @@ function FlowHome({
   async function batchDownloadNodes(nodeIds: readonly string[]) {
     const targets = nodeIds
       .map((id) => resolveDownloadTargetForNode(id))
-      .filter(
-        (item): item is { url: string; fileName: string; nodeId: string } => Boolean(item),
-      );
+      .filter((item): item is { url: string; fileName: string; nodeId: string } => Boolean(item));
     if (targets.length === 0) {
       notifyCanvasToast(
-        canvasLocale === "en" ? "No downloadable files in selected cards" : "选中卡片暂无可下载的文件",
+        canvasLocale === "en"
+          ? "No downloadable files in selected cards"
+          : "选中卡片暂无可下载的文件",
         "error",
       );
       return;
@@ -4042,16 +4620,15 @@ function FlowHome({
     }
     if (count > 0) {
       notifyCanvasToast(
-        canvasLocale === "en" ? `Started downloading ${count} file(s)` : `已开始下载 ${count} 个文件`,
+        canvasLocale === "en"
+          ? `Started downloading ${count} file(s)`
+          : `已开始下载 ${count} 个文件`,
         "success",
       );
     }
   }
 
-  function arrangeOrganizationGroup(
-    group: OrganizationGroup,
-    mode: "grid" | "row" | "column",
-  ) {
+  function arrangeOrganizationGroup(group: OrganizationGroup, mode: "grid" | "row" | "column") {
     const measured = flowApiRef.current?.getMeasuredSizes?.() ?? new Map();
     const boxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
     for (const id of group.memberIds) {
@@ -4116,7 +4693,8 @@ function FlowHome({
     const members = imagesRef.current.filter((image) => group.memberIds.includes(image.id));
     if (members.length < 2) return;
     const boxes = members.map((image) => {
-      const size = measured.get(image.id) ?? getImageDisplaySize(image.naturalWidth, image.naturalHeight);
+      const size =
+        measured.get(image.id) ?? getImageDisplaySize(image.naturalWidth, image.naturalHeight);
       const width = Number.isFinite(size.width) && size.width > 0 ? size.width : 240;
       const height = Number.isFinite(size.height) && size.height > 0 ? size.height : 240;
       return {
@@ -4279,6 +4857,7 @@ function FlowHome({
     for (const stage of ["creative", "topic", "product_sentence", "plan"] as const) {
       delete evaluationPositionsRef.current[evaluationNodeId(instance.id, stage)];
     }
+    pruneEmptyOrgGroupsForRemovedIds([...removedIds]);
   }
 
   function showImageToast(_id: string, message: string) {
@@ -4469,6 +5048,23 @@ function FlowHome({
               text: "",
             },
           });
+        } else if (modality === "figma") {
+          if (uiHost?.importFigmaPayload) {
+            const isZh = canvasLocale !== "en";
+            dispatchLoomToast({
+              tone: "info",
+              message: isZh ? "正在解析 Figma 文件…" : "Importing Figma file…",
+            });
+            const base64 = await encodeFileToBase64(file);
+            const result = await uiHost.importFigmaPayload({
+              filename: file.name,
+              base64,
+              source: "offline-fig",
+            });
+            if (result) {
+              staged.push(buildStagedFigmaCanvasEntry(result, flowPosition));
+            }
+          }
         } else if (modality === "audio") {
           const uploaded = await uploadCanvasAttachment(file, context);
           const nodeId = `basic-audio-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -4848,7 +5444,9 @@ function FlowHome({
           y: slot.y,
           width: TEXT_CARD_DEFAULT_WIDTH,
           height: TEXT_CARD_DEFAULT_HEIGHT,
-          title: title.replace(/\.pdf$/i, "").trim() || (canvasLocale === "en" ? "PDF Document" : "PDF 文档"),
+          title:
+            title.replace(/\.pdf$/i, "").trim() ||
+            (canvasLocale === "en" ? "PDF Document" : "PDF 文档"),
           projectFilePath: file.name,
           sourceMime: "application/pdf",
           text: "",
@@ -5199,8 +5797,12 @@ function FlowHome({
             : undefined);
         const defaultExt = isPresentation ? ".ppt.html" : ".html";
         const fallbackName = isPresentation
-          ? canvasLocale === "en" ? "Slides" : "演示文稿"
-          : canvasLocale === "en" ? "Web page" : "网页";
+          ? canvasLocale === "en"
+            ? "Slides"
+            : "演示文稿"
+          : canvasLocale === "en"
+            ? "Web page"
+            : "网页";
         const title = basic.title || fallbackName;
         if (file) {
           input = {
@@ -5261,7 +5863,9 @@ function FlowHome({
           const leaf = file.split("/").pop()!;
           const isTimeline = /\.(?:timeline|video-edit)\.json$/i.test(leaf);
           input = {
-            name: basic.title || (isTimeline ? (canvasLocale === "en" ? "Video Clip" : "视频剪辑") : leaf),
+            name:
+              basic.title ||
+              (isTimeline ? (canvasLocale === "en" ? "Video Clip" : "视频剪辑") : leaf),
             filename: leaf,
             sourcePath: file,
             mime: isTimeline
@@ -5425,7 +6029,7 @@ function FlowHome({
         sourceNode?.videoResults?.at(-1);
 
       const fallbackSourceWidth = sourceNode?.kind === "clip" ? 760 : 480;
-      let targetX = sourceNode
+      const targetX = sourceNode
         ? sourceNode.x + (sourceNode.width || fallbackSourceWidth) + 64
         : 240;
       let targetY = sourceNode ? sourceNode.y : 180;
@@ -5515,11 +6119,22 @@ function FlowHome({
         (edge) => edge.source !== id && edge.target !== id,
       ),
     );
-    setOrganizationGroups((current) => removeOrganizationMembers([id], current));
+    pruneEmptyOrgGroupsForRemovedIds([id]);
     if (!groupId) return;
     const group = imageGroupsRef.current.find((item) => item.id === groupId);
     if (!group) return;
     const remaining = group.memberIds.filter((memberId) => memberId !== id);
+    if (remaining.length === 0) {
+      setImageGroups((current) =>
+        (Array.isArray(current) ? current : []).filter((item) => item.id !== groupId),
+      );
+      setEdges((current) =>
+        (Array.isArray(current) ? current : []).filter(
+          (edge) => edge.source !== groupId && edge.target !== groupId,
+        ),
+      );
+      return;
+    }
     const members = imagesRef.current.filter((item) => remaining.includes(item.id));
     const memberNodes = members.map((item) => ({
       id: item.id,
@@ -5726,6 +6341,97 @@ function FlowHome({
     setImageGroups((current) =>
       (Array.isArray(current) ? current : []).filter((item) => item.id !== groupId),
     );
+    setEdges((current) =>
+      (Array.isArray(current) ? current : []).filter(
+        (edge) =>
+          edge.source !== groupId &&
+          edge.target !== groupId &&
+          !memberSet.has(edge.source) &&
+          !memberSet.has(edge.target),
+      ),
+    );
+  }
+
+  function pruneEmptyOrgGroupsForRemovedIds(removedIds: readonly string[]) {
+    if (removedIds.length === 0) return;
+    const currentGroups = organizationGroupsRef.current;
+    const emptiedIds = findEmptiedOrganizationGroupIds(removedIds, currentGroups);
+    const nextGroups = removeOrganizationMembers([...removedIds], currentGroups);
+    if (
+      nextGroups.length !== currentGroups.length ||
+      nextGroups.some((g, i) => g !== currentGroups[i])
+    ) {
+      organizationGroupsRef.current = nextGroups;
+    }
+    setOrganizationGroups((current) => removeOrganizationMembers([...removedIds], current));
+    if (emptiedIds.length === 0) return;
+    const emptiedSet = new Set(emptiedIds);
+    for (const group of currentGroups) {
+      if (!emptiedSet.has(group.id)) continue;
+      const rawGroup = group as OrganizationGroup & {
+        processRole?: unknown;
+        processForCardId?: unknown;
+      };
+      recordDismissedProcessRole(rawGroup.processRole, rawGroup.processForCardId);
+    }
+    setEdges((current) =>
+      (Array.isArray(current) ? current : []).filter(
+        (edge) => !emptiedSet.has(edge.source) && !emptiedSet.has(edge.target),
+      ),
+    );
+  }
+
+  function removeOrganizationGroup(
+    ...args: Parameters<typeof removeOrganizationGroupImpl>
+  ): ReturnType<typeof removeOrganizationGroupImpl> {
+    return history.run(() => removeOrganizationGroupImpl(...args));
+  }
+
+  function removeOrganizationGroupImpl(groupId: string) {
+    const group = organizationGroupsRef.current.find((item) => item.id === groupId);
+    if (!group) return;
+    const memberSet = new Set(group.memberIds);
+    const nextOrgGroups = organizationGroupsRef.current.filter((item) => item.id !== groupId);
+    organizationGroupsRef.current = nextOrgGroups;
+    setOrganizationGroups((current) => current.filter((item) => item.id !== groupId));
+
+    const rawGroup = group as OrganizationGroup & {
+      processRole?: unknown;
+      processForCardId?: unknown;
+    };
+    recordDismissedProcessRole(rawGroup.processRole, rawGroup.processForCardId);
+
+    if (memberSet.size > 0) {
+      const removedBasicNodes = basicNodesRef.current.filter((item) => memberSet.has(item.id));
+      if (removedBasicNodes.length > 0) {
+        const nextBasicNodes = basicNodesRef.current.filter((item) => !memberSet.has(item.id));
+        basicNodesRef.current = nextBasicNodes;
+        setBasicNodes(nextBasicNodes);
+        for (const removed of removedBasicNodes) {
+          recordDismissedProcessRole(removed.processRole, removed.processForCardId);
+        }
+      }
+
+      const removedInstances = instancesRef.current.filter((item) => memberSet.has(item.id));
+      if (removedInstances.length > 0) {
+        persistInstances(instancesRef.current.filter((item) => !memberSet.has(item.id)));
+      }
+
+      setImages((current) =>
+        clearCutoutLinksOnRemove(Array.isArray(current) ? current : [], memberSet).filter(
+          (image) =>
+            !(
+              image.sourceInstanceId &&
+              memberSet.has(image.sourceInstanceId) &&
+              image.embeddedInSource
+            ),
+        ),
+      );
+      setPromptCards((current) =>
+        (Array.isArray(current) ? current : []).filter((card) => !memberSet.has(card.imageId)),
+      );
+    }
+
     setEdges((current) =>
       (Array.isArray(current) ? current : []).filter(
         (edge) =>
@@ -6587,7 +7293,8 @@ function FlowHome({
       if (imageSubmissionLocksRef.current.has(lockKey)) return;
       imageSubmissionLocksRef.current.add(lockKey);
       const ownerId =
-        image.sourceInstanceId && instancesRef.current.some((item) => item.id === image.sourceInstanceId)
+        image.sourceInstanceId &&
+        instancesRef.current.some((item) => item.id === image.sourceInstanceId)
           ? image.sourceInstanceId
           : image.id;
       const requestId = crypto.randomUUID();
@@ -6891,8 +7598,9 @@ function FlowHome({
   >([]);
   const imageReferenceResources = React.useMemo(() => {
     const next = (Array.isArray(images) ? images : [])
-      .filter((image): image is WorkbenchImage & { path: string } =>
-        Boolean(image.path) && (!image.status || image.status === "ready"),
+      .filter(
+        (image): image is WorkbenchImage & { path: string } =>
+          Boolean(image.path) && (!image.status || image.status === "ready"),
       )
       .map((image) => ({
         id: image.id,
@@ -7769,7 +8477,7 @@ function FlowHome({
               finalizedImageTasksRef.current.has(tracked.taskId)
             )
               return;
-            let keepActiveTask = false;
+            const keepActiveTask = false;
             let terminalTask = false;
             let resolvedTaskId = tracked.taskId;
             let recoveredLocally = false;
@@ -8225,8 +8933,7 @@ function FlowHome({
       },
       onUploadReference: (file) => basicNodeHandlersRef.current.uploadImageFile(file),
       onAddConnectedNode: (...args) => basicNodeHandlersRef.current.addConnectedNode(...args),
-      onAddUpstreamTextNode: (...args) =>
-        basicNodeHandlersRef.current.addUpstreamTextNode(...args),
+      onAddUpstreamTextNode: (...args) => basicNodeHandlersRef.current.addUpstreamTextNode(...args),
       onSendStoryboardToTimeline: (...args) =>
         basicNodeHandlersRef.current.sendStoryboardToTimeline(...args),
     }),
@@ -9453,7 +10160,11 @@ function FlowHome({
         if (srcPrompt) {
           connectedInputs.push({
             sourceNodeId: srcPrompt.id,
-            label: srcPrompt.text ? srcPrompt.text.slice(0, 16) : (canvasLocale === "en" ? "Prompt" : "提示词"),
+            label: srcPrompt.text
+              ? srcPrompt.text.slice(0, 16)
+              : canvasLocale === "en"
+                ? "Prompt"
+                : "提示词",
             text: srcPrompt.text || "",
           });
         }
@@ -10206,16 +10917,19 @@ function FlowHome({
         },
       };
     });
+    const liveOrganizationGroups = organizationGroups.filter((group) =>
+      group.memberIds.some((id) => flowNodeIds.has(id)),
+    );
     const collapsedOrgMemberIds = new Set(
-      organizationGroups.filter((group) => group.collapsed).flatMap((group) => group.memberIds),
+      liveOrganizationGroups.filter((group) => group.collapsed).flatMap((group) => group.memberIds),
     );
     const parentedMembers = organizationMembers(groupedWorkflowNodes, [
-      ...organizationGroups,
+      ...liveOrganizationGroups,
       ...flowGroupsForParenting,
     ]).map((node) => (collapsedOrgMemberIds.has(node.id) ? { ...node, hidden: true } : node));
 
     return [
-      ...organizationGroups.map((group) => ({
+      ...liveOrganizationGroups.map((group) => ({
         id: group.id,
         type: "organizationGroup",
         position: { x: group.x, y: group.y },
@@ -10339,10 +11053,16 @@ function FlowHome({
                 );
                 setEdges(plan.edges);
                 setOrganizationGroups((current) => current.filter((item) => item.id !== group.id));
+                const rawGroup = group as OrganizationGroup & {
+                  processRole?: unknown;
+                  processForCardId?: unknown;
+                };
+                recordDismissedProcessRole(rawGroup.processRole, rawGroup.processForCardId);
               } catch (error) {
                 return error instanceof Error ? error.message : shell.errors.cannotUngroup;
               }
             }),
+          onRemove: () => removeOrganizationGroup(group.id),
         },
       })),
       ...workflowFlowNodes,
@@ -10368,9 +11088,7 @@ function FlowHome({
       ...(Array.isArray(workflowFlows) ? workflowFlows : [])
         .filter((fl) => fl.collapsed)
         .flatMap((fl) => Object.values(fl.nodeMap)),
-      ...organizationGroups
-        .filter((group) => group.collapsed)
-        .flatMap((group) => group.memberIds),
+      ...organizationGroups.filter((group) => group.collapsed).flatMap((group) => group.memberIds),
       ...(Array.isArray(imageGroups) ? imageGroups : [])
         .filter((group) => group.collapsed)
         .flatMap((group) => group.memberIds),
@@ -10547,6 +11265,12 @@ function FlowHome({
           onPasteText={(text, flowPosition) => {
             addPastedTextCard(text, flowPosition);
           }}
+          onPasteFigmaClipboard={(payload, flowPosition) => {
+            void handlePasteFigmaClipboard(payload, flowPosition);
+          }}
+          onPasteFigmaUrl={(parsed, flowPosition) => {
+            void handlePasteFigmaUrl(parsed, flowPosition);
+          }}
           getTaskDraft={(instanceId) => safeTaskDrafts[instanceId]}
           onPasteClipboard={pasteClipboardSnapshot}
           onBatchSaveAssets={batchSaveNodesToLibrary}
@@ -10662,18 +11386,36 @@ function FlowHome({
                     : image;
                 }),
               );
-              setImageGroups((current) =>
-                current.map((group) =>
-                  group.memberIds.some((id) => removed.has(id))
-                    ? {
-                        ...group,
-                        layoutMode: "free",
-                        memberIds: group.memberIds.filter((id) => !removed.has(id)),
-                      }
-                    : group,
-                ),
+              const emptiedImgGroupIds = new Set(
+                imageGroups
+                  .filter(
+                    (group) =>
+                      group.memberIds.length > 0 && group.memberIds.every((id) => removed.has(id)),
+                  )
+                  .map((group) => group.id),
               );
-              setOrganizationGroups((current) => removeOrganizationMembers(ids, current));
+              setImageGroups((current) =>
+                current
+                  .map((group) =>
+                    group.memberIds.some((id) => removed.has(id))
+                      ? {
+                          ...group,
+                          layoutMode: "free" as const,
+                          memberIds: group.memberIds.filter((id) => !removed.has(id)),
+                        }
+                      : group,
+                  )
+                  .filter((group) => group.memberIds.length > 0),
+              );
+              if (emptiedImgGroupIds.size > 0) {
+                setEdges((current) =>
+                  (Array.isArray(current) ? current : []).filter(
+                    (edge) =>
+                      !emptiedImgGroupIds.has(edge.source) && !emptiedImgGroupIds.has(edge.target),
+                  ),
+                );
+              }
+              pruneEmptyOrgGroupsForRemovedIds(ids);
             })
           }
         />

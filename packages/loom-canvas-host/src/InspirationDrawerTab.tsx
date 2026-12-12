@@ -1,3 +1,10 @@
+import {
+  dispatchLoomToast,
+  INSPIRATION_DRAG_MIME,
+  INSPIRATION_DROP_EVENT,
+  PROMPT_GALLERY_PURPOSE_BUCKETS,
+  PROMPT_GALLERY_STYLE_BUCKETS,
+} from "@loom/contracts";
 import type { DesignSystemAssetSummary } from "@loom/contracts/design-system";
 import type {
   InspirationCanvasDragPayload,
@@ -6,13 +13,6 @@ import type {
   PromptGalleryListItem,
   WebInspirationItem,
 } from "@loom/contracts/inspiration";
-import {
-  dispatchLoomToast,
-  INSPIRATION_DRAG_MIME,
-  INSPIRATION_DROP_EVENT,
-  PROMPT_GALLERY_PURPOSE_BUCKETS,
-  PROMPT_GALLERY_STYLE_BUCKETS,
-} from "@loom/contracts";
 import {
   Bookmark,
   BookmarkPlus,
@@ -36,8 +36,9 @@ import { createPortal } from "react-dom";
 import { isZhLocale, pickLocaleText } from "./locale-utils";
 import type { LoomCanvasBackend } from "./types";
 
-export type InspirationDrawerChannel = "visual" | "web" | "brand";
+export type InspirationDrawerChannel = "visual" | "web" | "brand" | "dataviz" | "slides";
 export type InspirationWebScope = "full-site" | "all" | "section" | "b-end" | "mobile";
+export type InspirationSlidesScope = "slides" | "dataviz";
 
 export interface InspirationDrawerTabProps {
   active: boolean;
@@ -51,7 +52,7 @@ export interface InspirationDrawerTabProps {
 
 interface UnifiedInspirationCardItem {
   readonly id: string;
-  readonly channel: "visual" | "web" | "brand";
+  readonly channel: "visual" | "web" | "brand" | "dataviz" | "slides";
   readonly title: string;
   readonly subtitle: string;
   readonly thumbUrl: string;
@@ -168,7 +169,7 @@ function normalizeVisualItem(
 
 function normalizeWebOrBrandItem(
   item: WebInspirationItem,
-  channel: "web" | "brand",
+  channel: "web" | "brand" | "dataviz" | "slides",
   resolveVideo?: (raw?: string | null) => string | undefined,
 ): UnifiedInspirationCardItem {
   const rawVideo = item.previewVideoUrl || item.videoUrl;
@@ -314,11 +315,7 @@ export function registerInspirationDropListener(params: {
         dispatchLoomToast({
           tone: "error",
           message:
-            err instanceof Error
-              ? err.message
-              : zh
-                ? "放到画布失败"
-                : "Failed to add to canvas",
+            err instanceof Error ? err.message : zh ? "放到画布失败" : "Failed to add to canvas",
         });
       });
   };
@@ -528,10 +525,7 @@ const InspirationMediaCard = React.memo(function InspirationMediaCard({
       onMouseLeave={onHidePreview}
       onClick={() => onAddToCanvas(item, "image")}
     >
-      <div
-        className="loom-insp-card-media"
-        style={{ aspectRatio: String(item.aspectRatioNum) }}
-      >
+      <div className="loom-insp-card-media" style={{ aspectRatio: String(item.aspectRatioNum) }}>
         {isBroken ? (
           <div className="loom-insp-card-fallback">
             <ImageIcon size={18} strokeWidth={1.5} />
@@ -725,7 +719,10 @@ const InspirationHoverLayer = React.memo(
       canSaveToLibrary: boolean;
       bookmarkedIds: ReadonlySet<string>;
       t: (zhText: string, enText: string) => string;
-      onAddMediaToCanvas: (item: UnifiedInspirationCardItem, cardKind?: "image" | "browser") => void;
+      onAddMediaToCanvas: (
+        item: UnifiedInspirationCardItem,
+        cardKind?: "image" | "browser",
+      ) => void;
       onSaveMediaToLibrary: (item: UnifiedInspirationCardItem) => void;
       onCiteMediaToAi: (item: UnifiedInspirationCardItem) => void;
       onAddDesignSystemToCanvas: (ds: DesignSystemAssetSummary) => void;
@@ -1047,9 +1044,7 @@ const InspirationHoverLayer = React.memo(
                           style={{ color: theme?.mutedInk || "#5B5E66" }}
                         >
                           {ds.displayFont || "System Sans"}
-                          {ds.bodyFont && ds.bodyFont !== ds.displayFont
-                            ? ` / ${ds.bodyFont}`
-                            : ""}
+                          {ds.bodyFont && ds.bodyFont !== ds.displayFont ? ` / ${ds.bodyFont}` : ""}
                         </span>
                       </div>
                     </div>
@@ -1153,6 +1148,9 @@ export function InspirationDrawerTab({
 
   // Channel filters — under "web", Design Systems live inside the "full-site" scope (matching outer Inspiration Hub)
   const defaultWebScope: InspirationWebScope = backend.listDesignSystems ? "full-site" : "all";
+  const defaultSlidesScope: InspirationSlidesScope = backend.searchSlidesInspiration
+    ? "slides"
+    : "dataviz";
   const [visualPurpose, setVisualPurpose] = React.useState<string>("all");
   const [visualStyle, setVisualStyle] = React.useState<string>("all");
   const [webScope, setWebScope] = React.useState<InspirationWebScope>(defaultWebScope);
@@ -1160,9 +1158,17 @@ export function InspirationDrawerTab({
   const [webStyle, setWebStyle] = React.useState<string>("all");
   const [brandCategory, setBrandCategory] = React.useState<string>("all");
   const [brandStyle, setBrandStyle] = React.useState<string>("all");
+  const [slidesScope, setSlidesScope] = React.useState<InspirationSlidesScope>(defaultSlidesScope);
+  const [datavizCategory, setDatavizCategory] = React.useState<string>("all");
+  const [datavizStyle, setDatavizStyle] = React.useState<string>("all");
+  const [slidesCategory, setSlidesCategory] = React.useState<string>("all");
+  const [slidesStyle, setSlidesStyle] = React.useState<string>("all");
   const [dsScope, setDsScope] = React.useState<"all" | "preset" | "custom">("all");
   const isDesignSystemMode =
     channel === "web" && webScope === "full-site" && Boolean(backend.listDesignSystems);
+  const isDatavizFeed =
+    channel === "dataviz" || (channel === "slides" && slidesScope === "dataviz");
+  const isSlidesFeed = channel === "slides" && slidesScope === "slides";
 
   // Feed state
   const [items, setItems] = React.useState<UnifiedInspirationCardItem[]>([]);
@@ -1185,6 +1191,14 @@ export function InspirationDrawerTab({
     [],
   );
   const [brandStyles, setBrandStyles] = React.useState<readonly PromptGalleryFacetValue[]>([]);
+  const [datavizCategories, setDatavizCategories] = React.useState<
+    readonly PromptGalleryFacetValue[]
+  >([]);
+  const [datavizStyles, setDatavizStyles] = React.useState<readonly PromptGalleryFacetValue[]>([]);
+  const [slidesCategories, setSlidesCategories] = React.useState<
+    readonly PromptGalleryFacetValue[]
+  >([]);
+  const [slidesStyles, setSlidesStyles] = React.useState<readonly PromptGalleryFacetValue[]>([]);
 
   const [designSystems, setDesignSystems] = React.useState<readonly DesignSystemAssetSummary[]>([]);
   const [dsLoaded, setDsLoaded] = React.useState(false);
@@ -1286,8 +1300,22 @@ export function InspirationDrawerTab({
     if (backend.searchBrandInspiration) {
       list.push({ id: "brand", label: t("品牌", "Brand") });
     }
+    if (backend.searchSlidesInspiration || backend.searchDatavizInspiration) {
+      list.push({ id: "slides", label: t("演示", "Presentations") });
+    }
     return list;
   }, [backend, t, visualEnabled]);
+
+  const slidesScopeOptions = React.useMemo<readonly PillFilterOption[]>(() => {
+    const opts: PillFilterOption[] = [];
+    if (backend.searchSlidesInspiration) {
+      opts.push({ value: "slides", label: t("演示页", "Slides") });
+    }
+    if (backend.searchDatavizInspiration) {
+      opts.push({ value: "dataviz", label: t("图表与架构图", "Charts & Diagrams") });
+    }
+    return opts;
+  }, [backend.searchDatavizInspiration, backend.searchSlidesInspiration, t]);
 
   const webScopeOptions = React.useMemo<readonly PillFilterOption[]>(() => {
     const opts: PillFilterOption[] = [];
@@ -1478,6 +1506,70 @@ export function InspirationDrawerTab({
           setNextCursor(null);
           setBrandCategories(res.categories ?? res.fullSiteCategories);
           setBrandStyles(res.styles);
+        } else if (isDatavizFeed) {
+          if (!backend.searchDatavizInspiration) return;
+          const offset = mode === "append" ? itemsLengthRef.current : 0;
+          const res = await backend.searchDatavizInspiration({
+            ...(debouncedQuery ? { q: debouncedQuery } : {}),
+            ...(datavizCategory !== "all" ? { category: datavizCategory } : {}),
+            ...(datavizStyle !== "all" ? { style: datavizStyle } : {}),
+            sort: debouncedQuery ? "latest" : "random",
+            seed,
+            offset,
+            limit: PAGE_SIZE,
+          });
+          if (reqSeqRef.current !== seq) return;
+          const normalized = res.items.map((it) =>
+            normalizeWebOrBrandItem(it, "dataviz", backend.resolveInspirationVideoUrl),
+          );
+          let nextLength = normalized.length;
+          setItems((prev) => {
+            if (mode !== "append") return normalized;
+            const seen = new Set(prev.map((x) => x.id));
+            const fresh = normalized.filter((x) => !seen.has(x.id));
+            const merged = fresh.length > 0 ? [...prev, ...fresh] : prev;
+            nextLength = merged.length;
+            return merged;
+          });
+          setTotalCount(res.total);
+          setWebHasMore(nextLength < res.total && normalized.length > 0);
+          setNextCursor(null);
+          setDatavizCategories(
+            res.moduleCategories.length > 0 ? res.moduleCategories : (res.categories ?? []),
+          );
+          setDatavizStyles(res.styles);
+        } else if (isSlidesFeed) {
+          if (!backend.searchSlidesInspiration) return;
+          const offset = mode === "append" ? itemsLengthRef.current : 0;
+          const res = await backend.searchSlidesInspiration({
+            ...(debouncedQuery ? { q: debouncedQuery } : {}),
+            ...(slidesCategory !== "all" ? { category: slidesCategory } : {}),
+            ...(slidesStyle !== "all" ? { style: slidesStyle } : {}),
+            sort: debouncedQuery ? "latest" : "random",
+            seed,
+            offset,
+            limit: PAGE_SIZE,
+          });
+          if (reqSeqRef.current !== seq) return;
+          const normalized = res.items.map((it) =>
+            normalizeWebOrBrandItem(it, "slides", backend.resolveInspirationVideoUrl),
+          );
+          let nextLength = normalized.length;
+          setItems((prev) => {
+            if (mode !== "append") return normalized;
+            const seen = new Set(prev.map((x) => x.id));
+            const fresh = normalized.filter((x) => !seen.has(x.id));
+            const merged = fresh.length > 0 ? [...prev, ...fresh] : prev;
+            nextLength = merged.length;
+            return merged;
+          });
+          setTotalCount(res.total);
+          setWebHasMore(nextLength < res.total && normalized.length > 0);
+          setNextCursor(null);
+          setSlidesCategories(
+            res.moduleCategories.length > 0 ? res.moduleCategories : (res.categories ?? []),
+          );
+          setSlidesStyles(res.styles);
         }
       } catch (err) {
         if (reqSeqRef.current !== seq) return;
@@ -1499,10 +1591,16 @@ export function InspirationDrawerTab({
       backend,
       brandCategory,
       brandStyle,
+      datavizCategory,
+      datavizStyle,
+      slidesCategory,
+      slidesStyle,
       channel,
       debouncedQuery,
       dsLoaded,
+      isDatavizFeed,
       isDesignSystemMode,
+      isSlidesFeed,
       seed,
       t,
       visualPurpose,
@@ -1533,6 +1631,11 @@ export function InspirationDrawerTab({
     webStyle,
     brandCategory,
     brandStyle,
+    datavizCategory,
+    datavizStyle,
+    slidesScope,
+    slidesCategory,
+    slidesStyle,
     seed,
     dsLoaded,
   ]);
@@ -1542,7 +1645,11 @@ export function InspirationDrawerTab({
     !errorMsg &&
     !isDesignSystemMode &&
     ((channel === "visual" && Boolean(nextCursor)) ||
-      ((channel === "web" || channel === "brand") && webHasMore));
+      ((channel === "web" ||
+        channel === "brand" ||
+        channel === "dataviz" ||
+        channel === "slides") &&
+        webHasMore));
 
   // Automatic infinite lazy loading via IntersectionObserver (pre-fetches 320px ahead)
   React.useEffect(() => {
@@ -1678,7 +1785,9 @@ export function InspirationDrawerTab({
           detail: {
             id: `inspiration:${item.id}`,
             kind: "canvas",
-            label: zh ? `灵感 · ${item.title.slice(0, 18)}` : `Inspire · ${item.title.slice(0, 18)}`,
+            label: zh
+              ? `灵感 · ${item.title.slice(0, 18)}`
+              : `Inspire · ${item.title.slice(0, 18)}`,
             hiddenContext: hiddenDetails,
           },
         }),
@@ -1777,12 +1886,11 @@ export function InspirationDrawerTab({
     backend.fetchInspirationOriginalImage && backend.createPersonalAsset,
   );
 
-  const displayCount =
-    isDesignSystemMode
-      ? filteredDesignSystems.length
-      : totalCount !== null && totalCount > 0
-        ? totalCount
-        : items.length;
+  const displayCount = isDesignSystemMode
+    ? filteredDesignSystems.length
+    : totalCount !== null && totalCount > 0
+      ? totalCount
+      : items.length;
 
   return (
     <div className="loom-insp-tab" data-testid="loom-inspiration-drawer-tab">
@@ -1816,9 +1924,7 @@ export function InspirationDrawerTab({
           type="button"
           className="loom-assets-refresh-btn"
           title={isDesignSystemMode ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")}
-          aria-label={
-            isDesignSystemMode ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")
-          }
+          aria-label={isDesignSystemMode ? t("刷新规范", "Refresh") : t("换一批", "Shuffle")}
           onClick={handleRefresh}
           disabled={loading}
         >
@@ -1924,7 +2030,11 @@ export function InspirationDrawerTab({
                   resetLabel={t("重置", "Reset")}
                   options={[
                     { value: "all", label: t("全部分类", "All Types") },
-                    ...webCategories.map((c) => ({ value: c.value, label: c.value, count: c.count })),
+                    ...webCategories.map((c) => ({
+                      value: c.value,
+                      label: c.value,
+                      count: c.count,
+                    })),
                   ]}
                   onChange={setWebCategory}
                   ariaLabel={t("按分类筛选", "Filter by category")}
@@ -1940,6 +2050,99 @@ export function InspirationDrawerTab({
                   ]}
                   onChange={setWebStyle}
                   ariaLabel={t("按风格筛选", "Filter by style")}
+                  testId="inspiration-filter-style"
+                />
+              </>
+            )}
+          </>
+        ) : channel === "slides" || channel === "dataviz" ? (
+          <>
+            {slidesScopeOptions.length > 1 ? (
+              <InspirationFilterPopover
+                label={t("内容", "Content")}
+                value={isDatavizFeed ? "dataviz" : "slides"}
+                defaultValue={defaultSlidesScope}
+                resetLabel={t("重置", "Reset")}
+                options={slidesScopeOptions}
+                onChange={(nextVal) => {
+                  const next = nextVal as InspirationSlidesScope;
+                  setSlidesScope(next);
+                  setSlidesCategory("all");
+                  setSlidesStyle("all");
+                  setDatavizCategory("all");
+                  setDatavizStyle("all");
+                }}
+                ariaLabel={t("切换演示或图表", "Switch slides or charts")}
+                testId="inspiration-filter-slides-scope"
+              />
+            ) : null}
+            {isDatavizFeed ? (
+              <>
+                <InspirationFilterPopover
+                  label={t("图表类型", "Chart Type")}
+                  value={datavizCategory}
+                  resetLabel={t("重置", "Reset")}
+                  options={[
+                    { value: "all", label: t("全部图表", "All Charts") },
+                    ...datavizCategories.map((c) => ({
+                      value: c.value,
+                      label: c.value,
+                      count: c.count,
+                    })),
+                  ]}
+                  onChange={setDatavizCategory}
+                  ariaLabel={t("按图表类型筛选", "Filter by chart type")}
+                  testId="inspiration-filter-category"
+                />
+                <InspirationFilterPopover
+                  label={t("风格", "Style")}
+                  value={datavizStyle}
+                  resetLabel={t("重置", "Reset")}
+                  options={[
+                    { value: "all", label: t("全部风格", "All Styles") },
+                    ...datavizStyles.map((s) => ({
+                      value: s.value,
+                      label: s.value,
+                      count: s.count,
+                    })),
+                  ]}
+                  onChange={setDatavizStyle}
+                  ariaLabel={t("按风格筛选", "Filter by style")}
+                  testId="inspiration-filter-style"
+                />
+              </>
+            ) : (
+              <>
+                <InspirationFilterPopover
+                  label={t("页型", "Slide Role")}
+                  value={slidesCategory}
+                  resetLabel={t("重置", "Reset")}
+                  options={[
+                    { value: "all", label: t("全部页型", "All Roles") },
+                    ...slidesCategories.map((c) => ({
+                      value: c.value,
+                      label: c.value,
+                      count: c.count,
+                    })),
+                  ]}
+                  onChange={setSlidesCategory}
+                  ariaLabel={t("按页型筛选", "Filter by slide role")}
+                  testId="inspiration-filter-category"
+                />
+                <InspirationFilterPopover
+                  label={t("流派", "Aesthetic")}
+                  value={slidesStyle}
+                  resetLabel={t("重置", "Reset")}
+                  options={[
+                    { value: "all", label: t("全部流派", "All Aesthetics") },
+                    ...slidesStyles.map((s) => ({
+                      value: s.value,
+                      label: s.value,
+                      count: s.count,
+                    })),
+                  ]}
+                  onChange={setSlidesStyle}
+                  ariaLabel={t("按设计流派筛选", "Filter by deck aesthetic")}
                   testId="inspiration-filter-style"
                 />
               </>

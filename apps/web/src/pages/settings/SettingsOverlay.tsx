@@ -35,6 +35,7 @@ import type { SettingsSpace } from "../shell/create-delete-dialogs";
 import type { SettingsSection } from "../shell/shell-overlay-url";
 import { ShellTopBarSlot, useShellTopBar } from "../shell/shell-topbar-context";
 import { ComputerSettingsPanel } from "./AccountSettingsOverlay";
+import { LoomFigmaSettingsPanel } from "./LoomFigmaSettingsPanel";
 import { LoomNotificationChannelsPanel } from "./LoomNotificationChannelsPanel";
 import {
   LoomAgentDockPanel,
@@ -746,6 +747,7 @@ export function SettingsOverlay({
               ) : null}
               {normalizedSection === "vault" ? <VaultSettings scope="account" /> : null}
               {normalizedSection === "api-mcp" ? <LoomApiMcpPanel /> : null}
+              {normalizedSection === "figma" ? <LoomFigmaSettingsPanel /> : null}
               {normalizedSection === "messaging" ? (
                 <div className="space-y-8">
                   <LoomNotificationChannelsPanel spaceId={effectiveSpaceId} />

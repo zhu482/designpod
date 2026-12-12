@@ -16,7 +16,7 @@ import { ATTR as DO_ATTR, START_ATTR, INTERACT_SCRIPT, hasInteractScript, freshI
 import { setPreviewTheme } from "../../playground/component-source.js";
 import { $, S, data, model, send } from "./base.js";
 import { clampSize, docs, queueBoardSave, rememberCustom, renameFrame, setFrameSize, setPageGroup } from "./designs.js";
-import { curWidth, fitTo, heightOfDoc, layout, positions, remeasureHeight, widthOf } from "./plane.js";
+import { curWidth, desktopWidthFor, fitTo, heightOfDoc, layout, positions, remeasureHeight, widthOf } from "./plane.js";
 import { draftPage } from "./add-menu.js";
 import { chooseModel } from "./model-samples.js";
 import { cmd } from "./frame-messages.js";
@@ -59,6 +59,7 @@ function setPageField(key, text) {
 }
 function setPageBox(patch) {
     const d = docs.get(S.curKey), p = positions()[S.curKey];
+    if (patch.w !== undefined) d.manualWidth = true;
     if (patch.w !== undefined && patch.w !== widthOf(d)) remeasureHeight(d);
     d.board = { x: p.x, y: p.y, ...(d.board || {}), ...patch };
     rememberCustom(d);
@@ -72,8 +73,21 @@ const panelActions = {
     askAI: (path, outer, prompt) => askAI(path, outer, prompt),
     draftPage: (prompt) => draftPage(prompt),
     setPageField,
-    setDevice: (w) => setDevice(w),
-    fit: () => { S.viewTouched = true; fitTo([S.curKey]); },
+    setDevice: (w) => {
+        if (document.documentElement.classList.contains("loom-web-unified") && (w === 1280 || w === 768 || w === 390)) {
+            const d = docs.get(S.curKey);
+            if (d) d.manualWidth = false;
+            S.vpPreset = String(w);
+            S.viewTouched = false;
+            S.viewScrolled = false;
+            setDevice(w === 1280 ? desktopWidthFor(d) : w, { manual: false });
+            fitTo([S.curKey], 1);
+            window.dispatchEvent(new Event("wc-ui-change"));
+            return;
+        }
+        setDevice(w);
+    },
+    fit: () => { S.viewTouched = false; S.viewScrolled = false; fitTo([S.curKey], 1); },
     // the canvas itself (nothing selected): its background, its dot grid, and every frame in view
     setCanvasBg: (bg) => setCanvasLook({ bg }),
     toggleDots: () => setCanvasLook({ dots: !canvasLook().dots }),
@@ -626,9 +640,9 @@ export function setRotation(deg) {
     setProp("rotate", n % 360 === 0 ? "" : `${n}deg`);
 }
 
-export function setDevice(w) {
+export function setDevice(w, opts) {
     // a preset is a whole size: its width, with the height following the content (a hand-set height belongs to Custom)
-    setFrameSize({ w, h: null });
+    setFrameSize({ w, h: null }, opts);
     if (S.mode === "preview") loadFrame();
 }
 

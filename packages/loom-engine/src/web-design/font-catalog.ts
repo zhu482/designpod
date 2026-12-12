@@ -280,7 +280,7 @@ export function pickFontPairing(hint?: {
     return LOOM_FONT_PAIRINGS.find((p) => p.id === "humanist-warm")!;
   }
   if (
-    /serif|playfair|instrument|georgia|garamond|times|song|宋|明朝|slab|domaine|antique|editorial\s+magazine/i.test(
+    /(?<!sans-)serif\b|playfair|instrument|georgia|garamond|times|song|宋|明朝|slab|domaine|antique|editorial\s+magazine/i.test(
       target,
     )
   ) {
@@ -296,6 +296,20 @@ export function pickFontPairing(hint?: {
     return LOOM_FONT_PAIRINGS.find((p) => p.id === "tech-precision")!;
   }
   return LOOM_FONT_PAIRINGS[0]!;
+}
+
+const GENERIC_SYSTEM_FONT_TOKEN_RE =
+  /^(?:pingfang\s*sc|hiragino\s*sans\s*gb|microsoft\s*yahei|ms\s*yh|noto\s*sans\s*cjk\s*sc|source\s*han\s*sans\s*sc|helvetica(?:\s*neue)?|arial|segoe\s*ui|roboto|-apple-system|blinkmacsystemfont|sf\s*pro(?:\s*(?:display|text))?|system-ui|ui-sans-serif|sans-serif|serif|monospace|ui-monospace|songti\s*sc|simsun|simhei|heiti\s*sc)$/i;
+
+/** Returns true when a CSS font stack lists ONLY generic/system fonts and no real webfont. */
+function isSystemOnlyFontStack(raw: string | undefined): boolean {
+  if (!raw) return true;
+  const tokens = raw
+    .split(",")
+    .map((part) => part.replace(/["']/g, "").trim())
+    .filter(Boolean);
+  if (tokens.length === 0) return true;
+  return tokens.every((token) => GENERIC_SYSTEM_FONT_TOKEN_RE.test(token));
 }
 
 /**
@@ -320,7 +334,13 @@ export function injectWebFontsIntoHtml(
   const authorDisplayFont = html.match(/--loom-font-display\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
   const authorBodyFont = html.match(/--loom-font-body\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
   const authorMonoFont = html.match(/--loom-font-mono\s*:\s*([^;}\r\n]+)/i)?.[1]?.trim();
-  const detectedAuthorFontHint = [authorDisplayFont, authorBodyFont]
+  const displayIsSystemOnly = isSystemOnlyFontStack(authorDisplayFont);
+  const bodyIsSystemOnly = isSystemOnlyFontStack(authorBodyFont);
+  const monoIsSystemOnly = isSystemOnlyFontStack(authorMonoFont);
+  const detectedAuthorFontHint = [
+    displayIsSystemOnly ? "" : authorDisplayFont,
+    bodyIsSystemOnly ? "" : authorBodyFont,
+  ]
     .filter(Boolean)
     .join(" ")
     .trim();
@@ -347,23 +367,42 @@ export function injectWebFontsIntoHtml(
     .map((url) => `<link rel="stylesheet" href="${url}" crossorigin="anonymous" />`)
     .join("\n  ");
 
+  // Upgrade bare system-only `--loom-font-*` declarations so generated pages/decks never
+  // accidentally clobber the bundled editorial/display webfonts with plain PingFang/Arial.
+  let normalizedHtml = html;
+  const displayValue = `${pairing.display.cssFamily}, ${pairing.body.cssFamily}, ${pairing.display.localFallback}`;
+  const bodyValue = `${pairing.display.cssFamily}, ${pairing.body.cssFamily}, ${pairing.body.localFallback}`;
+  const monoValue = `${pairing.mono.cssFamily}, ${pairing.mono.localFallback}`;
+  if (authorDisplayFont && displayIsSystemOnly) {
+    normalizedHtml = normalizedHtml.replace(
+      /(--loom-font-display\s*:\s*)([^;}\r\n]+)/gi,
+      `$1${displayValue}`,
+    );
+  }
+  if (authorBodyFont && bodyIsSystemOnly) {
+    normalizedHtml = normalizedHtml.replace(
+      /(--loom-font-body\s*:\s*)([^;}\r\n]+)/gi,
+      `$1${bodyValue}`,
+    );
+  }
+  if (authorMonoFont && monoIsSystemOnly) {
+    normalizedHtml = normalizedHtml.replace(
+      /(--loom-font-mono\s*:\s*)([^;}\r\n]+)/gi,
+      `$1${monoValue}`,
+    );
+  }
+
   // Only declare fallback font CSS variables that the page author has NOT already defined,
   // so bespoke typography chosen by the author (e.g. serif editorial pairings) is never clobbered.
   const rootVarLines: string[] = [];
   if (!authorDisplayFont) {
-    rootVarLines.push(
-      `    --loom-font-display: ${pairing.display.cssFamily}, ${pairing.body.cssFamily}, ${pairing.display.localFallback};`,
-    );
+    rootVarLines.push(`    --loom-font-display: ${displayValue};`);
   }
   if (!authorBodyFont) {
-    rootVarLines.push(
-      `    --loom-font-body: ${pairing.display.cssFamily}, ${pairing.body.cssFamily}, ${pairing.body.localFallback};`,
-    );
+    rootVarLines.push(`    --loom-font-body: ${bodyValue};`);
   }
   if (!authorMonoFont) {
-    rootVarLines.push(
-      `    --loom-font-mono: ${pairing.mono.cssFamily}, ${pairing.mono.localFallback};`,
-    );
+    rootVarLines.push(`    --loom-font-mono: ${monoValue};`);
   }
   const rootBlock = rootVarLines.length > 0 ? `  :root {\n${rootVarLines.join("\n")}\n  }\n` : "";
 
@@ -376,7 +415,7 @@ ${rootBlock}  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothin
 
   const payload = [linkTags, craftStyle].filter(Boolean).join("\n  ");
   // Insert before the first <style> inside <head> when present so author styles always win cascade.
-  const headMatch = /<head\b[^>]*>[\s\S]*?<\/head>/i.exec(html);
+  const headMatch = /<head\b[^>]*>[\s\S]*?<\/head>/i.exec(normalizedHtml);
   if (headMatch) {
     const headContent = headMatch[0];
     const firstStyleIdx = headContent.search(/<style\b/i);
@@ -385,20 +424,20 @@ ${rootBlock}  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothin
         ? `${headContent.slice(0, firstStyleIdx)}${payload}\n  ${headContent.slice(firstStyleIdx)}`
         : headContent.replace(/<\/head>/i, `  ${payload}\n</head>`);
     return {
-      html: `${html.slice(0, headMatch.index)}${updatedHead}${html.slice(headMatch.index + headContent.length)}`,
+      html: `${normalizedHtml.slice(0, headMatch.index)}${updatedHead}${normalizedHtml.slice(headMatch.index + headContent.length)}`,
       pairingId: pairing.id,
       injectedLinks: urls.size,
     };
   }
-  if (/<html\b[^>]*>/i.test(html)) {
+  if (/<html\b[^>]*>/i.test(normalizedHtml)) {
     return {
-      html: html.replace(/<html\b[^>]*>/i, (m) => `${m}<head>\n  ${payload}\n</head>`),
+      html: normalizedHtml.replace(/<html\b[^>]*>/i, (m) => `${m}<head>\n  ${payload}\n</head>`),
       pairingId: pairing.id,
       injectedLinks: urls.size,
     };
   }
   return {
-    html: `${payload}\n${html}`,
+    html: `${payload}\n${normalizedHtml}`,
     pairingId: pairing.id,
     injectedLinks: urls.size,
   };

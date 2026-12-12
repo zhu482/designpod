@@ -68,13 +68,14 @@ import {
   ExploreFilterSection,
   ExploreSegmentedBar,
   LoomExploreFilterSidebar,
+  resolveExploreLabel,
 } from "./LoomExploreFilterSidebar";
 import { LoomInspirationConfigModal } from "./LoomInspirationConfigModal";
 import type { InspirationActionPayload } from "./LoomInspirationDetailModal";
 import { LoomInspirationDetailModal } from "./LoomInspirationDetailModal";
 import type { UseLoomSkillPayload } from "./LoomMarketplaceView";
 import { LoomMarketplaceView } from "./LoomMarketplaceView";
-import type { GalleryChannel } from "./LoomWebInspirationView";
+import type { GalleryChannel, PresentationSubScope } from "./LoomWebInspirationView";
 import { GALLERY_CHANNEL_OPTIONS, LoomWebInspirationView } from "./LoomWebInspirationView";
 
 export type InspirationHubTab = "gallery" | "daily" | "assistants" | "skills" | "apps";
@@ -558,16 +559,27 @@ export function LoomInspirationView({
       initialGalleryChannel &&
       (initialGalleryChannel !== "visual" || cachedVisualGalleryEnabled === true)
     ) {
-      return initialGalleryChannel;
+      return initialGalleryChannel === "dataviz" ? "slides" : initialGalleryChannel;
     }
     return cachedVisualGalleryEnabled === true ? "visual" : "design-system";
   });
   const [webInitialPlatform, setWebInitialPlatform] = useState<"web" | "mobile">("web");
   const [webInitialScope, setWebInitialScope] = useState<"all" | "section" | "b-end">("all");
+  const [slidesInitialScope, setSlidesInitialScope] = useState<PresentationSubScope>(() =>
+    initialGalleryChannel === "dataviz" ? "dataviz" : "slides",
+  );
   const handleSelectGalleryChannel = useCallback(
     (next: GalleryChannel) => {
       if (next === "visual" && !visualGalleryEnabled) return;
       userPickedChannelRef.current = true;
+      if (next === "dataviz") {
+        setSlidesInitialScope("dataviz");
+        setGalleryChannel("slides");
+        return;
+      }
+      if (next === "slides") {
+        setSlidesInitialScope("slides");
+      }
       // Unified UI Inspiration channel: selecting "web" lands on Full Site & Design Systems first.
       setGalleryChannel(next === "web" ? "design-system" : next);
     },
@@ -614,6 +626,11 @@ export function LoomInspirationView({
     if (!initialGalleryChannel) return;
     if (initialGalleryChannel === "visual" && !visualGalleryEnabled) return;
     userPickedChannelRef.current = true;
+    if (initialGalleryChannel === "dataviz") {
+      setSlidesInitialScope("dataviz");
+      setGalleryChannel("slides");
+      return;
+    }
     setGalleryChannel(initialGalleryChannel);
   }, [initialGalleryChannel, visualGalleryEnabled]);
 
@@ -1468,7 +1485,11 @@ export function LoomInspirationView({
               )}
             </button>
           </div>
-        ) : activeTab === "gallery" && (galleryChannel === "web" || galleryChannel === "brand") ? (
+        ) : activeTab === "gallery" &&
+          (galleryChannel === "web" ||
+            galleryChannel === "brand" ||
+            galleryChannel === "dataviz" ||
+            galleryChannel === "slides") ? (
           <div className="app-no-drag flex shrink-0 items-center gap-2">
             <ListSearchInput
               query={webSearchInput}
@@ -1476,12 +1497,24 @@ export function LoomInspirationView({
               label={
                 galleryChannel === "brand"
                   ? t`Search brands, launches, posters, OG cards`
-                  : t`Search websites, hero, 404, pricing, styles`
+                  : galleryChannel === "slides" || galleryChannel === "dataviz"
+                    ? resolveExploreLabel(
+                        msg`Search slides, charts, diagrams, KPI, timelines`,
+                        "\u641c\u7d22\u6f14\u793a\u9875\u3001\u56fe\u8868\u3001\u67b6\u6784\u56fe\u3001KPI\u3001\u65f6\u95f4\u8f74",
+                        i18n,
+                      )
+                    : t`Search websites, hero, 404, pricing, styles`
               }
               placeholder={
                 galleryChannel === "brand"
                   ? t`Search brands, launches, OG cards…`
-                  : t`Search websites, hero, 404, pricing…`
+                  : galleryChannel === "slides" || galleryChannel === "dataviz"
+                    ? resolveExploreLabel(
+                        msg`Search slides, charts, diagrams, KPI…`,
+                        "\u641c\u7d22\u6f14\u793a\u9875\u3001\u56fe\u8868\u3001\u67b6\u6784\u56fe\u3001KPI\u2026",
+                        i18n,
+                      )
+                    : t`Search websites, hero, 404, pricing…`
               }
               shape="pill"
               size="sm"
@@ -1791,12 +1824,17 @@ export function LoomInspirationView({
             />
           </div>
         </div>
-      ) : activeTab === "gallery" && (galleryChannel === "web" || galleryChannel === "brand") ? (
+      ) : activeTab === "gallery" &&
+        (galleryChannel === "web" ||
+          galleryChannel === "brand" ||
+          galleryChannel === "dataviz" ||
+          galleryChannel === "slides") ? (
         <LoomWebInspirationView
-          key={`${galleryChannel}:${webInitialPlatform}:${webInitialScope}`}
+          key={`${galleryChannel}:${webInitialPlatform}:${webInitialScope}:${slidesInitialScope}`}
           mode={galleryChannel}
           initialPlatform={webInitialPlatform}
           initialWebScope={webInitialScope}
+          initialSlidesScope={slidesInitialScope}
           fullSiteCount={dsMarketAssets.length > 0 ? dsMarketAssets.length : undefined}
           visualGalleryEnabled={visualGalleryEnabled}
           searchQuery={webSearchInput}
@@ -1812,7 +1850,16 @@ export function LoomInspirationView({
               webItem.thumbnailUrl && /^https?:\/\//i.test(webItem.thumbnailUrl)
                 ? webItem.thumbnailUrl
                 : undefined;
-            const channelTag = galleryChannel === "brand" ? t`Brand Launch` : t`Web Inspiration`;
+            const channelTag =
+              galleryChannel === "brand"
+                ? t`Brand Launch`
+                : galleryChannel === "slides" || galleryChannel === "dataviz"
+                  ? resolveExploreLabel(
+                      msg({ id: "gallery.channel.presentations", message: "Presentations" }),
+                      "\u6f14\u793a",
+                      i18n,
+                    )
+                  : t`Web Inspiration`;
             const tags = [channelTag, webItem.category, ...webItem.styles].filter(Boolean);
             const toastId = toast.loading(t`Extracting design system for "${webItem.title}"…`);
             try {

@@ -176,4 +176,75 @@ describe("deck-codec stage & slide style preservation", () => {
     expect(sec1?.classList.contains("active")).toBe(true);
     expect(serialized).toContain('var activeClasses = ["is-active","active"]');
   });
+
+  it("preserves per-slide data-loom-slide='N' wrapper for scoped CSS across single-slide editor, extract, serialize, print, and auto-heals clobbered duplicate-1 decks", () => {
+    const SCOPED_CSS_DECK = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Loom 2.0</title>
+  <style data-loom-slide-css="2">
+    [data-loom-slide="2"] .s2-kicker { position: absolute; left: 64px; top: 72px; }
+  </style>
+  <style data-loom-slide-css="3">
+    [data-loom-slide="3"] [data-loom-slide-root] { background: #050505; }
+  </style>
+</head>
+<body>
+  <main class="loom-deck-stage">
+    <section class="loom-slide is-active" data-loom-slide="1" data-slide-title="封面">
+      <div class="s1-root" data-loom-slide-root="1"><h1>Loom 2.0</h1></div>
+    </section>
+    <section class="loom-slide" data-loom-slide="2" data-slide-title="行业痛点">
+      <div class="s2-root" data-loom-slide-root="1"><div class="s2-kicker">02</div><h2>痛点</h2></div>
+    </section>
+    <section class="loom-slide" data-loom-slide="3" data-slide-title="核心架构">
+      <div class="s3-root" data-loom-slide-root="1"><h2>架构</h2></div>
+    </section>
+  </main>
+</body>
+</html>`;
+
+    const deck = parsePresentationDeck(SCOPED_CSS_DECK, "Loom 2.0", "zh-CN");
+    expect(deck.slides.map((s) => s.loomSlideAttr)).toEqual(["1", "2", "3"]);
+
+    // 1. Single-slide document MUST keep an ancestor [data-loom-slide="2"] shell around .s2-root
+    const single2 = buildSingleSlideDocument(deck, deck.slides[1]!);
+    const doc2 = new DOMParser().parseFromString(single2, "text/html");
+    expect(doc2.querySelector('[data-loom-slide="2"] .s2-kicker')).not.toBeNull();
+    expect(doc2.querySelector('[data-loom-slide="2"] [data-loom-slide-root]')).not.toBeNull();
+
+    // 2. Round-trip extract -> serialize MUST preserve data-loom-slide="2" and "3" without nesting shells
+    const edited2 = extractSlideFromSingleDocument(
+      single2.replace("痛点", "更新后的痛点"),
+      deck.slides[1]!,
+      1,
+      "zh-CN",
+    );
+    expect(edited2.loomSlideAttr).toBe("2");
+    expect(edited2.bodyHtml).not.toContain("data-loom-slide-shell");
+    expect(edited2.bodyHtml).toContain("更新后的痛点");
+
+    const serialized = serializePresentationDeck(
+      { ...deck, slides: [deck.slides[0]!, edited2, deck.slides[2]!] },
+      "zh-CN",
+    );
+    const serDoc = new DOMParser().parseFromString(serialized, "text/html");
+    expect(serDoc.querySelector('section[data-loom-slide="1"]')).not.toBeNull();
+    expect(serDoc.querySelector('section[data-loom-slide="2"]')).not.toBeNull();
+    expect(serDoc.querySelector('section[data-loom-slide="3"]')).not.toBeNull();
+
+    // 3. Printable deck MUST also emit data-loom-slide="2" and "3"
+    const printable = buildPrintableDeckHtml(deck, "zh-CN");
+    expect(printable).toContain('data-loom-slide="2"');
+    expect(printable).toContain('data-loom-slide="3"');
+
+    // 4. Auto-heal previously saved decks where the old serializer clobbered every slide to data-loom-slide="1"
+    const clobbered = SCOPED_CSS_DECK.replace('data-loom-slide="2"', 'data-loom-slide="1"').replace(
+      'data-loom-slide="3"',
+      'data-loom-slide="1"',
+    );
+    const healed = parsePresentationDeck(clobbered, "Loom 2.0", "zh-CN");
+    expect(healed.slides.map((s) => s.loomSlideAttr)).toEqual(["1", "2", "3"]);
+  });
 });

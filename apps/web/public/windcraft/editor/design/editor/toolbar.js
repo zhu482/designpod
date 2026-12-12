@@ -4,7 +4,7 @@ import { getLoomLocale, loomT } from "../../loom-i18n.js";
 import { $, S, data, frame, send } from "./base.js";
 import { assembleDoc, loadFrame, step, updateChrome } from "./docs.js";
 import { pref } from "./color-ui.js";
-import { applyView, canvas, canvasSize, fillViewportWidth, fitTo, handleWheel, layout, view, zoomAt } from "./plane.js";
+import { applyView, canvas, canvasSize, desktopWidthFor, fitTo, handleWheel, layout, view, zoomAt } from "./plane.js";
 import { setDevice } from "./inspector.js";
 import { extrasOf, noteFrameSaved, activate, anyDirty, boardPayload, clearSelection, docDirty, docs, loadActiveFromStash, pinBoard, remapKey, saveBoard, selectAllFrames } from "./designs.js";
 import { openDetails } from "./add-menu.js";
@@ -234,12 +234,16 @@ export function setViewportPreset(mode) {
     const vpSwitch = $("vpSwitch");
     const nextMode = String(mode || "1280");
     const unified = document.documentElement.classList.contains("loom-web-unified");
+    const d = docs.get(S.curKey);
+    if (d) d.manualWidth = false;
     S.vpPreset = nextMode;
     S.viewTouched = false;
+    S.viewScrolled = false;
     if (vpSwitch) {
         vpSwitch.querySelectorAll("[data-vp]").forEach((btn) => btn.classList.toggle("on", btn.dataset.vp === S.vpPreset));
     }
-    setDevice(nextMode === "fill" || (unified && nextMode === "1280") ? fillViewportWidth() : Number(nextMode));
+    const targetW = nextMode === "fill" || (unified && nextMode === "1280") ? desktopWidthFor(d) : Number(nextMode);
+    setDevice(targetW, { manual: false });
     fitTo([S.curKey], 1);
     window.dispatchEvent(new Event("wc-ui-change"));
 }
@@ -334,7 +338,16 @@ export function init() {
     canvas.addEventListener("wheel", (e) => {
         e.preventDefault();
         const r = canvas.getBoundingClientRect();
-        handleWheel({ dx: e.deltaX, dy: e.deltaY, zoomKey: e.ctrlKey || e.metaKey, cx: e.clientX - r.left, cy: e.clientY - r.top });
+        handleWheel({
+            dx: e.deltaX,
+            dy: e.deltaY,
+            deltaMode: e.deltaMode,
+            zoomKey: e.ctrlKey || e.metaKey,
+            ctrlKey: e.ctrlKey,
+            metaKey: e.metaKey,
+            cx: e.clientX - r.left,
+            cy: e.clientY - r.top,
+        });
     }, { passive: false });
 
     window.addEventListener("beforeunload", (e) => { if (!config.leaving && anyDirty()) { e.preventDefault(); e.returnValue = ""; } });

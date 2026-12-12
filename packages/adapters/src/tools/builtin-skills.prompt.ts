@@ -50,7 +50,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
    - **工作流编排**：build visual DAGs, convert canvas selections into workflows (\`canvas-to-workflow\`), embed & run inside canvas flow frames (\`workflow-to-canvas\`), or approve/rerun/cancel mid-run.
    - **轻量定时与通知渠道**：use \`schedule_*\` for lightweight routines, and **设置 → 通知渠道** (\`loom_notification\`) for Feishu / DingTalk / WeCom / Slack / Telegram / Webhook delivery.
    - **助手创作习惯**：review/confirm recurring visual & copy preferences in each assistant's **创作习惯** panel (\`loom_habits\`).
-   - **MCP 双向生态**：connect external SaaS tools in **设置 → MCP 集成** (load \`ODB MCP & Integrations\`), or let external agents (Claude Code, Codex, OpenClaw) connect to ODB via \`@loom/mcp-server\`.`,
+   - **MCP 双向生态与内置应用库**：connect external SaaS/design tools in **应用与 MCP 连接** (built-in catalog includes MasterGo, Figma PAT/Desktop, Pixso, Lanhu, Google Stitch, Google Workspace CLI for Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu \`lark-cli\`, DingTalk \`dws\`, WeCom, Notion, Linear, GitHub, etc.). When a user asks whether an app is supported or wants to use an unconnected app, call \`find_tool\` and immediately invoke \`connect_app(app: "<id>")\` in the same turn so an interactive setup/connection card appears right in chat rather than replying with plain text only. External agents (Claude Code, Codex, OpenClaw) can also connect to ODB via \`@loom/mcp-server\` (load \`ODB MCP & Integrations\`).`,
   },
   {
     name: "ODB Canvas",
@@ -67,7 +67,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
      * **Data Table / CSV** → \`loom_write_file\` (\`path: "outputs/tables/<name>.csv"\`, \`card_title\`, then CSV \`text\`) or \`loom_upsert_canvas_card(kind: "table", title, content)\`
      * **Image / Video** → \`loom_generate_media(kind: "image" | "video", title, aspect_ratio, reference_images?, prompt)\`
      * **Storyboard / Surgical Webpage or Slide Edit / Layout & Wiring** → \`loom_edit_canvas\` (native Tier-1 tool)
-     * **Reasoning Whiteboard / Flowchart / Mind Map** → \`loom_whiteboard(action: "draw_flowchart" | "draw_mindmap" | "add_elements", title, ...)\` (native Tier-1 tool; auto-creates a whiteboard card on canvas with zero-overflow layout)
+     * **Reasoning Whiteboard / Architecture / Flowchart / Mind Map** → \`loom_whiteboard(action: "draw_diagram" | "draw_mindmap" | "draw_flowchart" | "add_elements", title, ...)\` (native Tier-1 tool; uses the unified ODB deterministic diagram engine and auto-creates a whiteboard card on canvas)
      * **Music / Audio / Clip Project** → \`loom_generate_media(kind: "music", prompt, length?)\` (lands as native \`audio\` card on canvas) or \`loom_edit_clip\` / \`loom_upsert_canvas_card(kind: "audio" | "clip", title, file_path)\`
      * **Live Webpage / Collect Web Reference** → \`loom_browser(action: "open" | "snapshot" | "act" | "collect", ...)\`
    - **Card Titles**: Always give \`card_title\` / \`title\` a short, natural title in the user's language (e.g. \`产品发布会官网\`, \`Q4 增长数据表\`) rather than a raw filename like \`landing.html\`.
@@ -244,19 +244,22 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   },
   {
     name: "ODB Slides",
-    description:
-      "Build, reorder, resize & export HTML presentation decks（演示文稿/PPT/幻灯片制作与导出）",
-    body: `Create crisp HTML presentation decks that follow ODB canvas conventions and export cleanly to PowerPoint/PDF.
+    description: "Deck loop: outline first, per-slide QA（演示文稿/PPT/幻灯片制作与导出）",
+    body: `Create presentation decks on ODB's fixed 1280×720 stage that read from the back row, survive printing, and export cleanly to PowerPoint. Deep handbooks live in \`skills/loom-slides-design/references/\`; load them on demand via \`skill_read({ name: "ODB Slides", file: "references/<file>" })\`.
 
-1. Structure & pacing:
-   - Design an intentional narrative arc (hook, problem, insight, proof, next step) with one primary takeaway per slide, generous breathing room, and zero text clipping or vertical overflow inside 16:9 / 4:3 / 9:16 / 1:1 frames.
-2. ODB presentation HTML format & media-tier discipline:
-   - Save decks under \`outputs/presentations/<name>.html\`, wrapping each slide in \`<section class="loom-slide" data-loom-slide="1" data-slide-title="..." data-speaker-notes="...">\` (increment \`data-loom-slide\` sequentially from \`1\`).
-   - Lock \`design_system_id\` via \`loom_design_system\` on brand or keynote decks so palette, typography, and cover mood stay cohesive across slides.
-   - Honor the same three-tier discipline via \`loom_generate_artifact(format: "presentation", design_system_id?, media_tier?, images?, videos?)\`: auto-ship pure-code or image-backed decks without stalling, and only pause once to confirm before triggering slow ~2-min video generation on keynote decks when a video provider is ready and the user didn't specify a tier.
-3. Surgical slide iteration & export:
-   - For follow-up edits on a specific slide, notes, slide order, or aspect ratio, call \`loom_edit_canvas(action: "update_slide")\` with \`slide_action: "update" | "add" | "delete" | "reorder" | "set_aspect_ratio"\` instead of regenerating the full deck.
-   - To deliver editable slides or handouts, discover \`loom_export_artifact\` via \`find_tool\` and call it with \`format: "pptx"\` (native OpenXML slides + speaker notes + embedded images) or \`format: "pdf"\`.`,
+1. Stage 0 · Occasion gate (先问场合，不问术语):
+   - Ask only when ≥2 of occasion / audience & goal / page count or focus / visual tone are missing; at most **3** short questions with a recommended answer first, one round only. "直接做 / 你来定" means no questions. Canvas-card entry has no chat: infer, do not ask.
+   - Map occasion to density in plain words: live talk, launch, roadshow, voice-over → **speaker-led** (few words, the picture carries it); work report, review, courseware, proposal → **reading-first** (complete without a presenter); otherwise **balanced**. Per-slide visible-character caps: 90 / 170 / 320 (cover 40 / 60 / 80); split the slide instead of shrinking type.
+2. Stage 1 · Brand-first design spec:
+   - Recall brand assets first (\`loom_search_library_assets\`, bound \`DESIGN.md\` via \`loom_design_system\`); never invent a logo or brand colour, mark gaps as pending. Lock one spec for the whole deck: base 60–75% / ink 20–30% / accent 5–10%, 8 colour roles, at most 2 font families, a 4–5 step type scale, and a rhythm tag per slide (anchor / dense / breathing). Cool white by default for tech, business and academic; warm paper only for classic craft topics.
+3. Stage 2–3 · Outline then author (backend does both):
+   - Call \`loom_generate_artifact(format: "presentation", title, prompt, slides?, design_brief?, design_system_id?, existing_assets?, reference_images?)\` once with everything. The backend first plans a titles-first outline (role, archetype, rhythm, title, one-sentence conclusion, items, image need per slide), freezes page count and order, then streams the deck. Titles alone must tell the story with one title grammar; never invent numbers; adjacent slides never share a layout archetype; one breathing slide every 5–6 slides; at most 4 image slots (cover + key slides), none on data, table or process slides.
+   - Save decks under \`outputs/presentations/<name>.html\`; each slide is \`<section class="loom-slide" data-loom-slide="N" data-slide-title="..." data-slide-role="..." data-slide-archetype="..." data-slide-rhythm="..." data-speaker-notes="...">\` holding one \`data-loom-slide-root\` of 1280×720. Never nest \`<section>\` inside a slide.
+4. Stage 4 · Per-slide QA, single owner:
+   - The backend measures EVERY slide (overflow, clipping, overlap, tiny text, low contrast, density, hierarchy, hollow slides, broken or stock images, repeated archetypes) and applies at most 2 merged surgical repair rounds with rollback. When \`loom_generate_artifact\` returns \`visualQaCompleted: true\` with \`remainingBlockingErrors: 0\` (or \`pending: true\`), deliver the canvas link and stop; do not call it again on the same card in the same turn.
+5. Surgical iteration & export:
+   - For one slide, notes, order or aspect ratio use \`loom_edit_canvas(action: "update_slide")\` with \`slide_action: "update" | "add" | "delete" | "reorder" | "set_aspect_ratio"\` instead of regenerating the deck.
+   - To deliver editable slides or handouts, discover \`loom_export_artifact\` via \`find_tool\` and export \`format: "pptx"\` (native text boxes, shapes, images and speaker notes) or \`format: "pdf"\`. PPTX keeps real text, \`div\` shapes and \`<img>\`; \`<svg>\`, \`background-image\`, shadows and filters do not export, so bars and progress are built from \`div\` boxes.`,
   },
   {
     name: "ODB Design Review",
@@ -491,23 +494,22 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
       "Studio-grade whiteboards with widescreen layouts, visual restraint & zero-loop discipline（思维白板/多阶段流程图/架构分层/四象限/时间轴/导图）",
     body: `Build publication-grade interactive Reasoning Whiteboards (\`outputs/sketches/<name>.reasoning.json\`, native \`loom-whiteboard-v3\` format) using the dedicated Tier-1 tool \`loom_whiteboard\`. Open whiteboards hot-reload automatically.
 
-1. Match Diagram Type to Human Reading Logic (Never Stack Everything Into a Tall Vertical Noodle):
-   - **Multi-stage process (≥ 2 phases)** → \`draw_flowchart\` with \`diagram_type: "stages"\` + \`groups\` (renders equal-height **widescreen horizontal stage columns** \`01 · Phase A | 02 · Phase B | ...\` with vertical steps inside each column — fits a 16:9 screen cleanly!).
-   - **Single-spine workflow (≤ 6 steps)** → \`draw_flowchart\` with \`diagram_type: "flowchart"\` (\`direction: "TD"\` or \`"LR"\`, centered straight spine + clean side loop lane).
-   - **System / layered architecture** → \`draw_flowchart\` with \`diagram_type: "architecture"\` + \`groups\` (equal-width horizontal tiers stacked top-to-bottom, uniform module cards inside each tier).
-   - **2×2 comparison / SWOT / priority matrix** → \`draw_flowchart\` with \`diagram_type: "matrix"\` + 4 \`groups\` (razor-sharp equal-grid quadrants).
-   - **Roadmap / milestones** → \`draw_flowchart\` with \`diagram_type: "timeline"\` (aligned horizontal milestone spine + optional phase headers).
-   - **Brainstorming / taxonomy / topic breakdown** → \`draw_mindmap\` (native Plait tree + \`append_to_topic\` / \`update_topic\` / \`delete_topic\` / \`add_summary\` bracket).
-   - Both \`mermaid\` (with \`subgraph\`) and structured \`nodes\` + \`edges\` + \`groups\` work seamlessly — **NEVER supply manual x/y coordinates**.
+1. Match Diagram Type to Human Reading Logic (Unified Studio Diagram Engine — Zero Overlap, Zero Crooked Lines):
+   - **System architecture / multi-stage workflow / product experience flow (DEFAULT)** → \`loom_whiteboard(action: "draw_diagram", title, replace_board: true, diagram: { type: "architecture", direction: "LR", title, groups, nodes, edges })\`:
+     - Include **2–4 stage \`groups\`** (use \`"row": 1\`, \`"row": 2\` to wrap multi-stage pipelines cleanly across balanced rows with an outer rounded corridor bus!), a top \`"variant": "supply"\` group whenever shared libraries/assets/specs/data feed downstream stages, **8–16 crisp nodes** with \`title\` + concise \`subtitle\`, \`"kind": "focus"\` on 2–3 key milestones (obsidian border), \`"kind": "decision"\` on 1–2 genuine branching/QA gates, parallel stacked cards where tasks run concurrently, and \`"kind": "muted"\` + \`"role": "loop"\` / \`"style": "dashed"\` for clarification/fallback/QA-repair sub-lanes tucked neatly below the main spine.
+   - **Small linear flow (≤ 6 steps, no groups)** → \`loom_whiteboard(action: "draw_diagram", diagram: { type: "flow", direction: "LR"|"TD", nodes, edges })\` (auto-wraps wide chains into 2 balanced rows).
+   - **Brainstorming / taxonomy / IA / mind map** → \`loom_whiteboard(action: "draw_diagram", diagram: { type: "tree", direction: "LR", root: { title, subtitle?, children: [...] } })\` (compiles to a native collapsible Plait mind map) or \`draw_mindmap\` for incremental branch edits (\`append_to_topic\` / \`update_topic\` / \`delete_topic\` / \`add_summary\`).
+   - **2×2 comparison / SWOT matrix or milestone timeline** → \`draw_flowchart\` with \`diagram_type: "matrix"\` (4 groups) or \`"timeline"\`.
+   - **NEVER supply manual x/y coordinates** — the unified engine guarantees CJK text measuring, Swiss column alignment, supply-lane docking, corridor routing, and zero crossings.
 
 2. Editorial Visual Aesthetics & Information Restraint:
-   - **No Diamond Inflation**: Use \`kind: "decision"\` ONLY for **1–2 genuine branching or loopback gates** across the entire diagram. Fold routine self-checks (e.g. "is it concrete? if not, add action") into the step's concise \`note\` instead of spawning 5–6 noisy diamonds.
-   - **Crisp Scannable Density**: Target **5–12 core nodes** per diagram. Keep each node \`label\` punchy (**4–10 chars**) and optional \`note\` concise (**≤ 18 chars**, one clear takeaway). For diamond decisions, keep \`label\` ≤ 12 chars and put branch detail on edge labels or downstream steps.
-   - **Restrained Palette**: Leave node/group colors to the engine's \`theme\` (\`"mist"\` default neutral white + emerald terminals + soft indigo decisions; optional \`"warm"\` editorial paper or \`"slate"\` tech blueprint). Do not paint muddy brown/yellow fills onto every box.
+   - **No Diamond Inflation**: Use \`kind: "decision"\` ONLY for **1–2 genuine branching or loopback gates** across the entire diagram.
+   - **Crisp Scannable Density**: Keep each node \`title\` punchy (**2–10 chars**) and \`subtitle\` concise (**≤ 16 chars**, one concrete takeaway). Keep edge \`label\` short (**2–6 chars**).
+   - **Restrained Neutral Hierarchy**: Stick to the built-in Ethereal Mist & Obsidian hierarchy (pure white cards, obsidian focus milestones, muted dashed supply/recovery cards, hairline stage containers). Do not paint muddy ad-hoc fills onto boxes.
 
 3. Strict Anti-Loop & One-Shot Discipline (CRITICAL — Zero Coordinate-Tweaking Loops):
-   - **Plan mentally, emit ONCE**: Decide the complete structure (groups, nodes, edges) first, then call \`loom_whiteboard(action: "draw_flowchart" | "draw_mindmap", replace_board: true)\` in **ONE single call**. Never build a diagram piecemeal via 5–10 separate \`add_elements\` calls.
-   - **Trust deterministic layout & stop**: After \`draw_flowchart\` / \`draw_mindmap\` succeeds, **DO NOT** enter an \`inspect → update_element → inspect\` loop to nudge pixel coordinates or re-tweak spacing — alignment and CJK wrapping are guaranteed mathematically by the engine. Only run at most **1** follow-up edit if a genuine factual/text mistake exists, then reply concisely to the user.
+   - **Plan mentally, emit ONCE**: Decide the complete structure (groups, nodes, edges) first, then call \`loom_whiteboard(action: "draw_diagram", replace_board: true, ...)\` in **ONE single call**. Never build a diagram piecemeal via 5–10 separate \`add_elements\` calls.
+   - **Trust deterministic layout & stop**: After \`draw_diagram\` / \`draw_flowchart\` / \`draw_mindmap\` succeeds, **DO NOT** enter an \`inspect → update_element → inspect\` loop to nudge pixel coordinates or re-tweak spacing. Only run at most **1** follow-up edit if a genuine factual/text mistake exists, then reply concisely to the user.
    - Use \`add_elements\` only to append standalone \`text\` titles, \`note\` callouts, workspace \`image\` nodes (\`image_path\`), or extra connectors; use \`inspect\` + \`update_element\` / \`delete_elements\` only when the user explicitly asks for a surgical edit to an existing board.`,
   },
   {
@@ -652,8 +654,9 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
       "Connect external MCP servers (Figma/Notion/GitHub/Linear) or expose ODB MCP Server（外部MCP接入与排错/对外开放 ODB MCP）",
     body: `Connect external MCP servers cleanly inside ODB and help external agents connect to ODB's own MCP Server (\`@loom/mcp-server\`).
 
-1. Discover existing MCP tools first:
-   - Always call \`find_tool\` before assuming an integration is missing — external MCP servers already connected in **设置 → MCP 集成** appear directly as discoverable tools.
+1. Discover existing & built-in catalog apps first:
+   - Always call \`find_tool\` before assuming an integration is missing — both already-connected MCP servers AND ODB's built-in 48-app catalog (MasterGo, Figma, Pixso, Lanhu, Google Stitch, Google Workspace Drive/Docs/Sheets/Slides/Gmail/Calendar, Feishu, DingTalk, WeCom, Notion, Linear, GitHub, etc.) appear there.
+   - Whenever the user asks whether ODB supports an app, shares a link to an unconnected app, or asks to read/sync from one that is not yet connected, immediately call \`connect_app(app: "<id>")\` in the same turn so an interactive card pops up right in chat for one-click OAuth, QR sign-in, or encrypted token setup instead of stopping at text.
 2. Connect or remove external MCP servers (MCP Client):
    - Discover \`add_mcp_server\` / \`remove_mcp_server\` via \`find_tool\` when the user provides a server URL/command to connect (e.g. Figma Dev Mode / Desktop MCP, GitHub, Notion, Linear, Feishu/Lark, or custom HTTP/SSE/stdio endpoints).
    - Never ask the user to paste raw API tokens or OAuth secrets in plain chat text; use OAuth approval flows or \`request_secret\`, and end with a concise sentence asking the user to approve if an approval card is shown.
