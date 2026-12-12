@@ -2324,7 +2324,7 @@ export const LoomCanvasStage = memo(function LoomCanvasStage({
           })
           .catch(async (startErr) => {
             const startMsg = startErr instanceof Error ? startErr.message : "";
-            if (/(?:ODB|Loom) API 404/.test(startMsg)) {
+            if (/(?:DesignPod|ODB|Loom) API 404/.test(startMsg)) {
               try {
                 const { content } = await loomCanvasAiApi.generateText(payload);
                 setTextGenerationResults((prev) => [

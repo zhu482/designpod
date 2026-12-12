@@ -1252,7 +1252,7 @@ export const loomCanvasAiApi = {
       return await loomCanvasAiApi.pollGenerateTextJob(input.agentId, job.id, options);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (/(?:ODB|Loom) API 404/.test(message)) {
+      if (/(?:DesignPod|ODB|Loom) API 404/.test(message)) {
         return generateTextSyncFallback(input);
       }
       throw error;
