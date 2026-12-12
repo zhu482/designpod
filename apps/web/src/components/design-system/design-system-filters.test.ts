@@ -188,7 +188,7 @@ describe("design-system-filters", () => {
 
   it("produces non-empty hits across every filter pill on the live official catalog", () => {
     const indexPath =
-      "/Users/zhuzhiheng/Desktop/loom-new/data/loom-engine/design-systems/f9fdc5523575b91995814a0e6dff5543/index.json";
+      "/workspace/designpod/data/loom-engine/design-systems/f9fdc5523575b91995814a0e6dff5543/index.json";
     if (!existsSync(indexPath)) return;
     const raw = JSON.parse(readFileSync(indexPath, "utf8")) as {
       summaries: DesignSystemAssetSummary[];

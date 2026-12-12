@@ -637,10 +637,10 @@ describe("managed env assignments", () => {
 describe("sidecar boundary validation", () => {
   it("normalizes a request the API already validated", () => {
     expect(
-      validateUpdateRequest({ repoUrl: "https://github.com/opendesignbot/open-designbot.git", branch: " main " }),
+      validateUpdateRequest({ repoUrl: "https://github.com/designpod-ai/designpod.git", branch: " main " }),
     ).toEqual({
       request: {
-        repoUrl: "https://github.com/opendesignbot/open-designbot.git",
+        repoUrl: "https://github.com/designpod-ai/designpod.git",
         branch: "main",
         official: true,
       },

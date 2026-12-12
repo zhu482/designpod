@@ -1,6 +1,6 @@
 import { createStoredPreference } from "../preferences/stored-preference";
 
-export const COMPOSER_ENTER_TO_SEND_STORAGE_KEY = "opendesignbot.devposerEnterToSend";
+export const COMPOSER_ENTER_TO_SEND_STORAGE_KEY = "dp.composerEnterToSend";
 
 function detectCoarsePointer(): boolean {
   try {

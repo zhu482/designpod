@@ -460,7 +460,7 @@ test("an early user whose free period ended can still self-host", async ({ page 
   await page.reload();
   await expect(page.getByRole("link", { name: "self-host" })).toHaveAttribute(
     "href",
-    "https://opendesignbot.dev/docs/self-host",
+    "https://designpod.cc/docs/self-host",
   );
   await captureScreenshot(page, testInfo, "billing-free-period-ended");
 });

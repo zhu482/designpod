@@ -7,7 +7,7 @@ import { DESIGNPOD_CLOUD_URL } from "../setup/setup-config.js";
  */
 export const PASSKEY_RP_ID =
   process.env.DESIGNPOD_PASSKEY_RP_ID?.trim().toLowerCase() ||
-  (DESIGNPOD_CLOUD_URL ? new URL(DESIGNPOD_CLOUD_URL).hostname : "opendesignbot.dev");
+  (DESIGNPOD_CLOUD_URL ? new URL(DESIGNPOD_CLOUD_URL).hostname : "designpod.cc");
 
 /**
  * Relying parties whose passkeys this build can use through the system passkey sheet. The

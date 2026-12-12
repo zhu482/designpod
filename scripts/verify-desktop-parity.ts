@@ -124,7 +124,7 @@ function verifyDesktopMimeAndCsp() {
   ]) {
     const headers = bundledRendererHeaders(
       path.join(DIST_DIR, embeddedPath.slice(1)),
-      `https://app.opendesignbot.local${embeddedPath}`,
+      `https://app.designpod.local${embeddedPath}`,
     );
     assert.equal(
       headers.get("content-security-policy"),

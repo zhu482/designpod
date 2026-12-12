@@ -100,15 +100,15 @@ describe("graphical computer spec", () => {
     // Explicit "" stands for unset, so exported DESIGNPOD_COMPUTER_IMAGE* values cannot leak in.
     expect(resolveComputerImage("", "")).toBe("odb/computer:local");
     expect(resolveComputerImage("", "edge")).toBe("odb/computer:local");
-    expect(resolveComputerImage("ghcr.io/opendesignbot/computer", "edge")).toBe(
-      "ghcr.io/opendesignbot/computer:edge",
+    expect(resolveComputerImage("ghcr.io/designpod-ai/computer", "edge")).toBe(
+      "ghcr.io/designpod-ai/computer:edge",
     );
-    expect(resolveComputerImage("ghcr.io/opendesignbot/computer", "")).toBe(
-      "ghcr.io/opendesignbot/computer",
+    expect(resolveComputerImage("ghcr.io/designpod-ai/computer", "")).toBe(
+      "ghcr.io/designpod-ai/computer",
     );
     // Compose already appends the tag, so a tagged or pinned image is never tagged twice.
-    expect(resolveComputerImage("ghcr.io/opendesignbot/computer:edge", "edge")).toBe(
-      "ghcr.io/opendesignbot/computer:edge",
+    expect(resolveComputerImage("ghcr.io/designpod-ai/computer:edge", "edge")).toBe(
+      "ghcr.io/designpod-ai/computer:edge",
     );
     expect(resolveComputerImage("registry.example.com:5000/odb/computer", "v1.2.3")).toBe(
       "registry.example.com:5000/odb/computer:v1.2.3",
@@ -519,7 +519,7 @@ describe("graphical computer spec", () => {
       Driver: "bridge",
       CheckDuplicate: true,
       EnableIPv6: true,
-      Labels: { "opendesignbot.devputerOwner": "owner", "odb.botId": "bot_1" },
+      Labels: { "dp.computerOwner": "owner", "odb.botId": "bot_1" },
     });
     expect(open).not.toHaveProperty("Options");
 
@@ -635,7 +635,7 @@ describe("graphical computer spec", () => {
   });
 
   it("pulls a missing computer image only from a registry the name spells out", () => {
-    expect(isRegistryQualifiedImage("ghcr.io/opendesignbot/computer:edge")).toBe(true);
+    expect(isRegistryQualifiedImage("ghcr.io/designpod-ai/computer:edge")).toBe(true);
     expect(isRegistryQualifiedImage("registry.test/odb/computer@sha256:0123")).toBe(true);
     expect(isRegistryQualifiedImage("localhost:5000/odb/computer")).toBe(true);
     expect(isRegistryQualifiedImage("localhost/odb/computer:local")).toBe(true);

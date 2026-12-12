@@ -106,7 +106,7 @@ describe("chat-message-display", () => {
       hasHiddenContext: true,
     });
 
-    const unixPath = "/Users/zhuzhiheng/Desktop/brief.md\n请帮我看一下这个文件";
+    const unixPath = "/Users/alice/Desktop/brief.md\n请帮我看一下这个文件";
     expect(parseUserMessageDisplay(unixPath)).toEqual({
       tags: [],
       body: unixPath,

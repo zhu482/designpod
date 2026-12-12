@@ -1,17 +1,27 @@
 import type { ComposerMentionBinding } from "@designpod/core";
 import { createKeyedListeners, validateComposerMentionBindings } from "@designpod/core";
 
-export const COMPOSER_DRAFT_STORAGE_PREFIX = "opendesignbot.devposerDraft.";
-const COMPOSER_BINDINGS_STORAGE_PREFIX = "opendesignbot.devposerBindings.";
-const COMPOSER_NONCE_STORAGE_PREFIX = "opendesignbot.devposerNonce.";
-const LEGACY_COMPOSER_SEND_STORAGE_PREFIX = "opendesignbot.devposerSend.";
+export const COMPOSER_DRAFT_STORAGE_PREFIX = "dp.composerDraft.";
+const COMPOSER_BINDINGS_STORAGE_PREFIX = "dp.composerBindings.";
+const COMPOSER_NONCE_STORAGE_PREFIX = "dp.composerNonce.";
+const LEGACY_COMPOSER_SEND_STORAGE_PREFIX = "dp.composerSend.";
+const LEGACY_ODB_COMPOSER_PREFIXES = [
+  "odb.composerDraft.",
+  "odb.composerBindings.",
+  "odb.composerNonce.",
+  "odb.composerSend.",
+] as const;
 
 // Older releases saved full send payloads. Remove them on upgrade, including chats
 // that are never opened again; only retry nonces are stored by this release.
 try {
   const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
   for (const key of keys) {
-    if (key?.startsWith(LEGACY_COMPOSER_SEND_STORAGE_PREFIX)) localStorage.removeItem(key);
+    if (
+      key?.startsWith(LEGACY_COMPOSER_SEND_STORAGE_PREFIX) ||
+      key?.startsWith("odb.composerSend.")
+    )
+      localStorage.removeItem(key);
   }
 } catch {
   // Storage may be unavailable during server rendering or in private mode.
@@ -164,7 +174,8 @@ export function clearComposerDrafts(): void {
         key?.startsWith(COMPOSER_DRAFT_STORAGE_PREFIX) ||
         key?.startsWith(COMPOSER_BINDINGS_STORAGE_PREFIX) ||
         key?.startsWith(COMPOSER_NONCE_STORAGE_PREFIX) ||
-        key?.startsWith(LEGACY_COMPOSER_SEND_STORAGE_PREFIX)
+        key?.startsWith(LEGACY_COMPOSER_SEND_STORAGE_PREFIX) ||
+        LEGACY_ODB_COMPOSER_PREFIXES.some((prefix) => key?.startsWith(prefix))
       )
         localStorage.removeItem(key);
     }

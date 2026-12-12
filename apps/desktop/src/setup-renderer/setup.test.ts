@@ -18,7 +18,7 @@ import { ZH_CN_MESSAGES } from "../main/locales/zh-CN.js";
 type DesktopSetupResult = Awaited<ReturnType<OdbSetup["save"]>>;
 
 const DEFAULT_LOCAL_URL = "http://127.0.0.1:45173";
-const CLOUD_URL = "https://app.opendesignbot.dev";
+const CLOUD_URL = "https://app.designpod.cc";
 const ZH_LOCALE: OdbSetup["locale"] = { lang: "zh-CN", dir: "ltr", messages: ZH_CN_MESSAGES };
 const EN_LOCALE: OdbSetup["locale"] = { lang: "en", dir: "ltr", messages: {} };
 

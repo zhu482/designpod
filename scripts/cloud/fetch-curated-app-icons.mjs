@@ -253,7 +253,7 @@ async function fetchBuffer(url) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(12_000),
     headers: {
-      "user-agent": "OpenDesignBot-IconFetcher/1.0",
+      "user-agent": "DesignPod-IconFetcher/1.0",
       accept: "image/svg+xml,image/png,image/webp,image/*,*/*;q=0.8",
     },
   });

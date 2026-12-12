@@ -156,7 +156,7 @@ it("offers Google Play on Android", async () => {
   const mobile = [...document.querySelectorAll("a")].find(
     (link) => link.textContent === "Get the mobile app",
   )!;
-  expect(mobile.href).toBe("https://play.google.com/store/apps/details?id=dev.opendesignbot.app");
+  expect(mobile.href).toBe("https://play.google.com/store/apps/details?id=cc.designpod.app");
 });
 
 it("falls back when app artwork fails and accepts replacement artwork", async () => {

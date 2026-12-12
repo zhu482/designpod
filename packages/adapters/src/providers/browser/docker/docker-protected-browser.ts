@@ -17,7 +17,7 @@ import { createProtectedBrowserProxy } from "./protected-browser-proxy.js";
 const docker = promisify(execFile);
 // The daemon reserves these names atomically across all API replicas using its socket.
 const CONTAINER_NAMES = ["odb-protected-browser-1", "odb-protected-browser-2"];
-const SLOT_LABEL = "dev.opendesignbot.protected-browser";
+const SLOT_LABEL = "cc.designpod.protected-browser";
 const BROWSER_TIMEOUT_MS = 60_000;
 const ABANDONED_AFTER_MS = 2 * BROWSER_TIMEOUT_MS;
 const MAX_BYTES = 2_000_000;

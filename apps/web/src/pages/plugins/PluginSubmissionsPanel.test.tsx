@@ -161,13 +161,13 @@ it("shows the page a claim is for", async () => {
     );
   });
   await vi.waitFor(() => {
-    if (!container.querySelector('a[href="https://opendesignbot.dev/integrations/notes/"]'))
+    if (!container.querySelector('a[href="https://designpod.cc/integrations/notes/"]'))
       throw new Error("Loading");
   });
   const row = container.querySelector('[data-testid="plugin-submission"]');
   const links = [...(row?.querySelectorAll("a") ?? [])].map((link) => link.getAttribute("href"));
   expect(links).toEqual([
-    "https://opendesignbot.dev/integrations/notes/",
+    "https://designpod.cc/integrations/notes/",
     submission.website,
     "mailto:owner@notes.example.test",
   ]);

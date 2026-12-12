@@ -82,11 +82,11 @@ describe("eval web", () => {
   it("serves this checkout's docs at the docs URLs the DesignPod skill links", async () => {
     const web = evalWeb();
     const page = await web.fetch(
-      { url: "https://opendesignbot.dev/docs/account.md" },
+      { url: "https://designpod.cc/docs/account.md" },
       {} as AdapterContext,
     );
     expect(page.text).toContain("Settings → Billing");
-    const home = await web.fetch({ url: "https://opendesignbot.dev/docs.md" }, {} as AdapterContext);
+    const home = await web.fetch({ url: "https://designpod.cc/docs.md" }, {} as AdapterContext);
     expect(home.text).not.toBe(web.fetchResult.text);
     const other = await web.fetch({ url: "https://example.test/x" }, {} as AdapterContext);
     expect(other.text).toBe(web.fetchResult.text);

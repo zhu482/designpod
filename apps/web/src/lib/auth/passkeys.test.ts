@@ -37,7 +37,7 @@ describe("passkeysSupported", () => {
 
   it("on the macOS app, offers passkeys only for relying parties the build is associated with", async () => {
     const mac = (rpIds?: string[] | Error) => ({
-      ...browser("app.opendesignbot.dev"),
+      ...browser("app.designpod.cc"),
       desktop: {
         platform: "darwin",
         passkeys:
@@ -51,12 +51,16 @@ describe("passkeysSupported", () => {
               },
       },
     });
-    await expect(passkeysSupported("app.opendesignbot.dev", mac(["app.opendesignbot.dev"]))).resolves.toBe(true);
-    await expect(passkeysSupported("App.DesignPod.com", mac(["app.opendesignbot.dev"]))).resolves.toBe(true);
-    await expect(passkeysSupported("app.opendesignbot.dev", mac([]))).resolves.toBe(false);
-    await expect(passkeysSupported("app.opendesignbot.dev", mac())).resolves.toBe(false);
-    await expect(passkeysSupported("app.opendesignbot.dev", mac(new Error("ipc")))).resolves.toBe(false);
-    const selfHosted = { ...mac(["app.opendesignbot.dev"]), host: "odb.example.com" };
+    await expect(passkeysSupported("app.designpod.cc", mac(["app.designpod.cc"]))).resolves.toBe(
+      true,
+    );
+    await expect(passkeysSupported("App.DesignPod.CC", mac(["app.designpod.cc"]))).resolves.toBe(
+      true,
+    );
+    await expect(passkeysSupported("app.designpod.cc", mac([]))).resolves.toBe(false);
+    await expect(passkeysSupported("app.designpod.cc", mac())).resolves.toBe(false);
+    await expect(passkeysSupported("app.designpod.cc", mac(new Error("ipc")))).resolves.toBe(false);
+    const selfHosted = { ...mac(["app.designpod.cc"]), host: "odb.example.com" };
     await expect(passkeysSupported("odb.example.com", selfHosted)).resolves.toBe(false);
     expect(
       selfHosted.credential.isUserVerifyingPlatformAuthenticatorAvailable,

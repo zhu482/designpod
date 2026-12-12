@@ -2567,7 +2567,7 @@ describe("computer network reclaim", () => {
 
       await reclaim();
       expect(mocks.docker.listNetworks).toHaveBeenCalledWith({
-        filters: { label: [`opendesignbot.devputerOwner=${ownerLabel()}`] },
+        filters: { label: [`dp.computerOwner=${ownerLabel()}`] },
       });
       expect(mocks.docker.listContainers).toHaveBeenCalledWith({
         all: true,
@@ -2683,7 +2683,7 @@ describe("computer network reclaim", () => {
           expect.objectContaining({
             Name: botNet,
             Labels: {
-              "opendesignbot.devputerOwner": computerNetworkOwnerFor(process.env.DATA_DIR!, undefined),
+              "dp.computerOwner": computerNetworkOwnerFor(process.env.DATA_DIR!, undefined),
               "odb.botId": "bot",
             },
             ...(egress === "restricted"
@@ -2783,7 +2783,7 @@ describe("computer network reclaim", () => {
         {
           Name: botNet,
           Labels: {
-            "opendesignbot.devputerOwner": computerNetworkOwnerFor(process.env.DATA_DIR!, undefined),
+            "dp.computerOwner": computerNetworkOwnerFor(process.env.DATA_DIR!, undefined),
             "odb.botId": "bot",
           },
         },

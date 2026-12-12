@@ -624,7 +624,7 @@ export function createLoomMcpServer(options: LoomMcpServerOptions): LoomMcpServe
   });
 
   const cipher = createCipher(
-    process.env.OPENDESIGNBOT_ENCRYPTION_KEY ?? process.env.DESIGNPOD_ENCRYPTION_KEY ?? "",
+    process.env.DESIGNPOD_ENCRYPTION_KEY ?? "",
   );
   const mediaService = new LoomMediaService(engineDataRoot, cipher, canvasStore);
   let mediaInitPromise: Promise<void> | null = null;

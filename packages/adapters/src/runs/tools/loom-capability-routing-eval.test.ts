@@ -81,7 +81,7 @@ describe("Module 11: DesignPod Guide, MCP & Integrations, and Workspace/Provider
 
     const guide = byName.get("DesignPod Guide");
     expect(guide).toBeTruthy();
-    expect(guide?.content).not.toContain("opendesignbot.dev");
+    expect(guide?.content).not.toContain("designpod.cc");
     expect(guide?.content).toContain("设置 → 默认模型配置");
     expect(guide?.content).toContain("设置 → 服务商");
     expect(guide?.content).toContain("loom_list_media_models(include_diagnostics: true)");
@@ -323,7 +323,7 @@ describe("Module 11 (#64): 50-Case AI Capability Routing & Anti-Regression Evalu
       expect(skill).toBeTruthy();
       expect(expectedCueRegex.test(skill!.description)).toBe(true);
       expect(/[A-Za-z]/.test(skill!.description)).toBe(true);
-      expect(skill!.content).not.toContain("opendesignbot.dev");
+      expect(skill!.content).not.toContain("designpod.cc");
     },
   );
 

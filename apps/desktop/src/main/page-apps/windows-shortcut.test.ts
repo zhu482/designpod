@@ -13,7 +13,7 @@ describe("pageAppShortcut", () => {
     ).toEqual({
       target: "C:\\Programs\\odb\\DesignPod.exe",
       args: "--page-app=App_1",
-      appUserModelId: "dev.odb.page-app.app-1",
+      appUserModelId: "cc.designpod.page-app.app-1",
       icon: "C:\\Data\\DesignPod Apps\\App_1\\icon.ico",
       iconIndex: 0,
       description: "Deal Tracker",

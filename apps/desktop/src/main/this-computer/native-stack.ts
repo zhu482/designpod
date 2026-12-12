@@ -74,7 +74,7 @@ const NATIVE_OWNER = "odb";
 const NATIVE_DATABASE = "odb";
 /** Written once a Docker move has copied everything, so a cut-short move reruns. */
 const DOCKER_IMPORTED = ".docker-imported";
-const COMPUTER_IMAGE = "ghcr.io/opendesignbot/computer";
+const COMPUTER_IMAGE = "ghcr.io/designpod-ai/computer";
 const POSTGRES_LISTENING = "listening on IPv4 address";
 const POSTGRES_READY = "database system is ready to accept connections";
 const HEALTH_POLL_INTERVAL_MS = 1_000;

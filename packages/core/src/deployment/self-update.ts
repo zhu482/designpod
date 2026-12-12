@@ -1,5 +1,5 @@
 /** Repository tracked for self-update. */
-export const OFFICIAL_REPO_URL = "https://github.com/opendesignbot/open-designbot";
+export const OFFICIAL_REPO_URL = "https://github.com/designpod-ai/designpod";
 const OFFICIAL_REPO_URLS: readonly string[] = [OFFICIAL_REPO_URL];
 export const DEFAULT_UPDATE_REMOTE = "origin";
 
@@ -80,7 +80,7 @@ function normalizeRepoPath(raw: string): string | null {
   return segments.join("/");
 }
 
-/** `github.com/opendesignbot/open-designbot` for every spelling of the same remote, for comparison only. */
+/** `github.com/designpod-ai/designpod` for every spelling of the same remote, for comparison only. */
 export function repoIdentity(url: string): string | null {
   const normalized = normalizeRepoUrl(url);
   if ("error" in normalized) return null;

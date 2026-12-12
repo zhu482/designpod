@@ -88,7 +88,7 @@ describe("self-hosted passkey domain", () => {
   it("defaults to the hosted server's domain", async () => {
     const passkeys = await load("");
     expect(passkeys.PASSKEY_RP_ID).toBe(
-      DESIGNPOD_CLOUD_URL ? new URL(DESIGNPOD_CLOUD_URL).hostname : "opendesignbot.dev",
+      DESIGNPOD_CLOUD_URL ? new URL(DESIGNPOD_CLOUD_URL).hostname : "designpod.cc",
     );
   });
 

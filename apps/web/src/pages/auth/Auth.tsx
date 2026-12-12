@@ -490,7 +490,7 @@ export function AuthPage({
                         setEmailBlurred(false);
                       }}
                       onBlur={() => setEmailBlurred(true)}
-                      placeholder="name@opendesignbot.local"
+                      placeholder="name@designpod.local"
                       type="email"
                       required
                       size="xl"

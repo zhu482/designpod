@@ -1,6 +1,6 @@
 import { createStoredPreference } from "../preferences/stored-preference";
 
-export const COMPOSER_MODEL_PICKER_STORAGE_KEY = "opendesignbot.devposerModelPicker";
+export const COMPOSER_MODEL_PICKER_STORAGE_KEY = "dp.composerModelPicker";
 
 /** Shows the model in the message box by default; only a saved "off" hides it. */
 export function normalizeComposerModelPicker(raw: string | null | undefined): boolean {

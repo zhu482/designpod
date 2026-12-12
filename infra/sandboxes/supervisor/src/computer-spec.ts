@@ -561,7 +561,7 @@ export function computerNetworkCreateOptions(
     Driver: "bridge",
     CheckDuplicate: true,
     ...(ipv6 && egress === "open" ? { EnableIPv6: true } : {}),
-    Labels: { "opendesignbot.devputerOwner": owner, "odb.botId": botId },
+    Labels: { "dp.computerOwner": owner, "odb.botId": botId },
     ...(egress === "restricted"
       ? { Options: { "com.docker.network.bridge.name": computerBridgeNameFor(botId) } }
       : {}),

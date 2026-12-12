@@ -15,13 +15,13 @@ describe("pageAppInfo", () => {
         ElectronAsarIntegrity: { "Resources/app.asar": { hash: "abc" } },
       },
       "Deal Tracker",
-      "dev.odb.page-app.app1",
+      "cc.designpod.page-app.app1",
     );
     expect(info).toEqual({
       CFBundleExecutable: "Deal Tracker",
       CFBundleName: "Deal Tracker",
       CFBundleDisplayName: "Deal Tracker",
-      CFBundleIdentifier: "dev.odb.page-app.app1",
+      CFBundleIdentifier: "cc.designpod.page-app.app1",
       CFBundleIconFile: "icon.icns",
       CFBundleShortVersionString: "0.16.0",
       ElectronAsarIntegrity: { "Resources/app.asar": { hash: "abc" } },
@@ -39,13 +39,13 @@ describe("helperInfo", () => {
         },
         "Deal Tracker Helper (GPU)",
         "cc.designpod.desktop",
-        "dev.odb.page-app.app1",
+        "cc.designpod.page-app.app1",
       ),
     ).toEqual({
       CFBundleExecutable: "Deal Tracker Helper (GPU)",
       CFBundleName: "Deal Tracker Helper (GPU)",
       CFBundleDisplayName: "Deal Tracker Helper (GPU)",
-      CFBundleIdentifier: "dev.odb.page-app.app1.helper.GPU",
+      CFBundleIdentifier: "cc.designpod.page-app.app1.helper.GPU",
     });
   });
 });
